@@ -1,0 +1,4 @@
+rule_id,title,unit,comparator,inputs,when,value,expr,clause,text,url,status,description
+lot.frontage.min,Minimum lot frontage,m,min,zone:string=R1|R2,zone == 'R1',0,,Section and clause number,Paste the verbatim text of the provision here.,,transcribed,Replace the zeros with the by-law's values.
+lot.frontage.min,,,,,zone == 'R2',0,,Section and clause number,Paste the verbatim text of the provision here.,,,
+lot.setback.front.min,Minimum front yard setback,m,min,,,0,,Section and clause number,Paste the verbatim text of the provision here.,,transcribed,

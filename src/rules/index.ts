@@ -12,6 +12,7 @@ export {
 export { check, satisfies, resolveParameter, TOLERANCE, type ComplianceMode, type ParameterResult } from './compliance.ts';
 export { allocateAccessible, accessibleWidths, type TypeAPolicy, type AccessibleAllocation, type AllocateInput, type AccessibleWidths } from './accessible.ts';
 export { startCustomRuleset, type CustomRulesetMeta } from './custom.ts';
+export { rulesetFromTable, rulesetToTable, parseCsv, type TableImport } from './table.ts';
 export {
   buildReliefSchedule,
   reliefScheduleCsv,
