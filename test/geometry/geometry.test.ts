@@ -42,7 +42,9 @@ describe('geometry', () => {
       const outside = totalArea(difference([stall], [site]));
       const fast = convexInside(stall.outer, site);
       if (outside > 1e-4) expect(fast).toBe(false);
-      if (outside < 1e-9) expect(fast).toBe(true);
+      // Clipper works to a micron, so a stall it calls inside may poke out by up to about 1e-6 m,
+      // which the fast test rightly rejects. Shrunk by 10 microns, it must be accepted.
+      if (outside < 1e-9) expect(convexInside(offset([stall], -1e-5)[0]!.outer, site)).toBe(true);
     }), { numRuns: 500 });
   });
 

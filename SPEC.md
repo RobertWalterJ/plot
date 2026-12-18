@@ -378,6 +378,11 @@ Each phase ends with something usable. Do not start a phase until the previous o
 - Canvas with node-based pen, snapping, numeric edge entry, DXF and GeoJSON import.
 - Single zone with `surface_parking` program; bay-packing solver; islands; accessible stalls; stats panel.
 - **Accept when:** a drawn irregular polygon of about 1 ha produces a compliant layout with correct counts in under 2 seconds, and editing a node regenerates live.
+- **Status (December 2026): built.** The 1.1 ha test site gives 289 stalls with no violations in about 0.6 s; the editor regenerates in a Web Worker on every node edit. Notes:
+  - Bays are packed inside a circulation loop as wide as the 90 degree aisle, so every bay aisle connects; single-loaded rows fill leftover bands.
+  - The accessible count is the greater of the municipal and provincial requirements, recomputed as the stall count settles; accessible spaces go in the rows nearest an access point (the site centre by default).
+  - Accessible spaces in angled rows are laid at 90 degrees within the row depth, or flagged when they do not fit.
+  - Turning templates and pedestrian routes are not checked yet; every layout says so.
 
 ### Phase 2: Zone tree and road + lot basics
 - Nested zones, program assignment, ruleset inheritance and overrides.

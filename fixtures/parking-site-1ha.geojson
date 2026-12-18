@@ -1,0 +1,11 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Synthetic irregular parking site, about 1.1 ha",
+    "source": "Synthetic, made up for tests. Coordinates are metres in a local projected frame."
+  },
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[[0, 0], [130, 0], [140, 60], [90, 95], [0, 80], [0, 0]]]
+  }
+}

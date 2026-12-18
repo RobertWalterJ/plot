@@ -19,7 +19,13 @@ welcome.
 
 ## Status
 
-**Phase 0 of 6: ruleset foundation.** There is no drawing UI yet. What works:
+**Phase 1 of 6: editor and surface parking.** What works:
+
+- A browser editor (`npm run dev`): draw a site boundary node by node with
+  snapping and numeric edge entry, or import DXF or GeoJSON. Pick the by-law,
+  set your parking design choices, and the surface parking generator lays out
+  bays, islands and accessible spaces live as you edit, with a stats table
+  that cites the clause behind every required value.
 
 - A JSON Schema for rulesets ([schema/ruleset.schema.json](schema/ruleset.schema.json)),
   with conditional rules (for example, aisle width by parking angle) and a
@@ -51,6 +57,10 @@ npm install
 
 ```bash
 npm test
+```
+
+```bash
+npm run dev
 ```
 
 ```bash

@@ -1,0 +1,55 @@
+import type { ComplianceMode } from '../rules/index.ts';
+
+/** Type A policy as the form holds it. */
+export type TypeAForm = { kind: 'minimum' } | { kind: 'all' } | { kind: 'count'; count: number };
+
+/**
+ * Parking design choices. These are the designer's decisions, not by-law
+ * values: by-law dimensions always come from the selected rulesets.
+ */
+export interface ParamsForm {
+  stallAngles: number[];
+  perimeterStrip: number;
+  islandEvery: number;
+  islandWidth: number;
+  use: 'residential' | 'medical' | 'other';
+  parkingZone: 'A' | 'B' | 'none';
+  typeA: TypeAForm;
+  mode: ComplianceMode;
+  requiredMin: number | null;
+  requiredMax: number | null;
+  maxOptions: number;
+}
+
+/** The one place the editor's starting values live. */
+export const DEFAULTS = {
+  params: {
+    stallAngles: [90],
+    perimeterStrip: 3,
+    islandEvery: 10,
+    islandWidth: 2.5,
+    use: 'other',
+    parkingZone: 'none',
+    typeA: { kind: 'minimum' },
+    mode: 'as-of-right',
+    requiredMin: null,
+    requiredMax: null,
+    maxOptions: 5,
+  } satisfies ParamsForm as ParamsForm,
+  stallAngleChoices: [90, 75, 60, 45, 30, 0],
+  regenerateDelayMs: 150,
+  autosaveDelayMs: 300,
+  /** Pixels per metre when the editor opens. */
+  startScale: 4,
+  minScale: 0.05,
+  maxScale: 200,
+  snapTolerancePx: 8,
+  angleStepDeg: 15,
+  /** Target on-screen grid spacing, pixels. */
+  gridTargetPx: 40,
+  /** Show A/B stall labels at or above this many pixels per metre. */
+  labelScale: 9,
+  storageKey: 'plot:project',
+} as const;
+
+export const angleLabel = (a: number) => (a === 0 ? 'Parallel' : `${a}\u00b0`);
