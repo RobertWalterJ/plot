@@ -190,6 +190,41 @@ export function closestOnSegment(p: Pt, a: Pt, b: Pt): { pt: Pt; t: number; dist
   return { pt: q, t, dist: Math.hypot(p.x - q.x, p.y - q.y) };
 }
 
+/**
+ * Length of the part of an infinite line (through p, along dir) that lies
+ * inside a polygon, holes excluded. Used for frontage and depth measured
+ * along a line, as by-law definitions do.
+ */
+export function chordLength(poly: Polygon, p: Pt, dir: Pt): number {
+  const len = Math.hypot(dir.x, dir.y) || 1;
+  const d = pt(dir.x / len, dir.y / len);
+  const ts: number[] = [];
+  for (const r of [poly.outer, ...poly.holes]) {
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i]!, b = r[(i + 1) % r.length]!;
+      const e = pt(b.x - a.x, b.y - a.y);
+      const den = d.x * e.y - d.y * e.x;
+      if (Math.abs(den) < 1e-12) continue;
+      const t = ((a.x - p.x) * e.y - (a.y - p.y) * e.x) / den;
+      const u = ((a.x - p.x) * d.y - (a.y - p.y) * d.x) / den;
+      if (u >= 0 && u < 1) ts.push(t);
+    }
+  }
+  ts.sort((x, y) => x - y);
+  let total = 0;
+  for (let i = 0; i + 1 < ts.length; i += 2) total += ts[i + 1]! - ts[i]!;
+  return total;
+}
+
+/** The half-plane to the left of the directed line a->b, as a large square clipped polygon. */
+export function halfPlane(a: Pt, b: Pt, size = 1e5): Polygon {
+  const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const d = pt((b.x - a.x) / len, (b.y - a.y) / len);
+  const n = pt(-d.y, d.x);
+  const p0 = pt(a.x - d.x * size, a.y - d.y * size), p1 = pt(a.x + d.x * size, a.y + d.y * size);
+  return polygon([p0, p1, pt(p1.x + n.x * size, p1.y + n.y * size), pt(p0.x + n.x * size, p0.y + n.y * size)]);
+}
+
 /** Directions (radians, in [0, PI)) of a ring's edges, longest first, deduplicated to within ~1 degree. */
 export function edgeDirections(r: Ring): number[] {
   const dirs: { a: number; len: number }[] = [];

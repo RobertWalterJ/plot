@@ -389,6 +389,13 @@ Each phase ends with something usable. Do not start a phase until the previous o
 - User-sketched road centrelines snapped to ROW standards.
 - Lot solver for one typology on rectilinear blocks, then multiple typologies with mix targets.
 - **Accept when:** a 10 ha rectangular parcel with sketched streets yields a lot fabric hitting a 3-type mix within 5% of target, with per-lot compliance.
+- **Status (December 2026): built.** The 10 ha test parcel with four sketched streets gives 254 lots at 40.2 / 29.9 / 29.9 against a 40 / 30 / 30 target, every lot compliant, in about 40 ms. Notes:
+  - Toronto 569-2013 Chapter 10 (RD, RS, RT lot frontage, lot area, setbacks, coverage, building length and depth) is transcribed with verbatim citations; zone label values (f, a) and the Lot Coverage Overlay value are inputs read from the zoning map.
+  - Zoning by-laws do not set right-of-way widths, so road classes live in a separate, clearly labelled example ruleset (`rulesets/example/road-classes.json`) for the user to replace.
+  - A by-law preset can load several ruleset files together (Toronto loads Chapter 200 and Chapter 10).
+  - Each run of street frontage claims the land within a lot depth limit (a design choice); frontages facing each other across a block split it at mid-depth; land no frontage reaches is reported as back land.
+  - Side lot lines are cut perpendicular to the frontage, so curved and angled streets work. Frontage is measured where the ruleset says (Toronto: across the lot centreline at the required front yard setback, 800.50(445)) and depth along the lot centreline. Short lots at irregular ends merge into a neighbour; anything still short is flagged as a remnant.
+  - Overrides are proposed values: as-of-right ignores them, flex accepts them within the rule, relief accepts them and logs each lot's deviation.
 
 ### Phase 3: Irregular sites, flex and relief modes
 - Curved frontages, corner lots, remnant handling.

@@ -2,8 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Circle, Layer, Line, Shape, Stage } from 'react-konva';
 import type Konva from 'konva';
 import type { Pt } from '../geometry/index.ts';
+import { moveStreetNode } from './docmodel.ts';
 import { DEFAULTS } from './defaults.ts';
 import { drawScene, screenToWorld, worldToScreen } from './draw.ts';
+import { drawSubdivision, type SubScene } from './drawSub.ts';
+import { pickZone, snapNodes, snapSegments, snapToSegments } from './streets.ts';
 import { closestOnSegment } from './edges.ts';
 import { gridStepFor, snapPoint, type SnapResult } from './snap.ts';
 import { useStore } from './store.ts';
@@ -27,11 +30,18 @@ export function Canvas() {
   const colourBy = useStore((s) => s.colourByCompliance);
   const optionIndex = useStore((s) => s.optionIndex);
   const gen = useStore((s) => s.gen);
+  const sub = useStore((s) => s.sub);
+  const streetDraft = useStore((s) => s.streetDraft);
+  const liveStreets = useStore((s) => s.liveStreets);
+  const lotColour = useStore((s) => s.lotColour);
+  const subMode = doc.mode === 'subdivision';
+  const streets = liveStreets ?? doc.streets;
   const [hover, setHover] = useState<SnapResult | null>(null);
   const pan = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; button: number } | null>(null);
 
   const ring = live ?? doc.boundary;
-  const layout = gen.result?.options[optionIndex] ?? null;
+  const layout = subMode ? null : gen.result?.options[optionIndex] ?? null;
+  const blocks = doc.zones.children.filter((c) => c.kind === 'block');
   const gridStep = gridStepFor(view.scale, DEFAULTS.gridTargetPx);
 
   useEffect(() => {
@@ -52,6 +62,13 @@ export function Canvas() {
     nodes, scale: view.scale, tolerancePx: DEFAULTS.snapTolerancePx, gridOn, gridStep, shift,
     angleStepDeg: DEFAULTS.angleStepDeg, anchor,
   });
+
+  /** Snap for street nodes: nodes first, then the site edge and other streets. */
+  const snapStreet = (w: Pt, skipId: string | undefined, anchor: Pt | undefined, shift: boolean) => {
+    const r = snapPoint(w, snapCtx(snapNodes(doc.boundary, doc.streets, skipId), anchor, shift));
+    if (r.kind !== 'none') return r.pt;
+    return snapToSegments(w, snapSegments(doc.boundary, doc.streets, skipId), DEFAULTS.snapTolerancePx / view.scale) ?? r.pt;
+  };
 
   const pointer = (e: Konva.KonvaEventObject<MouseEvent>) => {
     const p = e.target.getStage()!.getPointerPosition()!;
@@ -78,6 +95,9 @@ export function Canvas() {
     if (drawing) {
       const w = screenToWorld(p, view);
       setHover(snapPoint(w, snapCtx(drawing, drawing[drawing.length - 1], e.evt.shiftKey)));
+    } else if (streetDraft) {
+      const w = screenToWorld(p, view);
+      setHover({ pt: snapStreet(w, undefined, streetDraft[streetDraft.length - 1], e.evt.shiftKey), kind: 'none' });
     }
   };
 
@@ -87,7 +107,11 @@ export function Canvas() {
     if (!d || d.moved || d.button !== 0) return;
     const st = store.getState();
     const w = screenToWorld(pointer(e), view);
-    if (st.drawing) {
+    if (st.streetDraft) {
+      if (e.evt.detail >= 2) { setHover(null); st.finishStreet(); return; }
+      const draft = st.streetDraft;
+      st.addStreetPoint(snapStreet(w, undefined, draft[draft.length - 1], e.evt.shiftKey));
+    } else if (st.drawing) {
       const s = snapPoint(w, snapCtx(st.drawing, st.drawing[st.drawing.length - 1], e.evt.shiftKey));
       if (s.kind === 'node' && s.nodeIndex === 0 && st.drawing.length >= 3) {
         setHover(null);
@@ -99,6 +123,9 @@ export function Canvas() {
       st.startDrawing();
       const s = snapPoint(w, snapCtx([], undefined, false));
       st.addDrawingPoint(s.pt);
+    } else if (st.doc.mode === 'subdivision') {
+      const hit = pickZone(w, st.sub.fabric?.lots ?? [], st.doc.zones.children);
+      st.select({ lot: hit.lot?.id, zone: hit.block?.id });
     } else {
       st.select({});
     }
@@ -127,14 +154,32 @@ export function Canvas() {
           onMouseUp={onMouseUp}
           onMouseLeave={() => { pan.current = null; setHover(null); }}
           onWheel={onWheel}
-          style={{ cursor: drawing || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
+          style={{ cursor: drawing || streetDraft || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
         >
           <Layer listening={false}>
             <Shape
               listening={false}
               sceneFunc={(ctx) => {
                 const g = (ctx as unknown as { _context: CanvasRenderingContext2D })._context;
-                drawScene({ g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, showEdgeLabels: !drawing });
+                const scene: SubScene | null = subMode ? {
+                  w: viewport.w, h: viewport.h,
+                  blocks: blocks.map((b) => ({ id: b.id, polygon: b.geometry, program: b.program?.kind, name: b.name })),
+                  lots: sub.fabric?.lots ?? [],
+                  remnants: sub.fabric?.remnants ?? [],
+                  parking: sub.fabric?.parking ?? [],
+                  row: sub.roads?.row ?? [],
+                  streets,
+                  typologyIndex: new Map(doc.lotMix.typologies.map((t, i) => [t.id, i])),
+                  colourBy: lotColour,
+                  selectedLot: selection.lot,
+                  selectedZone: selection.zone,
+                  selectedStreet: selection.street,
+                  violatedLots: false,
+                } : null;
+                drawScene({
+                  g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, showEdgeLabels: !drawing,
+                  overlay: scene ? (c) => drawSubdivision(c, scene, view) : undefined,
+                });
               }}
             />
           </Layer>
@@ -197,6 +242,67 @@ export function Canvas() {
                 />
               );
             })}
+            {subMode && !drawing && !streetDraft && streets.map((st) => {
+              const sel = selection.street === st.id;
+              const flat = st.points.flatMap((p) => { const q = worldToScreen(p, view); return [q.x, q.y]; });
+              return (
+                <Line
+                  key={`st${st.id}`}
+                  data-testid="street"
+                  points={flat}
+                  stroke={sel ? '#f08c00' : 'transparent'}
+                  strokeWidth={sel ? 3 : 1}
+                  hitStrokeWidth={14}
+                  onMouseDown={(e) => { e.cancelBubble = true; }}
+                  onClick={(e) => { e.cancelBubble = true; useStore.getState().select({ street: st.id }); }}
+                  onMouseEnter={(e) => { e.target.getStage()!.container().style.cursor = 'pointer'; }}
+                  onMouseLeave={(e) => { e.target.getStage()!.container().style.cursor = 'default'; }}
+                />
+              );
+            })}
+            {subMode && !drawing && !streetDraft && streets.filter((st) => st.id === selection.street).flatMap((st) => st.points.map((p, i) => {
+              const q = worldToScreen(p, view);
+              const sel = selection.streetNode === i;
+              return (
+                <Circle
+                  key={`sn${st.id}-${i}`}
+                  x={q.x}
+                  y={q.y}
+                  radius={sel ? 7 : 5.5}
+                  fill={sel ? '#f08c00' : '#ffffff'}
+                  stroke="#111111"
+                  strokeWidth={1.5}
+                  draggable
+                  onMouseDown={(e) => { e.cancelBubble = true; useStore.getState().select({ street: st.id, streetNode: i }); }}
+                  onDragMove={(e) => {
+                    const w = screenToWorld(e.target.position(), view);
+                    const base = useStore.getState().doc.streets;
+                    const own = base.find((x) => x.id === st.id)!;
+                    const prev = own.points[i - 1] ?? own.points[i + 1];
+                    const r = snapStreet(w, st.id, prev, e.evt.shiftKey);
+                    e.target.position(worldToScreen(r, view));
+                    useStore.getState().setLiveStreets(moveStreetNode(base, st.id, i, r));
+                  }}
+                  onDragEnd={() => {
+                    const l = useStore.getState().liveStreets;
+                    if (l) useStore.getState().commitStreets('Move street node', l);
+                  }}
+                  onMouseEnter={(e) => { e.target.getStage()!.container().style.cursor = 'move'; }}
+                  onMouseLeave={(e) => { e.target.getStage()!.container().style.cursor = 'default'; }}
+                />
+              );
+            }))}
+            {streetDraft && (() => {
+              const pts = streetDraft.map((p) => worldToScreen(p, view));
+              const tail = hover ? [worldToScreen(hover.pt, view)] : [];
+              const flat = [...pts, ...tail].flatMap((p) => [p.x, p.y]);
+              return (
+                <>
+                  <Line points={flat} stroke="#d9480f" strokeWidth={2} dash={[6, 4]} listening={false} />
+                  {pts.map((p, i) => <Circle key={i} x={p.x} y={p.y} radius={4.5} fill="#ffffff" stroke="#d9480f" strokeWidth={1.5} listening={false} />)}
+                </>
+              );
+            })()}
             {drawing && (() => {
               const pts = drawing.map((p) => worldToScreen(p, view));
               const tail = hover ? [worldToScreen(hover.pt, view)] : [];
@@ -226,6 +332,7 @@ export function Canvas() {
         <div className="scalebar-line" style={{ width: barLen * view.scale }} />
         <span>{barLen >= 1000 ? `${barLen / 1000} km` : `${barLen} m`}</span>
       </div>
+      {streetDraft && <div className="hint">Click to add street nodes. Double-click or press Enter to finish. Esc cancels. End on the site edge or another street to join it.</div>}
       {drawing && <div className="hint">Click to add nodes. Click the first node or press Enter to close. Esc cancels. Hold Shift for 15{'\u00b0'} steps.</div>}
       {!drawing && doc.boundary.length === 0 && <div className="hint">Click on the canvas to start the site boundary, or load the sample site.</div>}
     </div>

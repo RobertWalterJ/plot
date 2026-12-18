@@ -91,6 +91,63 @@ try {
   console.log(`stalls: ${stalls}`);
   if (expectStalls) check(stalls > 0, 'layout has stalls');
 
+  // Subdivision mode: sample 10 ha site with sketched streets, lot fabric on every block.
+  await page.getByTestId('mode-subdivision').click();
+  await page.getByTestId('sample-subdivision').click();
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="site-area"]')?.getAttribute('data-m2')) > 99000);
+  check(true, 'sample subdivision site loads at 10 ha');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="zone-row"]').length >= 9, null, { timeout: 15000 });
+  check((await page.getByTestId('zone-row').count()) === 9, 'zone tree lists the site and eight blocks');
+  check(await page.getByTestId('example-note').count() === 1, 'road widths are flagged as example values');
+
+  await page.getByTestId('assign-all').selectOption('lot_fabric');
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) > 200, null, { timeout: 30000 });
+  const lots = Number(await page.getByTestId('stat-lots').innerText());
+  console.log(`lots: ${lots}`);
+  check(lots > 200, 'lots render and are counted in the stats panel');
+  const readStats = () => page.evaluate(() => ({
+    lots: Number(document.querySelector('[data-testid="stat-lots"]')?.textContent),
+    gap: document.querySelector('[data-testid="mix-gap"]')?.getAttribute('data-value'),
+    mix: [...document.querySelectorAll('[data-testid="mix-row"]')].map((r) => r.textContent),
+  }));
+  const before = await readStats();
+  const gap = Number(await page.getByTestId('mix-gap').getAttribute('data-value'));
+  check(gap <= 5, `mix gap is ${gap} points (5 or less)`);
+  check((await page.getByTestId('mix-row').count()) === 3, 'mix table shows three typologies');
+
+  // Click a lot: the detail panel shows its frontage and clauses.
+  const canvasBox = await page.locator('[data-testid="canvas"]').boundingBox();
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 120, canvasBox.y + canvasBox.height / 2 - 70);
+  await page.waitForSelector('[data-testid="lot-detail"]', { timeout: 5000 });
+  check(/\d/.test(await page.getByTestId('lot-frontage').innerText()), 'clicking a lot shows its frontage and requirements');
+
+  // Colour by status, then draw a new street and see the blocks change.
+  await page.getByTestId('colour-status').click();
+  const blocksBefore = await page.getByTestId('zone-row').count();
+  await page.getByTestId('draw-street').click();
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 60, canvasBox.y + 30);
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 60, canvasBox.y + canvasBox.height - 30);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid="zone-row"]').length > n, blocksBefore, { timeout: 15000 });
+  check(true, 'a newly drawn street cuts more blocks');
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid="zone-row"]').length === n, blocksBefore, { timeout: 15000 });
+  check(true, 'undo removes the street and restores the blocks');
+  // Lots and mix must return exactly to the values from before the street was drawn.
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) === n && document.querySelector('[data-testid="gen-status"]') === null, before.lots, { timeout: 30000 });
+  const after = await readStats();
+  check(after.lots === before.lots, `after undo the lot count is back to ${before.lots} (${after.lots})`);
+  check(JSON.stringify(after.mix) === JSON.stringify(before.mix) && after.gap === before.gap, 'after undo the mix table equals the one before');
+  await page.getByTestId('colour-typology').click();
+
+  // Back to Parking mode: the single-zone flow still works.
+  await page.getByTestId('mode-parking').click();
+  await page.waitForSelector('[data-testid="stall-count"]', { timeout: 15000 });
+  check(Number(await page.locator('[data-testid="stall-count"]').innerText()) > 0, 'parking mode still lays out stalls');
+  await page.getByTestId('mode-subdivision').click();
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) === n, before.lots, { timeout: 30000 });
+  await page.waitForTimeout(500);
+
   const stored = await page.evaluate(() => Object.keys(localStorage));
   check(stored.every((k) => k.startsWith('plot:')), `storage keys are prefixed (${stored.join(', ')})`);
   check(errors.length === 0, `no console errors ${errors.join(' | ')}`);

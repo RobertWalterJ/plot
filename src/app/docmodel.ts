@@ -1,0 +1,208 @@
+/**
+ * The saved project shape and the pure edits made to it. The store wraps
+ * these in undoable commands; keeping them here makes them testable.
+ */
+import { intersection, polygon, polygonArea, totalArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
+import type { MixBasis, Typology } from '../generators/lots/index.ts';
+import type { ComplianceMode } from '../rules/index.ts';
+import { newId, updateNode, zone, type ProgramKind, type ZoneNode } from '../core/zones.ts';
+import { DEFAULTS, type ParamsForm } from './defaults.ts';
+import { currentPresetId, defaultPresetId } from './rulesets.ts';
+
+export type EditorMode = 'parking' | 'subdivision';
+
+/** A street centreline as the user sketched it. */
+export interface Street { id: string; points: Pt[]; roadClass: string }
+
+export interface LotMix { typologies: Typology[]; mixBasis: MixBasis }
+
+/** The saved, undoable part of a project. */
+export interface Doc {
+  boundary: Ring;
+  /** Other polygons from an import, kept for listing and swapping in. */
+  others: { label: string; ring: Ring }[];
+  zoningId: string;
+  accessId: string;
+  engineeringId: string;
+  settings: Record<string, string>;
+  params: ParamsForm;
+  mode: EditorMode;
+  streets: Street[];
+  /** Zone tree: the site, with blocks (kept in step with the road generator) and any hand-drawn sub-areas. */
+  zones: ZoneNode;
+  lotMix: LotMix;
+}
+
+export const SITE_ID = 'site';
+
+const emptyPolygon = (): Polygon => ({ outer: [], holes: [] });
+
+export const siteGeometry = (boundary: Ring): Polygon => (boundary.length >= 3 ? polygon(boundary) : emptyPolygon());
+
+export const programForMode = (m: EditorMode): ProgramKind => (m === 'parking' ? 'surface_parking' : 'road_network');
+
+export function makeRoot(boundary: Ring, mode: EditorMode = 'parking'): ZoneNode {
+  return zone('site', 'Site', siteGeometry(boundary), { id: SITE_ID, program: { kind: programForMode(mode) } });
+}
+
+export const defaultTypologies = (): Typology[] => [
+  { id: 'detached', kind: 'detached', label: 'Detached', zone: 'RD', share: 40 },
+  { id: 'semi', kind: 'semi-detached', label: 'Semi-detached', zone: 'RS', share: 30 },
+  { id: 'town', kind: 'townhouse', label: 'Townhouse', zone: 'RT', share: 30, unitsPerRow: { min: 3, max: 6 }, individualDriveway: true },
+];
+
+export const defaultMix = (): LotMix => ({ typologies: defaultTypologies(), mixBasis: 'units' });
+
+export const freshDoc = (): Doc => ({
+  boundary: [],
+  others: [],
+  zoningId: defaultPresetId('zoning'),
+  accessId: defaultPresetId('accessibility'),
+  engineeringId: defaultPresetId('engineering'),
+  settings: {},
+  params: structuredClone(DEFAULTS.params),
+  mode: 'parking',
+  streets: [],
+  zones: makeRoot([]),
+  lotMix: defaultMix(),
+});
+
+const isTypology = (t: unknown): t is Typology =>
+  !!t && typeof t === 'object' && typeof (t as Typology).id === 'string' && typeof (t as Typology).kind === 'string' && typeof (t as Typology).share === 'number';
+
+/**
+ * Bring any saved project up to the current shape. A save from before the
+ * zone tree (only a boundary and parking settings) opens as a parking project.
+ */
+export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
+  const base = freshDoc();
+  const r = raw ?? {};
+  const merged: Doc = { ...base, ...r, params: { ...base.params, ...(r.params ?? {}) } };
+  merged.mode = r.mode === 'subdivision' ? 'subdivision' : 'parking';
+  merged.streets = Array.isArray(r.streets)
+    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points }))
+    : [];
+  merged.lotMix = r.lotMix && Array.isArray(r.lotMix.typologies) && r.lotMix.typologies.every(isTypology)
+    ? { typologies: r.lotMix.typologies, mixBasis: r.lotMix.mixBasis ?? 'units' }
+    : defaultMix();
+  merged.zones = r.zones && typeof r.zones === 'object' && r.zones.id && Array.isArray(r.zones.children)
+    ? { ...r.zones, geometry: siteGeometry(merged.boundary) }
+    : makeRoot(merged.boundary, merged.mode);
+  // Preset ids can be renamed; older saves keep working through aliases.
+  merged.zoningId = currentPresetId(merged.zoningId);
+  merged.accessId = currentPresetId(merged.accessId);
+  merged.engineeringId = currentPresetId(merged.engineeringId || base.engineeringId);
+  return merged;
+}
+
+/** The preset ids a zone runs with unless it sets its own. */
+export const defaultPresetIds = (d: Pick<Doc, 'zoningId' | 'accessId' | 'engineeringId'>) => [d.zoningId, d.accessId, d.engineeringId].filter(Boolean);
+
+// ---- streets ----
+
+export const addStreet = (streets: readonly Street[], points: Pt[], roadClass: string): { streets: Street[]; id: string } => {
+  const id = newId('s');
+  return { id, streets: [...streets, { id, points, roadClass }] };
+};
+
+export const replaceStreet = (streets: readonly Street[], id: string, fn: (s: Street) => Street): Street[] => streets.map((s) => (s.id === id ? fn(s) : s));
+
+export const removeStreet = (streets: readonly Street[], id: string): Street[] => streets.filter((s) => s.id !== id);
+
+/** Remove one node; a street left with fewer than two nodes goes away. */
+export function removeStreetNode(streets: readonly Street[], id: string, node: number): Street[] {
+  return streets.flatMap((s) => {
+    if (s.id !== id) return [s];
+    const points = s.points.filter((_, i) => i !== node);
+    return points.length >= 2 ? [{ ...s, points }] : [];
+  });
+}
+
+export const moveStreetNode = (streets: readonly Street[], id: string, node: number, p: Pt): Street[] =>
+  replaceStreet(streets, id, (s) => ({ ...s, points: s.points.map((q, i) => (i === node ? p : q)) }));
+
+// ---- zones ----
+
+/**
+ * Keep the block nodes in step with the road generator's blocks. A new block
+ * takes the program and rules of the old block it mostly covers (so a block
+ * that is split keeps its program on both halves) and keeps that block's id
+ * the first time. Returns the same object when nothing changed.
+ */
+export function syncBlocks(root: ZoneNode, boundary: Ring, blocks: readonly Polygon[]): ZoneNode {
+  const old = root.children.filter((c) => c.kind === 'block');
+  const rest = root.children.filter((c) => c.kind !== 'block');
+  const claimed = new Set<string>();
+  const next: ZoneNode[] = blocks.map((g, i) => {
+    const name = `Block ${i + 1}`;
+    let best: ZoneNode | undefined;
+    let bestArea = 0;
+    for (const o of old) {
+      const a = totalArea(intersection([g], [o.geometry]));
+      if (a > bestArea) { best = o; bestArea = a; }
+    }
+    const matched = best && bestArea >= 0.5 * polygonArea(g) ? best : undefined;
+    if (!matched) return zone('block', name, g, { source: 'generated' });
+    const keepId = !claimed.has(matched.id);
+    claimed.add(matched.id);
+    return { ...matched, id: keepId ? matched.id : newId('b'), name, geometry: g, children: keepId ? matched.children : [] };
+  });
+  const geometry = siteGeometry(boundary);
+  const candidate: ZoneNode = { ...root, geometry, children: [...next, ...rest] };
+  const same = JSON.stringify(candidate.geometry) === JSON.stringify(root.geometry)
+    && JSON.stringify(candidate.children) === JSON.stringify(root.children);
+  return same ? root : candidate;
+}
+
+export const setProgram = (root: ZoneNode, id: string, kind: ProgramKind | null): ZoneNode =>
+  updateNode(root, id, (n) => ({ ...n, program: kind ? { kind, params: n.program?.params } : undefined }));
+
+/** Give every block the same program. */
+export const setAllBlocks = (root: ZoneNode, kind: ProgramKind | null): ZoneNode => ({
+  ...root,
+  children: root.children.map((c) => (c.kind === 'block' ? { ...c, program: kind ? { kind, params: c.program?.params } : undefined } : c)),
+});
+
+/** Set or clear (mode undefined) a zone's compliance mode; blocks inherit from the site. */
+export const setZoneMode = (root: ZoneNode, id: string, mode: ComplianceMode | undefined): ZoneNode =>
+  updateNode(root, id, (n) => {
+    const rules = { ...(n.rules ?? {}) };
+    if (mode) rules.mode = mode; else delete rules.mode;
+    return { ...n, rules: Object.keys(rules).length ? rules : undefined };
+  });
+
+/** Set (value is a number) or clear (null) one rule override on a zone. */
+export const setOverride = (root: ZoneNode, id: string, ruleId: string, value: number | null): ZoneNode =>
+  updateNode(root, id, (n) => {
+    const overrides: Record<string, number> = { ...(n.rules?.overrides ?? {}) };
+    if (value === null) delete overrides[ruleId]; else overrides[ruleId] = value;
+    const rules = { ...(n.rules ?? {}) };
+    if (Object.keys(overrides).length) rules.overrides = overrides; else delete rules.overrides;
+    return { ...n, rules: Object.keys(rules).length ? rules : undefined };
+  });
+
+/** Which layer set a rule's value: the deepest layer that has it. */
+export function overrideSource(layers: readonly { name: string; values: Readonly<Record<string, number>> }[], ruleId: string): { name: string; value: number } | undefined {
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const v = layers[i]!.values[ruleId];
+    if (v !== undefined) return { name: layers[i]!.name, value: v };
+  }
+  return undefined;
+}
+
+// ---- mix ----
+
+export const patchTypology = (mix: LotMix, id: string, patch: Partial<Typology>): LotMix => ({
+  ...mix,
+  typologies: mix.typologies.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+});
+
+export function addTypology(mix: LotMix, kind: Typology['kind']): LotMix {
+  const n = mix.typologies.filter((t) => t.kind === kind).length + 1;
+  const zoneCode = kind === 'detached' ? 'RD' : kind === 'semi-detached' ? 'RS' : 'RT';
+  const label = `${kind === 'detached' ? 'Detached' : kind === 'semi-detached' ? 'Semi-detached' : 'Townhouse'} ${n}`;
+  const t: Typology = { id: newId('t'), kind, label, zone: zoneCode, share: 10, ...(kind === 'townhouse' ? { unitsPerRow: { min: 3, max: 6 }, individualDriveway: true } : {}) };
+  return { ...mix, typologies: [...mix.typologies, t] };
+}
+
+export const removeTypology = (mix: LotMix, id: string): LotMix => ({ ...mix, typologies: mix.typologies.filter((t) => t.id !== id) });

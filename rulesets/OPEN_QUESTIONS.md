@@ -11,7 +11,28 @@ Where a reading is a matter of judgement, the ruleset exposes it as an
 
 1. **Rule ids not yet transcribed.** Chapter 200 parking rates (Table
    200.5.10.1), visitor parking (200.10), Chapter 230 bicycle parking, and
-   landscaping of surface parking.
+   landscaping of surface parking. In Chapter 10: major-street townhouse
+   rules, 'au' (lot area per townhouse unit), front yard landscaping
+   (10.5.50.10), the RD side yard shift (10.20.40.70(4)) and houseplex
+   provisions.
+2. **Semi-detached lot area with no 'a' value.** 10.40.30.10(1)(C) says the
+   minimum lot area is "the required minimum lot frontage multiplied by 30
+   metres". For one lot of a semi-detached house on two lots, the ruleset uses
+   that lot's own required frontage (50 percent of 15.0 m, so 7.5 m x 30 m =
+   225 m²), not the full 15.0 m (450 m²). Please confirm.
+3. **RS side yard for a semi-detached lot.** 10.40.40.70(3) keys the side yard
+   to "the required minimum lot frontage for a permitted residential
+   building". The ruleset reads that as the per-lot frontage (7.5 m gives
+   0.9 m). If it means the whole building's frontage (15.0 m gives 1.5 m),
+   change the cases.
+4. **Common walls.** Semi-detached and townhouse lots get no side yard along
+   the shared wall on the lot line. No clause found states this outright;
+   it follows from the building type definitions in Chapter 800. Please
+   confirm or point to the clause.
+5. **Road classes.** Zoning by-laws do not set right-of-way widths.
+   `rulesets/example/road-classes.json` holds the example widths from
+   SPEC.md 6.1 (local 18 m, collector 23 m, laneway 8 m) and is marked as
+   example values. A Toronto engineering ruleset needs its own source.
 
 ## Decided (2026-12-18)
 

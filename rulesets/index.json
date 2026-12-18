@@ -7,7 +7,8 @@
       "kind": "zoning",
       "jurisdiction": "City of Toronto, Ontario",
       "files": [
-        "toronto-569-2013/chapter-200-parking.json"
+        "toronto-569-2013/chapter-200-parking.json",
+        "toronto-569-2013/residential-zones.json"
       ],
       "aliases": [
         "toronto-569-2013/chapter-200-parking"

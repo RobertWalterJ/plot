@@ -7,7 +7,7 @@
  * Pure function. The snap distance is a drawing tolerance, not a standard.
  */
 import {
-  bufferLine, closestOnSegment, difference, intersection, lineLength, polygonArea, pt, totalArea, union,
+  bufferLine, closestOnSegment, difference, intersection, lineLength, offset, polygonArea, pt, totalArea, union,
   type Polygon, type Pt,
 } from '../../geometry/index.ts';
 import { resolve, resolveIfApplicable, type LoadedRuleset, type Requirement, type ResolveOptions, type Violation } from '../../rules/index.ts';
@@ -27,6 +27,8 @@ export interface RoadInput {
   snapDistance?: number;
   /** Blocks smaller than this are reported as remnants, not blocks (m2). */
   minBlockArea?: number;
+  /** Drawing tolerance: block necks narrower than this split off as remnant slivers (m). */
+  sliverWidth?: number;
 }
 
 export interface RoadSegment {
@@ -114,10 +116,17 @@ export function generateRoads(input: RoadInput): RoadResult {
   });
 
   const rowUnion = union(roads.flatMap((r) => r.row));
-  const pieces = difference([site], rowUnion);
+  // Open the blocks (shrink, then grow back) so slivers narrower than the
+  // drawing tolerance, where a street meets the boundary at a glancing angle,
+  // split off as remnants instead of joining blocks together.
+  const raw = difference([site], rowUnion);
+  const half = (input.sliverWidth ?? 0.5) / 2;
+  const pieces = half > 0 ? intersection(offset(offset(raw, -half), half), raw) : raw;
+  // Slivers are reported as remnants; specks under 0.01 m2 left by the mitred offsets are dropped.
+  const slivers = half > 0 ? difference(raw, pieces).filter((p) => polygonArea(p) >= 0.01) : [];
   const minBlock = input.minBlockArea ?? 0;
   const blocks = pieces.filter((p) => polygonArea(p) >= minBlock);
-  const remnants = pieces.filter((p) => polygonArea(p) < minBlock);
+  const remnants = [...pieces.filter((p) => polygonArea(p) < minBlock), ...slivers];
 
   // Optional checks, only where the ruleset has them.
   for (const j of rules.rules.has('road.intersection.angle.min') ? junctions : []) {

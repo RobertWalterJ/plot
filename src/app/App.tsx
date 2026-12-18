@@ -5,9 +5,15 @@ import { BylawPanel } from './panels/BylawPanel.tsx';
 import { ParamsPanel } from './panels/ParamsPanel.tsx';
 import { SitePanel } from './panels/SitePanel.tsx';
 import { StatsPanel } from './panels/StatsPanel.tsx';
+import { LotDetail } from './panels/LotDetail.tsx';
+import { MixPanel } from './panels/MixPanel.tsx';
+import { StreetsPanel } from './panels/StreetsPanel.tsx';
+import { SubStatsPanel } from './panels/SubStatsPanel.tsx';
+import { ZonePanel } from './panels/ZonePanel.tsx';
 import { DEFAULTS } from './defaults.ts';
 import { saveDoc, useStore } from './store.ts';
 import { useParking } from './useParking.ts';
+import { useSubdivision } from './useSubdivision.ts';
 
 function useKeys() {
   useEffect(() => {
@@ -26,12 +32,15 @@ function useKeys() {
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         s.redo();
+      } else if (e.key === 'Enter' && s.streetDraft) {
+        e.preventDefault();
+        s.finishStreet();
       } else if (e.key === 'Enter' && s.drawing) {
         e.preventDefault();
         if (s.drawing.length >= 3) s.closeDrawing();
       } else if (e.key === 'Escape') {
-        if (s.drawing) s.cancelDrawing(); else s.select({});
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && !s.drawing) {
+        if (s.streetDraft) s.cancelStreet(); else if (s.drawing) s.cancelDrawing(); else s.select({});
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && !s.drawing && !s.streetDraft) {
         e.preventDefault();
         s.deleteSelectedNode();
       }
@@ -57,20 +66,31 @@ export function App() {
   useKeys();
   useAutosave();
   useParking();
+  useSubdivision();
+  const mode = useStore((s) => s.doc.mode);
+  const setMode = useStore((s) => s.setMode);
+  const sub = mode === 'subdivision';
   return (
     <div className="app">
       <header className="top">
         <h1>Plot</h1>
-        <span className="tag">Surface parking</span>
+        <div className="seg" role="group" aria-label="Mode">
+          <button className={!sub ? 'on' : ''} aria-pressed={!sub} onClick={() => setMode('parking')} data-testid="mode-parking">Parking</button>
+          <button className={sub ? 'on' : ''} aria-pressed={sub} onClick={() => setMode('subdivision')} data-testid="mode-subdivision">Subdivision</button>
+        </div>
         <About />
       </header>
       <aside className="side left">
         <SitePanel />
+        {sub && <StreetsPanel />}
         <BylawPanel />
-        <ParamsPanel />
+        {sub ? <MixPanel /> : <ParamsPanel />}
+        {sub && <ParamsPanel />}
       </aside>
       <main className="center"><Canvas /></main>
-      <aside className="side right"><StatsPanel /></aside>
+      <aside className="side right">
+        {sub ? (<><LotDetail /><ZonePanel /><SubStatsPanel /></>) : <StatsPanel />}
+      </aside>
     </div>
   );
 }

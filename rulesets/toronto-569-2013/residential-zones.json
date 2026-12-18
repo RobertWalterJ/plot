@@ -7,6 +7,35 @@
   "sourceVersion": "Version Date: July 31, 2024, including City-wide Amendments up to April 30, 2026",
   "sourceUrl": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10.htm",
   "review": "Transcribed 2026-12-18 from the office consolidation web pages for Sections 10.5, 10.20, 10.40 and 10.60. Zone label values (f, a) and the Lot Coverage Overlay value are inputs, read from the Zoning By-law Map for the site. Values are not yet marked verified. Open items are in rulesets/OPEN_QUESTIONS.md.",
+  "options": [
+    {
+      "id": "frontageMeasurement",
+      "title": "Where lot frontage is measured",
+      "description": "Chapter 800 measures lot frontage between the side lot lines along a line perpendicular to the lot centreline at the required minimum front yard setback. The front lot line choice is for comparison or for by-laws that measure at the street.",
+      "choices": [
+        {
+          "value": "front-setback",
+          "label": "At the required front yard setback (Chapter 800 definition)",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "800.50(445)",
+            "text": "Lot Frontage means the horizontal distance between the side lot lines of a lot , or the projection of the side lot lines , measured along a straight line drawn perpendicular to the lot centreline at the required minimum front yard setback .",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter800.htm"
+          }
+        },
+        {
+          "value": "front-lot-line",
+          "label": "Along the front lot line",
+          "citation": {
+            "document": "Plot",
+            "clause": "Comparison option",
+            "text": "Measures frontage along the front lot line, as some other by-laws do. Not the Toronto definition."
+          }
+        }
+      ],
+      "default": "front-setback"
+    }
+  ],
   "rules": [
     {
       "id": "lot.frontage.min",

@@ -1,20 +1,20 @@
 import { create } from 'zustand';
 import type { Pt, Ring } from '../geometry/index.ts';
 import type { ParkingResult } from '../generators/parking/types.ts';
-import { DEFAULTS, type ParamsForm } from './defaults.ts';
+import type { RoadResult } from '../generators/roads/index.ts';
+import type { ProgramKind, ZoneNode } from '../core/zones.ts';
+import type { ComplianceMode } from '../rules/index.ts';
+import { DEFAULTS } from './defaults.ts';
+import {
+  addStreet, freshDoc, migrateDoc, moveStreetNode, programForMode, removeStreet, removeStreetNode, replaceStreet, setAllBlocks, setOverride,
+  setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Street,
+} from './docmodel.ts';
 import { insertNode, removeNode, setEdge } from './edges.ts';
-import { currentPresetId, defaultPresetId } from './rulesets.ts';
+import { SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS } from './sample.ts';
+import type { FabricResult } from './subdivide.ts';
 
-/** The saved, undoable part of a project. */
-export interface Doc {
-  boundary: Ring;
-  /** Other polygons from an import, kept for listing and swapping in. */
-  others: { label: string; ring: Ring }[];
-  zoningId: string;
-  accessId: string;
-  settings: Record<string, string>;
-  params: ParamsForm;
-}
+export type { Doc, EditorMode, Street };
+export { freshDoc };
 
 /** A command stores the fields it changes before and after; undo restores `before`. */
 interface Command {
@@ -25,27 +25,23 @@ interface Command {
   after: Partial<Doc>;
 }
 
-export interface Selection { node?: number; edge?: number }
+export interface Selection {
+  node?: number;
+  edge?: number;
+  /** Subdivision mode: a street, one of its nodes, a zone (block) and a lot. */
+  street?: string;
+  streetNode?: number;
+  zone?: string;
+  lot?: string;
+}
 export interface View { ox: number; oy: number; scale: number }
-
-export const freshDoc = (): Doc => ({
-  boundary: [],
-  others: [],
-  zoningId: defaultPresetId('zoning'),
-  accessId: defaultPresetId('accessibility'),
-  settings: {},
-  params: structuredClone(DEFAULTS.params),
-});
 
 export function loadSaved(): Doc {
   try {
     const raw = localStorage.getItem(DEFAULTS.storageKey);
     if (!raw) return freshDoc();
     const d = JSON.parse(raw) as { doc?: Partial<Doc> };
-    const base = freshDoc();
-    const doc = { ...base, ...d.doc, params: { ...base.params, ...(d.doc?.params ?? {}) } };
-    // Preset ids can be renamed; older saves keep working through aliases.
-    return { ...doc, zoningId: currentPresetId(doc.zoningId), accessId: currentPresetId(doc.accessId) };
+    return migrateDoc(d.doc);
   } catch {
     return freshDoc();
   }
@@ -66,6 +62,18 @@ export interface GenState {
   error?: string;
 }
 
+/** Results of the subdivision generators (not saved). */
+export interface SubState {
+  status: 'idle' | 'running' | 'done' | 'error';
+  roads?: RoadResult;
+  fabric?: FabricResult;
+  fabricStatus: 'idle' | 'running' | 'done' | 'error';
+  error?: string;
+  wallMs?: number;
+}
+
+export type LotColour = 'typology' | 'status';
+
 interface Store {
   doc: Doc;
   undoStack: Command[];
@@ -82,6 +90,13 @@ interface Store {
   optionIndex: number;
   gen: GenState;
   message: string;
+  sub: SubState;
+  /** Points placed so far for a new street, or null when not drawing one. */
+  streetDraft: Pt[] | null;
+  streetClass: string;
+  /** Live streets while a node is being dragged (not yet in history). */
+  liveStreets: Street[] | null;
+  lotColour: LotColour;
 
   run: (label: string, patch: Partial<Doc>, key?: string) => void;
   undo: () => void;
@@ -106,6 +121,28 @@ interface Store {
   setMessage: (m: string) => void;
   loadBoundary: (ring: Ring, others?: { label: string; ring: Ring }[]) => void;
   reset: () => void;
+
+  setMode: (m: EditorMode) => void;
+  startStreet: () => void;
+  addStreetPoint: (p: Pt) => void;
+  finishStreet: () => void;
+  cancelStreet: () => void;
+  setStreetClass: (c: string) => void;
+  setLiveStreets: (s: Street[] | null) => void;
+  commitStreets: (label: string, streets: Street[]) => void;
+  moveStreetNodeTo: (id: string, node: number, p: Pt) => void;
+  deleteSelectedStreet: () => void;
+  setLotColour: (c: LotColour) => void;
+  /** Take the road generator's result: store it and keep the block nodes in step (no history entry). */
+  applyRoads: (r: RoadResult, wallMs: number) => void;
+  setSub: (p: Partial<SubState>) => void;
+  editZones: (label: string, fn: (root: ZoneNode) => ZoneNode, key?: string) => void;
+  assignProgram: (id: string, kind: ProgramKind | null) => void;
+  assignAllBlocks: (kind: ProgramKind | null) => void;
+  assignZoneMode: (id: string, mode: ComplianceMode | undefined) => void;
+  setZoneOverride: (id: string, ruleId: string, value: number | null) => void;
+  setLotMix: (label: string, mix: LotMix, key?: string) => void;
+  loadSampleSubdivision: () => void;
 }
 
 const COALESCE_MS = 800;
@@ -143,6 +180,11 @@ export const useStore = create<Store>((set, get) => ({
   optionIndex: 0,
   gen: { status: 'idle' },
   message: '',
+  sub: { status: 'idle', fabricStatus: 'idle' },
+  streetDraft: null,
+  streetClass: 'local',
+  liveStreets: null,
+  lotColour: 'typology',
 
   run: (label, patch, key = label) => {
     const { doc, undoStack } = get();
@@ -163,14 +205,14 @@ export const useStore = create<Store>((set, get) => ({
     const { undoStack, redoStack, doc } = get();
     const c = undoStack[undoStack.length - 1];
     if (!c) return;
-    set({ doc: applyPatch(doc, c.before), undoStack: undoStack.slice(0, -1), redoStack: [...redoStack, c], selection: {}, live: null });
+    set({ doc: applyPatch(doc, c.before), undoStack: undoStack.slice(0, -1), redoStack: [...redoStack, c], selection: {}, live: null, liveStreets: null });
   },
 
   redo: () => {
     const { undoStack, redoStack, doc } = get();
     const c = redoStack[redoStack.length - 1];
     if (!c) return;
-    set({ doc: applyPatch(doc, c.after), redoStack: redoStack.slice(0, -1), undoStack: [...undoStack, { ...c, at: 0 }], selection: {}, live: null });
+    set({ doc: applyPatch(doc, c.after), redoStack: redoStack.slice(0, -1), undoStack: [...undoStack, { ...c, at: 0 }], selection: {}, live: null, liveStreets: null });
   },
 
   startDrawing: () => set({ drawing: [], selection: {}, live: null }),
@@ -200,6 +242,7 @@ export const useStore = create<Store>((set, get) => ({
   },
   deleteSelectedNode: () => {
     const { selection, doc } = get();
+    if (selection.street) { get().deleteSelectedStreet(); return; }
     if (selection.node === undefined) return;
     if (doc.boundary.length <= 3) {
       set({ message: 'A boundary needs at least three nodes.' });
@@ -232,8 +275,86 @@ export const useStore = create<Store>((set, get) => ({
     get().fit();
   },
   reset: () => {
-    set({ doc: freshDoc(), undoStack: [], redoStack: [], drawing: null, live: null, selection: {}, gen: { status: 'idle' } });
+    set({ doc: freshDoc(), undoStack: [], redoStack: [], drawing: null, live: null, selection: {}, gen: { status: 'idle' }, sub: { status: 'idle', fabricStatus: 'idle' }, streetDraft: null, liveStreets: null });
+    get().fit();
+  },
+
+  setMode: (m) => {
+    const { doc } = get();
+    if (doc.mode === m) return;
+    // A view choice, not an edit: it is saved but has no undo step.
+    set({
+      doc: { ...doc, mode: m, zones: { ...doc.zones, geometry: siteGeometry(doc.boundary), program: { kind: programForMode(m) } } },
+      selection: {}, drawing: null, streetDraft: null, liveStreets: null,
+    });
+  },
+
+  startStreet: () => set({ streetDraft: [], drawing: null, selection: {}, liveStreets: null }),
+  addStreetPoint: (p) => set((s) => ({ streetDraft: [...(s.streetDraft ?? []), p] })),
+  finishStreet: () => {
+    const { streetDraft, doc, streetClass } = get();
+    if (!streetDraft) return;
+    // A double click can leave two points in the same place.
+    const pts = streetDraft.filter((p, i) => i === 0 || Math.hypot(p.x - streetDraft[i - 1]!.x, p.y - streetDraft[i - 1]!.y) > 1e-6);
+    set({ streetDraft: null });
+    if (pts.length < 2) return;
+    const r = addStreet(doc.streets, pts, streetClass);
+    get().run('Add street', { streets: r.streets }, `street:${r.id}`);
+    set({ selection: { street: r.id } });
+  },
+  cancelStreet: () => set({ streetDraft: null }),
+  setStreetClass: (c) => {
+    set({ streetClass: c });
+    const { selection, doc } = get();
+    if (selection.street) get().run('Street class', { streets: replaceStreet(doc.streets, selection.street, (x) => ({ ...x, roadClass: c })) }, `class:${selection.street}`);
+  },
+  setLiveStreets: (s) => set({ liveStreets: s }),
+  commitStreets: (label, streets) => {
+    set({ liveStreets: null });
+    get().run(label, { streets }, `${label}:${Date.now()}`);
+  },
+  moveStreetNodeTo: (id, node, p) => {
+    get().commitStreets('Move street node', moveStreetNode(get().doc.streets, id, node, p));
+  },
+  deleteSelectedStreet: () => {
+    const { selection, doc } = get();
+    if (!selection.street) return;
+    const street = doc.streets.find((x) => x.id === selection.street);
+    if (!street) return;
+    if (selection.streetNode !== undefined && street.points.length > 2) {
+      get().run('Delete street node', { streets: removeStreetNode(doc.streets, street.id, selection.streetNode) }, `delnode:${Date.now()}`);
+      set({ selection: { street: street.id } });
+    } else {
+      get().run('Delete street', { streets: removeStreet(doc.streets, street.id) }, `delstreet:${Date.now()}`);
+      set({ selection: {} });
+    }
+  },
+  setLotColour: (c) => set({ lotColour: c }),
+
+  applyRoads: (r, wallMs) => set((s) => {
+    const zones = syncBlocks(s.doc.zones, s.doc.boundary, r.blocks);
+    return { doc: zones === s.doc.zones ? s.doc : { ...s.doc, zones }, sub: { ...s.sub, status: 'done', roads: r, wallMs, error: undefined } };
+  }),
+  setSub: (p) => set((s) => ({ sub: { ...s.sub, ...p } })),
+
+  editZones: (label, fn, key = label) => get().run(label, { zones: fn(get().doc.zones) }, key),
+  assignProgram: (id, kind) => get().editZones('Assign program', (z) => setProgram(z, id, kind), `program:${id}`),
+  assignAllBlocks: (kind) => get().editZones('Assign program to all blocks', (z) => setAllBlocks(z, kind), `programs:${Date.now()}`),
+  assignZoneMode: (id, mode) => get().editZones('Compliance mode', (z) => setZoneMode(z, id, mode), `zmode:${id}`),
+  setZoneOverride: (id, ruleId, value) => get().editZones('Rule override', (z) => setOverride(z, id, ruleId, value), `ovr:${id}:${ruleId}`),
+  setLotMix: (label, mix, key = label) => get().run(label, { lotMix: mix }, key),
+
+  loadSampleSubdivision: () => {
+    set({ drawing: null, streetDraft: null, selection: {}, live: null, liveStreets: null });
+    get().run('Load sample subdivision', {
+      boundary: SAMPLE_SUBDIVISION_SITE,
+      others: [],
+      streets: SAMPLE_SUBDIVISION_STREETS.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })),
+      zones: makeRoot(SAMPLE_SUBDIVISION_SITE, 'subdivision'),
+    }, `sample:${Date.now()}`);
     get().fit();
   },
 }));
+
+export type { Ring };
 

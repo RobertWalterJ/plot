@@ -49,3 +49,16 @@ legend { font-size: 12px; color: #4b5258; padding: 0 4px; }
 .scalebar { position: absolute; left: 12px; bottom: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #444a50; pointer-events: none; }
 .scalebar-line { height: 5px; border: 1.5px solid #444a50; border-top: none; }
 .hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; background: rgba(29,33,37,.85); color: #fff; padding: 5px 12px; border-radius: 14px; pointer-events: none; white-space: nowrap; }
+
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 4px 4px 0; }
+.seg button.on, button.on { background: #1d2125; color: #fff; border-color: #1d2125; }
+button.link { border: none; background: none; padding: 0; color: #1c5fb8; text-align: left; }
+button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
+.list li.sel { background: #fff4e0; }
+.swatch { display: inline-block; width: 10px; height: 10px; border: 1px solid #5b6168; border-radius: 2px; vertical-align: -1px; }
+.zones li { display: flex; }
+.notes li { display: list-item; list-style: disc; margin-left: 14px; border: none; }
+code { font-size: 11px; }

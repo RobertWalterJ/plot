@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { difference, intersection, offset, polygon, pt, totalArea } from '../../src/geometry/index.ts';
+import { generateRoads, type Centreline } from '../../src/generators/roads/index.ts';
+import { generateLots, type Typology } from '../../src/generators/lots/index.ts';
+import { compare, lotMeasures } from '../../src/core/index.ts';
+import { buildReliefSchedule, combineRulesets, loadRuleset, reliefScheduleCsv } from '../../src/rules/index.ts';
+import { readJson } from '../helpers.ts';
+
+const rules = combineRulesets(
+  loadRuleset(readJson('rulesets/toronto-569-2013/residential-zones.json')),
+  loadRuleset(readJson('rulesets/example/road-classes.json')),
+);
+const mix: Typology[] = [
+  { id: 'detached', kind: 'detached', zone: 'RD', share: 40 },
+  { id: 'semi', kind: 'semi-detached', zone: 'RS', share: 30 },
+  { id: 'town', kind: 'townhouse', zone: 'RT', share: 30, unitsPerRow: { min: 3, max: 6 } },
+];
+type Fx = { site: number[][]; centrelines: { id: string; roadClass: string; points: number[][] }[]; snapDistance?: number };
+const load = (f: string) => {
+  const fx = readJson(f) as Fx;
+  return {
+    site: polygon(fx.site.map(([x, y]) => pt(x!, y!))),
+    centrelines: fx.centrelines.map((c) => ({ ...c, points: c.points.map(([x, y]) => pt(x!, y!)) })) as Centreline[],
+    snap: fx.snapDistance,
+  };
+};
+
+describe('irregular sites', () => {
+  const c = load('fixtures/curved-site.json');
+  const roads = generateRoads({ site: c.site, centrelines: c.centrelines, rules, snapDistance: c.snap });
+
+  it('splits blocks at a glancing street end instead of joining them by a sliver', () => {
+    expect(roads.blocks).toHaveLength(3);
+  });
+
+  const res = generateLots({ blocks: roads.blocks, row: roads.row, typologies: mix, mixBasis: 'units', rules, mode: 'as-of-right', maxLotDepth: 40 });
+
+  it('lays lots along a curved street with every lot compliant', () => {
+    expect(res.lots.length).toBeGreaterThan(60);
+    expect(res.violations).toEqual([]);
+    expect(res.maxMixGap).toBeLessThanOrEqual(5);
+  });
+
+  it('accounts for every square metre: lots plus remnants fill the blocks with no overlap', () => {
+    const pieces = [...res.lots.map((l) => l.polygon), ...res.remnants.map((r) => r.polygon)];
+    expect(totalArea(difference(roads.blocks, pieces))).toBeLessThan(1e-3);
+    let overlap = 0;
+    for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) overlap += totalArea(intersection([pieces[i]!], [pieces[j]!]));
+    expect(overlap).toBeLessThan(1e-3);
+  });
+
+  it('caps lot depth and leaves the rest as back land', () => {
+    // Every part of every lot is within the 40 m limit of a street.
+    const reach = offset(roads.row, 40 + 0.05); // mitred buffers on a curve differ by millimetres
+    expect(res.lots.every((l) => totalArea(difference([l.polygon], reach)) < 1e-3)).toBe(true);
+    expect(res.remnants.some((r) => r.reason.startsWith('Back land'))).toBe(true);
+  });
+
+  it('merges short lots at irregular block ends rather than leaving them below the minimum', () => {
+    expect(res.lots.some((l) => l.merged)).toBe(true);
+    expect(res.lots.filter((l) => l.merged).every((l) => l.status === 'pass')).toBe(true);
+  });
+});
+
+describe('frontage measurement', () => {
+  // A block whose west end is angled: the end lot is a trapezoid, narrower at the street.
+  const block = polygon([pt(10, 0), pt(100, 0), pt(100, 33), pt(0, 33)]);
+  const row = [polygon([pt(-50, -18), pt(150, -18), pt(150, 0), pt(-50, 0)])];
+  const one: Typology[] = [{ id: 'detached', kind: 'detached', zone: 'RD', share: 1 }];
+
+  it('measures at the required front yard setback by default (800.50(445))', () => {
+    const r = generateLots({ blocks: [block], row, typologies: one, mixBasis: 'units', rules, mode: 'as-of-right' });
+    const end = r.lots.find((l) => l.polygon.outer.some((p) => p.x < 5))!;
+    // The west lot line runs from (10, 0) to (0, 33): at the 6.0 m setback it is 10 - 6 * 10 / 33 from x = 0.
+    const atSetback = Math.max(...end.polygon.outer.map((p) => p.x).filter((x) => x > 5 && x < 60)) - (10 - (6 * 10) / 33);
+    expect(end.frontage).toBeCloseTo(atSetback, 6);
+    expect(r.violations).toEqual([]);
+  });
+
+  it('can measure along the front lot line instead', () => {
+    const r = generateLots({ blocks: [block], row, typologies: one, mixBasis: 'units', rules, mode: 'as-of-right', resolveOptions: { settings: { frontageMeasurement: 'front-lot-line' } } });
+    const end = r.lots.find((l) => l.polygon.outer.some((p) => p.x < 5))!;
+    const east = Math.max(...end.polygon.outer.map((p) => p.x).filter((x) => x > 5 && x < 60));
+    expect(end.frontage).toBeCloseTo(east - 10, 3); // measured 0.1 mm inside the lot line
+  });
+});
+
+describe('Phase 3 acceptance: as-of-right versus reduced frontage', () => {
+  const block = polygon([pt(0, 0), pt(180, 0), pt(180, 66), pt(0, 66)]);
+  const row = [
+    polygon([pt(-50, -18), pt(230, -18), pt(230, 0), pt(-50, 0)]),
+    polygon([pt(-50, 66), pt(230, 66), pt(230, 84), pt(-50, 84)]),
+  ];
+  const detached: Typology[] = [{ id: 'detached', kind: 'detached', zone: 'RD', share: 1 }];
+  const base = generateLots({ blocks: [block], row, typologies: detached, mixBasis: 'units', rules, mode: 'as-of-right' });
+  const reduced = generateLots({ blocks: [block], row, typologies: [{ ...detached[0]!, targetFrontage: 10 }], mixBasis: 'units', rules, mode: 'relief' });
+
+  it('shows a unit delta', () => {
+    const rows = compare([lotMeasures(base), lotMeasures(reduced)]);
+    const units = rows.find((r) => r.measure === 'units')!;
+    expect(units.values[0]).toBe(30); // 2 x floor(180 / 12)
+    expect(units.values[1]).toBe(36); // 2 x floor(180 / 10)
+    expect(units.deltas[1]).toBe(6);
+    expect(rows.find((r) => r.measure === 'lots needing relief')!.values).toEqual([0, 36]);
+  });
+
+  it('lists every affected lot in the relief schedule, with the clause and delta', () => {
+    const schedule = buildReliefSchedule(reduced.violations, { default: { percent: 20 } });
+    const frontage = [...schedule.minorVariance, ...schedule.rezoning].filter((e) => e.ruleId === 'lot.frontage.min');
+    expect(new Set(frontage.map((e) => e.geometryRef))).toEqual(new Set(reduced.lots.map((l) => l.id)));
+    expect(frontage.every((e) => e.citation.clause === '10.20.30.20(1)(B)' && Math.abs(e.delta + 2) < 1e-6)).toBe(true);
+    // 2.0 m short of 12.0 m is 16.7 percent: a minor variance candidate at a 20 percent threshold.
+    expect(schedule.summary.find((s) => s.ruleId === 'lot.frontage.min')!.count).toBe(36);
+    expect(frontage.every((e) => e.category === 'minor-variance')).toBe(true);
+    const csv = reliefScheduleCsv(schedule);
+    expect(csv.split('\n')[1]).toContain('10.20.30.20(1)(B)');
+  });
+
+  it('keeps the same request out of an as-of-right layout', () => {
+    const asOfRight = generateLots({ blocks: [block], row, typologies: [{ ...detached[0]!, targetFrontage: 10 }], mixBasis: 'units', rules, mode: 'as-of-right' });
+    expect(asOfRight.metrics.units).toBe(30);
+    expect(asOfRight.violations).toEqual([]);
+  });
+});

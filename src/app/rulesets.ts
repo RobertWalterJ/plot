@@ -46,3 +46,13 @@ export function loadCombined(ids: string[]): LoadedRuleset {
   }
   return r;
 }
+
+/** The road classes the engineering ruleset knows (the enum on the right-of-way rule's input). */
+export function roadClasses(presetIds: string[]): string[] {
+  try {
+    const rule = loadCombined(presetIds).rules.get('road.row.width')?.rule;
+    return rule?.inputs?.find((i) => i.name === 'roadClass')?.enum?.map(String) ?? [];
+  } catch {
+    return [];
+  }
+}

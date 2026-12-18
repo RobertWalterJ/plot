@@ -82,7 +82,9 @@ export function SitePanel() {
       <h2>Site</h2>
       <div className="row">
         <button onClick={() => st().startDrawing()} disabled={!!drawing}>Draw boundary</button>
-        <button onClick={() => { st().loadBoundary(SAMPLE_SITE); setNotes([]); }}>Sample site</button>
+        {doc.mode === 'subdivision'
+          ? <button onClick={() => { st().loadSampleSubdivision(); setNotes([]); }} data-testid="sample-subdivision">Sample subdivision</button>
+          : <button onClick={() => { st().loadBoundary(SAMPLE_SITE); setNotes([]); }}>Sample site</button>}
         <button onClick={() => file.current?.click()}>Import file</button>
         <input ref={file} type="file" accept=".dxf,.geojson,.json" hidden data-testid="file-input"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ''; }} />

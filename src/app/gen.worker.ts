@@ -1,0 +1,48 @@
+/// <reference lib="webworker" />
+import type { Polygon } from '../geometry/index.ts';
+import { generateParking } from '../generators/parking/index.ts';
+import type { ParkingParams, ParkingResult } from '../generators/parking/types.ts';
+import type { RoadResult } from '../generators/roads/index.ts';
+import type { ComplianceMode } from '../rules/index.ts';
+import { loadCombined } from './rulesets.ts';
+import { computeFabric, computeRoads, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
+
+/** One worker module runs every generator; each request says which. */
+export type WorkerRequest =
+  | {
+      kind: 'parking';
+      id: number;
+      boundary: Polygon;
+      /** Preset ids; rulesets are loaded inside the worker. */
+      presetIds: string[];
+      settings: Record<string, string>;
+      params: ParkingParams;
+      mode: ComplianceMode;
+    }
+  | ({ kind: 'roads'; id: number } & RoadsRequest)
+  | ({ kind: 'fabric'; id: number } & FabricRequest);
+
+export type WorkerResponse =
+  | { id: number; ok: true; kind: 'parking'; result: ParkingResult; wallMs: number }
+  | { id: number; ok: true; kind: 'roads'; result: RoadResult; wallMs: number }
+  | { id: number; ok: true; kind: 'fabric'; result: FabricResult; wallMs: number }
+  | { id: number; ok: false; error: string };
+
+self.onmessage = (e: MessageEvent<WorkerRequest>) => {
+  const q = e.data;
+  const t0 = performance.now();
+  const send = (m: WorkerResponse) => (self as unknown as Worker).postMessage(m);
+  try {
+    if (q.kind === 'parking') {
+      const rules = loadCombined(q.presetIds);
+      const result = generateParking({ boundary: q.boundary, rules, params: q.params, mode: q.mode, resolveOptions: { settings: q.settings }, geometryRef: 'site' });
+      send({ id: q.id, ok: true, kind: 'parking', result, wallMs: performance.now() - t0 });
+    } else if (q.kind === 'roads') {
+      send({ id: q.id, ok: true, kind: 'roads', result: computeRoads(q), wallMs: performance.now() - t0 });
+    } else {
+      send({ id: q.id, ok: true, kind: 'fabric', result: computeFabric(q), wallMs: performance.now() - t0 });
+    }
+  } catch (err) {
+    send({ id: q.id, ok: false, error: err instanceof Error ? err.message : String(err) });
+  }
+};

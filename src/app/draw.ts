@@ -44,7 +44,7 @@ function hatchPattern(g: CanvasRenderingContext2D): CanvasPattern | string {
   return hatch ?? COLOURS.accessAisle;
 }
 
-function ringPath(g: CanvasRenderingContext2D, r: Ring, v: View) {
+export function ringPath(g: CanvasRenderingContext2D, r: Ring, v: View) {
   r.forEach((p, i) => {
     const s = worldToScreen(p, v);
     if (i === 0) g.moveTo(s.x, s.y); else g.lineTo(s.x, s.y);
@@ -52,7 +52,7 @@ function ringPath(g: CanvasRenderingContext2D, r: Ring, v: View) {
   g.closePath();
 }
 
-function fillPolys(g: CanvasRenderingContext2D, polys: readonly Polygon[], v: View, fill: string | CanvasPattern) {
+export function fillPolys(g: CanvasRenderingContext2D, polys: readonly Polygon[], v: View, fill: string | CanvasPattern) {
   if (polys.length === 0) return;
   g.beginPath();
   for (const p of polys) {
@@ -61,6 +61,38 @@ function fillPolys(g: CanvasRenderingContext2D, polys: readonly Polygon[], v: Vi
   }
   g.fillStyle = fill;
   g.fill('evenodd');
+}
+
+
+/** Stalls, aisles, islands and landscape of one parking layout. */
+export function drawLayout(g: CanvasRenderingContext2D, L: ParkingLayout, v: View, violatedIds: Set<string>) {
+  fillPolys(g, L.landscape, v, COLOURS.landscape);
+  fillPolys(g, L.aisles, v, COLOURS.aisle);
+  fillPolys(g, L.accessAisles, v, hatchPattern(g));
+  fillPolys(g, L.islands, v, COLOURS.island);
+
+  const lineW = Math.max(0.5, Math.min(1.2, v.scale * 0.08));
+  g.lineWidth = lineW;
+  g.strokeStyle = COLOURS.stallLine;
+  for (const st of L.stalls) {
+    g.beginPath();
+    ringPath(g, st.ring, v);
+    g.fillStyle = violatedIds.has(st.id) ? COLOURS.violation : st.kind === 'standard' ? COLOURS.stallFill : COLOURS.accessible;
+    g.fill();
+    g.stroke();
+  }
+  if (v.scale >= DEFAULTS.labelScale) {
+    g.font = `600 ${Math.min(14, v.scale * 1.1)}px system-ui, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#ffffff';
+    for (const st of L.stalls) {
+      if (st.kind === 'standard') continue;
+      const c = st.ring.reduce((a, p) => ({ x: a.x + p.x / st.ring.length, y: a.y + p.y / st.ring.length }), { x: 0, y: 0 });
+      const sc = worldToScreen(c, v);
+      g.fillText(st.kind === 'accessible-a' ? 'A' : 'B', sc.x, sc.y);
+    }
+  }
 }
 
 export interface SceneInput {
@@ -73,6 +105,8 @@ export interface SceneInput {
   layout: ParkingLayout | null;
   violatedIds: Set<string>;
   showEdgeLabels: boolean;
+  /** Drawn after the layout and before the boundary outline (subdivision scene). */
+  overlay?: (g: CanvasRenderingContext2D) => void;
 }
 
 /** Draw the grid, the site, the layout and edge lengths in screen space. */
@@ -104,36 +138,8 @@ export function drawScene(s: SceneInput) {
     g.fill();
   }
 
-  const L = s.layout;
-  if (L) {
-    fillPolys(g, L.landscape, v, COLOURS.landscape);
-    fillPolys(g, L.aisles, v, COLOURS.aisle);
-    fillPolys(g, L.accessAisles, v, hatchPattern(g));
-    fillPolys(g, L.islands, v, COLOURS.island);
-
-    const lineW = Math.max(0.5, Math.min(1.2, v.scale * 0.08));
-    g.lineWidth = lineW;
-    g.strokeStyle = COLOURS.stallLine;
-    for (const st of L.stalls) {
-      g.beginPath();
-      ringPath(g, st.ring, v);
-      g.fillStyle = s.violatedIds.has(st.id) ? COLOURS.violation : st.kind === 'standard' ? COLOURS.stallFill : COLOURS.accessible;
-      g.fill();
-      g.stroke();
-    }
-    if (v.scale >= DEFAULTS.labelScale) {
-      g.font = `600 ${Math.min(14, v.scale * 1.1)}px system-ui, sans-serif`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillStyle = '#ffffff';
-      for (const st of L.stalls) {
-        if (st.kind === 'standard') continue;
-        const c = st.ring.reduce((a, p) => ({ x: a.x + p.x / st.ring.length, y: a.y + p.y / st.ring.length }), { x: 0, y: 0 });
-        const sc = worldToScreen(c, v);
-        g.fillText(st.kind === 'accessible-a' ? 'A' : 'B', sc.x, sc.y);
-      }
-    }
-  }
+  if (s.layout) drawLayout(g, s.layout, v, s.violatedIds);
+  s.overlay?.(g);
 
   if (s.ring.length >= 2) {
     g.beginPath();
