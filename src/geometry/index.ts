@@ -169,6 +169,27 @@ export function offset(ps: readonly Polygon[], delta: number): Polygon[] {
   return fromPaths(inflatePathsD(toPaths(ps), delta, JoinType.Miter, EndType.Polygon, 4, PRECISION));
 }
 
+/**
+ * Buffer an open polyline (a road centreline) by half a width on each side,
+ * with square-cut ends and mitred bends. Returns polygons.
+ */
+export function bufferLine(points: readonly Pt[], halfWidth: number): Polygon[] {
+  if (points.length < 2 || halfWidth <= 0) return [];
+  return fromPaths(inflatePathsD([points.map((p) => ({ x: p.x, y: p.y }))], halfWidth, JoinType.Miter, EndType.Butt, 4, PRECISION));
+}
+
+/** Length of an open polyline. */
+export const lineLength = (points: readonly Pt[]) =>
+  points.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - points[i]!.x, p.y - points[i]!.y), 0);
+
+/** The closest point to p on segment ab, with its parameter t in [0, 1]. */
+export function closestOnSegment(p: Pt, a: Pt, b: Pt): { pt: Pt; t: number; dist: number } {
+  const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+  const q = pt(a.x + t * dx, a.y + t * dy);
+  return { pt: q, t, dist: Math.hypot(p.x - q.x, p.y - q.y) };
+}
+
 /** Directions (radians, in [0, PI)) of a ring's edges, longest first, deduplicated to within ~1 degree. */
 export function edgeDirections(r: Ring): number[] {
   const dirs: { a: number; len: number }[] = [];

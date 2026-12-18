@@ -1,0 +1,33 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "example/road-classes",
+  "name": "Example road classes (replace with your municipality's engineering standards)",
+  "jurisdiction": "None: example values",
+  "document": "Plot design specification, section 6.1 (example road classes)",
+  "sourceVersion": "December 2026",
+  "custom": true,
+  "review": "These are the example widths from SPEC.md section 6.1, not a by-law or engineering standard. Zoning by-laws such as Toronto 569-2013 do not set right-of-way widths; they come from municipal engineering standards or the Official Plan. Replace them with your municipality's values, or start a custom ruleset from this one.",
+  "rules": [
+    {
+      "id": "road.row.width",
+      "title": "Right-of-way width by road class",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        { "name": "roadClass", "type": "string", "enum": ["local", "collector", "laneway"], "description": "Road class of the centreline." }
+      ],
+      "citation": {
+        "document": "Plot design specification",
+        "clause": "SPEC.md 6.1",
+        "text": "Road classes with ROW width, pavement width, boulevard and sidewalk configuration (e.g. local 18 m, collector 23 m, laneway 8 m; all user-defined)."
+      },
+      "status": "open-question",
+      "cases": [
+        { "when": "roadClass == 'local'", "value": 18 },
+        { "when": "roadClass == 'collector'", "value": 23 },
+        { "when": "roadClass == 'laneway'", "value": 8 }
+      ],
+      "notes": "Example values only."
+    }
+  ]
+}

@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { loadRuleset, resolve, startCustomRuleset, type Ruleset } from '../../src/rules/index.ts';
+import { combineRulesets, loadRuleset, resolve, startCustomRuleset, type Ruleset } from '../../src/rules/index.ts';
 import { readJson } from '../helpers.ts';
 
-type Index = { presets: { id: string; file: string; kind: string; default?: boolean }[]; template: string };
+type Index = { presets: { id: string; files: string[]; kind: string; default?: boolean }[]; template: string };
 const index = readJson('rulesets/index.json') as Index;
 
 describe('preset registry (the by-law picker)', () => {
-  it.each(index.presets.map((p) => [p.id, p]))('%s loads and matches its id', (_id, p) => {
-    const loaded = loadRuleset(readJson(`rulesets/${p.file}`));
-    expect(loaded.rulesets[0]!.id).toBe(p.id);
+  it.each(index.presets.map((p) => [p.id, p]))('%s loads, and its files combine without clashes', (_id, p) => {
+    const parts = p.files.map((f) => loadRuleset(readJson(`rulesets/${f}`)));
+    p.files.forEach((f, i) => expect(parts[i]!.rulesets[0]!.id).toBe(f.replace(/\.json$/, '')));
+    expect(() => combineRulesets(...parts)).not.toThrow();
   });
 
   it('has one default per kind', () => {

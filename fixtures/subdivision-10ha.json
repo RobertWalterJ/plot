@@ -1,0 +1,10 @@
+{
+  "description": "Synthetic 10 ha rectangular parcel (400 m by 250 m) with sketched local street centrelines. Made up for tests; metres in a local projected frame.",
+  "site": [[0, 0], [400, 0], [400, 250], [0, 250]],
+  "centrelines": [
+    { "id": "A", "roadClass": "local", "points": [[0, 40], [400, 40]] },
+    { "id": "B", "roadClass": "local", "points": [[0, 125], [400, 125]] },
+    { "id": "C", "roadClass": "local", "points": [[0, 210], [400, 210]] },
+    { "id": "D", "roadClass": "local", "points": [[200, 1], [200, 249]] }
+  ]
+}

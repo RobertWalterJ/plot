@@ -3,7 +3,7 @@ import type { Pt, Ring } from '../geometry/index.ts';
 import type { ParkingResult } from '../generators/parking/types.ts';
 import { DEFAULTS, type ParamsForm } from './defaults.ts';
 import { insertNode, removeNode, setEdge } from './edges.ts';
-import { defaultPresetId } from './rulesets.ts';
+import { currentPresetId, defaultPresetId } from './rulesets.ts';
 
 /** The saved, undoable part of a project. */
 export interface Doc {
@@ -43,7 +43,9 @@ export function loadSaved(): Doc {
     if (!raw) return freshDoc();
     const d = JSON.parse(raw) as { doc?: Partial<Doc> };
     const base = freshDoc();
-    return { ...base, ...d.doc, params: { ...base.params, ...(d.doc?.params ?? {}) } };
+    const doc = { ...base, ...d.doc, params: { ...base.params, ...(d.doc?.params ?? {}) } };
+    // Preset ids can be renamed; older saves keep working through aliases.
+    return { ...doc, zoningId: currentPresetId(doc.zoningId), accessId: currentPresetId(doc.accessId) };
   } catch {
     return freshDoc();
   }

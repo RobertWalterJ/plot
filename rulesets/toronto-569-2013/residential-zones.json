@@ -1,0 +1,719 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "toronto-569-2013/residential-zones",
+  "name": "Toronto Zoning By-law 569-2013, Chapter 10: Residential zones RD, RS and RT (lot frontage, lot area, setbacks)",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "City of Toronto Zoning By-law 569-2013, as amended (Office Consolidation)",
+  "sourceVersion": "Version Date: July 31, 2024, including City-wide Amendments up to April 30, 2026",
+  "sourceUrl": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10.htm",
+  "review": "Transcribed 2026-12-18 from the office consolidation web pages for Sections 10.5, 10.20, 10.40 and 10.60. Zone label values (f, a) and the Lot Coverage Overlay value are inputs, read from the Zoning By-law Map for the site. Values are not yet marked verified. Open items are in rulesets/OPEN_QUESTIONS.md.",
+  "rules": [
+    {
+      "id": "lot.frontage.min",
+      "title": "Minimum lot frontage",
+      "unit": "m",
+      "comparator": "min",
+      "description": "From the 'f' value in the zone label, or the zone default. Semi-detached lots take half; townhouse frontage is per dwelling unit.",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RD",
+            "RS",
+            "RT"
+          ],
+          "description": "Residential zone: RD (Residential Detached), RS (Residential Semi-Detached), RT (Residential Townhouse)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of a semi-detached house on two lots; a townhouse lot holds one dwelling unit fronting directly on a street."
+        },
+        {
+          "name": "labelFrontage",
+          "type": "number",
+          "unit": "m",
+          "description": "The number after 'f' in the zone label on the Zoning By-law Map; 0 if the label has no 'f' value."
+        },
+        {
+          "name": "individualDriveway",
+          "type": "boolean",
+          "description": "Townhouse units only: does each unit have an individual private driveway leading directly to the front of it?"
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "10.20.30.20(1), 10.40.30.20(1), 10.60.30.20(1)",
+        "text": "Minimum Lot Frontage"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RD' && typology == 'detached' && labelFrontage > 0",
+          "expr": "labelFrontage",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.30.20(1)(A)",
+            "text": "In the RD zone: (A) if a zone label includes the letter \"f\", as on the Zoning By-law Map, the numerical value following the letter \"f\" is the required minimum lot frontage , in metres;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "zone == 'RD' && typology == 'detached'",
+          "value": 12.0,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.30.20(1)(B)",
+            "text": "(B) if the zone label does not include an \"f\" value on the Zoning By-law Map, the required minimum lot frontage is 12.0 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "zone == 'RS' && typology == 'detached' && labelFrontage > 0",
+          "expr": "labelFrontage",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.40.30.20(1)(A)",
+            "text": "In the RS zone: (A) if a zone label includes the letter \"f\", on the Zoning By-law Map, the numerical value following the letter \"f\" is the required minimum lot frontage , in metres;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_40.htm"
+          }
+        },
+        {
+          "when": "zone == 'RS' && typology == 'detached'",
+          "value": 15.0,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.40.30.20(1)(B)",
+            "text": "(B) if the zone label does not include an \"f\" value on the Zoning By-law Map, the required minimum lot frontage is 15.0 metres;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_40.htm"
+          }
+        },
+        {
+          "when": "zone == 'RS' && typology == 'semi-detached' && labelFrontage > 0",
+          "expr": "labelFrontage * 50 / 100",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.40.30.20(1)(A),(C)",
+            "text": "(C) if a semi-detached house is on two lots in the RS zone, and for a semi-detached houseplex , the required minimum lot frontage for each lot is 50 percent of the requirements cited in (A) and (B) above;",
+            "amendedBy": [
+              "648-2025"
+            ],
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_40.htm"
+          }
+        },
+        {
+          "when": "zone == 'RS' && typology == 'semi-detached'",
+          "expr": "15.0 * 50 / 100",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.40.30.20(1)(B),(C)",
+            "text": "(B) if the zone label does not include an \"f\" value on the Zoning By-law Map, the required minimum lot frontage is 15.0 metres; (C) if a semi-detached house is on two lots in the RS zone, and for a semi-detached houseplex , the required minimum lot frontage for each lot is 50 percent of the requirements cited in (A) and (B) above;",
+            "amendedBy": [
+              "648-2025"
+            ],
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_40.htm"
+          }
+        },
+        {
+          "when": "zone == 'RT' && typology == 'townhouse' && labelFrontage > 0 && !individualDriveway",
+          "expr": "labelFrontage - 1.0",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.60.30.20(1)(A),(C)",
+            "text": "(A) if a zone label includes the letter \"f\", on the Zoning By-law Map, the numerical value following the letter \"f\" is the required minimum lot frontage for each dwelling unit , in metres, for a lot with: ... (iii) a townhouse with every dwelling unit fronting directly on a street ; (C) the required minimum lot frontage for a townhouse in the RT zone cited in (A) or (B) above, may be reduced by 1.0 metres for each dwelling unit that does not have an individual private driveway leading directly to the front of it;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_60.htm"
+          }
+        },
+        {
+          "when": "zone == 'RT' && labelFrontage > 0",
+          "expr": "labelFrontage",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.60.30.20(1)(A)",
+            "text": "(A) if a zone label includes the letter \"f\", on the Zoning By-law Map, the numerical value following the letter \"f\" is the required minimum lot frontage for each dwelling unit , in metres, for a lot with: (i) a detached house ; (ii) a semi-detached house ; or (iii) a townhouse with every dwelling unit fronting directly on a street ;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_60.htm"
+          }
+        },
+        {
+          "when": "zone == 'RT' && typology == 'townhouse' && !individualDriveway",
+          "expr": "6.0 - 1.0",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.60.30.20(1)(B),(C)",
+            "text": "(B) if the zone label does not include an \"f\" value on the Zoning By-law Map, the required minimum lot frontage is 6.0 metres for each dwelling unit , for a lot with: ... (iii) a townhouse with every dwelling unit fronting directly on a street ; (C) the required minimum lot frontage for a townhouse in the RT zone cited in (A) or (B) above, may be reduced by 1.0 metres for each dwelling unit that does not have an individual private driveway leading directly to the front of it;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_60.htm"
+          }
+        },
+        {
+          "when": "zone == 'RT'",
+          "value": 6.0,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.60.30.20(1)(B)",
+            "text": "(B) if the zone label does not include an \"f\" value on the Zoning By-law Map, the required minimum lot frontage is 6.0 metres for each dwelling unit , for a lot with: (i) a detached house ; (ii) a semi-detached house ; or (iii) a townhouse with every dwelling unit fronting directly on a street ;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_60.htm"
+          }
+        }
+      ],
+      "notes": "Lots abutting a major street have separate townhouse rules (10.20.30.20(1)(C),(D) and 10.40.30.20(1)(D),(E)); they are not transcribed yet. A typology that the zone does not permit gives no applicable case."
+    },
+    {
+      "id": "lot.area.min",
+      "title": "Minimum lot area",
+      "unit": "m2",
+      "comparator": "min",
+      "description": "From the 'a' value in the zone label, or the required minimum lot frontage multiplied by 30 metres.",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RD",
+            "RS",
+            "RT"
+          ],
+          "description": "Residential zone: RD (Residential Detached), RS (Residential Semi-Detached), RT (Residential Townhouse)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of a semi-detached house on two lots; a townhouse lot holds one dwelling unit fronting directly on a street."
+        },
+        {
+          "name": "labelArea",
+          "type": "number",
+          "unit": "m2",
+          "description": "The number after 'a' in the zone label; 0 if the label has no 'a' value."
+        },
+        {
+          "name": "frontageRequired",
+          "type": "number",
+          "unit": "m",
+          "description": "The required minimum lot frontage for the lot (from lot.frontage.min)."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "10.20.30.10(1), 10.40.30.10(1), 10.60.30.10(1)",
+        "text": "Minimum Lot Area"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone != 'RD' && typology == 'semi-detached' && labelArea > 0",
+          "expr": "labelArea * 50 / 100",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.40.30.10(1)(B), 10.60.30.10(1)(B)",
+            "text": "(B) despite (A) above, if a semi-detached house is on two lots in the RS zone, and for a semi-detached houseplex , the required minimum lot area for each lot is 50 percent of the numerical value following the letter \"a\", in square metres;",
+            "amendedBy": [
+              "648-2025"
+            ],
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_40.htm"
+          }
+        },
+        {
+          "when": "labelArea > 0",
+          "expr": "labelArea",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.30.10(1)(A), 10.40.30.10(1)(A), 10.60.30.10(1)(A)",
+            "text": "(A) if a zone label includes the letter \"a\", on the Zoning By-law Map, the numerical value following the letter \"a\" is the required minimum lot area , in square metres;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "true",
+          "expr": "frontageRequired * 30",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.30.10(1)(B), 10.40.30.10(1)(C), 10.60.30.10(1)(C)",
+            "text": "if the zone label does not include an \"a\" value on the Zoning By-law Map, the required minimum lot area , in square metres, is the required minimum lot frontage multiplied by 30 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        }
+      ],
+      "notes": "For a semi-detached lot with no 'a' value, the required minimum lot frontage used is the per-lot frontage (50 percent). See OPEN_QUESTIONS.md. Townhouse 'au' (area per dwelling unit) values are not modelled yet."
+    },
+    {
+      "id": "lot.setback.front.min",
+      "title": "Minimum front yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RD",
+            "RS",
+            "RT"
+          ],
+          "description": "Residential zone: RD (Residential Detached), RS (Residential Semi-Detached), RT (Residential Townhouse)."
+        },
+        {
+          "name": "neighbourAverage",
+          "type": "number",
+          "unit": "m",
+          "description": "Front yard setback from 10.5.40.70(1): the setback of the abutting building, or the average of the two abutting buildings, where they front the same street within 15.0 m of the lot; 0 where 10.5.40.70(1) does not apply (for example a new subdivision)."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "10.20.40.70(1), 10.40.40.70(1), 10.60.40.70(1)",
+        "text": "If regulation 10.5.40.70(1) does not apply, the required minimum front yard setback in the RD zone is 6.0 metres."
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "neighbourAverage > 0",
+          "expr": "neighbourAverage",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.5.40.70(1)",
+            "text": "In the Residential Zone category, if a lot is: (A) beside one lot in the Residential Zone category, and that abutting lot has a building fronting on the same street and that building is, in whole or in part, 15.0 metres or less from the subject lot , the required minimum front yard setback is the front yard setback of that building on the abutting lot ; and (B) between two abutting lots in the Residential Zone category, each with a building fronting on the same street and those buildings are both, in whole or in part, 15.0 metres or less from the subject lot , the required minimum front yard setback is the average of the front yard setbacks of those buildings on the abutting lots .",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10.htm"
+          }
+        },
+        {
+          "when": "zone == 'RD'",
+          "value": 6.0,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.40.70(1)",
+            "text": "If regulation 10.5.40.70(1) does not apply, the required minimum front yard setback in the RD zone is 6.0 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "zone == 'RS'",
+          "value": 6.0,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.40.40.70(1)",
+            "text": "If regulation 10.5.40.70(1) does not apply, the required minimum front yard setback in the RS zone is 6.0 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_40.htm"
+          }
+        },
+        {
+          "when": "zone == 'RT'",
+          "value": 6.0,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.60.40.70(1)",
+            "text": "If regulation 10.5.40.70(1) does not apply, the required minimum front yard setback in the RT zone is 6.0 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_60.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.rear.min",
+      "title": "Minimum rear yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RD",
+            "RS",
+            "RT"
+          ],
+          "description": "Residential zone: RD (Residential Detached), RS (Residential Semi-Detached), RT (Residential Townhouse)."
+        },
+        {
+          "name": "lotDepth",
+          "type": "number",
+          "unit": "m",
+          "description": "Lot depth as defined in Chapter 800."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "10.20.40.70(2), 10.40.40.70(2), 10.60.40.70(2)",
+        "text": "Minimum Rear Yard Setback"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RD' || zone == 'RS'",
+          "expr": "max(7.5, lotDepth * 25 / 100)",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.40.70(2), 10.40.40.70(2)",
+            "text": "The required minimum rear yard setback in the RD zone is the greater of: (A) 7.5 metres; or (B) 25% of the lot depth .",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "zone == 'RT'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.60.40.70(2)",
+            "text": "The required minimum rear yard setback in the RT zone is 7.5 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_60.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.side.min",
+      "title": "Minimum side yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "description": "Side yard on each side that is not a shared wall. Semi-detached and townhouse units have no side yard along the common wall on the lot line.",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RD",
+            "RS",
+            "RT"
+          ],
+          "description": "Residential zone: RD (Residential Detached), RS (Residential Semi-Detached), RT (Residential Townhouse)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of a semi-detached house on two lots; a townhouse lot holds one dwelling unit fronting directly on a street."
+        },
+        {
+          "name": "frontageRequired",
+          "type": "number",
+          "unit": "m",
+          "description": "The required minimum lot frontage for the lot (from lot.frontage.min)."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "10.20.40.70(3), 10.40.40.70(3), 10.60.40.70(3)",
+        "text": "Minimum Side Yard Setback"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RD' && frontageRequired < 6.0",
+          "value": 0.6,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.40.70(3)(A)",
+            "text": "(A) 0.6 metres if the required minimum lot frontage is less than 6.0 metres;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "zone == 'RD' && frontageRequired < 12.0",
+          "value": 0.9,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.40.70(3)(B)",
+            "text": "(B) 0.9 metres if the required minimum lot frontage is 6.0 metres to less than 12.0 metres;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "zone == 'RD' && frontageRequired < 15.0",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.40.70(3)(C)",
+            "text": "(C) 1.2 metres if the required minimum lot frontage is 12.0 metres to less than 15.0 metres;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "zone == 'RD' && frontageRequired < 18.0",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.40.70(3)(D)",
+            "text": "(D) 1.5 metres if the required minimum lot frontage is 15.0 metres to less than 18.0 metres;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "zone == 'RD' && frontageRequired < 24.0",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.40.70(3)(E)",
+            "text": "(E) 1.8 metres if the required minimum lot frontage is 18.0 metres to less than 24.0 metres;",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "zone == 'RD' && frontageRequired < 30.0",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.40.70(3)(F)",
+            "text": "(F) 2.4 metres if the required minimum lot frontage is 24.0 metres to less than 30.0 metres; and",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "zone == 'RD'",
+          "value": 3.0,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.20.40.70(3)(G)",
+            "text": "(G) 3.0 metres if the required minimum lot frontage is 30.0 metres or greater.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+          }
+        },
+        {
+          "when": "zone == 'RS' && frontageRequired < 6.0",
+          "value": 0.6,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.40.40.70(3)(A)",
+            "text": "(A) 0.6 metres, if the required minimum lot frontage for a permitted residential building is less than 6.0 metres;",
+            "amendedBy": [
+              "474-2023"
+            ],
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_40.htm"
+          }
+        },
+        {
+          "when": "zone == 'RS' && frontageRequired < 12.0",
+          "value": 0.9,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.40.40.70(3)(B)",
+            "text": "(B) 0.9 metres, if the required minimum lot frontage for a permitted residential building is 6.0 metres to less than 12.0 metres;",
+            "amendedBy": [
+              "474-2023"
+            ],
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_40.htm"
+          }
+        },
+        {
+          "when": "zone == 'RS' && frontageRequired < 15.0",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.40.40.70(3)(C)",
+            "text": "(C) 1.2 metres, if the required minimum lot frontage for a permitted residential building is 12.0 metres to less than 15.0 metres;",
+            "amendedBy": [
+              "474-2023"
+            ],
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_40.htm"
+          }
+        },
+        {
+          "when": "zone == 'RS'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.40.40.70(3)(D)",
+            "text": "(D) 1.5 metres, if the required minimum lot frontage for a permitted residential building is 15.0 metres or more; and",
+            "amendedBy": [
+              "474-2023"
+            ],
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_40.htm"
+          }
+        },
+        {
+          "when": "zone == 'RT' && (typology == 'detached' || typology == 'semi-detached' || typology == 'townhouse')",
+          "value": 0.9,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.60.40.70(3)(B)",
+            "text": "(B) despite (A) above, the required minimum side yard setback is 0.9 metres for: (i) a detached house ; (ii) a semi-detached house ; ... (vi) a townhouse , if all the dwelling units front directly on a street .",
+            "amendedBy": [
+              "474-2023",
+              "648-2025"
+            ],
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_60.htm"
+          }
+        },
+        {
+          "when": "zone == 'RT'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "10.60.40.70(3)(A)",
+            "text": "(A) the required minimum side yard setback is 7.5 metres; and",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_60.htm"
+          }
+        }
+      ],
+      "notes": "RS: 'required minimum lot frontage for a permitted residential building' is read as the per-lot required frontage. See OPEN_QUESTIONS.md. RD 10.20.40.70(4) lets one side shift by up to 0.3 m; not modelled."
+    },
+    {
+      "id": "lot.setback.sideStreet.min",
+      "title": "Minimum side yard abutting a street (corner lot)",
+      "unit": "m",
+      "comparator": "min",
+      "description": "Applies only where the by-law sets a specific corner-lot rule; otherwise the ordinary side yard applies.",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RD",
+            "RS",
+            "RT"
+          ],
+          "description": "Residential zone: RD (Residential Detached), RS (Residential Semi-Detached), RT (Residential Townhouse)."
+        },
+        {
+          "name": "frontageRequired",
+          "type": "number",
+          "unit": "m",
+          "description": "The required minimum lot frontage for the lot (from lot.frontage.min)."
+        },
+        {
+          "name": "adjacentLotFrontsSideStreet",
+          "type": "boolean",
+          "description": "Is there an adjacent lot fronting on the street that abuts the corner lot's side lot line?"
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "10.20.40.70(6)",
+        "text": "Despite regulation 10.20.40.70(3) and (4), for a corner lot in the RD zone, the required minimum side yard setback from a side lot line abutting a street is 3.0 metres, if: (A) the required minimum lot frontage for the corner lot is 12.0 metres or more; and (B) there is an adjacent lot fronting on the street abutting the side lot line of the corner lot .",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RD' && frontageRequired >= 12.0 && adjacentLotFrontsSideStreet",
+          "value": 3.0
+        }
+      ]
+    },
+    {
+      "id": "lot.coverage.max",
+      "title": "Maximum lot coverage",
+      "unit": "percent",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "overlayCoverage",
+          "type": "number",
+          "unit": "percent",
+          "description": "The value on the Lot Coverage Overlay Map for the lot; 0 if the lot is in no area with a value."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "10.20.30.40(1), 10.40.30.40(1), 10.60.30.40(1)",
+        "text": "(A) if a lot in is in an area with a numerical value on the Lot Coverage Overlay Map, that numerical value is the permitted maximum lot coverage , as a percentage of the lot area ; (B) if a lot is not in an area with a numerical value on the Lot Coverage Overlay Map, no lot coverage applies;",
+        "amendedBy": [
+          "848-2025"
+        ],
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "overlayCoverage > 0",
+          "expr": "overlayCoverage"
+        }
+      ],
+      "notes": "The 45 percent floor for houseplexes and secondary suites (10.20.30.40(1)(D)) and major-street rules are not modelled."
+    },
+    {
+      "id": "building.length.max",
+      "title": "Maximum building length (RD)",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RD",
+            "RS",
+            "RT"
+          ],
+          "description": "Residential zone: RD (Residential Detached), RS (Residential Semi-Detached), RT (Residential Townhouse)."
+        },
+        {
+          "name": "frontageRequired",
+          "type": "number",
+          "unit": "m",
+          "description": "The required minimum lot frontage for the lot (from lot.frontage.min)."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "10.20.40.20(1)",
+        "text": "In the RD zone with a required minimum lot frontage of 18.0 metres or less, the permitted maximum building length for a permitted residential building is 17.0 metres.",
+        "amendedBy": [
+          "474-2023"
+        ],
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RD' && frontageRequired <= 18.0",
+          "value": 17.0
+        }
+      ],
+      "notes": "The one-storey extension in 10.20.40.20(2) and the houseplex length in (3) are not modelled."
+    },
+    {
+      "id": "building.depth.max",
+      "title": "Maximum building depth from the required front yard setback (RD)",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RD",
+            "RS",
+            "RT"
+          ],
+          "description": "Residential zone: RD (Residential Detached), RS (Residential Semi-Detached), RT (Residential Townhouse)."
+        },
+        {
+          "name": "frontageRequired",
+          "type": "number",
+          "unit": "m",
+          "description": "The required minimum lot frontage for the lot (from lot.frontage.min)."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "10.20.40.30(1)",
+        "text": "In the RD zone with a required minimum lot frontage of 18.0 metres or less, the rear main wall of a detached house or detached houseplex , not including a one storey extension that complies with regulation 10.20.40.20(2), may be no more than 19.0 metres from the required front yard setback .",
+        "amendedBy": [
+          "648-2025"
+        ],
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RD' && frontageRequired <= 18.0",
+          "value": 19.0
+        }
+      ]
+    }
+  ]
+}
