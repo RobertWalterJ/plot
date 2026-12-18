@@ -5,6 +5,7 @@ import type { RoadResult } from '../generators/roads/index.ts';
 import { newId, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ComplianceMode } from '../rules/index.ts';
 import { arcThrough } from './arc.ts';
+import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
 import { applyPattern, gridStreets } from './pattern.ts';
 import { findPattern } from '../principles/presets.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -119,6 +120,7 @@ interface Store {
   customs: CustomEntry[];
   rulesetRev: number;
   rulesetEditorOpen: boolean;
+  exportSettings: ExportSettings;
   scenarios: SavedScenario[];
   compareIds: string[];
 
@@ -181,6 +183,7 @@ interface Store {
   /** Replace the custom rulesets: register, save, and rerun the generators if the active rulesets changed. */
   setCustoms: (list: CustomEntry[]) => void;
   setRulesetEditor: (open: boolean) => void;
+  setExportSettings: (patch: Partial<Omit<ExportSettings, 'title'>> & { title?: Partial<ExportSettings['title']> }) => void;
   setPrinciples: (label: string, principles: Principles, key?: string) => void;
   applyPatternPreset: (id: string) => void;
   /** Propose a street grid from the principles' spacing and angle; 'replace' swaps the streets, 'add' keeps them. */
@@ -235,6 +238,7 @@ export const useStore = create<Store>((set, get) => ({
   customs: loadCustoms(),
   rulesetRev: 0,
   rulesetEditorOpen: false,
+  exportSettings: loadExportSettings(),
   scenarios: loadScenarios(),
   compareIds: [],
 
@@ -424,6 +428,12 @@ export const useStore = create<Store>((set, get) => ({
     set((s) => ({ customs: list, rulesetRev: changed ? s.rulesetRev + 1 : s.rulesetRev }));
   },
   setRulesetEditor: (open) => set({ rulesetEditorOpen: open }),
+  setExportSettings: (patch) => {
+    const cur = get().exportSettings;
+    const next: ExportSettings = { ...cur, ...patch, title: { ...cur.title, ...patch.title } };
+    persistExportSettings(next);
+    set({ exportSettings: next });
+  },
   setPrinciples: (label, principles, key = label) => get().run(label, { principles }, key),
   applyPatternPreset: (id) => {
     const preset = findPattern(id);

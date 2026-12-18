@@ -19,7 +19,7 @@ welcome.
 
 ## Status
 
-**Phase 4 of 6: patterns and planning principles.** What works:
+**All six phases built (December 2026).** Every ruleset value still awaits review against the by-law. What works:
 
 - A browser editor (`npm run dev`): draw a site boundary node by node with
   snapping and numeric edge entry, or import DXF or GeoJSON. Pick the by-law,
@@ -43,6 +43,12 @@ welcome.
   Core blocks get a stepped apartment envelope from Toronto's RA zone rules.
   A metrics panel shows walkshed units, intersection density, route
   directness and more.
+- Drafted output: a draft plan of subdivision or a parking site plan as DXF
+  (AutoCAD R12, NCS-style layers), PDF at standard sheets and scales,
+  GeoJSON and CSV.
+- A ruleset editor: start a new municipality from the template, a preset or
+  a CSV table, edit rules and citations with live validation, try any rule,
+  and import or export JSON and CSV.
 
 - A JSON Schema for rulesets ([schema/ruleset.schema.json](schema/ruleset.schema.json)),
   with conditional rules (for example, aisle width by parking angle) and a

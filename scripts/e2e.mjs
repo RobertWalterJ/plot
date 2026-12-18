@@ -262,6 +262,58 @@ try {
   await settled();
   const lotsToronto = Number(await page.getByTestId('stat-lots').innerText());
 
+  // ---- Phase 5: export ----
+  const { default: DxfParser } = await import('dxf-parser');
+  const exportReady = (id) => page.waitForSelector(`[data-testid="${id}"]:not([disabled])`, { timeout: 30000 });
+  const grab = async (id) => {
+    await exportReady(id);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId(id).click()]);
+    return { name: dl.suggestedFilename(), bytes: readFileSync(await dl.path()) };
+  };
+  check((await page.getByTestId('export-fit').getAttribute('data-fits')) === '1', `the best-fit scale ${await page.getByTestId('export-scale').innerText()} fits the A1 sheet`);
+  await page.getByTestId('export-sheet').selectOption('A4');
+  await page.getByTestId('export-scale-select').selectOption('250');
+  check((await page.getByTestId('export-fit').getAttribute('data-fits')) === '0' && (await page.getByTestId('export-fit').innerText()).includes('Warning'), 'a scale that does not fit the sheet shows a warning');
+  await page.getByTestId('export-sheet').selectOption('A1');
+  await page.getByTestId('export-scale-select').selectOption('');
+  await page.getByTestId('export-project').fill('Test project');
+
+  const dxf = await grab('export-dxf');
+  check(dxf.name === 'plot-draft-plan.dxf', `DXF is named ${dxf.name}`);
+  const parsed = new DxfParser().parseSync(dxf.bytes.toString('utf8'));
+  const closedLots = parsed.entities.filter((e) => e.layer === 'C-LOTS' && (e.type === 'POLYLINE' || e.type === 'LWPOLYLINE') && e.shape === true);
+  check(closedLots.length === lotsToronto, `the DXF has ${closedLots.length} closed polylines on C-LOTS (${lotsToronto} lots)`);
+  const layerNames = Object.keys(parsed.tables.layer.layers);
+  for (const l of ['C-PROP-BNDY', 'C-ROAD-ROW', 'C-ROAD-CNTR', 'C-LOTS', 'C-LOTS-IDEN', 'C-ANNO-TTLB']) check(layerNames.includes(l), `the DXF layer table has ${l}`);
+  check(parsed.entities.some((e) => e.type === 'TEXT' && /Test project/.test(e.text ?? '')), 'the title block carries the project title that was typed');
+
+  const pdf = await grab('export-pdf');
+  check(pdf.name === 'plot-draft-plan.pdf' && pdf.bytes.subarray(0, 8).toString('latin1') === '%PDF-1.4', 'the PDF starts with %PDF-1.4');
+  const gj = await grab('export-geojson');
+  const gjson = JSON.parse(gj.bytes.toString('utf8'));
+  check(gj.name === 'plot-draft-plan.geojson' && gjson.type === 'FeatureCollection' && gjson.features.length > lotsToronto, 'the GeoJSON is a feature collection with the drawing');
+  check(gjson.features.filter((f) => f.properties.layer === 'C-LOTS' && f.geometry.type === 'Polygon').length === lotsToronto, 'the GeoJSON has a polygon per lot');
+  const sched = await grab('export-csv-schedule');
+  check(sched.name === 'plot-land-use-schedule.csv' && sched.bytes.toString('utf8').startsWith('description,lots_or_blocks,units,area_m2,percent_of_site'), 'the land use schedule CSV has its header row');
+  const lotsCsv = await grab('export-csv-lots');
+  check(lotsCsv.name === 'plot-lot-table.csv' && lotsCsv.bytes.toString('utf8').split('\r\n').filter(Boolean).length === lotsToronto + 1, 'the lot table CSV has one row per lot');
+  await page.getByTestId('export-panel').scrollIntoViewIfNeeded();
+  mkdirSync(dirname(SHOT), { recursive: true });
+  await page.screenshot({ path: SHOT });
+  console.log('screenshot: ' + SHOT);
+
+  // Parking mode: a site plan DXF.
+  await page.getByTestId('mode-parking').click();
+  await page.waitForSelector('[data-testid="stall-count"]', { timeout: 15000 });
+  const pdxf = await grab('export-dxf');
+  check(pdxf.name === 'plot-site-plan.dxf', `Parking mode DXF is named ${pdxf.name}`);
+  const pParsed = new DxfParser().parseSync(pdxf.bytes.toString('utf8'));
+  check(pParsed.entities.filter((e) => e.layer === 'C-PKNG-STRP' && e.shape === true).length > 0, 'the parking DXF has stall polylines');
+  const pcsv = await grab('export-csv-stats');
+  check(pcsv.bytes.toString('utf8').startsWith('item,required,provided,unit,check'), 'the parking statistics CSV has its header row');
+  await page.getByTestId('mode-subdivision').click();
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) === n, lotsToronto, { timeout: 30000 });
+
   await page.getByTestId('edit-rulesets').click();
   await page.waitForSelector('[data-testid="ruleset-editor"]');
   check((await page.getByTestId('preset-item').count()) >= 3, 'the ruleset editor lists the presets');
@@ -317,9 +369,11 @@ try {
   await page.getByTestId('custom-item').first().click();
   await page.locator('[data-testid="rule-item"][data-rule="lot.frontage.min"]').click();
   await page.locator('.editor-main').evaluate((el) => { el.scrollTop = 0; });
-  mkdirSync(dirname(SHOT), { recursive: true });
-  await page.screenshot({ path: SHOT });
-  console.log('screenshot: ' + SHOT);
+  if (process.env.E2E_SHOT_EDITOR) {
+    mkdirSync(dirname(process.env.E2E_SHOT_EDITOR), { recursive: true });
+    await page.screenshot({ path: process.env.E2E_SHOT_EDITOR });
+    console.log('screenshot: ' + process.env.E2E_SHOT_EDITOR);
+  }
 
   // Use the custom ruleset: the layout regenerates with the edited frontage.
   await page.getByTestId('ruleset-close').click();
