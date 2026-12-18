@@ -33,6 +33,19 @@ Where a reading is a matter of judgement, the ruleset exposes it as an
    `rulesets/example/road-classes.json` holds the example widths from
    SPEC.md 6.1 (local 18 m, collector 23 m, laneway 8 m) and is marked as
    example values. A Toronto engineering ruleset needs its own source.
+6. **RA zone height steps, read storey by storey.** 15.10.40.70(4) increases
+   the rear and side yards "for each portion of the building above 11.0
+   metres in height". The massing placer checks each storey at its top: a
+   storey reaching 12 m takes 7.5 + 1.0 = 8.5 m, so the whole storey steps
+   back, not only the part above 11.0 m. Please confirm this reading.
+7. **RA zone items not yet used.** RAC (15.20) is not transcribed; its
+   setbacks read the same as RA. The placer puts one building on each lot, so
+   separation between buildings (15.10.40.80) is in the ruleset but not
+   checked, and the 15.0 m separation from RD and RS lots (15.10.40.80(3))
+   is not transcribed yet. Lot frontage for the placer is the
+   length of the front lot lines, not the 800.50(445) measurement. Indoor
+   amenity (2.0 m² per unit) and the 25 percent green roof cap are not
+   checked.
 
 ## Decided (2026-12-18)
 

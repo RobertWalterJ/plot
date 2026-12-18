@@ -1,0 +1,57 @@
+{
+  "description": "Pattern presets (SPEC section 8). One click sets a starting layout: street pattern, block length, housing mix and principles. Every number here is a design default for the user to change, not a by-law or engineering standard; standards always come from the rulesets. Mix shares are percentages keyed by typology id (detached, semi, town, apartment). Distances are walking distances over the pedestrian network, in metres.",
+  "presets": [
+    {
+      "id": "conventional",
+      "label": "Conventional greenfield subdivision",
+      "description": "Detached and semi-detached houses on longer blocks. Curvilinear streets suit this pattern: draw them, or start from the grid and bend it.",
+      "streets": { "spacing": [0, 170], "roadClass": "local" },
+      "maxBlockLength": 300,
+      "walkwayWidth": 6,
+      "mix": { "detached": 60, "semi": 30, "town": 10 },
+      "frontage": "design",
+      "metrics": { "walkshedRadii": [500, 800], "parkRadius": 400 }
+    },
+    {
+      "id": "compact",
+      "label": "Compact greenfield",
+      "description": "A modified grid with mixed frontages and more townhouses.",
+      "streets": { "spacing": [200, 85], "roadClass": "local" },
+      "maxBlockLength": 200,
+      "walkwayWidth": 6,
+      "mix": { "detached": 30, "semi": 30, "town": 40 },
+      "frontage": "design",
+      "metrics": { "walkshedRadii": [500, 800], "parkRadius": 400 }
+    },
+    {
+      "id": "cluster",
+      "label": "Cluster / conservation subdivision",
+      "description": "Lots at their minimum frontage, grouped so a share of the site stays as common open space.",
+      "streets": { "spacing": [0, 85], "roadClass": "local" },
+      "maxBlockLength": 250,
+      "walkwayWidth": 6,
+      "mix": { "detached": 40, "semi": 30, "town": 30 },
+      "frontage": "minimum",
+      "openSpaceShare": 0.3,
+      "metrics": { "walkshedRadii": [500, 800], "parkRadius": 400 }
+    },
+    {
+      "id": "tod",
+      "label": "TOD neighbourhood",
+      "description": "A fine grid with density falling away from a station point: apartment blocks at the core, townhouses next, houses at the edge. Place the station to use it.",
+      "streets": { "spacing": [120, 85], "roadClass": "local" },
+      "maxBlockLength": 150,
+      "walkwayWidth": 6,
+      "mix": { "detached": 40, "semi": 30, "town": 30 },
+      "frontage": "design",
+      "tod": {
+        "coreDistance": 250,
+        "edgeDistance": 800,
+        "apartmentDistance": 250,
+        "coreMix": { "detached": 0, "semi": 10, "town": 90 },
+        "edgeMix": { "detached": 60, "semi": 30, "town": 10 }
+      },
+      "metrics": { "walkshedRadii": [500, 800], "parkRadius": 400 }
+    }
+  ]
+}

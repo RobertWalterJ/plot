@@ -3,12 +3,13 @@
   "presets": [
     {
       "id": "toronto-569-2013",
-      "label": "Toronto: Zoning By-law 569-2013 (Chapter 200 parking, Chapter 10 residential zones)",
+      "label": "Toronto: Zoning By-law 569-2013 (Chapter 200 parking, Chapter 10 residential zones, Section 15.10 RA zone)",
       "kind": "zoning",
       "jurisdiction": "City of Toronto, Ontario",
       "files": [
         "toronto-569-2013/chapter-200-parking.json",
-        "toronto-569-2013/residential-zones.json"
+        "toronto-569-2013/residential-zones.json",
+        "toronto-569-2013/apartment-zones.json"
       ],
       "aliases": [
         "toronto-569-2013/chapter-200-parking"

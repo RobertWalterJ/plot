@@ -1,0 +1,572 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "toronto-569-2013/apartment-zones",
+  "name": "Toronto Zoning By-law 569-2013, Section 15.10: Residential Apartment zone RA (lot, height, setbacks, separation, amenity)",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "City of Toronto Zoning By-law 569-2013, as amended (Office Consolidation)",
+  "sourceVersion": "Version Date: July 31, 2024, including City-wide Amendments up to April 30, 2026",
+  "sourceUrl": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm",
+  "review": "Transcribed 2026-12-18 from the office consolidation web page for Section 15.10. Zone label values (f, a, au, u, d) and overlay values (HT, ST, lot coverage) are inputs read from the maps for the site. Values are not yet marked verified. Open items are in rulesets/OPEN_QUESTIONS.md.",
+  "rules": [
+    {
+      "id": "apartment.lot.frontage.min",
+      "title": "Minimum lot frontage (RA)",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "labelFrontage",
+          "type": "number",
+          "unit": "m",
+          "description": "The number after 'f' in the zone label on the Zoning By-law Map; 0 if the label has no 'f' value."
+        },
+        {
+          "name": "townhouseUnitsOnStreet",
+          "type": "number",
+          "unit": "count",
+          "description": "Townhouse dwelling units on the lot fronting directly on a street; 0 for an apartment building alone."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.30.20(1)",
+        "text": "Minimum Lot Frontage",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "labelFrontage > 0",
+          "expr": "labelFrontage + 5.0 * townhouseUnitsOnStreet",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.30.20(1)(A), (C)",
+            "text": "In the RA zone: (A) if a zone label includes the letter \"f\", on the Zoning By-law Map, the numerical value following the letter \"f\" is the required minimum lot frontage , in metres; ... (C) in addition to the requirement in (A) or (B), above, the required minimum lot frontage is increased by a minimum of 5.0 metres for each townhouse dwelling unit fronting directly on a street .",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "true",
+          "expr": "24.0 + 5.0 * townhouseUnitsOnStreet",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.30.20(1)(B), (C)",
+            "text": "In the RA zone: ... (B) if the zone label on the Zoning By-law Map does not include an \"f\" value on the Zoning By-law Map, the required minimum lot frontage is 24.0 metres; and (C) in addition to the requirement in (A) or (B), above, the required minimum lot frontage is increased by a minimum of 5.0 metres for each townhouse dwelling unit fronting directly on a street .",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.lot.area.min",
+      "title": "Minimum lot area (RA)",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "labelArea",
+          "type": "number",
+          "unit": "m2",
+          "description": "The number after 'a' in the zone label; 0 if the label has no 'a' value."
+        },
+        {
+          "name": "frontageRequired",
+          "type": "number",
+          "unit": "m",
+          "description": "The required minimum lot frontage (apartment.lot.frontage.min)."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.30.10(1)",
+        "text": "Minimum Lot Area",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "labelArea > 0",
+          "expr": "labelArea",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.30.10(1)(A)",
+            "text": "In the RA zone: (A) if a zone label includes the letter \"a\", on the Zoning By-law Map, the numerical value following the letter \"a\" is the required minimum lot area , in square metres",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "true",
+          "expr": "frontageRequired * 30",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.30.10(1)(B)",
+            "text": "(B) if the zone label on the Zoning By-law Map does not include an \"a\" value on the Zoning By-law Map, the required minimum lot area , in square metres, is the required minimum lot frontage multiplied by 30 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.lot.areaPerUnit.min",
+      "title": "Minimum lot area for each dwelling unit (RA)",
+      "unit": "m2",
+      "comparator": "min",
+      "description": "Applies only where the zone label has an 'au' value.",
+      "inputs": [
+        {
+          "name": "labelAreaPerUnit",
+          "type": "number",
+          "unit": "m2",
+          "description": "The number after 'au' in the zone label; 0 if the label has no 'au' value."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.30.10(2)",
+        "text": "Minimum Lot Area for Each Dwelling Unit in a Residential Building",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "labelAreaPerUnit > 0",
+          "expr": "labelAreaPerUnit",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.30.10(2)",
+            "text": "If a zone label applying to a lot in the RA zone includes the letters \"au\", on the Zoning By-law Map, the numerical value following the letters \"au\" is the required minimum lot area , in square metres, for each dwelling unit in a residential building .",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.lot.coverage.max",
+      "title": "Maximum lot coverage (RA)",
+      "unit": "percent",
+      "comparator": "max",
+      "description": "Applies only where the Lot Coverage Overlay Map shows a value.",
+      "inputs": [
+        {
+          "name": "overlayCoverage",
+          "type": "number",
+          "unit": "percent",
+          "description": "The value on the Lot Coverage Overlay Map; 0 if none."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.30.40(1)",
+        "text": "Maximum Lot Coverage",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "overlayCoverage > 0",
+          "expr": "overlayCoverage",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.30.40(1)",
+            "text": "In the RA zone: (A) if a lot is in an area with a numerical value on the Lot Coverage Overlay Map, that numerical value is the permitted maximum lot coverage , as a percentage of the lot area; and (B) if a lot is not in an area with a numerical value on the Lot Coverage Overlay Map, no lot coverage applies.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.units.max",
+      "title": "Maximum number of dwelling units on a lot (RA)",
+      "unit": "count",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "labelUnits",
+          "type": "number",
+          "unit": "count",
+          "description": "The number after 'u' in the zone label; 0 if the label has no 'u' value."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.1(2)",
+        "text": "Number of Dwelling Units on a Lot",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "labelUnits > 0",
+          "expr": "labelUnits",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.1(2)",
+            "text": "If a zone label applying to a lot in the RA zone includes the letter \"u\", on the Zoning By-law Map, the numerical value following the letter \"u\" is the permitted maximum number of dwelling units on the lot .",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.fsi.max",
+      "title": "Maximum floor space index (RA)",
+      "unit": "ratio",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "labelDensity",
+          "type": "number",
+          "unit": "ratio",
+          "description": "The number after 'd' in the zone label; 0 if the label has no 'd' value."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.40(1)",
+        "text": "Floor Space Index",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "labelDensity > 0",
+          "expr": "labelDensity",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.40(1)",
+            "text": "In the RA zone, the permitted maximum floor space index is: (A) the numerical value following the letter \"d\" in the zone label on the Zoning By-law Map; and (B) if the zone label on the Zoning By-law Map does not include a \"d\" value on the Zoning By-law Map, the floor space index is not limited by this regulation.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.height.max",
+      "title": "Maximum height (RA)",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "overlayHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "The value after 'HT' on the Height Overlay Map; 0 if none."
+        },
+        {
+          "name": "buildingType",
+          "type": "string",
+          "enum": [
+            "apartment",
+            "townhouse"
+          ],
+          "description": "Apartment building or townhouse."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.10(1), (3)",
+        "text": "Maximum Height",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "buildingType == 'townhouse'",
+          "value": 10,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.10(3)",
+            "text": "Despite regulations 15.10.40.10(1) and 15.10.40.10(2), the permitted maximum height for a townhouse in the RA zone is 10.0 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "overlayHeight > 0",
+          "expr": "overlayHeight",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.10(1)(A)",
+            "text": "The permitted maximum height for a building or structure on a lot in the RA zone is: (A) the numerical value, in metres, following the letters \"HT\" on the Height Overlay Map",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "true",
+          "value": 24,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.10(1)(B)",
+            "text": "(B) 24.0 metres, if the lot is in an area with no numerical value following the letters \"HT\" on the Height Overlay Map.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.storeys.max",
+      "title": "Maximum number of storeys (RA)",
+      "unit": "count",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "overlayStoreys",
+          "type": "number",
+          "unit": "count",
+          "description": "The value after 'ST' on the Height Overlay Map; 0 if none."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.10(2)",
+        "text": "Maximum Number of Storeys",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "overlayStoreys > 0",
+          "expr": "overlayStoreys",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.10(2)",
+            "text": "The permitted maximum number of storeys in a building on a lot in the RA zone is: (A) the numerical value following the letters \"ST\" on the Height Overlay Map; and (B) if the lot is in an area with no numerical value following the letters \"ST\" on the Height Overlay Map, the permitted maximum number of storeys is not limited by this regulation.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.front.min",
+      "title": "Minimum front yard setback (RA)",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.70(1)",
+        "text": "The required minimum front yard setback in the RA zone is 6.0 metres.",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "value": 6
+    },
+    {
+      "id": "apartment.setback.rear.min",
+      "title": "Minimum rear yard setback (RA)",
+      "unit": "m",
+      "comparator": "min",
+      "description": "For the portion of the building at the given height. Above 11.0 m the setback grows 1.0 m for each 2.0 m, or part thereof.",
+      "inputs": [
+        {
+          "name": "portionHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the portion of the building being checked (its top)."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.70(2), (4)",
+        "text": "Minimum Rear Yard Setback",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "portionHeight > 11.0",
+          "expr": "7.5 + ceil((portionHeight - 11.0) / 2.0) * 1.0",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.70(4)",
+            "text": "Despite regulation 15.10.40.70(2) and (3), for any portion of an apartment building in the RA zone with a height greater than 11.0 metres, the required minimum rear yard setback and required minimum side yard setbacks for each portion of the building above 11.0 metres in height must be increased by 1.0 metre for each additional 2.0 metres, or part thereof, above 11.0 metres in height.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "true",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.70(2)",
+            "text": "The required minimum rear yard setback in the RA zone is 7.5 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.side.min",
+      "title": "Minimum side yard setback (RA)",
+      "unit": "m",
+      "comparator": "min",
+      "description": "For the portion of the building at the given height. Above 11.0 m the setback grows 1.0 m for each 2.0 m, or part thereof.",
+      "inputs": [
+        {
+          "name": "portionHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the portion of the building being checked (its top)."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.70(3), (4)",
+        "text": "Minimum Side Yard Setback",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "portionHeight > 11.0",
+          "expr": "7.5 + ceil((portionHeight - 11.0) / 2.0) * 1.0",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.70(4)",
+            "text": "Despite regulation 15.10.40.70(2) and (3), for any portion of an apartment building in the RA zone with a height greater than 11.0 metres, the required minimum rear yard setback and required minimum side yard setbacks for each portion of the building above 11.0 metres in height must be increased by 1.0 metre for each additional 2.0 metres, or part thereof, above 11.0 metres in height.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "true",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.70(3)",
+            "text": "The required minimum side yard setback in the RA zone is 7.5 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.separation.min",
+      "title": "Minimum separation between residential buildings on the same lot (RA)",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "portionHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the portion of the buildings being checked."
+        },
+        {
+          "name": "averageHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "Average height of the two buildings."
+        },
+        {
+          "name": "bothWallsHaveOpenings",
+          "type": "boolean",
+          "description": "True if each facing main wall has an opening to a dwelling unit."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.80(2)",
+        "text": "Distance Between Residential Buildings on the Same Lot",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "portionHeight > 11.0",
+          "expr": "averageHeight",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.80(2)(B)",
+            "text": "(B) for any portion of the buildings with a height greater than 11.0 metres, a distance equal to the average height of those buildings .",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "bothWallsHaveOpenings",
+          "value": 11,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.80(2)(A)(ii)",
+            "text": "(A) for any portion of the buildings with a height equal to or less than 11.0 metres: ... (ii) 11.0 metres if each main wall has an opening to a dwelling unit",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "true",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.80(2)(A)(i)",
+            "text": "(A) for any portion of the buildings with a height equal to or less than 11.0 metres: (i) 5.5 metres if there are no openings to dwelling units in the main wall of one or more of the buildings",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.amenity.min",
+      "title": "Minimum amenity space (RA)",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "units",
+          "type": "number",
+          "unit": "count",
+          "description": "Dwelling units in the residential buildings on the lot, in total."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.50(1)",
+        "text": "Amenity Space for Residential Buildings",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "units >= 20",
+          "expr": "units * 4.0",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.50(1)",
+            "text": "In the RA zone, a lot with 20 or more dwelling units in the residential buildings on the lot , in total, must have amenity space provided at a minimum rate of 4.0 square metres for each dwelling unit on the lot",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "apartment.amenity.outdoor.min",
+      "title": "Minimum outdoor amenity space (RA)",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "units",
+          "type": "number",
+          "unit": "count",
+          "description": "Dwelling units on the lot, in total."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.50(1)(B)",
+        "text": "Outdoor amenity space",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "units >= 20",
+          "value": 40,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.50(1)(B)",
+            "text": "(B) at least 40.0 square metres is outdoor amenity space in a location adjoining or directly accessible to the indoor amenity space",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ]
+    }
+  ]
+}
