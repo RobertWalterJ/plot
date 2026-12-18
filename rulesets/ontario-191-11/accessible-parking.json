@@ -40,7 +40,7 @@
           "413/12, s. 6"
         ]
       },
-      "notes": "A municipal minimum for accessible spaces can be wider than this; where it is, the wider municipal minimum governs every accessible space."
+      "notes": "A municipal minimum for accessible spaces can be wider than this; where it is, the wider municipal minimum governs every accessible space (e.g. Toronto requires 3.4 m for all accessible spaces). See accessibleWidths."
     },
     {
       "id": "parking.accessible.accessAisle.width",

@@ -1,4 +1,7 @@
 import { check, type ComplianceMode } from './compliance.ts';
+import { resolveIfApplicable, type ResolveOptions } from './evaluator.ts';
+import type { Scope } from './expr.ts';
+import type { LoadedRuleset } from './loader.ts';
 import type { Requirement, Violation } from './types.ts';
 
 /**
@@ -57,4 +60,30 @@ export function allocateAccessible(input: AllocateInput): AccessibleAllocation {
   if (typeAShort) violations.push(typeAShort);
 
   return { total, typeA, typeB: total - typeA, adjusted, violations: mode === 'relief' ? violations : [] };
+}
+
+export interface AccessibleWidths {
+  typeA: Requirement;
+  typeB: Requirement;
+}
+
+/**
+ * The governing minimum width for each accessible type: the greater of the
+ * provincial type width and any municipal accessible-space minimum. In
+ * Toronto, for example, every accessible space must be at least 3.4 m, so a
+ * Type B space is held to 3.4 m rather than the provincial 2.4 m and the A/B
+ * split decides only which spaces are signed "van accessible".
+ */
+export function accessibleWidths(loaded: LoadedRuleset, context: Scope = {}, opts: ResolveOptions = {}): AccessibleWidths {
+  const lookup = (ruleId: string) => (loaded.rules.has(ruleId) ? resolveIfApplicable(loaded, ruleId, context, opts) : null);
+  const municipal = lookup('parking.accessible.width');
+  const governing = (ruleId: string): Requirement => {
+    const own = lookup(ruleId);
+    if (!own) {
+      if (!municipal) throw new Error(`No accessible width rule for ${ruleId} or parking.accessible.width`);
+      return municipal;
+    }
+    return municipal && municipal.value > own.value ? municipal : own;
+  };
+  return { typeA: governing('parking.accessible.typeA.width'), typeB: governing('parking.accessible.typeB.width') };
 }

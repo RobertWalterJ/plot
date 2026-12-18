@@ -9,16 +9,7 @@ Where a reading is a matter of judgement, the ruleset exposes it as an
 
 ## Open
 
-1. **Toronto accessible spaces versus provincial Type B.**
-   `parking.accessible.width` (Toronto) and `parking.accessible.typeB.width`
-   (O. Reg. 191/11). Under the default By-law 579-2017 reading, every accessible
-   space in Toronto must be at least 3.4 m wide plus a 1.5 m barrier free aisle.
-   The provincial Type B space is 2.4 m. Read together, the zoning minimum would
-   make every accessible space in Toronto Type A size, with the A/B split then
-   mattering only for "van accessible" signage. Is that how it works in
-   practice, or do Toronto examiners accept 2.4 m Type B spaces?
-
-2. **Rule ids not yet transcribed.** Chapter 200 parking rates (Table
+1. **Rule ids not yet transcribed.** Chapter 200 parking rates (Table
    200.5.10.1), visitor parking (200.10), Chapter 230 bicycle parking, and
    landscaping of surface parking.
 
@@ -52,3 +43,9 @@ Where a reading is a matter of judgement, the ruleset exposes it as an
    80.34 to 80.36. The default is the minimum Type A share (half, rounded down;
    the odd space may be Type B). Projects can provide more Type A or more
    accessible spaces in total, and later phases allow changes space by space.
+
+8. **Toronto accessible spaces are all 3.4 m.** Toronto requires 3.4 m for
+   every accessible space, so a provincial Type B space (2.4 m) is held to
+   3.4 m in Toronto; the A/B split decides only "van accessible" signage.
+   `accessibleWidths` applies the greater of the municipal and provincial
+   minimums for each type.

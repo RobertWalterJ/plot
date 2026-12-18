@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
-import { allocateAccessible, combineRulesets, loadRuleset, resolve, type TypeAPolicy } from '../../src/rules/index.ts';
+import { accessibleWidths, allocateAccessible, combineRulesets, loadRuleset, resolve, type TypeAPolicy } from '../../src/rules/index.ts';
 import { readJson, toronto } from '../helpers.ts';
 
 const on = loadRuleset(readJson('rulesets/ontario-191-11/accessible-parking.json'));
@@ -78,6 +78,23 @@ describe('Toronto and Ontario together', () => {
     expect(both.rules.get('parking.driveAisle.width')!.source).toBe('toronto-569-2013/chapter-200-parking');
     expect(both.rules.get('parking.accessible.typeB.width')!.source).toBe('ontario-191-11/accessible-parking');
     expect(both.options.has('accessibleStandard')).toBe(true);
+  });
+
+  it('Toronto holds every accessible space, Type B included, to 3.4 m', () => {
+    const w = accessibleWidths(combineRulesets(toronto(), on), { parallel: false });
+    expect(w.typeA.value).toBe(3.4);
+    expect(w.typeB.value).toBe(3.4);
+    expect(w.typeB.ruleId).toBe('parking.accessible.width');
+  });
+
+  it('the earlier Toronto text (3.9 m) governs both types when selected', () => {
+    const w = accessibleWidths(combineRulesets(toronto(), on), { parallel: false }, { settings: { accessibleStandard: 'pre-579-2017' } });
+    expect([w.typeA.value, w.typeB.value]).toEqual([3.9, 3.9]);
+  });
+
+  it('without a municipal minimum, the provincial widths apply', () => {
+    const w = accessibleWidths(on);
+    expect([w.typeA.value, w.typeB.value]).toEqual([3.4, 2.4]);
   });
 
   it('refuse to combine a ruleset with itself', () => {
