@@ -19,7 +19,7 @@ welcome.
 
 ## Status
 
-**Phase 3 of 6: irregular sites, flex and relief, scenarios.** What works:
+**Phase 4 of 6: patterns and planning principles.** What works:
 
 - A browser editor (`npm run dev`): draw a site boundary node by node with
   snapping and numeric edge entry, or import DXF or GeoJSON. Pick the by-law,
@@ -37,6 +37,12 @@ welcome.
   variance or rezoning, by thresholds you set) that exports as CSV.
 - Scenarios: save, duplicate and compare layouts side by side with a delta
   table.
+- Pattern presets (conventional, compact, cluster, TOD), a proposed street
+  grid, mid-block walkways on long blocks, cluster open space, and a transit
+  gradient that shifts the housing mix by walking distance from a station.
+  Core blocks get a stepped apartment envelope from Toronto's RA zone rules.
+  A metrics panel shows walkshed units, intersection density, route
+  directness and more.
 
 - A JSON Schema for rulesets ([schema/ruleset.schema.json](schema/ruleset.schema.json)),
   with conditional rules (for example, aisle width by parking angle) and a
@@ -92,6 +98,25 @@ in each rule from the by-law text with its clause and verbatim wording, and
 run `npm run validate:rulesets`. Reuse the Toronto rule ids where the concept
 is the same so generators work unchanged. Put anything uncertain in
 `rulesets/OPEN_QUESTIONS.md` rather than guessing.
+
+You can also keep a ruleset as a table: one row per rule, or one row per
+case of a conditional rule, with the clause and verbatim text on each row.
+Start from [rulesets/template/template-table.csv](rulesets/template/template-table.csv)
+(the column format is described at the top of `src/rules/table.ts`), then
+compile and check it:
+
+```bash
+npm run import:table -- my-bylaw.csv rulesets/my-town/zoning.json id=my-town/zoning name="My Town zoning" jurisdiction="My Town" document="My Town Zoning By-law"
+```
+
+This is also the way in for rulesets compiled from a zoning-as-code source:
+have that source write the table.
+
+## DWG drawings
+
+Plot reads DXF and GeoJSON. Convert a DWG to DXF first with a converter you
+trust, such as LibreDWG's `dwg2dxf` or the ODA File Converter, then import the
+DXF. Plot does not bundle a DWG reader.
 
 ## Layout
 

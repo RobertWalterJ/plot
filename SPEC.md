@@ -413,6 +413,11 @@ Each phase ends with something usable. Do not start a phase until the previous o
 - Pattern presets, pedestrian network graph, mid-block connection insertion, TOD gradient, cluster open space target, metrics panel.
 - Apartment block massing placer (envelope only).
 - **Accept when:** toggling the TOD preset with a station point visibly changes density distribution and the walkshed metric updates.
+- **Status (December 2026): built.** On the 10 ha test parcel, applying the TOD preset and placing a station turns the nearest blocks into stepped apartment envelopes, density falls away with walking distance, and moving the station changes the 500 m walkshed count (356 to 1,077 units in the browser test). Notes:
+  - Toronto 569-2013 Section 15.10 (RA zone) is transcribed with verbatim citations for the apartment massing placer: frontage, lot area, height and storeys from the overlay, FSI, unit cap, setbacks that grow with height, separation and amenity space.
+  - The placer is envelope only: one building per lot, floor plates cut back storey by storey from the setbacks at that height. Separation between buildings is not checked yet.
+  - Walking distances use a pedestrian network built from street centrelines and walkways, never straight lines.
+  - Pattern presets live in `patterns/presets.json`; every value there is a design default, not a standard.
 
 ### Phase 5: Drafting output
 - Stage 2 line work, dimensioning, curve data, labelling, statistics tables, title block, DXF layer standard, PDF sheets.

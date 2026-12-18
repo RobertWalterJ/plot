@@ -6,6 +6,10 @@ import { ParamsPanel } from './panels/ParamsPanel.tsx';
 import { SitePanel } from './panels/SitePanel.tsx';
 import { StatsPanel } from './panels/StatsPanel.tsx';
 import { LotDetail } from './panels/LotDetail.tsx';
+import { MassingDetail } from './panels/MassingDetail.tsx';
+import { MetricsPanel } from './panels/MetricsPanel.tsx';
+import { PatternPanel } from './panels/PatternPanel.tsx';
+import { PrinciplesPanel } from './panels/PrinciplesPanel.tsx';
 import { MixPanel } from './panels/MixPanel.tsx';
 import { StreetsPanel } from './panels/StreetsPanel.tsx';
 import { SubStatsPanel } from './panels/SubStatsPanel.tsx';
@@ -41,7 +45,7 @@ function useKeys() {
         e.preventDefault();
         if (s.drawing.length >= 3) s.closeDrawing();
       } else if (e.key === 'Escape') {
-        if (s.streetDraft) s.cancelStreet(); else if (s.drawing) s.cancelDrawing(); else s.select({});
+        if (s.placingStation) useStore.setState({ placingStation: false }); else if (s.streetDraft) s.cancelStreet(); else if (s.drawing) s.cancelDrawing(); else s.select({});
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && !s.drawing && !s.streetDraft) {
         e.preventDefault();
         s.deleteSelectedNode();
@@ -86,12 +90,12 @@ export function App() {
         <SitePanel />
         {sub && <StreetsPanel />}
         <BylawPanel />
-        {sub ? <MixPanel /> : <ParamsPanel />}
+        {sub ? <><PatternPanel /><MixPanel /><PrinciplesPanel /></> : <ParamsPanel />}
         {sub && <ParamsPanel />}
       </aside>
       <main className="center"><Canvas /></main>
       <aside className="side right">
-        {sub ? (<><LotDetail /><ZonePanel /><SubStatsPanel /><ReliefPanel /><ScenarioPanel /></>) : <StatsPanel />}
+        {sub ? (<><LotDetail /><MassingDetail /><ZonePanel /><SubStatsPanel /><MetricsPanel /><ReliefPanel /><ScenarioPanel /></>) : <StatsPanel />}
       </aside>
     </div>
   );

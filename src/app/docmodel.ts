@@ -7,6 +7,8 @@ import type { MixBasis, Typology } from '../generators/lots/index.ts';
 import type { ComplianceMode } from '../rules/index.ts';
 import { effectiveBinding, newId, updateNode, zone, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ReliefThresholds } from '../rules/index.ts';
+import { findPattern } from '../principles/presets.ts';
+import type { Mix } from '../principles/tod.ts';
 import type { Binding } from './subdivide.ts';
 import { DEFAULTS, type ParamsForm } from './defaults.ts';
 import { currentPresetId, defaultPresetId } from './rulesets.ts';
@@ -20,6 +22,68 @@ export interface Street { id: string; points: Pt[]; roadClass: string }
 export interface ReliefSettings {
   default: ReliefThresholds;
   byRule: Record<string, ReliefThresholds>;
+}
+
+/** Planning principles as layout drivers (SPEC section 9). Every value is a design choice. */
+export interface Principles {
+  /** The pattern preset last applied, for the picker. */
+  pattern: string | null;
+  grid: { spacingX: number; spacingY: number; angle: number };
+  midblock: { on: boolean; maxBlockLength: number; walkwayWidth: number };
+  cluster: { on: boolean; share: number };
+  tod: {
+    on: boolean;
+    station: Pt | null;
+    coreDistance: number;
+    edgeDistance: number;
+    apartmentDistance: number | null;
+    coreMix: Mix;
+    edgeMix: Mix;
+  };
+  massing: {
+    floorToFloor: number;
+    efficiency: number;
+    averageUnitArea: number;
+    /** Zoning map inputs for the apartment zone; null means none. */
+    overlayHeight: number | null;
+    overlayStoreys: number | null;
+    labelDensity: number | null;
+    labelUnits: number | null;
+  };
+  metrics: { walkshedRadii: number[]; parkRadius: number };
+}
+
+export function defaultPrinciples(): Principles {
+  const tod = findPattern('tod')!;
+  const base = findPattern('conventional')!;
+  return {
+    pattern: null,
+    grid: { spacingX: base.streets.spacing[0], spacingY: base.streets.spacing[1], angle: base.streets.angle ?? 0 },
+    midblock: { on: false, ...DEFAULTS.principles.midblock },
+    cluster: { on: false, share: DEFAULTS.principles.clusterShare },
+    tod: {
+      on: false, station: null,
+      coreDistance: tod.tod!.coreDistance, edgeDistance: tod.tod!.edgeDistance, apartmentDistance: tod.tod!.apartmentDistance ?? null,
+      coreMix: { ...tod.tod!.coreMix }, edgeMix: { ...tod.tod!.edgeMix },
+    },
+    massing: { ...DEFAULTS.massing, overlayHeight: null, overlayStoreys: null, labelDensity: null, labelUnits: null },
+    metrics: { walkshedRadii: [...tod.metrics.walkshedRadii], parkRadius: tod.metrics.parkRadius },
+  };
+}
+
+/** Fill any missing section or field from the defaults (older saves, partial edits). */
+export function mergePrinciples(r: Partial<Principles> | undefined): Principles {
+  const b = defaultPrinciples();
+  if (!r || typeof r !== 'object') return b;
+  return {
+    pattern: r.pattern ?? null,
+    grid: { ...b.grid, ...r.grid },
+    midblock: { ...b.midblock, ...r.midblock },
+    cluster: { ...b.cluster, ...r.cluster },
+    tod: { ...b.tod, ...r.tod },
+    massing: { ...b.massing, ...r.massing },
+    metrics: { ...b.metrics, ...r.metrics },
+  };
 }
 
 export interface LotMix { typologies: Typology[]; mixBasis: MixBasis }
@@ -42,6 +106,7 @@ export interface Doc {
   /** Deepest lot from a street in metres; null means no limit. */
   maxLotDepth: number | null;
   relief: ReliefSettings;
+  principles: Principles;
 }
 
 export const SITE_ID = 'site';
@@ -78,6 +143,7 @@ export const freshDoc = (): Doc => ({
   lotMix: defaultMix(),
   maxLotDepth: DEFAULTS.maxLotDepth,
   relief: { default: { ...DEFAULTS.reliefThresholds }, byRule: {} },
+  principles: defaultPrinciples(),
 });
 
 const isTypology = (t: unknown): t is Typology =>
@@ -103,6 +169,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
     : makeRoot(merged.boundary, merged.mode);
   merged.maxLotDepth = r.maxLotDepth === null ? null : typeof r.maxLotDepth === 'number' && r.maxLotDepth > 0 ? r.maxLotDepth : base.maxLotDepth;
   merged.relief = r.relief && r.relief.default ? { default: r.relief.default, byRule: r.relief.byRule ?? {} } : base.relief;
+  merged.principles = mergePrinciples(r.principles);
   // Preset ids can be renamed; older saves keep working through aliases.
   merged.zoningId = currentPresetId(merged.zoningId);
   merged.accessId = currentPresetId(merged.accessId);

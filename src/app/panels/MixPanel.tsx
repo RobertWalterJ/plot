@@ -62,7 +62,7 @@ export function MixPanel() {
               </>
             )}
             <Num label="Zone label frontage (m)" value={t.labelFrontage} onChange={(v) => patch(t, { labelFrontage: v })} />
-            <Num label="Zone label area (m\u00b2)" value={t.labelArea} onChange={(v) => patch(t, { labelArea: v })} />
+            <Num label={`Zone label area (m\u00b2)`} value={t.labelArea} onChange={(v) => patch(t, { labelArea: v })} />
           </div>
           {ranges[t.id] && (() => {
             const r = ranges[t.id]!;

@@ -2,13 +2,15 @@ import { create } from 'zustand';
 import type { Pt, Ring } from '../geometry/index.ts';
 import type { ParkingResult } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
-import type { ProgramKind, ZoneNode } from '../core/zones.ts';
+import { newId, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ComplianceMode } from '../rules/index.ts';
 import { arcThrough } from './arc.ts';
+import { applyPattern, gridStreets } from './pattern.ts';
+import { findPattern } from '../principles/presets.ts';
 import { DEFAULTS } from './defaults.ts';
 import {
   addStreet, freshDoc, migrateDoc, moveStreetNode, programForMode, removeStreet, removeStreetNode, replaceStreet, setAllBlocks, setOverride,
-  setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Street,
+  setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Principles, type Street,
 } from './docmodel.ts';
 import { insertNode, removeNode, setEdge } from './edges.ts';
 import { addScenario, deleteScenario, duplicateScenario, loadScenarios, persistScenarios, renameScenario, type SavedScenario } from './scenarios.ts';
@@ -37,6 +39,8 @@ export interface Selection {
   lot?: string;
   /** Index into the fabric's remnants. */
   remnant?: number;
+  /** Index into the fabric's apartment massings. */
+  massing?: number;
 }
 export interface View { ox: number; oy: number; scale: number }
 
@@ -107,6 +111,8 @@ interface Store {
   streetCurve: boolean;
   /** The through point of an arc waiting for its end point. */
   streetVia: Pt | null;
+  /** The Place station tool is waiting for a click on the canvas. */
+  placingStation: boolean;
   scenarios: SavedScenario[];
   compareIds: string[];
 
@@ -166,6 +172,12 @@ interface Store {
   deleteScenario: (id: string) => void;
   loadScenario: (id: string) => void;
   setCompare: (ids: string[]) => void;
+  setPrinciples: (label: string, principles: Principles, key?: string) => void;
+  applyPatternPreset: (id: string) => void;
+  /** Propose a street grid from the principles' spacing and angle; 'replace' swaps the streets, 'add' keeps them. */
+  proposeStreetGrid: (how: 'replace' | 'add', roadClass: string) => void;
+  startPlacingStation: () => void;
+  placeStation: (p: Pt | null) => void;
 }
 
 const COALESCE_MS = 800;
@@ -210,6 +222,7 @@ export const useStore = create<Store>((set, get) => ({
   lotColour: 'typology',
   streetCurve: false,
   streetVia: null,
+  placingStation: false,
   scenarios: loadScenarios(),
   compareIds: [],
 
@@ -386,11 +399,31 @@ export const useStore = create<Store>((set, get) => ({
   loadScenario: (id) => {
     const sc = get().scenarios.find((x) => x.id === id);
     if (!sc) return;
-    set({ drawing: null, streetDraft: null, streetVia: null, selection: {}, live: null, liveStreets: null });
+    set({ drawing: null, streetDraft: null, streetVia: null, placingStation: false, selection: {}, live: null, liveStreets: null });
     get().run(`Load scenario ${sc.name}`, structuredClone(migrateDoc(sc.snapshot)), `scenario:${Date.now()}`);
     get().fit();
   },
   setCompare: (ids) => set({ compareIds: ids }),
+  setPrinciples: (label, principles, key = label) => get().run(label, { principles }, key),
+  applyPatternPreset: (id) => {
+    const preset = findPattern(id);
+    if (!preset) return;
+    const { doc } = get();
+    get().run(`Apply pattern ${preset.label}`, applyPattern(doc, preset), `pattern:${newId('k')}`);
+  },
+  proposeStreetGrid: (how, roadClass) => {
+    const { doc } = get();
+    const fresh = gridStreets(doc.boundary, doc.principles.grid, roadClass);
+    if (!fresh.length) { set({ message: 'No grid fits this site at that spacing.' }); return; }
+    set({ message: '', selection: {}, streetDraft: null, liveStreets: null });
+    get().run(how === 'replace' ? 'Propose street grid' : 'Add street grid', { streets: how === 'replace' ? fresh : [...doc.streets, ...fresh] }, `grid:${newId('k')}`);
+  },
+  startPlacingStation: () => set({ placingStation: true, streetDraft: null, drawing: null, selection: {} }),
+  placeStation: (p) => {
+    const { doc } = get();
+    set({ placingStation: false });
+    get().run('Place station', { principles: { ...doc.principles, tod: { ...doc.principles.tod, station: p } } }, `station:${newId('k')}`);
+  },
 
   applyRoads: (r, wallMs) => set((s) => {
     const zones = syncBlocks(s.doc.zones, s.doc.boundary, r.blocks);

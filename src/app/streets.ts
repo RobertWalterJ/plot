@@ -1,7 +1,7 @@
 import { closestOnSegment, pointInPolygon, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { ZoneNode } from '../core/zones.ts';
 import type { Street } from './docmodel.ts';
-import type { PlacedLot } from './subdivide.ts';
+import type { PlacedLot, PlacedMassing } from './subdivide.ts';
 
 /** Snap a point onto the nearest line segment within `tol` metres, if any. */
 export function snapToSegments(p: Pt, segs: readonly (readonly [Pt, Pt])[], tol: number): Pt | null {
@@ -30,9 +30,11 @@ export const snapNodes = (boundary: Ring, streets: readonly Street[], skipId?: s
 ];
 
 /** What is under a point: a lot first, otherwise the block it lies in. */
-export function pickZone(p: Pt, lots: readonly PlacedLot[], blocks: readonly ZoneNode[], remnants: readonly { polygon: Polygon }[] = []): { lot?: PlacedLot; block?: ZoneNode; remnant?: number } {
+export function pickZone(p: Pt, lots: readonly PlacedLot[], blocks: readonly ZoneNode[], remnants: readonly { polygon: Polygon }[] = [], massings: readonly Pick<PlacedMassing, 'polygon'>[] = []): { lot?: PlacedLot; block?: ZoneNode; remnant?: number; massing?: number } {
   const lot = lots.find((l) => pointInPolygon(p, l.polygon));
   if (lot) return { lot, block: blocks.find((b) => b.id === lot.blockId) };
+  const mi = massings.findIndex((m) => pointInPolygon(p, m.polygon));
+  if (mi >= 0) return { massing: mi, block: blocks.find((b) => b.kind === 'block' && pointInPolygon(p, b.geometry)) };
   const ri = remnants.findIndex((r) => pointInPolygon(p, r.polygon));
   if (ri >= 0) return { remnant: ri, block: blocks.find((b) => b.kind === 'block' && pointInPolygon(p, b.geometry)) };
   return { block: blocks.find((b) => b.kind === 'block' && pointInPolygon(p, b.geometry)) };

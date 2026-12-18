@@ -37,6 +37,7 @@ export function Canvas() {
   const lotColour = useStore((s) => s.lotColour);
   const streetVia = useStore((s) => s.streetVia);
   const streetCurve = useStore((s) => s.streetCurve);
+  const placingStation = useStore((s) => s.placingStation);
   const subMode = doc.mode === 'subdivision';
   const streets = liveStreets ?? doc.streets;
   const [hover, setHover] = useState<SnapResult | null>(null);
@@ -110,7 +111,9 @@ export function Canvas() {
     if (!d || d.moved || d.button !== 0) return;
     const st = store.getState();
     const w = screenToWorld(pointer(e), view);
-    if (st.streetDraft) {
+    if (st.placingStation) {
+      st.placeStation(w);
+    } else if (st.streetDraft) {
       if (e.evt.detail >= 2) { setHover(null); st.finishStreet(); return; }
       const draft = st.streetDraft;
       st.placeStreetPoint(snapStreet(w, undefined, draft[draft.length - 1], e.evt.shiftKey), e.evt.altKey);
@@ -127,8 +130,8 @@ export function Canvas() {
       const s = snapPoint(w, snapCtx([], undefined, false));
       st.addDrawingPoint(s.pt);
     } else if (st.doc.mode === 'subdivision') {
-      const hit = pickZone(w, st.sub.fabric?.lots ?? [], st.doc.zones.children, st.sub.fabric?.remnants ?? []);
-      st.select({ lot: hit.lot?.id, zone: hit.block?.id, remnant: hit.remnant });
+      const hit = pickZone(w, st.sub.fabric?.lots ?? [], st.doc.zones.children, st.sub.fabric?.remnants ?? [], st.sub.fabric?.massings ?? []);
+      st.select({ lot: hit.lot?.id, zone: hit.block?.id, remnant: hit.remnant, massing: hit.massing });
     } else {
       st.select({});
     }
@@ -157,7 +160,7 @@ export function Canvas() {
           onMouseUp={onMouseUp}
           onMouseLeave={() => { pan.current = null; setHover(null); }}
           onWheel={onWheel}
-          style={{ cursor: drawing || streetDraft || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
+          style={{ cursor: drawing || streetDraft || placingStation || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
         >
           <Layer listening={false}>
             <Shape
@@ -176,6 +179,12 @@ export function Canvas() {
                   colourBy: lotColour,
                   selectedLot: selection.lot,
                   selectedRemnant: selection.remnant,
+                  selectedMassing: selection.massing,
+                  walkways: sub.fabric?.walkways ?? [],
+                  openSpace: sub.fabric?.openSpace ?? [],
+                  massings: sub.fabric?.massings ?? [],
+                  gradient: sub.fabric?.gradient ?? null,
+                  station: doc.principles.tod.station,
                   stale: !!sub.fabricStale,
                   selectedZone: selection.zone,
                   selectedStreet: selection.street,
@@ -247,7 +256,7 @@ export function Canvas() {
                 />
               );
             })}
-            {subMode && !drawing && !streetDraft && streets.map((st) => {
+            {subMode && !drawing && !streetDraft && !placingStation && streets.map((st) => {
               const sel = selection.street === st.id;
               const flat = st.points.flatMap((p) => { const q = worldToScreen(p, view); return [q.x, q.y]; });
               return (
@@ -346,6 +355,7 @@ export function Canvas() {
         <div className="scalebar-line" style={{ width: barLen * view.scale }} />
         <span>{barLen >= 1000 ? `${barLen / 1000} km` : `${barLen} m`}</span>
       </div>
+      {placingStation && <div className="hint">Click the canvas to place the station. Esc cancels.</div>}
       {streetDraft && <div className="hint">{streetVia ? 'Click the end of the curve.' : streetCurve ? 'Curve on: click a point the curve passes through, then its end.' : 'Click to add street nodes. Hold Alt for a curve.'} Double-click or press Enter to finish. Esc cancels.</div>}
       {drawing && <div className="hint">Click to add nodes. Click the first node or press Enter to close. Esc cancels. Hold Shift for 15{'\u00b0'} steps.</div>}
       {!drawing && doc.boundary.length === 0 && <div className="hint">Click on the canvas to start the site boundary, or load the sample site.</div>}

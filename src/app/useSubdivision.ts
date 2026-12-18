@@ -6,7 +6,7 @@ import { bindingFor } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
-import type { BlockJob } from './subdivide.ts';
+import { buildPrinciples, type BlockJob } from './subdivide.ts';
 
 /** In Subdivision mode: regenerate roads, then lots and parking per block, in workers. */
 export function useSubdivision() {
@@ -60,12 +60,12 @@ export function useSubdivision() {
   }, [on, doc]);
 
   const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding])), [jobs]);
-  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth]), [doc.lotMix, doc.params, doc.maxLotDepth]);
+  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles]);
 
   useEffect(() => {
     const r = fabricRunner.current;
     const st = useStore.getState();
-    const relevant = jobs.filter((j) => j.program === 'lot_fabric' || j.program === 'surface_parking');
+    const relevant = jobs.filter((j) => j.program === 'lot_fabric' || j.program === 'surface_parking' || j.program === 'open_space');
     if (!on || !roads) { r.cancel(); return; }
     if (relevant.length === 0) {
       r.cancel();
@@ -83,6 +83,7 @@ export function useSubdivision() {
         mixBasis: d.lotMix.mixBasis,
         parkingParams: toParkingParams(d.params),
         maxLotDepth: d.maxLotDepth ?? undefined,
+        principles: buildPrinciples(d, roads),
       }, (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined }),
       (error) => useStore.getState().setSub({ fabricStatus: 'error', error }));
     }, DEFAULTS.regenerateDelayMs);

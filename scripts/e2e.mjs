@@ -134,7 +134,7 @@ try {
   await page.waitForFunction((n) => document.querySelectorAll('[data-testid="zone-row"]').length === n, blocksBefore, { timeout: 15000 });
   check(true, 'undo removes the street and restores the blocks');
   // Lots and mix must return exactly to the values from before the street was drawn.
-  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) === n && document.querySelector('[data-testid="gen-status"]') === null, before.lots, { timeout: 30000 });
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) === n && document.querySelector('[aria-label="Statistics"]')?.getAttribute('data-stale') === '0', before.lots, { timeout: 30000 });
   const after = await readStats();
   check(after.lots === before.lots, `after undo the lot count is back to ${before.lots} (${after.lots})`);
   check(JSON.stringify(after.mix) === JSON.stringify(before.mix) && after.gap === before.gap, 'after undo the mix table equals the one before');
@@ -198,7 +198,59 @@ try {
   await settled();
   check(true, 'lots regenerate along the curved street');
 
-  await page.getByTestId('compare-table').scrollIntoViewIfNeeded();
+  // ---- Phase 4: pattern preset, principles, station, apartment blocks ----
+  await page.getByTestId('sample-subdivision').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="zone-row"]').length >= 9, null, { timeout: 15000 });
+  await page.getByTestId('assign-all').selectOption('lot_fabric');
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) > 200, null, { timeout: 30000 });
+  await settled();
+  const metric = (id) => page.evaluate((i) => document.querySelector(`[data-testid="${i}"]`)?.textContent ?? '', id);
+  check((await metric('m-apartment-blocks')) === '0', 'no apartment blocks before any principle is on');
+  const plainLots = Number(await page.getByTestId('stat-lots').innerText());
+  check(plainLots === 254 || plainLots > 200, `plain lot count with no principle on (${plainLots})`);
+
+  // Mid-block connections on the long blocks.
+  await page.getByTestId('pr-midblock').check();
+  await page.getByTestId('pr-maxblock').fill('100');
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="m-walkways"]')?.textContent) > 0, null, { timeout: 30000 });
+  await settled();
+  check(Number(await metric('m-walkways')) > 0, 'mid-block connections appear on the long blocks');
+  check((await metric('m-faces')).startsWith('100.0%'), 'every block face is within the maximum length once connections are in');
+
+  // TOD preset, then a station.
+  const unitsBeforeTod = Number(await page.getByTestId('stat-units').innerText());
+  await page.getByTestId('pattern-select').selectOption('tod');
+  await page.getByTestId('pattern-apply').click();
+  await page.getByTestId('place-station').click();
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 240, canvasBox.y + canvasBox.height / 2 - 145);
+  await page.waitForSelector('[data-testid="station-at"]');
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="m-apartment-blocks"]')?.textContent) > 0, null, { timeout: 30000 });
+  await settled();
+  const apartments = Number(await metric('m-apartment-blocks'));
+  check(apartments > 0, `apartment blocks appear around the station (${apartments})`);
+  check(Number(await page.getByTestId('stat-units').innerText()) !== unitsBeforeTod, 'the TOD preset and station change the unit count');
+  const walkA = Number(await page.getByTestId('m-walk-500').getAttribute('data-units'));
+
+  // Apartment block detail on click.
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 195, canvasBox.y + canvasBox.height / 2 - 143);
+  await page.waitForSelector('[data-testid="massing-detail"]', { timeout: 5000 });
+  check(Number(await page.getByTestId('massing-storeys').innerText()) > 0, 'clicking an apartment block shows its tiers and storeys');
+
+  // Move the station to the far corner: the 500 m walkshed changes.
+  await page.getByTestId('place-station').click();
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2 + 240, canvasBox.y + canvasBox.height / 2 + 145);
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="m-walk-500"]')?.getAttribute('data-units')) !== n, walkA, { timeout: 30000 });
+  await settled();
+  const walkB = Number(await page.getByTestId('m-walk-500').getAttribute('data-units'));
+  check(walkB !== walkA, `moving the station changes units within 500 m (${walkA} to ${walkB})`);
+
+  // Back to the first station position for the screenshot.
+  await page.getByTestId('place-station').click();
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 240, canvasBox.y + canvasBox.height / 2 - 145);
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="m-walk-500"]')?.getAttribute('data-units')) === n, walkA, { timeout: 30000 });
+  await settled();
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 195, canvasBox.y + canvasBox.height / 2 - 143);
+  await page.locator('.side.right').evaluate((el) => { el.scrollTop = 0; });
   mkdirSync(dirname(SHOT), { recursive: true });
   await page.screenshot({ path: SHOT });
   console.log('screenshot: ' + SHOT);

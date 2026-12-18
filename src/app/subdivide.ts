@@ -3,8 +3,9 @@
  * Runs inside the worker; kept free of browser APIs so tests can call it.
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
-import { polygonArea, type Polygon } from '../geometry/index.ts';
+import { centroid, intersection, polygonArea, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { generateLots, type Lot, type LotResult, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
+import type { MassingContext, MassingDesign, MassingResult } from '../generators/massing/index.ts';
 import { generateParking } from '../generators/parking/index.ts';
 import type { ParkingLayout, ParkingParams } from '../generators/parking/types.ts';
 import { generateRoads, type RoadResult } from '../generators/roads/index.ts';
@@ -13,6 +14,12 @@ import type { ComplianceMode, OverrideLayer, Violation } from '../rules/index.ts
 import { DEFAULTS } from './defaults.ts';
 import { bindingFor, siteGeometry, syncBlocks, type Doc } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
+import { patternLayout } from '../principles/layout.ts';
+import { blockFaces, insertMidblockConnections } from '../principles/midblock.ts';
+import { clusterOpenSpace } from '../principles/openspace.ts';
+import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
+import { buildGraph, type NetLine } from '../principles/network.ts';
+import type { Mix } from '../principles/tod.ts';
 import { loadCombined } from './rulesets.ts';
 
 /** What a zone runs with: the ruleset, option choices, override layers and mode. */
@@ -49,6 +56,23 @@ export interface BlockJob {
   binding: Binding;
 }
 
+/** Planning principles for one run (SPEC section 9); a null section is off. */
+export interface PrinciplesRequest {
+  siteArea: number;
+  /** Street centrelines, for the pedestrian network. */
+  streets: NetLine[];
+  midblock: { maxBlockLength: number; walkwayWidth: number } | null;
+  cluster: { share: number } | null;
+  tod: { coreDistance: number; edgeDistance: number; apartmentDistance?: number; coreMix: Mix; edgeMix: Mix } | null;
+  /** Placed by the user; used for TOD and for the walkshed and directness metrics. */
+  station: Pt | null;
+  massing: { design: MassingDesign; context: MassingContext };
+  /** Face length the 'percent compliant' metric is measured against (m). */
+  maxBlockLength: number;
+  walkshedRadii: number[];
+  parkRadius: number;
+}
+
 export interface FabricRequest {
   blocks: BlockJob[];
   row: Polygon[];
@@ -57,6 +81,23 @@ export interface FabricRequest {
   parkingParams: ParkingParams;
   /** Design choice: deepest lot from a street (m); omit for no limit. */
   maxLotDepth?: number;
+  principles?: PrinciplesRequest;
+}
+
+export type PlacedMassing = MassingResult & { block: number; blockId: string; polygon: Polygon };
+
+export interface BlockGradientOut { blockId: string; polygon: Polygon; t: number; distance: number; apartment: boolean }
+
+export interface PrincipleMetrics {
+  walkshed: { radius: number; units: number; share: number }[] | null;
+  intersectionDensity: number;
+  directness: number | null;
+  faces: { total: number; compliant: number; percent: number; maxLength: number };
+  openSpaceShare: number;
+  parkShare: number | null;
+  stallsPerUnit: number | null;
+  apartmentUnits: number;
+  apartmentBlocks: number;
 }
 
 export type PlacedLot = Lot & { blockId: string };
@@ -79,6 +120,11 @@ export interface FabricResult {
   stalls: number;
   violations: Violation[];
   notes: string[];
+  massings: PlacedMassing[];
+  walkways: { id: string; centreline: Pt[]; polygon: Polygon[] }[];
+  openSpace: Polygon[];
+  gradient: BlockGradientOut[] | null;
+  principles: PrincipleMetrics | null;
 }
 
 /** Mix rows over every lot of the site, whatever group generated it (same definition as the generator). */
@@ -103,35 +149,101 @@ export function siteMix(lots: readonly Pick<Lot, 'typology' | 'units' | 'frontag
 
 const bindingKey = (b: Binding) => JSON.stringify(b);
 
+/** The job whose polygon overlaps `p` most (a cut piece belongs to the block it came from). */
+function parentOf(p: Polygon, jobs: readonly BlockJob[]): BlockJob {
+  let best = jobs[0]!, bestArea = -1;
+  for (const j of jobs) {
+    const a = totalArea(intersection([p], [j.polygon]));
+    if (a > bestArea) { best = j; bestArea = a; }
+  }
+  return best;
+}
+
 export function computeFabric(q: FabricRequest): FabricResult {
   const notes: string[] = [];
   const lots: PlacedLot[] = [];
   const remnants: FabricResult['remnants'] = [];
   const violations: Violation[] = [];
   const parking: BlockParking[] = [];
+  const massings: PlacedMassing[] = [];
+  const gradient: BlockGradientOut[] = [];
+  const walkways: FabricResult['walkways'] = [];
+  const pr = q.principles;
+
+  const lotBlockArea = q.blocks.filter((b) => b.program === 'lot_fabric').reduce((s, b) => s + polygonArea(b.polygon), 0);
+  let lotJobs = q.blocks.filter((b) => b.program === 'lot_fabric');
+
+  // Principles that reshape the blocks: mid-block connections, then cluster open space.
+  if (pr?.midblock && lotJobs.length) {
+    const m = pr.midblock;
+    lotJobs = lotJobs.flatMap((j) => {
+      const r = insertMidblockConnections({ blocks: [j.polygon], maxBlockLength: m.maxBlockLength, walkwayWidth: m.walkwayWidth });
+      for (const w of r.walkways) walkways.push({ id: `W${walkways.length + 1}`, centreline: w.centreline, polygon: w.polygon });
+      return r.blocks.map((poly) => ({ ...j, polygon: poly }));
+    });
+  }
+  let openSpace: Polygon[] = [];
+  if (pr?.cluster && lotJobs.length) {
+    const c = clusterOpenSpace({ blocks: lotJobs.map((j) => j.polygon), siteArea: pr.siteArea, targetShare: pr.cluster.share });
+    openSpace = c.openSpace;
+    const from = lotJobs;
+    lotJobs = c.blocks.map((poly) => ({ ...parentOf(poly, from), polygon: poly }));
+  }
+
+  const network: NetLine[] = pr ? [...pr.streets, ...walkways.map((w) => ({ id: w.id, points: w.centreline, kind: 'walkway' as const }))] : [];
+  const todOn = !!(pr?.tod && pr.station);
+  if (pr?.tod && !pr.station) notes.push('Transit-oriented development is on, but no station is placed yet: every block takes the base mix.');
 
   // Lot blocks that share a binding are solved together, so the mix balances across them.
   const groups = new Map<string, BlockJob[]>();
-  for (const b of q.blocks) if (b.program === 'lot_fabric') groups.set(bindingKey(b.binding), [...(groups.get(bindingKey(b.binding)) ?? []), b]);
+  for (const b of lotJobs) groups.set(bindingKey(b.binding), [...(groups.get(bindingKey(b.binding)) ?? []), b]);
   if (groups.size && q.typologies.length === 0) notes.push('Add at least one typology to the mix to generate lots.');
   for (const jobs of q.typologies.length ? groups.values() : []) {
     const b = jobs[0]!.binding;
-    const res: LotResult = generateLots({
-      blocks: jobs.map((j) => j.polygon),
-      row: q.row,
-      typologies: q.typologies,
-      mixBasis: q.mixBasis,
-      rules: loadCombined(b.presetIds),
-      mode: b.mode,
-      resolveOptions: { settings: b.settings, overrides: b.overrides },
-      startNumber: lots.length + 1,
-      maxLotDepth: q.maxLotDepth,
+    const rules = loadCombined(b.presetIds);
+    const resolveOptions = { settings: b.settings, overrides: b.overrides };
+    if (!todOn) {
+      const res: LotResult = generateLots({
+        blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules, mode: b.mode,
+        resolveOptions, startNumber: lots.length + 1, maxLotDepth: q.maxLotDepth,
+      });
+      for (const l of res.lots) lots.push({ ...l, blockId: jobs[l.block - 1]!.id });
+      remnants.push(...res.remnants);
+      violations.push(...res.violations);
+      for (const n of res.notes) if (!notes.includes(n)) notes.push(n);
+      continue;
+    }
+    // Transit-oriented: each block takes its own mix; core blocks take apartment massing.
+    const t = pr!.tod!;
+    const layout = patternLayout({
+      blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules, mode: b.mode,
+      resolveOptions, maxLotDepth: q.maxLotDepth, network,
+      tod: { station: pr!.station!, coreDistance: t.coreDistance, edgeDistance: t.edgeDistance, apartmentDistance: t.apartmentDistance, coreMix: t.coreMix, edgeMix: t.edgeMix },
+      massing: pr!.massing,
     });
-    for (const l of res.lots) lots.push({ ...l, blockId: jobs[l.block - 1]!.id });
-    remnants.push(...res.remnants);
-    violations.push(...res.violations);
-    for (const n of res.notes) if (!notes.includes(n)) notes.push(n);
+    // Renumber so ids stay unique across groups.
+    const offset = lots.length;
+    const ids = new Map<string, string>();
+    for (const l of layout.lots) {
+      const number = l.number + offset;
+      ids.set(`L${l.number}`, `L${number}`);
+      lots.push({ ...l, number, id: `L${number}`, blockId: jobs[l.block]!.id, violations: [] });
+    }
+    for (const m of layout.massings) {
+      const id = `A${massings.length + 1}`;
+      ids.set(m.id, id);
+      massings.push({ ...m, id, blockId: jobs[m.block]!.id, polygon: jobs[m.block]!.polygon });
+    }
+    // Put each lot's violations back under its new id.
+    const fix = (v: Violation): Violation => ({ ...v, geometryRef: ids.get(v.geometryRef) ?? v.geometryRef });
+    const byId = new Map(lots.map((l) => [l.id, l]));
+    for (const l of layout.lots) byId.get(`L${l.number + offset}`)!.violations = l.violations.map(fix);
+    violations.push(...layout.violations.map(fix));
+    remnants.push(...layout.remnants);
+    layout.gradient?.forEach((g, bi) => gradient.push({ blockId: jobs[bi]!.id, polygon: jobs[bi]!.polygon, t: g.t, distance: g.distance, apartment: g.apartment }));
+    for (const n of layout.notes) if (!notes.includes(n)) notes.push(n);
   }
+  if (todOn) notes.push('Under transit-oriented development each block has its own mix, so the mix table compares the lots with the base mix only.');
 
   for (const j of q.blocks) {
     if (j.program !== 'surface_parking') continue;
@@ -147,8 +259,9 @@ export function computeFabric(q: FabricRequest): FabricResult {
   }
 
   const { mix, maxMixGap } = siteMix(lots, q.typologies, q.mixBasis);
-  const lotBlockArea = q.blocks.filter((b) => b.program === 'lot_fabric').reduce((s, b) => s + polygonArea(b.polygon), 0);
-  const units = lots.reduce((s, l) => s + l.units, 0);
+  const apartmentUnits = massings.reduce((s, m) => s + m.units, 0);
+  const units = lots.reduce((s, l) => s + l.units, 0) + apartmentUnits;
+  const stalls = parking.reduce((s, p) => s + (p.layout?.metrics.stalls ?? 0), 0);
   return {
     lots, remnants, mix, maxMixGap,
     metrics: {
@@ -156,8 +269,64 @@ export function computeFabric(q: FabricRequest): FabricResult {
       unitsPerHa: lotBlockArea ? units / (lotBlockArea / 10000) : 0,
       relief: lots.filter((l) => l.status === 'relief').length,
     },
-    parking, stalls: parking.reduce((s, p) => s + (p.layout?.metrics.stalls ?? 0), 0),
+    parking, stalls,
     violations, notes,
+    massings, walkways, openSpace,
+    gradient: todOn ? gradient : null,
+    principles: pr ? principleMetrics(q, pr, { lots, massings, lotJobs, openSpace, network, stalls, units, apartmentUnits }) : null,
+  };
+}
+
+/** The SPEC section 9 metrics, over the network of streets and walkways. */
+function principleMetrics(
+  q: FabricRequest, pr: PrinciplesRequest,
+  r: { lots: PlacedLot[]; massings: PlacedMassing[]; lotJobs: BlockJob[]; openSpace: Polygon[]; network: NetLine[]; stalls: number; units: number; apartmentUnits: number },
+): PrincipleMetrics {
+  const graph = buildGraph(r.network);
+  const points = [
+    ...r.lots.map((l) => ({ at: centroid(l.polygon.outer), units: l.units })),
+    ...r.massings.map((m) => ({ at: centroid(m.polygon.outer), units: m.units })),
+  ];
+  const lens = r.lotJobs.flatMap((j) => blockFaces(j.polygon).map((f) => f.reduce((s, p, i) => (i ? s + Math.hypot(p.x - f[i - 1]!.x, p.y - f[i - 1]!.y) : 0), 0)));
+  const compliant = lens.filter((l) => l <= pr.maxBlockLength + 1e-9).length;
+  const parkTargets = [
+    ...r.openSpace.map((p) => centroid(p.outer)),
+    ...q.blocks.filter((b) => b.program === 'open_space').map((b) => centroid(b.polygon.outer)),
+  ];
+  const openArea = totalArea(r.openSpace) + q.blocks.filter((b) => b.program === 'open_space').reduce((s, b) => s + polygonArea(b.polygon), 0);
+  const d = pr.station && points.length ? directness(graph, pr.station, points.map((p) => p.at)) : NaN;
+  return {
+    walkshed: pr.station ? walkshed(graph, pr.station, points, pr.walkshedRadii) : null,
+    intersectionDensity: intersectionDensity(graph, pr.siteArea),
+    directness: Number.isFinite(d) ? d : null,
+    faces: { total: lens.length, compliant, percent: lens.length ? (100 * compliant) / lens.length : 100, maxLength: Math.max(0, ...lens) },
+    openSpaceShare: pr.siteArea > 0 ? openArea / pr.siteArea : 0,
+    parkShare: parkTargets.length && r.lots.length ? shareWithin(graph, r.lots.map((l) => centroid(l.polygon.outer)), parkTargets, pr.parkRadius) : null,
+    stallsPerUnit: r.stalls > 0 && r.units > 0 ? r.stalls / r.units : null,
+    apartmentUnits: r.apartmentUnits,
+    apartmentBlocks: r.massings.length,
+  };
+}
+
+/** The principles a project's settings ask for, in the plain form the worker takes. */
+export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest {
+  const p = doc.principles;
+  const ctx: MassingContext = {};
+  if (p.massing.overlayHeight !== null) ctx.overlayHeight = p.massing.overlayHeight;
+  if (p.massing.overlayStoreys !== null) ctx.overlayStoreys = p.massing.overlayStoreys;
+  if (p.massing.labelDensity !== null) ctx.labelDensity = p.massing.labelDensity;
+  if (p.massing.labelUnits !== null) ctx.labelUnits = p.massing.labelUnits;
+  return {
+    siteArea: roads.metrics.siteArea,
+    streets: roads.roads.map((r) => ({ id: r.id, points: r.centreline, kind: 'street' as const })),
+    midblock: p.midblock.on ? { maxBlockLength: p.midblock.maxBlockLength, walkwayWidth: p.midblock.walkwayWidth } : null,
+    cluster: p.cluster.on ? { share: p.cluster.share } : null,
+    tod: p.tod.on ? { coreDistance: p.tod.coreDistance, edgeDistance: p.tod.edgeDistance, apartmentDistance: p.tod.apartmentDistance ?? undefined, coreMix: p.tod.coreMix, edgeMix: p.tod.edgeMix } : null,
+    station: p.tod.station,
+    massing: { design: { floorToFloor: p.massing.floorToFloor, efficiency: p.massing.efficiency, averageUnitArea: p.massing.averageUnitArea }, context: ctx },
+    maxBlockLength: p.midblock.maxBlockLength,
+    walkshedRadii: p.metrics.walkshedRadii,
+    parkRadius: p.metrics.parkRadius,
   };
 }
 
@@ -176,15 +345,17 @@ export function computeScenario(doc: Doc): Measures {
     id: n.id, name: n.name, polygon: n.geometry, program: n.program?.kind, binding: bindingFor(d, n.id),
   }));
   const fabric = computeFabric({
-    blocks: blocks.filter((b) => b.program === 'lot_fabric' || b.program === 'surface_parking'),
+    blocks: blocks.filter((b) => b.program === 'lot_fabric' || b.program === 'surface_parking' || b.program === 'open_space'),
     row: roads.row,
     typologies: doc.lotMix.typologies,
     mixBasis: doc.lotMix.mixBasis,
     parkingParams: toParkingParams(doc.params),
     maxLotDepth: doc.maxLotDepth ?? undefined,
+    principles: buildPrinciples(doc, roads),
   });
   return {
     ...lotMeasures(fabric),
+    'apartment units': fabric.principles?.apartmentUnits ?? 0,
     'road area (m2)': roads.metrics.roadArea,
     'block area (m2)': roads.metrics.blockArea,
     'parking stalls': fabric.stalls,
