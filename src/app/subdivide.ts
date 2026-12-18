@@ -2,6 +2,7 @@
  * Pure compute for Subdivision mode: roads, then lots and parking per block.
  * Runs inside the worker; kept free of browser APIs so tests can call it.
  */
+import { lotMeasures, type Measures } from '../core/scenarios.ts';
 import { polygonArea, type Polygon } from '../geometry/index.ts';
 import { generateLots, type Lot, type LotResult, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { generateParking } from '../generators/parking/index.ts';
@@ -9,6 +10,9 @@ import type { ParkingLayout, ParkingParams } from '../generators/parking/types.t
 import { generateRoads, type RoadResult } from '../generators/roads/index.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import type { ComplianceMode, OverrideLayer, Violation } from '../rules/index.ts';
+import { DEFAULTS } from './defaults.ts';
+import { bindingFor, siteGeometry, syncBlocks, type Doc } from './docmodel.ts';
+import { toParkingParams } from './params.ts';
 import { loadCombined } from './rulesets.ts';
 
 /** What a zone runs with: the ruleset, option choices, override layers and mode. */
@@ -51,6 +55,8 @@ export interface FabricRequest {
   typologies: Typology[];
   mixBasis: MixBasis;
   parkingParams: ParkingParams;
+  /** Design choice: deepest lot from a street (m); omit for no limit. */
+  maxLotDepth?: number;
 }
 
 export type PlacedLot = Lot & { blockId: string };
@@ -119,6 +125,7 @@ export function computeFabric(q: FabricRequest): FabricResult {
       mode: b.mode,
       resolveOptions: { settings: b.settings, overrides: b.overrides },
       startNumber: lots.length + 1,
+      maxLotDepth: q.maxLotDepth,
     });
     for (const l of res.lots) lots.push({ ...l, blockId: jobs[l.block - 1]!.id });
     remnants.push(...res.remnants);
@@ -151,5 +158,35 @@ export function computeFabric(q: FabricRequest): FabricResult {
     },
     parking, stalls: parking.reduce((s, p) => s + (p.layout?.metrics.stalls ?? 0), 0),
     violations, notes,
+  };
+}
+
+/** Run a whole saved project (roads, then lots and parking) and return its measures for comparison. */
+export function computeScenario(doc: Doc): Measures {
+  if (doc.boundary.length < 3) return {};
+  const roads = computeRoads({
+    site: siteGeometry(doc.boundary),
+    streets: doc.streets,
+    binding: bindingFor(doc, doc.zones.id),
+    minBlockArea: DEFAULTS.minBlockArea,
+  });
+  const zones = syncBlocks(doc.zones, doc.boundary, roads.blocks);
+  const d = { ...doc, zones };
+  const blocks: BlockJob[] = zones.children.filter((c) => c.kind === 'block').map((n) => ({
+    id: n.id, name: n.name, polygon: n.geometry, program: n.program?.kind, binding: bindingFor(d, n.id),
+  }));
+  const fabric = computeFabric({
+    blocks: blocks.filter((b) => b.program === 'lot_fabric' || b.program === 'surface_parking'),
+    row: roads.row,
+    typologies: doc.lotMix.typologies,
+    mixBasis: doc.lotMix.mixBasis,
+    parkingParams: toParkingParams(doc.params),
+    maxLotDepth: doc.maxLotDepth ?? undefined,
+  });
+  return {
+    ...lotMeasures(fabric),
+    'road area (m2)': roads.metrics.roadArea,
+    'block area (m2)': roads.metrics.blockArea,
+    'parking stalls': fabric.stalls,
   };
 }

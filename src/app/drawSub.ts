@@ -25,6 +25,9 @@ export interface SubScene {
   typologyIndex: Map<string, number>;
   colourBy: LotColour;
   selectedLot?: string;
+  selectedRemnant?: number;
+  /** The lots are out of date: draw them dimmed. */
+  stale?: boolean;
   selectedZone?: string;
   selectedStreet?: string;
   violatedLots: boolean;
@@ -37,6 +40,7 @@ export interface SubScene {
 export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: View) {
   for (const b of s.blocks) fillPolys(g, [b.polygon], v, PROGRAM_COLOURS[b.program ?? 'none'] ?? PROGRAM_COLOURS.none!);
 
+  if (s.stale) g.globalAlpha = 0.5;
   for (const p of s.parking) if (p.layout) drawLayout(g, p.layout, v, new Set(p.violations.map((x) => x.geometryRef)));
 
   const onScreen = (poly: Polygon) => {
@@ -86,6 +90,16 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.strokeStyle = SUB_COLOURS.select;
     g.stroke();
   }
+
+  const rem = s.selectedRemnant !== undefined ? s.remnants[s.selectedRemnant] : undefined;
+  if (rem) {
+    g.beginPath();
+    ringPath(g, rem.polygon.outer, v);
+    g.lineWidth = 3;
+    g.strokeStyle = SUB_COLOURS.select;
+    g.stroke();
+  }
+  g.globalAlpha = 1;
 
   // Rights-of-way above blocks and lots.
   fillPolys(g, s.row, v, SUB_COLOURS.row);

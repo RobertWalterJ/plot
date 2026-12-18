@@ -20,7 +20,7 @@ export function SubStatsPanel() {
   const violations = [...(roads?.violations ?? []), ...(fabric?.violations ?? [])];
 
   return (
-    <section className="panel stats" aria-label="Statistics">
+    <section className="panel stats" aria-label="Statistics" data-stale={sub.fabricStale || sub.status === 'running' ? '1' : '0'}>
       <h2>Subdivision</h2>
       <div className="row" role="group" aria-label="Colour lots by">
         <span className="muted">Colour lots by</span>

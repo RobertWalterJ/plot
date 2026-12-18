@@ -1,4 +1,4 @@
-import { closestOnSegment, pointInPolygon, type Pt, type Ring } from '../geometry/index.ts';
+import { closestOnSegment, pointInPolygon, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { ZoneNode } from '../core/zones.ts';
 import type { Street } from './docmodel.ts';
 import type { PlacedLot } from './subdivide.ts';
@@ -30,8 +30,10 @@ export const snapNodes = (boundary: Ring, streets: readonly Street[], skipId?: s
 ];
 
 /** What is under a point: a lot first, otherwise the block it lies in. */
-export function pickZone(p: Pt, lots: readonly PlacedLot[], blocks: readonly ZoneNode[]): { lot?: PlacedLot; block?: ZoneNode } {
+export function pickZone(p: Pt, lots: readonly PlacedLot[], blocks: readonly ZoneNode[], remnants: readonly { polygon: Polygon }[] = []): { lot?: PlacedLot; block?: ZoneNode; remnant?: number } {
   const lot = lots.find((l) => pointInPolygon(p, l.polygon));
   if (lot) return { lot, block: blocks.find((b) => b.id === lot.blockId) };
+  const ri = remnants.findIndex((r) => pointInPolygon(p, r.polygon));
+  if (ri >= 0) return { remnant: ri, block: blocks.find((b) => b.kind === 'block' && pointInPolygon(p, b.geometry)) };
   return { block: blocks.find((b) => b.kind === 'block' && pointInPolygon(p, b.geometry)) };
 }

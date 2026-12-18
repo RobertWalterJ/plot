@@ -55,7 +55,14 @@ export const DEFAULTS = {
   envelopeScale: 2,
   /** Blocks smaller than this are reported as remnants, not blocks (m2). A drawing tolerance, not a standard. */
   minBlockArea: 100,
+  /** Design default: deepest lot cut from a street, metres. Not a by-law value. */
+  maxLotDepth: 45,
+  /** Starting limits for minor variance candidates. The user's judgement, not by-law values. */
+  reliefThresholds: { percent: 10, absolute: 0.5 },
+  /** Curved streets are cut into straight pieces about this long (m). */
+  arcSpacing: 2,
   storageKey: 'plot:project',
+  scenariosKey: 'plot:scenarios',
 } as const;
 
 export const angleLabel = (a: number) => (a === 0 ? 'Parallel' : `${a}\u00b0`);

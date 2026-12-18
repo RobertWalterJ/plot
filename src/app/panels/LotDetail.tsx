@@ -1,3 +1,4 @@
+import { polygonArea } from '../../geometry/index.ts';
 import { useStore } from '../store.ts';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, ''));
@@ -6,7 +7,18 @@ const UNIT: Record<string, string> = { m: 'm', m2: 'm\u00b2', percent: '%', degr
 export function LotDetail() {
   const id = useStore((s) => s.selection.lot);
   const lot = useStore((s) => s.sub.fabric?.lots.find((l) => l.id === id));
+  const remIndex = useStore((s) => s.selection.remnant);
+  const rem = useStore((s) => (remIndex === undefined ? undefined : s.sub.fabric?.remnants[remIndex]));
   const select = useStore((s) => s.select);
+  if (!lot && rem) {
+    return (
+      <section className="panel" aria-label="Remnant" data-testid="remnant-detail">
+        <h2>Remnant <button className="link" onClick={() => select({})} aria-label="Close remnant">Close</button></h2>
+        <dl className="facts"><dt>Area</dt><dd>{fmt(polygonArea(rem.polygon))} m{'\u00b2'}</dd></dl>
+        <p data-testid="remnant-reason">{rem.reason}</p>
+      </section>
+    );
+  }
   if (!lot) return null;
   const provided: Record<string, number> = { frontage: lot.frontage, area: lot.area };
   return (
@@ -18,7 +30,8 @@ export function LotDetail() {
         <dt>Depth</dt><dd>{fmt(lot.depth)} m</dd>
         <dt>Area</dt><dd>{fmt(lot.area)} m{'\u00b2'}</dd>
         <dt>Units</dt><dd>{lot.units}</dd>
-        <dt>Corner lot</dt><dd>{lot.corner ? 'Yes' : 'No'}</dd>
+        <dt>Corner lot</dt><dd data-testid="lot-corner">{lot.corner ? 'Yes' : 'No'}</dd>
+        {lot.merged && <><dt>Merged</dt><dd data-testid="lot-merged">Merged with a short neighbour</dd></>}
         <dt>Status</dt><dd>{lot.status === 'pass' ? 'Passes' : 'Relief needed'}</dd>
       </dl>
       <table className="req">

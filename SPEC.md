@@ -402,6 +402,12 @@ Each phase ends with something usable. Do not start a phase until the previous o
 - Flex sliders and relief mode with the relief schedule export.
 - Scenario manager and side-by-side compare.
 - **Accept when:** the same block can be shown as-of-right versus reduced frontage, with a unit delta and a relief schedule listing every affected lot.
+- **Status (December 2026): built.** On the 10 ha test parcel, a reduced-frontage scenario compared with the as-of-right one gives +27 units, and the relief schedule lists all 111 lots that need relief, with clause, required, provided and delta, exported as CSV. Notes:
+  - Streets can be drawn as arcs (a through point, then an end point); arcs are cut into straight pieces no more than 2 m apart.
+  - Each typology's target frontage is a slider. Flex holds it at or above the by-law minimum; relief lets it go below and logs the deviation.
+  - Relief entries are sorted into minor variance candidates and site-specific by-law or rezoning by thresholds the user sets. The starting thresholds are design defaults, not by-law values.
+  - Scenarios are saved separately from the autosave; comparing two or more runs each one and shows a delta table against the first.
+  - Lots, parking and remnants dim while a regeneration is pending, so stale results are never read as current.
 
 ### Phase 4: Patterns and principles
 - Pattern presets, pedestrian network graph, mid-block connection insertion, TOD gradient, cluster open space target, metrics panel.

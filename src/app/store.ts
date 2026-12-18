@@ -4,12 +4,14 @@ import type { ParkingResult } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { ProgramKind, ZoneNode } from '../core/zones.ts';
 import type { ComplianceMode } from '../rules/index.ts';
+import { arcThrough } from './arc.ts';
 import { DEFAULTS } from './defaults.ts';
 import {
   addStreet, freshDoc, migrateDoc, moveStreetNode, programForMode, removeStreet, removeStreetNode, replaceStreet, setAllBlocks, setOverride,
   setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Street,
 } from './docmodel.ts';
 import { insertNode, removeNode, setEdge } from './edges.ts';
+import { addScenario, deleteScenario, duplicateScenario, loadScenarios, persistScenarios, renameScenario, type SavedScenario } from './scenarios.ts';
 import { SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS } from './sample.ts';
 import type { FabricResult } from './subdivide.ts';
 
@@ -33,6 +35,8 @@ export interface Selection {
   streetNode?: number;
   zone?: string;
   lot?: string;
+  /** Index into the fabric's remnants. */
+  remnant?: number;
 }
 export interface View { ox: number; oy: number; scale: number }
 
@@ -68,6 +72,8 @@ export interface SubState {
   roads?: RoadResult;
   fabric?: FabricResult;
   fabricStatus: 'idle' | 'running' | 'done' | 'error';
+  /** True from the moment an edit makes the lots out of date until the new ones arrive. */
+  fabricStale?: boolean;
   error?: string;
   wallMs?: number;
 }
@@ -97,6 +103,12 @@ interface Store {
   /** Live streets while a node is being dragged (not yet in history). */
   liveStreets: Street[] | null;
   lotColour: LotColour;
+  /** Curve mode: the next street segment is an arc through the clicked point. */
+  streetCurve: boolean;
+  /** The through point of an arc waiting for its end point. */
+  streetVia: Pt | null;
+  scenarios: SavedScenario[];
+  compareIds: string[];
 
   run: (label: string, patch: Partial<Doc>, key?: string) => void;
   undo: () => void;
@@ -143,6 +155,17 @@ interface Store {
   setZoneOverride: (id: string, ruleId: string, value: number | null) => void;
   setLotMix: (label: string, mix: LotMix, key?: string) => void;
   loadSampleSubdivision: () => void;
+  setStreetCurve: (b: boolean) => void;
+  /** Place a street point: a normal node, or (curve mode or Alt) the through point and then the end of an arc. */
+  placeStreetPoint: (p: Pt, curve: boolean) => void;
+  setMaxLotDepth: (d: number | null) => void;
+  setRelief: (label: string, relief: Doc['relief'], key?: string) => void;
+  saveScenario: (name: string) => void;
+  duplicateScenario: (id: string) => void;
+  renameScenario: (id: string, name: string) => void;
+  deleteScenario: (id: string) => void;
+  loadScenario: (id: string) => void;
+  setCompare: (ids: string[]) => void;
 }
 
 const COALESCE_MS = 800;
@@ -185,6 +208,10 @@ export const useStore = create<Store>((set, get) => ({
   streetClass: 'local',
   liveStreets: null,
   lotColour: 'typology',
+  streetCurve: false,
+  streetVia: null,
+  scenarios: loadScenarios(),
+  compareIds: [],
 
   run: (label, patch, key = label) => {
     const { doc, undoStack } = get();
@@ -284,16 +311,18 @@ export const useStore = create<Store>((set, get) => ({
     if (doc.mode === m) return;
     // A view choice, not an edit: it is saved but has no undo step.
     set({
+      streetVia: null,
       doc: { ...doc, mode: m, zones: { ...doc.zones, geometry: siteGeometry(doc.boundary), program: { kind: programForMode(m) } } },
       selection: {}, drawing: null, streetDraft: null, liveStreets: null,
     });
   },
 
-  startStreet: () => set({ streetDraft: [], drawing: null, selection: {}, liveStreets: null }),
+  startStreet: () => set({ streetDraft: [], streetVia: null, drawing: null, selection: {}, liveStreets: null }),
   addStreetPoint: (p) => set((s) => ({ streetDraft: [...(s.streetDraft ?? []), p] })),
   finishStreet: () => {
     const { streetDraft, doc, streetClass } = get();
     if (!streetDraft) return;
+    set({ streetVia: null });
     // A double click can leave two points in the same place.
     const pts = streetDraft.filter((p, i) => i === 0 || Math.hypot(p.x - streetDraft[i - 1]!.x, p.y - streetDraft[i - 1]!.y) > 1e-6);
     set({ streetDraft: null });
@@ -302,7 +331,7 @@ export const useStore = create<Store>((set, get) => ({
     get().run('Add street', { streets: r.streets }, `street:${r.id}`);
     set({ selection: { street: r.id } });
   },
-  cancelStreet: () => set({ streetDraft: null }),
+  cancelStreet: () => set({ streetDraft: null, streetVia: null }),
   setStreetClass: (c) => {
     set({ streetClass: c });
     const { selection, doc } = get();
@@ -330,6 +359,38 @@ export const useStore = create<Store>((set, get) => ({
     }
   },
   setLotColour: (c) => set({ lotColour: c }),
+  setStreetCurve: (b) => set({ streetCurve: b, streetVia: null }),
+  placeStreetPoint: (p, curve) => {
+    const { streetDraft, streetVia } = get();
+    if (!streetDraft) return;
+    const last = streetDraft[streetDraft.length - 1];
+    if (!last || !(curve || get().streetCurve || streetVia)) { set({ streetDraft: [...streetDraft, p] }); return; }
+    if (!streetVia) { set({ streetVia: p }); return; }
+    const arc = arcThrough(last, streetVia, p, DEFAULTS.arcSpacing);
+    set({ streetDraft: [...streetDraft, ...arc.slice(1)], streetVia: null });
+  },
+  setMaxLotDepth: (d) => get().run('Lot depth limit', { maxLotDepth: d }, 'maxdepth'),
+  setRelief: (label, relief, key = label) => get().run(label, { relief }, key),
+  saveScenario: (name) => {
+    const list = addScenario(get().scenarios, name, get().doc);
+    persistScenarios(list);
+    set({ scenarios: list });
+  },
+  duplicateScenario: (id) => { const list = duplicateScenario(get().scenarios, id); persistScenarios(list); set({ scenarios: list }); },
+  renameScenario: (id, name) => { const list = renameScenario(get().scenarios, id, name); persistScenarios(list); set({ scenarios: list }); },
+  deleteScenario: (id) => {
+    const list = deleteScenario(get().scenarios, id);
+    persistScenarios(list);
+    set({ scenarios: list, compareIds: get().compareIds.filter((x) => x !== id) });
+  },
+  loadScenario: (id) => {
+    const sc = get().scenarios.find((x) => x.id === id);
+    if (!sc) return;
+    set({ drawing: null, streetDraft: null, streetVia: null, selection: {}, live: null, liveStreets: null });
+    get().run(`Load scenario ${sc.name}`, structuredClone(migrateDoc(sc.snapshot)), `scenario:${Date.now()}`);
+    get().fit();
+  },
+  setCompare: (ids) => set({ compareIds: ids }),
 
   applyRoads: (r, wallMs) => set((s) => {
     const zones = syncBlocks(s.doc.zones, s.doc.boundary, r.blocks);

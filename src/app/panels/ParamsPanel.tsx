@@ -67,7 +67,7 @@ export function ParamsPanel() {
           <input type="number" min="0" step="1" value={p.typeA.count} onChange={(e) => set('Type A count', { typeA: { kind: 'count', count: Math.max(0, Math.round(num(e.target.value) ?? 0)) } })} /></label>
       )}
       <label className="field"><span>Compliance mode</span>
-        <select value={p.mode} onChange={(e) => set('Compliance mode', { mode: e.target.value as ParamsForm['mode'] })} data-testid="mode-select">
+        <select value={p.mode} onChange={(e) => set('Compliance mode', { mode: e.target.value as ParamsForm['mode'] })} data-testid="parking-mode-select">
           <option value="as-of-right">As of right</option>
           <option value="flex">Flex</option>
           <option value="relief">Relief</option>

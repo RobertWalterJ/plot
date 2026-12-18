@@ -1,5 +1,9 @@
+import { useMemo } from 'react';
+import { walk } from '../../core/zones.ts';
 import type { MixBasis, Typology } from '../../generators/lots/index.ts';
-import { addTypology, patchTypology, removeTypology } from '../docmodel.ts';
+import { addTypology, defaultPresetIds, patchTypology, removeTypology } from '../docmodel.ts';
+import { frontageRange } from '../frontage.ts';
+import { loadCombined } from '../rulesets.ts';
 import { TYPOLOGY_COLOURS } from '../drawSub.ts';
 import { useStore } from '../store.ts';
 
@@ -17,6 +21,15 @@ function Num({ label, value, onChange, step = 'any', min = 0, testid }: { label:
 export function MixPanel() {
   const mix = useStore((s) => s.doc.lotMix);
   const setMix = useStore((s) => s.setLotMix);
+  const doc = useStore((s) => s.doc);
+  const setDepth = useStore((s) => s.setMaxLotDepth);
+  const anyRelief = useMemo(() => [...walk(doc.zones)].some((w) => w.node.rules?.mode === 'relief'), [doc.zones]);
+  const ranges = useMemo(() => {
+    try {
+      const rules = loadCombined(defaultPresetIds(doc));
+      return Object.fromEntries(mix.typologies.map((t) => [t.id, frontageRange(rules, t, anyRelief, { settings: doc.settings })]));
+    } catch { return {}; }
+  }, [doc, mix.typologies, anyRelief]);
   const total = mix.typologies.reduce((s, t) => s + Math.max(0, t.share), 0) || 1;
 
   const patch = (t: Typology, p: Partial<Typology>) => setMix('Edit typology', patchTypology(mix, t.id, p), `mix:${t.id}:${Object.keys(p).join(',')}`);
@@ -32,6 +45,7 @@ export function MixPanel() {
           <option value="lots">Share of lots</option>
         </select>
       </label>
+      <Num label="Lot depth limit (m), blank for none" value={doc.maxLotDepth ?? undefined} onChange={(v) => setDepth(v ?? null)} testid="max-depth" />
       {mix.typologies.map((t, i) => (
         <fieldset key={t.id} data-testid="typology">
           <legend><span className="swatch" style={{ background: TYPOLOGY_COLOURS[i % TYPOLOGY_COLOURS.length] }} /> {t.label ?? t.id}</legend>
@@ -41,7 +55,6 @@ export function MixPanel() {
               <span>Zone</span>
               <input value={t.zone} onChange={(e) => patch(t, { zone: e.target.value.toUpperCase() })} />
             </label>
-            <Num label="Target frontage (m)" value={t.targetFrontage} onChange={(v) => patch(t, { targetFrontage: v })} />
             {t.kind === 'townhouse' && (
               <>
                 <Num label="Units per row, min" min={1} step="1" value={t.unitsPerRow?.min} onChange={(v) => patch(t, { unitsPerRow: { min: v ?? 1, max: Math.max(v ?? 1, t.unitsPerRow?.max ?? 1) } })} />
@@ -51,6 +64,26 @@ export function MixPanel() {
             <Num label="Zone label frontage (m)" value={t.labelFrontage} onChange={(v) => patch(t, { labelFrontage: v })} />
             <Num label="Zone label area (m\u00b2)" value={t.labelArea} onChange={(v) => patch(t, { labelArea: v })} />
           </div>
+          {ranges[t.id] && (() => {
+            const r = ranges[t.id]!;
+            const cur = t.targetFrontage ?? r.min;
+            const cut = r.hi > r.lo ? Math.max(0, Math.min(100, ((r.min - r.lo) / (r.hi - r.lo)) * 100)) : 0;
+            return (
+              <div className="frontage">
+                <span className="muted">Target frontage (m)</span>
+                <div className="slider-row">
+                  <div className="track">
+                    <input type="range" min={r.lo} max={r.hi} step={0.1} value={Math.min(r.hi, Math.max(r.lo, cur))} aria-label={`Target frontage for ${t.label ?? t.id}`} data-testid={`slider-${t.id}`}
+                      onChange={(e) => patch(t, { targetFrontage: Number(e.target.value) })} />
+                    {cut > 0 && <div className="below-min" data-testid={`below-min-${t.id}`} style={{ width: `${cut}%` }} />}
+                  </div>
+                  <input type="number" min={0} step="0.1" value={t.targetFrontage ?? ''} placeholder={String(r.min)} aria-label={`Target frontage number for ${t.label ?? t.id}`} data-testid={`target-${t.id}`}
+                    onChange={(e) => patch(t, { targetFrontage: e.target.value === '' ? undefined : Number(e.target.value) })} />
+                </div>
+                <p className="muted small">By-law minimum {Math.round(r.min * 100) / 100} m ({r.citation.document} {r.citation.clause}).{cut > 0 ? ' The amber part of the slider is below the minimum and needs relief.' : ' Below the minimum needs relief mode.'}</p>
+              </div>
+            );
+          })()}
           {t.kind === 'townhouse' && (
             <label className="check"><input type="checkbox" checked={!!t.individualDriveway} onChange={(e) => patch(t, { individualDriveway: e.target.checked })} /> Individual driveway per unit</label>
           )}

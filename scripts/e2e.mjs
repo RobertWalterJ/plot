@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 const require = createRequire(import.meta.url);
@@ -148,13 +148,65 @@ try {
   await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) === n, before.lots, { timeout: 30000 });
   await page.waitForTimeout(500);
 
+  // ---- Phase 3: scenarios, relief, curved streets ----
+  check((await page.getByText('Where lot frontage is measured').count()) > 0, 'by-law panel shows the frontage measurement option');
+  const unitsOf = () => page.evaluate(() => Number(document.querySelector('[data-testid="stat-units"]')?.textContent));
+  const settled = () => page.waitForFunction(() => document.querySelector('[aria-label="Statistics"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+  const unitsBase = await unitsOf();
+  await page.getByTestId('scenario-name').fill('As of right');
+  await page.getByTestId('scenario-save').click();
+  await page.getByTestId('zone-row').first().click();
+  await page.getByTestId('mode-select').selectOption('relief');
+  await page.getByTestId('target-detached').fill('10');
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-units"]')?.textContent) > n, unitsBase, { timeout: 30000 });
+  await settled();
+  check((await unitsOf()) > unitsBase, 'relief with a 10 m detached target frontage adds units');
+  check((await page.getByTestId('slider-detached').getAttribute('min')) === '6', 'in relief the slider reaches half the by-law minimum');
+  check((await page.getByTestId('below-min-detached').count()) === 1, 'the part of the slider below the minimum is marked');
+  await page.getByTestId('scenario-name').fill('Reduced frontage');
+  await page.getByTestId('scenario-save').click();
+  await page.getByTestId('scenario-compare').nth(0).check();
+  await page.getByTestId('scenario-compare').nth(1).check();
+  await page.waitForSelector('[data-testid="compare-table"]', { timeout: 30000 });
+  const unitDelta = Number(await page.locator('[data-measure="units"] [data-testid="compare-delta"]').getAttribute('data-delta'));
+  check(unitDelta > 0, `compare shows a positive unit delta (+${unitDelta})`);
+
+  const relief = page.getByTestId('relief-panel');
+  check((await relief.innerText()).includes('10.20.30.20(1)(B)'), 'relief schedule lists lots citing 10.20.30.20(1)(B)');
+  check((await page.getByTestId('relief-entry').count()) > 0, 'relief schedule has entries');
+  await page.getByTestId('relief-entry').first().click();
+  await page.waitForSelector('[data-testid="lot-detail"]', { timeout: 5000 });
+  check(true, 'clicking a relief entry selects that lot');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('relief-csv').click()]);
+  check(download.suggestedFilename() === 'plot-relief-schedule.csv', 'CSV file is named plot-relief-schedule.csv');
+  const csv = readFileSync(await download.path(), 'utf8');
+  check(csv.startsWith('category,geometry,rule,clause,requirement,unit,required,provided,delta,delta_percent'), 'CSV starts with the header row');
+
+  // A curved street: Curve toggle, then a through point and an end point.
+  const lotsBeforeCurve = await page.evaluate(() => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent));
+  const zonesBeforeCurve = await page.getByTestId('zone-row').count();
+  await page.getByTestId('draw-street').click();
+  await page.getByTestId('curve-toggle').check();
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2 + 100, canvasBox.y + 30);
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2 + 150, canvasBox.y + canvasBox.height / 2);
+  await page.mouse.click(canvasBox.x + canvasBox.width / 2 + 100, canvasBox.y + canvasBox.height - 30);
+  await page.keyboard.press('Enter');
+  await page.getByTestId('curve-toggle').uncheck();
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid="zone-row"]').length > n, zonesBeforeCurve, { timeout: 15000 });
+  check(true, 'a curved street cuts more blocks');
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) !== n, lotsBeforeCurve, { timeout: 30000 });
+  await settled();
+  check(true, 'lots regenerate along the curved street');
+
+  await page.getByTestId('compare-table').scrollIntoViewIfNeeded();
+  mkdirSync(dirname(SHOT), { recursive: true });
+  await page.screenshot({ path: SHOT });
+  console.log('screenshot: ' + SHOT);
+
   const stored = await page.evaluate(() => Object.keys(localStorage));
   check(stored.every((k) => k.startsWith('plot:')), `storage keys are prefixed (${stored.join(', ')})`);
   check(errors.length === 0, `no console errors ${errors.join(' | ')}`);
 
-  mkdirSync(dirname(SHOT), { recursive: true });
-  await page.screenshot({ path: SHOT });
-  console.log('screenshot: ' + SHOT);
 } catch (err) {
   fail(String(err?.stack ?? err));
 } finally {

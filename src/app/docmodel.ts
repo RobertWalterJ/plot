@@ -5,7 +5,9 @@
 import { intersection, polygon, polygonArea, totalArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { MixBasis, Typology } from '../generators/lots/index.ts';
 import type { ComplianceMode } from '../rules/index.ts';
-import { newId, updateNode, zone, type ProgramKind, type ZoneNode } from '../core/zones.ts';
+import { effectiveBinding, newId, updateNode, zone, type ProgramKind, type ZoneNode } from '../core/zones.ts';
+import type { ReliefThresholds } from '../rules/index.ts';
+import type { Binding } from './subdivide.ts';
 import { DEFAULTS, type ParamsForm } from './defaults.ts';
 import { currentPresetId, defaultPresetId } from './rulesets.ts';
 
@@ -13,6 +15,12 @@ export type EditorMode = 'parking' | 'subdivision';
 
 /** A street centreline as the user sketched it. */
 export interface Street { id: string; points: Pt[]; roadClass: string }
+
+/** Where a deviation stops being a minor variance candidate (the user's thresholds). */
+export interface ReliefSettings {
+  default: ReliefThresholds;
+  byRule: Record<string, ReliefThresholds>;
+}
 
 export interface LotMix { typologies: Typology[]; mixBasis: MixBasis }
 
@@ -31,6 +39,9 @@ export interface Doc {
   /** Zone tree: the site, with blocks (kept in step with the road generator) and any hand-drawn sub-areas. */
   zones: ZoneNode;
   lotMix: LotMix;
+  /** Deepest lot from a street in metres; null means no limit. */
+  maxLotDepth: number | null;
+  relief: ReliefSettings;
 }
 
 export const SITE_ID = 'site';
@@ -65,6 +76,8 @@ export const freshDoc = (): Doc => ({
   streets: [],
   zones: makeRoot([]),
   lotMix: defaultMix(),
+  maxLotDepth: DEFAULTS.maxLotDepth,
+  relief: { default: { ...DEFAULTS.reliefThresholds }, byRule: {} },
 });
 
 const isTypology = (t: unknown): t is Typology =>
@@ -88,6 +101,8 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.zones = r.zones && typeof r.zones === 'object' && r.zones.id && Array.isArray(r.zones.children)
     ? { ...r.zones, geometry: siteGeometry(merged.boundary) }
     : makeRoot(merged.boundary, merged.mode);
+  merged.maxLotDepth = r.maxLotDepth === null ? null : typeof r.maxLotDepth === 'number' && r.maxLotDepth > 0 ? r.maxLotDepth : base.maxLotDepth;
+  merged.relief = r.relief && r.relief.default ? { default: r.relief.default, byRule: r.relief.byRule ?? {} } : base.relief;
   // Preset ids can be renamed; older saves keep working through aliases.
   merged.zoningId = currentPresetId(merged.zoningId);
   merged.accessId = currentPresetId(merged.accessId);
@@ -206,3 +221,31 @@ export function addTypology(mix: LotMix, kind: Typology['kind']): LotMix {
 }
 
 export const removeTypology = (mix: LotMix, id: string): LotMix => ({ ...mix, typologies: mix.typologies.filter((t) => t.id !== id) });
+
+/** What a zone runs with, in the plain form the worker takes. */
+export function bindingFor(doc: Pick<Doc, 'zones' | 'zoningId' | 'accessId' | 'engineeringId' | 'settings'>, id: string): Binding {
+  const e = effectiveBinding(doc.zones, id, { presetIds: defaultPresetIds(doc), mode: 'as-of-right' });
+  return { presetIds: e.presetIds, settings: { ...doc.settings, ...e.settings }, overrides: e.overrides, mode: e.mode };
+}
+
+// ---- relief thresholds ----
+
+const clean = (t: ReliefThresholds): ReliefThresholds => {
+  const out: ReliefThresholds = {};
+  if (t.percent !== undefined) out.percent = t.percent;
+  if (t.absolute !== undefined) out.absolute = t.absolute;
+  return out;
+};
+
+export const setReliefDefault = (r: ReliefSettings, field: keyof ReliefThresholds, value: number | undefined): ReliefSettings =>
+  ({ ...r, default: clean({ ...r.default, [field]: value }) });
+
+/** Set one field of a per-rule threshold row (creating the row), or remove the row with `removeReliefRule`. */
+export const setReliefRule = (r: ReliefSettings, ruleId: string, field: keyof ReliefThresholds, value: number | undefined): ReliefSettings =>
+  ({ ...r, byRule: { ...r.byRule, [ruleId]: clean({ ...(r.byRule[ruleId] ?? {}), [field]: value }) } });
+
+export function removeReliefRule(r: ReliefSettings, ruleId: string): ReliefSettings {
+  const byRule = { ...r.byRule };
+  delete byRule[ruleId];
+  return { ...r, byRule };
+}

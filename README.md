@@ -19,7 +19,7 @@ welcome.
 
 ## Status
 
-**Phase 2 of 6: zones, streets and lots.** What works:
+**Phase 3 of 6: irregular sites, flex and relief, scenarios.** What works:
 
 - A browser editor (`npm run dev`): draw a site boundary node by node with
   snapping and numeric edge entry, or import DXF or GeoJSON. Pick the by-law,
@@ -32,6 +32,11 @@ welcome.
   overrides and compliance mode. Lot fabric blocks fill with detached,
   semi-detached and townhouse lots to your mix target, each lot checked
   against Toronto's residential zone rules, with its building envelope.
+- Curved streets, corner lots and remnants. Flex and relief modes with a
+  frontage slider per typology; relief mode builds a relief schedule (minor
+  variance or rezoning, by thresholds you set) that exports as CSV.
+- Scenarios: save, duplicate and compare layouts side by side with a delta
+  table.
 
 - A JSON Schema for rulesets ([schema/ruleset.schema.json](schema/ruleset.schema.json)),
   with conditional rules (for example, aisle width by parking angle) and a

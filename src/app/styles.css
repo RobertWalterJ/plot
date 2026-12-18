@@ -62,3 +62,14 @@ button.link:hover:not(:disabled) { background: none; text-decoration: underline;
 .zones li { display: flex; }
 .notes li { display: list-item; list-style: disc; margin-left: 14px; border: none; }
 code { font-size: 11px; }
+.slider-row { display: flex; gap: 6px; align-items: center; }
+.slider-row .track { flex: 1; min-width: 0; position: relative; padding-bottom: 5px; }
+.slider-row input[type=range] { width: 100%; margin: 0; }
+.below-min { position: absolute; left: 0; bottom: 0; height: 4px; background: #f2b86b; border-radius: 2px; }
+.slider-row input[type=number] { width: 64px; }
+.frontage { margin-bottom: 6px; }
+.compare th, .compare td { font-size: 11px; }
+.delta.up { color: #1a7f37; font-weight: 600; }
+.delta.down { color: #cf222e; font-weight: 600; }
+.relief-list li { display: block; }
+.relief-list li .small { display: block; }

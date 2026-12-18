@@ -6,6 +6,7 @@ import { moveStreetNode } from './docmodel.ts';
 import { DEFAULTS } from './defaults.ts';
 import { drawScene, screenToWorld, worldToScreen } from './draw.ts';
 import { drawSubdivision, type SubScene } from './drawSub.ts';
+import { arcThrough } from './arc.ts';
 import { pickZone, snapNodes, snapSegments, snapToSegments } from './streets.ts';
 import { closestOnSegment } from './edges.ts';
 import { gridStepFor, snapPoint, type SnapResult } from './snap.ts';
@@ -34,6 +35,8 @@ export function Canvas() {
   const streetDraft = useStore((s) => s.streetDraft);
   const liveStreets = useStore((s) => s.liveStreets);
   const lotColour = useStore((s) => s.lotColour);
+  const streetVia = useStore((s) => s.streetVia);
+  const streetCurve = useStore((s) => s.streetCurve);
   const subMode = doc.mode === 'subdivision';
   const streets = liveStreets ?? doc.streets;
   const [hover, setHover] = useState<SnapResult | null>(null);
@@ -110,7 +113,7 @@ export function Canvas() {
     if (st.streetDraft) {
       if (e.evt.detail >= 2) { setHover(null); st.finishStreet(); return; }
       const draft = st.streetDraft;
-      st.addStreetPoint(snapStreet(w, undefined, draft[draft.length - 1], e.evt.shiftKey));
+      st.placeStreetPoint(snapStreet(w, undefined, draft[draft.length - 1], e.evt.shiftKey), e.evt.altKey);
     } else if (st.drawing) {
       const s = snapPoint(w, snapCtx(st.drawing, st.drawing[st.drawing.length - 1], e.evt.shiftKey));
       if (s.kind === 'node' && s.nodeIndex === 0 && st.drawing.length >= 3) {
@@ -124,8 +127,8 @@ export function Canvas() {
       const s = snapPoint(w, snapCtx([], undefined, false));
       st.addDrawingPoint(s.pt);
     } else if (st.doc.mode === 'subdivision') {
-      const hit = pickZone(w, st.sub.fabric?.lots ?? [], st.doc.zones.children);
-      st.select({ lot: hit.lot?.id, zone: hit.block?.id });
+      const hit = pickZone(w, st.sub.fabric?.lots ?? [], st.doc.zones.children, st.sub.fabric?.remnants ?? []);
+      st.select({ lot: hit.lot?.id, zone: hit.block?.id, remnant: hit.remnant });
     } else {
       st.select({});
     }
@@ -172,6 +175,8 @@ export function Canvas() {
                   typologyIndex: new Map(doc.lotMix.typologies.map((t, i) => [t.id, i])),
                   colourBy: lotColour,
                   selectedLot: selection.lot,
+                  selectedRemnant: selection.remnant,
+                  stale: !!sub.fabricStale,
                   selectedZone: selection.zone,
                   selectedStreet: selection.street,
                   violatedLots: false,
@@ -261,6 +266,8 @@ export function Canvas() {
               );
             })}
             {subMode && !drawing && !streetDraft && streets.filter((st) => st.id === selection.street).flatMap((st) => st.points.map((p, i) => {
+              // A curved street has a node every couple of metres; show every sixth so the handles stay usable.
+              if (st.points.length > 40 && i % 6 !== 0 && i !== st.points.length - 1 && selection.streetNode !== i) return null;
               const q = worldToScreen(p, view);
               const sel = selection.streetNode === i;
               return (
@@ -293,13 +300,20 @@ export function Canvas() {
               );
             }))}
             {streetDraft && (() => {
+              const last = streetDraft[streetDraft.length - 1];
+              let path = streetDraft;
+              if (last && hover) {
+                if (streetVia) path = [...streetDraft, ...arcThrough(last, streetVia, hover.pt, DEFAULTS.arcSpacing).slice(1)];
+                else path = [...streetDraft, hover.pt];
+              }
               const pts = streetDraft.map((p) => worldToScreen(p, view));
-              const tail = hover ? [worldToScreen(hover.pt, view)] : [];
-              const flat = [...pts, ...tail].flatMap((p) => [p.x, p.y]);
+              const flat = path.flatMap((p) => { const q = worldToScreen(p, view); return [q.x, q.y]; });
+              const via = streetVia ? worldToScreen(streetVia, view) : null;
               return (
                 <>
                   <Line points={flat} stroke="#d9480f" strokeWidth={2} dash={[6, 4]} listening={false} />
-                  {pts.map((p, i) => <Circle key={i} x={p.x} y={p.y} radius={4.5} fill="#ffffff" stroke="#d9480f" strokeWidth={1.5} listening={false} />)}
+                  {pts.filter((_, i) => i === 0 || i === pts.length - 1 || i % 8 === 0).map((p, i) => <Circle key={i} x={p.x} y={p.y} radius={4.5} fill="#ffffff" stroke="#d9480f" strokeWidth={1.5} listening={false} />)}
+                  {via && <Circle x={via.x} y={via.y} radius={5} fill="#d9480f" listening={false} />}
                 </>
               );
             })()}
@@ -332,7 +346,7 @@ export function Canvas() {
         <div className="scalebar-line" style={{ width: barLen * view.scale }} />
         <span>{barLen >= 1000 ? `${barLen / 1000} km` : `${barLen} m`}</span>
       </div>
-      {streetDraft && <div className="hint">Click to add street nodes. Double-click or press Enter to finish. Esc cancels. End on the site edge or another street to join it.</div>}
+      {streetDraft && <div className="hint">{streetVia ? 'Click the end of the curve.' : streetCurve ? 'Curve on: click a point the curve passes through, then its end.' : 'Click to add street nodes. Hold Alt for a curve.'} Double-click or press Enter to finish. Esc cancels.</div>}
       {drawing && <div className="hint">Click to add nodes. Click the first node or press Enter to close. Esc cancels. Hold Shift for 15{'\u00b0'} steps.</div>}
       {!drawing && doc.boundary.length === 0 && <div className="hint">Click on the canvas to start the site boundary, or load the sample site.</div>}
     </div>

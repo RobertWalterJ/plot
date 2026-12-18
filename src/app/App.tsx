@@ -9,6 +9,8 @@ import { LotDetail } from './panels/LotDetail.tsx';
 import { MixPanel } from './panels/MixPanel.tsx';
 import { StreetsPanel } from './panels/StreetsPanel.tsx';
 import { SubStatsPanel } from './panels/SubStatsPanel.tsx';
+import { ReliefPanel } from './panels/ReliefPanel.tsx';
+import { ScenarioPanel } from './panels/ScenarioPanel.tsx';
 import { ZonePanel } from './panels/ZonePanel.tsx';
 import { DEFAULTS } from './defaults.ts';
 import { saveDoc, useStore } from './store.ts';
@@ -89,7 +91,7 @@ export function App() {
       </aside>
       <main className="center"><Canvas /></main>
       <aside className="side right">
-        {sub ? (<><LotDetail /><ZonePanel /><SubStatsPanel /></>) : <StatsPanel />}
+        {sub ? (<><LotDetail /><ZonePanel /><SubStatsPanel /><ReliefPanel /><ScenarioPanel /></>) : <StatsPanel />}
       </aside>
     </div>
   );

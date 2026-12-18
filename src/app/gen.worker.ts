@@ -5,7 +5,9 @@ import type { ParkingParams, ParkingResult } from '../generators/parking/types.t
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { ComplianceMode } from '../rules/index.ts';
 import { loadCombined } from './rulesets.ts';
-import { computeFabric, computeRoads, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
+import type { Measures } from '../core/scenarios.ts';
+import type { Doc } from './docmodel.ts';
+import { computeFabric, computeRoads, computeScenario, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
 
 /** One worker module runs every generator; each request says which. */
 export type WorkerRequest =
@@ -20,12 +22,14 @@ export type WorkerRequest =
       mode: ComplianceMode;
     }
   | ({ kind: 'roads'; id: number } & RoadsRequest)
-  | ({ kind: 'fabric'; id: number } & FabricRequest);
+  | ({ kind: 'fabric'; id: number } & FabricRequest)
+  | { kind: 'scenario'; id: number; doc: Doc };
 
 export type WorkerResponse =
   | { id: number; ok: true; kind: 'parking'; result: ParkingResult; wallMs: number }
   | { id: number; ok: true; kind: 'roads'; result: RoadResult; wallMs: number }
   | { id: number; ok: true; kind: 'fabric'; result: FabricResult; wallMs: number }
+  | { id: number; ok: true; kind: 'scenario'; result: Measures; wallMs: number }
   | { id: number; ok: false; error: string };
 
 self.onmessage = (e: MessageEvent<WorkerRequest>) => {
@@ -39,6 +43,8 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       send({ id: q.id, ok: true, kind: 'parking', result, wallMs: performance.now() - t0 });
     } else if (q.kind === 'roads') {
       send({ id: q.id, ok: true, kind: 'roads', result: computeRoads(q), wallMs: performance.now() - t0 });
+    } else if (q.kind === 'scenario') {
+      send({ id: q.id, ok: true, kind: 'scenario', result: computeScenario(q.doc), wallMs: performance.now() - t0 });
     } else {
       send({ id: q.id, ok: true, kind: 'fabric', result: computeFabric(q), wallMs: performance.now() - t0 });
     }

@@ -9,6 +9,7 @@ export function StreetsPanel() {
   const selection = useStore((s) => s.selection);
   const streetDraft = useStore((s) => s.streetDraft);
   const streetClass = useStore((s) => s.streetClass);
+  const curve = useStore((s) => s.streetCurve);
   const roads = useStore((s) => s.sub.roads);
   const st = useStore.getState;
 
@@ -33,6 +34,7 @@ export function StreetsPanel() {
         <button onClick={() => st().startStreet()} disabled={!!streetDraft || doc.boundary.length < 3} data-testid="draw-street">Draw street</button>
         <button onClick={() => st().deleteSelectedStreet()} disabled={!selected} data-testid="delete-street">Delete street</button>
       </div>
+      <label className="check"><input type="checkbox" checked={curve} onChange={(e) => st().setStreetCurve(e.target.checked)} data-testid="curve-toggle" /> Curve (or hold Alt)</label>
       <label className="field">
         <span>{selected ? 'Class of selected street' : 'Class for new streets'}</span>
         <select value={classValue} onChange={(e) => st().setStreetClass(e.target.value)} data-testid="street-class">

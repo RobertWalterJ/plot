@@ -1,18 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
-import { effectiveBinding, walk } from '../core/zones.ts';
+import { walk } from '../core/zones.ts';
 import { DEFAULTS } from './defaults.ts';
-import { defaultPresetIds } from './docmodel.ts';
+import { bindingFor } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
-import type { Binding, BlockJob } from './subdivide.ts';
-
-/** The binding a zone runs with, in the plain form the worker takes. */
-export function bindingFor(doc: ReturnType<typeof useStore.getState>['doc'], id: string): Binding {
-  const e = effectiveBinding(doc.zones, id, { presetIds: defaultPresetIds(doc), mode: 'as-of-right' });
-  return { presetIds: e.presetIds, settings: { ...doc.settings, ...e.settings }, overrides: e.overrides, mode: e.mode };
-}
+import type { BlockJob } from './subdivide.ts';
 
 /** In Subdivision mode: regenerate roads, then lots and parking per block, in workers. */
 export function useSubdivision() {
@@ -37,6 +31,7 @@ export function useSubdivision() {
       if (on) st.setSub({ status: 'idle', roads: undefined, fabric: undefined, fabricStatus: 'idle' });
       return;
     }
+    st.setSub({ fabricStale: true });
     const timer = setTimeout(() => {
       st.setSub({ status: 'running' });
       const binding = bindingFor(useStore.getState().doc, doc.zones.id);
@@ -65,7 +60,7 @@ export function useSubdivision() {
   }, [on, doc]);
 
   const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding])), [jobs]);
-  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params]), [doc.lotMix, doc.params]);
+  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth]), [doc.lotMix, doc.params, doc.maxLotDepth]);
 
   useEffect(() => {
     const r = fabricRunner.current;
@@ -74,9 +69,10 @@ export function useSubdivision() {
     if (!on || !roads) { r.cancel(); return; }
     if (relevant.length === 0) {
       r.cancel();
-      st.setSub({ fabric: undefined, fabricStatus: 'idle' });
+      st.setSub({ fabric: undefined, fabricStatus: 'idle', fabricStale: false });
       return;
     }
+    st.setSub({ fabricStale: true });
     const timer = setTimeout(() => {
       st.setSub({ fabricStatus: 'running' });
       const d = useStore.getState().doc;
@@ -86,7 +82,8 @@ export function useSubdivision() {
         typologies: d.lotMix.typologies,
         mixBasis: d.lotMix.mixBasis,
         parkingParams: toParkingParams(d.params),
-      }, (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', error: undefined }),
+        maxLotDepth: d.maxLotDepth ?? undefined,
+      }, (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined }),
       (error) => useStore.getState().setSub({ fabricStatus: 'error', error }));
     }, DEFAULTS.regenerateDelayMs);
     return () => clearTimeout(timer);
