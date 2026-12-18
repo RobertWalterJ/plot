@@ -1,0 +1,22 @@
+{
+  "description": "Preset rulesets for the by-law picker. kind 'zoning' is a municipal by-law; 'accessibility' is a provincial or state standard used alongside one. Users can also start a custom ruleset from any preset or from the template.",
+  "presets": [
+    {
+      "id": "toronto-569-2013/chapter-200-parking",
+      "file": "toronto-569-2013/chapter-200-parking.json",
+      "label": "Toronto: Zoning By-law 569-2013 (Chapter 200 parking)",
+      "kind": "zoning",
+      "jurisdiction": "City of Toronto, Ontario",
+      "default": true
+    },
+    {
+      "id": "ontario-191-11/accessible-parking",
+      "file": "ontario-191-11/accessible-parking.json",
+      "label": "Ontario: O. Reg. 191/11 accessible parking (Type A / Type B)",
+      "kind": "accessibility",
+      "jurisdiction": "Province of Ontario",
+      "default": true
+    }
+  ],
+  "template": "template/template.json"
+}

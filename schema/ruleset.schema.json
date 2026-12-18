@@ -4,86 +4,336 @@
   "title": "Plot ruleset",
   "description": "A versioned set of planning standards. Every rule carries a citation to its source text.",
   "type": "object",
-  "required": ["id", "name", "jurisdiction", "document", "sourceVersion", "rules"],
+  "required": [
+    "id",
+    "name",
+    "jurisdiction",
+    "document",
+    "sourceVersion",
+    "rules"
+  ],
   "additionalProperties": false,
   "properties": {
-    "$schema": { "type": "string" },
-    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9./-]*$" },
-    "name": { "type": "string", "minLength": 1 },
-    "jurisdiction": { "type": "string", "minLength": 1 },
-    "document": { "type": "string", "minLength": 1 },
-    "sourceVersion": { "type": "string", "minLength": 1 },
-    "sourceUrl": { "type": "string" },
-    "review": { "type": "string" },
-    "rules": { "type": "array", "items": { "$ref": "#/definitions/rule" } }
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9./-]*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "jurisdiction": {
+      "type": "string",
+      "minLength": 1
+    },
+    "document": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceUrl": {
+      "type": "string"
+    },
+    "review": {
+      "type": "string"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/rule"
+      }
+    },
+    "options": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/option"
+      }
+    },
+    "custom": {
+      "type": "boolean",
+      "description": "True for a user-entered ruleset rather than a transcribed preset."
+    }
   },
   "definitions": {
-    "unit": { "enum": ["m", "m2", "count", "ratio", "percent", "degrees", "none"] },
+    "unit": {
+      "enum": [
+        "m",
+        "m2",
+        "count",
+        "ratio",
+        "percent",
+        "degrees",
+        "none"
+      ]
+    },
     "citation": {
       "type": "object",
-      "required": ["document", "clause", "text"],
+      "required": [
+        "document",
+        "clause",
+        "text"
+      ],
       "additionalProperties": false,
       "properties": {
-        "document": { "type": "string", "minLength": 1 },
-        "clause": { "type": "string", "minLength": 1 },
-        "text": { "type": "string", "minLength": 1 },
-        "amendedBy": { "type": "array", "items": { "type": "string" } },
-        "url": { "type": "string" }
+        "document": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clause": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "amendedBy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "url": {
+          "type": "string"
+        }
       }
     },
     "input": {
       "type": "object",
-      "required": ["name", "type"],
+      "required": [
+        "name",
+        "type"
+      ],
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
-        "type": { "enum": ["number", "string", "boolean"] },
-        "unit": { "$ref": "#/definitions/unit" },
-        "enum": { "type": "array", "items": { "type": ["string", "number"] } },
-        "description": { "type": "string" }
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "type": {
+          "enum": [
+            "number",
+            "string",
+            "boolean"
+          ]
+        },
+        "unit": {
+          "$ref": "#/definitions/unit"
+        },
+        "enum": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "number"
+            ]
+          }
+        },
+        "description": {
+          "type": "string"
+        }
       }
     },
     "case": {
       "type": "object",
-      "required": ["when"],
+      "required": [
+        "when"
+      ],
       "additionalProperties": false,
       "properties": {
-        "when": { "type": "string", "minLength": 1 },
-        "value": { "type": "number" },
-        "expr": { "type": "string", "minLength": 1 },
-        "citation": { "$ref": "#/definitions/citation" },
-        "note": { "type": "string" }
+        "when": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "number"
+        },
+        "expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "citation": {
+          "$ref": "#/definitions/citation"
+        },
+        "note": {
+          "type": "string"
+        }
       },
-      "oneOf": [{ "required": ["value"] }, { "required": ["expr"] }]
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "expr"
+          ]
+        }
+      ]
     },
     "rule": {
       "type": "object",
-      "required": ["id", "title", "unit", "comparator", "citation", "status"],
+      "required": [
+        "id",
+        "title",
+        "unit",
+        "comparator",
+        "citation",
+        "status"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-z0-9][a-zA-Z0-9.-]*$" },
-        "title": { "type": "string", "minLength": 1 },
-        "description": { "type": "string" },
-        "unit": { "$ref": "#/definitions/unit" },
-        "comparator": { "enum": ["min", "max"] },
-        "inputs": { "type": "array", "items": { "$ref": "#/definitions/input" } },
-        "citation": { "$ref": "#/definitions/citation" },
-        "status": { "enum": ["transcribed", "verified", "under-appeal", "open-question"] },
-        "value": { "type": "number" },
-        "expr": { "type": "string", "minLength": 1 },
-        "cases": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/case" } },
-        "rounding": {
-          "type": "object",
-          "required": ["mode"],
-          "additionalProperties": false,
-          "properties": {
-            "mode": { "enum": ["up", "down", "nearest"] },
-            "atLeast": { "type": "number" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-zA-Z0-9.-]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "unit": {
+          "$ref": "#/definitions/unit"
+        },
+        "comparator": {
+          "enum": [
+            "min",
+            "max"
+          ]
+        },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/input"
           }
         },
-        "notes": { "type": "string" }
+        "citation": {
+          "$ref": "#/definitions/citation"
+        },
+        "status": {
+          "enum": [
+            "transcribed",
+            "verified",
+            "under-appeal",
+            "open-question"
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "expr": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/case"
+          }
+        },
+        "rounding": {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "enum": [
+                "up",
+                "down",
+                "nearest"
+              ]
+            },
+            "atLeast": {
+              "type": "number"
+            }
+          }
+        },
+        "notes": {
+          "type": "string"
+        }
       },
-      "oneOf": [{ "required": ["value"] }, { "required": ["expr"] }, { "required": ["cases"] }]
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "expr"
+          ]
+        },
+        {
+          "required": [
+            "cases"
+          ]
+        }
+      ]
+    },
+    "option": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "choices",
+        "default"
+      ],
+      "additionalProperties": false,
+      "description": "A setting the user can change, such as which version of a contested clause to apply. Rules read it by id like an input.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "choices": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "value",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "citation": {
+                "$ref": "#/definitions/citation"
+              }
+            }
+          }
+        },
+        "default": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
     }
   }
 }

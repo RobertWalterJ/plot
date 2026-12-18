@@ -1,8 +1,17 @@
 export * from './types.ts';
 export { compile, parse, evaluate, ExprError, type Compiled, type Scope, type Value } from './expr.ts';
-export { loadRuleset, RulesetError, type LoadedRuleset, type LoadedRule } from './loader.ts';
-export { resolve, RuleNotApplicable, type Overrides } from './evaluator.ts';
+export { loadRuleset, combineRulesets, effectiveSettings, RulesetError, type LoadedRuleset, type LoadedRule } from './loader.ts';
+export {
+  resolve,
+  resolveIfApplicable,
+  RuleNotApplicable,
+  type Overrides,
+  type OverrideLayer,
+  type ResolveOptions,
+} from './evaluator.ts';
 export { check, satisfies, resolveParameter, TOLERANCE, type ComplianceMode, type ParameterResult } from './compliance.ts';
+export { allocateAccessible, type TypeAPolicy, type AccessibleAllocation, type AllocateInput } from './accessible.ts';
+export { startCustomRuleset, type CustomRulesetMeta } from './custom.ts';
 export {
   buildReliefSchedule,
   reliefScheduleCsv,

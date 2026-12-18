@@ -29,6 +29,12 @@ welcome.
   ([rulesets/toronto-569-2013](rulesets/toronto-569-2013)). Transcribed from
   the City's office consolidation and **awaiting review**: see
   [rulesets/OPEN_QUESTIONS.md](rulesets/OPEN_QUESTIONS.md).
+- Ontario O. Reg. 191/11 accessible parking: counts by facility size and the
+  Type A / Type B split ([rulesets/ontario-191-11](rulesets/ontario-191-11)).
+- A by-law picker list of presets ([rulesets/index.json](rulesets/index.json)),
+  and custom rulesets for any jurisdiction, blank or copied from a preset.
+- Options where a by-law can be read more than one way, each with a default,
+  and overrides at project, zone or single-element level.
 - An evaluator and compliance engine with three modes (as-of-right, flex,
   relief) and a relief schedule that sorts deviations into minor variance
   candidates and rezoning.

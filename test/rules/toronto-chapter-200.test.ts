@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
-import { resolve, RuleNotApplicable } from '../../src/rules/index.ts';
+import { resolve, resolveIfApplicable, RuleNotApplicable, type OverrideLayer } from '../../src/rules/index.ts';
 import { toronto } from '../helpers.ts';
 
 const t = toronto();
@@ -72,9 +72,9 @@ describe('Toronto parking space dimensions, 200.5.1.10(2)', () => {
   });
 
   it('maximums and vertical clearance', () => {
-    expect(resolve(t, 'parking.space.length.max').value).toBe(6.0);
+    expect(resolve(t, 'parking.space.length.max', { parallel: false }).value).toBe(6.0);
     expect(resolve(t, 'parking.space.width.max').value).toBe(3.2);
-    expect(resolve(t, 'parking.space.length.max').comparator).toBe('max');
+    expect(resolve(t, 'parking.space.length.max', { parallel: false }).comparator).toBe('max');
     expect(resolve(t, 'parking.space.verticalClearance').value).toBe(2.0);
   });
 
@@ -85,10 +85,12 @@ describe('Toronto parking space dimensions, 200.5.1.10(2)', () => {
 });
 
 describe('Toronto accessible parking, 200.15', () => {
-  it('dimensions, flagged as under appeal', () => {
+  it('dimensions default to the By-law 579-2017 version, flagged as under appeal', () => {
     const w = resolve(t, 'parking.accessible.width', { parallel: false });
-    expect(w.value).toBe(3.9);
+    expect(w.value).toBe(3.4);
     expect(w.status).toBe('under-appeal');
+    expect(w.citation.clause).toMatch(/579-2017/);
+    expect(resolve(t, 'parking.accessible.barrierFreeAisle.width').value).toBe(1.5);
     expect(resolve(t, 'parking.accessible.length', { parallel: true }).value).toBe(7.1);
     expect(resolve(t, 'parking.accessible.verticalClearance').value).toBe(2.1);
   });
@@ -112,20 +114,64 @@ describe('Toronto accessible parking, 200.15', () => {
     expect(share('residential', 'none', 5)).toBe(1);
   });
 
-  it('table rates are left unrounded pending review', () => {
-    expect(resolve(t, 'parking.accessible.count.apartmentResident', { dwellingUnits: 100, parkingZone: 'A' }).value).toBeCloseTo(2, 12);
-    expect(resolve(t, 'parking.accessible.count.apartmentResident', { dwellingUnits: 100, parkingZone: 'B' }).value).toBeCloseTo(2.5, 12);
-    expect(resolve(t, 'parking.accessible.count.tier2And4', { gfa: 400 }).value).toBe(1);
-    expect(resolve(t, 'parking.accessible.count.tier2And4', { gfa: 2500 }).value).toBeCloseTo(2, 12);
-    expect(resolve(t, 'parking.accessible.count.tier2And4', { gfa: 2500 }).status).toBe('open-question');
+  it('table rates round up', () => {
+    expect(resolve(t, 'parking.accessible.count.apartmentResident', { dwellingUnits: 100, parkingZone: 'A' }).value).toBe(2);
+    expect(resolve(t, 'parking.accessible.count.apartmentResident', { dwellingUnits: 100, parkingZone: 'B' }).value).toBe(3);
+    expect(resolve(t, 'parking.accessible.count.apartmentResident', { dwellingUnits: 41, parkingZone: 'B' }).value).toBe(2);
+  });
+
+  it('"each additional 100 square metres" is pro rata, then rounded up', () => {
+    const tier = (gfa: number) => resolve(t, 'parking.accessible.count.tier2And4', { gfa }).value;
+    expect(tier(400)).toBe(1);
+    expect(tier(500)).toBe(1);
+    expect(tier(1150)).toBe(2); // 1 + 0.05 x 6.5 = 1.325
+    expect(tier(2500)).toBe(2); // 1 + 0.05 x 20 = 2.0 exactly
+    expect(tier(2501)).toBe(3);
   });
 });
 
-describe('overrides', () => {
-  it('replace a value but keep the citation, and say so', () => {
-    const req = resolve(t, 'parking.accessible.width', { parallel: false }, { 'parking.accessible.width': 3.4 });
-    expect(req.value).toBe(3.4);
-    expect(req.overridden).toBe(true);
-    expect(req.citation.clause).toBe('200.15.1');
+describe('options and readings', () => {
+  it('the earlier accessible text can be selected', () => {
+    const settings = { accessibleStandard: 'pre-579-2017' };
+    expect(resolve(t, 'parking.accessible.width', { parallel: false }, { settings }).value).toBe(3.9);
+    expect(resolve(t, 'parking.accessible.barrierFreeAisle.width', {}, { settings }).value).toBe(0);
+  });
+
+  it('rejects a setting that is not one of the choices', () => {
+    expect(() => resolve(t, 'parking.accessible.width', { parallel: false }, { settings: { accessibleStandard: 'nope' } })).toThrow(/not one of/);
+  });
+
+  it('the 6.0 m maximum length does not apply to parallel spaces', () => {
+    expect(resolveIfApplicable(t, 'parking.space.length.max', { parallel: true })).toBeNull();
+    expect(resolveIfApplicable(t, 'parking.space.length.max', { parallel: false })?.value).toBe(6.0);
+  });
+
+  it('EV outlets: surface lots excluded by default, included by setting', () => {
+    const ev = (inBuilding: boolean, settings = {}) =>
+      resolve(t, 'parking.ev.energizedShare', { residentialDwellingSpace: false, inBuilding }, { settings }).value;
+    expect(ev(true)).toBe(25);
+    expect(ev(false)).toBe(0);
+    expect(ev(false, { evSurfaceParking: 'include-surface' })).toBe(25);
+    expect(resolve(t, 'parking.ev.energizedShare', { residentialDwellingSpace: true, inBuilding: false }).value).toBe(100);
+  });
+});
+
+describe('override layers', () => {
+  const layers: OverrideLayer[] = [
+    { name: 'project', values: { 'parking.driveAisle.width': 6.5, 'parking.space.width.max': 3.0 } },
+    { name: 'zone:B3', values: { 'parking.driveAisle.width': 7.0 } },
+  ];
+
+  it('later layers win, and the requirement names its source', () => {
+    const aisle = resolve(t, 'parking.driveAisle.width', { stallAngle: 90 }, { overrides: layers });
+    expect(aisle.value).toBe(7.0);
+    expect(aisle.overriddenBy).toBe('zone:B3');
+    expect(resolve(t, 'parking.space.width.max', {}, { overrides: layers }).overriddenBy).toBe('project');
+  });
+
+  it('rules no layer touches come from the ruleset', () => {
+    const r = resolve(t, 'parking.space.verticalClearance', {}, { overrides: layers });
+    expect(r.value).toBe(2.0);
+    expect(r.overriddenBy).toBeUndefined();
   });
 });

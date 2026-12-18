@@ -6,7 +6,7 @@
   "document": "City of Toronto Zoning By-law 569-2013, as amended (Office Consolidation)",
   "sourceVersion": "Version Date: July 31, 2024, including City-wide Amendments up to April 30, 2026",
   "sourceUrl": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter200.htm",
-  "review": "Transcribed 2026-12-18 from the office consolidation web pages for Chapter 200 (Section 200.5) and Section 200.15. Not yet reviewed against the by-law. Every rule starts as 'transcribed' or 'under-appeal'; a reviewer changes it to 'verified'. Open items are in rulesets/OPEN_QUESTIONS.md.",
+  "review": "Transcribed 2026-12-18 from the office consolidation web pages for Chapter 200 (Section 200.5), Section 200.15 and Chapter 800 definitions. Readings decided by the maintainer on 2026-12-18: the By-law 579-2017 accessible standard is the default although under appeal; fractional accessible rates round up; 'each additional 100 square metres' is pro rata, then rounded up; the parallel-space clause 200.5.1.10(2)(C) governs parallel spaces as the specific provision. Values are not yet marked verified. Open items are in rulesets/OPEN_QUESTIONS.md.",
   "rules": [
     {
       "id": "parking.driveAisle.width",
@@ -15,7 +15,12 @@
       "unit": "m",
       "comparator": "min",
       "inputs": [
-        { "name": "stallAngle", "type": "number", "unit": "degrees", "description": "Interior angle between the parking space centreline and the drive aisle centreline, 0 to 90. Parallel spaces are 0." }
+        {
+          "name": "stallAngle",
+          "type": "number",
+          "unit": "degrees",
+          "description": "Interior angle between the parking space centreline and the drive aisle centreline, 0 to 90. Parallel spaces are 0."
+        }
       ],
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
@@ -31,7 +36,9 @@
             "document": "City of Toronto Zoning By-law 569-2013",
             "clause": "200.5.1(3)(A)",
             "text": "If the centreline of a parking space is at an interior angle of 70 to 90 degrees to the centreline of the drive aisle providing vehicle access, the minimum width for that one or two lane drive aisle is 6.0 metres;",
-            "amendedBy": ["420-2023"]
+            "amendedBy": [
+              "420-2023"
+            ]
           }
         },
         {
@@ -41,7 +48,9 @@
             "document": "City of Toronto Zoning By-law 569-2013",
             "clause": "200.5.1(3)(B)",
             "text": "If the centreline of a parking space is at an interior angle from 50 to less than 70 degrees to the centreline of the drive aisle providing vehicle access, the minimum width for that drive aisle is 5.5 metres for each aisle;",
-            "amendedBy": ["0559-2014 (OMB PL130592)"]
+            "amendedBy": [
+              "0559-2014 (OMB PL130592)"
+            ]
           }
         },
         {
@@ -51,7 +60,9 @@
             "document": "City of Toronto Zoning By-law 569-2013",
             "clause": "200.5.1(3)(C)",
             "text": "If the centreline of a parking space is at an interior angle of less than 50 degrees from the centreline of the drive aisle providing vehicle access, the minimum width for that drive aisle is 4.0 metres for each aisle.",
-            "amendedBy": ["0559-2014 (OMB PL130592)"]
+            "amendedBy": [
+              "0559-2014 (OMB PL130592)"
+            ]
           }
         }
       ],
@@ -63,7 +74,11 @@
       "unit": "m",
       "comparator": "min",
       "inputs": [
-        { "name": "parallel", "type": "boolean", "description": "True if the space is adjacent and parallel to the drive aisle that serves it." }
+        {
+          "name": "parallel",
+          "type": "boolean",
+          "description": "True if the space is adjacent and parallel to the drive aisle that serves it."
+        }
       ],
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
@@ -99,9 +114,27 @@
       "unit": "m",
       "comparator": "min",
       "inputs": [
-        { "name": "parallel", "type": "boolean", "description": "True if the space is adjacent and parallel to the drive aisle that serves it." },
-        { "name": "aisleWidth", "type": "number", "unit": "m", "description": "Width of the drive aisle that serves the space." },
-        { "name": "obstructedSides", "type": "number", "enum": [0, 1, 2], "description": "Number of sides obstructed under 200.5.1.10(2)(D)." }
+        {
+          "name": "parallel",
+          "type": "boolean",
+          "description": "True if the space is adjacent and parallel to the drive aisle that serves it."
+        },
+        {
+          "name": "aisleWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Width of the drive aisle that serves the space."
+        },
+        {
+          "name": "obstructedSides",
+          "type": "number",
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "description": "Number of sides obstructed under 200.5.1.10(2)(D)."
+        }
       ],
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
@@ -138,7 +171,7 @@
           }
         }
       ],
-      "notes": "Order matters: a parallel space is tested first because (C) governs parallel spaces whatever the aisle width. See OPEN_QUESTIONS.md for whether (B) or (C) governs a parallel space off an aisle under 6.0 m."
+      "notes": "Order matters: (C) is tested first because it is the specific provision for parallel spaces and governs them whatever the aisle width. Chapter 200 does not vary parallel spaces by curb adjacency; a custom ruleset can add that as an input."
     },
     {
       "id": "parking.space.verticalClearance",
@@ -165,8 +198,20 @@
         "text": "The maximum dimensions for a parking space are: (A) length of 6.0 metres"
       },
       "status": "transcribed",
-      "value": 6.0,
-      "notes": "The 6.7 m minimum for parallel spaces in (2)(C)(i) exceeds this maximum; see OPEN_QUESTIONS.md."
+      "notes": "Does not apply to parallel spaces: 200.5.1.10(2)(C) sets a 6.7 m minimum for them, and as the specific provision it governs over this general maximum. For a parallel space the rule has no applicable case, which generators read as no maximum length.",
+      "inputs": [
+        {
+          "name": "parallel",
+          "type": "boolean",
+          "description": "True if the space is adjacent and parallel to the drive aisle that serves it."
+        }
+      ],
+      "cases": [
+        {
+          "when": "!parallel",
+          "value": 6.0
+        }
+      ]
     },
     {
       "id": "parking.space.width.max",
@@ -216,7 +261,16 @@
       "unit": "percent",
       "comparator": "min",
       "inputs": [
-        { "name": "residentialDwellingSpace", "type": "boolean", "description": "True for residential spaces provided for dwelling units in the building types listed in 200.5.1.10(14)(A), excluding visitor spaces." }
+        {
+          "name": "residentialDwellingSpace",
+          "type": "boolean",
+          "description": "True for residential spaces provided for dwelling units in the building types listed in 200.5.1.10(14)(A), excluding visitor spaces."
+        },
+        {
+          "name": "inBuilding",
+          "type": "boolean",
+          "description": "True if the space is inside a building (e.g. a garage), false for an outdoor surface space."
+        }
       ],
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
@@ -232,21 +286,30 @@
             "document": "City of Toronto Zoning By-law 569-2013",
             "clause": "200.5.1.10(14)(A)",
             "text": "all residential parking spaces provided for dwelling units located in an apartment building, mixed use building, \"multiple dwelling unit building\", detached house, semi-detached house, townhouse, detached houseplex or semi-detached houseplex, or for a secondary suite or laneway suite, excluding visitor parking spaces, must include an energized outlet capable of providing Level 2 charging or higher to the parking space; and",
-            "amendedBy": ["648-2025"]
+            "amendedBy": [
+              "648-2025"
+            ]
           }
         },
         {
-          "when": "!residentialDwellingSpace",
+          "when": "!residentialDwellingSpace && (inBuilding || evSurfaceParking == 'include-surface')",
           "value": 25,
           "citation": {
             "document": "City of Toronto Zoning By-law 569-2013",
             "clause": "200.5.1.10(14)(B)",
             "text": "in cases other than those set out in (A) above, 25 percent of the residential and non-residential parking spaces in a building must include an energized outlet capable of providing Level 2 charging or higher.",
-            "amendedBy": ["89-2022"]
+            "amendedBy": [
+              "89-2022"
+            ]
           }
+        },
+        {
+          "when": "!residentialDwellingSpace",
+          "value": 0,
+          "note": "Outdoor surface space under the literal reading of 'in a building' (evSurfaceParking option)."
         }
       ],
-      "notes": "(B) applies to spaces 'in a building'. Whether it applies to surface parking is in OPEN_QUESTIONS.md. Accessible spaces in buildings all need an outlet under 200.15.1(5)."
+      "notes": "(B) applies to spaces 'in a building'; the evSurfaceParking option decides whether surface lots count. Accessible spaces in buildings all need an outlet under 200.15.1(5)."
     },
     {
       "id": "parking.accessible.length",
@@ -254,7 +317,11 @@
       "unit": "m",
       "comparator": "min",
       "inputs": [
-        { "name": "parallel", "type": "boolean", "description": "True if the space is adjacent and parallel to the drive aisle that serves it." }
+        {
+          "name": "parallel",
+          "type": "boolean",
+          "description": "True if the space is adjacent and parallel to the drive aisle that serves it."
+        }
       ],
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
@@ -270,7 +337,9 @@
             "document": "City of Toronto Zoning By-law 569-2013",
             "clause": "200.15.1(2)(A)",
             "text": "The minimum dimensions of an accessible parking space that is adjacent and parallel to a drive aisle from which vehicle access is provided is: (A) length of 7.1 metres;",
-            "amendedBy": ["579-2017"]
+            "amendedBy": [
+              "579-2017"
+            ]
           }
         },
         {
@@ -290,7 +359,11 @@
       "unit": "m",
       "comparator": "min",
       "inputs": [
-        { "name": "parallel", "type": "boolean", "description": "True if the space is adjacent and parallel to the drive aisle that serves it." }
+        {
+          "name": "parallel",
+          "type": "boolean",
+          "description": "True if the space is adjacent and parallel to the drive aisle that serves it."
+        }
       ],
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
@@ -306,7 +379,21 @@
             "document": "City of Toronto Zoning By-law 569-2013",
             "clause": "200.15.1(2)(B)",
             "text": "(B) width of 2.6 metres; and",
-            "amendedBy": ["579-2017"]
+            "amendedBy": [
+              "579-2017"
+            ]
+          }
+        },
+        {
+          "when": "!parallel && accessibleStandard == '579-2017'",
+          "value": 3.4,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "200.15.1(1) (By-law 579-2017 version)",
+            "text": "(B) width of 3.4 metres;",
+            "amendedBy": [
+              "579-2017 Under Appeal"
+            ]
           }
         },
         {
@@ -314,12 +401,12 @@
           "value": 3.9,
           "citation": {
             "document": "City of Toronto Zoning By-law 569-2013",
-            "clause": "200.15.1(1)(B)",
-            "text": "An accessible parking space must have the following minimum dimensions: (A) length of 5.6 metres; (B) width of 3.9 metres; and (C) vertical clearance of 2.1 metres."
+            "clause": "200.15.1(1) (version before By-law 579-2017)",
+            "text": "(B) width of 3.9 metres;"
           }
         }
       ],
-      "notes": "The consolidation shows two versions of 200.15.1(1): the provision above (3.9 m) and a version from By-law 579-2017, marked 'Under Appeal', giving 3.4 m plus a separate 1.5 m barrier free aisle under 200.15.1(3), also under appeal. This file uses 3.9 m until a reviewer confirms which applies. To model the 579-2017 version, override this rule with 3.4 and add parking.accessible.barrierFreeAisle.width."
+      "notes": "Set by the accessibleStandard option. The 579-2017 version (default) pairs the 3.4 m space with the 1.5 m barrier free aisle in parking.accessible.barrierFreeAisle.width."
     },
     {
       "id": "parking.accessible.verticalClearance",
@@ -337,18 +424,30 @@
     },
     {
       "id": "parking.accessible.barrierFreeAisle.width",
-      "title": "Accessible barrier free aisle width (579-2017 version, under appeal)",
+      "title": "Accessible barrier free aisle width",
       "unit": "m",
       "comparator": "min",
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
         "clause": "200.15.1(3)",
         "text": "The entire length of an accessible parking space must be adjacent to a 1.5 metre wide accessible barrier free aisle or path as shown on Diagram 1 and Diagram 2 of By-law 579-2017;",
-        "amendedBy": ["579-2017 Under Appeal"]
+        "amendedBy": [
+          "579-2017 Under Appeal"
+        ]
       },
       "status": "under-appeal",
-      "value": 1.5,
-      "notes": "Pairs with the 3.4 m width in the 579-2017 version of 200.15.1(1). Generators should apply it only when that version is selected. See OPEN_QUESTIONS.md."
+      "notes": "Set by the accessibleStandard option.",
+      "cases": [
+        {
+          "when": "accessibleStandard == '579-2017'",
+          "value": 1.5
+        },
+        {
+          "when": "accessibleStandard != '579-2017'",
+          "value": 0,
+          "note": "The earlier text has no separate aisle requirement; the 3.9 m width includes the space to get in and out."
+        }
+      ]
     },
     {
       "id": "parking.accessible.count.shareOfProvided",
@@ -357,18 +456,45 @@
       "unit": "count",
       "comparator": "min",
       "inputs": [
-        { "name": "use", "type": "string", "enum": ["residential", "medical", "other"], "description": "residential: spaces for dwelling units or dwelling rooms. medical: medical office or clinic (medical). other: any other use." },
-        { "name": "parkingZone", "type": "string", "enum": ["A", "B", "none"], "description": "Parking Zone on the Parking Zone Overlay Map." },
-        { "name": "spacesProvided", "type": "number", "unit": "count", "description": "Parking spaces provided for the use." }
+        {
+          "name": "use",
+          "type": "string",
+          "enum": [
+            "residential",
+            "medical",
+            "other"
+          ],
+          "description": "residential: spaces for dwelling units or dwelling rooms. medical: medical office or clinic (medical). other: any other use."
+        },
+        {
+          "name": "parkingZone",
+          "type": "string",
+          "enum": [
+            "A",
+            "B",
+            "none"
+          ],
+          "description": "Parking Zone on the Parking Zone Overlay Map."
+        },
+        {
+          "name": "spacesProvided",
+          "type": "number",
+          "unit": "count",
+          "description": "Parking spaces provided for the use."
+        }
       ],
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
         "clause": "200.15.10.5(1)",
         "text": "If the number of parking spaces associated with dwelling units and dwelling rooms is 5 or more, or if the number of parking spaces associated with uses other than dwelling units and dwelling rooms is 1 or more, clearly identified accessible parking spaces must be provided on the same lot as every building or structure erected or enlarged, in compliance with the greater of the number of accessible parking spaces required by Table 200.15.10.5 Minimum Parking Spaces Rates for Accessible Parking Spaces below or with 200.15.10.5(1)(A) to (E).",
-        "amendedBy": ["223-2025"]
+        "amendedBy": [
+          "223-2025"
+        ]
       },
       "status": "transcribed",
-      "rounding": { "mode": "up" },
+      "rounding": {
+        "mode": "up"
+      },
       "cases": [
         {
           "when": "use == 'residential' && spacesProvided < 5",
@@ -419,21 +545,44 @@
       "unit": "count",
       "comparator": "min",
       "inputs": [
-        { "name": "dwellingUnits", "type": "number", "unit": "count" },
-        { "name": "parkingZone", "type": "string", "enum": ["A", "B", "none"] }
+        {
+          "name": "dwellingUnits",
+          "type": "number",
+          "unit": "count"
+        },
+        {
+          "name": "parkingZone",
+          "type": "string",
+          "enum": [
+            "A",
+            "B",
+            "none"
+          ]
+        }
       ],
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
         "clause": "Table 200.15.10.5",
         "text": "Resident Requirement for a Dwelling Unit in an Apartment Building, Assisted Housing or a Mixed Use Building: Accessible parking spaces must be provided at a minimum rate of: (A) In Parking Zone A, 0.02 for each dwelling unit (B) In Parking Zone B and in all other areas of the city, 0.025 for each dwelling unit",
-        "amendedBy": ["223-2025"]
+        "amendedBy": [
+          "223-2025"
+        ]
       },
-      "status": "open-question",
+      "status": "transcribed",
       "cases": [
-        { "when": "parkingZone == 'A'", "expr": "dwellingUnits * 0.02" },
-        { "when": "parkingZone != 'A'", "expr": "dwellingUnits * 0.025" }
+        {
+          "when": "parkingZone == 'A'",
+          "expr": "dwellingUnits * 0.02"
+        },
+        {
+          "when": "parkingZone != 'A'",
+          "expr": "dwellingUnits * 0.025"
+        }
       ],
-      "notes": "Unrounded. The by-law does not say how a fractional table rate is rounded; see OPEN_QUESTIONS.md. Compare against parking.accessible.count.shareOfProvided and take the greater."
+      "notes": "Rounded up, following the accessible rounding rule in 200.15.10.5(1)(E) (maintainer decision; the table itself is silent). Compare against parking.accessible.count.shareOfProvided and take the greater.",
+      "rounding": {
+        "mode": "up"
+      }
     },
     {
       "id": "parking.accessible.count.tier2And4",
@@ -442,20 +591,83 @@
       "unit": "count",
       "comparator": "min",
       "inputs": [
-        { "name": "gfa", "type": "number", "unit": "m2", "description": "Gross floor area of the use, with the exclusions in 200.5.1.10(11)." }
+        {
+          "name": "gfa",
+          "type": "number",
+          "unit": "m2",
+          "description": "Gross floor area of the use, with the exclusions in 200.5.1.10(11)."
+        }
       ],
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
         "clause": "Table 200.15.10.5",
         "text": "Accessible parking spaces must be provided at a minimum rate of: (A) for uses with a gross floor area less than or equal to 500 square metres: 1 accessible parking space (B) for uses with a gross floor area greater than 500 square metres: 1 plus 0.05 for each additional 100 square metres of gross floor area",
-        "amendedBy": ["223-2025"]
+        "amendedBy": [
+          "223-2025"
+        ]
       },
-      "status": "open-question",
+      "status": "transcribed",
       "cases": [
-        { "when": "gfa <= 500", "value": 1 },
-        { "when": "gfa > 500", "expr": "1 + 0.05 * (gfa - 500) / 100" }
+        {
+          "when": "gfa <= 500",
+          "value": 1
+        },
+        {
+          "when": "gfa > 500",
+          "expr": "1 + 0.05 * (gfa - 500) / 100"
+        }
       ],
-      "notes": "Unrounded, and 'each additional 100 square metres' could mean each whole 100 m2 or pro rata; see OPEN_QUESTIONS.md. Compare against parking.accessible.count.shareOfProvided and take the greater."
+      "notes": "Pro rata (fractions of 100 square metres count), then the total is rounded up, following 200.15.10.5(1)(E) (maintainer decision). Example: 1,150 m2 gives 1 + 0.05 x 6.5 = 1.325, so 2 spaces. Compare against parking.accessible.count.shareOfProvided and take the greater.",
+      "rounding": {
+        "mode": "up"
+      }
+    }
+  ],
+  "options": [
+    {
+      "id": "accessibleStandard",
+      "title": "Accessible parking space standard",
+      "description": "The consolidation prints two versions of 200.15.1(1). By-law 579-2017 (3.4 m wide plus a 1.5 m barrier free aisle) is marked 'Under Appeal'; the earlier text requires 3.9 m wide.",
+      "choices": [
+        {
+          "value": "579-2017",
+          "label": "By-law 579-2017: 3.4 m space plus 1.5 m barrier free aisle (under appeal)",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "200.15.1(1) (By-law 579-2017 version)",
+            "text": "An accessible parking space must have the following minimum dimensions: (A) length of 5.6 metres; (B) width of 3.4 metres; and (C) vertical clearance of 2.1 metres;",
+            "amendedBy": [
+              "579-2017 Under Appeal"
+            ]
+          }
+        },
+        {
+          "value": "pre-579-2017",
+          "label": "Earlier text: 3.9 m space",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "200.15.1(1) (version before By-law 579-2017)",
+            "text": "An accessible parking space must have the following minimum dimensions: (A) length of 5.6 metres; (B) width of 3.9 metres; and (C) vertical clearance of 2.1 metres."
+          }
+        }
+      ],
+      "default": "579-2017"
+    },
+    {
+      "id": "evSurfaceParking",
+      "title": "EV outlet requirement for surface parking",
+      "description": "200.5.1.10(14)(B) requires outlets for 25 percent of parking spaces 'in a building'. Read literally, it does not reach outdoor surface lots.",
+      "choices": [
+        {
+          "value": "buildings-only",
+          "label": "Only spaces in a building (literal reading)"
+        },
+        {
+          "value": "include-surface",
+          "label": "Also outdoor surface spaces"
+        }
+      ],
+      "default": "buildings-only"
     }
   ]
 }

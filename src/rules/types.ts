@@ -71,6 +71,15 @@ export interface Rule {
   notes?: string;
 }
 
+/** A user-facing setting, e.g. which version of a contested clause applies. */
+export interface RuleOption {
+  id: string;
+  title: string;
+  description?: string;
+  choices: { value: string; label: string; citation?: Citation }[];
+  default: string;
+}
+
 export interface Ruleset {
   id: string;
   name: string;
@@ -81,6 +90,10 @@ export interface Ruleset {
   sourceUrl?: string;
   /** Free text: who reviewed what, and when. */
   review?: string;
+  /** True for a user-entered ruleset rather than a transcribed preset. */
+  custom?: boolean;
+  /** Settings the user can change; rules read them by id. */
+  options?: RuleOption[];
   rules: Rule[];
 }
 
@@ -95,8 +108,8 @@ export interface Requirement {
   status: RuleStatus;
   /** Index of the matched case, if the rule is conditional. */
   caseIndex?: number;
-  /** True when the value came from an override, not the ruleset file. */
-  overridden?: boolean;
+  /** Name of the override layer that supplied the value (e.g. "project", "zone:B3", "space:P-14"), if any. */
+  overriddenBy?: string;
 }
 
 /**

@@ -1,0 +1,208 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "ontario-191-11/accessible-parking",
+  "name": "Ontario O. Reg. 191/11: accessible off-street parking (Type A and Type B)",
+  "jurisdiction": "Province of Ontario",
+  "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+  "sourceVersion": "e-Laws consolidation period from March 30, 2026 to the e-Laws currency date",
+  "sourceUrl": "https://www.ontario.ca/laws/regulation/110191",
+  "review": "Transcribed 2026-12-18 from e-Laws, sections 80.32 to 80.38. Not yet marked verified. Applies to 'obligated organizations' constructing new or redeveloping off-street parking facilities (80.32), with exceptions in 80.33. Use alongside a municipal zoning ruleset: zoning sets the minimum size of every accessible space, this regulation sets the count and the Type A / Type B split.",
+  "rules": [
+    {
+      "id": "parking.accessible.typeA.width",
+      "title": "Minimum Type A (van accessible) space width",
+      "unit": "m",
+      "comparator": "min",
+      "status": "transcribed",
+      "value": 3.4,
+      "citation": {
+        "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+        "clause": "80.34, para. 1",
+        "text": "Type A, a wider parking space which has a minimum width of 3,400 mm and signage that identifies the space as “van accessible”.",
+        "amendedBy": [
+          "413/12, s. 6"
+        ]
+      },
+      "notes": "The regulation sets no length; the municipal minimum applies."
+    },
+    {
+      "id": "parking.accessible.typeB.width",
+      "title": "Minimum Type B space width",
+      "unit": "m",
+      "comparator": "min",
+      "status": "transcribed",
+      "value": 2.4,
+      "citation": {
+        "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+        "clause": "80.34, para. 2",
+        "text": "Type B, a standard parking space which has a minimum width of 2,400 mm.",
+        "amendedBy": [
+          "413/12, s. 6"
+        ]
+      },
+      "notes": "A municipal minimum for accessible spaces can be wider than this; where it is, the wider municipal minimum governs every accessible space."
+    },
+    {
+      "id": "parking.accessible.accessAisle.width",
+      "title": "Minimum access aisle width (may be shared by two accessible spaces)",
+      "unit": "m",
+      "comparator": "min",
+      "status": "transcribed",
+      "value": 1.5,
+      "citation": {
+        "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+        "clause": "80.35(2), para. 1",
+        "text": "Access aisles may be shared by two parking spaces for the use of persons with disabilities in an off-street parking facility and must meet the following requirements: 1. They must have a minimum width of 1,500 mm.",
+        "amendedBy": [
+          "413/12, s. 6"
+        ]
+      },
+      "notes": "80.35(2) also requires the aisle to run the full length of the space (para. 2) and be marked with high tonal contrast diagonal lines on hard surfaces (para. 3). 80.35(1) requires an aisle for every accessible space."
+    },
+    {
+      "id": "parking.accessible.count.provincial",
+      "title": "Minimum accessible spaces by size of the parking facility",
+      "unit": "count",
+      "comparator": "min",
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "totalSpaces",
+          "type": "number",
+          "unit": "count",
+          "description": "Total parking spaces in the off-street parking facility."
+        }
+      ],
+      "citation": {
+        "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+        "clause": "80.36(1)",
+        "text": "Off-street parking facilities must have a minimum number of parking spaces for the use of persons with disabilities, in accordance with the following requirements:",
+        "amendedBy": [
+          "413/12, s. 6"
+        ]
+      },
+      "rounding": {
+        "mode": "up"
+      },
+      "cases": [
+        {
+          "when": "totalSpaces < 1",
+          "value": 0,
+          "note": "A facility with no parking spaces needs no accessible space."
+        },
+        {
+          "when": "totalSpaces <= 12",
+          "value": 1,
+          "citation": {
+            "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+            "clause": "80.36(1), para. 1",
+            "text": "One parking space for the use of persons with disabilities, which meets the requirements of a Type A parking space, where there are 12 parking spaces or fewer.",
+            "amendedBy": [
+              "413/12, s. 6"
+            ]
+          }
+        },
+        {
+          "when": "totalSpaces <= 100",
+          "expr": "totalSpaces * 4 / 100",
+          "citation": {
+            "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+            "clause": "80.36(1), para. 2",
+            "text": "Four per cent of the total number of parking spaces for the use of persons with disabilities, where there are between 13 and 100 parking spaces in accordance with the following ratio, rounding up to the nearest whole number:",
+            "amendedBy": [
+              "413/12, s. 6"
+            ]
+          }
+        },
+        {
+          "when": "totalSpaces <= 200",
+          "expr": "1 + totalSpaces * 3 / 100",
+          "citation": {
+            "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+            "clause": "80.36(1), para. 3",
+            "text": "One parking space for the use of persons with disabilities and an additional three per cent of parking spaces for the use of persons with disabilities, where there are between 101 and 200 parking spaces must be parking spaces for the use of persons with disabilities, calculated in accordance with ratios set out in subparagraphs 2 i and ii, rounding up to the nearest whole number.",
+            "amendedBy": [
+              "413/12, s. 6"
+            ]
+          }
+        },
+        {
+          "when": "totalSpaces <= 1000",
+          "expr": "2 + totalSpaces * 2 / 100",
+          "citation": {
+            "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+            "clause": "80.36(1), para. 4",
+            "text": "Two parking spaces for the use of persons with disabilities and an additional two per cent of parking spaces for the use of persons with disabilities, where there are between 201 and 1,000 parking spaces must be parking spaces for the use of persons with disabilities in accordance with the ratio in subparagraphs 2 i and ii, rounding up to the nearest whole number.",
+            "amendedBy": [
+              "413/12, s. 6"
+            ]
+          }
+        },
+        {
+          "when": "totalSpaces > 1000",
+          "expr": "11 + totalSpaces / 100",
+          "citation": {
+            "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+            "clause": "80.36(1), para. 5",
+            "text": "Eleven parking spaces for the use of persons with disabilities and an additional one per cent of parking spaces for the use of persons with disabilities, where more than 1,000 parking spaces are provided must be parking spaces for the use of persons with disabilities in accordance with the ratio in subparagraphs 2 i and ii, rounding up to the nearest whole number.",
+            "amendedBy": [
+              "413/12, s. 6"
+            ]
+          }
+        }
+      ],
+      "notes": "The percentages are read as percentages of the total parking spaces. Where a municipal by-law also sets an accessible count, the greater governs. 80.36(2): with more than one facility on a site, count each facility separately."
+    },
+    {
+      "id": "parking.accessible.typeA.minimum",
+      "title": "Minimum Type A spaces among the accessible spaces",
+      "unit": "count",
+      "comparator": "min",
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "totalSpaces",
+          "type": "number",
+          "unit": "count",
+          "description": "Total parking spaces in the facility."
+        },
+        {
+          "name": "accessibleCount",
+          "type": "number",
+          "unit": "count",
+          "description": "Accessible spaces required under 80.36(1)."
+        }
+      ],
+      "citation": {
+        "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+        "clause": "80.36(1), para. 2 i and ii",
+        "text": "i. Where an even number of parking spaces for the use of persons with disabilities are provided in accordance with the requirements of this paragraph, an equal number of parking spaces that meet the requirements of a Type A parking space and a Type B parking space must be provided. ii. Where an odd number of parking spaces for the use of persons with disabilities are provided in accordance with the requirements of this paragraph, the number of parking spaces must be divided equally between parking spaces that meet the requirements of a Type A parking space and a Type B parking space, but the additional parking space, the odd-numbered space, may be a Type B parking space.",
+        "amendedBy": [
+          "413/12, s. 6"
+        ]
+      },
+      "rounding": {
+        "mode": "down"
+      },
+      "cases": [
+        {
+          "when": "totalSpaces <= 12",
+          "expr": "accessibleCount > 0 ? 1 : 0",
+          "citation": {
+            "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+            "clause": "80.36(1), para. 1",
+            "text": "One parking space for the use of persons with disabilities, which meets the requirements of a Type A parking space, where there are 12 parking spaces or fewer.",
+            "amendedBy": [
+              "413/12, s. 6"
+            ]
+          }
+        },
+        {
+          "when": "totalSpaces > 12",
+          "expr": "accessibleCount / 2"
+        }
+      ],
+      "notes": "Half the required accessible spaces, rounded down: the odd space may be Type B. This is the minimum; a project can make more of its accessible spaces Type A (see the Type A policy in allocateAccessible)."
+    }
+  ]
+}

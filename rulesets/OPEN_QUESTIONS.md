@@ -2,46 +2,53 @@
 
 Items a reviewer must settle before generators rely on them. Each names the
 rule id, the clause, and what is uncertain. Close an item by recording the
-answer here and updating the rule's `status` and `notes`.
+answer under "Decided", and update the rule's `status` and `notes`.
 
-## Toronto 569-2013, Chapter 200
+Where a reading is a matter of judgement, the ruleset exposes it as an
+**option** with a default, so users can switch readings without editing data.
 
-Source: office consolidation, "Version Date: July 31, 2024, including
-City-wide Amendments up to April 30, 2026".
+## Open
 
-1. **Accessible space width: 3.9 m or 3.4 m plus a 1.5 m aisle?**
-   `parking.accessible.width`, `parking.accessible.barrierFreeAisle.width`.
-   The consolidation prints two versions of 200.15.1(1): 3.9 m wide, and the
-   By-law 579-2017 version (3.4 m wide plus a 1.5 m barrier free aisle under
-   200.15.1(3)), marked "Under Appeal". The ruleset uses 3.9 m. Which version
-   applies today, and has the appeal been decided?
+1. **Toronto accessible spaces versus provincial Type B.**
+   `parking.accessible.width` (Toronto) and `parking.accessible.typeB.width`
+   (O. Reg. 191/11). Under the default By-law 579-2017 reading, every accessible
+   space in Toronto must be at least 3.4 m wide plus a 1.5 m barrier free aisle.
+   The provincial Type B space is 2.4 m. Read together, the zoning minimum would
+   make every accessible space in Toronto Type A size, with the A/B split then
+   mattering only for "van accessible" signage. Is that how it works in
+   practice, or do Toronto examiners accept 2.4 m Type B spaces?
 
-2. **Rounding of Table 200.15.10.5 rates.**
-   `parking.accessible.count.apartmentResident`, `parking.accessible.count.tier2And4`.
-   200.15.10.5(1)(E) rounds up only the percentage tests in (A) to (D).
-   200.15.10.5(4) points to 200.5.1.10(7), (8), (11) and 200.5.10.1(8), (9),
-   (10), but 200.5.10.1(8) to (10) are housing definitions, not rounding
-   rules, and the general round-down rule 200.5.1.10(9) is not listed. How is
-   a fractional table rate rounded? The ruleset leaves these values unrounded.
-
-3. **"Each additional 100 square metres" (Tiers 2 and 4).**
-   `parking.accessible.count.tier2And4`. Pro rata (0.05 per 100 m2, fractions
-   counted) or whole increments only? The ruleset is pro rata.
-
-4. **Parallel spaces: minimum length 6.7 m against a 6.0 m maximum.**
-   `parking.space.length`, `parking.space.length.max`. 200.5.1.10(2)(C)(i)
-   requires 6.7 m for a parallel space; 200.5.1.10(3)(A) caps any space at
-   6.0 m. Does the maximum apply to parallel spaces?
-
-5. **Parallel space off an aisle narrower than 6.0 m.**
-   `parking.space.width`. Does (2)(C) (2.6 m) or (2)(B) (2.9 m) govern? The
-   ruleset applies (C).
-
-6. **EV outlets for surface parking.**
-   `parking.ev.energizedShare`. 200.5.1.10(14)(B) applies to "parking spaces in
-   a building". Does it reach surface lots? The ruleset does not limit it.
-
-7. **Rule ids not yet transcribed.** Chapter 200 parking rates (Table
+2. **Rule ids not yet transcribed.** Chapter 200 parking rates (Table
    200.5.10.1), visitor parking (200.10), Chapter 230 bicycle parking, and
-   landscaping of surface parking (Chapter 5 / site plan standards) are not in
-   the ruleset yet.
+   landscaping of surface parking.
+
+## Decided (2026-12-18)
+
+1. **Accessible space width: By-law 579-2017 version.** Default is 3.4 m plus a
+   1.5 m barrier free aisle, although 579-2017 is marked "Under Appeal". The
+   earlier 3.9 m text remains selectable (option `accessibleStandard`).
+
+2. **Rounding of Table 200.15.10.5 rates: round up**, following the accessible
+   rounding rule in 200.15.10.5(1)(E). (The general rule in 200.5.1.10(9)
+   rounds *down*, with a minimum of one, but applies to required parking
+   spaces, not accessible spaces.)
+
+3. **"Each additional 100 square metres": pro rata, then round up.** 1,150 m²
+   gives 1 + 0.05 x 6.5 = 1.325, so 2 accessible spaces.
+
+4. **Parallel spaces and the 6.0 m maximum.** The parallel-space clause
+   200.5.1.10(2)(C) is the specific provision and governs: the 6.0 m maximum in
+   200.5.1.10(3)(A) does not apply to parallel spaces.
+
+5. **Parallel space off an aisle narrower than 6.0 m.** (2)(C), the parallel
+   provision, governs: 2.6 m wide. Chapter 200 and the Chapter 800 definitions
+   do not vary parallel spaces by curb adjacency; custom rulesets can add that.
+
+6. **EV outlets for surface parking.** 200.5.1.10(14)(B) requires outlets for
+   25 percent of spaces "in a building". Default reads this literally (surface
+   lots excluded); option `evSurfaceParking` includes them.
+
+7. **Type A / Type B.** Counts and the A/B split come from O. Reg. 191/11,
+   80.34 to 80.36. The default is the minimum Type A share (half, rounded down;
+   the odd space may be Type B). Projects can provide more Type A or more
+   accessible spaces in total, and later phases allow changes space by space.

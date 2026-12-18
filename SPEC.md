@@ -367,6 +367,12 @@ Each phase ends with something usable. Do not start a phase until the previous o
   - Rules carry a `status` (`transcribed`, `verified`, `under-appeal`, `open-question`) so unreviewed or contested values are visible in every output.
   - Rule conditions and formulas use a small, safe expression language (no `eval`) and may only read inputs the rule declares; the loader rejects anything else.
   - Chapter 200 parking rates (Table 200.5.10.1), visitor parking and Chapter 230 bicycle parking are not transcribed yet.
+- **Decisions after review (December 2026):**
+  - **Every jurisdiction is user-configurable.** The by-law picker lists presets (`rulesets/index.json`); users can also start a custom ruleset, blank or copied from a preset, and enter their own parking rates, dimensions and accessible rules. The ruleset editor UI therefore moves forward from Phase 6 to sit alongside Phase 1.
+  - **Options inside a ruleset.** Where a by-law can be read more than one way (a clause under appeal, an ambiguous rounding), the ruleset declares an option with a default and the user can switch it. Toronto defaults are recorded in `rulesets/OPEN_QUESTIONS.md`.
+  - **Override layers.** Values can be overridden for the project, a zone, or a single element; later layers win and every requirement reports which layer set it.
+  - **Rulesets combine.** A municipal zoning ruleset is used alongside a provincial accessibility standard (Ontario O. Reg. 191/11 is the first). Clashing rule ids are an error, not a silent win.
+  - **Accessible Type A / Type B.** The total comes from the by-laws (the greater requirement governs); the split defaults to the minimum Type A share, with controls for more Type A, more accessible spaces in total, and per-space changes once the editor exists.
 
 ### Phase 1: Editor and parking MVP
 - Canvas with node-based pen, snapping, numeric edge entry, DXF and GeoJSON import.
@@ -434,7 +440,7 @@ A site and subdivision layout tool. Read SPEC.md before any work. This is a publ
 
 ## 16. Open questions
 
-1. Is the primary user a single practitioner first, or many firms from day one? This changes how much effort goes into the ruleset editor UI early.
+1. Is the primary user a single practitioner first, or many firms from day one? This changes how much effort goes into the ruleset editor UI early. **Answered:** users in any jurisdiction must be able to enter their own by-law values, so the ruleset editor comes early.
 2. Which second by-law should be encoded first to prove portability: Richmond Hill, Hamilton, or a Region of Peel municipality?
 3. For subdivision outputs, do you want POTL / condominium block distinctions in v1 (common element roads, visitor parking), or freehold only?
 4. Should a zoning-as-code language be the ruleset source from the start, or follow once the JSON schema stabilizes? (Recommendation: JSON first, the language compiles to it later.)
