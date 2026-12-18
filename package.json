@@ -16,13 +16,24 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "fast-check": "^5.0.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "ajv": "^8.20.0"
+    "ajv": "^8.20.0",
+    "clipper2-ts": "^3.0.1",
+    "dxf-parser": "^1.1.2",
+    "konva": "^10.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-konva": "^19.3.2",
+    "zustand": "^5.1.0"
   },
   "license": "Apache-2.0",
   "author": "Robert Walter-Joseph (https://github.com/RobertWalterJ)",

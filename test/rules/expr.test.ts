@@ -39,8 +39,8 @@ describe('expression language', () => {
     expect(() => run("1 + 'x'")).toThrow(/Expected a number/);
   });
 
-  it('matches JavaScript arithmetic on random inputs', () => {
-    fc.assert(
+  it('matches JavaScript arithmetic on random inputs', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: -1e6, max: 1e6, noNaN: true }), fc.double({ min: -1e6, max: 1e6, noNaN: true }), (a, b) => {
         expect(run('a * 2 + b - a / 4', { a, b })).toBeCloseTo(a * 2 + b - a / 4, 6);
       }),

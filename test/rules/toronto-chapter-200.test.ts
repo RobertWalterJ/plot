@@ -35,8 +35,8 @@ describe('Toronto drive aisles, 200.5.1(3)', () => {
     expect(() => resolve(t, 'parking.driveAisle.width', { stallAngle: 95 })).toThrow(RuleNotApplicable);
   });
 
-  it('never needs a narrower aisle for a steeper angle (property)', () => {
-    fc.assert(
+  it('never needs a narrower aisle for a steeper angle (property)', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0, max: 90, noNaN: true }), fc.double({ min: 0, max: 90, noNaN: true }), (a, b) => {
         const [lo, hi] = a <= b ? [a, b] : [b, a];
         const wLo = resolve(t, 'parking.driveAisle.width', { stallAngle: lo }).value;

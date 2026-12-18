@@ -36,8 +36,8 @@ describe('O. Reg. 191/11 accessible counts, 80.36(1)', () => {
     expect(resolve(on, 'parking.accessible.accessAisle.width').value).toBe(1.5);
   });
 
-  it('never needs fewer accessible spaces for a bigger facility (property)', () => {
-    fc.assert(fc.property(fc.integer({ min: 0, max: 5000 }), (n) => {
+  it('never needs fewer accessible spaces for a bigger facility (property)', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 0, max: 5000 }), (n) => {
       expect(count(n + 1)).toBeGreaterThanOrEqual(count(n));
     }));
   });
