@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { lineLength } from '../../geometry/index.ts';
 import { defaultPresetIds } from '../docmodel.ts';
-import { allPresets, roadClasses } from '../rulesets.ts';
+import { roadClasses } from '../rulesets.ts';
 import { useStore } from '../store.ts';
 
 export function StreetsPanel() {
@@ -14,24 +14,14 @@ export function StreetsPanel() {
   const st = useStore.getState;
 
   const rev = useStore((s) => s.rulesetRev);
-  const customs = useStore((s) => s.customs);
   const classes = useMemo(() => roadClasses(defaultPresetIds(doc)), [doc, rev]); // eslint-disable-line react-hooks/exhaustive-deps
-  const engineering = useMemo(() => allPresets().filter((p) => p.kind === 'engineering'), [rev, customs]); // eslint-disable-line react-hooks/exhaustive-deps
   const selected = doc.streets.find((s) => s.id === selection.street);
   const classValue = selected?.roadClass ?? (classes.includes(streetClass) ? streetClass : classes[0] ?? '');
   const widthOf = (id: string) => roads?.roads.find((r) => r.id === id)?.width;
-  const example = roads?.roads.some((r) => r.requirement.status !== 'verified');
 
   return (
     <section className="panel" aria-label="Streets">
       <h2>Streets</h2>
-      <label className="field">
-        <span>Road standards</span>
-        <select value={doc.engineeringId} onChange={(e) => st().run('Road standards', { engineeringId: e.target.value }, 'eng')} data-testid="engineering-select">
-          {engineering.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select>
-      </label>
-      {example && <p className="note" data-testid="example-note">Right-of-way widths are example values. Replace them with your municipality{'\u2019'}s standards before relying on the layout.</p>}
       <div className="row">
         <button onClick={() => st().startStreet()} disabled={!!streetDraft || doc.boundary.length < 3} data-testid="draw-street">Draw street</button>
         <button onClick={() => st().deleteSelectedStreet()} disabled={!selected} data-testid="delete-street">Delete street</button>

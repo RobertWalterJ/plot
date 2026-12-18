@@ -1,0 +1,35 @@
+import { polygon } from '../geometry/index.ts';
+import type { ParkingLayout } from '../generators/parking/types.ts';
+import type { RoadResult } from '../generators/roads/index.ts';
+import type { Doc } from './docmodel.ts';
+import { downloadBytes } from './download.ts';
+import { buildExport, exportFile, type ExportKind, type ExportSource } from './exportPlan.ts';
+import { useStore } from './store.ts';
+import type { FabricResult } from './subdivide.ts';
+
+/** What can be exported from the current result, or null while there is nothing to draft. */
+export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric: FabricResult | undefined, layout: ParkingLayout | null): ExportSource | null {
+  if (doc.boundary.length < 3) return null;
+  if (doc.mode === 'subdivision') {
+    if (!roads || !fabric) return null;
+    return {
+      mode: 'subdivision', site: polygon(doc.boundary), roads, fabric,
+      typologyLabels: Object.fromEntries(doc.lotMix.typologies.map((t) => [t.id, t.label ?? t.id])),
+    };
+  }
+  return layout ? { mode: 'parking', boundary: polygon(doc.boundary), layout } : null;
+}
+
+/** Build and download one export from the current state (used by the command palette). Returns a short message. */
+export function exportNow(kind: ExportKind): string {
+  const s = useStore.getState();
+  const layout = s.gen.result?.options[s.optionIndex] ?? null;
+  const src = exportSourceFrom(s.doc, s.sub.roads, s.sub.fabric, layout);
+  if (!src) return 'Nothing to export yet. Load a site and wait for a layout.';
+  const subdivisionOnly = kind === 'csv-schedule' || kind === 'csv-lots';
+  if ((subdivisionOnly && src.mode !== 'subdivision') || (kind === 'csv-stats' && src.mode !== 'parking')) return 'That file is not available in this mode.';
+  const plan = buildExport(src, s.exportSettings);
+  const f = exportFile(kind, src, s.exportSettings, plan);
+  downloadBytes(f.name, f.data, f.mime);
+  return `Saved ${f.name}`;
+}

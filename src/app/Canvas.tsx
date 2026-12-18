@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Circle, Layer, Line, Shape, Stage } from 'react-konva';
 import type Konva from 'konva';
-import type { Pt } from '../geometry/index.ts';
-import { moveStreetNode } from './docmodel.ts';
+import { pointInRing, type Pt } from '../geometry/index.ts';
+import { bindingFor, moveStreetNode } from './docmodel.ts';
 import { DEFAULTS } from './defaults.ts';
-import { drawScene, screenToWorld, worldToScreen } from './draw.ts';
+import { drawGhostSite, drawScene, screenToWorld, worldToScreen } from './draw.ts';
+import { SAMPLE_SITE } from './sample.ts';
+import { drawDrawing } from './drawDrawing.ts';
+import { exportSourceFrom } from './exportAction.ts';
 import { drawSubdivision, type SubScene } from './drawSub.ts';
 import { arcThrough } from './arc.ts';
 import { pickZone, snapNodes, snapSegments, snapToSegments } from './streets.ts';
 import { closestOnSegment } from './edges.ts';
 import { gridStepFor, snapPoint, type SnapResult } from './snap.ts';
-import { useStore } from './store.ts';
+import { boundsFit, fitInsets, useStore } from './store.ts';
+import { colours } from './theme.ts';
+import { useUi } from './uiStore.ts';
+import { viewById } from './views.ts';
 
 const nice = (n: number) => {
   const pow = Math.pow(10, Math.floor(Math.log10(n)));
@@ -28,7 +34,6 @@ export function Canvas() {
   const view = useStore((s) => s.view);
   const viewport = useStore((s) => s.viewport);
   const gridOn = useStore((s) => s.gridOn);
-  const colourBy = useStore((s) => s.colourByCompliance);
   const optionIndex = useStore((s) => s.optionIndex);
   const gen = useStore((s) => s.gen);
   const sub = useStore((s) => s.sub);
@@ -38,15 +43,42 @@ export function Canvas() {
   const streetVia = useStore((s) => s.streetVia);
   const streetCurve = useStore((s) => s.streetCurve);
   const placingStation = useStore((s) => s.placingStation);
+  const theme = useUi((s) => s.theme);
+  const showNumbers = useUi((s) => s.showNumbers);
+  const showEnvelopes = useUi((s) => s.showEnvelopes);
+  const viewId = useUi((s) => s.view);
+  const highlight = useUi((s) => s.highlight);
+  const [fontTick, setFontTick] = useState(0);
+  const activeView = viewById(viewId);
+  const exportSettings = useStore((s) => s.exportSettings);
+  const sheetDrawing = useMemo(() => {
+    if (!activeView.sheet) return null;
+    const src = exportSourceFrom(doc, sub.roads, sub.fabric, gen.result?.options[optionIndex] ?? null);
+    return src ? activeView.sheet(src, exportSettings) : null;
+  }, [activeView, doc, sub.roads, sub.fabric, gen.result, optionIndex, exportSettings]);
   const subMode = doc.mode === 'subdivision';
   const streets = liveStreets ?? doc.streets;
   const [hover, setHover] = useState<SnapResult | null>(null);
   const pan = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; button: number } | null>(null);
 
+  void theme; void fontTick;
+  const KC = colours();
+  const RED = KC.red, INK = KC.ink, BG = KC.bg;
   const ring = live ?? doc.boundary;
   const layout = subMode ? null : gen.result?.options[optionIndex] ?? null;
   const blocks = doc.zones.children.filter((c) => c.kind === 'block');
   const gridStep = gridStepFor(view.scale, DEFAULTS.gridTargetPx);
+  const flexLots = useMemo(() => {
+    if (!subMode || !sub.fabric) return new Set<string>();
+    const flexBlocks = new Set(blocks.filter((b) => bindingFor(doc, b.id).mode === 'flex').map((b) => b.id));
+    return new Set(sub.fabric.lots.filter((l) => flexBlocks.has(l.blockId)).map((l) => l.id));
+  }, [subMode, sub.fabric, doc]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Redraw once the mono font has loaded, so labels measure correctly.
+  useEffect(() => {
+    if (typeof document === 'undefined' || !document.fonts) return;
+    void Promise.all([document.fonts.load('11px "Space Mono"'), document.fonts.load('700 11px "Space Mono"')]).then(() => setFontTick((n) => n + 1));
+  }, []);
 
   useEffect(() => {
     const el = box.current!;
@@ -58,9 +90,9 @@ export function Canvas() {
 
   const violated = useMemo(() => {
     const ids = new Set<string>();
-    if (colourBy && layout) for (const v of layout.violations) ids.add(v.geometryRef);
+    if (lotColour === 'status' && layout) for (const v of layout.violations) ids.add(v.geometryRef);
     return ids;
-  }, [colourBy, layout]);
+  }, [lotColour, layout]);
 
   const snapCtx = (nodes: readonly Pt[], anchor: Pt | undefined, shift: boolean) => ({
     nodes, scale: view.scale, tolerancePx: DEFAULTS.snapTolerancePx, gridOn, gridStep, shift,
@@ -133,7 +165,9 @@ export function Canvas() {
       const hit = pickZone(w, st.sub.fabric?.lots ?? [], st.doc.zones.children, st.sub.fabric?.remnants ?? [], st.sub.fabric?.massings ?? []);
       st.select({ lot: hit.lot?.id, zone: hit.block?.id, remnant: hit.remnant, massing: hit.massing });
     } else {
-      st.select({});
+      const lay = st.gen.result?.options[st.optionIndex];
+      const stall = lay?.stalls.find((x) => pointInRing(w, x.ring));
+      st.select(stall ? { stall: stall.id } : {});
     }
   };
 
@@ -180,6 +214,9 @@ export function Canvas() {
                   selectedLot: selection.lot,
                   selectedRemnant: selection.remnant,
                   selectedMassing: selection.massing,
+                  selectedStall: selection.stall,
+                  flexLots, highlight: new Set(highlight),
+                  showNumbers, showEnvelopes,
                   walkways: sub.fabric?.walkways ?? [],
                   openSpace: sub.fabric?.openSpace ?? [],
                   massings: sub.fabric?.massings ?? [],
@@ -192,8 +229,17 @@ export function Canvas() {
                 } : null;
                 drawScene({
                   g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, showEdgeLabels: !drawing,
-                  overlay: scene ? (c) => drawSubdivision(c, scene, view) : undefined,
+                  overlay: scene || activeView.draw || sheetDrawing ? (c) => {
+                    if (scene && !activeView.replaces) drawSubdivision(c, scene, view);
+                    activeView.draw?.({ g: c, view, width: viewport.w, height: viewport.h });
+                    if (sheetDrawing) {
+                      if (activeView.replaces) { c.fillStyle = KC.bg; c.fillRect(0, 0, viewport.w, viewport.h); }
+                      drawDrawing(c, sheetDrawing, view);
+                    }
+                  } : undefined,
+                  selectedStall: selection.stall,
                 });
+                if (ring.length === 0 && !drawing && viewport.w > 0) drawGhostSite(g, SAMPLE_SITE, boundsFit(SAMPLE_SITE, viewport.w, viewport.h, fitInsets(viewport.w, viewport.h)));
               }}
             />
           </Layer>
@@ -205,7 +251,7 @@ export function Canvas() {
                 <Line
                   key={`e${i}`}
                   points={[sa.x, sa.y, sb.x, sb.y]}
-                  stroke={sel ? '#f08c00' : 'transparent'}
+                  stroke={sel ? RED : 'transparent'}
                   strokeWidth={sel ? 4 : 1}
                   hitStrokeWidth={12}
                   onMouseDown={(e) => { e.cancelBubble = true; }}
@@ -230,8 +276,8 @@ export function Canvas() {
                   x={s.x}
                   y={s.y}
                   radius={sel ? 7 : 5}
-                  fill={sel ? '#f08c00' : '#ffffff'}
-                  stroke="#111111"
+                  fill={sel ? RED : BG}
+                  stroke={INK}
                   strokeWidth={1.5}
                   draggable
                   onMouseDown={(e) => { e.cancelBubble = true; useStore.getState().select({ node: i }); }}
@@ -264,7 +310,7 @@ export function Canvas() {
                   key={`st${st.id}`}
                   data-testid="street"
                   points={flat}
-                  stroke={sel ? '#f08c00' : 'transparent'}
+                  stroke={sel ? RED : 'transparent'}
                   strokeWidth={sel ? 3 : 1}
                   hitStrokeWidth={14}
                   onMouseDown={(e) => { e.cancelBubble = true; }}
@@ -285,8 +331,8 @@ export function Canvas() {
                   x={q.x}
                   y={q.y}
                   radius={sel ? 7 : 5.5}
-                  fill={sel ? '#f08c00' : '#ffffff'}
-                  stroke="#111111"
+                  fill={sel ? RED : BG}
+                  stroke={INK}
                   strokeWidth={1.5}
                   draggable
                   onMouseDown={(e) => { e.cancelBubble = true; useStore.getState().select({ street: st.id, streetNode: i }); }}
@@ -320,9 +366,9 @@ export function Canvas() {
               const via = streetVia ? worldToScreen(streetVia, view) : null;
               return (
                 <>
-                  <Line points={flat} stroke="#d9480f" strokeWidth={2} dash={[6, 4]} listening={false} />
-                  {pts.filter((_, i) => i === 0 || i === pts.length - 1 || i % 8 === 0).map((p, i) => <Circle key={i} x={p.x} y={p.y} radius={4.5} fill="#ffffff" stroke="#d9480f" strokeWidth={1.5} listening={false} />)}
-                  {via && <Circle x={via.x} y={via.y} radius={5} fill="#d9480f" listening={false} />}
+                  <Line points={flat} stroke={INK} strokeWidth={2} dash={[6, 4]} listening={false} />
+                  {pts.filter((_, i) => i === 0 || i === pts.length - 1 || i % 8 === 0).map((p, i) => <Circle key={i} x={p.x} y={p.y} radius={4.5} fill={BG} stroke={INK} strokeWidth={1.5} listening={false} />)}
+                  {via && <Circle x={via.x} y={via.y} radius={5} fill={RED} listening={false} />}
                 </>
               );
             })()}
@@ -332,15 +378,15 @@ export function Canvas() {
               const flat = [...pts, ...tail].flatMap((p) => [p.x, p.y]);
               return (
                 <>
-                  <Line points={flat} stroke="#111111" strokeWidth={2} dash={[6, 4]} listening={false} />
+                  <Line points={flat} stroke={INK} strokeWidth={2} dash={[6, 4]} listening={false} />
                   {pts.map((p, i) => (
                     <Circle
                       key={i}
                       x={p.x}
                       y={p.y}
                       radius={i === 0 && hover?.kind === 'node' && hover.nodeIndex === 0 && drawing.length >= 3 ? 8 : 4.5}
-                      fill={i === 0 ? '#2f7be5' : '#ffffff'}
-                      stroke="#111111"
+                      fill={i === 0 ? RED : BG}
+                      stroke={INK}
                       strokeWidth={1.5}
                       listening={false}
                     />

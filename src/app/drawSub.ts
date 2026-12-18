@@ -1,19 +1,25 @@
 import { centroid, type Polygon } from '../geometry/index.ts';
 import type { ProgramKind } from '../core/zones.ts';
-import { COLOURS, drawLayout, fillPolys, ringPath, worldToScreen } from './draw.ts';
+import { drawLayout, fillAlpha, fillPolys, hatchPattern, labelBox, mixHex, monoFont, ringPath, worldToScreen } from './draw.ts';
 import { DEFAULTS } from './defaults.ts';
 import type { Street } from './docmodel.ts';
 import type { LotColour, View } from './store.ts';
 import type { BlockGradientOut, BlockParking, PlacedLot, PlacedMassing } from './subdivide.ts';
+import { colours, type Colours } from './theme.ts';
 
-export const TYPOLOGY_COLOURS = ['#f4b183', '#9dc3e6', '#a9d18e', '#ffd966', '#c9a7e8', '#8fd3d0', '#f0a3b8', '#c7c7c7'];
-export const STATUS_COLOURS = { pass: '#a9d9b0', relief: '#f2b86b' };
-export const PROGRAM_COLOURS: Record<string, string> = {
-  lot_fabric: '#f3f1e7', surface_parking: '#e6e8eb', open_space: '#cfe8c4', swm_facility: '#bcd9ee', manual: '#f1e7d0', none: '#f6f6f3',
-};
-export const OPEN_SPACE_COLOUR = '#b5dba6';
-export const tierColour = (k: number) => `hsl(265, 38%, ${Math.max(28, 80 - k * 14)}%)`;
-export const SUB_COLOURS = { row: '#b8bcc2', rowLine: '#7b8189', centre: '#ffffff', lotLine: '#5b6168', envelope: '#3d444b', select: '#f08c00', remnant: '#e5484d' };
+/** Fill for a block by its program. */
+export function programFill(C: Colours, program: ProgramKind | undefined): string {
+  switch (program) {
+    case 'surface_parking': return C.parking;
+    case 'open_space': return C.open;
+    case 'swm_facility': return C.swm;
+    case 'manual': return C.walkway;
+    default: return C.block;
+  }
+}
+
+/** A tier of an apartment block: darker (toward the ink) the higher it goes. */
+export const tierFill = (C: Colours, k: number) => mixHex(C.apartment, C.ink, Math.min(0.6, 0.12 * k));
 
 export interface SubScene {
   w: number;
@@ -39,18 +45,28 @@ export interface SubScene {
   gradient: BlockGradientOut[] | null;
   station: { x: number; y: number } | null;
   selectedMassing?: number;
+  selectedStall?: string;
+  /** Lots passing in blocks that run in flex mode. */
+  flexLots?: Set<string>;
+  /** Lots to mark with the selection outline (a ledger row's places). */
+  highlight?: Set<string>;
+  showNumbers?: boolean;
+  showEnvelopes?: boolean;
 }
 
 /**
  * Blocks, parking, lots and envelopes, then rights-of-way above them, then
- * labels on top (lot numbers appear once they are legible).
+ * labels on top (lot numbers appear once they are legible). Colours come from
+ * the theme; compliance (colourBy 'status') adds a red hatch and outline to relief lots.
  */
 export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: View) {
-  for (const b of s.blocks) fillPolys(g, [b.polygon], v, PROGRAM_COLOURS[b.program ?? 'none'] ?? PROGRAM_COLOURS.none!);
+  const C = colours();
+  const SEL = C.red;
+  for (const b of s.blocks) fillPolys(g, [b.polygon], v, programFill(C, b.program));
 
-  fillPolys(g, s.openSpace, v, OPEN_SPACE_COLOUR);
+  fillPolys(g, s.openSpace, v, C.open);
   if (s.stale) g.globalAlpha = 0.5;
-  for (const p of s.parking) if (p.layout) drawLayout(g, p.layout, v, new Set(p.violations.map((x) => x.geometryRef)));
+  for (const p of s.parking) if (p.layout) drawLayout(g, p.layout, v, s.colourBy === 'status' ? new Set(p.violations.map((x) => x.geometryRef)) : new Set(), s.selectedStall);
 
   const onScreen = (poly: Polygon) => {
     const xs = poly.outer.map((q) => v.ox + q.x * v.scale), ys = poly.outer.map((q) => v.oy - q.y * v.scale);
@@ -60,179 +76,197 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
 
   g.lineJoin = 'round';
   g.lineWidth = 0.8;
-  g.strokeStyle = SUB_COLOURS.lotLine;
+  g.strokeStyle = C.outline;
   for (const l of lots) {
     g.beginPath();
     ringPath(g, l.polygon.outer, v);
-    g.fillStyle = s.colourBy === 'status'
-      ? STATUS_COLOURS[l.status]
-      : TYPOLOGY_COLOURS[(s.typologyIndex.get(l.typology) ?? 0) % TYPOLOGY_COLOURS.length]!;
+    g.fillStyle = C.typology[(s.typologyIndex.get(l.typology) ?? 0) % C.typology.length]!;
     g.fill();
     g.stroke();
+  }
+  if (s.colourBy === 'status') {
+    // Pass is plain. Flex: one diagonal hatch. Relief: cross-hatch and a corner tab. Ink only.
+    const flexHatch = hatchPattern(g, C.ink, undefined, { alpha: 0.28 });
+    const reliefHatch = hatchPattern(g, C.ink, undefined, { cross: true, alpha: 0.4 });
+    for (const l of lots) {
+      const relief = l.status === 'relief';
+      if (!relief && !s.flexLots?.has(l.id)) continue;
+      g.beginPath();
+      ringPath(g, l.polygon.outer, v);
+      g.fillStyle = relief ? reliefHatch : flexHatch;
+      g.fill();
+      if (relief) {
+        g.lineWidth = 1.6;
+        g.strokeStyle = C.outline;
+        g.stroke();
+        // Corner tab: a small ink triangle at the first corner.
+        const p0 = worldToScreen(l.polygon.outer[0]!, v);
+        const p1 = worldToScreen(l.polygon.outer[1]!, v);
+        const p2 = worldToScreen(l.polygon.outer[l.polygon.outer.length - 1]!, v);
+        const k = 0.35;
+        g.beginPath();
+        g.moveTo(p0.x, p0.y);
+        g.lineTo(p0.x + (p1.x - p0.x) * k, p0.y + (p1.y - p0.y) * k);
+        g.lineTo(p0.x + (p2.x - p0.x) * k, p0.y + (p2.y - p0.y) * k);
+        g.closePath();
+        g.fillStyle = C.ink;
+        g.fill();
+      }
+    }
   }
 
   for (const r of s.remnants) {
     g.beginPath();
     ringPath(g, r.polygon.outer, v);
-    g.fillStyle = 'rgba(229,72,77,0.25)';
+    g.fillStyle = C.remnant;
     g.fill();
+    g.setLineDash([4, 3]);
+    g.lineWidth = 1;
+    g.strokeStyle = C.outline;
+    g.stroke();
+    g.setLineDash([]);
   }
 
-  if (v.scale >= DEFAULTS.envelopeScale) {
+  if (v.scale >= DEFAULTS.envelopeScale && s.showEnvelopes !== false) {
     g.setLineDash([3, 2]);
-    g.lineWidth = 0.8;
-    g.strokeStyle = SUB_COLOURS.envelope;
+    g.lineWidth = 0.7;
+    g.strokeStyle = C.outline;
+    const prev = g.globalAlpha;
+    g.globalAlpha = prev * 0.7;
     for (const l of lots) {
       if (!l.envelope) continue;
       g.beginPath();
       ringPath(g, l.envelope.outer, v);
       g.stroke();
     }
+    g.globalAlpha = prev;
     g.setLineDash([]);
   }
 
   // Gradient tint: stronger toward the core.
   if (s.gradient) {
-    for (const gr of s.gradient) fillPolys(g, [gr.polygon], v, `rgba(111,66,193,${(0.28 * (1 - gr.t)).toFixed(3)})`);
+    for (const gr of s.gradient) fillAlpha(g, [gr.polygon], v, C.apartment, 0.45 * (1 - gr.t));
   }
 
   // Apartment blocks: each tier's footprint, darker the higher it goes.
   for (const m of s.massings) {
-    fillPolys(g, [m.polygon], v, '#ece8f4');
-    g.lineWidth = 0.8;
-    g.strokeStyle = '#3d2a63';
+    fillPolys(g, [m.polygon], v, C.block);
+    g.lineWidth = 0.9;
+    g.strokeStyle = C.outline;
     m.tiers.forEach((t, k) => {
-      fillPolys(g, t.footprint, v, tierColour(k));
+      fillPolys(g, t.footprint, v, tierFill(C, k));
       for (const p of t.footprint) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
     });
   }
 
+  const outline = (poly: Polygon, width = 2.5) => {
+    g.beginPath();
+    ringPath(g, poly.outer, v);
+    g.lineWidth = width;
+    g.strokeStyle = SEL;
+    g.stroke();
+  };
   const sel = s.lots.find((l) => l.id === s.selectedLot);
-  if (sel) {
-    g.beginPath();
-    ringPath(g, sel.polygon.outer, v);
-    g.lineWidth = 3;
-    g.strokeStyle = SUB_COLOURS.select;
-    g.stroke();
-  }
-
+  if (sel) outline(sel.polygon);
+  if (s.highlight?.size) for (const l of lots) if (s.highlight.has(l.id)) outline(l.polygon, 2);
   const rem = s.selectedRemnant !== undefined ? s.remnants[s.selectedRemnant] : undefined;
-  if (rem) {
-    g.beginPath();
-    ringPath(g, rem.polygon.outer, v);
-    g.lineWidth = 3;
-    g.strokeStyle = SUB_COLOURS.select;
-    g.stroke();
-  }
+  if (rem) outline(rem.polygon);
   const mSel = s.selectedMassing !== undefined ? s.massings[s.selectedMassing] : undefined;
-  if (mSel) {
-    g.beginPath();
-    ringPath(g, mSel.polygon.outer, v);
-    g.lineWidth = 3;
-    g.strokeStyle = SUB_COLOURS.select;
-    g.stroke();
-  }
+  if (mSel) outline(mSel.polygon);
   g.globalAlpha = 1;
 
   // Rights-of-way above blocks and lots.
-  fillPolys(g, s.row, v, SUB_COLOURS.row);
+  fillPolys(g, s.row, v, C.road);
   g.lineWidth = 1;
-  g.strokeStyle = SUB_COLOURS.rowLine;
+  g.strokeStyle = C.outline;
   for (const p of s.row) {
     g.beginPath();
     ringPath(g, p.outer, v);
     g.stroke();
   }
   g.setLineDash([8, 6]);
-  g.lineWidth = 1.2;
-  g.strokeStyle = SUB_COLOURS.centre;
+  g.lineWidth = 1;
+  g.strokeStyle = C.faint;
   for (const st of s.streets) {
     g.beginPath();
     st.points.forEach((p, i) => { const q = worldToScreen(p, v); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
     g.stroke();
   }
   g.setLineDash([]);
+  const street = s.streets.find((x) => x.id === s.selectedStreet);
+  if (street) {
+    g.lineWidth = 3;
+    g.strokeStyle = SEL;
+    g.beginPath();
+    street.points.forEach((p, i) => { const q = worldToScreen(p, v); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
+    g.stroke();
+  }
 
   // Walkways as paths.
   for (const w of s.walkways) {
-    fillPolys(g, w.polygon, v, '#e7d9b4');
+    fillPolys(g, w.polygon, v, C.walkway);
     g.setLineDash([3, 3]);
     g.lineWidth = 1;
-    g.strokeStyle = '#8a6d2f';
+    g.strokeStyle = C.outline;
     g.beginPath();
     w.centreline.forEach((p, i) => { const q = worldToScreen(p, v); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
     g.stroke();
     g.setLineDash([]);
   }
 
-  const zone = s.blocks.find((b) => b.id === s.selectedZone);
+  const zone = s.selectedLot || s.selectedMassing !== undefined || s.selectedRemnant !== undefined ? undefined : s.blocks.find((b) => b.id === s.selectedZone);
   if (zone) {
-    g.beginPath();
-    ringPath(g, zone.polygon.outer, v);
-    g.lineWidth = 2.5;
     g.setLineDash([8, 4]);
-    g.strokeStyle = SUB_COLOURS.select;
-    g.stroke();
+    outline(zone.polygon, 2.2);
     g.setLineDash([]);
   }
 
   // Labels last.
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  if (v.scale >= DEFAULTS.lotLabelScale) {
-    g.font = `${Math.min(12, Math.max(8, v.scale * 0.9))}px system-ui, sans-serif`;
-    g.fillStyle = '#1d2125';
+  if (v.scale >= DEFAULTS.lotLabelScale && s.showNumbers !== false) {
+    g.font = monoFont(Math.min(11, Math.max(8, v.scale * 0.8)));
     for (const l of lots) {
       const c = worldToScreen(centroid(l.polygon.outer), v);
-      g.fillText(String(l.number), c.x, c.y);
+      labelBox(g, String(l.number), c.x, c.y, C.ink, C.bg);
     }
   }
-  g.font = '600 11px system-ui, sans-serif';
+  g.font = monoFont(11, 700);
   for (const m of s.massings) {
     const c = worldToScreen(centroid(m.polygon.outer), v);
-    const t = `${m.storeys} st, ${m.units} units`;
-    const tw = g.measureText(t).width + 8;
-    g.fillStyle = 'rgba(255,255,255,0.85)';
-    g.fillRect(c.x - tw / 2, c.y - 8, tw, 16);
-    g.fillStyle = '#3d2a63';
-    g.fillText(t, c.x, c.y);
+    labelBox(g, `${m.storeys} ST, ${m.units} U`, c.x, c.y, C.ink, C.bg);
   }
-  g.font = '600 12px system-ui, sans-serif';
+  g.font = monoFont(11, 700);
   for (const b of s.blocks) {
     const c = worldToScreen(centroid(b.polygon.outer), v);
     if (v.scale >= DEFAULTS.lotLabelScale && s.lots.some((l) => l.blockId === b.id)) continue;
     const dists = s.gradient?.filter((x) => x.blockId === b.id && Number.isFinite(x.distance)) ?? [];
-    const walk = dists.length ? ` ${Math.round(dists.reduce((a, x) => a + x.distance, 0) / dists.length)} m` : '';
+    const walk = dists.length ? ` ${Math.round(dists.reduce((a, x) => a + x.distance, 0) / dists.length)} M` : '';
     if (s.massings.some((m) => m.blockId === b.id)) continue;
-    const t = b.name.replace('Block ', 'B') + walk;
-    const tw = g.measureText(t).width + 8;
-    g.fillStyle = 'rgba(255,255,255,0.8)';
-    g.fillRect(c.x - tw / 2, c.y - 8, tw, 16);
-    g.fillStyle = COLOURS.label;
-    g.fillText(t, c.x, c.y);
+    labelBox(g, b.name.replace('Block ', 'B') + walk, c.x, c.y, C.ink, C.bg);
   }
   if (s.station) drawStation(g, s.station, v);
 }
 
-/** The station marker, drawn last so it sits above everything. */
+/** The station marker, drawn last so it sits above everything: an ink disc with a cross. */
 export function drawStation(g: CanvasRenderingContext2D, p: { x: number; y: number }, v: View) {
+  const C = colours();
   const c = worldToScreen(p, v);
   g.beginPath();
   g.arc(c.x, c.y, 11, 0, Math.PI * 2);
-  g.fillStyle = '#ffffff';
+  g.fillStyle = C.ink;
   g.fill();
-  g.lineWidth = 3;
-  g.strokeStyle = '#6f42c1';
+  g.lineWidth = 2;
+  g.strokeStyle = C.bg;
   g.stroke();
   g.beginPath();
   g.moveTo(c.x - 6, c.y); g.lineTo(c.x + 6, c.y);
   g.moveTo(c.x, c.y - 6); g.lineTo(c.x, c.y + 6);
-  g.lineWidth = 2;
+  g.strokeStyle = C.bg;
   g.stroke();
-  g.font = '700 11px system-ui, sans-serif';
+  g.font = monoFont(11, 700);
   g.textAlign = 'left';
   g.textBaseline = 'middle';
-  g.fillStyle = '#3d2a63';
-  g.fillText('Station', c.x + 15, c.y - 14);
+  labelBox(g, 'STATION', c.x + 46, c.y - 16, C.ink, C.bg);
   g.textAlign = 'center';
 }

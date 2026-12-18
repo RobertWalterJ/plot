@@ -27,6 +27,7 @@ const stop = () => { server.kill('SIGTERM'); };
 process.on('exit', stop);
 
 let browser;
+let page;
 try {
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) {
@@ -36,16 +37,35 @@ try {
   }
 
   browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(url);
   await page.waitForSelector('[data-testid="canvas"] canvas');
 
-  // Draw an irregular 5-node site, about 1 ha at the default 4 px/m.
-  const box = await page.locator('[data-testid="canvas"]').boundingBox();
-  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  // The canvas fills the window; the cards float over it. The free part is what the cards leave clear.
+  const W = 1280, H = 800;
+  const FREE = { l: 372, t: 64, r: 16, b: 80 };
+  const cx = FREE.l + (W - FREE.l - FREE.r) / 2, cy = FREE.t + (H - FREE.t - FREE.b) / 2;
+  const FIT_PAD = 48;
+  /** Screen position of a world point on the 400 m by 250 m sample subdivision site, once it is fitted. */
+  const sampleScale = Math.min((W - FREE.l - FREE.r - 2 * FIT_PAD) / 400, (H - FREE.t - FREE.b - 2 * FIT_PAD) / 250);
+  const W2S = (wx, wy) => [cx + (wx - 200) * sampleScale, cy - (wy - 125) * sampleScale];
+  const go = (n) => page.getByTestId(`step-${n}`).click();
+  const more = async (id) => { const t = page.getByTestId(`more-${id}`); if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click(); };
+  const settled = () => page.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+  const lotsNow = () => page.evaluate(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent));
+  const unitsOf = () => page.evaluate(() => Number(document.querySelector('[data-testid="strip-units"]')?.textContent));
+
+  // First run: the empty state offers Draw, Import and a sample, and mentions Ctrl+K.
+  check((await page.getByTestId('empty-state').count()) === 1, 'the empty state is shown before there is a site');
+  check((await page.getByTestId('empty-state').innerText()).includes('Ctrl+K'), 'the empty state mentions Ctrl+K');
+  check((await page.getByTestId('step-1').getAttribute('aria-current')) === 'step', 'the step rail starts on step 1, Site');
+
+  // Draw an irregular 5-node site, about 1 ha.
+  await page.getByTestId('empty-draw').click();
+  check((await page.getByTestId('empty-state').count()) === 0, 'the empty state goes away once drawing starts');
   const pts = [[-210, -185], [220, -205], [230, 65], [0, 220], [-220, 130]];
   for (const [dx, dy] of pts) await page.mouse.click(cx + dx, cy + dy);
   await page.keyboard.press('Enter');
@@ -57,18 +77,20 @@ try {
   check(/ha/.test(await area.innerText()), 'area text shows hectares');
 
   // Edge editing: select the first edge by clicking its middle, then change length.
-  // Closing the shape refits the view: bounding box centred, scaled to leave 60 px padding.
+  // Closing the shape refits the view into the free part of the canvas, with 48 px padding.
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   const bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys);
-  const k = Math.min((box.width - 120) / bw, (box.height - 120) / bh);
+  const k = Math.min((W - FREE.l - FREE.r - 2 * FIT_PAD) / bw, (H - FREE.t - FREE.b - 2 * FIT_PAD) / bh);
   const mx = (Math.max(...xs) + Math.min(...xs)) / 2, my = (Math.max(...ys) + Math.min(...ys)) / 2;
   const at = (px, py) => [cx + (px - mx) * k, cy + (py - my) * k];
   const [ex, ey] = at((pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2);
   await page.mouse.click(ex, ey);
-  await page.waitForSelector('[data-testid="edge-editor"]');
-  check(true, 'edge editor opens on edge click');
+  await page.waitForSelector('[data-testid="selection-card"] [data-testid="edge-editor"]');
+  check(true, 'the selection card shows the edge editor on edge click');
 
   // Undo removes the boundary; redo brings it back.
+  await page.keyboard.press('Escape');
+  check((await page.getByTestId('selection-card').count()) === 0, 'Esc deselects and the selection card goes away');
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Control+z');
   await page.waitForFunction(() => document.querySelector('[data-testid="site-area"]')?.textContent === 'No site yet');
@@ -79,11 +101,19 @@ try {
 
   // Sample site.
   await page.getByRole('button', { name: 'Sample site' }).click();
+  await go(1);
   await page.waitForFunction(() => {
     const m = Number(document.querySelector('[data-testid="site-area"]')?.getAttribute('data-m2'));
     return m > 9000 && m < 12000;
   });
   check(true, 'sample site loads at about 1 ha');
+  check((await page.getByTestId('step-3').getAttribute('aria-current')) !== 'step', 'the step rail follows the card (step 1 is current)');
+  let railOk = true;
+  for (const n of [2, 3, 4, 5, 1]) {
+    await go(n);
+    railOk = railOk && (await page.getByTestId(`step-${n}`).getAttribute('aria-current')) === 'step' && (await page.getByTestId(`card-${n}`).count()) === 1;
+  }
+  check(railOk, 'each step on the rail shows its own card, and only that step is current');
 
   await page.waitForSelector('[data-testid="stall-count"], [data-testid="no-layout"]', { timeout: 15000 });
   const stalls = await page.locator('[data-testid="stall-count"]').count()
@@ -92,21 +122,34 @@ try {
   if (expectStalls) check(stalls > 0, 'layout has stalls');
 
   // Subdivision mode: sample 10 ha site with sketched streets, lot fabric on every block.
+  await go(3);
   await page.getByTestId('mode-subdivision').click();
+  await go(1);
   await page.getByTestId('sample-subdivision').click();
+  check((await page.getByTestId('step-3').getAttribute('aria-current')) === 'step', 'loading a sample moves on to the Layout step');
+  await go(1);
   await page.waitForFunction(() => Number(document.querySelector('[data-testid="site-area"]')?.getAttribute('data-m2')) > 99000);
   check(true, 'sample subdivision site loads at 10 ha');
+  await go(3);
+  await more('layout');
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="zone-row"]').length >= 9, null, { timeout: 15000 });
   check((await page.getByTestId('zone-row').count()) === 9, 'zone tree lists the site and eight blocks');
+  await go(2);
+  await more('rules');
   check(await page.getByTestId('example-note').count() === 1, 'road widths are flagged as example values');
 
+  // Blocks start as lot fabric, so a new user sees lots straight away; the bulk control still works.
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 200, null, { timeout: 30000 });
+  await go(3);
   await page.getByTestId('assign-all').selectOption('lot_fabric');
-  await page.waitForFunction(() => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) > 200, null, { timeout: 30000 });
-  const lots = Number(await page.getByTestId('stat-lots').innerText());
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 200, null, { timeout: 30000 });
+  await settled();
+  const lots = await lotsNow();
   console.log(`lots: ${lots}`);
-  check(lots > 200, 'lots render and are counted in the stats panel');
+  check(lots > 200, 'lots render and show in the results strip');
+  await go(4);
   const readStats = () => page.evaluate(() => ({
-    lots: Number(document.querySelector('[data-testid="stat-lots"]')?.textContent),
+    lots: Number(document.querySelector('[data-testid="strip-lots"]')?.textContent),
     gap: document.querySelector('[data-testid="mix-gap"]')?.getAttribute('data-value'),
     mix: [...document.querySelectorAll('[data-testid="mix-row"]')].map((r) => r.textContent),
   }));
@@ -114,19 +157,40 @@ try {
   const gap = Number(await page.getByTestId('mix-gap').getAttribute('data-value'));
   check(gap <= 5, `mix gap is ${gap} points (5 or less)`);
   check((await page.getByTestId('mix-row').count()) === 3, 'mix table shows three typologies');
+  check((await page.locator('[data-testid="mix-gap"] .limitbar .lb-tick').count()) === 1, 'the mix gap is a bullet bar with a tick at the limit');
+  check((await page.getByTestId('verdict').innerText()).includes('PASS'), 'the check step opens with one verdict line');
 
-  // Click a lot: the detail panel shows its frontage and clauses.
-  const canvasBox = await page.locator('[data-testid="canvas"]').boundingBox();
-  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 120, canvasBox.y + canvasBox.height / 2 - 70);
-  await page.waitForSelector('[data-testid="lot-detail"]', { timeout: 5000 });
-  check(/\d/.test(await page.getByTestId('lot-frontage').innerText()), 'clicking a lot shows its frontage and requirements');
+  // Click a lot: a small card by it shows its frontage against the minimum.
+  const [lotX, lotY] = W2S(120, 150);
+  await page.mouse.click(lotX, lotY);
+  await page.waitForSelector('[data-testid="selection-card"][data-kind="lot"]', { timeout: 5000 });
+  check(/\d/.test(await page.getByTestId('lot-frontage').innerText()), 'clicking a lot shows its frontage on the selection card');
+  check((await page.locator('[data-testid="selection-card"] .limitbar').count()) >= 1, 'the lot card shows limit-tick bars');
+  await page.getByTestId('selection-details').click();
+  await page.waitForSelector('[data-testid="details-card"] [data-testid="lot-detail"]', { timeout: 5000 });
+  check(true, 'Details opens the full lot table with its clauses');
+  await page.keyboard.press('Escape');
+  check((await page.getByTestId('details-card').count()) === 0, 'Esc closes the details first');
+  check((await page.getByTestId('selection-card').count()) === 1, 'the selection stays after the details close');
+  await page.keyboard.press('Escape');
+  check((await page.getByTestId('selection-card').count()) === 0, 'a second Esc deselects');
 
-  // Colour by status, then draw a new street and see the blocks change.
+  // Why this number: a statistic opens its formula with real inputs.
+  await page.getByTestId('why-density').click();
+  await page.waitForSelector('[data-testid="why-card"]');
+  check(/\//.test(await page.getByTestId('why-formula').innerText()), 'Why this number shows the formula with the real inputs');
+  await page.keyboard.press('Escape');
+  check((await page.getByTestId('why-card').count()) === 0, 'Esc closes the Why card');
+
+  // Colour by compliance is a toggle in the legend; then draw a new street and see the blocks change.
   await page.getByTestId('colour-status').click();
+  await go(3);
+  await more('layout');
   const blocksBefore = await page.getByTestId('zone-row').count();
   await page.getByTestId('draw-street').click();
-  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 60, canvasBox.y + 30);
-  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 60, canvasBox.y + canvasBox.height - 30);
+  const [sx0, sy0] = [cx - 60, cy - 262], [sx1, sy1] = [cx - 60, cy + 262];
+  await page.mouse.click(sx0, sy0);
+  await page.mouse.click(sx1, sy1);
   await page.keyboard.press('Enter');
   await page.waitForFunction((n) => document.querySelectorAll('[data-testid="zone-row"]').length > n, blocksBefore, { timeout: 15000 });
   check(true, 'a newly drawn street cuts more blocks');
@@ -134,35 +198,43 @@ try {
   await page.waitForFunction((n) => document.querySelectorAll('[data-testid="zone-row"]').length === n, blocksBefore, { timeout: 15000 });
   check(true, 'undo removes the street and restores the blocks');
   // Lots and mix must return exactly to the values from before the street was drawn.
-  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) === n && document.querySelector('[aria-label="Statistics"]')?.getAttribute('data-stale') === '0', before.lots, { timeout: 30000 });
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) === n && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', before.lots, { timeout: 30000 });
+  await go(4);
   const after = await readStats();
   check(after.lots === before.lots, `after undo the lot count is back to ${before.lots} (${after.lots})`);
   check(JSON.stringify(after.mix) === JSON.stringify(before.mix) && after.gap === before.gap, 'after undo the mix table equals the one before');
   await page.getByTestId('colour-typology').click();
 
   // Back to Parking mode: the single-zone flow still works.
+  await go(3);
   await page.getByTestId('mode-parking').click();
   await page.waitForSelector('[data-testid="stall-count"]', { timeout: 15000 });
   check(Number(await page.locator('[data-testid="stall-count"]').innerText()) > 0, 'parking mode still lays out stalls');
   await page.getByTestId('mode-subdivision').click();
-  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) === n, before.lots, { timeout: 30000 });
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) === n, before.lots, { timeout: 30000 });
   await page.waitForTimeout(500);
 
   // ---- Phase 3: scenarios, relief, curved streets ----
+  await go(2);
+  await more('rules');
   check((await page.getByText('Where lot frontage is measured').count()) > 0, 'by-law panel shows the frontage measurement option');
-  const unitsOf = () => page.evaluate(() => Number(document.querySelector('[data-testid="stat-units"]')?.textContent));
-  const settled = () => page.waitForFunction(() => document.querySelector('[aria-label="Statistics"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+  check((await page.getByTestId('bylaw-line').innerText()).includes('Toronto'), 'the by-law is shown as one line, Toronto by default');
   const unitsBase = await unitsOf();
+  await go(4);
   await page.getByTestId('scenario-name').fill('As of right');
   await page.getByTestId('scenario-save').click();
+  await go(3);
+  await more('layout');
   await page.getByTestId('zone-row').first().click();
   await page.getByTestId('mode-select').selectOption('relief');
   await page.getByTestId('target-detached').fill('10');
-  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-units"]')?.textContent) > n, unitsBase, { timeout: 30000 });
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="strip-units"]')?.textContent) > n, unitsBase, { timeout: 30000 });
   await settled();
   check((await unitsOf()) > unitsBase, 'relief with a 10 m detached target frontage adds units');
+  await go(3);
   check((await page.getByTestId('slider-detached').getAttribute('min')) === '6', 'in relief the slider reaches half the by-law minimum');
   check((await page.getByTestId('below-min-detached').count()) === 1, 'the part of the slider below the minimum is marked');
+  await go(4);
   await page.getByTestId('scenario-name').fill('Reduced frontage');
   await page.getByTestId('scenario-save').click();
   await page.getByTestId('scenario-compare').nth(0).check();
@@ -171,98 +243,138 @@ try {
   const unitDelta = Number(await page.locator('[data-measure="units"] [data-testid="compare-delta"]').getAttribute('data-delta'));
   check(unitDelta > 0, `compare shows a positive unit delta (+${unitDelta})`);
 
+  await go(4);
   const relief = page.getByTestId('relief-panel');
   check((await relief.innerText()).includes('10.20.30.20(1)(B)'), 'relief schedule lists lots citing 10.20.30.20(1)(B)');
   check((await page.getByTestId('relief-entry').count()) > 0, 'relief schedule has entries');
   await page.getByTestId('relief-entry').first().click();
-  await page.waitForSelector('[data-testid="lot-detail"]', { timeout: 5000 });
+  await page.waitForSelector('[data-testid="selection-card"][data-kind="lot"]', { timeout: 5000 });
   check(true, 'clicking a relief entry selects that lot');
+  // The quiet ledger: one verdict line, violations grouped by rule, each able to show its places and say why.
+  await page.getByTestId('selection-close').click();
+  check(/RELIEF/.test(await page.getByTestId('verdict').innerText()) && !(await page.getByTestId('verdict').innerText()).includes(' 0 RELIEF'), 'the verdict line counts relief lots');
+  check((await page.getByTestId('ledger-row').count()) > 0, 'the ledger groups violations by rule');
+  await page.getByTestId('ledger-why').first().click();
+  await page.waitForSelector('[data-testid="why-card"]');
+  check((await page.getByTestId('why-citation').innerText()).includes('10.') && (await page.getByTestId('why-ruleset').innerText()).includes('source version'), 'Why shows the rule citation and the ruleset version');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('ledger-show').first().click();
+  await page.waitForSelector('[data-testid="selection-card"]');
+  check(true, 'a ledger row jumps to its geometry');
+  await page.keyboard.press('Escape');
+  await go(4);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('relief-csv').click()]);
   check(download.suggestedFilename() === 'plot-relief-schedule.csv', 'CSV file is named plot-relief-schedule.csv');
   const csv = readFileSync(await download.path(), 'utf8');
   check(csv.startsWith('category,geometry,rule,clause,requirement,unit,required,provided,delta,delta_percent'), 'CSV starts with the header row');
 
   // A curved street: Curve toggle, then a through point and an end point.
-  const lotsBeforeCurve = await page.evaluate(() => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent));
+  await go(3);
+  await more('layout');
+  const lotsBeforeCurve = await lotsNow();
   const zonesBeforeCurve = await page.getByTestId('zone-row').count();
   await page.getByTestId('draw-street').click();
   await page.getByTestId('curve-toggle').check();
-  await page.mouse.click(canvasBox.x + canvasBox.width / 2 + 100, canvasBox.y + 30);
-  await page.mouse.click(canvasBox.x + canvasBox.width / 2 + 150, canvasBox.y + canvasBox.height / 2);
-  await page.mouse.click(canvasBox.x + canvasBox.width / 2 + 100, canvasBox.y + canvasBox.height - 30);
+  await page.mouse.click(cx + 100, cy - 262);
+  await page.mouse.click(cx + 150, cy);
+  await page.mouse.click(cx + 100, cy + 262);
   await page.keyboard.press('Enter');
   await page.getByTestId('curve-toggle').uncheck();
   await page.waitForFunction((n) => document.querySelectorAll('[data-testid="zone-row"]').length > n, zonesBeforeCurve, { timeout: 15000 });
   check(true, 'a curved street cuts more blocks');
-  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) !== n, lotsBeforeCurve, { timeout: 30000 });
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) !== n, lotsBeforeCurve, { timeout: 30000 });
   await settled();
   check(true, 'lots regenerate along the curved street');
 
   // ---- Phase 4: pattern preset, principles, station, apartment blocks ----
+  await go(1);
   await page.getByTestId('sample-subdivision').click();
+  await go(3);
+  await more('layout');
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="zone-row"]').length >= 9, null, { timeout: 15000 });
   await page.getByTestId('assign-all').selectOption('lot_fabric');
-  await page.waitForFunction(() => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) > 200, null, { timeout: 30000 });
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 200, null, { timeout: 30000 });
   await settled();
   const metric = (id) => page.evaluate((i) => document.querySelector(`[data-testid="${i}"]`)?.textContent ?? '', id);
+  await go(4);
   check((await metric('m-apartment-blocks')) === '0', 'no apartment blocks before any principle is on');
-  const plainLots = Number(await page.getByTestId('stat-lots').innerText());
+  const plainLots = await lotsNow();
   check(plainLots === 254 || plainLots > 200, `plain lot count with no principle on (${plainLots})`);
 
   // Mid-block connections on the long blocks.
+  await go(3);
+  await more('layout');
   await page.getByTestId('pr-midblock').check();
   await page.getByTestId('pr-maxblock').fill('100');
+  await go(4);
   await page.waitForFunction(() => Number(document.querySelector('[data-testid="m-walkways"]')?.textContent) > 0, null, { timeout: 30000 });
   await settled();
   check(Number(await metric('m-walkways')) > 0, 'mid-block connections appear on the long blocks');
   check((await metric('m-faces')).startsWith('100.0%'), 'every block face is within the maximum length once connections are in');
 
   // TOD preset, then a station.
-  const unitsBeforeTod = Number(await page.getByTestId('stat-units').innerText());
-  await page.getByTestId('pattern-select').selectOption('tod');
-  await page.getByTestId('pattern-apply').click();
+  const unitsBeforeTod = await unitsOf();
+  await go(3);
+  await page.getByTestId('pattern-chip-tod').click();
+  await more('layout');
   await page.getByTestId('place-station').click();
-  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 240, canvasBox.y + canvasBox.height / 2 - 145);
+  const [stA, stB] = [W2S(15, 237), W2S(340, 70)];
+  await page.mouse.click(stA[0], stA[1]);
   await page.waitForSelector('[data-testid="station-at"]');
+  await go(4);
   await page.waitForFunction(() => Number(document.querySelector('[data-testid="m-apartment-blocks"]')?.textContent) > 0, null, { timeout: 30000 });
   await settled();
   const apartments = Number(await metric('m-apartment-blocks'));
   check(apartments > 0, `apartment blocks appear around the station (${apartments})`);
-  check(Number(await page.getByTestId('stat-units').innerText()) !== unitsBeforeTod, 'the TOD preset and station change the unit count');
+  check((await unitsOf()) !== unitsBeforeTod, 'the TOD preset and station change the unit count');
   const walkA = Number(await page.getByTestId('m-walk-500').getAttribute('data-units'));
 
   // Apartment block detail on click.
-  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 195, canvasBox.y + canvasBox.height / 2 - 143);
-  await page.waitForSelector('[data-testid="massing-detail"]', { timeout: 5000 });
-  check(Number(await page.getByTestId('massing-storeys').innerText()) > 0, 'clicking an apartment block shows its tiers and storeys');
+  const aptAt = W2S(50, 235);
+  await page.mouse.click(aptAt[0], aptAt[1]);
+  await page.waitForSelector('[data-testid="selection-card"][data-kind="massing"]', { timeout: 5000 });
+  check(Number(await page.getByTestId('massing-storeys').innerText()) > 0, 'clicking an apartment block shows its storeys on the selection card');
+  await page.getByTestId('selection-details').click();
+  await page.waitForSelector('[data-testid="details-card"] [data-testid="massing-detail"]');
+  check((await page.getByTestId('massing-tiers').count()) === 1, 'Details lists the tiers with their setbacks');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
 
   // Move the station to the far corner: the 500 m walkshed changes.
+  await go(3);
   await page.getByTestId('place-station').click();
-  await page.mouse.click(canvasBox.x + canvasBox.width / 2 + 240, canvasBox.y + canvasBox.height / 2 + 145);
+  await page.mouse.click(stB[0], stB[1]);
+  await go(4);
   await page.waitForFunction((n) => Number(document.querySelector('[data-testid="m-walk-500"]')?.getAttribute('data-units')) !== n, walkA, { timeout: 30000 });
   await settled();
   const walkB = Number(await page.getByTestId('m-walk-500').getAttribute('data-units'));
   check(walkB !== walkA, `moving the station changes units within 500 m (${walkA} to ${walkB})`);
 
   // Back to the first station position for the screenshot.
+  await go(3);
   await page.getByTestId('place-station').click();
-  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 240, canvasBox.y + canvasBox.height / 2 - 145);
+  await page.mouse.click(stA[0], stA[1]);
+  await go(4);
   await page.waitForFunction((n) => Number(document.querySelector('[data-testid="m-walk-500"]')?.getAttribute('data-units')) === n, walkA, { timeout: 30000 });
   await settled();
-  await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 195, canvasBox.y + canvasBox.height / 2 - 143);
-  await page.locator('.side.right').evaluate((el) => { el.scrollTop = 0; });
 
   // ---- Phase 6: ruleset editor ----
+  await go(1);
   await page.getByTestId('sample-subdivision').click();
+  await go(3);
+  await more('layout');
   await page.waitForFunction(() => document.querySelectorAll('[data-testid="zone-row"]').length >= 9, null, { timeout: 15000 });
   if (await page.getByTestId('pr-tod').isChecked()) await page.getByTestId('pr-tod').uncheck();
   if (await page.getByTestId('pr-midblock').isChecked()) await page.getByTestId('pr-midblock').uncheck();
   await page.getByTestId('assign-all').selectOption('lot_fabric');
-  await page.waitForFunction(() => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) > 200, null, { timeout: 30000 });
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 200, null, { timeout: 30000 });
   await settled();
-  const lotsToronto = Number(await page.getByTestId('stat-lots').innerText());
+  const lotsToronto = await lotsNow();
 
   // ---- Phase 5: export ----
+  await go(5);
+  check((await page.getByTestId('view-mockup').getAttribute('aria-pressed')) === 'true', 'the Draft step starts on the Mock-up view');
+  check((await page.getByTestId('view-draft-plan').getAttribute('aria-disabled')) === 'true', 'the formal views are listed but not built yet');
   const { default: DxfParser } = await import('dxf-parser');
   const exportReady = (id) => page.waitForSelector(`[data-testid="${id}"]:not([disabled])`, { timeout: 30000 });
   const grab = async (id) => {
@@ -297,23 +409,51 @@ try {
   check(sched.name === 'plot-land-use-schedule.csv' && sched.bytes.toString('utf8').startsWith('description,lots_or_blocks,units,area_m2,percent_of_site'), 'the land use schedule CSV has its header row');
   const lotsCsv = await grab('export-csv-lots');
   check(lotsCsv.name === 'plot-lot-table.csv' && lotsCsv.bytes.toString('utf8').split('\r\n').filter(Boolean).length === lotsToronto + 1, 'the lot table CSV has one row per lot');
-  await page.getByTestId('export-panel').scrollIntoViewIfNeeded();
   mkdirSync(dirname(SHOT), { recursive: true });
   await page.screenshot({ path: SHOT });
   console.log('screenshot: ' + SHOT);
 
   // Parking mode: a site plan DXF.
+  await go(3);
   await page.getByTestId('mode-parking').click();
   await page.waitForSelector('[data-testid="stall-count"]', { timeout: 15000 });
+  await go(5);
   const pdxf = await grab('export-dxf');
   check(pdxf.name === 'plot-site-plan.dxf', `Parking mode DXF is named ${pdxf.name}`);
   const pParsed = new DxfParser().parseSync(pdxf.bytes.toString('utf8'));
   check(pParsed.entities.filter((e) => e.layer === 'C-PKNG-STRP' && e.shape === true).length > 0, 'the parking DXF has stall polylines');
   const pcsv = await grab('export-csv-stats');
   check(pcsv.bytes.toString('utf8').startsWith('item,required,provided,unit,check'), 'the parking statistics CSV has its header row');
+  await go(3);
   await page.getByTestId('mode-subdivision').click();
-  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) === n, lotsToronto, { timeout: 30000 });
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) === n, lotsToronto, { timeout: 30000 });
 
+  // The command palette runs any action by words.
+  await page.keyboard.press('Control+k');
+  await page.waitForSelector('[data-testid="palette"]');
+  await page.getByTestId('palette-input').fill('dark light');
+  check((await page.getByTestId('palette-item').count()) > 0, 'the palette finds actions by words');
+  await page.getByTestId('palette-input').press('Enter');
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-theme') === 'dark');
+  check(true, 'running the palette action switched the theme to dark');
+  await page.keyboard.press('Control+k');
+  await page.getByTestId('palette-input').fill('lot depth');
+  await page.getByTestId('palette-input').press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'max-depth');
+  check(true, 'a palette setting opens its card, expands More and focuses the control');
+  await page.keyboard.press('Control+k');
+  await page.getByTestId('palette-input').fill('light');
+  await page.getByTestId('palette-input').press('Enter');
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-theme') !== 'dark');
+  await page.keyboard.press('Control+k');
+  await page.getByTestId('palette-input').fill('export dxf');
+  const [palDxf] = await Promise.all([page.waitForEvent('download'), page.getByTestId('palette-input').press('Enter')]);
+  check(palDxf.suggestedFilename() === 'plot-draft-plan.dxf', 'a palette export action downloads the DXF');
+  await page.keyboard.press('?');
+  check((await page.getByTestId('shortcuts').count()) === 1, '? shows the shortcuts');
+  await page.keyboard.press('Escape');
+
+  await go(2);
   await page.getByTestId('edit-rulesets').click();
   await page.waitForSelector('[data-testid="ruleset-editor"]');
   check((await page.getByTestId('preset-item').count()) >= 3, 'the ruleset editor lists the presets');
@@ -377,10 +517,12 @@ try {
 
   // Use the custom ruleset: the layout regenerates with the edited frontage.
   await page.getByTestId('ruleset-close').click();
+  await go(2);
+  await page.getByTestId('bylaw-change').click();
   await page.getByTestId('zoning-select').selectOption('custom/my-town');
-  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) > n, lotsToronto, { timeout: 30000 });
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > n, lotsToronto, { timeout: 30000 });
   await settled();
-  const lotsCustom = Number(await page.getByTestId('stat-lots').innerText());
+  const lotsCustom = await lotsNow();
   check(lotsCustom > lotsToronto, `a 10 m minimum frontage gives more lots (${lotsToronto} to ${lotsCustom})`);
 
   // Editing the ruleset in use regenerates the layout.
@@ -389,9 +531,40 @@ try {
   await page.locator('[data-testid="rule-item"][data-rule="lot.frontage.min"]').click();
   await page.getByTestId('case-value-1').fill('14');
   await page.getByTestId('ruleset-close').click();
-  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) < n, lotsCustom, { timeout: 30000 });
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) < n, lotsCustom, { timeout: 30000 });
   await settled();
-  check(Number(await page.getByTestId('stat-lots').innerText()) < lotsCustom, 'editing the ruleset in use regenerates the layout');
+  check((await lotsNow()) < lotsCustom, 'editing the ruleset in use regenerates the layout');
+
+  // ---- Screenshots: light, dark and narrow ----
+  const shotPage = async (viewport, scheme, file, after) => {
+    if (!file) return;
+    const ctx = await browser.newContext({ viewport, colorScheme: scheme, deviceScaleFactor: 1 });
+    const pg = await ctx.newPage();
+    await pg.goto(url);
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+    await pg.getByTestId('empty-sample').click();
+    await pg.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 200, null, { timeout: 30000 });
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    await after?.(pg);
+    await pg.waitForTimeout(400);
+    mkdirSync(dirname(file), { recursive: true });
+    await pg.screenshot({ path: file });
+    console.log('screenshot: ' + file);
+    await ctx.close();
+  };
+  const pickLot = async (pg) => {
+    const sc = Math.min((1280 - 372 - 16 - 96) / 400, (800 - 64 - 80 - 96) / 250);
+    await pg.mouse.click(372 + (1280 - 372 - 16) / 2 + (120 - 200) * sc, 64 + (800 - 64 - 80) / 2 - (150 - 125) * sc);
+    await pg.waitForSelector('[data-testid="selection-card"]');
+  };
+  await shotPage({ width: 1280, height: 800 }, 'light', process.env.E2E_SHOT_LIGHT, pickLot);
+  await shotPage({ width: 1280, height: 800 }, 'dark', process.env.E2E_SHOT_DARK, pickLot);
+  await shotPage({ width: 400, height: 800 }, 'light', process.env.E2E_SHOT_NARROW, async (pg) => {
+    const card = await pg.getByTestId('card-3').boundingBox();
+    check(!!card && card.width >= 399 && Math.abs(card.y + card.height - 800) < 2, 'on a 400 px screen the card becomes a bottom sheet');
+    const rail = await pg.getByTestId('step-3').boundingBox();
+    check(!!rail && rail.y < 60, 'the step rail stays at the top on a narrow screen');
+  });
 
   const stored = await page.evaluate(() => Object.keys(localStorage));
   check(stored.every((k) => k.startsWith('plot:')), `storage keys are prefixed (${stored.join(', ')})`);
@@ -399,6 +572,7 @@ try {
 
 } catch (err) {
   fail(String(err?.stack ?? err));
+  if (process.env.E2E_FAIL_SHOT) { try { await page.screenshot({ path: process.env.E2E_FAIL_SHOT }); } catch { /* page gone */ } }
 } finally {
   await browser?.close();
   stop();

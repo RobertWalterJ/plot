@@ -4,7 +4,7 @@ import type { MixBasis, Typology } from '../../generators/lots/index.ts';
 import { addTypology, defaultPresetIds, patchTypology, removeTypology } from '../docmodel.ts';
 import { frontageRange } from '../frontage.ts';
 import { loadCombined } from '../rulesets.ts';
-import { TYPOLOGY_COLOURS } from '../drawSub.ts';
+import { typologyFill } from '../theme.ts';
 import { useStore } from '../store.ts';
 
 /** A number input that reads blank as "not set". */
@@ -49,7 +49,7 @@ export function MixPanel() {
       <Num label="Lot depth limit (m), blank for none" value={doc.maxLotDepth ?? undefined} onChange={(v) => setDepth(v ?? null)} testid="max-depth" />
       {mix.typologies.map((t, i) => (
         <fieldset key={t.id} data-testid="typology">
-          <legend><span className="swatch" style={{ background: TYPOLOGY_COLOURS[i % TYPOLOGY_COLOURS.length] }} /> {t.label ?? t.id}</legend>
+          <legend><span className="swatch" style={{ background: typologyFill(i) }} /> {t.label ?? t.id}</legend>
           <div className="grid2">
             <Num label={`Share (${Math.round((Math.max(0, t.share) / total) * 100)}%)`} value={t.share} onChange={(v) => patch(t, { share: v ?? 0 })} testid={`share-${t.id}`} />
             <label className="field">

@@ -97,6 +97,18 @@ City of Toronto Zoning By-law 569-2013, 200.5.1(3)(B) [By-law: 0559-2014 (OMB PL
 Status: transcribed (not yet verified by a reviewer)
 ```
 
+## Using the editor
+
+The canvas fills the screen. A rail at the top left has five steps, and each shows one card with the essentials:
+
+1. **Site**: draw a boundary, import DXF or GeoJSON, or try a sample.
+2. **Rules**: the by-law as one line. More holds the accessibility and road standards; the ruleset editor is here too.
+3. **Layout**: choose Parking or Subdivision. Subdivision has streets, pattern chips and a mix bar you can drag. More holds the mix details, principles, blocks and parking options.
+4. **Check**: the compliance ledger, tables, relief schedule and scenarios. A strip at the bottom always shows lots, units, units per hectare, stalls and relief. Each figure opens "Why this number" with the formula, the rule excerpt and the ruleset version.
+5. **Draft**: the view switcher (Mock-up now; the formal plan views are registered in `src/app/views.ts` and will arrive later) and the export card.
+
+Click anything on the plan to get a small card with its key numbers and Details. `Ctrl+K` opens a palette that lists every action and setting, `?` lists the keys, `Esc` deselects and then backs out of the tool in use.
+
 ## Adding a municipality
 
 Copy [rulesets/template/template.json](rulesets/template/template.json), fill
@@ -159,6 +171,10 @@ Placing an unreferenced sketch on a map uses a similarity transform
 Plot reads DXF and GeoJSON. Convert a DWG to DXF first with a converter you
 trust, such as LibreDWG's `dwg2dxf` or the ODA File Converter, then import the
 DXF. Plot does not bundle a DWG reader.
+
+## Credits
+
+Interface type is self-hosted from the `@fontsource` packages: Space Grotesk, Space Mono and Doto, each licensed under the SIL Open Font License 1.1.
 
 ## Layout
 

@@ -1,8 +1,10 @@
 import { Fragment, useMemo } from 'react';
 import { polygonArea } from '../../geometry/index.ts';
 import { areaByProgram } from '../../core/zones.ts';
-import { TYPOLOGY_COLOURS, STATUS_COLOURS } from '../drawSub.ts';
+import { typologyFill } from '../theme.ts';
+import { DEFAULTS } from '../defaults.ts';
 import { useStore } from '../store.ts';
+import { LimitBar } from './LimitBar.tsx';
 import { PROGRAM_LABELS } from './ZonePanel.tsx';
 
 const ha = (m2: number) => `${(m2 / 10000).toFixed(2)} ha`;
@@ -11,8 +13,6 @@ const pct = (n: number) => `${n.toFixed(1)}%`;
 export function SubStatsPanel() {
   const doc = useStore((s) => s.doc);
   const sub = useStore((s) => s.sub);
-  const lotColour = useStore((s) => s.lotColour);
-  const setLotColour = useStore((s) => s.setLotColour);
   const { roads, fabric } = sub;
   const byProgram = useMemo(() => areaByProgram(doc.zones), [doc.zones]);
   const label = (id: string) => doc.lotMix.typologies.find((t) => t.id === id)?.label ?? id;
@@ -20,17 +20,8 @@ export function SubStatsPanel() {
   const violations = [...(roads?.violations ?? []), ...(fabric?.violations ?? [])];
 
   return (
-    <section className="panel stats" aria-label="Statistics" data-stale={sub.fabricStale || sub.status === 'running' ? '1' : '0'}>
-      <h2>Subdivision</h2>
-      <div className="row" role="group" aria-label="Colour lots by">
-        <span className="muted">Colour lots by</span>
-        <button aria-pressed={lotColour === 'typology'} className={lotColour === 'typology' ? 'on' : ''} onClick={() => setLotColour('typology')} data-testid="colour-typology">Typology</button>
-        <button aria-pressed={lotColour === 'status'} className={lotColour === 'status' ? 'on' : ''} onClick={() => setLotColour('status')} data-testid="colour-status">Status</button>
-      </div>
-      {lotColour === 'status' && (
-        <p className="muted small"><span className="swatch" style={{ background: STATUS_COLOURS.pass }} /> Passes <span className="swatch" style={{ background: STATUS_COLOURS.relief }} /> Relief needed</p>
-      )}
-
+    <section className="panel stats" aria-label="Statistics">
+      <h2>Results</h2>
       {sub.status === 'running' && <p className="muted" data-testid="gen-status">Working...</p>}
       {sub.error && <p className="note error">{sub.error}</p>}
       {!roads && sub.status !== 'running' && <p className="muted">Load a site to see statistics.</p>}
@@ -61,7 +52,7 @@ export function SubStatsPanel() {
             <tbody>
               {fabric.mix.map((m, i) => (
                 <tr key={m.typology} data-testid="mix-row">
-                  <td><span className="swatch" style={{ background: TYPOLOGY_COLOURS[i % TYPOLOGY_COLOURS.length] }} /> {label(m.typology)}</td>
+                  <td><span className="swatch" style={{ background: typologyFill(i) }} /> {label(m.typology)}</td>
                   <td>{m.lots}</td><td>{m.units}</td>
                   <td>{pct(m.target)}</td><td>{pct(m.achieved)}</td>
                   <td>{(m.achieved - m.target >= 0 ? '+' : '') + (m.achieved - m.target).toFixed(1)}</td>
@@ -69,7 +60,9 @@ export function SubStatsPanel() {
               ))}
             </tbody>
           </table>
-          <p data-testid="mix-gap" data-value={fabric.maxMixGap.toFixed(2)}>Largest gap: {fabric.maxMixGap.toFixed(1)} points {fabric.maxMixGap <= 5 ? '(within 5)' : '(over 5)'}</p>
+          <div data-testid="mix-gap" data-value={fabric.maxMixGap.toFixed(2)}>
+            <LimitBar label="Largest gap from the mix target" value={Math.round(fabric.maxMixGap * 10) / 10} limit={DEFAULTS.mixTolerance} unit="points" comparator="max" />
+          </div>
         </>
       )}
       {fabric && fabric.remnants.length > 0 && (

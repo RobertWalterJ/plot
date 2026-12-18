@@ -1,4 +1,5 @@
 import { useStore } from '../store.ts';
+import { LimitBar } from './LimitBar.tsx';
 
 const fmt = (n: number | undefined) => (n === undefined ? '' : Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, ''));
 
@@ -6,8 +7,6 @@ export function StatsPanel() {
   const gen = useStore((s) => s.gen);
   const idx = useStore((s) => s.optionIndex);
   const setIdx = useStore((s) => s.setOptionIndex);
-  const colourBy = useStore((s) => s.colourByCompliance);
-  const setColourBy = useStore((s) => s.setColourByCompliance);
   const hasSite = useStore((s) => s.doc.boundary.length >= 3);
 
   const options = gen.result?.options ?? [];
@@ -15,9 +14,7 @@ export function StatsPanel() {
 
   return (
     <section className="panel stats" aria-label="Statistics">
-      <h2>Layout</h2>
-      <label className="check"><input type="checkbox" checked={colourBy} onChange={(e) => setColourBy(e.target.checked)} /> Colour by compliance</label>
-
+      <h2>Parking layout</h2>
       {!hasSite && <p className="muted">Draw or load a site to see a layout.</p>}
       {gen.status === 'running' && <p className="muted" data-testid="gen-status">Working...</p>}
       {gen.status === 'error' && <p className="note error">{gen.error}</p>}
@@ -34,7 +31,7 @@ export function StatsPanel() {
       {L && (
         <>
           <dl className="facts">
-            <dt>Stalls</dt><dd data-testid="stall-count">{L.metrics.stalls}</dd>
+            <dt>Stalls</dt><dd data-testid="stall-count-full">{L.metrics.stalls}</dd>
             <dt>Standard</dt><dd>{L.metrics.standard}</dd>
             <dt>Accessible Type A</dt><dd>{L.metrics.accessibleA}</dd>
             <dt>Accessible Type B</dt><dd>{L.metrics.accessibleB}</dd>
@@ -46,19 +43,14 @@ export function StatsPanel() {
           </dl>
 
           {L.metrics.table.length > 0 && (
-            <table className="req" data-testid="req-table">
-              <thead><tr><th>Item</th><th>Required</th><th>Provided</th><th aria-label="Result" /></tr></thead>
-              <tbody>
-                {L.metrics.table.map((m, i) => (
-                  <tr key={i}>
-                    <td>{m.label}{m.clause && <div className="muted small">{m.clause}</div>}</td>
-                    <td>{m.required === undefined ? '' : `${fmt(m.required)} ${m.unit}`}</td>
-                    <td>{fmt(m.provided)} {m.unit}</td>
-                    <td className={m.ok === undefined ? '' : m.ok ? 'ok' : 'bad'}>{m.ok === undefined ? '' : m.ok ? '\u2713' : '\u2717'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div data-testid="req-table">
+              <h3>Against the rules</h3>
+              {L.metrics.table.map((m, i) => (
+                m.required === undefined
+                  ? <dl className="facts" key={i}><dt>{m.label}</dt><dd>{fmt(m.provided)} {m.unit}</dd></dl>
+                  : <LimitBar key={i} label={m.label} value={m.provided} limit={m.required} unit={m.unit} ok={m.ok} note={m.clause} />
+              ))}
+            </div>
           )}
 
           {L.violations.length > 0 && (

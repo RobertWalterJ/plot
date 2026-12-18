@@ -9,3 +9,5 @@ Ruleset files under rulesets/ transcribe provisions of municipal zoning
 by-laws, with citations, for planning analysis. The by-laws themselves are
 public law; consult the official consolidation before relying on any value.
 Outputs of this software are planning-level drafts, not legal surveys.
+
+Fonts: Space Grotesk, Space Mono and Doto (SIL Open Font License 1.1), served from the @fontsource npm packages.

@@ -55,6 +55,8 @@ export const DEFAULTS = {
   envelopeScale: 2,
   /** Blocks smaller than this are reported as remnants, not blocks (m2). A drawing tolerance, not a standard. */
   minBlockArea: 100,
+  /** How far the achieved housing mix may sit from its target, in points. A design tolerance, not a standard. */
+  mixTolerance: 5,
   /** Design default: deepest lot cut from a street, metres. Not a by-law value. */
   maxLotDepth: 45,
   /** Starting limits for minor variance candidates. The user's judgement, not by-law values. */

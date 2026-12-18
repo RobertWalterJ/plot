@@ -3,7 +3,7 @@
  * the GIS exports (QGIS styles in a GeoPackage, .qml sidecars next to
  * Shapefiles). Pure data, no UI imports.
  *
- * The values mirror the app's canvas palette (typology fills, relief status,
+ * The values mirror the app's light canvas palette (typology fills, relief outline,
  * parking, right-of-way greys) so a layer opened in QGIS looks like the plan
  * on screen. If the app palette changes, change it here and the exports follow.
  * Two deliberate differences: centrelines are grey, because white would vanish
@@ -30,27 +30,24 @@ export interface LabelStyle {
   bufferColour: string;
 }
 
-/** Typology fills, assigned in the order typologies appear. Same as the app (drawSub.ts). */
-export const TYPOLOGY_COLOURS: readonly string[] = ['#f4b183', '#9dc3e6', '#a9d18e', '#ffd966', '#c9a7e8', '#8fd3d0', '#f0a3b8', '#c7c7c7'];
-export const STATUS_COLOURS = { pass: '#a9d9b0', relief: '#f2b86b' } as const;
+/** Typology fills, assigned in the order typologies appear. Same as the app's light land-use palette (styles.css, --fill-t0 to --fill-t7). */
+export const TYPOLOGY_COLOURS: readonly string[] = ['#f6ebb0', '#ebcb7e', '#dfa455', '#cc5e86', '#7b55a3', '#5a9bd5', '#a4d8d0', '#b3afa5'];
+/** Compliance is carried by hatch in the app, not colour; for a GIS the status fill is a plain grey step. */
+export const STATUS_COLOURS = { pass: '#ffffff', relief: '#c8c8c8' } as const;
 export const PARKING_COLOURS = {
-  stall: '#ffffff', stallLine: '#2e3338', accessible: '#2f7be5', accessAisle: '#cfe2fb', aisle: '#a3a8ae',
-  island: '#6fb36a', landscape: '#cfe8c4', violation: '#e5484d',
+  stall: '#ffffff', stallLine: '#141414', accessible: '#5a9bd5', accessAisle: '#5a9bd5', aisle: '#eeedea',
+  island: '#6fb07f', landscape: '#6fb07f', violation: '#141414',
 } as const;
-export const OPEN_SPACE_COLOUR = '#b5dba6';
+export const OPEN_SPACE_COLOUR = '#6fb07f';
 
-function hslToHex(h: number, s: number, l: number): string {
-  const a = s * Math.min(l, 1 - l);
-  const f = (n: number) => {
-    const k = (n + h / 30) % 12;
-    const c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
-    return Math.round(255 * c).toString(16).padStart(2, '0');
-  };
-  return `#${f(0)}${f(8)}${f(4)}`;
-}
-
-/** Apartment tier colour by tier index from the ground up: hsl(265, 38%, max(28, 80 - 14k)) as in the app. */
-export const tierColourHex = (k: number): string => hslToHex(265, 0.38, Math.max(28, 80 - k * 14) / 100);
+/** Apartment tier colour by tier index from the ground up: the apartment fill mixed toward ink, 12 percent a tier, as in the app. */
+export const APARTMENT_COLOUR = '#c26f34';
+export const tierColourHex = (k: number): string => {
+  const t = Math.min(0.6, 0.12 * k);
+  const a = parseInt(APARTMENT_COLOUR.slice(1), 16), b = 0x141414;
+  const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t).toString(16).padStart(2, '0');
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
+};
 
 /** Fixed layer ids used by the GIS export. */
 export const GIS_LAYER_IDS = [
@@ -61,23 +58,23 @@ export type GisLayerId = (typeof GIS_LAYER_IDS)[number];
 
 export const LAYER_SYMBOLS: Record<GisLayerId, SymbolStyle> = {
   site_boundary: { fill: null, outline: '#111111', outlineWidth: 0.7 },
-  rights_of_way: { fill: '#b8bcc2', outline: '#7b8189', outlineWidth: 0.2 },
+  rights_of_way: { fill: '#eeedea', outline: '#7b8189', outlineWidth: 0.2 },
   centrelines: { fill: null, outline: '#5b6168', outlineWidth: 0.3, outlineStyle: 'dash' },
   blocks: { fill: null, outline: '#7b8189', outlineWidth: 0.25, outlineStyle: 'dash' },
-  lots: { fill: '#f6f6f3', outline: '#5b6168', outlineWidth: 0.2 },
+  lots: { fill: '#f6ebb0', outline: '#141414', outlineWidth: 0.2 },
   lot_envelopes: { fill: null, outline: '#3d444b', outlineWidth: 0.15, outlineStyle: 'dash' },
-  remnants: { fill: '#f7d0d1', outline: '#e5484d', outlineWidth: 0.25 },
-  walkways: { fill: '#f1e7d0', outline: '#7b8189', outlineWidth: 0.2 },
-  open_space: { fill: OPEN_SPACE_COLOUR, outline: '#6fb36a', outlineWidth: 0.2 },
+  remnants: { fill: '#d8c7c0', outline: '#141414', outlineWidth: 0.25, outlineStyle: 'dash' },
+  walkways: { fill: '#e3d3a8', outline: '#7b8189', outlineWidth: 0.2 },
+  open_space: { fill: OPEN_SPACE_COLOUR, outline: '#141414', outlineWidth: 0.2 },
   massing_tiers: { fill: tierColourHex(0), outline: '#3d444b', outlineWidth: 0.2 },
   parking_stalls: { fill: PARKING_COLOURS.stall, outline: PARKING_COLOURS.stallLine, outlineWidth: 0.1 },
-  parking_aisles: { fill: PARKING_COLOURS.aisle, outline: PARKING_COLOURS.aisle, outlineWidth: 0.1 },
-  parking_islands: { fill: PARKING_COLOURS.island, outline: '#4f8a4a', outlineWidth: 0.1 },
-  parking_landscape: { fill: PARKING_COLOURS.landscape, outline: PARKING_COLOURS.landscape, outlineWidth: 0.1 },
+  parking_aisles: { fill: PARKING_COLOURS.aisle, outline: '#7b8189', outlineWidth: 0.1 },
+  parking_islands: { fill: PARKING_COLOURS.island, outline: '#141414', outlineWidth: 0.1 },
+  parking_landscape: { fill: PARKING_COLOURS.landscape, outline: '#6fb07f', outlineWidth: 0.1 },
 };
 
-/** The relief rule: lots needing relief get a heavy orange outline over their typology fill. */
-export const RELIEF_OUTLINE: SymbolStyle = { fill: null, outline: '#f08c00', outlineWidth: 0.8 };
+/** The relief rule: lots needing relief get a heavy ink outline over their typology fill (the app adds a cross-hatch). */
+export const RELIEF_OUTLINE: SymbolStyle = { fill: null, outline: '#141414', outlineWidth: 0.8 };
 
 export const LAYER_LABELS: Partial<Record<GisLayerId, LabelStyle>> = {
   lots: { field: 'number', size: 8, colour: '#1d2125', bufferColour: '#ffffff' },

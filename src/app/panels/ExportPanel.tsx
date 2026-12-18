@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { polygon } from '../../geometry/index.ts';
 import { sheetSize, type Orientation, type SheetSize } from '../../io/pdfWrite.ts';
 import { downloadBytes } from '../download.ts';
+import { exportSourceFrom } from '../exportAction.ts';
 import { EXPORT_SCALES, SHEETS, buildExport, exportFile, type ExportKind, type ExportSource } from '../exportPlan.ts';
 import { useStore } from '../store.ts';
 
@@ -20,17 +20,7 @@ export function ExportPanel() {
   const layout = gen.result?.options[optionIndex] ?? null;
   const busy = subdivision ? !!sub.fabricStale || sub.status === 'running' : gen.status === 'running';
 
-  const source = useMemo<ExportSource | null>(() => {
-    if (doc.boundary.length < 3) return null;
-    if (subdivision) {
-      if (!sub.roads || !sub.fabric) return null;
-      return {
-        mode: 'subdivision', site: polygon(doc.boundary), roads: sub.roads, fabric: sub.fabric,
-        typologyLabels: Object.fromEntries(doc.lotMix.typologies.map((t) => [t.id, t.label ?? t.id])),
-      };
-    }
-    return layout ? { mode: 'parking', boundary: polygon(doc.boundary), layout } : null;
-  }, [doc.boundary, doc.lotMix, subdivision, sub.roads, sub.fabric, layout]);
+  const source = useMemo<ExportSource | null>(() => exportSourceFrom(doc, sub.roads, sub.fabric, layout), [doc, sub.roads, sub.fabric, layout]);
 
   const plan = useMemo(() => {
     if (!source) return null;

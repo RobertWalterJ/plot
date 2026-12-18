@@ -41,6 +41,8 @@ export interface Selection {
   zone?: string;
   lot?: string;
   /** Index into the fabric's remnants. */
+  /** Parking mode: a stall of the shown layout. */
+  stall?: string;
   remnant?: number;
   /** Index into the fabric's apartment massings. */
   massing?: number;
@@ -162,6 +164,8 @@ interface Store {
   /** Take the road generator's result: store it and keep the block nodes in step (no history entry). */
   applyRoads: (r: RoadResult, wallMs: number) => void;
   setSub: (p: Partial<SubState>) => void;
+  /** Pan and zoom so these points fill the part of the canvas the cards leave free. */
+  frameTo: (points: Pt[]) => void;
   editZones: (label: string, fn: (root: ZoneNode) => ZoneNode, key?: string) => void;
   assignProgram: (id: string, kind: ProgramKind | null) => void;
   assignAllBlocks: (kind: ProgramKind | null) => void;
@@ -204,13 +208,23 @@ function pick(doc: Doc, keys: (keyof Doc)[]): Partial<Doc> {
   return out;
 }
 
-export function boundsFit(ring: Ring, w: number, h: number): View {
-  if (ring.length === 0 || w <= 0 || h <= 0) return { ox: w / 2, oy: h / 2, scale: DEFAULTS.startScale };
+export interface Insets { left: number; top: number; right: number; bottom: number }
+
+/** The part of the canvas the floating cards do not cover: where the site should sit. */
+export const fitInsets = (w: number, h: number): Insets =>
+  w >= 700 ? { left: 372, top: 64, right: 16, bottom: 80 } : { left: 8, top: 150, right: 8, bottom: Math.round(h * 0.54) };
+
+const NO_INSETS: Insets = { left: 0, top: 0, right: 0, bottom: 0 };
+const FIT_PAD = 48;
+
+export function boundsFit(ring: Ring, w: number, h: number, inset: Insets = NO_INSETS): View {
+  const availW = w - inset.left - inset.right, availH = h - inset.top - inset.bottom;
+  const cx = inset.left + availW / 2, cy = inset.top + availH / 2;
+  if (ring.length === 0 || availW <= 0 || availH <= 0) return { ox: cx, oy: cy, scale: DEFAULTS.startScale };
   const xs = ring.map((p) => p.x), ys = ring.map((p) => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const pad = 60;
-  const sc = Math.max(DEFAULTS.minScale, Math.min(DEFAULTS.maxScale, Math.min((w - 2 * pad) / Math.max(maxX - minX, 1), (h - 2 * pad) / Math.max(maxY - minY, 1))));
-  return { scale: sc, ox: w / 2 - ((minX + maxX) / 2) * sc, oy: h / 2 + ((minY + maxY) / 2) * sc };
+  const sc = Math.max(DEFAULTS.minScale, Math.min(DEFAULTS.maxScale, Math.min((availW - 2 * FIT_PAD) / Math.max(maxX - minX, 1), (availH - 2 * FIT_PAD) / Math.max(maxY - minY, 1))));
+  return { scale: sc, ox: cx - ((minX + maxX) / 2) * sc, oy: cy + ((minY + maxY) / 2) * sc };
 }
 
 export const useStore = create<Store>((set, get) => ({
@@ -231,7 +245,7 @@ export const useStore = create<Store>((set, get) => ({
   streetDraft: null,
   streetClass: 'local',
   liveStreets: null,
-  lotColour: 'typology',
+  lotColour: 'status',
   streetCurve: false,
   streetVia: null,
   placingStation: false,
@@ -317,7 +331,7 @@ export const useStore = create<Store>((set, get) => ({
   },
   fit: () => {
     const { doc, viewport } = get();
-    set({ view: boundsFit(doc.boundary, viewport.w, viewport.h) });
+    set({ view: boundsFit(doc.boundary, viewport.w, viewport.h, fitInsets(viewport.w, viewport.h)) });
   },
   setGridOn: (b) => set({ gridOn: b }),
   setColourByCompliance: (b) => set({ colourByCompliance: b }),
@@ -456,10 +470,28 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   applyRoads: (r, wallMs) => set((s) => {
-    const zones = syncBlocks(s.doc.zones, s.doc.boundary, r.blocks);
+    const hadBlocks = s.doc.zones.children.some((c) => c.kind === 'block');
+    let zones = syncBlocks(s.doc.zones, s.doc.boundary, r.blocks);
+    // The first blocks of a site take the lot fabric, so a new user sees lots straight away.
+    if (!hadBlocks && zones !== s.doc.zones) zones = setAllBlocks(zones, 'lot_fabric');
     return { doc: zones === s.doc.zones ? s.doc : { ...s.doc, zones }, sub: { ...s.sub, status: 'done', roads: r, wallMs, error: undefined } };
   }),
   setSub: (p) => set((s) => ({ sub: { ...s.sub, ...p } })),
+  frameTo: (points) => {
+    if (points.length === 0) return;
+    const { viewport } = get();
+    const v = boundsFit(points, viewport.w, viewport.h, fitInsets(viewport.w, viewport.h));
+    set({ view: { ...v, scale: Math.min(v.scale, 20) } });
+    const keep = v.scale > 20;
+    if (keep) {
+      // A small target: keep it centred rather than zooming past a legible scale.
+      const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+      const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const ins = fitInsets(viewport.w, viewport.h);
+      const cx = ins.left + (viewport.w - ins.left - ins.right) / 2, cy = ins.top + (viewport.h - ins.top - ins.bottom) / 2;
+      set({ view: { scale: 20, ox: cx - mx * 20, oy: cy + my * 20 } });
+    }
+  },
 
   editZones: (label, fn, key = label) => get().run(label, { zones: fn(get().doc.zones) }, key),
   assignProgram: (id, kind) => get().editZones('Assign program', (z) => setProgram(z, id, kind), `program:${id}`),
