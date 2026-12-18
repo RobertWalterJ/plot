@@ -1,0 +1,465 @@
+# Plot: Automated Site and Subdivision Layout Tool
+
+**Working name:** Plot (rename freely)
+**Created and designed by:** Robert Walter-Joseph
+**Status:** Spec v0.1, December 2026
+**Purpose of this document:** The build spec for the project. Section 14 is a phased build plan; Section 15 is a starter `CLAUDE.md`.
+
+---
+
+## 1. Vision
+
+A browser-based tool where a planner draws or imports a site, carves it into nested zones, assigns each zone a development program, and lets generators produce compliant layouts in real time. It covers two scales with one engine:
+
+- **Site scale:** surface parking lots, drive aisles, pedestrian routes, landscape islands, lighting zones (the TestFit-style use case).
+- **Community scale:** draft plans of subdivision and reurbanizing sites, with blocks, roads, lots, and a controllable mix of housing types from detached to high-rise blocks.
+
+Two principles drive the design:
+
+1. **Zoning is the input, not a constant.** Every dimension comes from a ruleset (Toronto 569-2013 Chapter 200 out of the box, any by-law by user entry or import). Users can vary within the rules, or deliberately break them to see what a variance or site-specific by-law would unlock.
+2. **Sketch first, draft second.** Stage 1 is a coloured, manipulable mock-up. Stage 2 converts the accepted mock-up into dimensioned line work at draft plan or site plan level.
+
+The tool should understand development *patterns* (suburban greenfield, cluster, TOD, infill and reurbanization), not just geometry.
+
+---
+
+## 2. Users and core use cases
+
+| User | Use case |
+|---|---|
+| Planning consultant | Test-fit a parking lot or subdivision on a client's survey in an hour instead of a week |
+| Planning consultant | Show a client or municipality what base zoning yields versus a requested rezoning |
+| Developer / non-profit | Compare unit yield and mix across scenarios before hiring a full design team |
+| Municipal planner | Stress-test a draft by-law: what pattern does this standard actually produce? |
+| Educator / writer | Illustrate how standards shape urban form |
+
+**Signature workflows**
+
+1. Import survey, draw a parking area by nodes, pick Toronto 569-2013, get a compliant lot with stall count, accessible spaces, pedestrian routes and landscape ratio.
+2. Import a greenfield parcel, draw blocks for residential, park, school, commercial and stormwater pond, assign a 40/30/20/10 mix of detached, semis, townhouses and stacked towns, generate roads and lots, review yield, export a draft plan.
+3. Take the same plan, flip "variance mode" on lot frontage, and see how many units a reduced frontage adds and which lots would need relief.
+
+---
+
+## 3. Core concepts (domain model)
+
+### 3.1 The zone tree
+
+Everything is a nested polygon. A parent's area is partitioned (fully or partly) by its children.
+
+```
+Site (survey boundary, georeferenced)
+ └─ Block (draft plan block: residential, park, school, SWM pond, commercial, road allowance, future development)
+     └─ Sub-area (pattern zone: e.g. "rear-lane townhouses", "surface parking", "cluster green")
+         └─ Lot / Parcel (generated or hand-drawn)
+             └─ Elements (building envelope, driveway, yard, landscape, parking stall, aisle, walkway, light standard)
+```
+
+Rules:
+- Any node can be hand-drawn, generated, or generated then hand-edited (edits are preserved as "pinned" geometry on regeneration).
+- Each node carries a **program** (what it is for) and a **ruleset binding** (which standards apply, with optional overrides).
+- Children inherit the parent's ruleset unless overridden.
+- Area accounting rolls up the tree at all times.
+
+### 3.2 Programs
+
+A program is a typed instruction to a generator. Initial set:
+
+| Program | Generator | Typical parent |
+|---|---|---|
+| `surface_parking` | Parking solver | Block or sub-area |
+| `road_network` | Street solver | Site or block |
+| `lot_fabric` | Lot solver (with housing mix) | Residential block |
+| `apartment_block` | Massing placer (envelope, podium/tower, parking estimate) | Block |
+| `open_space` | None (sized, checked against parkland rules) | Block |
+| `swm_facility` | None (area target, placeholder shape) | Block |
+| `pedestrian_network` | Path solver (overlay across siblings) | Any |
+| `landscape` | None or island filler | Any |
+| `manual` | None | Any |
+
+### 3.3 Rulesets
+
+A ruleset is a versioned, structured set of standards. Toronto 569-2013 is the reference implementation, not a special case.
+
+- Stored as data (JSON/YAML), validated by a schema.
+- Every rule carries a **citation** (by-law, section, clause) so outputs can show "why this dimension".
+- Rules can be **conditional** (e.g. aisle width depends on stall angle; landscape requirement depends on lot size; parking rate depends on policy area).
+- **Zoning-as-code compatibility:** the ruleset format should be designed so it can later be compiled from a zoning-as-code source language. For v1, treat the JSON schema as that compile target; keep rules declarative and avoid hard-coding logic in generators.
+
+### 3.4 Compliance modes
+
+Every zone runs in one of three modes:
+
+| Mode | Behaviour |
+|---|---|
+| **As-of-right** | Generators never violate the bound ruleset |
+| **Flex within zoning** | User sliders move values between ruleset minimum and maximum (e.g. lot frontage 9.0 to 15.0 m) |
+| **Relief / variance** | User may set values beyond the ruleset; every violation is logged with the rule, required value, proposed value and delta |
+
+Relief mode outputs a **relief schedule**: a table of every deviation, grouped as "minor variance candidates" (user-defined thresholds) versus "site-specific by-law / rezoning". This is the output that makes the tool useful for planning rationale work.
+
+---
+
+## 4. Input and site setup
+
+### 4.1 Imports (priority order)
+
+1. **DXF** (survey line work, layers selectable). Must-have.
+2. **GeoJSON / Shapefile** (parcel fabric, e.g. Toronto open data property boundaries).
+3. **PDF or image underlay** with two-point scale and optional georeferencing, for tracing.
+4. **Coordinate list / bearings and distances** entry (metes and bounds).
+5. **DWG**: later phase; convert via ODA File Converter or LibreDWG server-side.
+
+### 4.2 Site features to capture
+
+- Property boundary, easements, ROW widenings, top of bank / natural heritage limits (as no-build constraints), existing buildings to retain, access points (permitted driveway locations), adjacent streets with classification, transit stations/stops (for TOD scoring), utilities corridors.
+- Constraint layers are polygons or lines with a buffer rule (e.g. 10 m from top of bank).
+
+### 4.3 Drawing tools
+
+- Node-based polygon pen (Illustrator-style): click to place nodes, drag nodes, insert node on edge, delete node, close shape.
+- Bezier or arc segments for curved boundaries and road centrelines.
+- Snapping: to nodes, edges, midpoints, perpendicular, parallel, angle increments, grid.
+- Numeric entry for any edge (length and bearing).
+- Split tool (cut a polygon with a line), offset tool, boolean union/subtract.
+- Lock, pin and hide per node.
+
+---
+
+## 5. Parking generator (`surface_parking`)
+
+### 5.1 Inputs (all from ruleset, all overridable)
+
+- Stall dimensions by type: standard, small car (if permitted), accessible (Type A / Type B), barrier-free access aisle, EV, loading.
+- Stall angle options: 90, 75, 60, 45, 30, parallel. User selects allowed set.
+- **Aisle width as a function of angle and one-way / two-way.** This is a lookup table in the ruleset, not a constant.
+- Obstruction adjustments (e.g. extra width where a stall side abuts a wall or column).
+- Curb radii at entrances and internal turns; design vehicle turning template (passenger car, garbage truck, fire route if required).
+- Entrance/exit widths and locations; driveway throat length.
+- Landscape requirements: perimeter strip width, island frequency (e.g. one island every N stalls), minimum island size, percentage of lot landscaped, tree count.
+- Pedestrian requirements: walkway width, routes from stalls to building entrances, crossings.
+- Lighting: pole spacing, setback from property line, placement in islands; output as a point layer with spacing check (photometrics out of scope; see Section 12).
+- Required counts: minimum/maximum parking rates, accessible ratio, EV-ready ratio, bicycle parking (Toronto Chapter 230 as a sibling ruleset).
+
+### 5.2 Algorithm (v1)
+
+1. Offset boundary inward by perimeter landscape strip.
+2. Choose a primary axis (test candidate orientations: longest edge, each edge, user-set).
+3. Fill with **bays** (stall row + aisle + stall row modules) along the axis; module depth = 2 x stall depth (angle-adjusted) + aisle width.
+4. Clip modules to the polygon; fill residual edges with single-loaded rows or landscape.
+5. Insert islands at the ruleset interval; insert accessible stalls nearest designated entrances.
+6. Route pedestrian paths (shortest path on a grid with penalty for crossing aisles).
+7. Check turning templates at every aisle end and entrance; flag conflicts.
+8. Score: stall count, compliance, landscape ratio, circulation efficiency (aisle length per stall). Return top N options.
+
+### 5.3 Outputs
+
+Stall count by type, required versus provided table, landscape area and percentage, conflicts list, option comparison.
+
+---
+
+## 6. Road network generator (`road_network`)
+
+### 6.1 Inputs
+
+- Road classes with ROW width, pavement width, boulevard and sidewalk configuration (e.g. local 18 m, collector 23 m, laneway 8 m; all user-defined).
+- Connection points to existing streets (user-placed), intersection spacing minimums, intersection angle tolerance, corner rounding / daylight triangles, curve radii by class.
+- Maximum block length (drives mid-block connections, see Section 9), cul-de-sac permitted yes/no and maximum length.
+- Target pattern: grid, modified grid, loop-and-lollipop, curvilinear, user sketch.
+
+### 6.2 Algorithm (v1)
+
+- **User-guided first.** User sketches centrelines; tool snaps to standards (radii, ROW, intersection angles) and builds ROW polygons.
+- **Assisted generation second.** Given block depth (from the lot solver: 2 x lot depth, or 2 x lot depth + lane for rear-lane product), propose parallel streets at that spacing across a block, connected to fixed access points. Score by developable area, block length compliance, connectivity index.
+- Fully automatic network design for irregular sites is a later phase and should not block v1.
+
+---
+
+## 7. Lot fabric generator (`lot_fabric`)
+
+This is the heart of the subdivision side.
+
+### 7.1 Housing typologies (each a parameterised type, all dimensions from ruleset)
+
+| Typology | Key parameters |
+|---|---|
+| Detached (S, M, L variants) | Min frontage, min depth, setbacks (front, side, exterior side, rear), coverage max, landscape min, garage type (front/rear) |
+| Semi-detached | Pair frontage, per-unit frontage, side yard on open side |
+| Street townhouse | Unit width, block length min/max (units per block), end-unit side yard |
+| Rear-lane townhouse | Unit width, lane width, rear yard to lane |
+| Back-to-back townhouse | Unit width, block depth, max units per block, end setbacks |
+| Stacked townhouse | Unit width, stack depth, amenity requirement |
+| Back-to-back stacked | As above combined |
+| Low-rise apartment block | Envelope, height, angular plane, amenity, parking |
+| Mid-rise block | As above plus stepbacks |
+| High-rise block | Podium/tower, tower separation, floor plate max |
+
+Users can create custom typologies.
+
+### 7.2 Mix control
+
+- User sets a target mix by **units**, **frontage share**, or **lot count**, per block (e.g. 40% detached, 30% semis, 30% townhouses).
+- Optional **size mix** within a typology (e.g. detached: 30% 11 m, 50% 12.2 m, 20% 15 m lots).
+- Placement rules: e.g. "townhouses front collectors", "larger lots on corners or abutting existing low-rise", "gradient: higher density toward the station", "no more than N identical lots in a row".
+- Solver reports achieved mix versus target with the reason for any gap.
+
+### 7.3 Algorithm (v1)
+
+1. For each street-fronting edge of a block, compute frontage segments (corner lots get flankage rules).
+2. Determine lot depth from block depth (split at the block's medial line, or at lane for rear-lane product).
+3. Allocate frontage to typologies to approach the target mix (integer programming or greedy with backtracking; start greedy).
+4. Cut lots perpendicular to frontage; handle curved frontages by measuring at setback line (make this a ruleset option, since by-laws differ on where frontage is measured).
+5. Resolve irregular remnants: merge into neighbours, assign as walkway / landscape block, or flag.
+6. Place building envelope from setbacks; check coverage, landscape, driveway width and soft landscaping rules per lot.
+7. Number lots and blocks.
+
+### 7.4 Per-lot checks
+
+Frontage, area, depth, every yard, coverage, landscaped open space, driveway width, parking per unit, corner sight triangle. Each lot gets a pass / flex / relief status, colour-coded.
+
+---
+
+## 8. Pattern presets
+
+A preset bundles programs, typology mix, road style and principles into a one-click starting point that is then editable.
+
+- **Conventional greenfield subdivision** (curvilinear, front-garage detached and semis)
+- **Compact greenfield** (modified grid, rear-lane towns, mixed frontages)
+- **Cluster / conservation subdivision** (smaller lots grouped, target % of site retained as common open space or natural area)
+- **TOD neighbourhood** (density gradient from a station point, mid-rise at the core, fine grid, reduced parking ratios)
+- **Reurbanizing arterial / plaza redevelopment** (perimeter mid-rise, internal private streets, POPS, mid-block connections, surface parking phased out)
+- **Infill townhouse site** (private road, POTL or condo blocks, visitor parking)
+
+---
+
+## 9. Planning principles as layout drivers
+
+Principles are implemented as **constraints or scored objectives** that generators respect. Each has a weight slider and a visible metric.
+
+| Principle | Implementation | Metric shown |
+|---|---|---|
+| Transit-oriented development | Density gradient by walking distance from station node; reduced parking rate zones | Units within 500 m / 800 m walk |
+| Mid-block connections | Any block edge exceeding max block length gets a pedestrian connection inserted | Max block length, % compliant |
+| Active transportation | Path network continuity, connections to external trails, cycling facility on collectors | Intersection density, route directness ratio |
+| Cluster development | Lot sizes reduced to preserve a target open space share | % site in common open space |
+| Walkability to amenities | Distance from every lot to park, school block, commercial block | % lots within 400 m of a park |
+| Parking minimization | Parking maxima, shared parking, phasing | Stalls per unit, surface parking area |
+
+Network metrics use a proper graph (pedestrian network built from sidewalks, paths and crossings), not straight-line distance.
+
+---
+
+## 10. Stage 1: the coloured mock-up
+
+- Fast, interactive, rough. Regeneration under ~1 second for a single block, a few seconds for a full site.
+- Colour by program (residential types, parking, landscape, road, park, SWM) with a toggle to colour by compliance status (pass / flex / relief).
+- Live statistics panel: site area, area by block and use, units by type, density (units/ha, people/ha with configurable persons-per-unit), parkland dedication required versus provided, parking provided versus required, landscape %, road %.
+- Scenario manager: duplicate, rename, compare two or more scenarios side by side with a delta table.
+- Undo/redo and autosave.
+
+---
+
+## 11. Stage 2: drafted output
+
+Triggered when the user "locks" a scenario. Converts schematic geometry into drafting-grade line work.
+
+### 11.1 Draft plan of subdivision output
+
+Target the information a draft plan must show under **Planning Act s. 51(17)** (boundaries, lot and block layout and dimensions, street layout and widths, existing uses and features, adjacent land uses, services, etc.), plus a standard key plan and statistics table.
+
+- Lots and blocks with frontage, depth and area labels; lot/block numbering.
+- Street ROWs with widths, names (placeholders), centreline curve data (radius, arc length, chord).
+- Daylight triangles, reserves (0.3 m reserves as an option), easements.
+- Land use schedule table (lots, blocks, units, area, %).
+- Title block, north arrow, scale bar, owner's and surveyor's certificate placeholders.
+
+### 11.2 Site plan level output (parking and blocks)
+
+- Stall striping, stall numbering optional, dimension strings for stalls and aisles, radii callouts, accessible symbols, pedestrian routes, landscape areas, light standard symbols, site statistics table.
+
+### 11.3 Formats
+
+- **DXF** with a defined layer standard (configurable; default layer naming loosely after NCS / AIA conventions). Must-have.
+- **PDF** at standard sheet sizes and scales.
+- **GeoJSON** of every layer (for GIS and zoning-as-code analysis).
+- **CSV/XLSX** statistics and the relief schedule.
+- DWG later via conversion.
+
+### 11.4 Precision requirements
+
+- Internal geometry in metres, double precision, in a projected CRS (default NAD83 / UTM 17N for Toronto; user-selectable).
+- Closure checks on every lot (area by coordinates must match label to 0.01 m²).
+- Dimensions rounded only at labelling, never in stored geometry.
+
+---
+
+## 12. Out of scope for v1 (explicitly)
+
+- Grading, servicing design, stormwater calculations (placeholder SWM blocks only).
+- Lighting photometrics (pole placement and spacing only).
+- Architectural floor plans or unit layouts.
+- Cost estimating and pro formas (a simple yield export is enough; pro forma could be a later module).
+- Legal survey accuracy: output is a planning-level draft, not a registered plan. State this on every exported sheet.
+
+---
+
+## 13. Technical architecture (recommended)
+
+### 13.1 Stack
+
+| Layer | Choice | Why |
+|---|---|---|
+| App | TypeScript, React, Vite | Mainstream, Claude Code works well with it |
+| Canvas | Konva.js or PixiJS for editing; optional MapLibre underlay for real-world context | Node editing performance; map context when georeferenced |
+| Geometry | Clipper2 (offsets, booleans, via WASM), Turf.js / JSTS (spatial ops), a straight-skeleton library for medial lines | Robust polygon ops are the whole game |
+| Solvers | TypeScript in Web Workers; option to move heavy solvers to Python (Shapely, OR-Tools) behind an API later | Keeps v1 client-only and fast |
+| Rules | JSON Schema-validated ruleset files; small expression evaluator for conditional rules | Declarative, ready to be a compile target |
+| State | Zustand or Redux Toolkit, with command pattern for undo/redo | Scenario and history management |
+| Storage | Local first (IndexedDB), project export as a single `.plot.json` | No backend needed for MVP |
+| Export | `dxf-writer` or `makerjs` for DXF; `pdf-lib` or server-side render for PDF | Proven libraries |
+| Import | `dxf-parser`, `shpjs`, PDF.js for underlays | |
+| Tests | Vitest for unit/geometry, Playwright for UI flows | Geometry needs heavy test coverage |
+
+### 13.2 Module layout
+
+```
+/src
+  /core        zone tree, programs, scenario model, area accounting
+  /geometry    wrappers around Clipper2/Turf, skeleton, snapping, precision utils
+  /rules       ruleset schema, loader, evaluator, compliance engine, relief schedule
+  /generators
+    /parking
+    /roads
+    /lots
+    /massing
+    /paths
+  /principles  scoring functions and metrics
+  /editor      canvas, pen tool, node editing, selection, snapping UI
+  /panels      stats, mix controls, ruleset editor, scenario compare
+  /io          importers and exporters (dxf, geojson, pdf, csv)
+  /drafting    stage 2 line work, dimensioning, labelling, sheet layout
+/rulesets
+  toronto-569-2013/   chapter-200-parking.json, chapter-230-bicycle.json, residential-zones.json
+  template/           blank ruleset for other municipalities
+/fixtures      sample surveys and expected outputs for tests
+```
+
+### 13.3 Key design rules for the codebase
+
+- Generators are **pure functions**: `(zone, ruleset, params, pinned) => { geometry, metrics, violations }`. No UI code in generators.
+- Every number a generator uses must come from the ruleset or params, never a literal. Lint for this.
+- Every violation object includes `ruleId`, `citation`, `required`, `provided`, `delta`, `geometryRef`.
+- Geometry functions get property-based tests (e.g. lots always partition the block with no gaps or overlaps above tolerance).
+
+---
+
+## 14. Build plan (phases for Claude Code)
+
+Each phase ends with something usable. Do not start a phase until the previous one's acceptance criteria pass.
+
+### Phase 0: Ruleset foundation (before any UI)
+- Define the ruleset JSON Schema, including conditional rules (angle-dependent aisle widths) and citations.
+- Transcribe Toronto 569-2013 Chapter 200 (parking space and aisle dimensions, accessible parking, related provisions) into `chapter-200-parking.json` directly from the current consolidated by-law text. A maintainer reviews every value against the by-law before Phase 1 relies on it.
+- Build the evaluator and compliance engine with unit tests.
+- **Accept when:** a test can ask "aisle width required for 60 degree, one-way" and get the right value with its citation.
+- **Status (December 2026): built, awaiting by-law review.** The acceptance test passes (5.5 m, 200.5.1(3)(B)). Notes from the build:
+  - Toronto does not vary aisle width by one-way or two-way operation, so the Toronto rule ignores direction; the schema still supports it for other by-laws (see the template).
+  - Rules carry a `status` (`transcribed`, `verified`, `under-appeal`, `open-question`) so unreviewed or contested values are visible in every output.
+  - Rule conditions and formulas use a small, safe expression language (no `eval`) and may only read inputs the rule declares; the loader rejects anything else.
+  - Chapter 200 parking rates (Table 200.5.10.1), visitor parking and Chapter 230 bicycle parking are not transcribed yet.
+
+### Phase 1: Editor and parking MVP
+- Canvas with node-based pen, snapping, numeric edge entry, DXF and GeoJSON import.
+- Single zone with `surface_parking` program; bay-packing solver; islands; accessible stalls; stats panel.
+- **Accept when:** a drawn irregular polygon of about 1 ha produces a compliant layout with correct counts in under 2 seconds, and editing a node regenerates live.
+
+### Phase 2: Zone tree and road + lot basics
+- Nested zones, program assignment, ruleset inheritance and overrides.
+- User-sketched road centrelines snapped to ROW standards.
+- Lot solver for one typology on rectilinear blocks, then multiple typologies with mix targets.
+- **Accept when:** a 10 ha rectangular parcel with sketched streets yields a lot fabric hitting a 3-type mix within 5% of target, with per-lot compliance.
+
+### Phase 3: Irregular sites, flex and relief modes
+- Curved frontages, corner lots, remnant handling.
+- Flex sliders and relief mode with the relief schedule export.
+- Scenario manager and side-by-side compare.
+- **Accept when:** the same block can be shown as-of-right versus reduced frontage, with a unit delta and a relief schedule listing every affected lot.
+
+### Phase 4: Patterns and principles
+- Pattern presets, pedestrian network graph, mid-block connection insertion, TOD gradient, cluster open space target, metrics panel.
+- Apartment block massing placer (envelope only).
+- **Accept when:** toggling the TOD preset with a station point visibly changes density distribution and the walkshed metric updates.
+
+### Phase 5: Drafting output
+- Stage 2 line work, dimensioning, curve data, labelling, statistics tables, title block, DXF layer standard, PDF sheets.
+- **Accept when:** an exported DXF opens cleanly in AutoCAD / QGIS with correct layers, closed lot polygons and areas matching labels.
+
+### Phase 6: Extensibility
+- Ruleset editor UI and a "new municipality" template; import of rulesets compiled from a zoning-as-code source.
+- DWG import via conversion; optional Python solver service.
+
+---
+
+## 15. Starter `CLAUDE.md` for the repo
+
+```markdown
+# Plot: project instructions
+
+## What this is
+A site and subdivision layout tool. Read SPEC.md before any work. This is a public repository: see Privacy below. Follow the phase plan in SPEC.md section 14; do not jump ahead.
+
+## Non-negotiables
+- Generators are pure functions. No UI imports in /generators, /rules, /geometry.
+- No numeric literals for planning standards in code. Every standard comes from a ruleset file with a citation.
+- All geometry in metres in a projected CRS. Round only at display/label time.
+- Every violation includes ruleId, citation, required, provided, delta, geometryRef.
+- Geometry changes need tests, including property-based tests for partitioning (no gaps, no overlaps beyond 1e-6 m²).
+
+## Privacy (public repository)
+- No client data, ever. Fixtures are synthetic or from open data with a compatible licence (e.g. City of Toronto open data), and each fixture notes its source.
+- Other than the creator credit, no personal names, email addresses, local file paths, firm names or client project names in code, comments, fixtures, docs or commit messages.
+- Saved projects (`*.plot.json`), surveys and exports stay out of git; .gitignore covers them.
+- No API keys or tokens in the repo; use environment variables and keep `.env` ignored.
+
+## Workflow
+- Before writing a generator, write its tests against a fixture in /fixtures.
+- Keep each PR to one capability. Update SPEC.md if a design decision changes.
+- When a by-law value is uncertain, add it to /rulesets/OPEN_QUESTIONS.md for maintainer review; do not guess.
+
+## Commands
+- npm run dev, npm test, npm run test:e2e, npm run lint
+```
+
+---
+
+## 16. Open questions
+
+1. Is the primary user a single practitioner first, or many firms from day one? This changes how much effort goes into the ruleset editor UI early.
+2. Which second by-law should be encoded first to prove portability: Richmond Hill, Hamilton, or a Region of Peel municipality?
+3. For subdivision outputs, do you want POTL / condominium block distinctions in v1 (common element roads, visitor parking), or freehold only?
+4. Should a zoning-as-code language be the ruleset source from the start, or follow once the JSON schema stabilizes? (Recommendation: JSON first, the language compiles to it later.)
+5. Hosting: local-only desktop-style app, or a hosted web app that can be shared with clients?
+
+---
+
+## 17. Open source building blocks
+
+Check every licence before adding a dependency. Prefer MIT, BSD, Apache 2.0 or BSL-1.0. Keep anything GPL or AGPL out of the core.
+
+| Need | Library | Licence | Notes |
+|---|---|---|---|
+| Offsets, booleans, triangulation | `clipper2-ts` (TypeScript port of Clipper2) or `clipper2-wasm` | BSL-1.0 | Setbacks, landscape strips, clipping bays to the site. Core dependency |
+| Straight skeleton / medial lines | `straight-skeleton` (CGAL via Wasm) or `@matthewjacobson/str8` | Wrapper MIT; confirm the bundled CGAL package licence before shipping | Splitting blocks into lot depths, curved frontages |
+| General spatial ops | Turf.js | MIT | Areas, buffers, nearest points, GeoJSON handling |
+| Node pen / Bezier editing | Paper.js (path editing) or Konva (canvas performance) | MIT | Paper.js is closest to Illustrator-style node editing |
+| DXF read | `dxf-parser` (most 2D entities, layers; no block inserts) or `dxf` (denormalises blocks) | MIT | Use `dxf` when surveys use blocks |
+| DXF write | `@tarikjabiri/dxf` | MIT | Tested in AutoCAD and LibreCAD |
+| DWG | ODA File Converter (freeware, CLI) as an external step; LibreDWG is GPLv3 | Freeware / GPL | Call as a separate process, never link |
+| Optimisation | Google OR-Tools | Apache 2.0 | Housing mix allocation as integer programming (Phase 3+) |
+| Pedestrian network metrics | cityseer (Python), OSMnx, momepy | AGPL / MIT / BSD (check) | Reference methods for walkshed and centrality; reimplement simple metrics in TypeScript rather than bundling |
+
+**Prior art to study (not dependencies)**
+- Vanegas et al., "Procedural Generation of Parcels in Urban Modeling" (Eurographics 2012): the standard skeleton and OBB lot subdivision methods. `stavguo/obb-parcelling` is a small readable implementation.
+- Parking Solver (free Grasshopper plugin) and the McNeel forum parking generator script: bay-packing logic.
+- TestFit and Giraffe help pages: UI patterns for islands, open edges and per-edge handles.
+

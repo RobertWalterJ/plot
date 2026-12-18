@@ -1,0 +1,36 @@
+# Dependencies and builds
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# User data: never commit real projects, surveys or exports
+*.plot.json
+*.dwg
+/private/
+/projects/
+/exports/
+# Survey files are allowed only under fixtures/ (synthetic or open data)
+*.dxf
+*.shp
+*.shx
+*.dbf
+*.prj
+!fixtures/**/*.dxf
+!fixtures/**/*.shp
+!fixtures/**/*.shx
+!fixtures/**/*.dbf
+!fixtures/**/*.prj
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/settings.local.json

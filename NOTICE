@@ -1,0 +1,11 @@
+Plot
+Copyright 2026 Robert Walter-Joseph
+
+Created and designed by Robert Walter-Joseph (https://github.com/RobertWalterJ).
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Ruleset files under rulesets/ transcribe provisions of municipal zoning
+by-laws, with citations, for planning analysis. The by-laws themselves are
+public law; consult the official consolidation before relying on any value.
+Outputs of this software are planning-level drafts, not legal surveys.

@@ -1,0 +1,34 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "template/example",
+  "name": "Template ruleset: copy this to start a new municipality",
+  "jurisdiction": "Name of the municipality",
+  "document": "Full title of the zoning by-law",
+  "sourceVersion": "Consolidation date shown on the source",
+  "sourceUrl": "https://example.org/zoning-by-law",
+  "review": "Who transcribed it, when, and from which source. Set each rule's status to 'verified' once a reviewer has checked it.",
+  "rules": [
+    {
+      "id": "parking.driveAisle.width",
+      "title": "Minimum drive aisle width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        { "name": "stallAngle", "type": "number", "unit": "degrees" },
+        { "name": "oneWay", "type": "boolean" }
+      ],
+      "citation": {
+        "document": "Zoning by-law title",
+        "clause": "Section and clause number",
+        "text": "Paste the verbatim text of the provision here."
+      },
+      "status": "transcribed",
+      "cases": [
+        { "when": "stallAngle >= 70", "value": 0 },
+        { "when": "stallAngle < 70 && oneWay", "value": 0 },
+        { "when": "stallAngle < 70 && !oneWay", "value": 0 }
+      ],
+      "notes": "Replace the zeros with the by-law's values. Rule ids should match the Toronto ruleset where the concept is the same, so generators work unchanged."
+    }
+  ]
+}
