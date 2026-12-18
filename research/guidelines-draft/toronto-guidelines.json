@@ -1,0 +1,1302 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "toronto-guidelines/urban-design",
+  "name": "City of Toronto urban design guidelines (measurable guidelines, not zoning): mid-rise, tall building, townhouse and low-rise, green streets, Toronto Green Standard parking trees",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "Several City of Toronto guideline documents; each rule's citation names its own document",
+  "sourceVersion": "Mid-Rise Building Design Guidelines 2024 (cover marked DRAFT); Performance Standards for Mid-Rise Buildings May 2010; Tall Building Design Guidelines May 2013; Townhouse and Low-Rise Apartment Guidelines January 2018; Green Streets Technical Guidelines Version 1.0 November 2017; Toronto Green Standard Version 4 web page",
+  "sourceUrl": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/design-guidelines/",
+  "review": "Draft transcription from the source PDFs, 2026-12-18. Guidelines are not by-law requirements: each document says it should be applied with flexibility and read with the Official Plan and zoning. Page numbers are the printed page numbers, with the PDF page in brackets where they differ. The Design Guidelines for Greening Surface Parking Lots (2013) could not be retrieved, so no rules are transcribed from it. See research/urban-design-guidelines.md.",
+  "rules": [
+    {
+      "id": "guideline.midrise.height.max",
+      "title": "Mid-rise maximum height (2024 guidelines)",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "rowWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Width of the adjacent street right-of-way, metres."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.1(a), p. 50 (PDF p. 56)",
+        "text": "The Official Plan states that “mid-rise buildings will be designed to have heights generally no greater than the width of the right-of-way that it fronts onto”. a. Mid-rise building scale is contextual and maximum building height corresponds to the right-of-way (ROW) width ranging from 5 storeys (16.5m) up to 14 storeys (45m).",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "expr": "rowWidth",
+      "notes": "Height is generally no greater than ROW width (ROW 16.5 m to 45 m). Guideline 3.1(c) allows more on deep lots if criteria are met. Source heading says the guidelines are DRAFT (2024); see the report for status."
+    },
+    {
+      "id": "guideline.midrise.streetwall.height.min",
+      "title": "Mid-rise minimum streetwall height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.2.2(d), p. 55 (PDF p. 61)",
+        "text": "In the absence of an existing or planned streetwall height context, provide a streetwall height between 3 storeys (10.5m) and 80% of the adjacent street right-of-way width, up to a limit of 8 storeys (25.5m) in height.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 10.5
+    },
+    {
+      "id": "guideline.midrise.streetwall.height.max",
+      "title": "Mid-rise maximum streetwall height",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "rowWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Width of the adjacent street right-of-way, metres."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.2.2(d), p. 55 (PDF p. 61)",
+        "text": "In the absence of an existing or planned streetwall height context, provide a streetwall height between 3 storeys (10.5m) and 80% of the adjacent street right-of-way width, up to a limit of 8 storeys (25.5m) in height.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "expr": "min(0.8 * rowWidth, 25.5)",
+      "notes": "Applies only where no existing or planned streetwall context exists. Guideline 3.2.2(e) allows up to 20 m on ROW under 27 m (see guideline.midrise.streetwall.height.max-narrow-row)."
+    },
+    {
+      "id": "guideline.midrise.streetwall.height.max-narrow-row",
+      "title": "Mid-rise increased streetwall height on narrow streets",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.2.2(e), p. 55 (PDF p. 61)",
+        "text": "An increased streetwall height, up to 6 storeys (20m), may be appropriate along the streets with a ROW width of less than 27metres, provided the development meets other guidelines in this document, including, but not limited to, compatibility and fit with the surrounding context, heritage conservation, and sun/shadow performance.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 20,
+      "notes": "Applies only where ROW width is under 27 m. 'May be appropriate', not a default."
+    },
+    {
+      "id": "guideline.midrise.stepback.front.min",
+      "title": "Mid-rise pedestrian perception step-back above streetwall",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.2.2(g), p. 55 (PDF p. 61)",
+        "text": "The minimum dimension of the pedestrian perception step-back above the streetwall height should be no less than 3.0 metres to maintain the legibility and prominence of the streetwall and create opportunities for terraces and balconies above of a sufficient depth.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "guideline.midrise.sidewalk-zone.min",
+      "title": "Mid-rise sidewalk zone width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.2.4 intro, p. 60 (PDF p. 66)",
+        "text": "The front façade of mid-rise buildings should establish a front setback line that appropriately responds to the existing and planned context, while providing a sidewalk zone at least 6.0 metres in width wherever possible.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 6.0,
+      "notes": "Sidewalk zone is public boulevard plus private setback measured from the curb. Guideline 4.1(a) repeats the 6 m minimum."
+    },
+    {
+      "id": "guideline.midrise.pedestrian-clearway.min",
+      "title": "Mid-rise pedestrian clearway width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "4.1(b), p. 92 (PDF p. 98)",
+        "text": "The pedestrian clearway should have a minimum dimension of 2.1 metres and should be free of obstructions and ideally located away from the curb to ensure the safety and comfort of pedestrians.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.1
+    },
+    {
+      "id": "guideline.midrise.planting-zone.width.min",
+      "title": "Mid-rise tree planting zone width in sidewalk zone",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "4.1(c), p. 92 (PDF p. 98)",
+        "text": "The sidewalk zone should incorporate a landscape/tree planting zone, with a minimum planter width of 1.9 metres to support a continuous row of trees along the street.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.9
+    },
+    {
+      "id": "guideline.midrise.setback.front.residential.min",
+      "title": "Mid-rise landscaped front setback in residential contexts",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.2.4(j), p. 61 (PDF p. 67)",
+        "text": "In residential contexts, the front façade of mid-rise buildings should provide a minimum 3.0-metre landscaped setback to enhance the quality of the public realm spaces and provide privacy for residents at the lower level of the mid-rise buildings.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "guideline.midrise.setback.rear.min",
+      "title": "Mid-rise rear setback to abutting properties",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.3.1(a), p. 63 (PDF p. 69)",
+        "text": "This transition should include a minimum setback of 7.5 metres from the rear property line to the mid-rise building face.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 7.5,
+      "notes": "Public laneway width may be included (3.3.1(m)); measured from lane centreline where a mid-rise or tall building is across the lane (3.3.1(n)). Reducible to 2.5 m on some corner sites facing the side street if conditions in 3.3.1(e) are met."
+    },
+    {
+      "id": "guideline.midrise.stepback.rear.min",
+      "title": "Mid-rise rear step-back for buildings over 20 m",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.3.1(c), p. 63 (PDF p. 69)",
+        "text": "For mid-rise buildings with heights greater than 20 metres (6 storeys), a 2.5-metre stepback should be provided along the rear of the building,",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.5,
+      "notes": "Applies only when height exceeds 20 m (6 storeys). The PDF text of the sentence is cut off after 'building,' followed by '7th storey.'; the quote stops at the comma. 3.3.1(b): no step-backs required up to 20 m. 3.3.1(d) allows a larger setback (Figure 3.3.3 shows 10 m) instead of the step-back, site by site."
+    },
+    {
+      "id": "guideline.midrise.setback.rear.landscape.min",
+      "title": "Mid-rise unencumbered landscaped rear setback",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.3.1(k), p. 65 (PDF p. 71)",
+        "text": "A minimum 2.5-metre unencumbered landscaped setback should be provided along the rear property line, wherever possible, to mitigate development impact, support mature canopy trees and allow for the planting of new trees where possible that can grow to maturity.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.5
+    },
+    {
+      "id": "guideline.midrise.setback.rear.park.min",
+      "title": "Mid-rise rear setback to parks, open space or natural areas",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.3.2(a), p. 67 (PDF p. 73)",
+        "text": "the transition for mid-rise buildings will include a minimum rear setback of 10 metres to the building face from the property line, or a greater setback where prescribed by natural heritage/ravine bylaw requirements.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 10,
+      "notes": "Applies where separated from the park by a rear public laneway and/or driveway. 3.3.2(e) permits 6 m minimum where there is no public lane and vehicular access is not appropriate. 3.3.2(b) adds a 2.5 m rear step-back between the 3rd and 7th storey."
+    },
+    {
+      "id": "guideline.midrise.separation.min",
+      "title": "Mid-rise separation between mid-rise buildings (same or adjacent site)",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Height of the building or building element, in storeys."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.3.1(f), p. 64 (PDF p. 70)",
+        "text": "When a building is on an adjacent property or proposed as part of the same development as the mid-rise building, the following separation distances apply",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "storeys <= 6",
+          "value": 15,
+          "citation": {
+            "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+            "clause": "3.3.1(f)(i), p. 64 (PDF p. 70)",
+            "text": "Up to a height of 6 storeys, a minimum separation distance of 15 metres should be provided;",
+            "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+          }
+        },
+        {
+          "when": "true",
+          "value": 20,
+          "citation": {
+            "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+            "clause": "3.3.1(f)(ii), p. 64 (PDF p. 70)",
+            "text": "For mid-rise buildings, or building elements, taller than 6 storeys, a minimum separation distance of 20 metres should be provided;",
+            "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+          }
+        }
+      ],
+      "notes": "3.3.1(f)(iii): additional separation may be required where height exceeds the 1:1 ratio or frontage exceeds 60 m."
+    },
+    {
+      "id": "guideline.midrise.setback.side.no-windows.min",
+      "title": "Mid-rise side yard setback, no primary windows (up to 20 m tall)",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.4.2(c), p. 77 (PDF p. 83)",
+        "text": "For mid-rise buildings that are 20 metres (6 storeys) in height or less, a minimum side yard setback of 2.4 metres should be provided where no primary windows are located along the side elevations.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.4,
+      "notes": "Table 2 (p. 78): secondary windows 2.4 m at streetwall level and 5.5 m above; no windows 0 m at streetwall level, blank facades not permitted above."
+    },
+    {
+      "id": "guideline.midrise.setback.side.primary-windows.min",
+      "title": "Mid-rise side yard setback with primary windows",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.4.2(d), p. 77 (PDF p. 83)",
+        "text": "Where primary windows are located along the side elevations of a new mid-rise building, a minimum side yard setback of 5.5 metres should be provided from the side property line in order to create appropriate facing conditions and maintain appropriate separation between windows, and to provide sky views and increased sunlight access on the adjacent street and open spaces.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 5.5
+    },
+    {
+      "id": "guideline.midrise.setback.side.perpendicular.min",
+      "title": "Mid-rise side setback, perpendicular or long side elevations with primary windows",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.4.2(e), p. 77 (PDF p. 83)",
+        "text": "For mid-rise buildings oriented perpendicular to the street, or with long side elevations with primary windows, a minimum setback of 7.5 metres should be provided from the side property line.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 7.5
+    },
+    {
+      "id": "guideline.midrise.setback.side.above-streetwall.min",
+      "title": "Mid-rise side set back of floors above the streetwall (buildings over 6 storeys)",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.4.1(e), p. 72 (PDF p. 78)",
+        "text": "For buildings taller than 6 storeys, floors above the streetwall should be set back from the side lot lines by a minimum of 5.5 metres to provide sky views and increased sunlight access on the adjacent public street(s).",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 5.5
+    },
+    {
+      "id": "guideline.midrise.separation.wings.min",
+      "title": "Mid-rise separation between wings with primary side windows",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "facadeLength",
+          "type": "number",
+          "unit": "m",
+          "description": "Length of the facade with primary windows facing the side property line."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.4.2(i), p. 78 (PDF p. 84)",
+        "text": "When mid-rise buildings or wings of a mid-rise building have primary windows along the side elevation, the following separation distances apply:",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "facadeLength < 25",
+          "value": 11,
+          "citation": {
+            "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+            "clause": "3.4.2(i)(i), p. 78 (PDF p. 84)",
+            "text": "For building façades less than 25 metres in length with primary windows facing the side property lines, a minimum separation distance of 11 metres should be provided.",
+            "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+          }
+        },
+        {
+          "when": "true",
+          "value": 15,
+          "citation": {
+            "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+            "clause": "3.4.2(i)(ii), p. 78 (PDF p. 84)",
+            "text": "For building façades exceeding 25 metres in length with primary windows facing the side property lines, a minimum separation distance of 15 metres should be provided.",
+            "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+          }
+        }
+      ],
+      "notes": "A facade of exactly 25 m falls between the two source sentences ('less than' and 'exceeding'); this draft treats it as the 15 m case. Verify with the City."
+    },
+    {
+      "id": "guideline.midrise.courtyard.width.min",
+      "title": "Mid-rise courtyard width between building wings",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "avgWingHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "Average height of the building wings facing the courtyard."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "1.3.1(e), p. 28 (PDF p. 34)",
+        "text": "Courtyard width should be proportionate to the average height of the building wings, at an approximate ratio of 1:1, or a minimum of 15 metres, whichever is greater.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "expr": "max(15, avgWingHeight)"
+    },
+    {
+      "id": "guideline.midrise.setback.side.wing.min",
+      "title": "Mid-rise mid-block wing minimum side setback",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "1.3.1 (deep mid-block sites) b., p. 27 (PDF p. 33)",
+        "text": "Provide a minimum setback of 7.5 metres from the side property line to achieve a minimum separation distance of 15 metres between proposed mid-block wing(s) and future development to allow for facing windows as well as access to sunlight, soft landscaping and pedestrian connections.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 7.5
+    },
+    {
+      "id": "guideline.midrise.wing.height.max",
+      "title": "Mid-rise mid-block wing maximum height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "1.3.1 (deep mid-block sites) c., p. 27 (PDF p. 33)",
+        "text": "Mid-block, mid-rise wings should generally not be taller than 20 metres (or approximately 6 storeys).",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 20
+    },
+    {
+      "id": "guideline.midrise.ground-floor.height.min",
+      "title": "Mid-rise ground floor floor-to-floor height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.6(a), p. 82 (PDF p. 88)",
+        "text": "Ground floor heights should be a minimum of 4.5 metres (floor to floor, measured from average grade) to accommodate retail uses and provide sufficient clearance for trucks into internal spaces of a building.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 4.5,
+      "notes": "3.6(b): may be reduced in the residential context if the primary uses are residential at grade."
+    },
+    {
+      "id": "guideline.midrise.frontage.width.max",
+      "title": "Mid-rise continuous frontage before articulation is needed",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.5, p. 79 (PDF p. 85)",
+        "text": "Where mid-rise building frontages are more than 60 metres in width, building massing should be articulated or “broken up” to ensure that façades are not overly long.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 60
+    },
+    {
+      "id": "guideline.midrise.penthouse.height.max",
+      "title": "Mid-rise mechanical penthouse allowance above height limit",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.8, p. 85 (PDF p. 91)",
+        "text": "Mechanical penthouses may exceed the maximum height limit by up to 5 metres and should respect building envelope controls such as step-backs.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 5
+    },
+    {
+      "id": "guideline.midrise.balcony.tree-clearance.min",
+      "title": "Mid-rise balcony horizontal clearance from tree planting zones",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.7(c), p. 83 (PDF p. 89)",
+        "text": "Balconies or other permanent building elements should not encroach into the public right of way or front yard setback and should ensure at least 3 metres of horizontal clearance is maintained from tree planting zones.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "guideline.midrise.lot-depth.ideal.min",
+      "title": "Mid-rise ideal minimum lot depth by ROW width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "rowWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Width of the adjacent street right-of-way, metres."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "1.3, Table 1, p. 25 (PDF p. 31)",
+        "text": "Table 1: Ideal Lot Depth in relation to the adjacent Right-of-Way Width and Building Height*",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "rowWidth <= 20",
+          "value": 30,
+          "note": "Table 1 row: R.O.W. 20 m, ideal lot depth 30 m, building height 20 m (6 storeys)."
+        },
+        {
+          "when": "rowWidth <= 27",
+          "value": 34,
+          "note": "Table 1 row: R.O.W. 27 m, ideal lot depth 34 m, building height 27 m (8 storeys)."
+        },
+        {
+          "when": "rowWidth <= 30",
+          "value": 34,
+          "note": "Table 1 row: R.O.W. 30 m, ideal lot depth 34 m, building height 30 m (9 storeys)."
+        },
+        {
+          "when": "rowWidth <= 36",
+          "value": 36,
+          "note": "Table 1 row: R.O.W. 36 m, ideal lot depth 36 m, building height 36 m (11 storeys)."
+        },
+        {
+          "when": "true",
+          "value": 37,
+          "note": "Table 1 row: R.O.W. 45 m, ideal lot depth 37 m, building height 45 m (14 storeys)."
+        }
+      ],
+      "notes": "Table 1 lists only ROW widths 20, 27, 30, 36 and 45 m. The thresholds in 'when' (round up to the next listed row) are this draft's reading for in-between widths, not source text. Assumes a double-loaded corridor bar building with an 18 m upper storey depth (1.3, p. 24)."
+    },
+    {
+      "id": "guideline.midrise2010.height.min",
+      "title": "2010 Performance Standards minimum building height at street frontage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Avenues and Mid-Rise Buildings Study, Section 3: Performance Standards for Mid-Rise Buildings (May 2010)",
+        "clause": "Performance Standard 2, p. 42 (PDF p. 14)",
+        "text": "All new buildings on the Avenues must achieve a minimum height of 10.5 metres (3 storeys) at the street frontage.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/08/960c-Performance-Standards-for-Mid-Rise-Buildings.pdf"
+      },
+      "status": "transcribed",
+      "value": 10.5,
+      "notes": "Superseded by the 2024 guidelines according to the City web page (2010 Performance Standards replaced; 2016 Addendum stays in effect until Council adopts updated guidelines)."
+    },
+    {
+      "id": "guideline.midrise2010.height.max",
+      "title": "2010 Performance Standards maximum height on Avenues",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "rowWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Width of the adjacent street right-of-way, metres."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Avenues and Mid-Rise Buildings Study, Section 3: Performance Standards for Mid-Rise Buildings (May 2010)",
+        "clause": "Performance Standard 1, p. 36 (PDF p. 8)",
+        "text": "The maximum allowable height of buildings on the Avenues will be no taller than the width of the Avenue right-of-way, up to a maximum mid-rise height of 11 storeys (36 metres).",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/08/960c-Performance-Standards-for-Mid-Rise-Buildings.pdf"
+      },
+      "status": "transcribed",
+      "expr": "min(rowWidth, 36)",
+      "notes": "Superseded in part. The 2024 guidelines raise the ceiling to 14 storeys (45 m)."
+    },
+    {
+      "id": "guideline.midrise2010.angular-plane.front.angle.max",
+      "title": "2010 front angular plane angle",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Avenues and Mid-Rise Buildings Study, Section 3: Performance Standards for Mid-Rise Buildings (May 2010)",
+        "clause": "Performance Standard 4A rationale, p. 47 (PDF p. 19)",
+        "text": "An angular plane will be taken from a height equivalent to 80% of the R.O.W. width and subsequent storeys must fit within a 45-degree angular plane from this point.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/08/960c-Performance-Standards-for-Mid-Rise-Buildings.pdf"
+      },
+      "status": "transcribed",
+      "value": 45,
+      "notes": "The plane starts at the front property line (or setback line) at 80% of ROW width. The 2024 guidelines removed angular planes."
+    },
+    {
+      "id": "guideline.midrise2010.angular-plane.front.origin-height.max",
+      "title": "2010 front angular plane origin height",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "rowWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Width of the adjacent street right-of-way, metres."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Avenues and Mid-Rise Buildings Study, Section 3: Performance Standards for Mid-Rise Buildings (May 2010)",
+        "clause": "Performance Standard 4A rationale, p. 47 (PDF p. 19)",
+        "text": "An angular plane will be taken from a height equivalent to 80% of the R.O.W. width and subsequent storeys must fit within a 45-degree angular plane from this point.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/08/960c-Performance-Standards-for-Mid-Rise-Buildings.pdf"
+      },
+      "status": "transcribed",
+      "expr": "0.8 * rowWidth"
+    },
+    {
+      "id": "guideline.midrise2010.setback.rear.min",
+      "title": "2010 rear setback for deep properties abutting Neighbourhoods or open space",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Avenues and Mid-Rise Buildings Study, Section 3: Performance Standards for Mid-Rise Buildings (May 2010)",
+        "clause": "Performance Standard 5A, p. 52 (PDF p. 24)",
+        "text": "The transition for deep properties abutting Neighbourhoods and all properties abutting Parks and Open Space Areas, and Natural Areas will include a minimum setback of 7.5 metres to the building face and a 45-degree angular plane from the property line to a maximum height of 1:1.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/08/960c-Performance-Standards-for-Mid-Rise-Buildings.pdf"
+      },
+      "status": "transcribed",
+      "value": 7.5,
+      "notes": "Public laneway may be included in the setback. Deep lot threshold depends on ROW (Table 6, p. 53)."
+    },
+    {
+      "id": "guideline.midrise2010.angular-plane.rear.angle.max",
+      "title": "2010 rear angular plane angle",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Avenues and Mid-Rise Buildings Study, Section 3: Performance Standards for Mid-Rise Buildings (May 2010)",
+        "clause": "Performance Standard 5A, p. 52 (PDF p. 24)",
+        "text": "The transition for deep properties abutting Neighbourhoods and all properties abutting Parks and Open Space Areas, and Natural Areas will include a minimum setback of 7.5 metres to the building face and a 45-degree angular plane from the property line to a maximum height of 1:1.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/08/960c-Performance-Standards-for-Mid-Rise-Buildings.pdf"
+      },
+      "status": "transcribed",
+      "value": 45
+    },
+    {
+      "id": "guideline.midrise2010.angular-plane.rear.shallow-origin-height",
+      "title": "2010 rear angular plane origin height for shallow properties (above the 7.5 m setback line)",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Avenues and Mid-Rise Buildings Study, Section 3: Performance Standards for Mid-Rise Buildings (May 2010)",
+        "clause": "Performance Standard 5B, p. 54 (PDF p. 26)",
+        "text": "The transition for shallow properties abutting Neighbourhoods and Parks and Open Space Areas, and Natural Areas will include a minimum setback of 7.5 metres from the property line and a 45-degree angular plane from a height of 10.5 metres above the 7.5 metre setback line to a maximum height of 1:1.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/08/960c-Performance-Standards-for-Mid-Rise-Buildings.pdf"
+      },
+      "status": "transcribed",
+      "value": 10.5,
+      "notes": "Shallow means lot depth equal to or less than 32.6 m (20 m ROW), 41.0 m (27 m), 44.6 m (30 m) or 51.8 m (36 m), per Table 7 (p. 55)."
+    },
+    {
+      "id": "guideline.midrise2010.window.rear-distance.min",
+      "title": "2010 minimum distance of principal windows from rear property line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Avenues and Mid-Rise Buildings Study, Section 3: Performance Standards for Mid-Rise Buildings (May 2010)",
+        "clause": "Performance Standard 5A, p. 52 (PDF p. 24)",
+        "text": "In order to minimize overlook, principal windows should not be located closer than 10 metres from the rear property line and balconies should not be below 10.5 metres from grade from the rear property line.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/08/960c-Performance-Standards-for-Mid-Rise-Buildings.pdf"
+      },
+      "status": "transcribed",
+      "value": 10
+    },
+    {
+      "id": "guideline.midrise2010.stepback.front.min",
+      "title": "2010 pedestrian perception step-back dimension",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Avenues and Mid-Rise Buildings Study, Section 3: Performance Standards for Mid-Rise Buildings (May 2010)",
+        "clause": "Performance Standard 4B rationale, p. 48 (PDF p. 20)",
+        "text": "The minimum step-back dimension is 1.5 metres.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/08/960c-Performance-Standards-for-Mid-Rise-Buildings.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5,
+      "notes": "The 2024 guidelines raise this to 3.0 m."
+    },
+    {
+      "id": "guideline.tower.floorplate.max",
+      "title": "Tower floor plate, maximum gross area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.2.1, p. 50",
+        "text": "Limit the tower floor plate to 750 square metres or less per floor, including all built area within the building, but excluding balconies.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 750,
+      "notes": "Source allows flexibility on a site-specific basis for non-residential floors and for very tall buildings (50 to 60 storeys or more). A smaller plate may be needed to achieve setbacks and separation."
+    },
+    {
+      "id": "guideline.tower.stepback.min",
+      "title": "Tower step-back from base building face",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.2.2(b), p. 51",
+        "text": "Step back the tower, including balconies, 3 metres or greater from the face of the base building, along all street, park, and open space frontages (including publicly accessible or private shared open space and rooftop amenity within the site).",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "guideline.tower.frontage.to-grade.max",
+      "title": "Tower frontage that may extend to grade within the step-back",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.2.2(d), p. 51",
+        "text": "As an option within the stepback, up to one third of a point tower frontage along a street or open space may extend straight down to the ground.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "expr": "1 / 3"
+    },
+    {
+      "id": "guideline.tower.setback.lot-line.min",
+      "title": "Tower setback from side and rear property lines",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.2.3, p. 52",
+        "text": "Setback tall building towers 12.5 metres or greater from the side and rear property lines or centre line of an abutting lane.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 12.5
+    },
+    {
+      "id": "guideline.tower.separation.min",
+      "title": "Tower separation on the same site",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.2.3, p. 52",
+        "text": "Provide separation distance between towers on the same site of 25 metres or greater, measured from the exterior wall of the buildings, excluding balconies.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 25,
+      "notes": "3.2.3(b): greater separation proportionate to larger floor plates or heights; the widest dimension of the floor plate is a guide (Figure 4). 3.2.3(d): sites that cannot provide 25 m may not be appropriate for multiple towers."
+    },
+    {
+      "id": "guideline.tower.base.height.min",
+      "title": "Base building minimum height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.1.1(b), p. 42",
+        "text": "In the absence of a consistent streetwall height context, provide a minimum base building height between 10.5 metres and 80% of the adjacent street right-of-way width (A), up to a limit of 24 metres* in height.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 10.5
+    },
+    {
+      "id": "guideline.tower.base.height.max",
+      "title": "Base building maximum height (no streetwall context)",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "rowWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Width of the adjacent street right-of-way, metres."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.1.1(b), p. 42",
+        "text": "In the absence of a consistent streetwall height context, provide a minimum base building height between 10.5 metres and 80% of the adjacent street right-of-way width (A), up to a limit of 24 metres* in height.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "expr": "min(0.8 * rowWidth, 24)"
+    },
+    {
+      "id": "guideline.tower.base.height.max-with-stepback",
+      "title": "Base building maximum height with a 3 m step-back",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "rowWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Width of the adjacent street right-of-way, metres."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.1.1(b), p. 42",
+        "text": "Additional base building height may be appropriate with a stepback of at least 3 metres, provided that the total height does not exceed 100% of the adjacent street right-of-way width (A), up to a limit of 24 metres* in height.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "expr": "min(rowWidth, 24)"
+    },
+    {
+      "id": "guideline.tower.first-floor.height.min",
+      "title": "Base building first floor height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.1.3, p. 45",
+        "text": "Provide a minimum first floor height of 4.5 metres, measured floor-to-floor from average grade.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 4.5
+    },
+    {
+      "id": "guideline.tower.sidewalk-zone.min",
+      "title": "Tall building sidewalk zone width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "4.2(a), p. 63",
+        "text": "Along the primary street frontages of a tall building site, secure a sidewalk zone at least 6 metres wide or greater where larger setbacks are established by the existing context or required by the Zoning By-law.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 6
+    },
+    {
+      "id": "guideline.tower.base.residential-entrance.setback.min",
+      "title": "Setback of private ground floor residential entrances from front property line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.1.5(b), p. 48",
+        "text": "For private entrances to ground floor residential units, provide grade separation (up to 0.9 metres) and distance separation (3 metres minimum from the front property line, or greater where required by the existing context or Zoning By-law).",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "guideline.tower.angular-plane.angle.max",
+      "title": "Transition angular plane to lower-scale areas",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "1.3 rationale (Angular Planes), p. 24",
+        "text": "Unless otherwise specified in a Secondary Plan or other City-approved policy, standard, guideline, or study which would apply to a specific site, a 45 degree angular plane, measured from the relevant property line(s), is typically used to provide transition in scale from growth areas/tall building developments down to lower scale areas, such as stable residential Neighbourhoods.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 45,
+      "notes": "Applies where a Secondary Plan or other City-approved document does not set another plane. Described as 'typically used', not a requirement."
+    },
+    {
+      "id": "guideline.tower.balcony.depth.preferred",
+      "title": "Preferred residential balcony depth (tall buildings)",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.2.5(c), p. 58",
+        "text": "balconies greater than 1.5 metres in depth and rectangular in shape are generally preferred for dining and seating; and",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5,
+      "notes": "Stated as a preference ('generally preferred')."
+    },
+    {
+      "id": "guideline.tower.height-variation.min",
+      "title": "Stagger of tower heights when multiple towers",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.2.4(e), p. 56",
+        "text": "In general, variation of 5 storeys or more provides a difference in height that can be perceived at street level.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 5,
+      "notes": "Rationale sentence for 'stagger the tower heights'; unit is storeys."
+    },
+    {
+      "id": "guideline.lowrise.setback.front.min",
+      "title": "Townhouse front yard setback, parking underground or at rear",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.1(i), p. 29",
+        "text": "Where parking is underground or at the rear, the minimum front yard setback from the property line is the applicable zoning by-law, 3.0m or the average of the existing front yard setbacks of buildings on either side of the subject property.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0,
+      "notes": "The source gives alternatives (zoning by-law, 3.0 m or neighbour average); 3.0 m is the stated numeric figure."
+    },
+    {
+      "id": "guideline.lowrise.setback.front.integral-garage.min",
+      "title": "Townhouse front yard setback with front integral garage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.1(j), p. 29",
+        "text": "Where front integral garage parking on a street is provided, the minimum front yard setback from the property line is the applicable zoning by-law, 4.5m or the average of the existing front yard setbacks of buildings on either side of the subject property (with the garage portion of the building setback 6.0m).",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "value": 4.5,
+      "notes": "Garage portion of the building set back 6.0 m."
+    },
+    {
+      "id": "guideline.lowrise.setback.rear.min",
+      "title": "Low-rise rear yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "4.2(c), p. 42",
+        "text": "Provide a minimum 7.5m rear yard setback from the rear property line. A private lane or driveway may be included for the purposes of establishing the setback and angular plane.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "value": 7.5
+    },
+    {
+      "id": "guideline.lowrise.angular-plane.angle.max",
+      "title": "Low-rise 45 degree angular plane at property line adjacent to Neighbourhoods, parks, natural areas or open space",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "4.1(g), p. 40",
+        "text": "Apply a 45 degree angular plane measured at the property line adjacent to properties designated Neighbourhoods, Parks, Natural Areas, or Other Open Space Areas.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "value": 45
+    },
+    {
+      "id": "guideline.lowrise.facing-distance.min",
+      "title": "Low-rise facing distance between buildings (Table 1)",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "faceHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "Main Building Face Height (average of the two buildings where they differ), measured from average grade of the building frontage to the top of the roof or soffit."
+        },
+        {
+          "name": "belowGradeEntrances",
+          "type": "boolean",
+          "description": "True if below-grade entrances or below-grade private outdoor amenity spaces are provided."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "4.2(a), p. 42",
+        "text": "Provide separation between facing buildings according to Table 1, Facing Distance. An increase in the Main Building Face Height results in an increase to the facing distance.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "faceHeight < 9.5",
+          "expr": "11.0 + (belowGradeEntrances ? 1 : 0)",
+          "citation": {
+            "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+            "clause": "4.2 Table 1, p. 42",
+            "text": "Less than 9.5m | 2 - 2.5 | 11.0m* ... *Additional 1.0m facing distance is required when below-grade entrances and/or below-grade private outdoor amenity spaces are provided. **Where facing buildings differ in height, use the average of the two.",
+            "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+          }
+        },
+        {
+          "when": "faceHeight <= 11.5",
+          "expr": "13.0 + (belowGradeEntrances ? 1 : 0)",
+          "citation": {
+            "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+            "clause": "4.2 Table 1, p. 42",
+            "text": "9.5m - 11.5m | 3 - 3.5 | 13.0m* ... *Additional 1.0m facing distance is required when below-grade entrances and/or below-grade private outdoor amenity spaces are provided.",
+            "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+          }
+        },
+        {
+          "when": "true",
+          "value": 15.0,
+          "citation": {
+            "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+            "clause": "4.2 Table 1, p. 42",
+            "text": "More than 11.5m | 3.5 - 4 | 15.0m",
+            "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+          }
+        }
+      ],
+      "notes": "The 15.0 m row has no asterisk in the source table, so no below-grade addition is applied."
+    },
+    {
+      "id": "guideline.lowrise.facing-distance.side-factor",
+      "title": "Low-rise facing distance to a side wall or property line, as a fraction of Table 1",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "4.2(d), p. 42",
+        "text": "Provide half the distance specified in Table 1, Facing Distance, between the face of a building containing primary living spaces, such as living and dining rooms, and the side of another building or property line.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.5
+    },
+    {
+      "id": "guideline.lowrise.walkway.separation.min",
+      "title": "Low-rise landscaped walkway minimum building separation",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "walkwayType",
+          "type": "string",
+          "enum": [
+            "primary",
+            "midblock",
+            "service"
+          ],
+          "description": "primary: primary access to units; midblock: mid-block connection between two streets or to site features; service: access to a parking or service area."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.1(n), p. 31",
+        "text": "Employ minimum walkway dimensions as follows:",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "walkwayType == 'primary'",
+          "value": 6.0,
+          "citation": {
+            "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+            "clause": "3.1(n)(i), p. 31",
+            "text": "when the walkway is the primary access to units, provide a minimum building separation of 6.0m and a clear minimum path width of 2.1m with landscaping and pedestrian scale lighting",
+            "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+          }
+        },
+        {
+          "when": "walkwayType == 'midblock'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+            "clause": "3.1(n)(ii), p. 31",
+            "text": "for a walkway providing a mid-block connection between two streets or to site features, provide a minimum building separation of 4.5m and a clear path of at least 2.1m with landscaping and pedestrian scale lighting",
+            "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+          }
+        },
+        {
+          "when": "true",
+          "value": 3.0,
+          "citation": {
+            "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+            "clause": "3.1(n)(iii), p. 31",
+            "text": "for a walkway that does not provide direct access to a unit or is not a mid-block connection, but provides for example, access to a parking or service area, provide a minimum building separation of 3.0m and a clear path width of at least 1.7m with landscaping and pedestrian scale lighting.",
+            "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "guideline.lowrise.walkway.path-width.min",
+      "title": "Low-rise landscaped walkway minimum clear path width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "walkwayType",
+          "type": "string",
+          "enum": [
+            "primary",
+            "midblock",
+            "service"
+          ],
+          "description": "primary: primary access to units; midblock: mid-block connection between two streets or to site features; service: access to a parking or service area."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.1(n), p. 31",
+        "text": "Employ minimum walkway dimensions as follows:",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "walkwayType == 'primary'",
+          "value": 2.1,
+          "citation": {
+            "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+            "clause": "3.1(n)(i), p. 31",
+            "text": "when the walkway is the primary access to units, provide a minimum building separation of 6.0m and a clear minimum path width of 2.1m with landscaping and pedestrian scale lighting",
+            "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+          }
+        },
+        {
+          "when": "walkwayType == 'midblock'",
+          "value": 2.1,
+          "citation": {
+            "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+            "clause": "3.1(n)(ii), p. 31",
+            "text": "for a walkway providing a mid-block connection between two streets or to site features, provide a minimum building separation of 4.5m and a clear path of at least 2.1m with landscaping and pedestrian scale lighting",
+            "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+          }
+        },
+        {
+          "when": "true",
+          "value": 1.7,
+          "citation": {
+            "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+            "clause": "3.1(n)(iii), p. 31",
+            "text": "for a walkway that does not provide direct access to a unit or is not a mid-block connection, but provides for example, access to a parking or service area, provide a minimum building separation of 3.0m and a clear path width of at least 1.7m with landscaping and pedestrian scale lighting.",
+            "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "guideline.lowrise.building-break.spacing.max",
+      "title": "Low-rise maximum building run between breaks",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.3(g), p. 34",
+        "text": "Generally, provide breaks between buildings every 36m (based on units 6m in width x 6, or units 4.5m in width x 8).",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "value": 36
+    },
+    {
+      "id": "guideline.lowrise.amenity.indoor-adjacent.min",
+      "title": "Low-rise shared outdoor amenity area adjoining indoor amenity space",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.2(a)(iii), p. 32",
+        "text": "Provide a minimum of 50% of the shared outdoor amenity space in one contiguous area and a minimum 40m2 adjoining or directly accessible to the indoor amenity space.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "value": 40,
+      "notes": "The same sentence requires at least 50 percent of the shared outdoor amenity space in one contiguous area."
+    },
+    {
+      "id": "guideline.lowrise.driveway.width.max",
+      "title": "Low-rise front driveway plus walkway maximum width (townhouse with front integral garage)",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.4(k)(i), p. 37",
+        "text": "provide a maximum width of 3.0m for a driveway and a walkway leading to the front door",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0,
+      "notes": "Item letter (k) is read from the page layout; verify against the PDF."
+    },
+    {
+      "id": "guideline.lowrise.driveway.spacing.min",
+      "title": "Low-rise minimum spacing between individual driveways",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.4(k)(iv), p. 37",
+        "text": "provide a minimum of 6.0m between individual driveways to accommodate on-street parking",
+        "url": "https://www.toronto.ca/legdocs/mmis/2018/pg/bgrd/backgroundfile-112536.pdf"
+      },
+      "status": "transcribed",
+      "value": 6.0,
+      "notes": "Item letter read from the page layout; verify."
+    },
+    {
+      "id": "guideline.green-streets.soil-volume.per-tree.min",
+      "title": "Green Streets soil volume per street tree, not sharing soil (cubic metres per tree)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Green Streets Technical Guidelines, Version 1.0 (November 2017), Appendices",
+        "clause": "Appendices, Bioretention Planters guideline sheet, PDF p. 32",
+        "text": "Bioretention with trees - minimum depth 1.0m. Total volume 30m³/tree or 20m³/tree for trees sharing soil.",
+        "url": "https://www.toronto.ca/ext/digital_comm/pdfs/transportation-services/green-streets-technical-guidelines-appendices-v2-17-11-08.pdf"
+      },
+      "status": "transcribed",
+      "value": 30,
+      "notes": "Unit is cubic metres per tree (the schema has no m3 unit). Trees sharing soil: 20 m3 per tree. Main document p. 25 gives the range 20 - 30 m3 per tree."
+    },
+    {
+      "id": "guideline.green-streets.soil-volume.per-tree.shared.min",
+      "title": "Green Streets soil volume per street tree sharing soil (cubic metres per tree)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Green Streets Technical Guidelines, Version 1.0 (November 2017), Appendices",
+        "clause": "Appendices, Bioretention Planters guideline sheet, PDF p. 32",
+        "text": "Bioretention with trees - minimum depth 1.0m. Total volume 30m³/tree or 20m³/tree for trees sharing soil.",
+        "url": "https://www.toronto.ca/ext/digital_comm/pdfs/transportation-services/green-streets-technical-guidelines-appendices-v2-17-11-08.pdf"
+      },
+      "status": "transcribed",
+      "value": 20,
+      "notes": "Unit is cubic metres per tree."
+    },
+    {
+      "id": "guideline.green-streets.bioretention.depth.min",
+      "title": "Green Streets bioretention with trees, minimum soil depth",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Green Streets Technical Guidelines, Version 1.0 (November 2017), Appendices",
+        "clause": "Appendices, Bioretention Planters guideline sheet, PDF p. 32",
+        "text": "Bioretention with trees - minimum depth 1.0m. Total volume 30m³/tree or 20m³/tree for trees sharing soil.",
+        "url": "https://www.toronto.ca/ext/digital_comm/pdfs/transportation-services/green-streets-technical-guidelines-appendices-v2-17-11-08.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.0
+    },
+    {
+      "id": "guideline.tgs.parking.trees.min",
+      "title": "Toronto Green Standard EC 1.3: shade trees per surface parking spaces",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "surfaceSpaces",
+          "type": "number",
+          "unit": "count",
+          "description": "Surface parking spaces supplied."
+        }
+      ],
+      "citation": {
+        "document": "Toronto Green Standard Version 4, Mid to High-Rise Residential and Non-Residential: Ecology and Biodiversity (web page)",
+        "clause": "EC 1.3 Parking Lots",
+        "text": "at a minimum ratio of 1:5 (one tree planted for every five surface parking spaces supplied)",
+        "url": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/mid-to-high-rise-residential-non-residential-version-4/ecology-biodiversity/"
+      },
+      "status": "transcribed",
+      "expr": "surfaceSpaces / 5",
+      "rounding": {
+        "mode": "up"
+      },
+      "notes": "Text obtained through page extraction on 2026-12-18; re-check the exact sentence. Tier 1; the page says EC 1.3 is voluntary for applications submitted on or after June 2, 2026. This is the Toronto Green Standard, not the Greening Surface Parking Lots Guidelines, whose full text could not be retrieved."
+    },
+    {
+      "id": "guideline.tgs.parking.tree-distance.max",
+      "title": "Toronto Green Standard EC 1.3: maximum distance from any parking space to a tree",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Toronto Green Standard Version 4, Mid to High-Rise Residential and Non-Residential: Ecology and Biodiversity (web page)",
+        "clause": "EC 1.3 Parking Lots, Spec. 10",
+        "text": "no parking space is more than 30 m from a tree",
+        "url": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/mid-to-high-rise-residential-non-residential-version-4/ecology-biodiversity/"
+      },
+      "status": "transcribed",
+      "value": 30,
+      "notes": "Text obtained through page extraction; re-check the exact sentence."
+    },
+    {
+      "id": "guideline.tgs.parking.tree-spacing.min",
+      "title": "Toronto Green Standard EC 1.3: minimum spacing between parking lot trees",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Toronto Green Standard Version 4, Mid to High-Rise Residential and Non-Residential: Ecology and Biodiversity (web page)",
+        "clause": "EC 1.3 Parking Lots, Spec. 9",
+        "text": "A minimum of 8 m spacing between trees is required.",
+        "url": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/mid-to-high-rise-residential-non-residential-version-4/ecology-biodiversity/"
+      },
+      "status": "transcribed",
+      "value": 8,
+      "notes": "Text obtained through page extraction; re-check. Reduced spacing may be accepted where site conditions require."
+    },
+    {
+      "id": "guideline.tgs.tree.soil-volume.min",
+      "title": "Toronto Green Standard EC 1.1: soil volume per tree planting area (cubic metres)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Toronto Green Standard Version 4, Mid to High-Rise Residential and Non-Residential: Ecology and Biodiversity (web page)",
+        "clause": "EC 1.1 Tree Planting Areas and Soil Volume, Spec. 2",
+        "text": "Each separate new or retained tree planting area must have access to a minimum volume of 30m3 of soil.",
+        "url": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/mid-to-high-rise-residential-non-residential-version-4/ecology-biodiversity/"
+      },
+      "status": "transcribed",
+      "value": 30,
+      "notes": "Unit is cubic metres. Text obtained through page extraction; re-check. Shared soil volume allowed for private-property trees (Spec. 7)."
+    }
+  ]
+}

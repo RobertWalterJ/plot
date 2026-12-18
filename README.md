@@ -118,6 +118,42 @@ npm run import:table -- my-bylaw.csv rulesets/my-town/zoning.json id=my-town/zon
 This is also the way in for rulesets compiled from a zoning-as-code source:
 have that source write the table.
 
+## GIS
+
+Plot places a project on the earth, reads real-world survey files, and writes
+files that open in QGIS already styled. The pure parts live in `src/geo/`
+(coordinate systems, tile maths, basemap list, symbology) and `src/io/`
+(readers and writers).
+
+- **Coordinate systems.** `src/geo/crs.ts` holds NAD83 and NAD83(CSRS) UTM
+  zones (15N to 18N and more), Ontario MTM zones 8 to 13, NAD27(76) MTM 10
+  (flagged approximate), WGS 84, Web Mercator and "Local (unreferenced)". All
+  project geometry stays in projected metres; a geographic system is refused
+  with a message to pick a projected one. Zone codes were checked against the
+  PROJ 9.8 EPSG database.
+- **Import.** DXF (real coordinates, units from `$INSUNITS`), GeoJSON
+  (lon/lat per RFC 7946, or a legacy `crs` member), zipped Shapefile and
+  GeoPackage. The coordinate system comes from the `.prj`, the GeoPackage SRS
+  table or the lon/lat range, or the person chooses one. Coordinates are
+  converted to the project system and never shifted to an origin. Closed
+  polygons come back ranked as site boundary candidates (layer names such as
+  PROP, BOUNDARY or PL rank first), with the other layers alongside.
+- **Export.** A GeoPackage (one table per layer, plus QGIS styles in
+  `layer_styles`), zipped Shapefiles (with `.prj`, `.cpg` and a `.qml`
+  sidecar), and GeoJSON in lon/lat (RFC 7946) or in the project system. A
+  named `crs` member in GeoJSON is not part of RFC 7946; it is offered because
+  GDAL and QGIS still read it. Colours come from one file, `src/geo/symbology.ts`.
+- **Basemaps.** Only OpenStreetMap standard tiles and a paste-your-own XYZ
+  entry are on by default. Imagery providers are listed with their licence
+  notes and stay off until a person has checked the terms. OpenStreetMap's tile
+  policy forbids heavy use, so switch provider for anything beyond light use.
+  No keys are stored in the repo.
+- **Weight.** SQLite (sql.js) loads only when a GeoPackage is read or written.
+
+Placing an unreferenced sketch on a map uses a similarity transform
+(`ProjectGeoref` in `src/geo/crs.ts`). Fixtures are regenerated with
+`npx tsx scripts/make-gis-fixtures.ts`.
+
 ## DWG drawings
 
 Plot reads DXF and GeoJSON. Convert a DWG to DXF first with a converter you
@@ -130,6 +166,8 @@ DXF. Plot does not bundle a DWG reader.
 schema/      ruleset JSON Schema
 rulesets/    by-law rulesets (data, with citations)
 src/rules/   expression language, loader, evaluator, compliance, relief schedule
+src/geo/     coordinate systems, tile maths, basemap list, symbology
+src/io/      DXF, GeoJSON, Shapefile and GeoPackage readers and writers, PDF, CSV
 scripts/     query and validation command-line tools
 test/        Vitest tests, including property-based tests
 ```
