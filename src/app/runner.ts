@@ -1,4 +1,5 @@
 import type { WorkerRequest, WorkerResponse } from './gen.worker.ts';
+import { customEntries } from './rulesets.ts';
 
 type Body<K extends WorkerRequest['kind']> = Omit<Extract<WorkerRequest, { kind: K }>, 'id' | 'kind'>;
 type Ok<K extends WorkerRequest['kind']> = Extract<WorkerResponse, { ok: true; kind: K }>;
@@ -30,7 +31,8 @@ export function createRunner() {
         busy = false;
         if (id === seq) onError(e.message || 'The generator failed.');
       };
-      w.postMessage({ ...body, kind, id } as unknown as WorkerRequest);
+      // The worker has no access to browser storage, so custom rulesets travel with the request.
+      w.postMessage({ ...body, kind, id, custom: customEntries() } as unknown as WorkerRequest);
     },
     /** Ignore any answer still to come. */
     cancel() { seq++; },

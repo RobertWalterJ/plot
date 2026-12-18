@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { lineLength } from '../../geometry/index.ts';
 import { defaultPresetIds } from '../docmodel.ts';
-import { PRESETS, roadClasses } from '../rulesets.ts';
+import { allPresets, roadClasses } from '../rulesets.ts';
 import { useStore } from '../store.ts';
 
 export function StreetsPanel() {
@@ -13,8 +13,10 @@ export function StreetsPanel() {
   const roads = useStore((s) => s.sub.roads);
   const st = useStore.getState;
 
-  const classes = useMemo(() => roadClasses(defaultPresetIds(doc)), [doc]);
-  const engineering = PRESETS.filter((p) => p.kind === 'engineering');
+  const rev = useStore((s) => s.rulesetRev);
+  const customs = useStore((s) => s.customs);
+  const classes = useMemo(() => roadClasses(defaultPresetIds(doc)), [doc, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  const engineering = useMemo(() => allPresets().filter((p) => p.kind === 'engineering'), [rev, customs]); // eslint-disable-line react-hooks/exhaustive-deps
   const selected = doc.streets.find((s) => s.id === selection.street);
   const classValue = selected?.roadClass ?? (classes.includes(streetClass) ? streetClass : classes[0] ?? '');
   const widthOf = (id: string) => roads?.roads.find((r) => r.id === id)?.width;

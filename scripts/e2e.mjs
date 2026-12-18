@@ -251,9 +251,93 @@ try {
   await settled();
   await page.mouse.click(canvasBox.x + canvasBox.width / 2 - 195, canvasBox.y + canvasBox.height / 2 - 143);
   await page.locator('.side.right').evaluate((el) => { el.scrollTop = 0; });
+
+  // ---- Phase 6: ruleset editor ----
+  await page.getByTestId('sample-subdivision').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="zone-row"]').length >= 9, null, { timeout: 15000 });
+  if (await page.getByTestId('pr-tod').isChecked()) await page.getByTestId('pr-tod').uncheck();
+  if (await page.getByTestId('pr-midblock').isChecked()) await page.getByTestId('pr-midblock').uncheck();
+  await page.getByTestId('assign-all').selectOption('lot_fabric');
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) > 200, null, { timeout: 30000 });
+  await settled();
+  const lotsToronto = Number(await page.getByTestId('stat-lots').innerText());
+
+  await page.getByTestId('edit-rulesets').click();
+  await page.waitForSelector('[data-testid="ruleset-editor"]');
+  check((await page.getByTestId('preset-item').count()) >= 3, 'the ruleset editor lists the presets');
+  await page.getByTestId('new-municipality').click();
+  await page.getByTestId('new-source').selectOption('preset:toronto-569-2013');
+  await page.getByTestId('new-id').fill('custom/my-town');
+  await page.getByTestId('new-name').fill('My town');
+  await page.getByTestId('ruleset-create').click();
+  await page.waitForSelector('[data-testid="valid-badge"]');
+  check((await page.getByTestId('custom-item').count()) === 1, 'a custom ruleset is created from the Toronto preset');
+
+  await page.locator('[data-testid="rule-item"][data-rule="lot.frontage.min"]').click();
+  check((await page.getByTestId('rule-badge').first().innerText()).length > 0, 'rules show status badges');
+  await page.getByTestId('case-value-1').fill('10');
+  await page.waitForSelector('[data-testid="valid-badge"]');
+  await page.getByTestId('tryit').scrollIntoViewIfNeeded();
+  check((await page.getByTestId('try-value').innerText()) === '10', 'Try it resolves RD detached frontage to the edited 10 m, with its citation');
+  check((await page.getByTestId('try-result').innerText()).includes('10.20.30.20(1)(B)'), 'Try it shows the clause used');
+
+  // An invalid edit is kept as a draft and never becomes active.
+  const when0 = await page.getByTestId('case-when-0').inputValue();
+  await page.getByTestId('case-when-0').fill('zone ==');
+  await page.waitForSelector('[data-testid="ruleset-problems"]');
+  check((await page.getByTestId('ruleset-problems').innerText()).length > 0, 'an invalid edit shows its problems inline');
+  check((await page.getByTestId('valid-badge').count()) === 0, 'the invalid draft is not marked as in use');
+  await page.getByTestId('case-when-0').fill(when0);
+  await page.waitForSelector('[data-testid="valid-badge"]');
+  check(true, 'fixing the draft makes it valid again');
+
+  // Export downloads.
+  const [dj] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-json').click()]);
+  check(dj.suggestedFilename() === 'plot-ruleset-custom-my-town.json', `JSON export is named ${dj.suggestedFilename()}`);
+  check(JSON.parse(readFileSync(await dj.path(), 'utf8')).id === 'custom/my-town', 'JSON export holds the ruleset');
+  const [dc] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-csv').click()]);
+  check(dc.suggestedFilename() === 'plot-ruleset-custom-my-town.csv', `CSV export is named ${dc.suggestedFilename()}`);
+  check(readFileSync(await dc.path(), 'utf8').startsWith('rule_id,title,unit,comparator,inputs,when,value,expr,clause,text,url,status,description'), 'CSV export starts with the header row');
+
+  // CSV import: the template succeeds; a bad table reports lines.
+  await page.getByTestId('import-csv').click();
+  await page.getByTestId('new-csv-file').setInputFiles('rulesets/template/template-table.csv');
+  await page.getByTestId('new-id').fill('custom/csv-template');
+  await page.getByTestId('new-name').fill('CSV template');
+  await page.getByTestId('ruleset-create').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="import-result"]')?.textContent?.includes('Created'));
+  check((await page.getByTestId('custom-item').count()) === 2, 'the CSV template imports as a custom ruleset');
+  await page.getByTestId('import-csv').click();
+  await page.getByTestId('new-csv-file').setInputFiles({ name: 'bad.csv', mimeType: 'text/csv', buffer: Buffer.from('rule_id,title,unit,comparator,clause,text,value\nr.a,A,m,min,1,text,x\n') });
+  await page.getByTestId('new-id').fill('custom/bad');
+  await page.getByTestId('ruleset-create').click();
+  await page.waitForSelector('[data-testid="import-problems"]');
+  check((await page.getByTestId('import-problems').innerText()).includes('line 2'), 'CSV problems are listed with line numbers');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByTestId('custom-item').first().click();
+  await page.locator('[data-testid="rule-item"][data-rule="lot.frontage.min"]').click();
+  await page.locator('.editor-main').evaluate((el) => { el.scrollTop = 0; });
   mkdirSync(dirname(SHOT), { recursive: true });
   await page.screenshot({ path: SHOT });
   console.log('screenshot: ' + SHOT);
+
+  // Use the custom ruleset: the layout regenerates with the edited frontage.
+  await page.getByTestId('ruleset-close').click();
+  await page.getByTestId('zoning-select').selectOption('custom/my-town');
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) > n, lotsToronto, { timeout: 30000 });
+  await settled();
+  const lotsCustom = Number(await page.getByTestId('stat-lots').innerText());
+  check(lotsCustom > lotsToronto, `a 10 m minimum frontage gives more lots (${lotsToronto} to ${lotsCustom})`);
+
+  // Editing the ruleset in use regenerates the layout.
+  await page.getByTestId('edit-rulesets').click();
+  await page.getByTestId('custom-item').first().click();
+  await page.locator('[data-testid="rule-item"][data-rule="lot.frontage.min"]').click();
+  await page.getByTestId('case-value-1').fill('14');
+  await page.getByTestId('ruleset-close').click();
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="stat-lots"]')?.textContent) < n, lotsCustom, { timeout: 30000 });
+  await settled();
+  check(Number(await page.getByTestId('stat-lots').innerText()) < lotsCustom, 'editing the ruleset in use regenerates the layout');
 
   const stored = await page.evaluate(() => Object.keys(localStorage));
   check(stored.every((k) => k.startsWith('plot:')), `storage keys are prefixed (${stored.join(', ')})`);

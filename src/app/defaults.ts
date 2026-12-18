@@ -70,6 +70,7 @@ export const DEFAULTS = {
   },
   storageKey: 'plot:project',
   scenariosKey: 'plot:scenarios',
+  rulesetsKey: 'plot:rulesets',
 } as const;
 
 export const angleLabel = (a: number) => (a === 0 ? 'Parallel' : `${a}\u00b0`);

@@ -15,6 +15,7 @@ export function useParking() {
 
   const ring = live ?? doc.boundary;
   const on = doc.mode === 'parking';
+  const rev = useStore((s) => s.rulesetRev);
 
   useEffect(() => {
     const r = runner.current;
@@ -39,7 +40,7 @@ export function useParking() {
       }, (error) => setGen({ status: 'error', error }));
     }, DEFAULTS.regenerateDelayMs);
     return () => clearTimeout(timer);
-  }, [on, ring, doc.zoningId, doc.accessId, doc.settings, doc.params, setGen]);
+  }, [on, ring, doc.zoningId, doc.accessId, doc.settings, doc.params, setGen, rev]);
 
   useEffect(() => () => runner.current.dispose(), []);
 }

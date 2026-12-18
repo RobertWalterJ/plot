@@ -26,6 +26,7 @@ export function ZonePanel() {
   const doc = useStore((s) => s.doc);
   const selectedId = useStore((s) => s.selection.zone) ?? doc.zones.id;
   const select = useStore((s) => s.select);
+  const rev = useStore((s) => s.rulesetRev);
   const st = useStore.getState;
 
   const node = find(doc.zones, selectedId)?.node ?? doc.zones;
@@ -39,7 +40,7 @@ export function ZonePanel() {
     try {
       return [...loadCombined(binding.presetIds).rules.values()].map((r) => ({ id: r.rule.id, title: r.rule.title })).sort((a, b) => a.id.localeCompare(b.id));
     } catch { return []; }
-  }, [binding.presetIds]);
+  }, [binding.presetIds, rev]);
   const [ruleId, setRuleId] = useState('');
   const [value, setValue] = useState('');
 

@@ -1,20 +1,24 @@
 import { useMemo } from 'react';
-import { PRESETS, loadCombined } from '../rulesets.ts';
+import { allPresets, loadCombined } from '../rulesets.ts';
 import { useStore } from '../store.ts';
 
 export function BylawPanel() {
   const doc = useStore((s) => s.doc);
   const run = useStore((s) => s.run);
-  const zoning = PRESETS.filter((p) => p.kind === 'zoning');
-  const access = PRESETS.filter((p) => p.kind === 'accessibility');
+  const rev = useStore((s) => s.rulesetRev);
+  const customs = useStore((s) => s.customs);
+  const setEditor = useStore((s) => s.setRulesetEditor);
+  const presets = useMemo(() => allPresets(), [rev, customs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const zoning = presets.filter((p) => p.kind === 'zoning');
+  const access = presets.filter((p) => p.kind === 'accessibility');
 
   const combined = useMemo(() => {
     try {
-      return { rules: loadCombined([doc.zoningId, doc.accessId]), error: '' };
+      return { rules: loadCombined([doc.zoningId, doc.accessId, doc.engineeringId].filter(Boolean)), error: '' };
     } catch (e) {
       return { rules: null, error: e instanceof Error ? e.message : 'These by-laws cannot be combined.' };
     }
-  }, [doc.zoningId, doc.accessId]);
+  }, [doc.zoningId, doc.accessId, doc.engineeringId, rev]);
 
   return (
     <section className="panel" aria-label="By-law">
@@ -31,6 +35,7 @@ export function BylawPanel() {
           {access.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
       </label>
+      <div className="row"><button onClick={() => setEditor(true)} data-testid="edit-rulesets">Edit rulesets</button></div>
       {combined.error && <p className="note error">{combined.error}</p>}
       {combined.rules && [...combined.rules.options.values()].map((o) => (
         <label className="field" key={o.id}>

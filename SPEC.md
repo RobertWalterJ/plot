@@ -422,10 +422,12 @@ Each phase ends with something usable. Do not start a phase until the previous o
 ### Phase 5: Drafting output
 - Stage 2 line work, dimensioning, curve data, labelling, statistics tables, title block, DXF layer standard, PDF sheets.
 - **Accept when:** an exported DXF opens cleanly in AutoCAD / QGIS with correct layers, closed lot polygons and areas matching labels.
+- **Status (December 2026): drafting and writers built; export buttons in the app pending.** The draft plan of subdivision and parking site plan go to AutoCAD R12 DXF on an NCS-style layer standard, PDF at standard sheets and scales, GeoJSON by layer and CSV. On the 10 ha test layout all 254 lots are closed polylines on C-LOTS whose label areas match the areas recomputed from the DXF to 0.01 m2, and an independent DXF reader audits the file with no errors. Not yet drawn: daylight triangles, 0.3 m reserves, easements, existing features, adjacent land uses, services, key plan, boundary bearings and distances.
 
 ### Phase 6: Extensibility
 - Ruleset editor UI and a "new municipality" template; import of rulesets compiled from a zoning-as-code source.
 - DWG import via conversion; optional Python solver service.
+- **Status (December 2026): built, except the optional solver service.** A ruleset editor creates a new municipality from the template, a copy of any preset or a CSV table, edits rules, inputs, cases and citations with live validation (an invalid edit stays a draft and the last valid version stays in use), resolves any rule from a "Try it" box, and imports and exports JSON and CSV. Rulesets compiled from a zoning-as-code source come in as CSV tables (`npm run import:table`, format in `src/rules/table.ts`). DWG is converted to DXF outside Plot with an external converter. The Python solver service is not built.
 
 ---
 

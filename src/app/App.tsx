@@ -13,6 +13,7 @@ import { PrinciplesPanel } from './panels/PrinciplesPanel.tsx';
 import { MixPanel } from './panels/MixPanel.tsx';
 import { StreetsPanel } from './panels/StreetsPanel.tsx';
 import { SubStatsPanel } from './panels/SubStatsPanel.tsx';
+import { RulesetEditor } from './panels/RulesetEditor.tsx';
 import { ReliefPanel } from './panels/ReliefPanel.tsx';
 import { ScenarioPanel } from './panels/ScenarioPanel.tsx';
 import { ZonePanel } from './panels/ZonePanel.tsx';
@@ -94,6 +95,7 @@ export function App() {
         {sub && <ParamsPanel />}
       </aside>
       <main className="center"><Canvas /></main>
+      <RulesetEditor />
       <aside className="side right">
         {sub ? (<><LotDetail /><MassingDetail /><ZonePanel /><SubStatsPanel /><MetricsPanel /><ReliefPanel /><ScenarioPanel /></>) : <StatsPanel />}
       </aside>

@@ -22,6 +22,7 @@ export function MixPanel() {
   const mix = useStore((s) => s.doc.lotMix);
   const setMix = useStore((s) => s.setLotMix);
   const doc = useStore((s) => s.doc);
+  const rev = useStore((s) => s.rulesetRev);
   const setDepth = useStore((s) => s.setMaxLotDepth);
   const anyRelief = useMemo(() => [...walk(doc.zones)].some((w) => w.node.rules?.mode === 'relief'), [doc.zones]);
   const ranges = useMemo(() => {
@@ -29,7 +30,7 @@ export function MixPanel() {
       const rules = loadCombined(defaultPresetIds(doc));
       return Object.fromEntries(mix.typologies.map((t) => [t.id, frontageRange(rules, t, anyRelief, { settings: doc.settings })]));
     } catch { return {}; }
-  }, [doc, mix.typologies, anyRelief]);
+  }, [doc, mix.typologies, anyRelief, rev]);
   const total = mix.typologies.reduce((s, t) => s + Math.max(0, t.share), 0) || 1;
 
   const patch = (t: Typology, p: Partial<Typology>) => setMix('Edit typology', patchTypology(mix, t.id, p), `mix:${t.id}:${Object.keys(p).join(',')}`);

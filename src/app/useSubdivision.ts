@@ -14,6 +14,7 @@ export function useSubdivision() {
   const liveStreets = useStore((s) => s.liveStreets);
   const live = useStore((s) => s.live);
   const roads = useStore((s) => s.sub.roads);
+  const rev = useStore((s) => s.rulesetRev);
   const roadsRunner = useRef(createRunner());
   const fabricRunner = useRef(createRunner());
 
@@ -45,7 +46,7 @@ export function useSubdivision() {
     }, DEFAULTS.regenerateDelayMs);
     return () => clearTimeout(timer);
     // The site binding is read inside the timer; its inputs are listed here.
-  }, [on, ring, streets, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id]);
+  }, [on, ring, streets, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev]);
 
   // Lots and parking for the blocks that have those programs.
   const jobs = useMemo<BlockJob[]>(() => {
@@ -89,7 +90,7 @@ export function useSubdivision() {
     }, DEFAULTS.regenerateDelayMs);
     return () => clearTimeout(timer);
     // jobs and the mix are tracked by content so that unrelated edits do not regenerate.
-  }, [on, roads, jobsKey, mixKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [on, roads, jobsKey, mixKey, rev]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => { roadsRunner.current.dispose(); fabricRunner.current.dispose(); }, []);
 }

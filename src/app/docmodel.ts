@@ -11,7 +11,7 @@ import { findPattern } from '../principles/presets.ts';
 import type { Mix } from '../principles/tod.ts';
 import type { Binding } from './subdivide.ts';
 import { DEFAULTS, type ParamsForm } from './defaults.ts';
-import { currentPresetId, defaultPresetId } from './rulesets.ts';
+import { currentPresetId, defaultPresetId, findPreset } from './rulesets.ts';
 
 export type EditorMode = 'parking' | 'subdivision';
 
@@ -171,9 +171,14 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.relief = r.relief && r.relief.default ? { default: r.relief.default, byRule: r.relief.byRule ?? {} } : base.relief;
   merged.principles = mergePrinciples(r.principles);
   // Preset ids can be renamed; older saves keep working through aliases.
-  merged.zoningId = currentPresetId(merged.zoningId);
-  merged.accessId = currentPresetId(merged.accessId);
-  merged.engineeringId = currentPresetId(merged.engineeringId || base.engineeringId);
+  // A custom ruleset that no longer exists falls back to the default for its kind.
+  const known = (id: string, kind: 'zoning' | 'accessibility' | 'engineering', fallback: string) => {
+    const cur = currentPresetId(id || fallback);
+    return findPreset(cur)?.kind === kind ? cur : fallback;
+  };
+  merged.zoningId = known(merged.zoningId, 'zoning', base.zoningId);
+  merged.accessId = known(merged.accessId, 'accessibility', base.accessId);
+  merged.engineeringId = known(merged.engineeringId, 'engineering', base.engineeringId);
   return merged;
 }
 

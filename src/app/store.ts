@@ -13,6 +13,8 @@ import {
   setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Principles, type Street,
 } from './docmodel.ts';
 import { insertNode, removeNode, setEdge } from './edges.ts';
+import { loadCustoms, persistCustoms, type CustomEntry } from './customRulesets.ts';
+import { setCustomEntries } from './rulesets.ts';
 import { addScenario, deleteScenario, duplicateScenario, loadScenarios, persistScenarios, renameScenario, type SavedScenario } from './scenarios.ts';
 import { SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS } from './sample.ts';
 import type { FabricResult } from './subdivide.ts';
@@ -113,6 +115,10 @@ interface Store {
   streetVia: Pt | null;
   /** The Place station tool is waiting for a click on the canvas. */
   placingStation: boolean;
+  /** Custom rulesets, and a counter that changes when one in use changes (so generators rerun). */
+  customs: CustomEntry[];
+  rulesetRev: number;
+  rulesetEditorOpen: boolean;
   scenarios: SavedScenario[];
   compareIds: string[];
 
@@ -172,6 +178,9 @@ interface Store {
   deleteScenario: (id: string) => void;
   loadScenario: (id: string) => void;
   setCompare: (ids: string[]) => void;
+  /** Replace the custom rulesets: register, save, and rerun the generators if the active rulesets changed. */
+  setCustoms: (list: CustomEntry[]) => void;
+  setRulesetEditor: (open: boolean) => void;
   setPrinciples: (label: string, principles: Principles, key?: string) => void;
   applyPatternPreset: (id: string) => void;
   /** Propose a street grid from the principles' spacing and angle; 'replace' swaps the streets, 'add' keeps them. */
@@ -223,6 +232,9 @@ export const useStore = create<Store>((set, get) => ({
   streetCurve: false,
   streetVia: null,
   placingStation: false,
+  customs: loadCustoms(),
+  rulesetRev: 0,
+  rulesetEditorOpen: false,
   scenarios: loadScenarios(),
   compareIds: [],
 
@@ -404,6 +416,14 @@ export const useStore = create<Store>((set, get) => ({
     get().fit();
   },
   setCompare: (ids) => set({ compareIds: ids }),
+  setCustoms: (list) => {
+    const before = get().customs.map((e) => `${e.id}@${e.rev}`).join('|');
+    persistCustoms(list);
+    setCustomEntries(list);
+    const changed = list.map((e) => `${e.id}@${e.rev}`).join('|') !== before;
+    set((s) => ({ customs: list, rulesetRev: changed ? s.rulesetRev + 1 : s.rulesetRev }));
+  },
+  setRulesetEditor: (open) => set({ rulesetEditorOpen: open }),
   setPrinciples: (label, principles, key = label) => get().run(label, { principles }, key),
   applyPatternPreset: (id) => {
     const preset = findPattern(id);
