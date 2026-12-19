@@ -83,18 +83,20 @@ export function writeDxf(drawing: Drawing): string {
 
   // ENTITIES
   g(0, 'SECTION'); g(2, 'ENTITIES');
-  for (const e of drawing.entities) writeEntity(e, g, gi, layerName(e.layer));
+  const weight = new Map(drawing.layers.filter((l) => l.weight !== undefined).map((l) => [layerName(l.name), (l.weight! * drawing.scale) / 1000]));
+  for (const e of drawing.entities) writeEntity(e, g, gi, layerName(e.layer), weight.get(layerName(e.layer)));
   g(0, 'ENDSEC');
   g(0, 'EOF');
   return out.join('\n') + '\n';
 }
 
 function writeEntity(
-  e: Entity, g: (c: number, v: string | number) => void, gi: (c: number, v: number) => void, layer: string,
+  e: Entity, g: (c: number, v: string | number) => void, gi: (c: number, v: number) => void, layer: string, width?: number,
 ): void {
   switch (e.kind) {
     case 'polyline':
       g(0, 'POLYLINE'); g(8, layer); gi(66, 1); g(10, 0); g(20, 0); g(30, 0); gi(70, e.closed ? 1 : 0);
+      if (width !== undefined && width > 0) { g(40, width); g(41, width); }
       for (const p of e.points) { g(0, 'VERTEX'); g(8, layer); g(10, p.x); g(20, p.y); g(30, 0); }
       g(0, 'SEQEND'); g(8, layer);
       break;

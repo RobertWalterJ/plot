@@ -20,13 +20,9 @@ export interface SitePlanInput {
   layerMap?: LayerOverrides;
 }
 
-export function buildSitePlan(input: SitePlanInput): Drawing {
-  const { boundary, layout } = input;
-  const scale = input.scale ?? DEFAULT_SITE_SCALE;
-  const s = new Sheet(scale, resolveLayers(input.layerMap));
-  for (const k of ['siteBoundary', 'parkStalls', 'tables', 'titleBlock', 'north', 'dims'] as const) s.register(k);
 
-  s.polygon('siteBoundary', boundary);
+/** Stalls, accessible stalls with aisles and symbols, islands, landscape, aisles and their dimension strings. */
+export function drawParkingLayout(s: Sheet, layout: ParkingLayout, o: { dimTextMm?: number } = {}): void {
   for (const p of layout.landscape) s.polygon('planting', p);
   for (const p of layout.aisles) s.polygon('parkAisles', p);
   for (const p of layout.islands) s.polygon('parkIslands', p);
@@ -45,7 +41,7 @@ export function buildSitePlan(input: SitePlanInput): Drawing {
   }
 
   // Dimension strings: one standard stall (width and length) and the width of each rectangular drive aisle.
-  const dimH = s.mm(TEXT_MM.tiny);
+  const dimH = s.mm(o.dimTextMm ?? TEXT_MM.tiny);
   const first = layout.stalls.find((x) => x.kind === 'standard');
   if (first) {
     const r = first.ring;
@@ -62,6 +58,17 @@ export function buildSitePlan(input: SitePlanInput): Drawing {
     s.dim('dims', r[i]!, r[(i + 1) % 4]!, s.mm(2.5), dimH);
     aisleDims++;
   }
+
+}
+
+export function buildSitePlan(input: SitePlanInput): Drawing {
+  const { boundary, layout } = input;
+  const scale = input.scale ?? DEFAULT_SITE_SCALE;
+  const s = new Sheet(scale, resolveLayers(input.layerMap));
+  for (const k of ['siteBoundary', 'parkStalls', 'tables', 'titleBlock', 'north', 'dims'] as const) s.register(k);
+
+  s.polygon('siteBoundary', boundary);
+  drawParkingLayout(s, layout);
 
   const b = bounds(boundary.outer);
   const x0 = b.maxX + s.mm(18);

@@ -14,6 +14,8 @@ export interface Layer {
   /** AutoCAD Color Index (1 to 255). */
   color: number;
   linetype?: Linetype;
+  /** Plotted line weight in paper millimetres. Omitted means the writer default. */
+  weight?: number;
   description: string;
 }
 
@@ -42,6 +44,8 @@ export interface Drawing {
   units: 'm';
   /** Plot scale denominator (1000 means 1:1000). */
   scale: number;
+  /** Intended sheet in paper millimetres, with its margin. Set by the formal sheet builders. */
+  page?: { w: number; h: number; margin: number };
 }
 
 export const emptyExtents = (): Extents => ({ min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } });

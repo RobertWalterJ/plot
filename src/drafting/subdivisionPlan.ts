@@ -116,13 +116,13 @@ export function placeholderStreetName(i: number): string {
   return `STREET ${s}`;
 }
 
-interface Seg { a: Pt; b: Pt }
-const segsOf = (polys: readonly Polygon[]): Seg[] => {
+export interface Seg { a: Pt; b: Pt }
+export const segsOf = (polys: readonly Polygon[]): Seg[] => {
   const out: Seg[] = [];
   for (const p of polys) for (const r of [p.outer, ...p.holes]) for (let i = 0; i < r.length; i++) out.push({ a: r[i]!, b: r[(i + 1) % r.length]! });
   return out;
 };
-function distToSeg(p: Pt, s: Seg): number {
+export function distToSeg(p: Pt, s: Seg): number {
   const dx = s.b.x - s.a.x, dy = s.b.y - s.a.y;
   const l2 = dx * dx + dy * dy;
   const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - s.a.x) * dx + (p.y - s.a.y) * dy) / l2));
@@ -130,7 +130,7 @@ function distToSeg(p: Pt, s: Seg): number {
 }
 
 /** The longest run of consecutive lot edges lying on a right-of-way edge, as vertex indices. */
-function frontChain(ring: readonly Pt[], row: readonly Seg[]): { from: number; to: number; length: number } | null {
+export function frontChain(ring: readonly Pt[], row: readonly Seg[]): { from: number; to: number; length: number } | null {
   const n = ring.length;
   const on: boolean[] = [];
   for (let i = 0; i < n; i++) {

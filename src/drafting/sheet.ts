@@ -67,44 +67,63 @@ export interface TableColumn { width: number; align?: TextAlign }
  */
 export function addTable(
   s: Sheet, at: Pt, columns: TableColumn[], rows: string[][],
-  o: { textMm?: number; headerRows?: number; title?: string } = {},
+  o: { textMm?: number; headerRows?: number; title?: string; wrap?: boolean } = {},
 ): number {
   const th = s.mm(o.textMm ?? TEXT_MM.small);
   const rh = th * ROW_LEADING;
   const pad = th * 0.5;
   const widths = columns.map((c) => s.mm(c.width));
   const total = widths.reduce((a, b) => a + b, 0);
+  // Wrapped cells: each row is as tall as its longest cell.
+  const cellLines = rows.map((r) => columns.map((_, c) => {
+    const text = r[c] ?? '';
+    if (!o.wrap) return [text];
+    const room = widths[c]! - 2 * pad;
+    const out: string[] = [];
+    let line = '';
+    for (const w of text.split(/\s+/).filter(Boolean)) {
+      const t = line ? `${line} ${w}` : w;
+      if (line && textWidth(t, th) > room) { out.push(line); line = w; } else line = t;
+    }
+    out.push(line);
+    return out;
+  }));
+  const rowH = cellLines.map((cl) => Math.max(1, ...cl.map((l) => l.length)) * rh - (o.wrap ? rh * 0.2 * (Math.max(...cl.map((l) => l.length)) - 1) : 0));
   let y = at.y;
   if (o.title) {
     s.text('tables', { x: at.x, y: y - th * 1.6 }, o.title, s.mm(TEXT_MM.normal));
     y -= s.mm(TEXT_MM.normal) * 2.4;
   }
   const top = y;
-  const height = rh * rows.length;
+  const height = rowH.reduce((a, b) => a + b, 0);
   s.rect('tables', at.x, top - height, total, height);
-  for (let r = 1; r < rows.length; r++) s.line('tables', { x: at.x, y: top - rh * r }, { x: at.x + total, y: top - rh * r });
+  let ry = top;
+  for (let r = 0; r < rows.length - 1; r++) { ry -= rowH[r]!; s.line('tables', { x: at.x, y: ry }, { x: at.x + total, y: ry }); }
   let x = at.x;
   for (let c = 0; c < columns.length - 1; c++) {
     x += widths[c]!;
     s.line('tables', { x, y: top }, { x, y: top - height });
   }
   if ((o.headerRows ?? 0) > 0) {
-    const hy = top - rh * (o.headerRows ?? 0) + th * 0.12;
+    const hy = top - rowH.slice(0, o.headerRows ?? 0).reduce((a, b) => a + b, 0) + th * 0.12;
     s.line('tables', { x: at.x, y: hy }, { x: at.x + total, y: hy });
   }
+  ry = top;
   for (let r = 0; r < rows.length; r++) {
     x = at.x;
     for (let c = 0; c < columns.length; c++) {
-      const text = rows[r]![c] ?? '';
       const align = columns[c]!.align ?? 'left';
       const tx = align === 'left' ? x + pad : align === 'right' ? x + widths[c]! - pad : x + widths[c]! / 2;
-      // Shrink text that would overflow its cell rather than spill into the next column.
       const room = widths[c]! - 2 * pad;
-      const w = textWidth(text, th);
-      const h = w > room && w > 0 ? th * (room / w) : th;
-      s.text('tables', { x: tx, y: top - rh * (r + 1) + th * 0.6 }, text, h, { align });
+      cellLines[r]![c]!.forEach((text, li) => {
+        // Shrink unwrapped text that would overflow its cell rather than spill into the next column.
+        const w = textWidth(text, th);
+        const h = !o.wrap && w > room && w > 0 ? th * (room / w) : th;
+        s.text('tables', { x: tx, y: ry - rh * (li + 1) + th * 0.6 + (o.wrap ? rh * 0.2 * li : 0) }, text, h, { align });
+      });
       x += widths[c]!;
     }
+    ry -= rowH[r]!;
   }
   return height + (o.title ? s.mm(TEXT_MM.normal) * 2.4 : 0);
 }

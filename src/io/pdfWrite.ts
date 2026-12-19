@@ -81,11 +81,28 @@ export function planPdf(drawing: Drawing, opts: PdfOptions): PdfResult {
   const size = sheetSize(opts.sheet, orientation);
   const picked = opts.scale ? { scale: opts.scale, fits: true } : chooseScale(drawing.extents, opts.sheet, orientation);
   const scale = picked.scale;
+  const bytes = renderPdf(drawing, size, scale, SHEET_MARGIN_MM, true);
+  return { bytes: bytes.bytes, sheet: opts.sheet, orientation, scale, fits: bytes.fits };
+}
+
+/**
+ * Write a drawing at the sheet size and scale it was built for (`drawing.page`
+ * and `drawing.scale`), with no extra margin or border: the formal sheet
+ * builders draw their own margin line. Falls back to the extents when the
+ * drawing carries no page.
+ */
+export function writePdfExact(drawing: Drawing): Uint8Array {
+  const ext = drawing.extents;
+  const size = drawing.page
+    ? { w: drawing.page.w, h: drawing.page.h }
+    : { w: ((ext.max.x - ext.min.x) * 1000) / drawing.scale, h: ((ext.max.y - ext.min.y) * 1000) / drawing.scale };
+  return renderPdf(drawing, size, drawing.scale, 0, false).bytes;
+}
+
+function renderPdf(drawing: Drawing, size: { w: number; h: number }, scale: number, margin: number, border: boolean): { bytes: Uint8Array; fits: boolean } {
   const ext = isEmptyExtents(drawing.extents) ? { min: { x: 0, y: 0 }, max: { x: 0, y: 0 } } : drawing.extents;
   const wMm = ((ext.max.x - ext.min.x) * 1000) / scale, hMm = ((ext.max.y - ext.min.y) * 1000) / scale;
-  const fits = opts.scale
-    ? wMm <= size.w - 2 * SHEET_MARGIN_MM + 1e-9 && hMm <= size.h - 2 * SHEET_MARGIN_MM + 1e-9
-    : picked.fits;
+  const fits = wMm <= size.w - 2 * margin + 1e-9 && hMm <= size.h - 2 * margin + 1e-9;
   // Centre the drawing on the sheet.
   const ox = (size.w - wMm) / 2, oy = (size.h - hMm) / 2;
   const mapX = (x: number) => (ox + ((x - ext.min.x) * 1000) / scale) * MM_TO_PT;
@@ -95,20 +112,23 @@ export function planPdf(drawing: Drawing, opts: PdfOptions): PdfResult {
   const layers = new Map(drawing.layers.map((l) => [l.name, l]));
   const c: string[] = [];
   c.push(`${f(STROKE_PT)} w 1 J 1 j`);
-  // Sheet border inside the margin.
-  c.push('0 0 0 RG [] 0 d');
-  c.push(`${f(SHEET_MARGIN_MM * MM_TO_PT)} ${f(SHEET_MARGIN_MM * MM_TO_PT)} ${f((size.w - 2 * SHEET_MARGIN_MM) * MM_TO_PT)} ${f((size.h - 2 * SHEET_MARGIN_MM) * MM_TO_PT)} re S`);
+  if (border) {
+    // Sheet border inside the margin.
+    c.push('0 0 0 RG [] 0 d');
+    c.push(`${f(margin * MM_TO_PT)} ${f(margin * MM_TO_PT)} ${f((size.w - 2 * margin) * MM_TO_PT)} ${f((size.h - 2 * margin) * MM_TO_PT)} re S`);
+  }
 
   let lastStyle = '';
   const style = (e: Entity) => {
     const l = layers.get(e.layer);
     const [r, g, b] = aciToRgb(l?.color ?? 7);
     const lt = l?.linetype ?? 'CONTINUOUS';
-    const key = `${r},${g},${b},${lt}`;
+    const wt = l?.weight === undefined ? STROKE_PT : l.weight * MM_TO_PT;
+    const key = `${r},${g},${b},${lt},${wt}`;
     if (key === lastStyle) return;
     lastStyle = key;
     const dash = DASH_MM[lt].map((v) => f(v * MM_TO_PT)).join(' ');
-    c.push(`${f(r / 255)} ${f(g / 255)} ${f(b / 255)} RG ${f(r / 255)} ${f(g / 255)} ${f(b / 255)} rg [${dash}] 0 d`);
+    c.push(`${f(wt)} w ${f(r / 255)} ${f(g / 255)} ${f(b / 255)} RG ${f(r / 255)} ${f(g / 255)} ${f(b / 255)} rg [${dash}] 0 d`);
   };
 
   for (const e of drawing.entities) {
@@ -168,7 +188,7 @@ export function planPdf(drawing: Drawing, opts: PdfOptions): PdfResult {
   body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   const bytes = new Uint8Array(body.length);
   for (let i = 0; i < body.length; i++) bytes[i] = body.charCodeAt(i) & 0xff;
-  return { bytes, sheet: opts.sheet, orientation, scale, fits };
+  return { bytes, fits };
 }
 
 export function writePdf(drawing: Drawing, opts: PdfOptions): Uint8Array {

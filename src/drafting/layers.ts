@@ -10,9 +10,13 @@ export type LayerKey =
   | 'siteBoundary' | 'roadRow' | 'roadCentre' | 'roadLabels'
   | 'lots' | 'lotLabels' | 'lotDims' | 'blocks' | 'remnants' | 'walkways' | 'openSpace' | 'envelopes'
   | 'parkStalls' | 'parkAccessible' | 'parkIslands' | 'parkAisles' | 'planting'
-  | 'dims' | 'tables' | 'titleBlock' | 'north';
+  | 'dims' | 'tables' | 'titleBlock' | 'north'
+  // Formal sheets (draft plan, registered plan, site plan)
+  | 'frame' | 'bearings' | 'keyPlan' | 'legend' | 'notes' | 'features' | 'contours' | 'existingRoad' | 'reserves' | 'daylight'
+  | 'adjacent' | 'monuments' | 'stamp'
+  | 'setbacks' | 'buildings' | 'hatchBuilding' | 'hatchPlanting' | 'entrances' | 'driveways' | 'sidewalks';
 
-export interface LayerDef { name: string; color: number; linetype: Linetype; description: string }
+export interface LayerDef { name: string; color: number; linetype: Linetype; description: string; /** Plot weight, paper mm. */ weight?: number }
 export type LayerMap = Record<LayerKey, LayerDef>;
 export type LayerOverrides = Partial<Record<LayerKey, Partial<LayerDef>>>;
 
@@ -41,6 +45,26 @@ export const DEFAULT_LAYERS: LayerMap = {
   tables: { name: 'C-ANNO-TABL', color: WHITE, linetype: 'CONTINUOUS', description: 'Tables and notes' },
   titleBlock: { name: 'C-ANNO-TTLB', color: WHITE, linetype: 'CONTINUOUS', description: 'Title block and certificates' },
   north: { name: 'C-ANNO-NRTH', color: WHITE, linetype: 'CONTINUOUS', description: 'North arrow and scale bar' },
+  frame: { name: 'C-ANNO-FRAM', color: WHITE, linetype: 'CONTINUOUS', description: 'Sheet margin line and certificate borders' },
+  bearings: { name: 'C-ANNO-BRNG', color: CYAN, linetype: 'CONTINUOUS', description: 'Bearings, distances and curve numbers' },
+  keyPlan: { name: 'C-ANNO-KEYP', color: WHITE, linetype: 'CONTINUOUS', description: 'Key plan' },
+  legend: { name: 'C-ANNO-LEGD', color: WHITE, linetype: 'CONTINUOUS', description: 'Legend' },
+  notes: { name: 'C-ANNO-NOTE', color: WHITE, linetype: 'CONTINUOUS', description: 'General notes' },
+  features: { name: 'C-TOPO-FEAT', color: GREEN, linetype: 'CONTINUOUS', description: 'Natural and artificial features' },
+  contours: { name: 'C-TOPO-CONT', color: GREY, linetype: 'CONTINUOUS', description: 'Contours' },
+  existingRoad: { name: 'C-ROAD-EXST', color: YELLOW, linetype: 'DASHED', description: 'Existing abutting streets' },
+  reserves: { name: 'C-RSRV', color: ORANGE, linetype: 'CONTINUOUS', description: '0.3 m reserves' },
+  daylight: { name: 'C-ROAD-DAYL', color: ORANGE, linetype: 'CONTINUOUS', description: 'Corner roundings (daylight triangles)' },
+  adjacent: { name: 'C-ADJN', color: GREY, linetype: 'CONTINUOUS', description: 'Adjoining lands and their existing uses' },
+  monuments: { name: 'C-PROP-MNMT', color: WHITE, linetype: 'CONTINUOUS', description: 'Monument symbols' },
+  stamp: { name: 'C-ANNO-STMP', color: WHITE, linetype: 'DASHED', description: 'Municipal stamp area' },
+  setbacks: { name: 'C-PROP-SETB', color: RED, linetype: 'CENTER', description: 'Setback lines' },
+  buildings: { name: 'C-BLDG-PROP', color: WHITE, linetype: 'CONTINUOUS', description: 'Building footprints' },
+  hatchBuilding: { name: 'C-BLDG-HTCH', color: GREY, linetype: 'CONTINUOUS', description: 'Building hatch' },
+  hatchPlanting: { name: 'L-PLNT-HTCH', color: GREEN, linetype: 'CONTINUOUS', description: 'Landscape hatch' },
+  entrances: { name: 'C-BLDG-ENTR', color: RED, linetype: 'CONTINUOUS', description: 'Building entrances' },
+  driveways: { name: 'C-ROAD-DRVW', color: GREY, linetype: 'CONTINUOUS', description: 'Driveways' },
+  sidewalks: { name: 'C-WALK-SDWK', color: GREY, linetype: 'CONTINUOUS', description: 'Sidewalks and walkways' },
 };
 
 /** Merge caller overrides over the default standard. Layer names are upper-cased (DXF names are case-insensitive). */
@@ -53,4 +77,4 @@ export function resolveLayers(overrides: LayerOverrides = {}): LayerMap {
   return out;
 }
 
-export const toLayer = (d: LayerDef): Layer => ({ name: d.name, color: d.color, linetype: d.linetype, description: d.description });
+export const toLayer = (d: LayerDef): Layer => ({ name: d.name, color: d.color, linetype: d.linetype, description: d.description, ...(d.weight === undefined ? {} : { weight: d.weight }) });
