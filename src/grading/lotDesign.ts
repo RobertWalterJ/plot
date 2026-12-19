@@ -127,7 +127,10 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
     f: LotFrame; type: LotDrainageType; typeSource: 'override' | 'rule-based'; hasHouse: boolean;
     zPad: number; zWR: number; zRidge: number; vR: number; zRm: number; vRear: number; zSmid: number;
     rearMid: Pt | null; g: LotGrading;
+    /** For a lot free to drain front-and-side or back-and-side: both designs, and the earthwork proxy of each. */
+    alt?: { FS: Levels; BS: Levels; score: number };
   }
+  interface Levels { zWR: number; zRidge: number; vR: number; zRm: number }
   const plans: Plan[] = [];
   const ridgeRequests = new Map<string, number[]>();
 
@@ -170,13 +173,13 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
     const override = params.lotTypeOverrides?.[lotId];
     if (override) {
       type = override; typeSource = 'override';
-      if (override === 'BS' || override === 'R') g.notes.push(`Type ${override} is not modelled; the lot is graded as FS.`);
+      if (override === 'R') g.notes.push('Type R is not modelled; the lot is graded as FS.');
     } else if (rearMax !== null && f.depth - f.d2 > 0.5 && !Number.isNaN(exR) && !Number.isNaN(exRear) && (exR - exRear) / (vRear - f.d2) > rearMax) {
       type = 'WO';
     } else if (!Number.isNaN(exRear) && !Number.isNaN(exFront) && vRear > 0 && (exRear - exFront) / vRear >= sSw) {
       type = 'F';
     }
-    const model: LotDrainageType = type === 'BS' || type === 'R' ? 'FS' : type;
+    const model: LotDrainageType = type === 'R' ? 'FS' : type;
     g.type = type; g.typeSource = typeSource;
 
     // Basement floor limit: the HGL if known, otherwise the default depth below the road centreline.
@@ -209,20 +212,89 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
     // swale invert (a depth below the ground) must reach the street line.
     const needFS = zSmax + depth + sSw * f.d2 + sy * sc;
     const needF = zSmax + depth + sSw * vRear + sy * (vRear - f.d2) + sy * sc;
-    const zWR = model === 'WO' && fall > 0 ? zPad - fall : Math.max(zPad + sSw * (f.d2 - f.d1), model === 'F' ? needF : needFS);
-    let zRidge: number, vR: number, zRm: number;
+    // Back-and-side: the ridge is at the front wall, and the side swales fall from it to the rear corners at
+    // the swale minimum slope. Rear wall ground is set so the steepest requirement still holds at both corners.
+    const bsLevels = (): Levels => {
+      let zWRmax = Infinity;
+      const zRidgeB = zPad - sy * sc;
+      const N = f.ring.length;
+      for (const e of f.edges) {
+        if (e.role !== 'side') continue;
+        const va = vOf(f, e.a), vb = vOf(f, e.b);
+        const hiIsA = va >= vb;
+        const hiPt = hiIsA ? e.a : e.b, hiI = hiIsA ? e.ia : e.ib;
+        const lo = Math.min(va, vb), hi = Math.max(va, vb);
+        const atRear = f.edges[hiI]!.role === 'rear' || f.edges[(hiI + N - 1) % N]!.role === 'rear';
+        if (!atRear || !rearMid || hi - lo < 0.5) continue;
+        const len = Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y) * (hi - f.d1) / (hi - lo);
+        const along = Math.hypot(hiPt.x - rearMid.x, hiPt.y - rearMid.y);
+        zWRmax = Math.min(zWRmax, zRidgeB - sSw * len + sy * (vRear - f.d2) + sSw * along);
+      }
+      const zWRb = Number.isFinite(zWRmax) ? zWRmax : zPad - sSw * (f.d2 - f.d1);
+      return { zWR: zWRb, zRidge: zRidgeB, vR: f.d1, zRm: zWRb - sy * (vRear - f.d2) };
+    };
+    const fsLevels = (): Levels => {
+      const zWRf = Math.max(zPad + sSw * (f.d2 - f.d1), needFS);
+      return { zWR: zWRf, zRidge: zWRf - sy * sc, vR: f.d2, zRm: zWRf - sy * (vRear - f.d2) };
+    };
+    let zWR: number, zRidge: number, vR: number, zRm: number;
+    let alt: Plan['alt'];
     if (model === 'F') {
+      zWR = Math.max(zPad + sSw * (f.d2 - f.d1), needF);
       // Back-to-front: the ridge is at the rear lot line, which falls away from the rear wall like any yard.
       vR = vRear; zRm = zWR - sy * (vRear - f.d2); zRidge = zRm - sy * sc;
     } else if (model === 'WO') {
+      zWR = fall > 0 ? zPad - fall : Math.max(zPad + sSw * (f.d2 - f.d1), needFS);
       vR = f.d1; zRm = zWR - sy * (vRear - f.d2); zRidge = zPad - sy * sc;
+    } else if (model === 'BS') {
+      ({ zWR, zRidge, vR, zRm } = bsLevels());
     } else {
-      vR = f.d2; zRm = zWR - sy * (vRear - f.d2); zRidge = zWR - sy * sc;
+      ({ zWR, zRidge, vR, zRm } = fsLevels());
+      // Free to choose: compare with back-and-side by how far each design stands from the existing ground
+      // (levels compared after taking out one common offset, because the street levels are moved later).
+      if (!Number.isNaN(exF) && !Number.isNaN(exR) && !Number.isNaN(exRear) && rearMid && !params.noBackAndSide) {
+        const fsL = { zWR, zRidge, vR, zRm }, bsL = bsLevels();
+        const dev = (L: Levels) => { const d = [zPad - exF, L.zWR - exR, L.zRm - exRear].sort((a, b) => a - b); const m = d[1]!; return d.reduce((t, v) => t + Math.abs(v - m), 0); };
+        alt = { FS: fsL, BS: bsL, score: dev(fsL) - dev(bsL) };
+      }
     }
     g.padGround = zPad; g.ffe = zPad + ffeAbove; g.rearWallGround = zWR;
     g.drivewaySlope = (zPad - zSmid) / d1;
     if (hb !== null) g.basementFloor = g.ffe - hb;
     else if (minBasement !== null) g.notes.push('Basement floor not placed: give basementFloorToFirstFloor to apply the basement rule to the first-floor level.');
+    plans.push({ f, type: model, typeSource, hasHouse, zPad, zWR, zRidge, vR, zRm, vRear, zSmid, rearMid, g, alt });
+  }
+
+  // Lots free to drain either way take the design that stands closer to the existing ground. The choice is
+  // averaged with the lots that share a side lot line, so neighbours agree and the shared swales stay at the
+  // minimum slope. Where it is back-and-side the rear yard drains to a rear catch basin.
+  {
+    const sideLots = new Map<string, number[]>();
+    plans.forEach((pl, i) => {
+      if (!pl.alt) return;
+      for (const e of pl.f.edges) if (e.role === 'side') (sideLots.get(edgeKey(e.a, e.b)) ?? sideLots.set(edgeKey(e.a, e.b), []).get(edgeKey(e.a, e.b))!).push(i);
+    });
+    const raw = plans.map((pl) => pl.alt?.score ?? 0);
+    let cur = raw;
+    for (let pass = 0; pass < 2; pass++) {
+      cur = plans.map((pl, i) => {
+        if (!pl.alt) return 0;
+        const vals = [cur[i]!];
+        for (const e of pl.f.edges) if (e.role === 'side') for (const j of sideLots.get(edgeKey(e.a, e.b)) ?? []) if (j !== i && plans[j]!.alt) vals.push(cur[j]!);
+        return vals.reduce((t, v) => t + v, 0) / vals.length;
+      });
+    }
+    plans.forEach((pl, i) => {
+      if (!pl.alt || cur[i]! <= 0) return;
+      const L = pl.alt.BS;
+      pl.type = 'BS'; pl.zWR = L.zWR; pl.zRidge = L.zRidge; pl.vR = L.vR; pl.zRm = L.zRm;
+      pl.g.type = 'BS'; pl.g.rearWallGround = L.zWR;
+      pl.g.notes.push('Graded back and side: the rear yard drains to a rear catch basin, which stands closer to the existing ground than draining it all to the street.');
+    });
+  }
+  for (const pl of plans) {
+    if (!pl.hasHouse) continue;
+    const { f, vR } = pl;
     // Ridge requests on shared side edges.
     for (const e of f.edges) {
       if (e.role !== 'side') continue;
@@ -238,7 +310,6 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
         (ridgeRequests.get(k) ?? ridgeRequests.set(k, []).get(k)!).push(val);
       }
     }
-    plans.push({ f, type: model, typeSource, hasHouse, zPad, zWR, zRidge, vR, zRm, vRear, zSmid, rearMid, g });
   }
   const ridgeFraction = new Map([...ridgeRequests].map(([k, v]) => [k, v.reduce((s, x) => s + x, 0) / v.length]));
 

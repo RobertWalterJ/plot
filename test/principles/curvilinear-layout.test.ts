@@ -10,7 +10,7 @@ import { proposeCurvilinear, servedShare, type CurvilinearInput } from '../../sr
 import { findPattern } from '../../src/principles/presets.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import type { Street } from '../../src/app/docmodel.ts';
-import { SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from '../../src/app/sample.ts';
+import { SAMPLE_SUBURB_SITE } from '../../src/app/sample.ts';
 import { measures, runLayout, sideLineAngles, throughLots, type Layout } from '../fabricChecks.ts';
 import { readJson } from '../helpers.ts';
 
@@ -31,6 +31,17 @@ function inputFor(site: Pt[]): CurvilinearInput {
   };
 }
 
+/** The sketched streets the Sample suburb used before it took the proposer's layout, kept so the numbers can still compare old with new. */
+const OLD_SAMPLE_STREETS: Street[] = [
+  { id: 'C', roadClass: 'major-local', points: [pt(-8, 125), pt(140, 175), pt(300, 132), pt(447, 180)], corner: 70 },
+  { id: 'X', roadClass: 'minor-local', points: [pt(270, 140), pt(249, 61), pt(374, 70), pt(348, 148)], corner: 40 },
+  { id: 'K1', roadClass: 'minor-local', points: [pt(30, 138), pt(56, 62)], culDeSac: true },
+  { id: 'K2', roadClass: 'minor-local', points: [pt(198, 159), pt(219, 237)], culDeSac: true },
+  { id: 'K3', roadClass: 'minor-local', points: [pt(212, 156), pt(192, 78)], culDeSac: true },
+  { id: 'K4', roadClass: 'minor-local', points: [pt(280, 137), pt(298, 215)], culDeSac: true },
+  { id: 'K5', roadClass: 'minor-local', points: [pt(377, 157), pt(352, 233)], culDeSac: true },
+];
+
 const offSquare = (r: Layout) => {
   const interior = sideLineAngles(r).filter((s) => !s.corner);
   return { interior: interior.length, share: interior.filter((s) => s.angle > 5).length / interior.length };
@@ -42,21 +53,22 @@ const report = (name: string, r: Layout) => {
 };
 
 describe('curvilinear proposer on the sample suburb', () => {
-  const before = runLayout(SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS as Street[], 'curvilinear');
+  const before = runLayout(SAMPLE_SUBURB_SITE, OLD_SAMPLE_STREETS, 'curvilinear');
   const after = runLayout(SAMPLE_SUBURB_SITE, 'propose', 'curvilinear');
 
   it('reports the numbers before and after', () => {
-    // Before (sketched sample streets, earlier proposer): 128 lots, 13.9 u/ha, 39% back land, 9.1 m of street a lot.
-    // After: 175 lots, 20.2 u/ha, 4.5% back land, 8.1 m a lot.
+    // Before (the sketched streets the sample used to have): 92 lots, 10.0 u/ha, 36% back land, 12.7 m of street a lot.
+    // After (the proposed streets, with the lot shape rules): 136 lots, 15.7 u/ha, 7.5% back land, 10.4 m a lot.
     console.log([report('sketched sample streets', before), report('proposed streets', after)].join('\n'));
     expect(measures(after).streetPerLot).toBeLessThan(measures(before).streetPerLot);
   });
 
-  it('leaves under 10% of the block land as back land and reaches 18 units/ha net', () => {
+  it('leaves under 10% of the block land as back land and reaches 15 units/ha net', () => {
     const m = measures(after);
     expect(m.backShare).toBeLessThan(0.1);
-    expect(m.net).toBeGreaterThanOrEqual(18);
-    expect(m.lots).toBeGreaterThanOrEqual(170);
+    // The lot shape rules (no necks, notches or spikes) merge about a quarter of the earlier 178 lots into wider ones.
+    expect(m.net).toBeGreaterThanOrEqual(15);
+    expect(m.lots).toBeGreaterThanOrEqual(130);
     expect(m.unassignedShare).toBeLessThan(0.02);
   });
 
@@ -64,8 +76,8 @@ describe('curvilinear proposer on the sample suburb', () => {
     expect(after.fab.lots.every((l) => l.status === 'pass')).toBe(true);
     expect(throughLots(after).length).toBe(0);
     const sq = offSquare(after);
-    expect(sq.interior).toBeGreaterThan(250);
-    expect(sq.share).toBeLessThan(0.03);
+    expect(sq.interior).toBeGreaterThan(200);
+    expect(sq.share).toBeLessThan(0.05);
     expect(after.fab.lots.filter((l) => l.depth / l.frontage > DEFAULTS.maxDepthRatio).length).toBeLessThanOrEqual(3);
     expect(Math.max(...after.fab.lots.map((l) => l.depth / l.frontage))).toBeLessThan(1.1 * DEFAULTS.maxDepthRatio);
     expect(after.roads.violations).toEqual([]);

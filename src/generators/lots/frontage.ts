@@ -4,7 +4,7 @@
  * lot lines, or their projections, measured along a straight line drawn
  * perpendicular to the lot centreline at the required minimum front yard
  * setback. The lot centreline joins the midpoint of the front lot line to
- * the midpoint of the rear lot line (800.50(435)). So frontage is a chord at
+ * the midpoint of the rear lot line (800.50(430)). So frontage is a chord at
  * the setback, not the length of the arc along the street.
  *
  * Pure function. The setback is an input: the caller reads it from the ruleset.

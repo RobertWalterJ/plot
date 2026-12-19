@@ -48,7 +48,17 @@ function raster(g: Grid, paint: (c: number, out: Uint8ClampedArray, o: number) =
   return cv;
 }
 
-/** Hillshade from the north-west at 45 degrees. Vertical exaggeration adapts to the relief so gentle sites still read. */
+/** Pixels per grid cell along each axis in the hillshade raster. A display choice: enough that no cell shows as a block. */
+const SHADE_UPSAMPLE = 4;
+/** Most pixels a hillshade raster may have, so a big grid is not upsampled further. */
+const SHADE_MAX_PIXELS = 1_200_000;
+
+/**
+ * Hillshade from the north-west at 45 degrees. Vertical exaggeration adapts to
+ * the relief so gentle sites still read. The surface gradient is taken on the
+ * grid and interpolated bilinearly to a finer raster, so the shading is smooth
+ * instead of one flat tone per cell.
+ */
 export function hillshadeCanvas(g: Grid, slope: Float64Array, dark: boolean, ink: string): HTMLCanvasElement {
   const sorted = Array.from(slope).filter((v) => !Number.isNaN(v)).sort((a, b) => a - b);
   const p90 = sorted.length ? sorted[Math.floor(sorted.length * 0.9)]! : 0.05;
@@ -61,19 +71,42 @@ export function hillshadeCanvas(g: Grid, slope: Float64Array, dark: boolean, ink
     const v = g.z[j * g.nx + i]!;
     return Number.isNaN(v) ? fallback : v;
   };
-  return raster(g, (c, out, o) => {
-    const z = g.z[c]!;
-    if (Number.isNaN(z)) return;
-    const i = c % g.nx, j = (c - i) / g.nx;
-    const dzdx = (at(i + 1, j, z) - at(i - 1, j, z)) / (2 * g.cell);
-    const dzdy = (at(i, j + 1, z) - at(i, j - 1, z)) / (2 * g.cell);
-    const nx = -dzdx * exag, ny = -dzdy * exag, nz = 1;
-    const len = Math.hypot(nx, ny, nz);
-    const rel = Math.max(0, (nx * lx + ny * ly + nz * lz) / len) / lz; // 1 on flat ground
-    const d = rel - 1;
-    if (d >= 0) { out[o] = 255; out[o + 1] = 255; out[o + 2] = 255; out[o + 3] = Math.min(110, d * (dark ? 360 : 260)); }
-    else { out[o] = ir; out[o + 1] = ig; out[o + 2] = ib; out[o + 3] = Math.min(110, -d * (dark ? 220 : 280)); }
-  });
+  // Gradient per cell (NaN where there is no ground).
+  const gx = new Float64Array(g.nx * g.ny).fill(NaN), gy = new Float64Array(g.nx * g.ny).fill(NaN);
+  for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
+    const z = g.z[j * g.nx + i]!;
+    if (Number.isNaN(z)) continue;
+    gx[j * g.nx + i] = (at(i + 1, j, z) - at(i - 1, j, z)) / (2 * g.cell);
+    gy[j * g.nx + i] = (at(i, j + 1, z) - at(i, j - 1, z)) / (2 * g.cell);
+  }
+  const u = Math.max(1, Math.min(SHADE_UPSAMPLE, Math.floor(Math.sqrt(SHADE_MAX_PIXELS / Math.max(1, g.nx * g.ny)))));
+  const W = g.nx * u, H = g.ny * u;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d')!;
+  const img = ctx.createImageData(W, H);
+  for (let J = 0; J < H; J++) {
+    // Row 0 of the raster is the north edge. Fractional cell index of the pixel centre.
+    const fj = g.ny - 0.5 - (J + 0.5) / u;
+    const j0 = Math.max(0, Math.min(g.ny - 1, Math.floor(fj))), j1 = Math.min(g.ny - 1, j0 + 1), tj = Math.min(1, Math.max(0, fj - j0));
+    for (let I = 0; I < W; I++) {
+      const fi = (I + 0.5) / u - 0.5;
+      const i0 = Math.max(0, Math.min(g.nx - 1, Math.floor(fi))), i1 = Math.min(g.nx - 1, i0 + 1), ti = Math.min(1, Math.max(0, fi - i0));
+      let sx = 0, sy = 0, sw = 0;
+      const tap = (i: number, j: number, w: number) => { const k = j * g.nx + i; if (w > 0 && !Number.isNaN(gx[k]!)) { sx += gx[k]! * w; sy += gy[k]! * w; sw += w; } };
+      tap(i0, j0, (1 - ti) * (1 - tj)); tap(i1, j0, ti * (1 - tj)); tap(i0, j1, (1 - ti) * tj); tap(i1, j1, ti * tj);
+      if (sw < 0.5) continue;
+      const nx = -(sx / sw) * exag, ny = -(sy / sw) * exag, nz = 1;
+      const len = Math.hypot(nx, ny, nz);
+      const rel = Math.max(0, (nx * lx + ny * ly + nz * lz) / len) / lz; // 1 on flat ground
+      const d = rel - 1;
+      const o = (J * W + I) * 4;
+      if (d >= 0) { img.data[o] = 255; img.data[o + 1] = 255; img.data[o + 2] = 255; img.data[o + 3] = Math.min(110, d * (dark ? 360 : 260)); }
+      else { img.data[o] = ir; img.data[o + 1] = ig; img.data[o + 2] = ib; img.data[o + 3] = Math.min(110, -d * (dark ? 220 : 280)); }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return cv;
 }
 
 export function slopeBandCanvas(g: Grid, slope: Float64Array, bands: readonly string[]): HTMLCanvasElement {
@@ -87,12 +120,13 @@ export function slopeBandCanvas(g: Grid, slope: Float64Array, bands: readonly st
 }
 
 /** Draw a grid raster over the plan: the canvas covers the grid's cells exactly. */
-export function drawRaster(g: CanvasRenderingContext2D, cv: HTMLCanvasElement, grid: Grid, view: View, alpha: number) {
+export function drawRaster(g: CanvasRenderingContext2D, cv: HTMLCanvasElement, grid: Grid, view: View, alpha: number, smooth = false) {
   const tl = worldToScreen({ x: grid.x0 - grid.cell / 2, y: grid.y0 + (grid.ny - 0.5) * grid.cell }, view);
   const w = grid.nx * grid.cell * view.scale, h = grid.ny * grid.cell * view.scale;
   g.save();
   g.globalAlpha *= alpha;
-  g.imageSmoothingEnabled = view.scale * grid.cell > 3 ? false : true;
+  g.imageSmoothingEnabled = smooth || view.scale * grid.cell <= 3;
+  if (g.imageSmoothingEnabled) g.imageSmoothingQuality = 'high';
   g.drawImage(cv, tl.x, tl.y, w, h);
   g.restore();
 }
@@ -104,7 +138,7 @@ function shade(g: CanvasRenderingContext2D, t: TerrainResult, view: View, o: Ter
   const cv = o.shade === 'hillshade'
     ? cached(t, `hs:${dark ? 'd' : 'l'}:${K.ink}`, () => hillshadeCanvas(t.grid, t.slope, dark, K.ink))
     : cached(t, `sl:${K.slope.join('')}`, () => slopeBandCanvas(t.grid, t.slope, K.slope));
-  drawRaster(g, cv, t.grid, view, o.shade === 'hillshade' ? 1 : dark ? 0.5 : 0.55);
+  drawRaster(g, cv, t.grid, view, o.shade === 'hillshade' ? 1 : dark ? 0.5 : 0.55, o.shade === 'hillshade');
 }
 
 function lines(g: CanvasRenderingContext2D, t: TerrainResult, view: View, K: Colours) {

@@ -204,12 +204,19 @@ export function runChecks(c: CheckContext): CheckResult {
   for (const d of ponding) push(rb.test('grading.ponding.nearBuilding.max', d.maxDepth, `depression:${d.id}`));
 
   // ---- retaining walls at the site boundary -----------------------------------------------------
+  // The land beyond the boundary is not ours to regrade, so a lot meets it at the existing level. A change of
+  // level is first taken up by a slope inside the lot, no steeper than the swale side slope rule (3:1), between
+  // the boundary and the house. A wall is implied only where that room is not enough.
   if (c.site) {
     for (const lot of design.lots) {
+      const house = lot.frame.house;
       for (const p of lot.frame.ring) {
         if (!onRing(p, c.site.outer, 0.05)) continue;
         const dz = z(tin, p) - c.existing(p.x, p.y);
-        if (Number.isFinite(dz) && Math.abs(dz) > 0.01) walls.push({ lotId: lot.frame.lot.id, kind: 'boundary', height: Math.abs(dz), from: p, to: p });
+        if (!Number.isFinite(dz) || Math.abs(dz) <= 0.01) continue;
+        const room = house ? distanceToRing(p, house) : lot.frame.depth;
+        const h = ratio !== null ? Math.abs(dz) - room / ratio : Math.abs(dz);
+        if (h > 0.01) walls.push({ lotId: lot.frame.lot.id, kind: 'boundary', height: h, from: p, to: p });
       }
     }
   }
@@ -224,6 +231,18 @@ function at(seg: number, pts: { x: number; y: number }[]): string {
   let s = 0;
   for (let i = 0; i < seg; i++) s += Math.hypot(pts[i + 1]!.x - pts[i]!.x, pts[i + 1]!.y - pts[i]!.y);
   return s.toFixed(1);
+}
+
+/** Shortest distance from a point to the edges of a closed ring. */
+function distanceToRing(p: Pt, ring: readonly Pt[]): number {
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+    const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+    best = Math.min(best, Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)));
+  }
+  return best;
 }
 
 function onRing(p: Pt, ring: Pt[], tol: number): boolean {

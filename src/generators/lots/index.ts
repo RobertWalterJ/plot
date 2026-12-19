@@ -38,6 +38,9 @@ import {
   type ResolveOptions, type Violation,
 } from '../../rules/index.ts';
 import { lotFrontageAtSetback } from './frontage.ts';
+import { DEFAULT_SHAPE_PARAMS, measureShape, type ShapeParams } from './shape.ts';
+
+export { DEFAULT_SHAPE_PARAMS, type ShapeParams } from './shape.ts';
 
 export type TypologyKind = 'detached' | 'semi-detached' | 'townhouse';
 
@@ -84,6 +87,8 @@ export interface LotInput {
   lotDepth?: number;
   /** Design choice: the deepest a lot may be for its frontage (depth over frontage). Lots are widened to keep within it. */
   maxDepthRatio?: number;
+  /** Design choice: lot shape tolerances (necks, spikes, wedges). Not by-law standards; see DEFAULT_SHAPE_PARAMS. */
+  shape?: Partial<ShapeParams>;
 }
 
 export interface Lot {
@@ -176,7 +181,10 @@ interface Sizing { typology: Typology; width: number; module: number }
 interface Slot { s0: number; s1: number; t: Typology; openStart: boolean; openEnd: boolean; merged: boolean }
 
 /** What a built lot needs to be measured again after it takes in a leftover piece. */
-interface Built { lot: Lot; short: boolean; strip: Strip; slot: Slot; u0: number; u1: number; corner: boolean; /** Area before any leftover was folded in (m²). */ base?: number }
+/** Options carried through lot building: the ruleset resolve options and the shape tolerances. */
+type BuildOpts = ResolveOptions & { shape: ShapeParams; /** Right-of-way polygons, to confirm a front lot line really faces a street. */ row: Polygon[] };
+
+interface Built { lot: Lot; short: boolean; /** Failed a shape rule (landlocked, neck, spike, wedge) rather than a size standard. */ shapeBad: boolean; strip: Strip; slot: Slot; u0: number; u1: number; corner: boolean; /** Area before any leftover was folded in (m²). */ base?: number }
 
 interface Design {
   /** Depth the band stops at when the block is deep (m). */
@@ -206,7 +214,7 @@ const BACK_SLACK = 2;
 
 export function generateLots(input: LotInput): LotResult {
   const { rules, mode, typologies } = input;
-  const opts = input.resolveOptions ?? {};
+  const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row };
   const notes: string[] = [];
   const rowUnion = union(input.row);
   const active = typologies.filter((t) => t.share > 0);
@@ -301,7 +309,7 @@ export function generateLots(input: LotInput): LotResult {
           return Math.max(0, Math.min(f, a) / NUDGE);
         };
         const left = slack(bad - 1), right = slack(bad + 1);
-        if (left + right >= need && guard < 2 * p.slots.length) {
+        if (!b.shapeBad && left + right >= need && guard < 2 * p.slots.length) {
           const fromLeft = need * left / (left + right), fromRight = need - fromLeft;
           if (bad > 0) { p.slots[bad]!.s0 -= fromLeft; p.slots[bad - 1]!.s1 -= fromLeft; }
           if (bad + 1 < p.slots.length) { p.slots[bad]!.s1 += fromRight; p.slots[bad + 1]!.s0 += fromRight; }
@@ -309,7 +317,10 @@ export function generateLots(input: LotInput): LotResult {
           continue;
         }
         if (p.slots.length < 2) break;
-        const i = bad === p.slots.length - 1 ? bad - 1 : bad;
+        // Merge with the neighbour it shares the longest edge with.
+        const prev = bad > 0 ? sharedLength(b.lot.polygon, cut[bad - 1]!.lot.polygon) : -1;
+        const next = bad + 1 < p.slots.length ? sharedLength(b.lot.polygon, cut[bad + 1]!.lot.polygon) : -1;
+        const i = next >= prev ? bad : bad - 1;
         const keep = bad === i ? p.slots[i + 1]! : p.slots[i]!;
         p.slots.splice(i, 2, { s0: p.slots[i]!.s0, s1: p.slots[i + 1]!.s1, t: keep.t, openStart: p.slots[i]!.openStart, openEnd: p.slots[i + 1]!.openEnd, merged: true });
         cut = cutStrip(p.strip, p.slots, rules, mode, opts);
@@ -530,6 +541,17 @@ function frontChains(r: Pt[], row: Polygon[], cornerRadius: number): Chain[] {
     }
   });
   return out;
+}
+
+/** Does the edge a->b of the polygon face a right-of-way: just outside the lot, on the street side? */
+function facesRow(a: Pt, b: Pt, poly: Polygon, row: Polygon[]): boolean {
+  const l = Math.hypot(b.x - a.x, b.y - a.y);
+  if (l < 1e-6) return false;
+  const nx = (b.y - a.y) / l, ny = -(b.x - a.x) / l, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  return [1, -1].some((sg) => {
+    const m = pt(mx + nx * 0.05 * sg, my + ny * 0.05 * sg);
+    return !pointInPolygon(m, poly) && row.some((r) => pointInPolygon(m, r));
+  });
 }
 
 function pathOf(pts: Pt[]): Path {
@@ -1012,7 +1034,19 @@ function moduleFor(s: Sizing, remaining: number): number {
 // ---------------------------------------------------------------------------
 // Cutting and checking
 
-function cutStrip(strip: Strip, slots: Slot[], rules: LoadedRuleset, mode: ComplianceMode, opts: ResolveOptions): Built[] {
+/** Length of boundary two lots share: points sampled along the edges of a that lie on the boundary of b. */
+function sharedLength(a: Polygon, b: Polygon): number {
+  const tol = 0.02, step = 0.25;
+  const onB = (p: Pt) => b.outer.some((q, i) => { const r = b.outer[(i + 1) % b.outer.length]!, dx = r.x - q.x, dy = r.y - q.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((p.x - q.x) * dx + (p.y - q.y) * dy) / l2)) : 0; return Math.hypot(p.x - q.x - t * dx, p.y - q.y - t * dy) < tol; });
+  let total = 0;
+  for (let i = 0; i < a.outer.length; i++) {
+    const p = a.outer[i]!, q = a.outer[(i + 1) % a.outer.length]!, l = Math.hypot(q.x - p.x, q.y - p.y), n = Math.max(1, Math.ceil(l / step));
+    for (let k = 0; k < n; k++) if (onB(pt(p.x + ((q.x - p.x) * (k + 0.5)) / n, p.y + ((q.y - p.y) * (k + 0.5)) / n))) total += l / n;
+  }
+  return total;
+}
+
+function cutStrip(strip: Strip, slots: Slot[], rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts): Built[] {
   const done: Polygon[] = [];
   return slots.map((sl, k) => {
     // Side lot lines on the frontage normal: the first and last lots run to the ends of the band.
@@ -1028,9 +1062,15 @@ function cutStrip(strip: Strip, slots: Slot[], rules: LoadedRuleset, mode: Compl
   });
 }
 
+const SHAPE_CITATION = {
+  document: 'Plot lot shape parameters',
+  clause: 'Generator parameter (not a by-law standard)',
+  text: 'A lot reaches a street, stays at least a set fraction of the minimum lot frontage wide along its whole depth, has no interior angle below a set minimum, and fills a set share of its widest width times its depth.',
+};
+
 function buildLot(
   strip: Strip, sl: Slot, poly: Polygon, u0: number, u1: number, corner: boolean,
-  rules: LoadedRuleset, mode: ComplianceMode, opts: ResolveOptions,
+  rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts,
 ): Built {
   const t = sl.t;
   const ref = 'lot';
@@ -1042,16 +1082,20 @@ function buildLot(
   const dir = unit(pt(a0.n.x + a1.n.x, a0.n.y + a1.n.y));
   // Frontage (800.50(445)): the chord at the setback, square to the lot centreline from the middle of
   // the front lot line to the middle of the rear lot line. On a straight run that is the slot width.
-  const front = frontLine(poly, strip.front);
+  const lines = frontAndRear(poly, strip.front);
+  const { rear: ringRear } = lines;
+  // The front lot line has to face a street: a chain edge on the site boundary, or beside no right-of-way, is no frontage.
+  const front = lines.front.length >= 2 && lines.front.slice(1).some((q, i) => facesRow(lines.front[i]!, q, poly, opts.row)) ? lines.front : [];
   const r0 = pt(a0.p.x + a0.n.x * strip.rear(a0), a0.p.y + a0.n.y * strip.rear(a0));
   const r1 = pt(a1.p.x + a1.n.x * strip.rear(a1), a1.p.y + a1.n.y * strip.rear(a1));
-  // A straight front lot line is measured parallel to it, at the setback.
+  // Where no setback applies (frontage measured on the front lot line), a straight front is measured along it.
   const straight = front.length >= 2 && front.every((q) => {
     const a = front[0]!, z = front[front.length - 1]!, l = Math.hypot(z.x - a.x, z.y - a.y) || 1;
     return Math.abs((z.x - a.x) * (q.y - a.y) - (z.y - a.y) * (q.x - a.x)) / l < 1e-6;
   });
   const frontage = !poly.outer.length ? 0
-    : front.length >= 2 && !straight && strip.setback > 0 ? lotFrontageAtSetback(poly, front, [r0, r1], strip.setback).frontage
+    : front.length < 2 ? 0
+    : strip.setback > 0 ? lotFrontageAtSetback(poly, front, ringRear.length >= 2 ? ringRear : [r0, r1], strip.setback).frontage
     : chordLength(poly, m.p, straight ? unit(pt(front[front.length - 1]!.x - front[0]!.x, front[front.length - 1]!.y - front[0]!.y)) : pt(-dir.y, dir.x));
   const depth = poly.outer.length ? chordLength(poly, m.p, dir) : 0;
 
@@ -1064,7 +1108,24 @@ function buildLot(
   req.area = resolve(rules, 'lot.area.min', { ...ctx, frontageRequired: fr }, ruleOnly);
   const vF = check(req.frontage, frontage, ref); if (vF) violations.push(vF);
   const vA = check(req.area, area, ref); if (vA) violations.push(vA);
-  const short = !!(vF || vA);
+  // Shape: real street frontage, no necks, no spikes or wedges (generator parameters, with the by-law minimum frontage as the width scale).
+  const shapeRef = (id: string, title: string, unit: Violation['unit'], required: number, provided: number): Violation => ({
+    ruleId: id, title, citation: SHAPE_CITATION, comparator: 'min', unit, required, provided, delta: provided - required, geometryRef: ref,
+  });
+  const shapeViolations: Violation[] = [];
+  if (poly.outer.length) {
+    const sh = measureShape(poly, front, ringRear.length >= 2 ? ringRear : [r0, r1], strip.setback, area, opts.shape);
+    if (sh.landlocked) shapeViolations.push(shapeRef('lot.shape.streetFrontage', 'Street frontage', 'm', fr, 0));
+    else {
+      const wMin = opts.shape.minWidthFraction * fr;
+      if (sh.minWidth < wMin - 1e-9) shapeViolations.push(shapeRef('lot.shape.width.min', 'Lot width along its depth', 'm', wMin, sh.minWidth));
+      if (sh.minAngle < opts.shape.minAngleDeg - 1e-9) shapeViolations.push(shapeRef('lot.shape.angle.min', 'Smallest interior angle', 'degrees', opts.shape.minAngleDeg, sh.minAngle));
+      if (sh.compactness < opts.shape.minCompactness - 1e-9) shapeViolations.push(shapeRef('lot.shape.compactness.min', 'Lot area over widest width times depth', 'ratio', opts.shape.minCompactness, sh.compactness));
+    }
+  }
+  violations.push(...shapeViolations);
+  const shapeBad = shapeViolations.length > 0;
+  const short = !!(vF || vA) || shapeBad;
 
   const setback = (role: string, ruleId: string, c: Record<string, number | string | boolean>) => {
     const p = param(rules, ruleId, c, mode, opts, ref);
@@ -1115,7 +1176,7 @@ function buildLot(
     if (envelope && polygonArea(envelope) < 1e-6) envelope = null;
   }
   return {
-    short, strip, slot: sl, u0, u1, corner,
+    short, shapeBad, strip, slot: sl, u0, u1, corner,
     lot: {
       id: '', number: 0, block: strip.block, typology: t.id, kind: t.kind, zone: t.zone,
       polygon: poly, envelope, frontage, depth, area, corner, units: 1, merged: sl.merged,
@@ -1139,7 +1200,7 @@ function frontageRuns(poly: Polygon, row: Polygon[]): number {
  * still meets every standard it met before, stays within the depth ratio and
  * gains no second street frontage.
  */
-function foldInto(part: Polygon, list: Built[], row: Polygon[], design: Design, rules: LoadedRuleset, mode: ComplianceMode, opts: ResolveOptions): boolean {
+function foldInto(part: Polygon, list: Built[], row: Polygon[], design: Design, rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts): boolean {
   const grown = offset([part], 0.05);
   const touching = list
     .map((b, i) => ({ b, i, shared: totalArea(intersection(grown, [b.lot.polygon])) }))
@@ -1161,18 +1222,40 @@ function foldInto(part: Polygon, list: Built[], row: Polygon[], design: Design, 
   return false;
 }
 
-/** The front lot line: the longest run of the lot's boundary along the frontage chain, in order. */
-function frontLine(poly: Polygon, chain: Pt[]): Pt[] {
+/**
+ * The front lot line (the longest run of the lot's boundary on the frontage chain, following a court stem round onto its
+ * bulb) and the rear lot line (the boundary between the two side lot lines, on the far side from the front).
+ */
+function frontAndRear(poly: Polygon, chain: Pt[]): { front: Pt[]; rear: Pt[] } {
   const r = poly.outer, n = r.length;
   const on = r.map((a, i) => isFrontEdge(a, r[(i + 1) % n]!, chain));
-  let best: Pt[] = [];
+  let front: Pt[] = [], rear: Pt[] = [];
   for (let i = 0; i < n; i++) {
     if (!on[i] || on[(i - 1 + n) % n]) continue;
     const run = [r[i]!];
-    for (let k = i; on[k % n] && run.length <= n; k++) run.push(r[(k + 1) % n]!);
-    if (pathOf(run).length > pathOf(best.length ? best : [pt(0, 0)]).length) best = run;
+    let k = i;
+    for (; on[k % n] && run.length <= n; k++) run.push(r[(k + 1) % n]!);
+    const clean = dropSpurs(run);
+    if (pathOf(clean).length > pathOf(front.length ? front : [pt(0, 0)]).length) {
+      front = clean;
+      // After the run comes the side lot line, then the rear lot line, then the other side lot line back to the run's start.
+      const first = (k + 1) % n, count = (i - 1 - first + 2 * n) % n + 1;
+      rear = dropSpurs(Array.from({ length: count }, (_, j) => r[(first + j) % n]!));
+    }
   }
-  return best;
+  return { front, rear };
+}
+
+/** Remove vertices where a polyline doubles back on itself (a spur left by boolean cutting): the line is its own path, not the there-and-back. */
+function dropSpurs(line: Pt[]): Pt[] {
+  const out = [...line];
+  for (let i = 1; i + 1 < out.length; ) {
+    const a = out[i - 1]!, b = out[i]!, c = out[i + 1]!;
+    const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y;
+    const l = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+    if (l > 0 && ux * vx + uy * vy < 0 && Math.abs(ux * vy - uy * vx) / l < 1e-3) { out.splice(i, 1); i = Math.max(1, i - 1); } else i++;
+  }
+  return out;
 }
 
 /** Is segment ab part of the frontage chain? */
@@ -1183,7 +1266,7 @@ function isFrontEdge(a: Pt, b: Pt, front: Pt[]): boolean {
     const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
     const cross = Math.abs((q.x - p.x) * (m.y - p.y) - (q.y - p.y) * (m.x - p.x)) / len;
     const dot = ((m.x - p.x) * (q.x - p.x) + (m.y - p.y) * (q.y - p.y)) / (len * len);
-    if (cross < 1e-6 && dot >= -1e-9 && dot <= 1 + 1e-9) return true;
+    if (cross < 1e-3 && dot >= -1e-6 && dot <= 1 + 1e-9) return true;
   }
   return false;
 }

@@ -44,11 +44,15 @@ export const SAMPLE_SUBURB_SITE: Ring = [
  * rounded by the default radius unless a street sets its own.
  */
 export const SAMPLE_SUBURB_STREETS: { id: string; roadClass: string; points: Pt[]; corner?: number; culDeSac?: boolean }[] = [
-  { id: 'C', roadClass: 'major-local', points: line([-8, 125], [140, 175], [300, 132], [447, 180]), corner: 70 },
-  { id: 'X', roadClass: 'minor-local', points: line([270, 140], [249, 61], [374, 70], [348, 148]), corner: 40 },
-  { id: 'K1', roadClass: 'minor-local', points: line([30, 138], [56, 62]), culDeSac: true },
-  { id: 'K2', roadClass: 'minor-local', points: line([198, 159], [219, 237]), culDeSac: true },
-  { id: 'K3', roadClass: 'minor-local', points: line([212, 156], [192, 78]), culDeSac: true },
-  { id: 'K4', roadClass: 'minor-local', points: line([280, 137], [298, 215]), culDeSac: true },
-  { id: 'K5', roadClass: 'minor-local', points: line([377, 157], [352, 233]), culDeSac: true },
+  { id: 'C1', roadClass: 'major-local', points: line([-11, 113.5], [144.9, 99.3], [302.8, 115.9], [446.6, 191.1]), corner: 70 },
+  { id: 'K1', roadClass: 'minor-local', points: line([69, 106.2], [72.7, 148], [66.5, 206.9]), corner: 60, culDeSac: true },
+  { id: 'K2', roadClass: 'minor-local', points: line([158.6, 100.7], [141.9, 261.3]), culDeSac: true },
+  { id: 'K3', roadClass: 'minor-local', points: line([238.7, 109.1], [221.9, 268.7]), culDeSac: true },
+  { id: 'K4', roadClass: 'minor-local', points: line([332.8, 131.6], [313.4, 168.8], [302.3, 274.5]), corner: 60, culDeSac: true },
+  { id: 'K5', roadClass: 'minor-local', points: line([409.6, 171.8], [390.1, 209], [388.3, 226.1]), corner: 60, culDeSac: true },
+  { id: 'K6', roadClass: 'minor-local', points: line([85.5, 104.7], [80.8, 52.4]), culDeSac: true },
+  { id: 'K7', roadClass: 'minor-local', points: line([158.7, 100.7], [165.6, 34.6]), culDeSac: true },
+  { id: 'K8', roadClass: 'minor-local', points: line([238.7, 109.1], [245.6, 44]), culDeSac: true },
+  { id: 'K9', roadClass: 'minor-local', points: line([307.6, 118.9], [322.8, 79.7], [325, 58.6]), corner: 60, culDeSac: true },
+  { id: 'K10', roadClass: 'minor-local', points: line([380.1, 156.3], [406.3, 106.2]), culDeSac: true },
 ];

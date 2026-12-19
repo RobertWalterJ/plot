@@ -25,7 +25,7 @@ describe('gradeSite end to end: synthetic topographic survey plus a street of lo
   it('grades every lot: type, pad, first floor, spot elevations', () => {
     expect(r.lots).toHaveLength(layout.lots.length);
     for (const l of r.lots) {
-      expect(['F', 'FS', 'WO']).toContain(l.type);
+      expect(['F', 'FS', 'BS', 'WO']).toContain(l.type);
       expect(l.ffe).toBeGreaterThan(l.streetLine!);
       expect(l.rearWallGround).not.toBeNull();
       expect(l.minBasementFloor).not.toBeNull();
@@ -143,14 +143,16 @@ describe('gradeSite end to end: synthetic topographic survey plus a street of lo
 
 describe('pins and optional inputs', () => {
   it('keeps a pinned first-floor elevation and shows its consequences in the checks', () => {
-    const base = r.lots.find((l) => l.lotId === 'S5')!;
-    const pinned = gradeSite({ existing: tin, layout, rules: gradingRules(), pins: [{ kind: 'ffe', lotId: 'S5', z: base.ffe! + 0.8 }] });
+    // Without balancing, so moving one lot does not also move the street levels the others follow.
+    const free = gradeSite({ existing: tin, layout, rules: gradingRules(), params: { balanceEarthwork: false } });
+    const base = free.lots.find((l) => l.lotId === 'S5')!;
+    const pinned = gradeSite({ existing: tin, layout, rules: gradingRules(), params: { balanceEarthwork: false }, pins: [{ kind: 'ffe', lotId: 'S5', z: base.ffe! + 0.8 }] });
     const l = pinned.lots.find((q) => q.lotId === 'S5')!;
     expect(l.ffe).toBeCloseTo(base.ffe! + 0.8, 9);
     expect(l.drivewaySlope!).toBeGreaterThan(base.drivewaySlope!);
     expect(pinned.violations.some((v) => v.geometryRef.startsWith('lot:S5') && v.ruleId === 'grading.driveway.slope.max')).toBe(true);
     // Other lots are untouched.
-    expect(pinned.lots.find((q) => q.lotId === 'N5')!.ffe).toBeCloseTo(r.lots.find((q) => q.lotId === 'N5')!.ffe!, 9);
+    expect(pinned.lots.find((q) => q.lotId === 'N5')!.ffe).toBeCloseTo(free.lots.find((q) => q.lotId === 'N5')!.ffe!, 9);
   });
 
   it('keeps a pinned spot elevation on a swale invert and reports the depth it makes', () => {
@@ -205,14 +207,12 @@ describe('pins and optional inputs', () => {
     expect(pinned.roads[0]!.stations[0]!.z).toBeGreaterThan(prof.stations[0]!.z + 1);
   });
 
-  it('lists retaining walls implied where a lot meets the site boundary at a different level', () => {
+  it('slopes a small change of level at the site boundary inside the lot and flags no wall', () => {
     const b = layout.lots.flatMap((l) => l.polygon.outer);
     const xs = b.map((p) => p.x), ys = b.map((p) => p.y);
     const site = { outer: [{ x: Math.min(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.min(...ys) }, { x: Math.max(...xs), y: Math.max(...ys) }, { x: Math.min(...xs), y: Math.max(...ys) }], holes: [] };
     const o = gradeSite({ existing: tin, layout: { ...layout, site }, rules: gradingRules() });
-    const walls = o.retainingWalls.filter((w) => w.kind === 'boundary');
-    expect(walls.length).toBeGreaterThan(0);
-    for (const w of walls) expect(w.height).toBeGreaterThan(0);
+    expect(o.retainingWalls.filter((w) => w.kind === 'boundary')).toHaveLength(0);
   });
 
   it('applies the 2006 runoff coefficients by option', () => {

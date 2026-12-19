@@ -86,6 +86,27 @@ export interface GradingParams {
   autoInlets?: boolean;
   /** Compacted fill obtained per unit of cut (shrink and swell). Default 1. */
   fillPerCut?: number;
+  /** Never choose back-and-side drainage on rule (an override still works). For comparison and tests. */
+  noBackAndSide?: boolean;
+  /** Move each street up or down as a whole to balance cut and fill. Default true. */
+  balanceEarthwork?: boolean;
+  /** Largest vertical shift of a street when balancing (m). A modelling limit, not a standard. Default 1.5. */
+  maxRoadShift?: number;
+  /** Net cut and fill within this share of cut plus fill counts as balanced. Default 0.03. */
+  balanceTolerance?: number;
+  /** Most trial designs the balancing may run. Default 8. */
+  balanceIterations?: number;
+  /** Distance over which two crossing streets ease to a common level (m). Default three station intervals. */
+  junctionBlend?: number;
+}
+
+export interface BalanceSummary {
+  before: { cut: number; fill: number };
+  after: { cut: number; fill: number };
+  shifts: { roadId: string; shift: number }[];
+  iterations: number;
+  converged: boolean;
+  limited: string[];
 }
 
 export type Severity = 'violation' | 'advisory';
@@ -105,6 +126,8 @@ export interface RoadProfile {
   /** Whether grade limits came from a ruleset. Without them the profile only follows smoothed ground. */
   limits: { min: number | null; max: number | null };
   lowPoints: Pt[];
+  /** Vertical shift applied to the whole profile to balance cut and fill (m, negative is lower). 0 when none. */
+  shift?: number;
 }
 
 export interface LotGrading {

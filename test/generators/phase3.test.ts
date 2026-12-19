@@ -71,8 +71,14 @@ describe('frontage measurement', () => {
   it('measures at the required front yard setback by default (800.50(445))', () => {
     const r = generateLots({ blocks: [block], row, typologies: one, mixBasis: 'units', rules, mode: 'as-of-right' });
     const end = r.lots.find((l) => l.polygon.outer.some((p) => p.x < 5))!;
-    // The west lot line runs from (10, 0) to (0, 33): at the 6.0 m setback it is 10 - 6 * 10 / 33 from x = 0.
-    const atSetback = Math.max(...end.polygon.outer.map((p) => p.x).filter((x) => x > 5 && x < 60)) - (10 - (6 * 10) / 33);
+    // The by-law chord is square to the lot centreline (front lot line midpoint to rear lot line midpoint), not parallel to the street.
+    // The west lot line runs from (10, 0) to (0, 33), the east side line is x = e; the centreline runs from ((10 + e) / 2, 0) to (e / 2, 33).
+    const e = Math.max(...end.polygon.outer.map((p) => p.x).filter((x) => x > 5 && x < 60));
+    const cx = (10 + e) / 2 - (5 * 6) / 33; // the centreline 6.0 m back from the street line
+    const along = (v: number) => cx + 33 * v; // chord points: (cx + 33 v, 6 + 5 v)
+    const west = (10 - 60 / 33 - cx) / (33 + 50 / 33), east = (e - cx) / 33;
+    const atSetback = (east - west) * Math.hypot(33, 5);
+    expect(along(east)).toBeCloseTo(e, 9);
     expect(end.frontage).toBeCloseTo(atSetback, 6);
     expect(r.violations).toEqual([]);
   });

@@ -216,30 +216,87 @@ describe('lot frontage on curves (800.50(445))', () => {
     expect(v!.citation.clause).toBeTruthy();
   });
 
-  it('matches what the lot generator reports for lots around a turning circle', () => {
-    const roads = generateRoads({ site: polygon(SAMPLE_SUBURB_SITE), centrelines: SAMPLE_SUBURB_STREETS.map((x) => ({ ...x, corner: x.corner ?? 30 })), rules });
-    const lots = generateLots({ blocks: roads.blocks, row: roads.row, typologies: mix, mixBasis: 'units', rules, mode: 'as-of-right', maxLotDepth: 45 });
-    const c = roads.bulbs[1]!.centre;
-    const dist = (v: { x: number; y: number }) => Math.hypot(v.x - c.x, v.y - c.y);
-    const byAngle = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.atan2(a.y - c.y, a.x - c.x) - Math.atan2(b.y - c.y, b.x - c.x);
-    let compared = 0;
-    const rows: string[] = [], diffs: number[] = [];
-    for (const l of lots.lots) {
-      const ring = l.polygon.outer;
-      const front = ring.filter((v) => Math.abs(dist(v) - R) < 0.05).sort(byAngle);
-      const far = Math.max(...ring.map(dist));
-      const rear = ring.filter((v) => dist(v) > R + (far - R) * 0.8).sort(byAngle);
-      if (front.length < 3 || rear.length < 2) continue;
-      const m = lotFrontageAtSetback(l.polygon, front, rear, setback);
-      rows.push(`${l.id} gen ${l.frontage.toFixed(2)} def ${m.frontage.toFixed(2)}`);
-      diffs.push((l.frontage - m.frontage) / m.frontage);
-      compared++;
+  // The by-law reading, independent of the generator: the front lot line is the run of the lot's boundary that lies on the
+  // right-of-way (so it follows a court stem round onto its bulb), the rear lot line is the far end of the lot, and the
+  // chord is taken where the centreline between their midpoints is the setback from the front lot line.
+  const roads = generateRoads({ site: polygon(SAMPLE_SUBURB_SITE), centrelines: SAMPLE_SUBURB_STREETS.map((x) => ({ ...x, corner: x.corner ?? 30 })), rules });
+  const lots = generateLots({ blocks: roads.blocks, row: roads.row, typologies: mix, mixBasis: 'units', rules, mode: 'as-of-right', maxLotDepth: 45 });
+  const rowEdges = roads.row.flatMap((p) => [p.outer, ...p.holes].flatMap((r) => r.map((a, i) => [a, r[(i + 1) % r.length]!] as const)));
+  const distSeg = (p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }) => {
+    const l2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2, t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2)) : 0;
+    return Math.hypot(p.x - a.x - t * (b.x - a.x), p.y - a.y - t * (b.y - a.y));
+  };
+  const onRow = (p: { x: number; y: number }, tol = 1e-3) => rowEdges.some(([a, b]) => distSeg(p, a, b) < tol);
+  /** Drop spurs: a vertex where a line doubles back on itself. */
+  const despur = (line: { x: number; y: number }[]) => {
+    const out = [...line];
+    for (let j = 1; j + 1 < out.length; ) {
+      const a = out[j - 1]!, b = out[j]!, c = out[j + 1]!, ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y, l = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+      if (l > 0 && ux * vx + uy * vy < 0 && Math.abs(ux * vy - uy * vx) / l < 1e-3) { out.splice(j, 1); j = Math.max(1, j - 1); } else j++;
     }
-    expect(compared, rows.join('; ')).toBeGreaterThan(0);
-    // Never more generous than the definition; most lots match it. A lot whose front lot line runs from a
-    // stem round onto the bulb has its centreline taken between its side lines, which reads a little short.
-    expect(Math.max(...diffs), rows.join('; ')).toBeLessThan(0.05);
+    return out;
+  };
+  /**
+   * Definition frontages of a lot: one per run of its boundary on the right-of-way. A lot with one street frontage has one
+   * value. A through lot or a lot backing on another street has a front lot line on each, and the generator may take either.
+   */
+  const definitionFrontages = (ring: { x: number; y: number }[], frontSetback: number): number[] => {
+    const n = ring.length;
+    const on = ring.map((a, i) => onRow(a, 0.03) && onRow(ring[(i + 1) % n]!, 0.03) && onRow(pt((a.x + ring[(i + 1) % n]!.x) / 2, (a.y + ring[(i + 1) % n]!.y) / 2), 0.03));
+    const out: number[] = [];
+    for (let i = 0; i < n; i++) {
+      if (!on[i] || on[(i - 1 + n) % n]) continue;
+      const run = [ring[i]!];
+      let k = i;
+      for (; on[k % n] && run.length <= n; k++) run.push(ring[(k + 1) % n]!);
+      const front = despur(run);
+      // A short stub at either end that turns sharply (over 45 degrees) is a street end beside a side lot line, not front lot line.
+      const turnAt = (a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }) => { const d = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); };
+      const seg = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(b.x - a.x, b.y - a.y);
+      let popped = 0, shifted = 0;
+      while (front.length > 2 && seg(front[front.length - 2]!, front[front.length - 1]!) < 3 && turnAt(front[front.length - 3]!, front[front.length - 2]!, front[front.length - 1]!) > Math.PI / 4) { front.pop(); popped++; }
+      while (front.length > 2 && seg(front[0]!, front[1]!) < 3 && turnAt(front[0]!, front[1]!, front[2]!) > Math.PI / 4) { front.shift(); shifted++; }
+      if (front.slice(1).reduce((t, q, m) => t + Math.hypot(q.x - front[m]!.x, q.y - front[m]!.y), 0) < 1) continue;
+      // Past the run: one side lot line, then the rear lot line, then the other side lot line back to the start.
+      const first = (k + 1 - popped + n) % n, count = (i - 1 + shifted - first + 2 * n) % n + 1;
+      const rear = despur(Array.from({ length: count }, (_, j) => ring[(first + j) % n]!));
+      if (front.length >= 2 && rear.length >= 2) out.push(lotFrontageAtSetback(polygon(ring), front, rear, frontSetback).frontage);
+    }
+    return out;
+  };
+
+  it('matches what the lot generator reports for lots around a turning circle', () => {
+    const c = roads.bulbs[1]!.centre;
+    const rows: string[] = [], diffs: number[] = [], over: number[] = [];
+    for (const l of lots.lots) {
+      if (!l.polygon.outer.some((v) => Math.abs(Math.hypot(v.x - c.x, v.y - c.y) - R) < 0.05)) continue;
+      const ds = definitionFrontages(l.polygon.outer, l.requirements.front!.value);
+      if (!ds.length) continue;
+      // The generator measures the front it was cut for: it matches one of the lot's front lot lines and exceeds none.
+      const d = ds.reduce((best, x) => (Math.abs(x - l.frontage) < Math.abs(best - l.frontage) ? x : best));
+      rows.push(`${l.id} gen ${l.frontage.toFixed(2)} def ${ds.map((x) => x.toFixed(2)).join('/')}`);
+      over.push((l.frontage - Math.max(...ds)) / Math.max(...ds));
+      diffs.push((l.frontage - d) / d);
+    }
+    expect(diffs.length, rows.join('; ')).toBeGreaterThan(0);
+    // Never more generous than the definition, and most lots match it.
+    expect(Math.max(...over), rows.join('; ')).toBeLessThan(1e-6);
     expect(diffs.filter((d) => Math.abs(d) < 0.05).length / diffs.length, rows.join('; ')).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it('never reports more frontage than the definition, for every lot on the sample suburb', () => {
+    const over: string[] = [];
+    let compared = 0;
+    for (const l of lots.lots) {
+      // A corner lot's front lot line is the shorter of its two street lines (800.50(430)), a different reading from the curve definition.
+      if (l.corner) continue;
+      const ds = definitionFrontages(l.polygon.outer, l.requirements.front!.value);
+      if (!ds.length) continue;
+      compared++;
+      if (l.frontage > Math.max(...ds) + 1e-6) over.push(`${l.id} gen ${l.frontage.toFixed(3)} def ${ds.map((x) => x.toFixed(3)).join('/')}`);
+    }
+    expect(compared).toBeGreaterThan(lots.lots.filter((l) => !l.corner).length * 0.8);
+    expect(over, over.join('; ')).toEqual([]);
   });
 });
 

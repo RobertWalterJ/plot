@@ -25,6 +25,43 @@ export interface GradingScene {
   selectedSpot?: number;
   pinnedLots: ReadonlySet<string>;
   pinnedSpots: readonly { x: number; y: number }[];
+  /** The canvas size, so the selection card's footprint can be kept clear. */
+  viewport?: { w: number; h: number };
+}
+
+export interface Rect { x: number; y: number; w: number; h: number }
+
+/** Width of the selection card (px), as in the stylesheet. */
+export const CARD_WIDTH = 232;
+
+/**
+ * Where the selection card sits for a selection anchored at a screen point:
+ * to its right, clamped inside the canvas. `tall` is the grading lot and spot
+ * card. SelectionCard and the Grading view share this so labels stay clear of it.
+ */
+export function cardRect(anchor: Pt, viewport: { w: number; h: number }, tall: boolean): Rect {
+  const h = tall ? 500 : 220;
+  const x = Math.min(Math.max(8, anchor.x + 16), Math.max(8, viewport.w - 248));
+  const y = Math.min(Math.max(8, anchor.y - 24), Math.max(8, viewport.h - h));
+  return { x, y, w: CARD_WIDTH, h };
+}
+
+/** Greedy label placement: a label is kept only if its box is clear of the ones already placed and of any keep-out areas. Pure. */
+export class LabelPlacer {
+  private boxes: Rect[] = [];
+  constructor(private readonly keepOut: readonly Rect[] = [], private readonly margin = 2) {}
+  /** Whether a box centred at (x, y) fits. */
+  fits(x: number, y: number, w: number, h: number): boolean {
+    const m = this.margin;
+    for (const k of this.keepOut) if (x + w / 2 + m > k.x && x - w / 2 - m < k.x + k.w && y + h / 2 + m > k.y && y - h / 2 - m < k.y + k.h) return false;
+    return !this.boxes.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 + m && Math.abs(q.y - y) < (q.h + h) / 2 + m);
+  }
+  /** Place a box if it fits (or `force`, which still avoids nothing but is recorded). */
+  place(x: number, y: number, w: number, h: number, force = false): boolean {
+    if (!force && !this.fits(x, y, w, h)) return false;
+    this.boxes.push({ x, y, w, h });
+    return true;
+  }
 }
 
 const rgb = (hex: string): [number, number, number] => {
@@ -121,6 +158,9 @@ export function nearestSpot(r: GradeSiteResult, p: Pt, within: number): number {
   return best;
 }
 
+/** Spot kinds in the order they win a place when labels collide. */
+const SPOT_PRIORITY = ['swale high point', 'road centreline', 'lot corner'];
+
 export function drawGrading(g: CanvasRenderingContext2D, sc: GradingScene, view: View): void {
   const K = colours();
   const r = sc.result;
@@ -128,38 +168,40 @@ export function drawGrading(g: CanvasRenderingContext2D, sc: GradingScene, view:
   g.save();
   if (show.ground === 'cutfill') {
     const cv = cached(r.earthwork, `cf:${K.cut}${K.fill}`, () => cutFillCanvas(r.proposed.grid, r.earthwork.difference, K));
-    drawRaster(g, cv, r.proposed.grid, view, 0.85);
+    drawRaster(g, cv, r.proposed.grid, view, 0.85, true);
   } else if (show.ground === 'catchments') {
     const cv = cached(r, `cm:${K.typology.join('')}`, () => catchmentCanvas(r, K));
     drawRaster(g, cv, r.proposed.grid, view, 0.7);
   }
 
+  // The selection card is HTML over the canvas: keep labels out from under it.
+  const lotsById = new Map(sc.lots.map((l) => [l.id, l]));
+  const keepOut: Rect[] = [];
+  if (sc.viewport) {
+    const lot = sc.selectedSpot === undefined && sc.selectedLot ? lotsById.get(sc.selectedLot) : undefined;
+    const anchor = sc.selectedSpot !== undefined ? r.spotElevations[sc.selectedSpot] : lot ? centroid(lot.polygon.outer) : undefined;
+    if (anchor) keepOut.push(cardRect(worldToScreen(anchor, view), sc.viewport, true));
+  }
+  const placer = new LabelPlacer(keepOut);
+  const arrowSpots = new LabelPlacer();
+
+  // Swales: one thin dashed line each. Arrows come after the lot labels, a few and well apart.
   if (show.swales) {
-    g.lineJoin = 'round';
+    g.save();
+    g.lineJoin = 'round'; g.globalAlpha *= 0.8;
+    g.strokeStyle = K.flow; g.lineWidth = 1; g.setLineDash([4, 3]);
     for (const s of r.swales) {
       if (s.invert.length < 2) continue;
-      g.strokeStyle = K.flow; g.lineWidth = 1.6; g.setLineDash([5, 3]);
       g.beginPath();
       s.invert.forEach((p, i) => { const q = worldToScreen(p, view); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
-      g.stroke(); g.setLineDash([]);
-      // An arrow at the middle, pointing downhill.
-      const m = Math.floor((s.invert.length - 1) / 2);
-      const a = s.invert[m]!, b = s.invert[m + 1]!;
-      const from = a.z >= b.z ? a : b, to = a.z >= b.z ? b : a;
-      const fa = worldToScreen(from, view), ta = worldToScreen(to, view);
-      const len = Math.hypot(ta.x - fa.x, ta.y - fa.y);
-      if (len > 6) {
-        const mx = (fa.x + ta.x) / 2, my = (fa.y + ta.y) / 2, ux = (ta.x - fa.x) / len, uy = (ta.y - fa.y) / len;
-        arrow(g, { x: mx - ux * 5, y: my - uy * 5 }, { x: mx + ux * 5, y: my + uy * 5 }, K.flow, 1.6);
-      }
+      g.stroke();
     }
+    g.setLineDash([]);
+    g.restore();
   }
 
   const px = view.scale;
-  const lotsById = new Map(sc.lots.map((l) => [l.id, l]));
   // Labels are placed greedily so neighbours never overprint: selected and pinned lots first, then the rest. Zooming in shows more.
-  const placed: { x: number; y: number; w: number; h: number }[] = [];
-  const free = (x: number, y: number, w: number, h: number) => !placed.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.y - y) < (q.h + h) / 2);
   const order = [...r.lots].sort((a, b) => Number(b.lotId === sc.selectedLot || sc.pinnedLots.has(b.lotId)) - Number(a.lotId === sc.selectedLot || sc.pinnedLots.has(a.lotId)));
   for (const lg of order) {
     const lot = lotsById.get(lg.lotId);
@@ -175,41 +217,81 @@ export function drawGrading(g: CanvasRenderingContext2D, sc: GradingScene, view:
       ring.forEach((p, i) => { const q = worldToScreen(p, view); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
       g.closePath(); g.stroke();
     }
-    if (Math.min(wpx, hpx) < 22) continue;
-    const bw = show.ffe ? 42 : 26, bh = (show.types ? 38 : 0) + (show.ffe ? 14 : 0);
+    if (Math.min(wpx, hpx) < 20) continue;
     const important = sel || sc.pinnedLots.has(lg.lotId);
-    if (!free(cs.x, cs.y, bw, bh) && !important) continue;
-    placed.push({ x: cs.x, y: cs.y, w: bw, h: bh });
+    const pinned = sc.pinnedLots.has(lg.lotId);
+    const ffeText = show.ffe && lg.ffe !== null ? lg.ffe.toFixed(2) : '';
+    g.font = monoFont(10, 700);
+    const ffeW = ffeText ? g.measureText(ffeText).width + 6 : 0;
+    g.font = monoFont(9, 700);
+    const typeW = show.types ? g.measureText(lg.type).width : 0;
+    const len = Math.min(18, Math.min(wpx, hpx) * 0.4);
+    const symW = show.types ? len * 0.9 + 6 + typeW : 0;
+    const bw = Math.max(symW, ffeW) + 2, rows = (show.types ? 1 : 0) + (ffeText ? 1 : 0);
+    const bh = rows * 14;
+    if (bh === 0) continue;
+    if (!placer.place(cs.x, cs.y, bw, bh, false)) { if (!important || !placer.place(cs.x, cs.y, bw, bh, true)) continue; }
+    let y = cs.y - bh / 2 + 7;
     if (show.types) {
       const st = nearestStation(r, c);
       let f: Pt = { x: 0, y: 1 };
       if (st) { const sp = worldToScreen(st, view); const d = Math.hypot(sp.x - cs.x, sp.y - cs.y) || 1; f = { x: (sp.x - cs.x) / d, y: (sp.y - cs.y) / d }; }
-      const len = Math.min(26, Math.min(wpx, hpx) * 0.5);
-      for (const [a, b] of typeArrows(lg.type, { x: cs.x, y: cs.y - (show.ffe ? 6 : 0) }, f, len)) arrow(g, a, b, K.ink, 1.4);
-      g.font = monoFont(9, 700); g.textAlign = 'center'; g.textBaseline = 'middle';
-      labelBox(g, lg.type, cs.x, cs.y - (show.ffe ? 6 : 0) - (Math.abs(f.y) > 0.5 ? len * 0.6 + 8 : 12), K.ink, K.bg);
+      const ax = cs.x - symW / 2 + len * 0.45;
+      for (const [a, b] of typeArrows(lg.type, { x: ax, y }, f, len)) arrow(g, a, b, K.ink, 1.2);
+      g.font = monoFont(9, 700); g.textAlign = 'left'; g.textBaseline = 'middle';
+      labelBox(g, lg.type, cs.x - symW / 2 + len * 0.9 + 6, y, K.ink, K.bg);
+      y += 14;
     }
-    if (show.ffe && lg.ffe !== null) {
+    if (ffeText) {
       g.font = monoFont(10, 700); g.textAlign = 'center'; g.textBaseline = 'middle';
-      const pinned = sc.pinnedLots.has(lg.lotId);
-      const text = lg.ffe.toFixed(2);
-      labelBox(g, text, cs.x + (pinned ? 4 : 0), cs.y + 10, K.ink, K.bg);
-      if (pinned) { g.fillStyle = K.ink; g.beginPath(); g.arc(cs.x - (text.length * 3) - 3, cs.y + 10, 2.5, 0, Math.PI * 2); g.fill(); }
+      labelBox(g, ffeText, cs.x + (pinned ? 4 : 0), y, K.ink, K.bg);
+      if (pinned) { g.fillStyle = K.ink; g.beginPath(); g.arc(cs.x - ffeW / 2 + 1, y, 2.5, 0, Math.PI * 2); g.fill(); }
+    }
+  }
+
+  // A few arrows on the swales, each on a swale long enough to carry one, none near a label or another arrow.
+  if (show.swales) {
+    const biggest = [...r.swales].sort((a, b) => b.length - a.length);
+    for (const s of biggest) {
+      if (s.invert.length < 2) continue;
+      const m = Math.floor((s.invert.length - 1) / 2);
+      const a = s.invert[m]!, b = s.invert[m + 1]!;
+      const from = a.z >= b.z ? a : b, to = a.z >= b.z ? b : a;
+      const fa = worldToScreen(from, view), ta = worldToScreen(to, view);
+      const len = Math.hypot(ta.x - fa.x, ta.y - fa.y);
+      if (len < 30) continue;
+      const mx = (fa.x + ta.x) / 2, my = (fa.y + ta.y) / 2, ux = (ta.x - fa.x) / len, uy = (ta.y - fa.y) / len;
+      // The arrow reserves a wide area so arrows stay well apart (about 110 px).
+      if (!placer.fits(mx, my, 14, 14) || !arrowSpots.fits(mx, my, 110, 110)) continue;
+      placer.place(mx, my, 14, 14); arrowSpots.place(mx, my, 110, 110);
+      arrow(g, { x: mx - ux * 5, y: my - uy * 5 }, { x: mx + ux * 5, y: my + uy * 5 }, K.flow, 1.4);
     }
   }
 
   if (show.spots && view.scale >= SPOT_SCALE) {
     g.font = monoFont(9, 400); g.textAlign = 'left'; g.textBaseline = 'middle';
-    r.spotElevations.forEach((s, i) => {
-      if (!SPOT_KINDS_SHOWN.has(s.kind)) return;
+    const idx = r.spotElevations.map((s, i) => i).filter((i) => SPOT_KINDS_SHOWN.has(r.spotElevations[i]!.kind));
+    const rank = (i: number) => {
+      const s = r.spotElevations[i]!;
+      if (sc.selectedSpot === i) return -2;
+      if (sc.pinnedSpots.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < 0.05)) return -1;
+      return SPOT_PRIORITY.indexOf(s.kind);
+    };
+    idx.sort((a, b) => rank(a) - rank(b));
+    for (const i of idx) {
+      const s = r.spotElevations[i]!;
       const q = worldToScreen(s, view);
+      if (q.x < -20 || q.y < -20 || (sc.viewport && (q.x > sc.viewport.w + 20 || q.y > sc.viewport.h + 20))) continue;
+      const text = s.z.toFixed(2);
+      const w = g.measureText(text).width + 12;
       const sel = sc.selectedSpot === i;
       const pinned = sc.pinnedSpots.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < 0.05);
+      if (!placer.place(q.x + w / 2 - 2, q.y - 3, w, 13, sel || pinned)) continue;
       g.strokeStyle = sel ? K.red : K.ink; g.lineWidth = sel ? 2 : 1;
       g.beginPath(); g.moveTo(q.x - 3, q.y); g.lineTo(q.x + 3, q.y); g.moveTo(q.x, q.y - 3); g.lineTo(q.x, q.y + 3); g.stroke();
       if (pinned) { g.fillStyle = K.ink; g.fillRect(q.x - 2, q.y - 2, 4, 4); }
-      labelBox(g, s.z.toFixed(2), q.x + 5, q.y - 5, sel ? K.red : K.ink, K.bg);
-    });
+      labelBox(g, text, q.x + 5, q.y - 5, sel ? K.red : K.ink, K.bg);
+    }
   }
   g.restore();
 }

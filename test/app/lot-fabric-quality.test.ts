@@ -96,13 +96,14 @@ describe('lot fabric on the sample suburb (curvilinear pattern)', () => {
   it('reaches a suburban net density (one unit a lot, over block area)', () => {
     const net = suburb.fab.lots.length / (totalArea(suburb.roads.blocks) / 1e4);
     // Before this rework: 81 lots, 8.7 units/ha. The rest of the blocks are labelled back land.
-    expect(suburb.fab.lots.length).toBeGreaterThanOrEqual(120);
-    expect(net).toBeGreaterThan(13);
+    // The improved sample streets gave 178 lots (20.5 units/ha) before the lot shape rules; with them, 136 (15.7).
+    expect(suburb.fab.lots.length).toBeGreaterThanOrEqual(130);
+    expect(net).toBeGreaterThan(15);
   });
 
   it('runs interior side lot lines within 5 degrees of the street normal', () => {
     const interior = sideLineAngles(suburb).filter((s) => !s.corner);
-    expect(interior.length).toBeGreaterThan(150);
+    expect(interior.length).toBeGreaterThan(200);
     const off = interior.filter((s) => s.angle > 5);
     // A few lots meet a court stem where it opens into its bulb, or the inside of the crescent.
     expect(off.length / interior.length, JSON.stringify(off)).toBeLessThan(0.03);

@@ -61,7 +61,7 @@ export function GradingOptions() {
         <span className="muted small" data-testid="pin-count">{pins.length} {pins.length === 1 ? 'pin' : 'pins'}</span>
         <button onClick={() => patch('Clear pins', { pins: [] }, 'pins-clear')} disabled={pins.length === 0} data-testid="clear-pins">Clear pins</button>
       </div>
-      {run?.result?.retainingWalls && run.result.retainingWalls.length > 0 && <p className="muted small">{run.result.retainingWalls.length} places imply a retaining wall.</p>}
+      {run?.result?.retainingWalls && run.result.retainingWalls.length > 0 && <p className="muted small">{run.result.retainingWalls.length === 1 ? '1 place implies a retaining wall.' : `${run.result.retainingWalls.length} places imply a retaining wall.`}</p>}
       <GradeStatus />
       <Preliminary />
     </div>
@@ -188,6 +188,11 @@ export function GradingCheck() {
             <Row label="Soil to import" value={`${fmt.n0(e.importVolume)} m3`} fig="import" why={why} testId="import" />
             <Row label="Soil to export" value={`${fmt.n0(e.exportVolume)} m3`} fig="export" why={why} testId="export" />
           </tbody></table>
+          {r.balance && r.balance.shifts.some((q) => Math.abs(q.shift) >= 0.005) && (
+            <p className="muted small" data-testid="balance-note">
+              Street levels were moved to balance cut and fill ({r.balance.shifts.filter((q) => Math.abs(q.shift) >= 0.005).map((q) => `${q.roadId} ${q.shift < 0 ? 'down' : 'up'} ${Math.abs(q.shift).toFixed(2)} m`).join(', ')}). Grades are unchanged. Before balancing: cut {fmt.n0(r.balance.before.cut)} m3, fill {fmt.n0(r.balance.before.fill)} m3.
+            </p>
+          )}
           <p className="muted small" data-testid="excess-soil-note">{e.excessSoilNote}</p>
 
           <h3>Water balance (estimate)</h3>

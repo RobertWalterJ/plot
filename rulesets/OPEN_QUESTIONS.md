@@ -133,12 +133,22 @@ Items Y1 to Y8 come from the development yield work (`src/yield`).
     "equals" 12.5 m; DIPS 3.5 says "minimum radius of 12.5m". All three are
     stored as minimums. A temporary turning circle (15 m street line, road to
     be extended) is not modelled.
-14. **Lot centreline for frontage on curved lots (800.50(435), (445)).** The
-    lot generator measures frontage across the bisector of the two side lot
-    lines at the front yard setback; the by-law centreline joins the midpoints
-    of the front and rear lot lines. On pie-shaped lots the two agree within
-    about 2 to 3 percent (`lotFrontageAtSetback` implements the by-law line).
-    Please say whether the generator should switch to the by-law line.
+14. **Lot centreline for frontage on curved lots (800.50(430), (445)).** The
+    lot generator now measures frontage as the by-law defines it: a chord
+    square to the line joining the midpoints of the front and rear lot lines,
+    at the front yard setback, with the front lot line following the street
+    line round a court stem onto its bulb (`lotFrontageAtSetback`). It never
+    reports more than that definition. Corner lots take the street line the
+    lot was cut for; please confirm the by-law rule for which line is the
+    front (the shorter street line) should be applied to corner lots here.
+15. **Lot shape: width along the depth, spikes and wedges.** The by-law sets a
+    minimum frontage but no minimum width further back, no minimum interior
+    angle and no compactness test. The generator rejects a lot whose width
+    square to its centreline drops below 0.6 of the minimum lot frontage
+    anywhere from the setback to the rear, whose interior angle is under 30
+    degrees, or whose area is under 0.5 of widest width times depth. These are
+    named generator parameters (`DEFAULT_SHAPE_PARAMS`), not standards. Please
+    say whether a published minimum lot width at depth exists to replace them.
 
 ## Decided (2026-12-18)
 

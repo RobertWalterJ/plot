@@ -40,3 +40,25 @@ export function earthwork(existing: Grid, proposed: Grid, mask?: Uint8Array, fil
       : `Estimated export of ${Math.round(exportVolume)} m3 is below the ${excessSoilThreshold} m3 O. Reg. 406/19 Registry notice volume. Soil taken off site is still excess soil: tracking, testing and reuse-site rules apply. A qualified person must confirm.`;
   return { cut, fill, net: cut - fill, importVolume, exportVolume, area, excessSoilNote: note, estimate: true, difference };
 }
+
+export interface RegionTally { cut: number; fill: number; area: number }
+
+/**
+ * Cut and fill per region over the cells of a mask. `region[c]` is the region
+ * index of cell c (or -1). Same method as `earthwork`, kept light so a
+ * balancing loop can call it for each trial.
+ */
+export function earthworkByRegion(existing: Grid, proposed: Grid, mask: Uint8Array, region: Int16Array, regions: number): RegionTally[] {
+  const a = existing.cell * existing.cell;
+  const out: RegionTally[] = Array.from({ length: regions }, () => ({ cut: 0, fill: 0, area: 0 }));
+  for (let c = 0; c < existing.z.length; c++) {
+    const r = region[c]!;
+    if (!mask[c] || r < 0) continue;
+    const e = existing.z[c]!, p = proposed.z[c]!;
+    if (Number.isNaN(e) || Number.isNaN(p)) continue;
+    const d = p - e, t = out[r]!;
+    t.area += a;
+    if (d > 0) t.fill += d * a; else t.cut -= d * a;
+  }
+  return out;
+}

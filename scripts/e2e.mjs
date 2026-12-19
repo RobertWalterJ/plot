@@ -930,6 +930,18 @@ try {
     await pg.getByTestId('grading-ground-none').click();
     await pg.getByTestId('grading-show-spots').click();
     await pg.getByTestId('selection-close').click();
+    // Zoomed in on one block: spot elevations appear, culled so labels never collide.
+    {
+      const [zx, zy] = W2S(150, 150);
+      await pg.mouse.move(zx, zy);
+      for (let i = 0; i < 6; i++) { await pg.mouse.wheel(0, -240); await pg.waitForTimeout(40); }
+      await pg.waitForTimeout(400);
+      await pg.mouse.move(1150, 760);
+      await pg.screenshot({ path: `${SHOTS}/ui-grading-zoom.png` });
+      await pg.mouse.move(zx, zy);
+      for (let i = 0; i < 6; i++) { await pg.mouse.wheel(0, 240); await pg.waitForTimeout(40); }
+      await pg.waitForTimeout(300);
+    }
 
     // Check step: grading violations by rule, earthwork, stormwater.
     await go4(pg);

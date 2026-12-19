@@ -3,6 +3,7 @@ import { lineLength } from '../../geometry/index.ts';
 import type { ProgramKind } from '../../core/zones.ts';
 import { defaultPresetIds } from '../docmodel.ts';
 import { worldToScreen } from '../draw.ts';
+import { cardRect } from '../drawGrading.ts';
 import { DEFAULTS } from '../defaults.ts';
 import { loadCombined, roadClasses } from '../rulesets.ts';
 import { freeEnds } from '../streets.ts';
@@ -61,9 +62,8 @@ export function SelectionCard() {
   if (!kind || !anchor) return null;
 
   const s = worldToScreen(anchor, view);
-  const left = Math.min(Math.max(8, s.x + 16), Math.max(8, viewport.w - 248));
   const tall = viewId === 'grading' && (kind === 'lot' || kind === 'spot');
-  const top = Math.min(Math.max(8, s.y - 24), Math.max(8, viewport.h - (tall ? 500 : 220)));
+  const { x: left, y: top } = cardRect(s, viewport, tall);
   const hasDetails = kind === 'lot' || kind === 'massing' || kind === 'remnant' || kind === 'block';
 
   const title = kind === 'spot' ? 'Spot elevation' : kind === 'lot' ? `Lot ${lot!.number}` : kind === 'massing' ? `Apartments ${massing!.id}` : kind === 'remnant' ? 'Remnant' : kind === 'stall' ? 'Stall'
