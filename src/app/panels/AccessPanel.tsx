@@ -19,7 +19,7 @@ export function AccessPanel() {
 
   return (
     <More id="access" label={label}>
-      <p className="muted small">Where traffic enters the site. Curved street proposals connect here.</p>
+      <p className="muted small">Where traffic enters the site. Proposed streets meet the boundary only here. A future connection is a road stub to neighbouring land.</p>
       {n > 0 && (
         <ol className="list" data-testid="access-list">
           {doc.accessPoints.map((a, i) => (

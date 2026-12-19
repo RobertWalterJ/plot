@@ -1,10 +1,10 @@
 {
   "description": "Synthetic long, narrow site of about 6 ha (about 600 m by 100 m) for curvilinear street pattern tests. Made up for tests; metres in a local projected frame.",
   "source": "Synthetic. Invented outline, not derived from any real parcel, survey or open data.",
-  "site": [
-    [0, 0],
-    [610, 15],
-    [605, 115],
-    [5, 95]
+  "site": [[0, 0], [610, 15], [605, 115], [5, 95]],
+  "accessNote": "Invented confirmed access points: two full-movement points, one at each short end, where the boundary abuts invented external streets. Synthetic, like the outline.",
+  "accessPoints": [
+    {"id": "a1", "at": {"x": 2.33, "y": 44.34}, "externalClass": "major-local", "movement": "full"},
+    {"id": "a2", "at": {"x": 607.48, "y": 65.48}, "externalClass": "major-local", "movement": "full"}
   ]
 }

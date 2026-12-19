@@ -17,7 +17,9 @@ import { findPattern, LAYOUT_DEFAULTS } from '../../src/principles/presets.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import { freshDoc, migrateDoc, sanitiseOpenSpace } from '../../src/app/docmodel.ts';
 import { gridBlockLength } from '../../src/app/pattern.ts';
-import { SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBURB_SITE } from '../../src/app/sample.ts';
+import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE } from '../../src/app/sample.ts';
+import { solverAccess } from '../../src/app/access.ts';
+import type { AccessPoint } from '../../src/principles/curvilinear.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS } from '../../src/generators/lots/index.ts';
 import { planMetrics, runLayout } from '../fabricChecks.ts';
 import { readJson } from '../helpers.ts';
@@ -26,10 +28,10 @@ const dips = loadRuleset(readJson('rulesets/toronto-dips/local-streets.json'));
 const c = findPattern('curvilinear')!.curve!;
 const L = LAYOUT_DEFAULTS;
 
-/** The proposer's inputs as the app sets them for the Curvilinear preset on Toronto DIPS streets. */
+/** The proposer's inputs as the app sets them for the Curvilinear preset on Toronto DIPS streets, with the site's invented access points. */
 function inputFor(site: Polygon, style: LayoutStyle, extra: Partial<StreetLayoutInput> = {}): StreetLayoutInput {
   return {
-    site,
+    site, accessPoints: accessFor(site),
     collector: { roadClass: 'major-local', width: 20, minRadius: c.minRadius.collector },
     local: { roadClass: 'minor-local', width: 16.5, minRadius: c.minRadius.local },
     lotDepth: DEFAULTS.lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: 15.25, sway: c.sway,
@@ -40,18 +42,26 @@ function inputFor(site: Polygon, style: LayoutStyle, extra: Partial<StreetLayout
 
 const suburb = polygon([...SAMPLE_SUBURB_SITE]);
 const tenHa = polygon([...SAMPLE_SUBDIVISION_SITE]);
+/** The samples' access points; on any other (four-sided) site, two full-movement points at the middle of its first and third edges. */
+function accessFor(site: Polygon): AccessPoint[] {
+  if (site === suburb) return solverAccess(SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE);
+  if (site === tenHa) return solverAccess(SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE);
+  const r = site.outer, mid = (i: number) => pt((r[i]!.x + r[(i + 1) % r.length]!.x) / 2, (r[i]!.y + r[(i + 1) % r.length]!.y) / 2);
+  return [1, 3].map((i) => ({ id: `e${i}`, at: mid(i), externalClass: 'major-local', movement: 'full' as const }));
+}
 const shape = (x: { points: Pt[]; corner?: number }) => filletPolyline(x.points, x.corner ?? 0);
 const signature = (r: { centrelines: { points: Pt[] }[] }) => r.centrelines.map((x) => x.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')).sort().join('|');
 
 describe('street hierarchy (SPEC 6.1)', () => {
   const r = proposeStreetLayout(inputFor(tenHa, 'hierarchy'));
 
-  it('places the through street first, running edge to edge', () => {
+  it('places the through street first, joining the two access points', () => {
     expect(r.tiers.through).toBeGreaterThanOrEqual(1);
     const first = r.centrelines[0]!;
     expect(first.culDeSac).toBeFalsy();
     const ends = [first.points[0]!, first.points[first.points.length - 1]!];
     for (const e of ends) expect(edgeDist(tenHa, e)).toBeLessThan(1e-3);
+    for (const a of accessFor(tenHa)) expect(Math.min(...ends.map((e) => Math.hypot(e.x - a.at.x, e.y - a.at.y)))).toBeLessThan(1e-6);
   });
 
   it('adds crescents before courts', () => {
@@ -92,7 +102,7 @@ describe('grid style (SPEC 6.1)', () => {
     expect(gridBlockLength(L.grid.blockLength, [], 16.5)).toBe(L.grid.blockLength);
   });
 
-  it('spaces long streets two lot depths plus the right-of-way apart and cross streets a block length apart', () => {
+  it('spaces long streets two lot depths plus the right-of-way apart and cross streets about a block length apart', () => {
     const r = proposeStreetLayout(inputFor(tenHa, 'grid', { grid: { ...L.grid, blockLength } }));
     const a = gridBearing(tenHa, L.grid);
     const u = pt(Math.cos(a), Math.sin(a)), n = pt(-u.y, u.x);
@@ -105,7 +115,10 @@ describe('grid style (SPEC 6.1)', () => {
     expect(cross.length).toBeGreaterThanOrEqual(2);
     const across = 2 * DEFAULTS.lotDepth + 16.5;
     for (let i = 1; i < longs.length; i++) { const k = (longs[i]! - longs[i - 1]!) / across; expect(k).toBeCloseTo(Math.round(k), 6); }
-    for (let i = 1; i < cross.length; i++) { const k = (cross[i]! - cross[i - 1]!) / blockLength; expect(k).toBeCloseTo(Math.round(k), 6); }
+    // Cross streets: evenly spaced, the block length stretched or shrunk to a whole number of blocks so the grid ends one row of lots in from each end (SPEC 4.4, 6.3).
+    const gap = Math.min(...cross.slice(1).map((x, i) => x - cross[i]!));
+    for (let i = 1; i < cross.length; i++) { const k = (cross[i]! - cross[i - 1]!) / gap; expect(k).toBeCloseTo(Math.round(k), 6); }
+    expect(Math.abs(gap - blockLength)).toBeLessThanOrEqual(blockLength / 2);
   });
 
   it('turns the long streets to within the tolerance of east-west when asked', () => {
@@ -130,7 +143,7 @@ describe('cluster style (SPEC 6.1, 22.1)', () => {
   });
 
   it('gives every park public access in the lot fabric', () => {
-    const r = runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'cluster');
+    const r = runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'cluster', SAMPLE_SUBDIVISION_ACCESS);
     expect(r.fab.violations.filter((v) => /park/.test(v.ruleId))).toEqual([]);
     expect(planMetrics(r).lots).toBeGreaterThan(0);
   }, 120000);

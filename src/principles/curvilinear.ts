@@ -12,6 +12,7 @@ import { bounds, bufferLine, difference, intersection, labelPoint, lineLength, p
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import { circlePolygon, distanceToRing } from '../generators/roads/ends.ts';
+import { accessGate, bindToAccess, courtBack } from './boundary.ts';
 
 export interface ClassSpec {
   roadClass: string;
@@ -180,30 +181,41 @@ export function collectorFrame(site: Polygon, bendSpacing: number, accessPoints?
 }
 
 /**
- * Where the site meets the external road network, as the user sets it. The proposer starts its through street
- * from these: the collector runs between the two full-movement points farthest apart (or from the one there is).
- * Right-in/right-out points and minimum spacing are carried for the street hierarchy to come; this pass does not
- * route to them.
+ * Where the site meets the external road network, as the user sets it (SPEC 4.4). The proposer starts its through
+ * street from these: the collector runs between the two full-movement points farthest apart (or from the one there
+ * is, ending in a court). Every other point is routed to by `bindToAccess` (boundary.ts): a full-movement or
+ * right-in, right-out point gets a street joining the network, and a future connection a stub to the boundary.
+ * Streets meet the site boundary nowhere else.
  */
 export interface AccessPoint {
   /** Where the access meets the site boundary (m, projected); snapped to the nearest point on the boundary. */
   at: Pt;
   /** Road class of the external road it connects to (a road class id in the engineering ruleset). */
   externalClass: string;
-  /** Turning movements allowed at the access. */
-  movement: 'full' | 'right-in-right-out';
-  /** Least distance to the next access or intersection along the external road (m), when the user sets one. */
+  /** Turning movements allowed at the access; a future connection is a road stub to neighbouring land, set by the user. */
+  movement: 'full' | 'right-in-right-out' | 'future-connection';
+  /** Least distance to the next access, and from the access to the first internal junction (the throat), in metres, when the user or a ruleset sets one. */
   minSpacing?: number;
   id?: string;
 }
 
-/** The collector's axis and pinned ends from the full-movement access points, or null to infer them from the site. */
+/**
+ * The collector's axis and pinned ends from the full-movement access points, or null to infer them from the site.
+ * Two points are joined only where the line between them runs through the site, clear of the boundary between its
+ * ends (`SEARCH.pairClear`): two points on one edge would put the street along the boundary.
+ */
 function accessFrame(site: Polygon, accessPoints?: readonly AccessPoint[]): { axis: number | null; ends: Pt[] } | null {
   const full = (accessPoints ?? []).filter((x) => x.movement === 'full').map((x) => nearestOnRing(x.at, site.outer));
   if (!full.length) return null;
-  if (full.length === 1) return { axis: null, ends: full };
-  let best: [Pt, Pt] = [full[0]!, full[1]!];
-  for (let i = 0; i < full.length; i++) for (let j = i + 1; j < full.length; j++) if (len(sub(full[i]!, full[j]!)) > len(sub(best[0], best[1]))) best = [full[i]!, full[j]!];
+  let best: [Pt, Pt] | null = null;
+  for (let i = 0; i < full.length; i++) for (let j = i + 1; j < full.length; j++) {
+    const a = full[i]!, b = full[j]!, gap = len(sub(a, b));
+    let clear = gap > 0;
+    for (let t = SEARCH.pairClear; t <= 1 - SEARCH.pairClear + 1e-9 && clear; t += SEARCH.pairClear) clear = inside(site.outer, lerp(a, b, t), SEARCH.pairMargin);
+    if (!clear) continue;
+    if (!best || gap > len(sub(best[0], best[1]))) best = [a, b];
+  }
+  if (!best) return { axis: null, ends: [full[0]!] };
   return { axis: Math.atan2(best[1].y - best[0].y, best[1].x - best[0].x), ends: best };
 }
 
@@ -225,7 +237,7 @@ function nearestOnRing(p: Pt, ring: readonly Pt[]): Pt {
  * `offsets`, when given, sets each bend's distance from the long axis instead
  * (one per bend, ends included; see collectorOffsets).
  */
-export function proposeCollector(input: { site: Polygon; collector: ClassSpec; bendSpacing: number; sway: number; id?: string; offsets?: readonly number[]; accessPoints?: readonly AccessPoint[] }): Proposal {
+export function proposeCollector(input: { site: Polygon; collector: ClassSpec; bendSpacing: number; sway: number; id?: string; offsets?: readonly number[]; accessPoints?: readonly AccessPoint[]; court?: CourtEnd }): Proposal {
   const { ring, a, n, xs, cy, ends } = collectorFrame(input.site, input.bendSpacing, input.accessPoints);
   const waypoints: Pt[] = [];
   for (let i = 0; i <= n; i++) {
@@ -243,11 +255,35 @@ export function proposeCollector(input: { site: Polygon; collector: ClassSpec; b
   if (tail) path.push(tail);
   if (path.length < 2) return { centrelines: [], notes: ['The collector did not fit inside the site.'] };
   // The collector's ends at the access points: each replaces the end nearer it.
+  const pinned = [false, false];
   for (const e of ends) {
     const k = len(sub(e, path[0]!)) <= len(sub(e, path[path.length - 1]!)) ? 0 : path.length - 1;
     path[k] = e;
+    pinned[k === 0 ? 0 : 1] = true;
+  }
+  // With access points set, an end that is not on one stops inside the site in a court (SPEC 4.4).
+  if (input.court && ends.length && !(pinned[0] && pinned[1])) {
+    const shape = filletPolyline(path, input.collector.minRadius);
+    const free: 0 | 1 = pinned[0] ? 1 : 0;
+    const kept = courtBack(shape, free, { site: input.site, lotDepth: input.court.lotDepth, bulbRadius: input.court.bulbRadius }, input.collector.width / 2 + input.court.minStem);
+    if (!kept) return { centrelines: [], notes: ['The collector did not fit inside the site from the access point.'] };
+    // Stored from the access point inward, so the turning circle is at the end.
+    return { centrelines: [{ id: input.id ?? 'C1', points: free === 0 ? [...kept].reverse() : kept, roadClass: input.collector.roadClass, corner: 0, culDeSac: true }], notes };
   }
   return { centrelines: [{ id: input.id ?? 'C1', points: path, roadClass: input.collector.roadClass, corner: input.collector.minRadius }], notes };
+}
+
+/** What a collector needs to end in a court where it has only one access point. */
+export interface CourtEnd { lotDepth: number; bulbRadius: number; minStem: number }
+
+/** The court end settings for a proposal's input. */
+export const courtEndOf = (input: Pick<CurvilinearInput, 'lotDepth' | 'bulbRadius' | 'local'>): CourtEnd => ({ lotDepth: input.lotDepth, bulbRadius: input.bulbRadius, minStem: Math.max(2 * input.bulbRadius, input.local.width) });
+
+/** The collector as a placed street: a court collector (one access point) carries its turning circle. */
+export function spinePlaced(spine: Centreline, input: Pick<CurvilinearInput, 'collector' | 'bulbRadius'>): Placed {
+  const shape = filletPolyline(spine.points, spine.corner ?? 0);
+  const bulb = spine.culDeSac && input.bulbRadius > 0 ? alongLine(shape, lineLength(shape) - input.bulbRadius).at : null;
+  return { line: spine, shape, width: input.collector.width, bulb, parent: -1, side: 0 };
 }
 
 /**
@@ -340,7 +376,7 @@ export interface CurvilinearInput {
   /** Turning circle street line radius from the ruleset (m), or 0 when none is loaded. */
   bulbRadius: number;
   sway: number;
-  /** Where the site meets the external road network, set by the user. None: the collector follows the site's long axis edge to edge. */
+  /** Where the site meets the external road network, set by the user (SPEC 4.4). None: the proposers propose nothing and say why. */
   accessPoints?: readonly AccessPoint[];
   /** Design choice: the deepest lot (m). Given, land along the site edge within it of a street counts as served, as the lots run back to the boundary. */
   maxLotDepth?: number;
@@ -378,6 +414,10 @@ export const SEARCH = {
   worth: 0.5,
   /** Unserved pieces smaller than this share of a square lot depth are ignored. */
   minPiece: 1,
+  /** Two full-movement access points are joined by the collector only where the line between them, sampled at this share of its length, stays inside the site away from its ends. */
+  pairClear: 0.1,
+  /** ...and at least this far (m) from the boundary: a drawing tolerance, so two points on one edge are not joined along it. */
+  pairMargin: 1,
   /** Most streets added to serve leftover land. */
   maxRepairs: 12,
   /** Sampling step along streets for clearance checks (m). */
@@ -615,6 +655,9 @@ export function crossAt(spineLocal: readonly Pt[], spine: readonly Pt[], u: numb
  * collector is tried at a few sideways shifts and the best layout kept.
  */
 export function proposeCurvilinear(input: CurvilinearInput): Proposal {
+  // No confirmed access point, no streets (SPEC 4.4): the proposer never invents one.
+  const gate = accessGate(input.accessPoints);
+  if (gate) return { centrelines: [], notes: [gate] };
   let best: { layout: Layout; score: number; notes: string[] } | null = null;
   for (const offsets of collectorOffsets({ ...input, bendSpacing: bendSpacing(input) }, SEARCH.collectorOptions)) {
     const r = layoutWithCollector(input, offsets);
@@ -622,21 +665,28 @@ export function proposeCurvilinear(input: CurvilinearInput): Proposal {
     const score = r.layout.score();
     if (!best || score < best.score - 1e-6) best = { layout: r.layout, score, notes: r.notes };
   }
-  if (!best) {
-    const col = proposeCollector({ site: input.site, collector: input.collector, bendSpacing: bendSpacing(input), sway: input.sway, accessPoints: input.accessPoints });
-    return { centrelines: col.centrelines, notes: col.notes };
-  }
-  const centrelines = best.layout.placed.map((p) => p.line);
-  const notes = [...best.notes];
-  if (centrelines.length === 1) notes.push('Only the collector fit: the site is too narrow for crescents or courts at this lot depth.');
-  return { centrelines: renumber(centrelines), notes };
+  const col = best ? null : proposeCollector({ site: input.site, collector: input.collector, bendSpacing: bendSpacing(input), sway: input.sway, accessPoints: input.accessPoints, court: courtEndOf(input) });
+  const raw = best ? best.layout.placed.map((p) => p.line) : col!.centrelines;
+  const notes = best ? [...best.notes] : [...col!.notes];
+  const bound = bindAll(raw, input);
+  if (best && bound.centrelines.length === 1) notes.push('Only the collector fit: the site is too narrow for crescents or courts at this lot depth.');
+  return { centrelines: renumber(bound.centrelines), notes: [...notes, ...bound.notes] };
+}
+
+/** The binding step (boundary.ts) with this proposal's sizes. */
+export function bindAll(cs: readonly Centreline[], input: CurvilinearInput): { centrelines: Centreline[]; notes: string[] } {
+  return bindToAccess(cs, {
+    site: input.site, accessPoints: input.accessPoints ?? [], local: input.local,
+    widthOf: (rc) => (rc === input.collector.roadClass ? input.collector.width : input.local.width),
+    lotDepth: input.lotDepth, bulbRadius: input.bulbRadius,
+  });
 }
 
 export const bendSpacing = (input: CurvilinearInput) => Math.max(input.spacing * 1.5, 2 * input.collector.minRadius);
 
 export function renumber(cs: Centreline[]): Centreline[] {
-  let k = 0, x = 0;
-  return cs.map((c, i) => ({ ...c, id: i === 0 ? c.id : c.culDeSac ? `K${++k}` : `X${++x}` }));
+  let k = 0, x = 0, a = 0, f = 0;
+  return cs.map((c, i) => ({ ...c, id: i === 0 ? c.id : c.futureConnection ? `F${++f}` : c.id === 'A' ? `A${++a}` : c.culDeSac ? `K${++k}` : `X${++x}` }));
 }
 
 /** Measures of a proposal against its site: land within a lot depth of a street, and street length. */
@@ -655,12 +705,13 @@ export function servedShare(input: Pick<CurvilinearInput, 'site' | 'lotDepth' | 
 }
 
 export function layoutWithCollector(input: CurvilinearInput, offsets: readonly number[]): { layout: Layout; notes: string[] } | null {
-  const col = proposeCollector({ site: input.site, collector: input.collector, bendSpacing: bendSpacing(input), sway: input.sway, offsets, accessPoints: input.accessPoints });
+  const col = proposeCollector({ site: input.site, collector: input.collector, bendSpacing: bendSpacing(input), sway: input.sway, offsets, accessPoints: input.accessPoints, court: courtEndOf(input) });
   const spine = col.centrelines[0];
   if (!spine) return null;
   const L = new Layout(input);
-  const spineShape = filletPolyline(spine.points, spine.corner ?? 0);
-  L.push({ line: spine, shape: spineShape, width: input.collector.width, bulb: null, parent: -1, side: 0 });
+  const sp = spinePlaced(spine, input);
+  const spineShape = sp.shape;
+  L.push(sp);
   const a = collectorFrame(input.site, bendSpacing(input), input.accessPoints).a;
   const spineLocal = spineShape.map((p) => rotatePt(p, -a));
   const bb = bounds(input.site.outer.map((p) => rotatePt(p, -a)));

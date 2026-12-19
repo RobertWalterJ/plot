@@ -15,6 +15,9 @@ export const LINE_ROLE_SHORT: Record<LotLineRole, string> = { front: 'F', second
 
 interface Ink { ink: string; accent: string; bg: string }
 
+/** The plan label at a future connection's stub. */
+export const FUTURE_CONNECTION_LABEL = 'FUTURE CONNECTION';
+
 export function drawAccessPoints(g: CanvasRenderingContext2D, points: readonly SiteAccess[], suggestions: readonly AccessSuggestion[], v: View, c: Ink): void {
   g.save();
   const mark = (at: Pt, filled: boolean, label: string) => {
@@ -35,6 +38,18 @@ export function drawAccessPoints(g: CanvasRenderingContext2D, points: readonly S
     g.fillText(label, q.x, q.y + 0.5);
   };
   points.forEach((p, i) => mark(p.at, true, String(i + 1)));
+  // A future connection is labelled on the plan where its stub meets the boundary (SPEC 4.4).
+  for (const p of points.filter((x) => x.movement === 'future-connection')) {
+    const q = worldToScreen(p.at, v);
+    g.font = monoFont(10, 700);
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.lineWidth = 3;
+    g.strokeStyle = c.bg;
+    g.strokeText(FUTURE_CONNECTION_LABEL, q.x + 11, q.y);
+    g.fillStyle = c.ink;
+    g.fillText(FUTURE_CONNECTION_LABEL, q.x + 11, q.y);
+  }
   suggestions.forEach((s) => mark(s.at, false, '?'));
   g.restore();
 }

@@ -29,7 +29,7 @@ import { useUi } from './uiStore.ts';
 import { loadCustoms, persistCustoms, type CustomEntry } from './customRulesets.ts';
 import { loadCombined, roadClasses, setCustomEntries } from './rulesets.ts';
 import { addScenario, deleteScenario, duplicateScenario, loadScenarios, persistScenarios, renameScenario, type SavedScenario } from './scenarios.ts';
-import { SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from './sample.ts';
+import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS, SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from './sample.ts';
 import type { FabricResult } from './subdivide.ts';
 import type { GradingRun, TerrainResult } from './gradeRun.ts';
 import { importGround, type Ground } from './ground.ts';
@@ -796,6 +796,7 @@ export const useStore = create<Store>((set, get) => ({
       survey: null,
       engineeringId: 'toronto-dips/local-streets',
       streets: SAMPLE_SUBURB_STREETS.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })),
+      accessPoints: SAMPLE_SUBURB_ACCESS.map((a) => ({ ...a, at: { ...a.at } })),
       zones: makeRoot(SAMPLE_SUBURB_SITE, 'subdivision'),
     }, `sample:${Date.now()}`);
     get().fit();
@@ -810,6 +811,7 @@ export const useStore = create<Store>((set, get) => ({
       reference: [],
       survey: null,
       streets: SAMPLE_SUBDIVISION_STREETS.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })),
+      accessPoints: SAMPLE_SUBDIVISION_ACCESS.map((a) => ({ ...a, at: { ...a.at } })),
       zones: makeRoot(SAMPLE_SUBDIVISION_SITE, 'subdivision'),
     }, `sample:${Date.now()}`);
     get().fit();

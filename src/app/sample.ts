@@ -1,4 +1,5 @@
 import type { Pt, Ring } from '../geometry/index.ts';
+import type { SiteAccess } from './access.ts';
 
 /** An invented irregular lot of about one hectare, in metres. */
 export const SAMPLE_SITE: Ring = [
@@ -58,4 +59,19 @@ export const SAMPLE_SUBURB_STREETS: { id: string; roadClass: string; points: Pt[
   { id: 'K8', roadClass: 'minor-local', points: line([232.05, 108.43], [238.89, 43.29]), culDeSac: true },
   { id: 'K9', roadClass: 'minor-local', points: line([311.71, 120.65], [318.66, 54.52]), culDeSac: true },
   { id: 'K10', roadClass: 'minor-local', points: line([388.44, 160.69], [394.66, 101.51]), culDeSac: true },
+];
+
+/**
+ * Invented confirmed access points for the samples (SPEC 4.4): two full-movement points each, where the boundary
+ * abuts an invented external street. The suburb's are at the ends of its collector; the 10 ha parcel's at the
+ * middle of its west and east edges. Synthetic, like the outlines.
+ */
+export const SAMPLE_SUBURB_ACCESS: SiteAccess[] = [
+  { id: 'a1', at: { x: -11.02, y: 113.47 }, externalClass: 'major-local', movement: 'full' },
+  { id: 'a2', at: { x: 446.57, y: 191.12 }, externalClass: 'major-local', movement: 'full' },
+];
+
+export const SAMPLE_SUBDIVISION_ACCESS: SiteAccess[] = [
+  { id: 'a1', at: { x: 0, y: 125 }, externalClass: 'major-local', movement: 'full' },
+  { id: 'a2', at: { x: 400, y: 125 }, externalClass: 'major-local', movement: 'full' },
 ];

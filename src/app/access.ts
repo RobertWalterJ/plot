@@ -20,12 +20,14 @@ export interface SiteAccess {
   /** Road class of the external street it meets. */
   externalClass: string;
   movement: AccessMovement;
+  /** Least distance to the next access and to the first internal junction (m), when the person sets one (SPEC 4.4). */
+  minSpacing?: number;
 }
 
 /** A proposed access point: shown to the person, never used until confirmed. */
 export interface AccessSuggestion { key: string; at: Pt; from: string }
 
-export const MOVEMENT_LABEL: Record<AccessMovement, string> = { full: 'Full movement', 'right-in-right-out': 'Right-in, right-out' };
+export const MOVEMENT_LABEL: Record<AccessMovement, string> = { full: 'Full movement', 'right-in-right-out': 'Right-in, right-out', 'future-connection': 'Future connection' };
 
 /** How near a street must run to the boundary to count as abutting it (m): a drawing tolerance, not a standard. */
 const ABUT = 1.0;
@@ -55,19 +57,20 @@ export function sanitiseAccessPoints(raw: unknown): SiteAccess[] {
       id: typeof a.id === 'string' ? a.id : `a${Math.round(a.at.x)}_${Math.round(a.at.y)}`,
       at: { x: a.at.x, y: a.at.y },
       externalClass: typeof a.externalClass === 'string' ? a.externalClass : 'local',
-      movement: a.movement === 'right-in-right-out' ? 'right-in-right-out' : 'full',
+      movement: a.movement === 'right-in-right-out' || a.movement === 'future-connection' ? a.movement : 'full',
+      ...(typeof a.minSpacing === 'number' && a.minSpacing > 0 ? { minSpacing: a.minSpacing } : {}),
     }];
   });
 }
 
 /** What the street solver takes: the confirmed points, snapped to the boundary. */
 export function solverAccess(points: readonly SiteAccess[], ring: readonly Pt[]): AccessPoint[] {
-  return points.map((p) => ({ id: p.id, at: ring.length >= 3 ? snapToBoundary(p.at, ring).at : p.at, externalClass: p.externalClass, movement: p.movement }));
+  return points.map((p) => ({ id: p.id, at: ring.length >= 3 ? snapToBoundary(p.at, ring).at : p.at, externalClass: p.externalClass, movement: p.movement, ...(p.minSpacing ? { minSpacing: p.minSpacing } : {}) }));
 }
 
 /** The single-access flag (SPEC 4.4): exactly one confirmed access point. No threshold or rule is applied (OPEN_QUESTIONS D11). */
 export function singleAccess(points: readonly SiteAccess[]): boolean {
-  return points.length === 1;
+  return points.filter((p) => p.movement !== 'future-connection').length === 1;
 }
 
 export const SINGLE_ACCESS_SHEET_NOTE = 'SINGLE ACCESS: THE SITE HAS ONE CONFIRMED ACCESS POINT.';

@@ -922,7 +922,7 @@ try {
       check((await pg.getByTestId(`layout-style-${style}`).getAttribute('aria-pressed')) === 'true', `the ${style} button is pressed after choosing it`);
       nets.push(await streetsNow());
       await pg.mouse.move(1150, 740);
-      await pg.screenshot({ path: `${SHOTS}/p7a-${style}.png` });
+      await pg.screenshot({ path: `${SHOTS}/p7c-${style}.png` });
       if (style === 'hierarchy') {
         // Close-up of a court and its turning circle.
         const FIT = { l: 372, t: 64, r: 16, b: 80 };
@@ -933,18 +933,68 @@ try {
         for (let i = 0; i < 6; i++) { await pg.mouse.wheel(0, -240); await pg.waitForTimeout(40); }
         await pg.mouse.move(1150, 740);
         await pg.waitForTimeout(400);
-        await pg.screenshot({ path: `${SHOTS}/p7a-zoom.png` });
+        await pg.screenshot({ path: `${SHOTS}/p7c-zoom.png` });
         await pg.mouse.move(zx, zy);
         for (let i = 0; i < 6; i++) { await pg.mouse.wheel(0, 240); await pg.waitForTimeout(40); }
         await pg.waitForTimeout(300);
       }
     }
     check(new Set(nets).size >= 2, `the three styles give different layouts (lots ${nets.join(', ')})`);
+    const saved = await pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project') ?? '{}').doc ?? {});
+    check((saved.accessPoints ?? []).length === 2 && (saved.streets ?? []).length > 0, 'the sample suburb has two access points and the styles propose streets from them');
     console.log(`screenshots: layout styles in ${SHOTS}`);
     check(errs.length === 0, `no console errors on the layout styles ${errs.join(' | ')}`);
     await ctx.close();
   }
 
+
+  // Phase 7c: streets meet the boundary only at access points. With none set, Propose streets asks for one and draws
+  // nothing; on the L-shaped fixture with its two invented access points it proposes a network joined to them.
+  {
+    const SHOTS = process.env.E2E_SHOT_DIR ?? '/tmp/plot-shots';
+    mkdirSync(SHOTS, { recursive: true });
+    const L_SITE = [[0, 0], [385, 10], [380, 130], [170, 135], [165, 320], [0, 320]].map(([x, y]) => ({ x, y }));
+    const L_ACCESS = [{ id: 'a1', at: { x: 0, y: 100 }, externalClass: 'major-local', movement: 'full' }, { id: 'a2', at: { x: 381.3, y: 100 }, externalClass: 'major-local', movement: 'full' }];
+    const withProject = async (accessPoints) => {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', deviceScaleFactor: 2 });
+      const doc = { mode: 'subdivision', boundary: L_SITE, engineeringId: 'toronto-dips/local-streets', streets: [], accessPoints };
+      await ctx.addInitScript((raw) => { if (!sessionStorage.getItem('e2e-seeded')) { localStorage.setItem('plot:project', raw); sessionStorage.setItem('e2e-seeded', '1'); } }, JSON.stringify({ v: 1, doc }));
+      const pg = await ctx.newPage();
+      await guardNetwork(pg, {});
+      const errs = [];
+      pg.on('pageerror', (e) => errs.push(String(e)));
+      pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+      await pg.goto(url);
+      await pg.waitForSelector('[data-testid="canvas"] canvas');
+      await pg.getByTestId('step-3').click();
+      await pg.getByTestId('pattern-chip-curvilinear').click();
+      return { ctx, pg, errs };
+    };
+    {
+      const { ctx, pg, errs } = await withProject([]);
+      await pg.getByTestId('curves-propose').click();
+      await pg.waitForTimeout(300);
+      const line = await pg.getByTestId('pattern-curves').innerText();
+      check(/Set an access point first/.test(line), `Propose streets with no access point asks for one (${line.replace(/\s+/g, ' ').slice(0, 120)})`);
+      const streets = await pg.evaluate(() => (JSON.parse(localStorage.getItem('plot:project') ?? '{}').doc?.streets ?? []).length);
+      check(streets === 0, `and draws no streets (${streets})`);
+      check(errs.length === 0, `no console errors with no access point ${errs.join(' | ')}`);
+      await ctx.close();
+    }
+    {
+      const { ctx, pg, errs } = await withProject(L_ACCESS);
+      await pg.getByTestId('curves-propose').click();
+      await pg.waitForFunction(() => (JSON.parse(localStorage.getItem('plot:project') ?? '{}').doc?.streets ?? []).length > 0, null, { timeout: 60000 });
+      await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 60000 });
+      await pg.mouse.move(1150, 740);
+      await pg.waitForTimeout(300);
+      await pg.screenshot({ path: `${SHOTS}/p7c-L.png` });
+      const n = Number(await pg.getByTestId('strip-lots').textContent());
+      check(n > 60, `the L-shaped site with two access points gets a network and lots (${n})`);
+      check(errs.length === 0, `no console errors on the L-shaped site ${errs.join(' | ')}`);
+      await ctx.close();
+    }
+  }
 
   // Terrain, grading and yield: import a topo file, see terrain, grade the sample layout, read the checks, open Yield, Quick yield and Quick zoning.
   {
@@ -1328,6 +1378,9 @@ try {
     await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
     await go1(pg);
     await openMore(pg, 'access');
+    // The sample comes with two invented access points: take them out first.
+    check((await pg.getByTestId('access-point').count()) === 2, 'the sample subdivision comes with two confirmed access points');
+    while (await pg.getByTestId('access-point').count()) await pg.getByRole('button', { name: /^Remove access/ }).first().click();
     await pg.getByTestId('access-add').click();
     const [ax, ay] = W2S(0, 80);
     await pg.mouse.click(ax, ay);

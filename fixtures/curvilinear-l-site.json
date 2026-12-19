@@ -1,5 +1,10 @@
 {
   "description": "Synthetic L-shaped site of about 8 ha for curvilinear street pattern tests. Made up for tests; metres in a local projected frame.",
   "source": "Synthetic. Invented outline, not derived from any real parcel, survey or open data.",
-  "site": [[0, 0], [385, 10], [380, 130], [170, 135], [165, 320], [0, 320]]
+  "site": [[0, 0], [385, 10], [380, 130], [170, 135], [165, 320], [0, 320]],
+  "accessNote": "Invented confirmed access points: two full-movement points, on the west edge and on the east end of the long leg, in line with the long leg, where the boundary abuts invented external streets. Synthetic, like the outline.",
+  "accessPoints": [
+    {"id": "a1", "at": {"x": 0, "y": 100}, "externalClass": "major-local", "movement": "full"},
+    {"id": "a2", "at": {"x": 381.3, "y": 100}, "externalClass": "major-local", "movement": "full"}
+  ]
 }

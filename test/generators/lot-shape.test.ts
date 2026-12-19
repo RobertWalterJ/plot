@@ -15,15 +15,15 @@ import { cleanRing, measureShape, minInteriorAngle, widthThrough } from '../../s
 import { combineRulesets, loadRuleset } from '../../src/rules/index.ts';
 import { SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from '../../src/app/sample.ts';
 import { runLayout, type Layout } from '../fabricChecks.ts';
-import { readJson } from '../helpers.ts';
+import { fixtureAccess, readJson } from '../helpers.ts';
 
 const P = DEFAULT_SHAPE_PARAMS;
 const ring = (f: { site: number[][] }): Pt[] => f.site.map(([x, y]) => pt(x!, y!));
 const sites: [string, () => Layout][] = [
   ['Sample suburb (sample streets)', () => runLayout(SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS as never, 'curvilinear')],
-  ['curvilinear-site', () => runLayout(ring(readJson('fixtures/curvilinear-site.json') as never), 'propose', 'curvilinear')],
-  ['curvilinear-l-site', () => runLayout(ring(readJson('fixtures/curvilinear-l-site.json') as never), 'propose', 'curvilinear')],
-  ['curvilinear-narrow-site', () => runLayout(ring(readJson('fixtures/curvilinear-narrow-site.json') as never), 'propose', 'curvilinear')],
+  ['curvilinear-site', () => runLayout(ring(readJson('fixtures/curvilinear-site.json') as never), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-site.json'))],
+  ['curvilinear-l-site', () => runLayout(ring(readJson('fixtures/curvilinear-l-site.json') as never), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-l-site.json'))],
+  ['curvilinear-narrow-site', () => runLayout(ring(readJson('fixtures/curvilinear-narrow-site.json') as never), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-narrow-site.json'))],
 ];
 
 /** A polyline without spurs: vertices where it doubles straight back. */

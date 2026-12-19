@@ -33,7 +33,7 @@ export interface SubScene {
   /** The streets as generated (corners rounded), by street id; drawn in place of the sketch where present. */
   smooth?: Map<string, { x: number; y: number }[]>;
   /** Turning circles, drawn at the curb radius. */
-  bulbs?: { centre: { x: number; y: number }; curbRadius: number }[];
+  bulbs?: { centre: { x: number; y: number }; curbRadius: number; temporary?: boolean }[];
   typologyIndex: Map<string, number>;
   colourBy: LotColour;
   selectedLot?: string;
@@ -211,10 +211,13 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   g.strokeStyle = C.faint;
   for (const b of s.bulbs ?? []) {
     const q = worldToScreen(b.centre, v);
+    // A temporary turning area at a future connection is dashed.
+    g.setLineDash(b.temporary ? [4, 3] : []);
     g.beginPath();
     g.arc(q.x, q.y, b.curbRadius * v.scale, 0, Math.PI * 2);
     g.stroke();
   }
+  g.setLineDash([]);
   const street = s.streets.find((x) => x.id === s.selectedStreet);
   if (street) {
     g.lineWidth = 3;

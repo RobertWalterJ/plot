@@ -17,6 +17,7 @@ import { parseCreditLine, parseNotice } from '../../src/app/credits.ts';
 import { newSurveyState } from '../../src/survey/state.ts';
 import type { SurveyConstraint } from '../../src/survey/types.ts';
 import { readJson, root } from '../helpers.ts';
+import { NO_ACCESS_NOTE } from '../../src/principles/boundary.ts';
 
 const fx = readJson('fixtures/curvilinear-site.json') as { site: number[][] };
 const site: Pt[] = fx.site.map(([x, y]) => pt(x!, y!));
@@ -40,10 +41,17 @@ describe('access points (SPEC 4.4)', () => {
     for (const want of [west, east]) expect(Math.min(...ends.map((e) => Math.hypot(e.x - want.x, e.y - want.y)))).toBeLessThan(1e-6);
   });
 
-  it('with no confirmed points the solver is unchanged (suggestions never reach it)', () => {
+  it('with no confirmed points nothing is proposed and the person is asked for one (suggestions never reach the solver)', () => {
     const none = propose(curvedDoc([]));
     const base = propose({ ...curvedDoc([]), accessPoints: undefined as unknown as SiteAccess[] });
-    expect(none.streets.map((s) => s.points)).toEqual(base.streets.map((s) => s.points));
+    expect(none.streets).toEqual([]);
+    expect(base.streets).toEqual([]);
+    expect(none.notes[0]).toBe(NO_ACCESS_NOTE);
+  });
+
+  it('a future connection does not count toward single access', () => {
+    const one: SiteAccess[] = [{ id: 'a1', at: west, externalClass: 'local', movement: 'full' }, { id: 'f', at: east, externalClass: 'local', movement: 'future-connection' }];
+    expect(singleAccess(one)).toBe(true);
   });
 
   it('a single access point sets the flag, on the Check step and on exported sheets', () => {

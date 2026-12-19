@@ -11,17 +11,18 @@ import { computeRoads, computeFabric, buildPrinciples } from '../src/app/subdivi
 import { toParkingParams } from '../src/app/params.ts';
 import { DEFAULTS } from '../src/app/defaults.ts';
 import { loadCombined, roadClasses } from '../src/app/rulesets.ts';
+import type { SiteAccess } from '../src/app/access.ts';
 
 export type Layout = ReturnType<typeof runLayout>;
 
 /**
  * Lots for a site on the Toronto DIPS streets, with a pattern preset applied.
  * `streets` 'propose' asks the pattern's street proposer for them, as the
- * Propose streets button does.
+ * Propose streets button does, with the given confirmed access points.
  */
-export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster') {
+export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = []) {
   let doc: Doc = freshDoc();
-  doc = { ...doc, mode: 'subdivision', boundary: site, engineeringId: 'toronto-dips/local-streets', streets: [], zones: makeRoot(site, 'subdivision') };
+  doc = { ...doc, mode: 'subdivision', boundary: site, engineeringId: 'toronto-dips/local-streets', streets: [], zones: makeRoot(site, 'subdivision'), accessPoints: accessPoints.map((a) => ({ ...a, at: { ...a.at } })) };
   const preset = patternId ? findPattern(patternId) : undefined;
   if (preset) doc = { ...doc, ...applyPattern(doc, preset) };
   if (style) doc = { ...doc, principles: { ...doc.principles, layout: { ...doc.principles.layout, style } } };

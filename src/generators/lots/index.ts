@@ -225,6 +225,8 @@ interface Strip {
   cornerEnd: boolean;
   /** Front setback the measuring line is offset by (m). */
   setback: number;
+  /** Stretches of the measuring line through a pinch (see squarePinch), with their width square to the side lot lines (m). */
+  zones: { u0: number; u1: number; width: number }[];
 }
 
 interface Sizing { typology: Typology; width: number; module: number }
@@ -282,6 +284,10 @@ const MICRO_EDGE = 1e-4;
 const RAY_STEP = 4;
 /** Consecutive frontage edges turning less than this (radians, and more than nothing) are a sampled curve: a turning circle or a curved street. */
 const CURVE_TURN = Math.PI / 6;
+/** Convex turn within a corner's arc length that makes a pinch, where side lot lines would converge (see frontChains). A geometric setting, not a standard. */
+const PINCH_TURN = Math.PI / 6;
+/** The by-law reading of a lot's lines agrees with the chain reading when their frontages differ by less than this share. A tolerance, not a standard. */
+const BYLAW_AGREE = 0.005;
 /** Reflex corners are filled with rays at most this far apart (radians): a drawing tolerance. */
 const FAN_STEP = Math.PI / 18;
 /** Notches in a frontage line: a detour no longer than NOTCH (m), at least NOTCH_MIN, whose ends are closer than NOTCH_RATIO of its length. Drawing tolerances. */
@@ -350,33 +356,59 @@ export function generateLots(input: LotInput): LotResult {
       // A corner lot is widened by the flanking street setback, less the interior side yard it replaces.
       const extraStart = strip.cornerStart ? cornerWidening(active, rules, opts) : 0;
       const extraEnd = strip.cornerEnd ? cornerWidening(active, rules, opts) : 0;
-      const avail = len - extraStart - extraEnd;
-      const slots: Slot[] = [];
-      let s = 0;
-      for (;;) {
-        const remaining = avail - s;
-        const total = [...achieved.values()].reduce((a, v) => a + v, 0);
-        const deficit = (t: Typology) => (target.get(t.id) ?? 0) - (total ? (achieved.get(t.id) ?? 0) / total : 0);
-        const pick = sizing.map((z) => ({ z, n: moduleFor(z, remaining) })).filter((c) => c.n > 0).sort((a, b) => deficit(b.z.typology) - deficit(a.z.typology))[0];
-        if (!pick) break;
-        const { z, n } = pick;
-        for (let k = 0; k < n; k++) {
-          const detached = z.typology.kind === 'detached';
-          slots.push({ s0: s + k * z.width, s1: s + (k + 1) * z.width, t: z.typology, openStart: detached || k === 0, openEnd: detached || k === n - 1, merged: false });
-        }
-        achieved.set(z.typology.id, (achieved.get(z.typology.id) ?? 0) + (input.mixBasis === 'frontage' ? n * z.width : n));
-        s += n * z.width;
+      // A pinch stretch (see squarePinch) is laid out on its own, by its width across the side lot lines; one
+      // narrower than any lot stays part of the run beside it.
+      const narrowest = Math.min(...sizing.map((z) => z.width));
+      const zones = strip.zones.filter((z) => z.width >= narrowest).map((z) => ({ u0: z.u0 - strip.uLo, u1: z.u1 - strip.uLo, width: z.width })).sort((a, b) => a.u0 - b.u0);
+      const runs: { from: number; to: number; width?: number }[] = [];
+      let at = 0;
+      for (const z of zones) {
+        if (z.u0 > at + 1e-6) runs.push({ from: at, to: z.u0 });
+        runs.push({ from: Math.max(at, z.u0), to: z.u1, width: z.width });
+        at = z.u1;
       }
-      if (!slots.length) continue;
-      // Spread the remainder evenly, so no lot along the run is a leftover runt; corner lots keep their extra width.
-      const extra = (avail - s) / slots.length;
-      let shift = 0;
-      slots.forEach((sl, k) => {
-        sl.s0 += shift + (k > 0 ? extraStart : 0);
-        shift += extra;
-        sl.s1 += shift + extraStart + (k === slots.length - 1 ? extraEnd : 0);
-        if (input.mixBasis === 'frontage') achieved.set(sl.t.id, (achieved.get(sl.t.id) ?? 0) + extra);
+      if (len > at + 1e-6) runs.push({ from: at, to: len });
+      const slots: Slot[] = [];
+      runs.forEach((run, ri) => {
+        const eStart = ri === 0 ? extraStart : 0, eEnd = ri === runs.length - 1 ? extraEnd : 0;
+        // Along the measuring line, or square to the side lot lines through a pinch.
+        const span = run.to - run.from, scale = run.width ? span / run.width : 1;
+        const avail = (run.width ?? span) - eStart - eEnd;
+        const own: Slot[] = [];
+        let s = 0;
+        for (;;) {
+          const remaining = avail - s;
+          const total = [...achieved.values()].reduce((a, v) => a + v, 0);
+          const deficit = (t: Typology) => (target.get(t.id) ?? 0) - (total ? (achieved.get(t.id) ?? 0) / total : 0);
+          const pick = sizing.map((z) => ({ z, n: moduleFor(z, remaining) })).filter((c) => c.n > 0).sort((a, b) => deficit(b.z.typology) - deficit(a.z.typology))[0];
+          if (!pick) break;
+          const { z, n } = pick;
+          for (let k = 0; k < n; k++) {
+            const detached = z.typology.kind === 'detached';
+            own.push({ s0: s + k * z.width, s1: s + (k + 1) * z.width, t: z.typology, openStart: detached || k === 0, openEnd: detached || k === n - 1, merged: false });
+          }
+          achieved.set(z.typology.id, (achieved.get(z.typology.id) ?? 0) + (input.mixBasis === 'frontage' ? n * z.width : n));
+          s += n * z.width;
+        }
+        if (!own.length) return;
+        // Spread the remainder evenly, so no lot along the run is a leftover runt; corner lots keep their extra width.
+        const extra = (avail - s) / own.length;
+        let shift = 0;
+        own.forEach((sl, k) => {
+          sl.s0 += shift + (k > 0 ? eStart : 0);
+          shift += extra;
+          sl.s1 += shift + eStart + (k === own.length - 1 ? eEnd : 0);
+          if (input.mixBasis === 'frontage') achieved.set(sl.t.id, (achieved.get(sl.t.id) ?? 0) + extra);
+          sl.s0 = run.from + sl.s0 * scale;
+          sl.s1 = run.from + sl.s1 * scale;
+        });
+        // A run that came out empty leaves its land to the lot beside it.
+        if (slots.length && slots[slots.length - 1]!.s1 < own[0]!.s0 - 1e-9) slots[slots.length - 1]!.s1 = own[0]!.s0;
+        else if (!slots.length) own[0]!.s0 = 0;
+        slots.push(...own);
       });
+      if (!slots.length) continue;
+      slots[slots.length - 1]!.s1 = len;
       // Slot positions are along the measuring line: move them to its usable stretch.
       for (const sl of slots) { sl.s0 += strip.uLo; sl.s1 += strip.uLo; }
       pending.push({ strip, slots });
@@ -563,7 +595,7 @@ export function generateLots(input: LotInput): LotResult {
             : BACK_LAND,
         });
       } else {
-        remnants.push({ polygon: part, kind: 'remnant', reason: 'Remnant: below the minimum lot area and cannot join a lot without breaking a standard. Use as walkway or landscape, or merge by hand.' });
+        remnants.push({ polygon: part, kind: 'remnant', reason: REMNANT });
       }
     }
   });
@@ -680,7 +712,7 @@ function fronts(a: Pt, b: Pt, row: Polygon[], interiorLeft: boolean): boolean {
   return row.some((r) => pointInPolygon(m, r));
 }
 
-interface Chain { pts: Pt[]; startCorner: boolean; endCorner: boolean; startLink: number; endLink: number }
+interface Chain { pts: Pt[]; startCorner: boolean; endCorner: boolean; startLink: number; endLink: number; /** Pinch vertices along the chain (see frontChains). */ pinches: Pt[] }
 
 /**
  * Runs of street frontage around a ring (counter-clockwise, interior on the
@@ -744,6 +776,31 @@ function frontChains(r: Pt[], row: Polygon[], cornerRadius: number): Chain[] {
     return total;
   };
   for (let v = 0; v < n; v++) if (corner[v] && net(v) < sharp) { corner[v] = false; curve[v] = false; }
+  // A pinch: where a court's stem opens into its turning circle the outline first bends toward the block (the curb
+  // return) before it bends back round the circle. It is no corner, but radial side lot lines there would converge,
+  // so a lot across the bend would taper to nothing at its rear; stripsOf keeps them square to the stem instead.
+  const pinch = r.map(() => false);
+  for (let v = 0; v < n; v++) {
+    if (corner[v] || !isFront[v] || !isFront[(v - 1 + n) % n] || turn(v) <= 0) continue;
+    let total = turn(v), most = true;
+    for (const step of [1, -1]) {
+      let acc = 0, k = v;
+      for (let guard = 0; guard < n; guard++) {
+        const e = step === 1 ? k : (k - 1 + n) % n;
+        if (!isFront[e]) break;
+        acc += len(e);
+        if (acc > window / 2) break;
+        k = (k + step + n) % n;
+        if (k === v) break;
+        total += Math.max(0, turn(k));
+        // One pinch per bend: the vertex that turns most (the first of equals).
+        if (turn(k) > turn(v) || (turn(k) === turn(v) && step === -1)) most = false;
+      }
+    }
+    // It bends back round the circle about as far, so the net turn is small: a bend that keeps turning is where two
+    // streets meet, and one that turns back much further is a notch in the outline.
+    if (total >= PINCH_TURN && most && Math.abs(net(v)) < PINCH_TURN) pinch[v] = true;
+  }
   // A chain edge: fronting, and not part of a rounded corner (both of its ends on the curve).
   const inChain = r.map((_, i) => isFront[i] && !(curve[i] && curve[(i + 1) % n]));
   const breakAt = (v: number) => corner[v] || !inChain[(v - 1 + n) % n];
@@ -769,7 +826,7 @@ function frontChains(r: Pt[], row: Polygon[], cornerRadius: number): Chain[] {
   });
   // Corners: walk across a corner run (all fronting) from a chain end to the next chain start.
   const startAt = new Map(chains.map((c, k) => [c.st, k]));
-  const out: Chain[] = chains.map((c) => ({ pts: c.pts, startCorner: false, endCorner: false, startLink: -1, endLink: -1 }));
+  const out: Chain[] = chains.map((c) => ({ pts: c.pts, startCorner: false, endCorner: false, startLink: -1, endLink: -1, pinches: c.pts.slice(1, -1).filter((q) => pinch[r.indexOf(q)]) }));
   chains.forEach((c, k) => {
     let v = c.endV;
     for (let guard = 0; guard <= n; guard++) {
@@ -856,6 +913,7 @@ function stripsOf(block: Polygon, row: Polygon[], blockNo: number, piece: number
     const ext = extendPath(unnotched(c.pts), 2 * Math.min(diag, Number.isFinite(design.max) ? design.max : diag));
     const path = pathOf(ext);
     const normals = ext.slice(1).map((q, i) => leftOf(unit(pt(q.x - ext[i]!.x, q.y - ext[i]!.y))));
+    const squared = c.pinches.map((q) => squarePinch(ext, normals, ext.indexOf(q), cornerRadius * Math.PI / 3)).filter((z) => z !== null);
     const turns = ext.map((_, i) => {
       if (i === 0 || i === ext.length - 1) return 0;
       const a = normals[i - 1]!, b = normals[i]!;
@@ -916,10 +974,57 @@ function stripsOf(block: Polygon, row: Polygon[], blockNo: number, piece: number
         block: blockNo, piece, poly: runs.length > 1 ? [p] : poly, front: c.pts, ext: path, normals, turns,
         sLo: first ? sLo : sOf(path, measure, uLo), sHi: last ? sHi : sOf(path, measure, uHi), measure, uLo, uHi, rear,
         cornerStart: first && c.startCorner && !subStart, cornerEnd: last && c.endCorner && !subEnd, setback: design.setback, curved,
+        zones: squared.map((z) => ({ u0: Math.max(uLo, uOf(path, measure, path.cum[z.from]!)), u1: Math.min(uHi, uOf(path, measure, path.cum[z.to]!)), width: z.width })).filter((z) => z.u1 - z.u0 > 1e-6),
       });
     });
   }
   return out;
+}
+
+/**
+ * Side lot lines kept square to a court stem through a pinch (see frontChains) at vertex j of an extended chain:
+ * the normals of the bend, and those beyond it that would still converge on the stem's last side line, take the
+ * stem's normal, so the lots there keep their width to the rear and the pie lots start where the rays diverge.
+ * The stem is the side with the longer straight run next to the bend. `window` bounds the bend's arc length.
+ */
+function squarePinch(ext: Pt[], normals: Pt[], j: number, window: number): { from: number; to: number; width: number } | null {
+  if (j < 1 || j > ext.length - 2) return null;
+  const turn = (v: number) => (v < 1 || v > ext.length - 2 ? 0 : Math.atan2(normals[v - 1]!.x * normals[v]!.y - normals[v - 1]!.y * normals[v]!.x, normals[v - 1]!.x * normals[v]!.x + normals[v - 1]!.y * normals[v]!.y));
+  const seg = (i: number) => Math.hypot(ext[i + 1]!.x - ext[i]!.x, ext[i + 1]!.y - ext[i]!.y);
+  // The bend: the convex vertices either side of j, within the window.
+  let a = j, b = j, acc = 0;
+  while (a - 1 >= 1 && turn(a - 1) > 0 && (acc += seg(a - 1)) <= window) a--;
+  acc = 0;
+  while (b + 1 <= ext.length - 2 && turn(b + 1) > 0 && (acc += seg(b)) <= window) b++;
+  // The straight run next to it on each side (the extensions at the ends do not count).
+  const run = (from: number, step: 1 | -1) => {
+    let total = 0, bent = 0;
+    for (let i = from; i >= 1 && i < ext.length - 2; i += step) {
+      total += seg(i);
+      bent += turn(step === 1 ? i + 1 : i);
+      if (Math.abs(bent) > STRAIGHT_TURN) break;
+    }
+    return total;
+  };
+  const before = run(a - 1, -1), after = run(b, 1);
+  const stemBefore = before >= after;
+  const N = stemBefore ? normals[a - 1]! : normals[b]!;
+  const P = stemBefore ? ext[a]! : ext[b]!, ref = stemBefore ? ext[b]! : ext[a]!;
+  const side = Math.sign(N.x * (ref.y - P.y) - N.y * (ref.x - P.x));
+  if (!side) return null;
+  const first = stemBefore ? a : b - 1;
+  let last = first - (stemBefore ? 1 : -1);
+  for (let i = first; i >= 0 && i < normals.length; i += stemBefore ? 1 : -1) {
+    const nn = normals[i]!;
+    if (Math.sign(N.x * nn.y - N.y * nn.x) !== -side) break;
+    normals[i] = N;
+    last = i;
+  }
+  if (last === first - (stemBefore ? 1 : -1)) return null;
+  // The squared stretch, as vertex indices along the chain, and its width across the side lot lines.
+  const v0 = stemBefore ? first : last, v1 = stemBefore ? last + 1 : first + 1;
+  const width = Math.abs((ext[v1]!.x - ext[v0]!.x) * N.y - (ext[v1]!.y - ext[v0]!.y) * N.x);
+  return { from: v0, to: v1, width };
 }
 
 /** Length of the longest nearly straight run of a polyline (turning less than STRAIGHT_TURN over its length). */
@@ -1514,6 +1619,9 @@ const BACK_LAND = 'Back land: no usable street frontage. Use as a park, walkway 
 export const NO_PUBLIC_ACCESS = 'Block: wide enough for a park, but no public access (no frontage on a public street and no public walkway block to one).';
 /** A leftover piece smaller than this (m²) that a lot takes in does not make it a merged lot: a sliver of the cutting, not land. A drawing tolerance. */
 const SLIVER_AREA = 1;
+/** A lot that has taken in leftover land of at least this share of its own area counts as merged; less is a little more depth at its rear. A reporting setting, not a standard. */
+const FOLD_MERGE_SHARE = 0.1;
+const REMNANT = 'Remnant: below the minimum lot area and cannot join a lot without breaking a standard. Use as walkway or landscape, or merge by hand.';
 /** Leftover pieces smaller than this (m²) are crumbs of the boolean cutting, not land: a square centimetre. A drawing tolerance. */
 const CRUMB = 1e-4;
 /** An edge whose direction is within this cosine of the lot's depth direction runs with the depth: a side lot line. A drawing tolerance. */
@@ -1763,8 +1871,9 @@ function buildLot(
       const alt = measureShape(poly, front, far, strip.setback, area, opts.shape);
       sh = { ...sh, minWidth: Math.min(sh.minWidth, alt.minWidth), compactness: Math.min(sh.compactness, alt.compactness) };
     }
-    // Where the by-law reading sets the frontage (the lot's front runs on past its chain), on those lot lines too.
-    if (!sh.landlocked && frontage < measured) for (const d of byLaw.filter((x) => x.frontage === frontage)) {
+    // On the by-law lot lines too (the whole run of its boundary on the street as front lot line), wherever they give
+    // the frontage the lot reports: where they set it (the front runs on past its chain), or agree with the chain.
+    if (!sh.landlocked) for (const d of byLaw.filter((x) => x.frontage === frontage || Math.abs(x.frontage - frontage) <= BYLAW_AGREE * frontage)) {
       const alt = measureShape(raw, d.front, d.rear, ownSetback, area, opts.shape);
       if (!alt.landlocked) sh = { ...sh, minWidth: Math.min(sh.minWidth, alt.minWidth), compactness: Math.min(sh.compactness, alt.compactness) };
     }
@@ -1985,8 +2094,10 @@ function foldInto(part: Polygon, list: Built[], row: Polygon[], design: Design, 
     const keeps = (j: Polygon[]) => j.length === 1 && polygonArea(j[0]!) >= polygonArea(b.lot.polygon) + polygonArea(part) / 2 - HAIRLINE_AREA;
     const joined = join([part]);
     if (joined.length !== 1 || !keeps(joined) || dropsSharedCorner(b.lot.polygon, joined[0]!, list, i)) continue;
-    // Taking in a sliver of the boolean cutting is not a merge: the lot is the one laid out.
-    const next = buildLot(b.strip, { ...b.slot, merged: b.lot.merged || polygonArea(part) >= SLIVER_AREA }, joined[0]!, b.u0, b.u1, b.corner, rules, mode, opts);
+    // Taking in a sliver of the cutting, or a little land behind the lot, is not a merge: the lot is the one laid out.
+    const grew = b.lot.area + polygonArea(part) - base;
+    const merges = polygonArea(part) >= SLIVER_AREA && grew >= FOLD_MERGE_SHARE * base;
+    const next = buildLot(b.strip, { ...b.slot, merged: b.lot.merged || merges }, joined[0]!, b.u0, b.u1, b.corner, rules, mode, opts);
     if (next.lot.violations.length > b.lot.violations.length) continue;
     if (next.lot.depth > Math.max(design.max + REACH_TOLERANCE, b.lot.depth)) continue;
     if (next.lot.depth / Math.max(1e-9, next.lot.frontage) > design.ratio && next.lot.depth > b.lot.depth + 1e-6) continue;

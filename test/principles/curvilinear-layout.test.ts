@@ -12,19 +12,21 @@ import { DEFAULTS } from '../../src/app/defaults.ts';
 import type { Street } from '../../src/app/docmodel.ts';
 import { SAMPLE_SUBURB_SITE } from '../../src/app/sample.ts';
 import { measures, runLayout, sideLineAngles, throughLots, type Layout } from '../fabricChecks.ts';
-import { readJson } from '../helpers.ts';
+import { fixtureAccess, readJson } from '../helpers.ts';
+import { solverAccess, type SiteAccess } from '../../src/app/access.ts';
 
 interface Fixture { site: number[][]; streets?: { id: string; roadClass: string; points: number[][]; corner?: number; culDeSac?: boolean }[] }
 const ring = (f: Fixture): Pt[] => f.site.map(([x, y]) => pt(x!, y!));
 const suburbFx = readJson('fixtures/curvilinear-site.json') as Fixture;
 const lFx = readJson('fixtures/curvilinear-l-site.json') as Fixture;
 const narrowFx = readJson('fixtures/curvilinear-narrow-site.json') as Fixture;
+const suburbAccess = fixtureAccess('fixtures/curvilinear-site.json');
 
-/** The proposer's inputs as the app sets them for the Curvilinear preset on Toronto DIPS streets. */
-function inputFor(site: Pt[]): CurvilinearInput {
+/** The proposer's inputs as the app sets them for the Curvilinear preset on Toronto DIPS streets, with the fixture's invented access points. */
+function inputFor(site: Pt[], access: SiteAccess[] = suburbAccess): CurvilinearInput {
   const c = findPattern('curvilinear')!.curve!;
   return {
-    site: polygon(site),
+    site: polygon(site), accessPoints: solverAccess(access, site),
     collector: { roadClass: 'major-local', width: 20, minRadius: c.minRadius.collector },
     local: { roadClass: 'minor-local', width: 16.5, minRadius: c.minRadius.local },
     lotDepth: Math.min(DEFAULTS.lotDepth, DEFAULTS.maxLotDepth), spacing: c.spacing, courtLength: c.courtLength, bulbRadius: 15.25, sway: c.sway,
@@ -54,7 +56,7 @@ const report = (name: string, r: Layout) => {
 
 describe('curvilinear proposer on the sample suburb', () => {
   const before = runLayout(SAMPLE_SUBURB_SITE, OLD_SAMPLE_STREETS, 'curvilinear');
-  const after = runLayout(SAMPLE_SUBURB_SITE, 'propose', 'curvilinear');
+  const after = runLayout(SAMPLE_SUBURB_SITE, 'propose', 'curvilinear', undefined, suburbAccess);
 
   it('reports the numbers before and after', () => {
     // Before (the sketched streets the sample used to have): 92 lots, 10.0 u/ha, 36% back land, 12.7 m of street a lot.
@@ -125,12 +127,13 @@ describe('curvilinear proposer on the sample suburb', () => {
 
 describe('curvilinear proposer on other irregular sites', () => {
   // Lots: the L-shaped site had 127 before the lot shape rules, 107 with them at first, 129 now; the narrow site 117 throughout.
-  for (const [name, fx, served, minLots] of [['L-shaped 8 ha', lFx, 0.85, 120], ['long narrow 6 ha', narrowFx, 0.9, 115]] as const) {
+  for (const [name, fx, file, served, minLots] of [['L-shaped 8 ha', lFx, 'fixtures/curvilinear-l-site.json', 0.85, 120], ['long narrow 6 ha', narrowFx, 'fixtures/curvilinear-narrow-site.json', 0.9, 115]] as const) {
     it(`${name}: lots on most of the land, every lot passing`, () => {
       const site = ring(fx);
-      const r = runLayout(site, 'propose', 'curvilinear');
+      const access = fixtureAccess(file);
+      const r = runLayout(site, 'propose', 'curvilinear', undefined, access);
       const m = measures(r);
-      const s = servedShare(inputFor(site), proposeCurvilinear(inputFor(site)).centrelines);
+      const s = servedShare(inputFor(site, access), proposeCurvilinear(inputFor(site, access)).centrelines);
       console.log(`${report(name, r)}; ${(100 * s.served).toFixed(1)}% of block land within a lot depth of a street`);
       expect(s.served).toBeGreaterThan(served);
       expect(m.backShare).toBeLessThan(0.15);

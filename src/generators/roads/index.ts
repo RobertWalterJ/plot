@@ -23,6 +23,8 @@ export interface Centreline {
   corner?: number;
   /** Give each free (unjoined, off-boundary) end a turning circle sized by the ruleset. */
   culDeSac?: boolean;
+  /** The end on the site boundary is a future connection to neighbouring land (SPEC 4.4): it takes a temporary turning area inside the site and a label on the plan. */
+  futureConnection?: boolean;
   /** An existing right-of-way kept as a street (SPEC 21.12): its width as surveyed, a survey fact, used in place of the ruleset width. The ruleset requirement is still reported. */
   existingWidth?: number | null;
 }
@@ -37,6 +39,8 @@ export interface Bulb {
   curbRadius: number;
   /** Radius to the street line that actually fits inside the site. */
   fittedStreetLineRadius: number;
+  /** A temporary turning area at a future connection on the site boundary (SPEC 4.4), not a permanent court. */
+  temporary?: boolean;
 }
 
 /** Standards the generator can check where a ruleset has them. Absent from every ruleset today for Toronto: reported, never passed. */
@@ -201,6 +205,18 @@ export function generateRoads(input: RoadInput): RoadResult {
         const vC = check(C, fit - B.value, `${line.id}:${which}`); if (vC) violations.push(vC);
       });
     }
+    // A future connection: the end on the site boundary keeps running to it, with a temporary turning area inside the site.
+    if (line.futureConnection && bulbRules) {
+      const R = resolve(rules, 'road.culdesac.radius.streetline', { roadClass: line.roadClass }, opts);
+      const C = resolve(rules, 'road.culdesac.radius.curb', { roadClass: line.roadClass }, opts);
+      (['start', 'end'] as const).forEach((which, k) => {
+        if (line.free[k] || line.trim[k]) return;
+        const cut = backFromEnd(pts, R.value, which);
+        bulbs.push({ roadId: line.id, end: which, centre: cut.at, streetLineRadius: R.value, curbRadius: C.value, fittedStreetLineRadius: Math.min(R.value, distanceToRing(cut.at, site.outer)), temporary: true });
+        extra.push(...intersection([circlePolygon(cut.at, R.value)], [site]));
+      });
+    }
+    if (line.futureConnection && !bulbRules) notes.push('A future connection needs a turning circle standard for its temporary turning area; none is loaded, so the end is left square.');
     // Extend ends that sit on the site boundary so the square-cut end clears an oblique edge.
     pts = extendBoundaryEnds(pts, site, width);
     let body = bufferLine(pts, width / 2);

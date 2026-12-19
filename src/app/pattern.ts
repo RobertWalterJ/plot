@@ -96,8 +96,8 @@ export function curvedStreets(
   const lotDepth = designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
   const bulb = resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: local.roadClass });
   const site = polygon([...doc.boundary]);
-  const toStreets = (cs: { points: Pt[]; roadClass: string; corner?: number; culDeSac?: boolean }[]): Street[] =>
-    cs.map((x) => ({ id: newId('s'), points: x.points, roadClass: x.roadClass, ...(x.corner ? { corner: x.corner } : {}), ...(x.culDeSac ? { culDeSac: true } : {}) }));
+  const toStreets = (cs: { points: Pt[]; roadClass: string; corner?: number; culDeSac?: boolean; futureConnection?: boolean }[]): Street[] =>
+    cs.map((x) => ({ id: newId('s'), points: x.points, roadClass: x.roadClass, ...(x.corner !== undefined ? { corner: x.corner } : {}), ...(x.culDeSac ? { culDeSac: true } : {}), ...(x.futureConnection ? { futureConnection: true } : {}) }));
   if (p.streets.kind === 'crescent') {
     const parent = doc.streets.find((s) => s.id === parentId) ?? [...doc.streets].sort((a, b) => lineLength(b.points) - lineLength(a.points))[0];
     if (!parent) return { streets: [], notes: ['Draw a street first; crescents loop off an existing street.'], openSpace: [] };

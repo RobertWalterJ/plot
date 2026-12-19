@@ -9,7 +9,8 @@ import { combineRulesets, loadRuleset, resolve, type Ruleset } from '../../src/r
 import { proposeCollector, proposeCourt, proposeCrescent, proposeCrescents, proposeCurvilinear, longAxis } from '../../src/principles/curvilinear.ts';
 import { findPattern, PATTERN_PRESETS } from '../../src/principles/presets.ts';
 import { SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from '../../src/app/sample.ts';
-import { readJson } from '../helpers.ts';
+import { fixtureAccess, readJson } from '../helpers.ts';
+import { solverAccess } from '../../src/app/access.ts';
 
 const dips = loadRuleset(readJson('rulesets/toronto-dips/local-streets.json'));
 const zoning = loadRuleset(readJson('rulesets/toronto-569-2013/residential-zones.json'));
@@ -355,7 +356,8 @@ describe('curvilinear patterns on the synthetic site', () => {
 
   it('proposes a collector with crescents and courts, then lays out lots with no console-worthy trouble', () => {
     const preset = findPattern('curvilinear')!.curve!;
-    const p = proposeCurvilinear({ site, collector: collectorSpec, local: localSpec, lotDepth: DEFAULTS.lotDepth, spacing: preset.spacing, courtLength: preset.courtLength, bulbRadius: 15.25, sway: preset.sway });
+    const accessPoints = solverAccess(fixtureAccess('fixtures/curvilinear-site.json'), site.outer);
+    const p = proposeCurvilinear({ site, accessPoints, collector: collectorSpec, local: localSpec, lotDepth: DEFAULTS.lotDepth, spacing: preset.spacing, courtLength: preset.courtLength, bulbRadius: 15.25, sway: preset.sway });
     expect(p.centrelines.length).toBeGreaterThan(2);
     expect(p.centrelines.some((c) => c.culDeSac)).toBe(true);
     const roads = generateRoads({ site, centrelines: p.centrelines.map((c) => ({ ...c, corner: c.corner ?? 30 })), rules });

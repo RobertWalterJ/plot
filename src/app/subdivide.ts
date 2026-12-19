@@ -36,7 +36,7 @@ export interface Binding {
 
 export interface RoadsRequest {
   site: Polygon;
-  streets: { id: string; roadClass: string; points: { x: number; y: number }[]; corner?: number; culDeSac?: boolean; existingWidth?: number | null }[];
+  streets: { id: string; roadClass: string; points: { x: number; y: number }[]; corner?: number; culDeSac?: boolean; futureConnection?: boolean; existingWidth?: number | null }[];
   binding: Binding;
   minBlockArea: number;
   /** Land that is not block land (SPEC 21.13): conveyed widenings and reserves, limit-line areas, through-ways. */
