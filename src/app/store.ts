@@ -286,6 +286,8 @@ interface Store {
   applyPatternPreset: (id: string) => void;
   /** Propose a street grid from the principles' spacing and angle; 'replace' swaps the streets, 'add' keeps them. */
   proposeStreetGrid: (how: 'replace' | 'add', roadClass: string) => void;
+  /** Set the street layout style (SPEC 6.1) and, with a site, propose that style's streets in the same step. */
+  setLayoutStyle: (style: Principles['layout']['style']) => void;
   /** Propose curved streets for a pattern preset ('curvilinear' or 'crescent'). */
   proposeCurvedStreets: (presetId: string, how: 'replace' | 'add') => void;
   /** Change the corner radius or cul-de-sac end of a street. */
@@ -655,6 +657,17 @@ export const useStore = create<Store>((set, get) => ({
     set({ message: '', selection: {}, streetDraft: null, liveStreets: null });
     get().run(how === 'replace' ? 'Propose street grid' : 'Add street grid', { streets: how === 'replace' ? fresh : [...doc.streets, ...fresh] }, `grid:${newId('k')}`);
   },
+  setLayoutStyle: (style) => {
+    const { doc } = get();
+    const principles: Principles = { ...doc.principles, layout: { ...doc.principles.layout, style } };
+    const preset = findPattern(doc.principles.pattern ?? 'curvilinear');
+    const curved = preset?.curve && preset.streets.kind !== 'crescent' ? preset : findPattern('curvilinear')!;
+    if (doc.boundary.length < 3) { get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
+    const r = curvedStreets({ ...doc, principles }, curved, loadCombined(defaultPresetIds(doc)), roadClasses(defaultPresetIds(doc)));
+    if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
+    set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
+    get().run('Street layout style', { principles, streets: r.streets, openSpace: r.openSpace }, `layout-style:${newId('k')}`);
+  },
   proposeCurvedStreets: (presetId, how) => {
     const { doc, selection } = get();
     const preset = findPattern(presetId);
@@ -665,7 +678,8 @@ export const useStore = create<Store>((set, get) => ({
     set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
     // Crescents are added to the street they loop off; the collector pattern may replace.
     const replace = how === 'replace' && preset.streets.kind !== 'crescent';
-    get().run(replace ? 'Propose curved streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets] }, `curved:${newId('k')}`);
+    // Replacing the streets also replaces the open space the layout style reserved (the person's own parks stay).
+    get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace } : {}) }, `curved:${newId('k')}`);
   },
   setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => ({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
   startPlacingStation: () => set({ placingStation: true, streetDraft: null, drawing: null, selection: {} }),
@@ -705,6 +719,15 @@ export const useStore = create<Store>((set, get) => ({
     let zones = syncBlocks(s.doc.zones, s.doc.boundary, r.blocks);
     // The first blocks of a site take the lot fabric, so a new user sees lots straight away.
     if (!hadBlocks && zones !== s.doc.zones) zones = setAllBlocks(zones, 'lot_fabric');
+    // A block that matches no earlier block (the streets were proposed again) takes the program most earlier blocks had.
+    else if (zones !== s.doc.zones) {
+      const before = s.doc.zones.children.filter((c) => c.kind === 'block');
+      const ids = new Set(before.map((c) => c.id));
+      const counts = new Map<string, number>();
+      for (const c of before) if (c.program) counts.set(c.program.kind, (counts.get(c.program.kind) ?? 0) + 1);
+      const common = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] as ProgramKind | undefined;
+      if (common) zones = { ...zones, children: zones.children.map((c) => (c.kind === 'block' && !ids.has(c.id) && !c.program ? { ...c, program: { kind: common } } : c)) };
+    }
     return { doc: zones === s.doc.zones ? s.doc : { ...s.doc, zones }, sub: { ...s.sub, status: 'done', roads: r, wallMs, error: undefined } };
   }),
   setSub: (p) => set((s) => ({ sub: { ...s.sub, ...p } })),

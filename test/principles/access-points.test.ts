@@ -8,6 +8,7 @@ import { polygon, pt, type Pt } from '../../src/geometry/index.ts';
 import { proposeCurvilinear, type AccessPoint, type CurvilinearInput } from '../../src/principles/curvilinear.ts';
 import { findPattern } from '../../src/principles/presets.ts';
 import { readJson } from '../helpers.ts';
+import { DEFAULTS } from '../../src/app/defaults.ts';
 
 const fx = readJson('fixtures/curvilinear-site.json') as { site: number[][] };
 const site: Pt[] = fx.site.map(([x, y]) => pt(x!, y!));
@@ -16,7 +17,7 @@ const base: CurvilinearInput = {
   site: polygon(site),
   collector: { roadClass: 'major-local', width: 20, minRadius: c.minRadius.collector },
   local: { roadClass: 'minor-local', width: 16.5, minRadius: c.minRadius.local },
-  lotDepth: c.lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: 15.25, sway: c.sway,
+  lotDepth: DEFAULTS.lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: 15.25, sway: c.sway,
 };
 
 const xs = site.map((p) => p.x), ys = site.map((p) => p.y);

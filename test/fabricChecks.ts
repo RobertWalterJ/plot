@@ -19,16 +19,17 @@ export type Layout = ReturnType<typeof runLayout>;
  * `streets` 'propose' asks the pattern's street proposer for them, as the
  * Propose streets button does.
  */
-export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string) {
+export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster') {
   let doc: Doc = freshDoc();
   doc = { ...doc, mode: 'subdivision', boundary: site, engineeringId: 'toronto-dips/local-streets', streets: [], zones: makeRoot(site, 'subdivision') };
   const preset = patternId ? findPattern(patternId) : undefined;
   if (preset) doc = { ...doc, ...applyPattern(doc, preset) };
+  if (style) doc = { ...doc, principles: { ...doc.principles, layout: { ...doc.principles.layout, style } } };
   let notes: string[] = [];
   if (streets === 'propose') {
     if (!preset) throw new Error('Proposing streets needs a pattern');
     const r = curvedStreets(doc, preset, loadCombined(defaultPresetIds(doc)), roadClasses(defaultPresetIds(doc)));
-    doc = { ...doc, streets: r.streets };
+    doc = { ...doc, streets: r.streets, openSpace: r.openSpace };
     notes = r.notes;
   } else {
     doc = { ...doc, streets: streets.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })) };

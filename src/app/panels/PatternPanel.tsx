@@ -34,14 +34,31 @@ export function PatternCurves() {
   const preset = doc.principles.pattern ? findPattern(doc.principles.pattern) : undefined;
   if (!preset?.curve) return null;
   const crescent = preset.streets.kind === 'crescent';
+  const style = doc.principles.layout.style;
   return (
+    <>
+    {!crescent && (
+      <div className="chips" role="group" aria-label="Street layout" data-testid="layout-style">
+        {LAYOUT_STYLES.map((x) => (
+          <button key={x.id} aria-pressed={style === x.id} className={style === x.id ? 'on' : ''} onClick={() => st().setLayoutStyle(x.id)} data-testid={`layout-style-${x.id}`} title={x.title}>{x.label}</button>
+        ))}
+      </div>
+    )}
     <div className="row" data-testid="pattern-curves">
       <button disabled={doc.boundary.length < 3} onClick={() => st().proposeCurvedStreets(preset.id, 'replace')} data-testid="curves-propose">{crescent ? 'Add crescents' : 'Propose streets'}</button>
       {!crescent && doc.streets.length > 0 && <button onClick={() => st().proposeCurvedStreets(preset.id, 'add')} data-testid="curves-add">Add to streets</button>}
       {message && <span className="muted small">{message}</span>}
     </div>
+    </>
   );
 }
+
+/** The street layout styles (SPEC 6.1): one segmented control in the Pattern section. */
+const LAYOUT_STYLES: { id: 'hierarchy' | 'grid' | 'cluster'; label: string; title: string }[] = [
+  { id: 'hierarchy', label: 'Hierarchy', title: 'Through streets between the access points first, then crescents, then courts for what is left.' },
+  { id: 'grid', label: 'Grid', title: 'Streets two lot depths apart one way and a block length apart the other.' },
+  { id: 'cluster', label: 'Cluster', title: 'The hierarchy around central greens and a landscape edge: more common open space, every park on a street.' },
+];
 
 /** Propose a street grid from the preset spacing, editable. */
 export function PatternGrid() {

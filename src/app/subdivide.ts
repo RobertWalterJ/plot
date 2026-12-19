@@ -3,7 +3,7 @@
  * Runs inside the worker; kept free of browser APIs so tests can call it.
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
-import { centroid, intersection, polygonArea, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { centroid, difference, intersection, polygon, polygonArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, generateLots, type Lot, type LotLineOverride, type LotResult, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { checkParkAccess, type ParkParcel } from '../generators/parks/access.ts';
 import { constraintInputs } from '../survey/checks.ts';
@@ -91,6 +91,8 @@ export interface PrinciplesRequest {
   streets: NetLine[];
   midblock: { maxBlockLength: number; walkwayWidth: number } | null;
   cluster: { share: number } | null;
+  /** Open space reserved before streets and lots (SPEC 22.6): lots keep off it and it is labelled a park or landscape block. */
+  reserved?: { polygon: Polygon; use: 'park' | 'landscape' }[];
   tod: { coreDistance: number; edgeDistance: number; apartmentDistance?: number; coreMix: Mix; edgeMix: Mix } | null;
   /** Placed by the user; used for TOD and for the walkshed and directness metrics. */
   station: Pt | null;
@@ -149,7 +151,7 @@ export interface BlockParking {
 
 export interface FabricResult {
   lots: PlacedLot[];
-  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' }[];
+  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' | 'landscape' }[];
   mix: MixRow[];
   maxMixGap: number;
   metrics: { lots: number; units: number; lotBlockArea: number; lotArea: number; unitsPerHa: number; relief: number };
@@ -219,9 +221,27 @@ export function computeFabric(q: FabricRequest): FabricResult {
       return r.blocks.map((poly) => ({ ...j, polygon: poly }));
     });
   }
+  // Reserved open space (SPEC 22.6) comes out of the lot blocks first and is labelled as it was reserved.
+  let reservedArea = 0;
+  if (pr?.reserved?.length && lotJobs.length) {
+    const res = pr.reserved.filter((r) => r.polygon.outer.length >= 3);
+    const all = union(res.map((r) => r.polygon));
+    const from = lotJobs;
+    for (const r of res) {
+      for (const part of intersection([r.polygon], from.map((j) => j.polygon))) {
+        if (polygonArea(part) < 1e-6) continue;
+        reservedArea += polygonArea(part);
+        remnants.push({
+          polygon: part, kind: 'block', use: r.use,
+          reason: r.use === 'park' ? 'Park block reserved before the streets and lots (SPEC 22.6).' : 'Landscape block: common open space reserved by the cluster style.',
+        });
+      }
+    }
+    lotJobs = from.flatMap((j) => difference([j.polygon], all).filter((p) => polygonArea(p) > 1e-6).map((poly) => ({ ...j, polygon: poly })));
+  }
   let openSpace: Polygon[] = [];
-  if (pr?.cluster && lotJobs.length) {
-    const c = clusterOpenSpace({ blocks: lotJobs.map((j) => j.polygon), siteArea: pr.siteArea, targetShare: pr.cluster.share });
+  if (pr?.cluster && lotJobs.length && pr.cluster.share * pr.siteArea > reservedArea) {
+    const c = clusterOpenSpace({ blocks: lotJobs.map((j) => j.polygon), siteArea: pr.siteArea, targetShare: pr.cluster.share - reservedArea / pr.siteArea });
     openSpace = c.openSpace;
     const from = lotJobs;
     lotJobs = c.blocks.map((poly) => ({ ...parentOf(poly, from), polygon: poly }));
@@ -372,6 +392,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
     streets: roads.roads.map((r) => ({ id: r.id, points: r.centreline, kind: 'street' as const })),
     midblock: p.midblock.on ? { maxBlockLength: p.midblock.maxBlockLength, walkwayWidth: p.midblock.walkwayWidth } : null,
     cluster: p.cluster.on ? { share: p.cluster.share } : null,
+    reserved: (doc.openSpace ?? []).map((o) => ({ polygon: polygon(o.ring), use: o.use })),
     tod: p.tod.on ? { coreDistance: p.tod.coreDistance, edgeDistance: p.tod.edgeDistance, apartmentDistance: p.tod.apartmentDistance ?? undefined, coreMix: p.tod.coreMix, edgeMix: p.tod.edgeMix } : null,
     station: p.tod.station,
     massing: { design: { floorToFloor: p.massing.floorToFloor, efficiency: p.massing.efficiency, averageUnitArea: p.massing.averageUnitArea }, context: ctx },

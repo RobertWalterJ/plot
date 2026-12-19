@@ -1,3 +1,5 @@
+<p><img src="public/brand/plot-wordmark.svg" alt="Plot" height="56"></p>
+
 # Plot
 
 An open, browser-based tool for test-fitting sites and subdivisions: draw a
@@ -14,8 +16,10 @@ Created and designed by Robert Walter-Joseph
 [Apache 2.0](LICENSE). Forks, new municipal rulesets and new generators are
 welcome.
 
-> Plot produces planning-level drafts, not legal surveys. Check every value
-> against the official by-law before relying on it.
+> Plot prepares preliminary analysis from the inputs you provide. Results are
+> conceptual in nature only and for discussion purposes only: they are not to
+> be relied upon, or used in any submission to a public body. They are
+> planning-level drafts, not legal surveys or engineering designs.
 
 ## Status
 

@@ -892,6 +892,59 @@ try {
     await ctx.close();
   }
 
+  // Layout styles (SPEC 6.1, Phase 7a): one segmented control proposes the hierarchy, a grid or a cluster.
+  {
+    const SHOTS = process.env.E2E_SHOT_DIR ?? '/tmp/plot-shots';
+    mkdirSync(SHOTS, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', deviceScaleFactor: 2 });
+    const pg = await ctx.newPage();
+    await guardNetwork(pg, {});
+    const errs = [];
+    pg.on('pageerror', (e) => errs.push(String(e)));
+    pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    await pg.goto(url);
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+    await pg.keyboard.press('Control+k');
+    await pg.getByTestId('palette-input').fill('sample suburb');
+    await pg.getByTestId('palette-input').press('Enter');
+    await pg.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 20, null, { timeout: 30000 });
+    await pg.getByTestId('pattern-chip-curvilinear').click();
+    const settledStyle = () => pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 60000 });
+    await settledStyle();
+    check((await pg.getByTestId('layout-style').getByRole('button').count()) === 3, 'the layout style is one control with three choices');
+    check((await pg.getByTestId('layout-style-hierarchy').getAttribute('aria-pressed')) === 'true', 'the hierarchy is the default layout style');
+    const nets = [];
+    const streetsNow = () => pg.evaluate(() => document.querySelector('[data-testid="strip-lots"]')?.textContent ?? '');
+    for (const style of ['hierarchy', 'grid', 'cluster']) {
+      await pg.getByTestId(`layout-style-${style}`).click();
+      await pg.waitForTimeout(300);
+      await settledStyle();
+      check((await pg.getByTestId(`layout-style-${style}`).getAttribute('aria-pressed')) === 'true', `the ${style} button is pressed after choosing it`);
+      nets.push(await streetsNow());
+      await pg.mouse.move(1150, 740);
+      await pg.screenshot({ path: `${SHOTS}/p7a-${style}.png` });
+      if (style === 'hierarchy') {
+        // Close-up of a court and its turning circle.
+        const FIT = { l: 372, t: 64, r: 16, b: 80 };
+        const sc = Math.min((1280 - FIT.l - FIT.r - 96) / 462, (800 - FIT.t - FIT.b - 96) / 310);
+        const S = (wx, wy) => [FIT.l + (1280 - FIT.l - FIT.r) / 2 + (wx - 219) * sc, FIT.t + (800 - FIT.t - FIT.b) / 2 - (wy - 155) * sc];
+        const [zx, zy] = S(Number(process.env.E2E_ZOOM_X ?? 120), Number(process.env.E2E_ZOOM_Y ?? 230));
+        await pg.mouse.move(zx, zy);
+        for (let i = 0; i < 6; i++) { await pg.mouse.wheel(0, -240); await pg.waitForTimeout(40); }
+        await pg.mouse.move(1150, 740);
+        await pg.waitForTimeout(400);
+        await pg.screenshot({ path: `${SHOTS}/p7a-zoom.png` });
+        await pg.mouse.move(zx, zy);
+        for (let i = 0; i < 6; i++) { await pg.mouse.wheel(0, 240); await pg.waitForTimeout(40); }
+        await pg.waitForTimeout(300);
+      }
+    }
+    check(new Set(nets).size >= 2, `the three styles give different layouts (lots ${nets.join(', ')})`);
+    console.log(`screenshots: layout styles in ${SHOTS}`);
+    check(errs.length === 0, `no console errors on the layout styles ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+
 
   // Terrain, grading and yield: import a topo file, see terrain, grade the sample layout, read the checks, open Yield, Quick yield and Quick zoning.
   {
@@ -1319,6 +1372,8 @@ try {
     await pg.waitForSelector('[data-testid="about"]');
     const about = await pg.getByTestId('about').innerText();
     check(/Created and designed by/.test(about) && /flatbush/.test(about) && /ISC/.test(about) && /OpenStreetMap/.test(about), 'About lists the creator credit and the credits from NOTICE');
+    check(/Plot \d+\.\d+\.\d+, built \d{4}-\d{2}-\d{2}, commit \w+/.test(about), 'About shows the version, build date and commit');
+    check(/public body/.test(about) && /discussion purposes only/.test(about), 'About carries the conceptual-only disclaimer');
     await pg.screenshot({ path: `${SHOTS}/p7-about.png` });
     await pg.keyboard.press('Escape');
     check((await pg.getByTestId('about').count()) === 0, 'Esc closes About');

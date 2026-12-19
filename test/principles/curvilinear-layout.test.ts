@@ -27,7 +27,7 @@ function inputFor(site: Pt[]): CurvilinearInput {
     site: polygon(site),
     collector: { roadClass: 'major-local', width: 20, minRadius: c.minRadius.collector },
     local: { roadClass: 'minor-local', width: 16.5, minRadius: c.minRadius.local },
-    lotDepth: Math.min(c.lotDepth, DEFAULTS.maxLotDepth), spacing: c.spacing, courtLength: c.courtLength, bulbRadius: 15.25, sway: c.sway,
+    lotDepth: Math.min(DEFAULTS.lotDepth, DEFAULTS.maxLotDepth), spacing: c.spacing, courtLength: c.courtLength, bulbRadius: 15.25, sway: c.sway,
   };
 }
 

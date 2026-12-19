@@ -8,7 +8,7 @@ import type { ComplianceMode } from '../rules/index.ts';
 import { effectiveBinding, newId, updateNode, zone, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ReliefThresholds } from '../rules/index.ts';
 import { findCrs, localGeoref, type ProjectGeoref } from '../geo/crs.ts';
-import { findPattern } from '../principles/presets.ts';
+import { findPattern, LAYOUT_DEFAULTS, type LayoutSettings } from '../principles/presets.ts';
 import type { Mix } from '../principles/tod.ts';
 import type { Binding } from './subdivide.ts';
 import { DEFAULTS, type ParamsForm } from './defaults.ts';
@@ -72,7 +72,11 @@ export interface Principles {
     labelUnits: number | null;
   };
   metrics: { walkshedRadii: number[]; parkRadius: number };
+  /** Street layout style for Propose streets (SPEC 6.1): hierarchy, grid or cluster, with their settings. */
+  layout: LayoutSettings;
 }
+
+const copyLayout = (l: LayoutSettings): LayoutSettings => ({ ...l, grid: { ...l.grid }, cluster: { ...l.cluster } });
 
 export function defaultPrinciples(): Principles {
   const tod = findPattern('tod')!;
@@ -89,6 +93,7 @@ export function defaultPrinciples(): Principles {
     },
     massing: { ...DEFAULTS.massing, overlayHeight: null, overlayStoreys: null, labelDensity: null, labelUnits: null },
     metrics: { walkshedRadii: [...tod.metrics.walkshedRadii], parkRadius: tod.metrics.parkRadius },
+    layout: copyLayout(LAYOUT_DEFAULTS),
   };
 }
 
@@ -104,6 +109,7 @@ export function mergePrinciples(r: Partial<Principles> | undefined): Principles 
     tod: { ...b.tod, ...r.tod },
     massing: { ...b.massing, ...r.massing },
     metrics: { ...b.metrics, ...r.metrics },
+    layout: { ...b.layout, ...r.layout, grid: { ...b.layout.grid, ...r.layout?.grid }, cluster: { ...b.layout.cluster, ...r.layout?.cluster } },
   };
 }
 
@@ -143,6 +149,8 @@ export interface Doc {
   reference: RefLayer[];
   /** Confirmed access points on the site boundary (SPEC 4.4). Suggestions are not stored. */
   accessPoints: SiteAccess[];
+  /** Open space reserved before streets and lots (SPEC 22.6): parks and greens, and the cluster style's landscape edge. Lots keep off it. */
+  openSpace: ReservedOpenSpace[];
   /** The person's lot line roles (SPEC 4.5), each replacing the auto role of one lot line. */
   lotLineRoles: LotLineOverride[];
   /** The survey and title constraint review (SPEC section 21), or null when no survey was reviewed. */
@@ -156,6 +164,25 @@ export interface Doc {
 }
 
 export const SITE_ID = 'site';
+
+/** A reserved open space parcel: a park or green (public access required, SPEC 22.1) or a landscape block. */
+export interface ReservedOpenSpace {
+  id: string;
+  ring: Ring;
+  use: 'park' | 'landscape';
+  /** 'user': placed by the person, kept when streets are proposed again and cut out before them; 'style': made by the cluster style, replaced. */
+  source: 'user' | 'style';
+}
+
+/** Clean saved reserved open space: keep closed rings of three or more finite points. */
+export function sanitiseOpenSpace(raw: unknown): ReservedOpenSpace[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((x): ReservedOpenSpace[] => {
+    const o = x as Partial<ReservedOpenSpace> | null;
+    if (!o || typeof o.id !== 'string' || !Array.isArray(o.ring) || o.ring.length < 3 || !o.ring.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))) return [];
+    return [{ id: o.id, ring: o.ring.map((p) => ({ x: p.x, y: p.y })), use: o.use === 'landscape' ? 'landscape' : 'park', source: o.source === 'style' ? 'style' : 'user' }];
+  });
+}
 
 const LINE_ROLES: readonly LotLineRole[] = ['front', 'secondFront', 'exteriorSide', 'interiorSide', 'rear'];
 
@@ -205,6 +232,7 @@ export const freshDoc = (): Doc => ({
   georef: localGeoref(),
   reference: [],
   accessPoints: [],
+  openSpace: [],
   lotLineRoles: [],
   survey: null,
   ground: null,
@@ -240,6 +268,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.reference = Array.isArray(r.reference) ? r.reference.filter((l) => l && Array.isArray(l.polygons) && Array.isArray(l.lines) && Array.isArray(l.points)) : [];
   merged.survey = sanitiseSurveyState(r.survey);
   merged.accessPoints = sanitiseAccessPoints(r.accessPoints);
+  merged.openSpace = sanitiseOpenSpace(r.openSpace);
   merged.lotLineRoles = sanitiseLotLineRoles(r.lotLineRoles);
   merged.ground = sanitiseGround(r.ground);
   merged.grading = mergeGrading(r.grading);

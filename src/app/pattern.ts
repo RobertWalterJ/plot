@@ -1,14 +1,16 @@
 import { proposeGrid } from '../principles/streets.ts';
 import { solverAccess } from './access.ts';
-import { proposeCrescents, proposeCurvilinear, type ClassSpec } from '../principles/curvilinear.ts';
+import { proposeCrescents, type ClassSpec } from '../principles/curvilinear.ts';
+import { proposeStreetLayout } from '../principles/hierarchy.ts';
+import { designLotDepth } from '../generators/lots/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import { lineLength } from '../geometry/index.ts';
 import { resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
-import type { PatternPreset } from '../principles/presets.ts';
+import { LAYOUT_DEFAULTS, type PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
 import { polygon, type Pt } from '../geometry/index.ts';
 import { DEFAULTS } from './defaults.ts';
-import type { Doc, LotMix, Principles, Street } from './docmodel.ts';
+import type { Doc, LotMix, Principles, ReservedOpenSpace, Street } from './docmodel.ts';
 
 /**
  * What applying a pattern preset changes, as one patch (so one undo step):
@@ -59,36 +61,65 @@ const pickClass = (names: readonly string[], classes: readonly string[]) => name
 const rowWidth = (rules: LoadedRuleset, roadClass: string) => resolveIfApplicable(rules, 'road.row.width', { roadClass })?.value ?? null;
 
 /**
- * Curved street proposals for a pattern preset: a collector with crescents and
- * courts ('curvilinear'), or crescents along an existing street ('crescent').
- * Widths and the turning circle radius come from the ruleset; the rest are the
- * preset's design defaults. Returns streets with fresh ids, or notes saying why none fit.
+ * The grid style's block length from the typology: the setting rounded to a whole number of lots
+ * of the mix's mean target frontage, plus the cross street (SPEC 6.1). The setting as is where no
+ * typology has a target frontage.
+ */
+export function gridBlockLength(setting: number, typologies: LotMix['typologies'], crossWidth: number): number {
+  const active = typologies.filter((t) => t.share > 0 && typeof t.targetFrontage === 'number' && t.targetFrontage > 0);
+  if (!active.length) return setting;
+  const total = active.reduce((s, t) => s + t.share, 0);
+  const f = active.reduce((s, t) => s + t.targetFrontage! * t.share, 0) / total;
+  const n = Math.max(2, Math.round((setting - crossWidth) / f));
+  return n * f + crossWidth;
+}
+
+type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace'>>;
+
+/**
+ * Street proposals for a pattern preset: the layout style setting's network (through streets,
+ * crescents and courts; a grid; or a cluster with greens and a landscape edge) for 'curvilinear',
+ * or crescents along an existing street ('crescent'). Widths and the turning circle radius come
+ * from the ruleset; lot depth from the lot typology (designLotDepth); the rest are design defaults.
+ * Returns streets with fresh ids, the open space the style reserves, and notes saying why none fit.
  */
 export function curvedStreets(
-  doc: Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints'>>, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string,
-): { streets: Street[]; notes: string[] } {
+  doc: ProposeDoc, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string,
+): { streets: Street[]; notes: string[]; openSpace: ReservedOpenSpace[] } {
   const c = p.curve;
-  if (!c || doc.boundary.length < 3) return { streets: [], notes: ['Load a site first.'] };
+  if (!c || doc.boundary.length < 3) return { streets: [], notes: ['Load a site first.'], openSpace: [] };
   const collector: ClassSpec = { roadClass: pickClass(c.roadClasses.collector, classes), width: 0, minRadius: c.minRadius.collector };
   const local: ClassSpec = { roadClass: pickClass(c.roadClasses.local, classes), width: 0, minRadius: c.minRadius.local };
   const cw = rowWidth(rules, collector.roadClass), lw = rowWidth(rules, local.roadClass);
-  if (cw === null || lw === null) return { streets: [], notes: ['The road standards have no right-of-way width for these road classes.'] };
+  if (cw === null || lw === null) return { streets: [], notes: ['The road standards have no right-of-way width for these road classes.'], openSpace: [] };
   collector.width = cw; local.width = lw;
-  const lotDepth = Math.min(c.lotDepth, doc.maxLotDepth ?? Infinity);
+  const lotDepth = designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
   const bulb = resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: local.roadClass });
   const site = polygon([...doc.boundary]);
   const toStreets = (cs: { points: Pt[]; roadClass: string; corner?: number; culDeSac?: boolean }[]): Street[] =>
     cs.map((x) => ({ id: newId('s'), points: x.points, roadClass: x.roadClass, ...(x.corner ? { corner: x.corner } : {}), ...(x.culDeSac ? { culDeSac: true } : {}) }));
   if (p.streets.kind === 'crescent') {
     const parent = doc.streets.find((s) => s.id === parentId) ?? [...doc.streets].sort((a, b) => lineLength(b.points) - lineLength(a.points))[0];
-    if (!parent) return { streets: [], notes: ['Draw a street first; crescents loop off an existing street.'] };
+    if (!parent) return { streets: [], notes: ['Draw a street first; crescents loop off an existing street.'], openSpace: [] };
     const pw = rowWidth(rules, parent.roadClass) ?? cw;
     const smooth = filletPolyline(parent.points, parent.corner ?? DEFAULTS.cornerRadius);
     const r = proposeCrescents({ site, parent: smooth, parentWidth: pw, spacing: c.spacing, lotDepth, local, avoid: doc.streets.filter((s) => s.id !== parent.id).map((s) => s.points) });
-    return { streets: toStreets(r.centrelines), notes: r.notes };
+    return { streets: toStreets(r.centrelines), notes: r.notes, openSpace: [] };
   }
   // Only confirmed access points reach the solver (SPEC 4.4); suggestions are never stored in the project.
   const accessPoints = solverAccess(doc.accessPoints ?? [], doc.boundary);
-  const r = proposeCurvilinear({ site, collector, local, lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway, ...(accessPoints.length ? { accessPoints } : {}) });
-  return { streets: toStreets(r.centrelines), notes: bulb ? r.notes : [...r.notes, 'No turning circle standard is loaded, so court ends stay square.'] };
+  const layout = doc.principles?.layout ?? LAYOUT_DEFAULTS;
+  const kept = (doc.openSpace ?? []).filter((o) => o.source === 'user');
+  const reserved = kept.filter((o) => o.use === 'park').map((o) => polygon([...o.ring]));
+  const r = proposeStreetLayout({
+    site, collector, local, lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway,
+    ...(accessPoints.length ? { accessPoints } : {}),
+    ...(doc.maxLotDepth ? { maxLotDepth: doc.maxLotDepth } : {}),
+    style: layout.style, junctionSpacing: layout.junctionSpacing, reserved,
+    grid: { ...layout.grid, blockLength: gridBlockLength(layout.grid.blockLength, doc.lotMix?.typologies ?? [], local.width) },
+    cluster: { ...layout.cluster },
+  });
+  const made: ReservedOpenSpace[] = r.openSpace.slice(reserved.length).map((o) => ({ id: newId('o'), ring: o.polygon.outer, use: o.use, source: 'style' }));
+  const notes = bulb || layout.style === 'grid' ? r.notes : [...r.notes, 'No turning circle standard is loaded, so court ends stay square.'];
+  return { streets: toStreets(r.centrelines), notes, openSpace: [...kept, ...made] };
 }

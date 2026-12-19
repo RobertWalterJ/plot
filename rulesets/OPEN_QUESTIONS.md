@@ -488,3 +488,20 @@ Y2. **Walkway block minimum width. OPEN.** A leftover strip joining two streets 
 Y3. **Intersection angle tolerance. OPEN.** The curvilinear proposer lets a side street meet the collector up to `SEARCH.maxTurn` off square (src/principles/curvilinear.ts), a search setting. No intersection angle standard is loaded for Toronto local streets; what minimum angle (or maximum skew) applies, and should the proposer read it from the engineering ruleset?
 
 Y4. **Offset junctions. OPEN.** Courts on either side of the collector are placed independently, so their junctions can be offset by a few metres (about 7 m on the Sample suburb). Is there a minimum offset between junctions on opposite sides of a local or collector street (or should they line up as a four-way intersection)?
+
+Y5. **Junction spacing. OPEN.** The hierarchy style keeps junctions on opposite sides of a street either lined up or at least 60 m apart (`layout.junctionSpacing` in patterns/presets.json), a design default. Which standard sets the minimum offset between junctions on a local or collector street?
+
+Y6. **Grid block length and orientation. OPEN.** The grid style uses a 120 m block length (`layout.grid.blockLength`, rounded to whole lots of the mix's mean target frontage plus the cross street) and, when asked for east-west streets, turns them to within 15 degrees of east-west (`layout.grid.tolerance`). Both are observations (median block length; one solar orientation guideline), not cited standards.
+
+Y7. **Cluster open space. OPEN.** The cluster style holds 30% of the site as common open space (`layout.cluster.openSpaceShare`), 40% of it as a central green (`greenShare`) one and a half lot depths deep (`greenDepth`), the rest as a landscape edge. Design defaults; does any municipality set a share for cluster or conservation subdivision?
+
+Y8. **Hierarchy search settings. OPEN.** `HIERARCHY` in src/principles/hierarchy.ts (station step, crescent worth, band depths tried, crescents per side, collector options, connector reach, and the frontage a metre of street must earn when two networks are compared) are search settings, not standards. Recorded so a reviewer can see what drives the layout.
+
+## Rear lanes (recorded 2026-12-19)
+
+L1. **Lane limits. OPEN.** Maximum rear lane length, the shortest distance from a lane entrance to an intersection, and whether a dead-end lane is ever allowed (and its turning area): needed per municipality before Plot checks them (SPEC 7.5).
+
+L2. **Waste collection and fire access by lane. OPEN.** Whether collection and fire routes may use a 6.0 m lane, and what that does to lane width or the street frontage of lane-served lots.
+
+L3. **Rear yard to a lane. OPEN.** Whether the zoning by-law in each ruleset sets a different rear yard, or a garage setback, where the rear lot line abuts a lane.
+

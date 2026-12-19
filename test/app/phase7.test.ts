@@ -137,3 +137,20 @@ describe('About credits from NOTICE (SPEC 17)', () => {
     expect(parseCreditLine('- pkg, MIT, Copyright (c) 2020 Someone: a use.')).toEqual({ name: 'pkg', licence: 'MIT', holder: 'Copyright (c) 2020 Someone', use: 'a use' });
   });
 });
+
+describe('About: version and ruleset editions', async () => {
+  const { BUILD_INFO } = await import('../../src/app/buildInfo.ts');
+  const { rulesetEditions } = await import('../../src/app/aboutInfo.ts');
+  it('has version fields, with fallbacks outside a build', () => {
+    expect(BUILD_INFO.version.length).toBeGreaterThan(0);
+    expect(BUILD_INFO.commit.length).toBeGreaterThan(0);
+  });
+  it('lists every bundled ruleset with an edition and a review count', () => {
+    const e = rulesetEditions().filter((p) => !p.custom);
+    expect(e.length).toBeGreaterThan(0);
+    for (const p of e) for (const f of p.files) {
+      expect(f.edition.length).toBeGreaterThan(0);
+      expect(f.verified).toBeLessThanOrEqual(f.total);
+    }
+  });
+});

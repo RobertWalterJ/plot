@@ -156,7 +156,7 @@ export interface MixRow {
  * `use` marks a block laid out on purpose: a park block wide enough to use and open to a street, or a walkway
  * joining two streets (see OpenSpaceParams). A block without one is back land.
  */
-export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' }
+export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' | 'landscape' }
 
 /**
  * When a leftover block counts as a deliberate park or walkway block. Generator parameters (design judgement),
@@ -284,8 +284,21 @@ const RAY_STEP = 4;
 const CURVE_TURN = Math.PI / 6;
 /** Reflex corners are filled with rays at most this far apart (radians): a drawing tolerance. */
 const FAN_STEP = Math.PI / 18;
+/** Notches in a frontage line: a detour no longer than NOTCH (m), at least NOTCH_MIN, whose ends are closer than NOTCH_RATIO of its length. Drawing tolerances. */
+const NOTCH = 3, NOTCH_MIN = 0.5, NOTCH_RATIO = 0.8;
+/** A chain's end extension at a street corner turns square to the street across by at most this (radians): a drawing choice. */
 /** How far past the end of a back edge a ray may pass and still count as reaching it (m): a drawing tolerance. */
 const BACK_SLACK = 2;
+
+/**
+ * The lot depth the fabric aims for: the deepest target depth among the typologies in the mix,
+ * else the design default `lotDepth`, never past the maximum depth. The street proposers use the
+ * same depth (SPEC 7.3), so block depth follows the lot typology rather than a pattern preset.
+ */
+export function designLotDepth(typologies: readonly Pick<Typology, 'share' | 'targetDepth'>[], lotDepth: number | undefined, maxDepth = Infinity): number {
+  const depths = typologies.filter((t) => t.share > 0).map((t) => t.targetDepth).filter((d): d is number => typeof d === 'number' && d > 0);
+  return Math.min(maxDepth, depths.length ? Math.max(...depths) : lotDepth ?? maxDepth);
+}
 
 export function generateLots(input: LotInput): LotResult {
   const { rules, mode, typologies } = input;
@@ -302,8 +315,7 @@ export function generateLots(input: LotInput): LotResult {
 
   const frontSet = Math.max(0, ...active.map((t) => param(rules, 'lot.setback.front.min', { zone: t.zone, neighbourAverage: 0 }, mode, opts, t.id).value));
   const maxDepth = input.maxLotDepth ?? Infinity;
-  const depths = active.map((t) => t.targetDepth).filter((d): d is number => typeof d === 'number' && d > 0);
-  const targetDepth = Math.min(maxDepth, depths.length ? Math.max(...depths) : input.lotDepth ?? maxDepth);
+  const targetDepth = designLotDepth(typologies, input.lotDepth, maxDepth);
   const design: Design = { target: targetDepth, max: maxDepth, ratio: input.maxDepthRatio ?? Infinity, setback: atLotLine ? 0 : frontSet };
   // The smallest lot any active typology may have: leftover pieces below it are folded into lots where they can be.
   const minLotArea = Math.min(...active.map((t) => {
@@ -841,7 +853,7 @@ function stripsOf(block: Polygon, row: Polygon[], blockNo: number, piece: number
   let taken: Polygon[] = [];
   const out: Strip[] = [];
   for (const { c, k } of order) {
-    const ext = extendPath(c.pts, 2 * Math.min(diag, Number.isFinite(design.max) ? design.max : diag));
+    const ext = extendPath(unnotched(c.pts), 2 * Math.min(diag, Number.isFinite(design.max) ? design.max : diag));
     const path = pathOf(ext);
     const normals = ext.slice(1).map((q, i) => leftOf(unit(pt(q.x - ext[i]!.x, q.y - ext[i]!.y))));
     const turns = ext.map((_, i) => {
@@ -893,13 +905,18 @@ function stripsOf(block: Polygon, row: Polygon[], blockNo: number, piece: number
     taken = [...taken, ...poly];
     // The measuring line: the frontage offset to the setback, its usable stretch inside the band.
     const measure = pathOf(offsetLeft(ext, Math.max(design.setback, 1e-4)));
-    const inside = insideStretch(measure, poly);
-    if (!inside) continue;
-    const uLo = Math.max(inside[0], uOf(path, measure, sLo)), uHi = Math.min(inside[1], uOf(path, measure, sHi));
-    if (uHi - uLo <= 1e-6) continue;
-    out.push({
-      block: blockNo, piece, poly, front: c.pts, ext: path, normals, turns, sLo, sHi, measure, uLo, uHi, rear,
-      cornerStart: c.startCorner && !subStart, cornerEnd: c.endCorner && !subEnd, setback: design.setback, curved,
+    // A band split in pieces (land another band took crosses it) gives a strip per piece, so the first lot of
+    // the run does not take in a separate piece the measuring line never reaches.
+    const runs = poly.map((p) => ({ p, inside: insideStretch(measure, [p]) })).filter((x) => x.inside).sort((a, b) => a.inside![0] - b.inside![0]);
+    runs.forEach(({ p, inside }, idx) => {
+      const uLo = Math.max(inside![0], uOf(path, measure, sLo)), uHi = Math.min(inside![1], uOf(path, measure, sHi));
+      if (uHi - uLo <= 1e-6) return;
+      const first = idx === 0, last = idx === runs.length - 1;
+      out.push({
+        block: blockNo, piece, poly: runs.length > 1 ? [p] : poly, front: c.pts, ext: path, normals, turns,
+        sLo: first ? sLo : sOf(path, measure, uLo), sHi: last ? sHi : sOf(path, measure, uHi), measure, uLo, uHi, rear,
+        cornerStart: first && c.startCorner && !subStart, cornerEnd: last && c.endCorner && !subEnd, setback: design.setback, curved,
+      });
     });
   }
   return out;
@@ -948,6 +965,26 @@ function cleanRing(r: Pt[]): Pt[] {
     pts = pts.filter((p, i) => Math.hypot(p.x - pts[(i + 1) % pts.length]!.x, p.y - pts[(i + 1) % pts.length]!.y) > 1e-6);
   }
   return pts;
+}
+
+/**
+ * A frontage polyline with small notches cut off: where the outline steps in and out over a metre or two
+ * (right-of-way pieces that meet a little off line), the step is replaced by the straight line across it,
+ * so the setback line offset from it does not loop. Curves (whose chords stay close to their arc) are kept.
+ */
+function unnotched(pts: Pt[]): Pt[] {
+  const out: Pt[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    out.push(pts[i]!);
+    let acc = 0, skip = -1;
+    for (let j = i + 1; j < pts.length; j++) {
+      acc += Math.hypot(pts[j]!.x - pts[j - 1]!.x, pts[j]!.y - pts[j - 1]!.y);
+      if (acc > NOTCH) break;
+      if (j > i + 1 && acc > NOTCH_MIN && Math.hypot(pts[j]!.x - pts[i]!.x, pts[j]!.y - pts[i]!.y) < NOTCH_RATIO * acc) skip = j;
+    }
+    if (skip > 0) i = skip - 1;
+  }
+  return out;
 }
 
 /** Extend an open polyline at both ends by d along its end directions, read over a couple of metres so a short last segment cannot skew it. */

@@ -8,7 +8,7 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 Ruleset files under rulesets/ transcribe provisions of municipal zoning
 by-laws, with citations, for planning analysis. The by-laws themselves are
 public law; consult the official consolidation before relying on any value.
-Outputs of this software are planning-level drafts, not legal surveys.
+Outputs of this software are preliminary analysis prepared from user-provided inputs. They are conceptual in nature only and for discussion purposes only. They are not to be relied upon, or used in any submission to a public body. They are planning-level drafts, not legal surveys or engineering designs.
 
 Third-party software
 ====================
@@ -49,8 +49,9 @@ Bundled through geotiff
 
 Fonts
 - Space Grotesk, Space Mono and Doto, SIL Open Font License 1.1, self-hosted from the @fontsource npm packages.
+- The Plot wordmark's letterforms are outlined from Space Grotesk Bold (SIL Open Font License 1.1) by scripts/brand/make-brand.cjs; the five-point site mark is original to Plot.
 
-Development tools (not shipped in the built app): TypeScript, Vite and @vitejs/plugin-react, Vitest, fast-check, Playwright, tsx and @xmldom/xmldom, each under its own MIT or Apache 2.0 licence.
+Development tools (not shipped in the built app): TypeScript, Vite and @vitejs/plugin-react, Vitest, fast-check, Playwright, tsx, @xmldom/xmldom and opentype.js (used only to build the logo), each under its own MIT or Apache 2.0 licence.
 
 Data and services
 =================

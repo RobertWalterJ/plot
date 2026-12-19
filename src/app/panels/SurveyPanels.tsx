@@ -68,7 +68,8 @@ export function SurveyReviewPanel() {
                 )}
               </span>
               <span className="acts">
-                <select value={choice.status} disabled={off} aria-label={`Status of ${c.label}`} data-testid="constraint-status" onChange={(e) => st().setConstraintStatus(c.id, e.target.value as ConstraintStatus, survey.choices[c.id]?.reason)}>
+                <label className="muted small" htmlFor={`cs-status-${c.id}`}>Status</label>
+                <select id={`cs-status-${c.id}`} value={choice.status} disabled={off} aria-label={`Status of ${c.label}`} data-testid="constraint-status" onChange={(e) => st().setConstraintStatus(c.id, e.target.value as ConstraintStatus, survey.choices[c.id]?.reason)}>
                   {CONSTRAINT_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                 </select>
                 <button onClick={() => showConstraint(c)} disabled={!c.geometry} data-testid="constraint-show">Show</button>
@@ -94,17 +95,19 @@ function TreatmentControls({ c }: { c: SurveyConstraint }) {
   const options = treatmentsFor(c.kind);
   if (!hasType(c.kind) && options.length < 2) return null;
   return (
-    <span className="treatment" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+    <span className="treatment tgrid">
       {hasType(c.kind) && (
-        <select value={t.typeConfirmed ? t.type ?? '' : ''} aria-label={`Type of ${c.label}`} data-testid="constraint-type" onChange={(e) => st().setConstraintType(c.id, e.target.value as ConstraintType)}>
+        <><label className="muted small" htmlFor={`cs-type-${c.id}`}>Type</label>
+        <select id={`cs-type-${c.id}`} value={t.typeConfirmed ? t.type ?? '' : ''} aria-label={`Type of ${c.label}`} data-testid="constraint-type" onChange={(e) => st().setConstraintType(c.id, e.target.value as ConstraintType)}>
           {!t.typeConfirmed && <option value="">{t.type ? `${TYPE_LABEL[t.type]} (suggested)` : 'Set the type'}</option>}
           {CONSTRAINT_TYPES.map((x) => <option key={x} value={x}>{TYPE_LABEL[x]}</option>)}
-        </select>
+        </select></>
       )}
       {options.length > 1 && (
-        <select value={t.treatment ?? ''} aria-label={`Treatment of ${c.label}`} data-testid="constraint-treatment" onChange={(e) => st().setConstraintTreatment(c.id, e.target.value as Treatment)}>
+        <><label className="muted small" htmlFor={`cs-treat-${c.id}`}>Treatment</label>
+        <select id={`cs-treat-${c.id}`} value={t.treatment ?? ''} aria-label={`Treatment of ${c.label}`} data-testid="constraint-treatment" onChange={(e) => st().setConstraintTreatment(c.id, e.target.value as Treatment)}>
           {options.map((x) => <option key={x} value={x}>{TREATMENT_LABEL[x]}</option>)}
-        </select>
+        </select></>
       )}
       {t.treatment === 'release' && (
         <input type="text" placeholder="Release instrument" defaultValue={t.released ?? ''} aria-label={`Release instrument for ${c.label}`} data-testid="constraint-release"

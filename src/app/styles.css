@@ -159,7 +159,10 @@ legend { color: var(--faint); padding: 0 4px; }
 .hint { position: absolute; left: 50%; transform: translateX(-50%); top: 60px; background: var(--ink); color: var(--bg); padding: 5px 12px; border-radius: 4px; pointer-events: none; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.03em; max-width: 90%; text-align: center; z-index: 4; }
 
 .rail { position: absolute; top: 12px; left: 16px; z-index: 6; display: flex; align-items: center; gap: 4px; background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; padding: 3px 6px; }
-.rail .brand { font-family: var(--font-ui); font-weight: 700; font-size: 14px; padding: 0 8px 0 4px; letter-spacing: -0.01em; }
+.rail .brand { display: inline-flex; align-items: center; padding: 0 8px 0 4px; color: var(--ink); }
+.rail .brand svg { height: 20px; width: auto; display: block; }
+.help.about a { color: var(--ink); }
+.help.about .about-logo svg { height: 40px; width: auto; display: block; margin: 4px 0 10px; color: var(--ink); }
 .rail button.step { border: none; border-radius: 0; padding: 5px 8px; color: var(--faint); font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; border-bottom: 2px solid transparent; background: none; }
 .rail button.step:hover:not(:disabled) { color: var(--ink); background: none; }
 .rail button.step[aria-current='step'] { color: var(--ink); border-bottom-color: var(--red); }
@@ -228,6 +231,8 @@ legend { color: var(--faint); padding: 0 4px; }
 .help.about { width: min(560px, 92vw); }
 .help.about .body { max-height: 66vh; overflow-y: auto; }
 .help.about h3 { margin: 12px 0 4px; }
+.help.about .about-disclaimer { border: 1px solid var(--ink, currentColor); padding: 8px 10px; }
+.help.about details { margin-top: 6px; }
 .credits { margin: 0; padding-left: 16px; }
 .credits li { margin: 2px 0; }
 .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 76px; z-index: 30; padding: 6px 12px; font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
@@ -405,3 +410,9 @@ details.quiet.group > summary { cursor: pointer; font-family: var(--font-mono); 
 .survey-list .acts { display: flex; gap: 6px; align-items: center; }
 .survey-list .acts select { flex: 1; min-width: 0; }
 .survey-list input[type='text'] { width: 100%; margin-top: 4px; }
+
+/* Survey review: labelled controls (Type, Treatment, Status) in a compact label/control grid. */
+.survey-list .tgrid { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 4px 6px; align-items: center; margin-top: 4px; }
+.survey-list .tgrid > select { min-width: 0; width: 100%; }
+.survey-list .tgrid > input[type='text'] { grid-column: 1 / -1; margin-top: 0; }
+.survey-list .acts > label { width: 72px; flex: none; }

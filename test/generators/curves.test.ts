@@ -1,3 +1,4 @@
+import { DEFAULTS } from '../../src/app/defaults.ts';
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import { difference, intersection, polygon, polygonArea, pointInPolygon, pt, rect, totalArea, union, type Polygon } from '../../src/geometry/index.ts';
@@ -354,7 +355,7 @@ describe('curvilinear patterns on the synthetic site', () => {
 
   it('proposes a collector with crescents and courts, then lays out lots with no console-worthy trouble', () => {
     const preset = findPattern('curvilinear')!.curve!;
-    const p = proposeCurvilinear({ site, collector: collectorSpec, local: localSpec, lotDepth: preset.lotDepth, spacing: preset.spacing, courtLength: preset.courtLength, bulbRadius: 15.25, sway: preset.sway });
+    const p = proposeCurvilinear({ site, collector: collectorSpec, local: localSpec, lotDepth: DEFAULTS.lotDepth, spacing: preset.spacing, courtLength: preset.courtLength, bulbRadius: 15.25, sway: preset.sway });
     expect(p.centrelines.length).toBeGreaterThan(2);
     expect(p.centrelines.some((c) => c.culDeSac)).toBe(true);
     const roads = generateRoads({ site, centrelines: p.centrelines.map((c) => ({ ...c, corner: c.corner ?? 30 })), rules });
@@ -379,7 +380,9 @@ describe('curvilinear patterns on the synthetic site', () => {
     for (const id of ['curvilinear', 'crescent']) {
       const x = findPattern(id)!;
       expect(Object.values(x.mix).reduce((s, v) => s + v, 0)).toBe(100);
-      expect(x.curve!.lotDepth).toBeGreaterThan(0);
+      // Lot depth comes from the typology (designLotDepth), not the preset.
+      expect((x.curve as Record<string, unknown>).lotDepth).toBeUndefined();
+      expect(x.curve!.spacing).toBeGreaterThan(0);
     }
   });
 });

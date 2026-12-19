@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
+// The logo: outlined wordmark whose colours follow the theme (scripts/brand/make-brand.cjs).
+import wordmark from '../plot-wordmark-theme.svg?raw';
 import { typologyFill } from '../theme.ts';
 import { resolveLotColour, useStore } from '../store.ts';
 import { STEPS, LAST_STEP, useUi, type Step } from '../uiStore.ts';
@@ -65,7 +67,7 @@ export function StepRail() {
     <>
       {busy && <div className="progress" data-testid="progress" role="progressbar" aria-label="Working"><i /></div>}
       <nav className="rail" aria-label="Steps">
-        <span className="brand">Plot</span>
+        <span className="brand" role="img" aria-label="Plot" dangerouslySetInnerHTML={{ __html: wordmark }} />
         {STEPS.map((s) => {
           const done = hasSite && (s.n === 1 || s.n < step);
           return (
