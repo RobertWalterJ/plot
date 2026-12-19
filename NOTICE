@@ -11,3 +11,13 @@ public law; consult the official consolidation before relying on any value.
 Outputs of this software are planning-level drafts, not legal surveys.
 
 Fonts: Space Grotesk, Space Mono and Doto (SIL Open Font License 1.1), served from the @fontsource npm packages.
+
+Terrain and grading dependencies (licences read from each installed package's LICENSE file):
+- geotiff (geotiff.js), MIT, Copyright (c) 2015 EOX IT Services GmbH: GeoTIFF DEM reading and the synthetic fixture writer.
+- delaunator, ISC, Copyright (c) 2026 Mapbox: Delaunay triangulation for the TIN.
+- @kninnug/constrainautor, ISC, Copyright 2020 Marco Gunnink: constrained edges (breaklines) in the TIN.
+- robust-predicates, Unlicense (public domain): exact orientation tests, also used by Delaunator and Constrainautor.
+
+The depression filling in src/terrain/hydrology.ts follows the Priority-Flood algorithm described in Barnes, Lehman and Mulla (2014), Computers & Geosciences 62, 117-127. It was written from the paper; no code from the authors' implementations or from RichDEM (GPL-3.0) is used.
+
+Rulesets under rulesets/toronto-design-criteria-sewers-watermains, rulesets/toronto-green-standard and rulesets/ontario-406-19 transcribe City of Toronto and Ontario criteria for preliminary grading and stormwater analysis. Consult the source documents before relying on any value. A P.Eng. must design and seal the final grading plan.

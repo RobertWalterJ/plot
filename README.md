@@ -178,6 +178,26 @@ DXF. Plot does not bundle a DWG reader.
 
 `src/yield/` tests a parcel quickly. Give it a land budget (gross area and takeouts), a unit mix and, optionally, a layout's measured areas, and it returns units, floor area, FSI, coverage, density, population, jobs, parking, amenity space and parkland dedication, each with its source and citation. With no layout, `quickYield` returns a low, likely and high estimate from ranges you enter. `compareScenarios` sets two or more yields side by side. Results export as a plain object or CSV. Parkland uses Planning Act s.42 and s.51.1 and Toronto Chapter 415, read from rulesets. Persons per unit come from the Toronto development charge study, or from a table you enter. Development charge rates are not shipped; enter your own. The Quick zoning helper turns a short form of limits into a ruleset. See SPEC.md section 18 and `research/development-yield.md`.
 
+## Grading (preliminary)
+
+`src/terrain`, `src/grading` and `src/stormwater` take an existing-ground survey and a lot layout and return a rule-based preliminary grading: lot drainage types, house pad and first-floor levels, swales, a proposed surface, checks against the Toronto lot grading criteria (Design Criteria for Sewers and Watermains, July 2026, Chapter 5), catchments and flows to inlets (Rational Method, Toronto IDF), a modified Rational storage estimate, cut and fill, and a first 5 mm retention estimate for the Toronto Green Standard.
+
+**A P.Eng. must design and seal the final grading plan, and an Ontario Land Surveyor prepares the topographic survey.** Plot's output is a planning aid: the volumes, flows and retention figures are estimates, and the rules are transcribed but not yet verified (see `rulesets/OPEN_QUESTIONS.md`, items G1 to G19).
+
+```ts
+import { readDxfSurvey, surveyToTin } from './src/terrain/index.ts';
+import { gradeSite } from './src/grading/index.ts';
+
+const survey = readDxfSurvey(dxfText, { datum: 'CGVD28' });   // also readPnezdCsv, readGeoTiffDem
+const { tin } = surveyToTin(survey);                          // warnings are on survey.warnings
+const result = gradeSite({ existing: tin, layout, rules: [grading, stormwater, waterBalance, excessSoil] });
+result.violations;       // ruleId, citation, required, provided, delta, geometryRef, severity
+result.earthwork;        // cut, fill, import, export, O. Reg. 406/19 note
+result.stormwater;       // catchments by return period, storage estimate
+```
+
+Import checks datum, units, assumed benchmarks, unlinked elevation labels, spikes and proposed-layer contamination, and returns them as warnings. It never converts a vertical datum on its own: Toronto surveys are usually CGVD28, so give a `verticalOffset` only from a published conversion or the surveyor. Surfaces from a DEM or from contours alone are labelled planning-only. Fixtures are in `fixtures/` (`npx tsx scripts/make-topo-fixtures.ts`).
+
 ## Credits
 
 Interface type is self-hosted from the `@fontsource` packages: Space Grotesk, Space Mono and Doto, each licensed under the SIL Open Font License 1.1.

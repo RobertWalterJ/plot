@@ -529,3 +529,51 @@ A land budget table; a yield panel grouped by topic, each value with a source to
 
 ### 18.4 Not covered
 Development charge rates and indexing, parking rates for Toronto, persons per unit outside Toronto, school and open-space needs by population, and credits for earlier parkland conveyances (s.42(7)).
+
+---
+
+## 19. Grading, drainage and water balance
+
+Preliminary lot grading, drainage checks and stormwater estimates on an existing-ground surface. Code is `src/terrain/` (stage 0), `src/grading/` (stages 1 and 2) and `src/stormwater/` (stages 2 and 5). Pure functions with no UI imports, so they run in a Web Worker. Research and sources: `research/grading-algorithms.md`, `research/grading-drainage-water-balance.md`, `research/topographic-surveys.md`. **A P.Eng. must design and seal the final grading plan; an Ontario Land Surveyor prepares the topographic survey.** Plot shows an empty seal box and never certifies a survey.
+
+### 19.1 Principles
+- All geometry is in metres in a projected CRS; elevations in metres; nothing is rounded except at display (percent grades to one decimal place, per the Toronto rule `grading.display.percentDecimals`).
+- Standards live in rulesets with citations: `toronto-design-criteria-sewers-watermains/grading.json` and `stormwater.json`, `toronto-green-standard/water-balance.json`, `ontario-406-19/excess-soil.json`. Code holds modelling tolerances and defaults only (grid cell, station spacing, node spacing). A missing rule is reported in `notChecked`; the pipeline never substitutes a number. Uncertain values are in `rulesets/OPEN_QUESTIONS.md` (G1 to G19).
+- Every violation carries ruleId, citation, required, provided, delta and geometryRef, plus `severity` ('violation', or 'advisory' for a flag to the designer such as a driveway over the recommended 4 percent). Provided values are read from the proposed TIN, so user pins and edits are what is tested.
+- Datum, units and survey quality are warnings with a severity (info, warn, blocking). Plot never converts a vertical datum with a fixed number; the caller gives an offset.
+
+### 19.2 Data model
+- `Survey` (stage 0 import): `points` (x, y, z, code, source of the height, confidence), `breaklines`, `contours`, `structures` (rim and invert kept apart from terrain), `metadata` (datum, benchmark text, units, horizontal candidates, seal, surveyor, date, provenance, `planningOnly`, layer roles) and `warnings`.
+- `Tin`: typed arrays (x, y, z, triangles, hull) plus accepted constraints and warnings. `Grid`: cell-centred, row-major, NaN for no data. Both transfer cleanly between threads.
+- Layout input (`GradingLayout`): lots (polygon, optional envelope, kind), right-of-way polygons, road centrelines. The lot and road generators' outputs satisfy it.
+- `Pin`: `ffe` (lot first-floor level), `spot` (any elevation on a node, such as a swale invert) and `roadStation`. A pinned value is never moved.
+- Design nodes (internal): street-line, swale invert, ridge, rear corner, rear mid, bank, pad. Shared lot lines have one node per place; where two lots disagree the node takes the more demanding value (lower ridge and rear corner, higher rear mid), so minimum swale slopes hold for both.
+
+### 19.3 Pipeline: `gradeSite(input)`
+1. **Existing ground (stage 0).** `readDxfSurvey`, `readPnezdCsv` or `readGeoTiffDem`, then `surveyToTin` (spot heights and breaklines; contours only when there are no spot heights, or on request) and `tinToGrid`. Grid analysis: `slopeAspect`, `tinContours`, `analyseDrainage` (Priority-Flood with epsilon after Barnes, Lehman and Mulla 2014, written from the paper; D8 steepest descent; flow accumulation; depressions with area, depth, volume and spill level; catchments; `flowPath`).
+2. **Road profiles (stage 1).** Existing ground at stations, smoothed, held to `road.grade.max` and `road.grade.min` where a ruleset has them. Without them the profile only follows smoothed ground and the checks are "not checked".
+3. **Lot grading (stage 1).** Lot drainage type (F, FS, WO; BS and R accepted as overrides, graded as FS) from the fall of the existing ground and ruleset slopes. First-floor and pad level from the street line, the driveway rule, the side swale reaching the street at its minimum slope with its full depth, and the basement rule (road centreline less 1.7 m when the HGL is unknown, HGL plus freeboard when it is). Pad and swales follow existing ground where the rules allow, which limits earthwork. Output: lot corners, house corners, swale high points, swale inverts with banks, rear catch basin locations.
+4. **Proposed TIN.** Constrained triangulation of the designed lines, the road profile and existing ground outside the graded area (survey points, or a coarse sample).
+5. **Grid analysis (stage 2).** Proposed surface sampled to a grid, swale inverts and road centrelines burned in, inlets (rear catch basins at rear swale low points, road sags, user inlets) treated as drains. Depressions not at an inlet are ponding.
+6. **Checks (stage 2).** Lot and rear yard slopes, vertical transitions, swale slope, depth, side slope, alignment change, rear swale length and catchment, driveway slope and reverse grade, grade away from the house, basement floor, retaining walls implied by level changes, ponding, road grades.
+7. **Earthwork.** Grid-method cut and fill between the existing and proposed grids over lots and right-of-way, with a balance (import or export) and an O. Reg. 406/19 note.
+8. **Stormwater (stage 2) and water balance (stage 5 slice).** Catchments to inlets with area-weighted runoff coefficients (Table 21), Rational flow with the Toronto IDF (Table 20), modified Rational storage for the 100-year post flow held to the 2-year pre flow, and the first 5 mm retention estimate.
+
+### 19.4 Check or estimate
+| Output | Kind |
+|---|---|
+| Violations and advisories against ruleset values | Check (preliminary: the rules are transcribed, not yet verified) |
+| Swale, driveway, lot and rear yard slopes, depths, transitions | Check on the proposed TIN |
+| Ponding, depressions, catchment areas | Check on a grid; accuracy limited by the cell size |
+| Retaining walls | Flag of where a wall is implied; not a design |
+| Lot drainage type, pad and first-floor levels, road profile | Rule-based proposal that the designer edits and pins |
+| Cut and fill, import and export | Estimate |
+| Inlet flows, storage volume, release rate | Estimate (Rational Method; minimum inlet time unless the user gives a time of concentration) |
+| Water balance, 5 mm retention | Estimate, labelled so; LID and pervious credits use only depths the user supplies |
+| Basement floor, HGL freeboard | Check if the user gives the basement height; otherwise reported only |
+
+### 19.5 What the UI needs (not built yet)
+Import step with the layer role table and the warning list (blocking warnings stop the step); a surface layer with contours, slope shading and flow arrows; lot labels (FS, F, WO) and spot elevations on the canvas; a violations panel grouped by rule with severity and page citations; pins (drag a spot, type a first-floor level, lock a station); catchment shading and a table of inlet flows; cut and fill map from `earthwork.difference`; a water balance panel with LID entries; the disclaimer and an empty seal box on every sheet. Run `gradeSite` in `gen.worker.ts` style, transferring typed arrays. The presets are not in `rulesets/index.json` yet.
+
+### 19.6 Not covered
+Whole-site optimization (stage 3 and 4 of the research plan: HiGHS), SWMM export, quality storage (MOE Table 3.2), annual water balance, overland flow depth and velocity, sewer design, sag overflow level, daylighting and cross-section corridors, TIN-native flow, road profile K values, and curved or irregular swale alignments beyond straight lot lines.

@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "ontario-406-19/excess-soil",
+  "name": "Ontario On-Site and Excess Soil Management: Registry notice volume",
+  "jurisdiction": "Province of Ontario",
+  "document": "O. Reg. 406/19, On-Site and Excess Soil Management",
+  "sourceVersion": "As summarised in the project research notes, December 2026 (some amendments to O. Reg. 235/25 apply)",
+  "sourceUrl": "https://www.ontario.ca/laws/regulation/190406",
+  "review": "Transcribed from the project research notes (research/grading-drainage-water-balance.md, section 5), not re-read from e-Laws. Trigger wording and exemptions must be confirmed by a qualified person. Plot reports a note only.",
+  "rules": [
+    {
+      "id": "excessSoil.registryNotice.volume.max",
+      "title": "Excess soil removed from a project area in an area of settlement before a Registry notice is triggered (m3)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "O. Reg. 406/19, On-Site and Excess Soil Management",
+        "clause": "s. 8(1.1) para 2",
+        "text": "Registry notice before removing excess soil where, among other triggers, the project area is in an area of settlement and 2,000 m3 or more will be removed, unless the whole area is residential, institutional, parkland or agricultural use.",
+        "url": "https://www.ontario.ca/laws/regulation/190406"
+      },
+      "status": "open-question",
+      "value": 2000,
+      "notes": "The trigger is \"2,000 m3 or more\", so a volume of exactly 2,000 reaches it; Plot's note therefore reports volumes at or above the value. The exemption for wholly residential areas means a residential subdivision is not caught by this trigger, but other triggers may apply."
+    }
+  ]
+}

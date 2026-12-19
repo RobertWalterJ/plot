@@ -176,3 +176,51 @@ Items Y1 to Y8 come from the development yield work (`src/yield`).
    3.4 m in Toronto; the A/B split decides only "van accessible" signage.
    `accessibleWidths` applies the greater of the municipal and provincial
    minimums for each type.
+
+## Grading, drainage and water balance (open)
+
+Rules in `toronto-design-criteria-sewers-watermains/grading.json` and `stormwater.json`, `toronto-green-standard/water-balance.json` and `ontario-406-19/excess-soil.json`. Items are numbered G1 to G19. Source notes are in `research/grading-drainage-water-balance.md`.
+
+G1. **Verbatim citation text.** Every clause text in the four files is the research notes' wording of the City table or clause, with the printed page number ("July 2026 NNN"), not a fresh transcription from the PDF. Please compare each against the Design Criteria for Sewers and Watermains (3rd edition, July 2026) and replace the text where it differs. Pages not captured: sanitary sewer cover and the foundation drain rule (around pp. 63 and 150 in the notes), not transcribed.
+
+G2. **2006 Wet Weather Flow Management Guidelines versus 2026 Design Criteria.** Conflicts and how they are handled:
+- Runoff coefficients: 2006 gives single family 0.5, semi-detached 0.6, townhouse 0.65; 2026 Table 21 gives 0.65, 0.70, 0.75. Option `runoffCoefficientEdition` (default 2026, per the notes' advice to use 2026 for design) selects either.
+- Overland flow depth on greenfield roads: 2006 allowed 0.15 m and 0.10 m, 2026 (Table 17) says 0 above crown. Not encoded: Plot has no overland depth-velocity check yet.
+- Rational Method size: 2026 does not accept it above 40 ha where storage, quality or watercourse design is involved (encoded); 2006 said sites under 2 ha may use it (not encoded).
+- Water balance: the 2026 criteria still point to the 2006 allowable annual runoff (Table 3, capped at 50 percent of rainfall); the Toronto Green Standard says 5 mm. Only the 5 mm target is modelled.
+- Ponding: 2006 allowed 0.3 m in paved and 0.9 m in landscaped areas; 2026 gives 0.3 m over road and rear yard catch basins. Neither is encoded as a depth limit; ponding on lots uses OBC 9.14.6.1.
+- Erosion control (typically 25 mm detained for 24 h, 2006 s. 2.2.3.3) is not encoded.
+
+G3. **Toronto Green Standard status.** v4 has applied since 1 May 2022; after Bill 98 (Royal Assent 2 June 2026) applications follow "Interim Version 4" checklists. Please confirm that Tier 1 WQ 1.1 (50 percent of annual rainfall, or 5 mm per event) is unchanged before the water balance rule is marked verified. Rule `waterBalance.retention.depth.min` is `open-question`.
+
+G4. **Area for the 5 mm retention.** "5 mm from each rainfall event" does not say whether it applies to the whole site or to impervious area. Default is impervious area (as the notes' table reads); option `retentionAreaBasis` switches to the whole site.
+
+G5. **Lot drainage type triggers.** The City codes are F, FS, BS, WO and R (p. 180) but no numeric trigger for walkout or split was found. Plot decides from the existing ground using only ruleset slopes: walkout when the existing rear yard is steeper than the rear yard maximum, back-to-front (F) when the existing ground rises to the rear by at least the swale minimum slope, otherwise front split (FS). BS and R are accepted as overrides but graded as FS. Please supply the City's own triggers if they exist.
+
+G6. **Where the driveway slope is measured.** The City measures from the back of a City-standard sidewalk. Plot has no sidewalk, so it measures from the street line (front lot line) to the front wall of the house. The result is close for a typical boulevard but not identical.
+
+G7. **Grade away from the house.** OBC 9.14.6.1 gives no number. Plot applies the 0.6 m width and 2 percent fall of the side access strip (p. 189) to every side of the dwelling as a conservative reading. Please confirm. The "150 mm apron around buildings" is not encoded because the notes do not say whether it is a width or a height.
+
+G8. **Swale limits not modelled.** The "three backyards (lots 15 m or wider)" alternative to the 0.5 ha swale catchment, the 1 m maximum from rear lot line to swale centre, and the 1.5 m/s velocity limit (erosion protection) are not checked.
+
+G9. **Table 21 ranges.** Forest (0.10 to 0.25), apartments (0.75 to 0.85) and permeable pavement (0.15 to 0.25) are ranges and need a design decision, so they are not transcribed.
+
+G10. **Road grades.** Toronto maximum and minimum road grade and K values were not found in free documents. Grading reads `road.grade.max` and `road.grade.min` (percent, optionally by `roadClass`) if a ruleset supplies them and reports them as not checked otherwise. It also reads `road.pavement.width` from the DIPS ruleset when loaded, to place the boulevard rise.
+
+G11. **Basement and floor levels.** The 1.7 m below road centreline default (p. 181) and the HGL freeboards (pp. 53 to 54) are encoded. The basement floor to first floor height is not in the sources, so it is a user input (`basementFloorToFirstFloor`); without it the basement rule is reported but cannot raise the house. Sanitary cover, invert and storm sewer obvert rules are not modelled.
+
+G12. **Retaining walls.** The 1.0 m exposed height (p. 187: permit, guard, P.Eng. design) is a flag, not a violation. The 1.2 m in OBC 9.3.2.9(4) is a durability rule and is not used. A wall is implied where the change in level across a yard exceeds what the rule slope allows: 10 percent for rear yards, 3:1 for sides, and any level difference at the site boundary.
+
+G13. **O. Reg. 406/19 trigger.** "2,000 m3 or more" is inclusive; the note treats a volume at or above 2,000 as reaching it. The trigger does not apply where the whole area is residential, institutional, parkland or agricultural, which a residential subdivision is, but other triggers may apply. Plot reports a note only.
+
+G14. **Infiltration factor.** MOE 1995 values for lawn and bare ground were not captured, so an urban lawn infiltration factor is not available (`infiltrationFactor` returns null). Annual water surplus needs climate normals that are not in the repository.
+
+G15. **IDF outside Toronto.** Only Toronto Table 20 is encoded. Other places need ECCC or MTO IDF data.
+
+G16. **Time of concentration.** Toronto methods were not found. Plot uses the minimum inlet time (10 minutes) unless the user gives `tcMinutes`.
+
+G17. **Curve numbers.** The Toronto documents read do not mandate SCS curve numbers, so none are encoded.
+
+G18. **Pre-development runoff coefficient.** Unless the user gives one, Plot uses the "park" coefficient (0.25) for the pre-development state, which is an assumption. The 0.5 cap above 50 percent imperviousness is encoded.
+
+G19. **Site alteration by-law.** No general Toronto site alteration or fill by-law chapter was found. Site plan and subdivision grading is exempt under Municipal Act s. 142(5)(b) and the City of Toronto Act equivalent, but conservation authority permits (O. Reg. 41/24) still apply.

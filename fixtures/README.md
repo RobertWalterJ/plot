@@ -14,3 +14,11 @@ survey, parcel or client. Coordinates and names are invented.
 - `survey-lonlat.geojson`: the same lot and building in WGS 84 longitude and latitude (RFC 7946), with a `layer` property.
 - `survey-utm17-shp.zip`: the same lot and building as zipped Shapefiles with `.prj`, `.cpg` and `.qml`, written by `src/io/shpWrite.ts`.
 - `survey-utm17.gpkg`: the same lot and building as a GeoPackage with QGIS styles, written by `src/io/gpkgWrite.ts`.
+
+## Terrain fixtures
+
+Made by `npx tsx scripts/make-topo-fixtures.ts` from the invented surface in `scripts/synthetic-terrain.ts`: a 400 m by 300 m (12 ha) site with made-up MTM zone 10 style coordinates, sloping gently south, with a swale, a closed depression and a low hill. They describe no real place and come from no survey.
+
+- `topo-synthetic.dxf`: 455 spot heights encoded three ways (POINT with z, POINT with z of 0 plus a TEXT label, INSERT with ATTRIB elevation), a 3D POLYLINE swale breakline, a datum note ("CGVD28"), a boundary, and a POINT on a `PROP-GRADING` layer that importers must leave out.
+- `topo-synthetic.csv`: the same spot heights and swale as PNEZD rows with feature codes (`GR`, `SWALE`).
+- `dem-synthetic.tif`: a 40 by 30 cell, 5 m, Float32 GeoTIFF window of the same surface in EPSG:2952 (NAD83(CSRS) / MTM zone 10), written with geotiff.js.

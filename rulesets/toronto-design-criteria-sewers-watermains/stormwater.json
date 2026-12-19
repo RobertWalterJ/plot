@@ -1,0 +1,313 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "toronto-design-criteria-sewers-watermains/stormwater",
+  "name": "Toronto stormwater design (Design Criteria for Sewers and Watermains: Rational Method, IDF, runoff coefficients, release rate)",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+  "sourceVersion": "July 2026",
+  "sourceUrl": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf",
+  "review": "Transcribed from the project research notes (research/grading-drainage-water-balance.md), which summarise the City document with printed page numbers. Citation text is the research notes' wording of each clause, not yet re-read from the PDF: see rulesets/OPEN_QUESTIONS.md (grading and stormwater section). Values are for preliminary planning. A P.Eng. designs and seals the final grading plan.",
+  "options": [
+    {
+      "id": "runoffCoefficientEdition",
+      "title": "Edition of the runoff coefficients",
+      "description": "The 2026 Design Criteria Table 21 and the 2006 Wet Weather Flow Management Guidelines give different single family, semi-detached and townhouse coefficients. The 2026 values are the default.",
+      "choices": [
+        {
+          "value": "2026",
+          "label": "Design Criteria for Sewers and Watermains, July 2026 (Table 21)",
+          "citation": {
+            "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+            "clause": "Table 21, p. 102",
+            "text": "Table 21, Runoff coefficients: forest 0.10 to 0.25; parks 0.25; single family 0.65; semi-detached 0.70; townhouse 0.75; apartments 0.75 to 0.85; industrial 0.85; commercial 0.90; institutional 0.75; dense paved 0.90; roofs and asphalt 0.90; green roof 0.25 (non-saturated) or 0.85 (saturated); permeable pavement 0.15 to 0.25. Weighted by area for mixed use.",
+            "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+          }
+        },
+        {
+          "value": "2006",
+          "label": "Wet Weather Flow Management Guidelines, November 2006 (single family 0.5, semi 0.6, townhouse 0.65)",
+          "citation": {
+            "document": "City of Toronto, Wet Weather Flow Management Guidelines, November 2006",
+            "clause": "cash-in-lieu formula, p. 30",
+            "text": "Runoff coefficients: single family 0.5, semi-detached 0.6, townhouse 0.65.",
+            "url": "https://www.toronto.ca/wp-content/uploads/2017/11/9191-wwfm-guidelines-2006-AODA.pdf"
+          }
+        }
+      ],
+      "default": "2026"
+    }
+  ],
+  "rules": [
+    {
+      "id": "stormwater.rational.constant",
+      "title": "Rational Method constant (Q in L/s, I in mm/h, A in ha)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+        "clause": "Rational Method, p. 83",
+        "text": "Rational Method: Q = 2.78 C I A (L/s; A in ha; I in mm/h). Not accepted above 40 ha where storage, quality or watercourse design is involved.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.78
+    },
+    {
+      "id": "stormwater.rational.catchmentArea.max",
+      "title": "Catchment area for the Rational Method where storage, quality or watercourse design is involved, maximum",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+        "clause": "Rational Method, p. 83",
+        "text": "Rational Method: Q = 2.78 C I A (L/s; A in ha; I in mm/h). Not accepted above 40 ha where storage, quality or watercourse design is involved.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+      },
+      "status": "transcribed",
+      "value": 400000,
+      "notes": "The 2006 Wet Weather Flow Management Guidelines (s. 2.2.3.1) said sites under 2 ha may use the Rational Method. See OPEN_QUESTIONS."
+    },
+    {
+      "id": "stormwater.idf.a",
+      "title": "IDF coefficient A by return period (mm/h at T = 1 hour)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+        "clause": "Table 20, p. 100",
+        "text": "Table 20, Rainfall Intensity-Duration-Frequency: I = A T^C, with T in hours; minimum inlet time 10 minutes.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "returnPeriod",
+          "type": "number",
+          "description": "Return period in years: 2, 5, 10, 25, 50 or 100."
+        }
+      ],
+      "cases": [
+        {
+          "when": "returnPeriod == 2",
+          "value": 21.8
+        },
+        {
+          "when": "returnPeriod == 5",
+          "value": 32
+        },
+        {
+          "when": "returnPeriod == 10",
+          "value": 38.7
+        },
+        {
+          "when": "returnPeriod == 25",
+          "value": 45.2
+        },
+        {
+          "when": "returnPeriod == 50",
+          "value": 53.5
+        },
+        {
+          "when": "returnPeriod == 100",
+          "value": 59.7
+        }
+      ]
+    },
+    {
+      "id": "stormwater.idf.c",
+      "title": "IDF exponent C by return period",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+        "clause": "Table 20, p. 100",
+        "text": "Table 20, Rainfall Intensity-Duration-Frequency: I = A T^C, with T in hours; minimum inlet time 10 minutes.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "returnPeriod",
+          "type": "number",
+          "description": "Return period in years: 2, 5, 10, 25, 50 or 100."
+        }
+      ],
+      "cases": [
+        {
+          "when": "returnPeriod == 2",
+          "value": -0.78
+        },
+        {
+          "when": "returnPeriod == 5",
+          "value": -0.79
+        },
+        {
+          "when": "returnPeriod == 10",
+          "value": -0.8
+        },
+        {
+          "when": "returnPeriod == 25",
+          "value": -0.8
+        },
+        {
+          "when": "returnPeriod == 50",
+          "value": -0.8
+        },
+        {
+          "when": "returnPeriod == 100",
+          "value": -0.8
+        }
+      ]
+    },
+    {
+      "id": "stormwater.inletTime.min",
+      "title": "Minimum inlet time (minutes)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+        "clause": "Table 20, p. 100",
+        "text": "Table 20, Rainfall Intensity-Duration-Frequency: I = A T^C, with T in hours; minimum inlet time 10 minutes.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+      },
+      "status": "transcribed",
+      "value": 10
+    },
+    {
+      "id": "stormwater.runoff.coefficient",
+      "title": "Runoff coefficient by land use",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+        "clause": "Table 21, p. 102",
+        "text": "Table 21, Runoff coefficients: forest 0.10 to 0.25; parks 0.25; single family 0.65; semi-detached 0.70; townhouse 0.75; apartments 0.75 to 0.85; industrial 0.85; commercial 0.90; institutional 0.75; dense paved 0.90; roofs and asphalt 0.90; green roof 0.25 (non-saturated) or 0.85 (saturated); permeable pavement 0.15 to 0.25. Weighted by area for mixed use.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "landUse",
+          "type": "string",
+          "enum": [
+            "park",
+            "singleFamily",
+            "semiDetached",
+            "townhouse",
+            "industrial",
+            "commercial",
+            "institutional",
+            "densePaved",
+            "roofAsphalt",
+            "greenRoofUnsaturated",
+            "greenRoofSaturated"
+          ],
+          "description": "Land use class."
+        }
+      ],
+      "cases": [
+        {
+          "when": "landUse == 'park'",
+          "expr": "0.25"
+        },
+        {
+          "when": "landUse == 'singleFamily'",
+          "expr": "runoffCoefficientEdition == '2006' ? 0.5 : 0.65"
+        },
+        {
+          "when": "landUse == 'semiDetached'",
+          "expr": "runoffCoefficientEdition == '2006' ? 0.6 : 0.7"
+        },
+        {
+          "when": "landUse == 'townhouse'",
+          "expr": "runoffCoefficientEdition == '2006' ? 0.65 : 0.75"
+        },
+        {
+          "when": "landUse == 'industrial'",
+          "expr": "0.85"
+        },
+        {
+          "when": "landUse == 'commercial'",
+          "expr": "0.9"
+        },
+        {
+          "when": "landUse == 'institutional'",
+          "expr": "0.75"
+        },
+        {
+          "when": "landUse == 'densePaved'",
+          "expr": "0.9"
+        },
+        {
+          "when": "landUse == 'roofAsphalt'",
+          "expr": "0.9"
+        },
+        {
+          "when": "landUse == 'greenRoofUnsaturated'",
+          "expr": "0.25"
+        },
+        {
+          "when": "landUse == 'greenRoofSaturated'",
+          "expr": "0.85"
+        }
+      ],
+      "notes": "Ranges in Table 21 (forest, apartments, permeable pavement) are not transcribed: a range needs a design decision. See OPEN_QUESTIONS."
+    },
+    {
+      "id": "stormwater.release.postReturnPeriod",
+      "title": "Return period of the post-development storm held to the release rate (years)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+        "clause": "Release rate, pp. 102 to 103",
+        "text": "100-year post-development release not to exceed 2-year pre-development rate or the receiving sewer capacity, whichever is less. If pre-development imperviousness is over 50%, pre-development C is capped at 0.5.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+      },
+      "status": "transcribed",
+      "value": 100
+    },
+    {
+      "id": "stormwater.release.preReturnPeriod",
+      "title": "Return period of the pre-development release rate (years)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+        "clause": "Release rate, pp. 102 to 103",
+        "text": "100-year post-development release not to exceed 2-year pre-development rate or the receiving sewer capacity, whichever is less. If pre-development imperviousness is over 50%, pre-development C is capped at 0.5.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+      },
+      "status": "transcribed",
+      "value": 2
+    },
+    {
+      "id": "stormwater.release.preCoefficient.cap",
+      "title": "Pre-development runoff coefficient cap where pre-development imperviousness is over the threshold",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+        "clause": "Release rate, pp. 102 to 103",
+        "text": "100-year post-development release not to exceed 2-year pre-development rate or the receiving sewer capacity, whichever is less. If pre-development imperviousness is over 50%, pre-development C is capped at 0.5.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.5
+    },
+    {
+      "id": "stormwater.release.preImperviousness.threshold",
+      "title": "Pre-development imperviousness above which the coefficient cap applies",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
+        "clause": "Release rate, pp. 102 to 103",
+        "text": "100-year post-development release not to exceed 2-year pre-development rate or the receiving sewer capacity, whichever is less. If pre-development imperviousness is over 50%, pre-development C is capped at 0.5.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+      },
+      "status": "transcribed",
+      "value": 50
+    }
+  ]
+}

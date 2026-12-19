@@ -1,0 +1,185 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "toronto-green-standard/water-balance",
+  "name": "Toronto Green Standard v4 water balance (5 mm retention) and MOE infiltration factors",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "City of Toronto, Toronto Green Standard Version 4, Water Quality and Efficiency",
+  "sourceVersion": "Version 4 (in force 1 May 2022; \"Interim Version 4\" checklists after Bill 98, Royal Assent 2 June 2026)",
+  "sourceUrl": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/low-rise-residential-version-4/water-quality-efficiency/",
+  "review": "Transcribed from the project research notes (research/grading-drainage-water-balance.md, section 3.1 and 4). The TGS text is quoted as the notes quote it. Whether the Interim Version 4 checklists change Tier 1 water balance is not confirmed; see OPEN_QUESTIONS. An estimate, not a compliance finding.",
+  "options": [
+    {
+      "id": "retentionAreaBasis",
+      "title": "Area the 5 mm retention depth is applied to",
+      "description": "The TGS wording (\"5 mm from each rainfall event\") does not say whether the depth applies to the whole site or to its impervious area. Impervious area is the default.",
+      "choices": [
+        {
+          "value": "impervious",
+          "label": "Impervious area"
+        },
+        {
+          "value": "site",
+          "label": "Whole site area"
+        }
+      ],
+      "default": "impervious"
+    }
+  ],
+  "rules": [
+    {
+      "id": "waterBalance.retention.depth.min",
+      "title": "Runoff depth to retain on site from each rainfall event (5 mm, in metres)",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Toronto Green Standard Version 4, Water Quality and Efficiency",
+        "clause": "Tier 1, WQ 1.1 Water Balance",
+        "text": "Retain a minimum of 50% of the total average annual rainfall volume (or equivalent 5 mm from each rainfall event)",
+        "url": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/low-rise-residential-version-4/water-quality-efficiency/"
+      },
+      "status": "open-question",
+      "value": 0.005,
+      "notes": "Interim Version 4 status after Bill 98 not confirmed. Area basis is the option retentionAreaBasis."
+    },
+    {
+      "id": "waterBalance.retention.annualFraction.min",
+      "title": "Share of total average annual rainfall volume to retain (alternative route)",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Toronto Green Standard Version 4, Water Quality and Efficiency",
+        "clause": "Tier 1, WQ 1.1 Water Balance",
+        "text": "Retain a minimum of 50% of the total average annual rainfall volume (or equivalent 5 mm from each rainfall event)",
+        "url": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/low-rise-residential-version-4/water-quality-efficiency/"
+      },
+      "status": "open-question",
+      "value": 50,
+      "notes": "Listed for reference; Plot does not model annual rainfall volume."
+    },
+    {
+      "id": "waterBalance.quality.tssRemoval.min",
+      "title": "Long-term suspended solids removal, annual loading",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Toronto Green Standard Version 4, Water Quality and Efficiency",
+        "clause": "Tier 1, WQ 1.1 Water Quality",
+        "text": "80% TSS removal annual loading",
+        "url": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/low-rise-residential-version-4/water-quality-efficiency/"
+      },
+      "status": "open-question",
+      "value": 80,
+      "notes": "Listed for reference; Plot does not model water quality. Not checked."
+    },
+    {
+      "id": "waterBalance.infiltrationFactor.topography",
+      "title": "Infiltration factor, topography term",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Chapter 3, s. 3.2.2, Table 3.1 notes (infiltration factor)",
+        "text": "Infiltration factor is the sum of three terms (MOE 1995, quoted in the notes to Table 3.1): topography flat (under 0.6 m/km) 0.3, rolling (2.8 to 3.8 m/km) 0.2, hilly (28 to 47 m/km) 0.1; soils tight impervious clay 0.1, medium clay and loam 0.2, open sandy loam 0.4; cover cultivated 0.1, woodland 0.2.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual-0/environmental-design-criteria"
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "topography",
+          "type": "string",
+          "enum": [
+            "flat",
+            "rolling",
+            "hilly"
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "when": "topography == 'flat'",
+          "value": 0.3
+        },
+        {
+          "when": "topography == 'rolling'",
+          "value": 0.2
+        },
+        {
+          "when": "topography == 'hilly'",
+          "value": 0.1
+        }
+      ]
+    },
+    {
+      "id": "waterBalance.infiltrationFactor.soil",
+      "title": "Infiltration factor, soils term",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Chapter 3, s. 3.2.2, Table 3.1 notes (infiltration factor)",
+        "text": "Infiltration factor is the sum of three terms (MOE 1995, quoted in the notes to Table 3.1): topography flat (under 0.6 m/km) 0.3, rolling (2.8 to 3.8 m/km) 0.2, hilly (28 to 47 m/km) 0.1; soils tight impervious clay 0.1, medium clay and loam 0.2, open sandy loam 0.4; cover cultivated 0.1, woodland 0.2.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual-0/environmental-design-criteria"
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "soil",
+          "type": "string",
+          "enum": [
+            "tightClay",
+            "mediumClayLoam",
+            "openSandyLoam"
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "when": "soil == 'tightClay'",
+          "value": 0.1
+        },
+        {
+          "when": "soil == 'mediumClayLoam'",
+          "value": 0.2
+        },
+        {
+          "when": "soil == 'openSandyLoam'",
+          "value": 0.4
+        }
+      ]
+    },
+    {
+      "id": "waterBalance.infiltrationFactor.cover",
+      "title": "Infiltration factor, cover term",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Chapter 3, s. 3.2.2, Table 3.1 notes (infiltration factor)",
+        "text": "Infiltration factor is the sum of three terms (MOE 1995, quoted in the notes to Table 3.1): topography flat (under 0.6 m/km) 0.3, rolling (2.8 to 3.8 m/km) 0.2, hilly (28 to 47 m/km) 0.1; soils tight impervious clay 0.1, medium clay and loam 0.2, open sandy loam 0.4; cover cultivated 0.1, woodland 0.2.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual-0/environmental-design-criteria"
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "cover",
+          "type": "string",
+          "enum": [
+            "cultivated",
+            "woodland"
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "when": "cover == 'cultivated'",
+          "value": 0.1
+        },
+        {
+          "when": "cover == 'woodland'",
+          "value": 0.2
+        }
+      ],
+      "notes": "Values for lawn and bare ground were not captured from the source (see OPEN_QUESTIONS), so urban lawn cover is not available."
+    }
+  ]
+}
