@@ -46,6 +46,8 @@ export interface SubScene {
   station: { x: number; y: number } | null;
   selectedMassing?: number;
   selectedStall?: string;
+  /** Isolate mode: everything else dims and only these are drawn at full strength. */
+  isolate?: { lots: PlacedLot[]; polys: Polygon[]; massings: PlacedMassing[] } | null;
   /** Lots passing in blocks that run in flex mode. */
   flexLots?: Set<string>;
   /** Lots to mark with the selection outline (a ledger row's places). */
@@ -221,23 +223,44 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.setLineDash([]);
   }
 
+  // Isolate: dim the whole plan, then draw only the isolated things again at full strength.
+  if (s.isolate) {
+    g.save();
+    g.globalAlpha = 0.88;
+    g.fillStyle = C.bg;
+    g.fillRect(0, 0, s.w, s.h);
+    g.restore();
+    g.lineWidth = 1;
+    g.strokeStyle = C.outline;
+    for (const p of s.isolate.polys) { fillPolys(g, [p], v, C.block); g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+    for (const l of s.isolate.lots) {
+      g.beginPath();
+      ringPath(g, l.polygon.outer, v);
+      g.fillStyle = C.typology[(s.typologyIndex.get(l.typology) ?? 0) % C.typology.length]!;
+      g.fill();
+      g.stroke();
+    }
+    for (const m of s.isolate.massings) m.tiers.forEach((t, k) => { fillPolys(g, t.footprint, v, tierFill(C, k)); for (const p of t.footprint) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); } });
+  }
+
   // Labels last.
   g.textAlign = 'center';
   g.textBaseline = 'middle';
+  const labelLots = s.isolate ? s.isolate.lots.filter((l) => onScreen(l.polygon)) : lots;
   if (v.scale >= DEFAULTS.lotLabelScale && s.showNumbers !== false) {
     g.font = monoFont(Math.min(11, Math.max(8, v.scale * 0.8)));
-    for (const l of lots) {
+    for (const l of labelLots) {
       const c = worldToScreen(centroid(l.polygon.outer), v);
       labelBox(g, String(l.number), c.x, c.y, C.ink, C.bg);
     }
   }
   g.font = monoFont(11, 700);
-  for (const m of s.massings) {
+  if (!s.isolate) for (const m of s.massings) {
     const c = worldToScreen(centroid(m.polygon.outer), v);
     labelBox(g, `${m.storeys} ST, ${m.units} U`, c.x, c.y, C.ink, C.bg);
   }
   g.font = monoFont(11, 700);
-  for (const b of s.blocks) {
+  if (!s.isolate) for (const b of s.blocks) {
     const c = worldToScreen(centroid(b.polygon.outer), v);
     if (v.scale >= DEFAULTS.lotLabelScale && s.lots.some((l) => l.blockId === b.id)) continue;
     const dists = s.gradient?.filter((x) => x.blockId === b.id && Number.isFinite(x.distance)) ?? [];

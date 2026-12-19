@@ -21,7 +21,9 @@ import { SubStatsPanel } from './SubStatsPanel.tsx';
 import { ZonePanel } from './ZonePanel.tsx';
 import { viewById } from '../views.ts';
 import type { StatId } from '../why.ts';
+import { stepSummaries } from '../steps.ts';
 import { LedgerPanel } from './LedgerPanel.tsx';
+import { MapToggle } from './GisPanels.tsx';
 
 /** True while a layout is being worked out (drives the red progress line and the dimmed strip). */
 export function useBusy(): boolean {
@@ -35,14 +37,20 @@ export function StepRail() {
   const step = useUi((s) => s.step);
   const setStep = useUi((s) => s.setStep);
   const busy = useBusy();
+  const doc = useStore((s) => s.doc);
+  const fabric = useStore((s) => s.sub.fabric);
+  const layout = useStore((s) => s.gen.result?.options[s.optionIndex]);
+  const view = useUi((s) => s.view);
+  const sums = stepSummaries(doc, fabric, layout, view);
   return (
     <>
       {busy && <div className="progress" data-testid="progress" role="progressbar" aria-label="Working"><i /></div>}
       <nav className="rail" aria-label="Steps">
         <span className="brand">Plot</span>
         {STEPS.map((s) => (
-          <button key={s.n} className="step" aria-current={step === s.n ? 'step' : undefined} onClick={() => setStep(s.n)} data-testid={`step-${s.n}`} title={`${s.n}. ${s.title}`}>
-            <span className="n">{s.n}</span><span className="t">{s.label}</span>
+          <button key={s.n} className="step" aria-current={step === s.n ? 'step' : undefined} onClick={() => setStep(s.n)} data-testid={`step-${s.n}`} title={`${s.n}. ${s.title}: ${sums[s.n - 1]}`}>
+            <span className="top"><span className="n">{s.n}</span><span className="t">{s.label}</span></span>
+            <span className="sum" data-testid={`step-sum-${s.n}`}>{sums[s.n - 1]}</span>
           </button>
         ))}
       </nav>
@@ -63,6 +71,7 @@ export function Tools() {
     <div className="tools">
       <button className="icon" onClick={() => st().undo()} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" data-testid="undo-btn">{'\u21B6'}</button>
       <button className="icon" onClick={() => st().redo()} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-testid="redo-btn">{'\u21B7'}</button>
+      <MapToggle />
       <button className="wide-only" onClick={() => st().fit()} title="Fit the site (F)" data-testid="fit-btn">Fit</button>
       <button className="wide-only" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label="Switch between light and dark" data-testid="theme-toggle">{dark ? 'Light' : 'Dark'}</button>
       <button onClick={() => setPalette(true)} title="Command palette (Ctrl+K)" data-testid="palette-btn">Ctrl K</button>

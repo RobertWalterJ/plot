@@ -4,12 +4,42 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
 import { dirname } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const SHOT = process.env.E2E_SHOT ?? 'plot-editor.png';
+
+/** A 256 px PNG that looks a little like a map (streets and blocks in quiet greys), so screenshots with a stub tile are readable. */
+function stubTilePng() {
+  const W = 256, raw = Buffer.alloc((W * 3 + 1) * W);
+  for (let y = 0; y < W; y++) {
+    raw[y * (W * 3 + 1)] = 0;
+    for (let x = 0; x < W; x++) {
+      const street = x % 128 < 10 || y % 96 < 8;
+      const park = (x > 150 && x < 240 && y > 120 && y < 200);
+      const c = street ? [250, 250, 246] : park ? [196, 224, 190] : [226, 224, 216];
+      raw.set(c, y * (W * 3 + 1) + 1 + x * 3);
+    }
+  }
+  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b) => { let c = 0xffffffff; for (const v of b) c = crcTable[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(W, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+const TILE = stubTilePng();
+/** Tests never reach a real tile server: tile hosts are answered with the stub and counted, every other outside host is refused. */
+async function guardNetwork(pg, counts) {
+  await pg.route((u) => !['127.0.0.1', 'localhost'].includes(u.hostname), (route) => {
+    const host = new URL(route.request().url()).hostname;
+    counts[host] = (counts[host] ?? 0) + 1;
+    if (/openstreetmap\.org$|tiles\.example\.test$/.test(host)) return route.fulfill({ status: 200, contentType: 'image/png', body: TILE });
+    return route.abort();
+  });
+}
 const expectStalls = process.env.E2E_EXPECT_STALLS === '1';
 
 const freePort = () => new Promise((resolve, reject) => {
@@ -38,6 +68,8 @@ try {
 
   browser = await chromium.launch();
   page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  const hostCounts = {};
+  await guardNetwork(page, hostCounts);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -453,6 +485,47 @@ try {
   check((await page.getByTestId('shortcuts').count()) === 1, '? shows the shortcuts');
   await page.keyboard.press('Escape');
 
+  // Step summaries: the rail says where each step stands.
+  check(/ha/.test(await page.getByTestId('step-sum-1').innerText()) && /lots/.test(await page.getByTestId('step-sum-4').innerText()) && /Subdivision/.test(await page.getByTestId('step-sum-3').innerText()), 'each step on the rail carries a one-line summary');
+
+  // Scrubbable numbers: drag a label to change the number, click it to type.
+  await go(3);
+  await more('layout');
+  const depth = page.getByTestId('max-depth');
+  const depthLabel = page.locator('label.field:has([data-testid="max-depth"]) > span').first();
+  const d0 = Number(await depth.inputValue());
+  const lb = await depthLabel.boundingBox();
+  await page.mouse.move(lb.x + 10, lb.y + lb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(lb.x + 40, lb.y + lb.height / 2, { steps: 5 });
+  await page.mouse.move(lb.x + 70, lb.y + lb.height / 2, { steps: 5 });
+  await page.mouse.up();
+  const d1 = Number(await depth.inputValue());
+  check(d1 > d0, `dragging a number's label changes it (${d0} to ${d1})`);
+  await depthLabel.click();
+  check(await depth.evaluate((el) => document.activeElement === el), 'clicking the label goes to the field, ready to type');
+  await page.keyboard.type('45');
+  await page.keyboard.press('Enter');
+  await settled();
+
+  // Clean view and isolate.
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('h');
+  check((await page.locator('.app.clean').count()) === 1 && (await page.getByTestId('step-3').isHidden()), 'H hides the interface');
+  await page.keyboard.press('Control+k');
+  check((await page.getByTestId('palette').count()) === 1, 'the palette still works in the clean view');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('h');
+  check((await page.locator('.app.clean').count()) === 0, 'H brings the interface back');
+  const [isoX, isoY] = W2S(120, 150);
+  await page.mouse.click(isoX, isoY);
+  await page.waitForSelector('[data-testid="selection-card"][data-kind="lot"]');
+  await page.keyboard.press('i');
+  check((await page.getByTestId('isolate-chip').count()) === 1, 'I isolates the selection');
+  await page.keyboard.press('Escape');
+  check((await page.getByTestId('isolate-chip').count()) === 0 && (await page.getByTestId('selection-card').count()) === 1, 'Esc ends the isolate first, and keeps the selection');
+  await page.keyboard.press('Escape');
+
   await go(2);
   await page.getByTestId('edit-rulesets').click();
   await page.waitForSelector('[data-testid="ruleset-editor"]');
@@ -535,6 +608,108 @@ try {
   await settled();
   check((await lotsNow()) < lotsCustom, 'editing the ruleset in use regenerates the layout');
 
+  // ---- GIS: placing, the map, GIS export, and a georeferenced survey ----
+  const osmHits = () => hostCounts['tile.openstreetmap.org'] ?? 0;
+  await go(1);
+  await page.getByTestId('sample-subdivision').click();
+  await page.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 200, null, { timeout: 30000 });
+  await settled();
+  const lotsLocal = await lotsNow();
+  check(!(await page.getByTestId('map-toggle').count()), 'a local project has no Map toggle');
+  check(osmHits() === 0, 'no tile requests happen while the map is off');
+  await go(5);
+  check(await page.getByTestId('export-geojson-lonlat').isDisabled(), 'longitude and latitude output is off for a local project');
+  check((await page.getByTestId('gis-note').innerText()).includes('no coordinate system'), 'the export card says why');
+
+  // Place the sketch on the map: pick a system, a place, drag and turn it, keep it.
+  await go(1);
+  await more('site');
+  check((await page.getByTestId('crs-tag').innerText()).includes('LOCAL'), 'the canvas corner shows the coordinate system (local)');
+  await page.getByTestId('place-start').click();
+  await page.waitForSelector('[data-testid="place-card"]');
+  await page.waitForFunction(() => document.querySelector('[data-testid="basemap-attribution"]'), null, { timeout: 15000 });
+  check(true, 'placing turns the map on, with its attribution');
+  const hitsBefore = osmHits();
+  await page.mouse.move(cx - 200, cy + 150);
+  await page.mouse.down();
+  await page.mouse.move(cx - 170, cy + 165, { steps: 4 });
+  await page.mouse.move(cx - 140, cy + 180, { steps: 4 });
+  await page.mouse.up();
+  await page.getByTestId('place-rotation').fill('20');
+  await page.waitForTimeout(600);
+  check(osmHits() >= 1 && osmHits() >= hitsBefore, `map tiles were asked for through the stub (${osmHits()})`);
+  await page.getByTestId('place-done').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="crs-tag"]')?.textContent?.includes('EPSG:26917'));
+  check(true, 'keeping the placement sets the coordinate system');
+  check((await page.getByTestId('crs-select').inputValue()) === 'EPSG:26917', 'the Site card shows the new coordinate system');
+  check((await lotsNow()) === lotsLocal, 'placing on a map does not change the layout');
+
+  // GIS export from the placed project.
+  await go(5);
+  const { unzipSync } = require('fflate');
+  const initSqlJs = require('sql.js');
+  const SQL = await initSqlJs();
+  const gp = await grab('export-gpkg');
+  check(gp.name === 'plot-gis.gpkg', `GeoPackage is named ${gp.name}`);
+  const db = new SQL.Database(new Uint8Array(gp.bytes));
+  const tables = db.exec('SELECT table_name FROM gpkg_contents')[0].values.map((r) => String(r[0]));
+  check(tables.includes('lots') && tables.includes('site_boundary') && tables.includes('rights_of_way'), `the GeoPackage has a table per layer (${tables.length})`);
+  check(Number(db.exec('SELECT COUNT(*) FROM lots')[0].values[0][0]) === lotsLocal, `the GeoPackage lots table has ${lotsLocal} rows`);
+  check(db.exec("SELECT COUNT(*) FROM gpkg_spatial_ref_sys WHERE srs_id = 26917")[0].values[0][0] === 1, 'the GeoPackage names NAD83 / UTM zone 17N');
+  db.close();
+  const shp = await grab('export-shp');
+  const shpNames = Object.keys(unzipSync(new Uint8Array(shp.bytes)));
+  check(shp.name === 'plot-gis-shapefiles.zip' && shpNames.includes('lots.qml') && shpNames.includes('lots.prj') && shpNames.includes('lots.shp'), 'the Shapefile zip holds .shp, .prj and a QGIS .qml');
+  const gl = await grab('export-geojson-lonlat');
+  const gll = JSON.parse(gl.bytes.toString('utf8'));
+  const [lon0, lat0] = gll.features.find((f) => f.properties.layer === 'lots').geometry.coordinates[0][0][0];
+  check(gl.name === 'plot-gis-lonlat.geojson' && lon0 > -80 && lon0 < -79 && lat0 > 43 && lat0 < 44, 'GeoJSON is in longitude and latitude, near the place chosen');
+
+  // Map on and off, a custom tile source with its own attribution.
+  await go(1);
+  await more('site');
+  const toggle = page.getByTestId('map-toggle');
+  check((await toggle.count()) === 1, 'a placed project has the Map toggle');
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+  check((await page.getByTestId('basemap-attribution').innerText()).includes('OpenStreetMap'), 'OpenStreetMap attribution is shown while the map is on');
+  await toggle.click();
+  check((await page.getByTestId('basemap-attribution').count()) === 0, 'the attribution goes with the map');
+  await page.waitForTimeout(300);
+  const offHits = osmHits();
+  await page.mouse.wheel(0, -200);
+  await page.waitForTimeout(500);
+  check(osmHits() === offHits, 'no tile requests while the map is off, even after zooming');
+  await page.getByTestId('basemap-provider').selectOption('custom');
+  await page.getByTestId('basemap-url').fill('https://tiles.example.test/{z}/{x}/{y}.png');
+  await page.getByTestId('basemap-attribution-input').fill('Example tiles, test only');
+  await toggle.click();
+  await page.waitForTimeout(700);
+  check((hostCounts['tiles.example.test'] ?? 0) > 0, 'a custom XYZ template is used for tiles');
+  check((await page.getByTestId('basemap-attribution').innerText()) === 'Example tiles, test only', 'the custom attribution is shown');
+  await toggle.click();
+  await page.getByTestId('basemap-provider').selectOption('osm');
+
+  // A georeferenced survey: ask for the system, rank the boundary candidates, pick PROP.
+  await page.getByTestId('file-input').setInputFiles('fixtures/survey-utm17.dxf');
+  await page.waitForSelector('[data-testid="import-flow"]');
+  const firstCrs = await page.locator('[data-testid="import-source-crs"] option').nth(1).getAttribute('value');
+  check(firstCrs === 'EPSG:26917', 'a DXF with no coordinate system asks, and the likeliest system comes first');
+  await page.getByTestId('import-source-crs').selectOption('EPSG:26917');
+  await page.waitForSelector('[data-testid="candidate"]');
+  const propPts = [[620000, 4840000], [620060, 4840005], [620065, 4840045], [620030, 4840055], [619998, 4840040]];
+  const propArea = Math.abs(propPts.reduce((a, p, i) => { const q = propPts[(i + 1) % propPts.length]; return a + (p[0] * q[1] - q[0] * p[1]); }, 0)) / 2;
+  const cand = page.getByTestId('candidate').first();
+  check((await cand.getAttribute('data-layer')) === 'PROP', 'the PROP layer is the first boundary candidate');
+  check(/boundary/.test(await cand.innerText()), 'the candidate list gives the reasons');
+  await cand.hover();
+  await page.getByTestId('candidate-use').first().click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="import-flow"]') === null);
+  await page.waitForFunction((m) => Math.abs(Number(document.querySelector('[data-testid="site-area"]')?.getAttribute('data-m2')) - m) < 1, propArea);
+  check(true, `the imported site area matches the PROP polygon (${propArea.toFixed(1)} m2)`);
+  check((await page.getByTestId('crs-tag').innerText()).includes('EPSG:26917'), 'the survey keeps its coordinate system');
+  await more('site');
+  check((await page.getByTestId('reference-toggle').count()) === 1, 'the other survey layers are a reference layer that can be toggled');
+
   // ---- Screenshots: light, dark and narrow ----
   const shotPage = async (viewport, scheme, file, after) => {
     if (!file) return;
@@ -559,6 +734,25 @@ try {
   };
   await shotPage({ width: 1280, height: 800 }, 'light', process.env.E2E_SHOT_LIGHT, pickLot);
   await shotPage({ width: 1280, height: 800 }, 'dark', process.env.E2E_SHOT_DARK, pickLot);
+  if (process.env.E2E_SHOT_BASEMAP) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', deviceScaleFactor: 1 });
+    const pg = await ctx.newPage();
+    await guardNetwork(pg, {});
+    await pg.goto(url);
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+    await pg.getByTestId('empty-sample').click();
+    await pg.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 200, null, { timeout: 30000 });
+    await pg.getByTestId('step-1').click();
+    await pg.getByTestId('more-site').click();
+    await pg.getByTestId('place-start').click();
+    await pg.getByTestId('place-done').click();
+    await pg.getByTestId('basemap-on').check();
+    await pg.waitForTimeout(1200);
+    mkdirSync(dirname(process.env.E2E_SHOT_BASEMAP), { recursive: true });
+    await pg.screenshot({ path: process.env.E2E_SHOT_BASEMAP });
+    console.log('screenshot: ' + process.env.E2E_SHOT_BASEMAP);
+    await ctx.close();
+  }
   await shotPage({ width: 400, height: 800 }, 'light', process.env.E2E_SHOT_NARROW, async (pg) => {
     const card = await pg.getByTestId('card-3').boundingBox();
     check(!!card && card.width >= 399 && Math.abs(card.y + card.height - 800) < 2, 'on a 400 px screen the card becomes a bottom sheet');

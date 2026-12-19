@@ -162,6 +162,8 @@ files that open in QGIS already styled. The pure parts live in `src/geo/`
   No keys are stored in the repo.
 - **Weight.** SQLite (sql.js) loads only when a GeoPackage is read or written.
 
+In the editor, Site, More has the coordinate system, the Map (OpenStreetMap or your own XYZ template; off until switched on, attribution always shown) and Place on map. Import accepts DXF, GeoJSON, zipped Shapefile and GeoPackage: the person is asked for the coordinate system only when the file does not name one, the ranked boundary candidates show on the canvas, and the other layers stay as a quiet reference. The project keeps small local coordinates and a georeference that adds the survey origin back on export. The Draft step exports GeoPackage, Shapefiles in a zip and GeoJSON in longitude and latitude.
+
 Placing an unreferenced sketch on a map uses a similarity transform
 (`ProjectGeoref` in `src/geo/crs.ts`). Fixtures are regenerated with
 `npx tsx scripts/make-gis-fixtures.ts`.

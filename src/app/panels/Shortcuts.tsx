@@ -13,6 +13,9 @@ export const SHORTCUTS: [string, string][] = [
   ['Shift', 'Hold for 15 degree steps'],
   ['Delete', 'Remove the selected node or street'],
   ['F', 'Fit the site in view'],
+  ['H', 'Clean view: hide the interface'],
+  ['I', 'Isolate the selection'],
+  ['Drag a label', 'Change a number; Shift fine, Ctrl round, click to type'],
   ['1 to 5', 'Go to a step'],
 ];
 

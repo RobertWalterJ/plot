@@ -4,8 +4,11 @@ import { importDxf } from '../../io/dxf.ts';
 import { importGeoJson } from '../../io/geojson.ts';
 import { bearingDeg, lengthM } from '../edges.ts';
 import { SAMPLE_SITE } from '../sample.ts';
+import { localGeoref } from '../../geo/crs.ts';
 import { useStore } from '../store.ts';
 import { useUi } from '../uiStore.ts';
+import { readGisFile } from '../../io/gisImport.ts';
+import { CoordinatePanel, ImportFlow } from './GisPanels.tsx';
 import { More } from './More.tsx';
 
 const ha = (m2: number) => `${(m2 / 10000).toFixed(2)} ha (${Math.round(m2).toLocaleString('en-CA')} m\u00b2)`;
@@ -28,6 +31,9 @@ export function SitePanel() {
   const file = useRef<HTMLInputElement>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const [pending, setPending] = useState<Pending | null>(null);
+  const gis = useStore((s) => s.gis);
+  /** The text of a DXF or GeoJSON, kept in case the person says it is a local sketch with no coordinate system. */
+  const legacy = useRef<{ name: string; text: string } | null>(null);
 
   const ring = live ?? doc.boundary;
   const hasSite = ring.length >= 3;
@@ -40,19 +46,36 @@ export function SitePanel() {
     setNotes(warnings);
   };
 
-  const onFile = async (f: File) => {
+  /** Local sketch: the old way, plain metres, no coordinate system. */
+  const importLocal = () => {
+    const l = legacy.current;
+    if (!l) return;
     try {
-      const text = await f.text();
-      if (/\.dxf$/i.test(f.name)) {
-        const r = importDxf(text);
-        if (r.layers.length > 1) setPending({ text, layers: r.layers, chosen: '' });
-        else setPending(null);
+      st().gisCancel();
+      if (/\.dxf$/i.test(l.name)) {
+        const r = importDxf(l.text);
+        if (r.layers.length > 1) setPending({ text: l.text, layers: r.layers, chosen: '' }); else setPending(null);
         adopt(r.polygons, r.polygons.map((_, i) => `${r.polygonLayers[i]} polygon ${i + 1}`), r.warnings);
       } else {
         setPending(null);
-        const r = importGeoJson(text);
+        const r = importGeoJson(l.text);
         adopt(r.polygons, r.polygons.map((_, i) => `Polygon ${i + 1}`), r.warnings);
       }
+      st().setGeoref(localGeoref());
+    } catch (err) {
+      setNotes([err instanceof Error ? err.message : 'Could not read this file.']);
+    }
+  };
+
+  /** DXF, GeoJSON, zipped Shapefile or GeoPackage: read it, and let the person pick the boundary. */
+  const onFile = async (f: File) => {
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const src = await readGisFile(f.name, bytes);
+      legacy.current = /\.(dxf|json|geojson)$/i.test(f.name) ? { name: f.name, text: new TextDecoder().decode(bytes) } : null;
+      setNotes([]);
+      setPending(null);
+      st().gisStart(f.name, src);
     } catch (err) {
       setNotes([err instanceof Error ? err.message : 'Could not read this file.']);
     }
@@ -76,6 +99,7 @@ export function SitePanel() {
   return (
     <section className="panel" aria-label="Site">
       <h2>Site</h2>
+      {gis && <ImportFlow onLocal={importLocal} canLocal={!!legacy.current} />}
       <p className="muted small">Click the canvas to draw the boundary, or start from an example.</p>
       <div className="row">
         <button className="primary" onClick={() => { st().setMode('subdivision'); st().loadSampleSubdivision(); setNotes([]); useUi.getState().setStep(3); }} data-testid="sample-subdivision">Sample subdivision</button>
@@ -84,7 +108,7 @@ export function SitePanel() {
       <div className="row">
         <button onClick={() => st().startDrawing()} disabled={!!drawing} data-testid="draw-boundary">Draw boundary</button>
         <button onClick={() => file.current?.click()} data-testid="import-file">Import file</button>
-        <input ref={file} type="file" accept=".dxf,.geojson,.json" hidden data-testid="file-input"
+        <input ref={file} type="file" accept=".dxf,.geojson,.json,.zip,.gpkg" hidden data-testid="file-input"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ''; }} />
         <button onClick={() => { st().run('Clear site', { boundary: [], others: [] }, `clear:${Date.now()}`); st().select({}); }} disabled={doc.boundary.length === 0} data-testid="clear-site">Clear</button>
       </div>
@@ -127,6 +151,7 @@ export function SitePanel() {
       )}
       <More id="site" label="More">
         <label className="check"><input type="checkbox" checked={gridOn} onChange={(e) => st().setGridOn(e.target.checked)} data-testid="snap-grid" /> Snap to grid</label>
+        <CoordinatePanel />
       </More>
     </section>
   );

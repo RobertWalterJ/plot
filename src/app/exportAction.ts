@@ -3,6 +3,7 @@ import type { ParkingLayout } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { Doc } from './docmodel.ts';
 import { downloadBytes } from './download.ts';
+import { gisFile, type GisKind } from './exportGis.ts';
 import { buildExport, exportFile, type ExportKind, type ExportSource } from './exportPlan.ts';
 import { useStore } from './store.ts';
 import type { FabricResult } from './subdivide.ts';
@@ -21,11 +22,20 @@ export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric
 }
 
 /** Build and download one export from the current state (used by the command palette). Returns a short message. */
-export function exportNow(kind: ExportKind): string {
+export async function exportNow(kind: ExportKind | GisKind): Promise<string> {
   const s = useStore.getState();
   const layout = s.gen.result?.options[s.optionIndex] ?? null;
   const src = exportSourceFrom(s.doc, s.sub.roads, s.sub.fabric, layout);
   if (!src) return 'Nothing to export yet. Load a site and wait for a layout.';
+  if (kind === 'gpkg' || kind === 'shp' || kind === 'geojson-lonlat') {
+    try {
+      const f = await gisFile(kind, s.doc, src);
+      downloadBytes(f.name, f.data, f.mime);
+      return `Saved ${f.name}`;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  }
   const subdivisionOnly = kind === 'csv-schedule' || kind === 'csv-lots';
   if ((subdivisionOnly && src.mode !== 'subdivision') || (kind === 'csv-stats' && src.mode !== 'parking')) return 'That file is not available in this mode.';
   const plan = buildExport(src, s.exportSettings);

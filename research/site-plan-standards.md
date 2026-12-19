@@ -8,6 +8,7 @@ How this was researched, so readers can weigh each claim:
 
 - **Fetched and read directly (primary, high confidence):** City of Toronto pages and PDFs on toronto.ca (Application Support Material Terms of Reference, the Site Plan Simplified Checklist, the Toronto Green Standard Statistics Template, the Committee of Adjustment checklist, the Part Lot Control checklist).
 - **Known only through search-engine summaries (secondary, medium confidence):** Ottawa, Mississauga, Hamilton, Brampton, Vaughan, Markham, Peel, Vancouver, Calgary and the US checklists. The research environment could not open those hosts (ottawa.ca, mississauga.ca, hamilton.ca, brampton.ca, vaughan.ca, canlii.org, e-laws were unreachable, and ontario.ca returned HTTP 403 to the fetch tool). Statements from those sources are marked `[S]` (search summary of the cited document, not read in full). Anyone implementing a municipality-specific rule should open the cited PDF first.
+- **Update, December 2026:** the Ottawa Site Plan, Landscape Plan and Plan of Subdivision Terms of Reference, the Hamilton site plan submission requirements and the Brampton draft drawing standards were later supplied and read in full. Items from those documents are now tagged `[C]` or `[X]` below, and the new section at the end of this file records what each document says.
 - **Planning Act text:** The statute text itself could not be fetched. Only short fragments that appeared in search results are quoted, and they are marked as fragments. Full verbatim quotation of s. 41(4) and s. 41(7) is NOT done here and is listed under "Not confirmed". Do not paste statute wording into the tool from this document without checking e-Laws.
 - Several results in the Markham search appeared on a domain that is not the City of Markham's usual one. Treat the Markham items as unconfirmed until checked on the City's own site.
 - Many municipal documents carry 2026 revision dates in search results. Version dates are given where known. Municipal standards change often and each city says staff may add requirements at pre-consultation.
@@ -18,6 +19,8 @@ Legend used below:
 - `[M:City]` municipal requirement, with source
 - `[P]` common practice or recommendation, no single binding source
 - `[S]` known through a search summary only
+- `[C]` an `[S]` item later confirmed by reading the document itself (December 2026; see "Documents supplied for review" at the end)
+- `[X]` an `[S]` item the document contradicts or corrects (same section gives the detail)
 
 ## 1. Ontario legal basis
 
@@ -113,16 +116,16 @@ Legend used below:
 
 **Not found for Toronto:** a prescribed sheet size, title block layout, line weight table or text height for site plans; an explicit mandatory colour rule. The Simplified Checklist's "consistent lineweights and colours" implies colour is accepted.
 
-### 2.2 City of Ottawa [S]
+### 2.2 City of Ottawa [S; Site Plan and Landscape ToRs read directly in December 2026]
 
-- Site Plan ToR (updated Dec 2024 per search result): a two-dimensional drawing based on a Plan of Survey; always required for a complete site plan control application. https://documents.ottawa.ca/sites/default/files/site_plan_tor_en.pdf
+- Site Plan ToR ("Updated Dec. 2024" printed on page 1) `[C]`: a two-dimensional drawing based on a Plan of Survey; always required for a complete site plan control application. The ToR defines three components (Site Plan, Concept Plan, Facility Fit Plan); see the new section. https://documents.ottawa.ca/sites/default/files/site_plan_tor_en.pdf
 - Mandatory set per the City's site plan control page: Site Plan, Landscape Plan, Grading and Drainage Plan, Site Servicing Plan, Plan of Survey (landscape and servicing may be combined). https://ottv5qa.ottawa.ca/en/planning-development-and-construction/residential-property-regulations/development-application-review-process/development-application-submission/development-applications/site-plan-control
-- Site Plan contents surfaced: metric units; area of the site; bearings and lengths of all property lines; limits of site development and building locations; natural and artificial features within 5 m of the site limit; dimensions needed for zoning compliance and AODA; prepared by a P.Eng. (excerpt cut off).
+- Site Plan contents surfaced `[C]`: metric units; area of the site; bearings and lengths of all property lines; limits of site development and building locations; natural and artificial features within 5 m of the site limit; dimensions needed for zoning compliance and AODA. `[X]` The qualification excerpt that was cut off reads in full: prepared by a licensed P.Eng., licensed architect or full-member landscape architect, or reviewed by a full CIP member or RPP (Site Plan ToR s. 4, p. 5), not P.Eng. only.
 - Grading and Drainage ToR: title block, key plan, north arrow, legend, benchmarks, horizontal and vertical datums, stamped, signed and dated by a qualified professional. https://documents.ottawa.ca/sites/documents/files/grading_drainage_plan_tor_en.pdf
-- Landscape Plan ToR: legend for all graphic lines and symbols, bar scale and written metric ratio scale, north arrow, prepared signed and stamped by an OALA full member, retained trees always shown, plant list table with common and scientific names. https://documents.ottawa.ca/sites/default/files/landscape_tor_en.pdf
-- General site plan technical requirement reported: scale 1:500 or 1:250 metric with enlargements for congested areas (utilities-oriented, unconfirmed for the Site Plan itself).
+- Landscape Plan ToR `[C]` (with one correction `[X]`: the legend is for "graphic symbols used on the plan", not for lines): bar scale and written metric ratio scale, north arrow oriented to the top of the page, prepared signed and stamped by an OALA full member, retained trees always shown, plant list table with common and scientific names. https://documents.ottawa.ca/sites/default/files/landscape_tor_en.pdf
+- `[X]` General site plan technical requirement reported: scale 1:500 or 1:250 metric with enlargements for congested areas. The Site Plan ToR itself gives no numeric scale: it asks only for a legend including "bar scale and written ratio scale" (p. 3). Treat 1:250 or 1:500 as practice, not an Ottawa Site Plan rule.
 - Real Ottawa plan sheets show: zoning summary tables with Required and Provided columns, "survey information taken from" notes, KEY PLAN labelled NTS beside a scaled plan (for example 1:150 or 1:200), bar scale in metres, property line bearings and distances in degrees-minutes-seconds. Examples: https://webcast.ottawa.ca/plan/All_Image%20Referencing_Site%20Plan%20Application_Image%20Reference_2024-10-18%20-%20Site%20Plan%20-%20Block%2029%20-%20D07-12-24-0130.PDF ; https://webcast.ottawa.ca/plan/All_Image%20Referencing_Site%20Plan%20Application_Image%20Reference_2025-11-28%20-%20APPROVED%20Site%20Plan%20-%20D07-12-25-0079.PDF
-- Not confirmed: sheet size, title block contents, digital/CAD rules for site plans.
+- Now resolved `[C]`: the Site Plan ToR prescribes no sheet size and no title block layout (it lists title, location, date and party names as content). Digital rule: PDFs "unlocked and flattened"; georeferenced CAD/BIM/GIS may be requested (p. 6). Still not seen: Ottawa's Grading and Drainage ToR text (the item above stays `[S]`).
 
 ### 2.3 City of Mississauga [S]
 
@@ -133,16 +136,16 @@ Legend used below:
 - Digital (ePlans): all drawings vector-based (not raster); each sheet as its own file; file names "discipline letter + three-digit sheet number + drawing type" such as "A100 Site Plan", matching the title block; landscape orientation; top right corner of every sheet left blank apart from the border for the City stamp. https://www7.mississauga.ca/Departments/PB/ePlans/Applicant%20Guide%20-%20PAM%20&%20SPA.pdf ; https://www7.mississauga.ca/Departments/PB/ePlansHelp/9.2/9.2%20Applicant%20Upload.pdf
 - Not confirmed: mandated sheet size or scale (search found neither).
 
-### 2.4 City of Hamilton [S]
+### 2.4 City of Hamilton [S; confirmed by reading the document, December 2026]
 
-- Site Plan Application Submission Requirements and Information (May 2026 version; 2025 and earlier versions exist). https://www.hamilton.ca/sites/default/files/2026-07/pedapplication-submission-requirements-site-plan-may2026.pdf
-- Reported: metric and a standard scale on all drawings; title block with key plan of the subject lands, north arrow, consultant contact details, signed and dated professional stamp, revision column, municipal address, project name, scale; survey plan by an OLS showing net lot area, bearings and dimensions, existing services; site plan drawing showing property lines with bearings and dimensions, right-of-way widenings, easements, existing and proposed buildings, entrances and exits; a Site Statistics Table comparing permitted or required against proposed (lot area, building coverage, GFA, height, parking, landscaped area); geodetic benchmark; building height labelled per the zoning by-law definition.
+- Site Plan Application Submission Requirements and Information (the file name says May 2026, but every page footer of the document read says "April 2026" `[X]`; use the footer label; 2025 and earlier versions exist). https://www.hamilton.ca/sites/default/files/2026-07/pedapplication-submission-requirements-site-plan-may2026.pdf
+- `[C]` for everything in this bullet; the document gives no numeric scale and no sheet size (see the new section). Reported: metric and a standard scale on all drawings; title block with key plan of the subject lands, north arrow, consultant contact details, signed and dated professional stamp, revision column, municipal address, project name, scale; survey plan by an OLS showing net lot area, bearings and dimensions, existing services; site plan drawing showing property lines with bearings and dimensions, right-of-way widenings, easements, existing and proposed buildings, entrances and exits; a Site Statistics Table comparing permitted or required against proposed (lot area, building coverage, GFA, height, parking, landscaped area); geodetic benchmark; building height labelled per the zoning by-law definition.
 
-### 2.5 City of Brampton [S]
+### 2.5 City of Brampton [S; Draft Drawing Standards read directly, December 2026]
 
 - Draft Drawing Standards (updated May 2022) and Site Plan Review User Guide (appendix D, 2018 version). https://www.brampton.ca/EN/Business/planning-development/DevelopmentApplicationGuidelines/Draft%20Drawing%20Standards.pdf ; https://www.brampton.ca/EN/Business/planning-development/Documents/e-Forms/DevServ/SP-User-Guide-APPENDIX-D.pdf
-- Reported: scale 1:200 for site plan applications (option 1:500 where required; not for elevations); metric only; title block with drawing title, City file number, date and/or version, legal or municipal address; north arrow on site plans; key plan showing the site relative to the nearest intersection of public roads; summary statistics including gross site area, lot area, lot coverage, building height, GFA (existing and proposed), floor area to be demolished, landscape area ratio.
-- Brampton digital standards exist (Appendix A, Digital Submission Standards, site plan) and the Peel Group publishes a digital drawing submission manual intended to be accepted across Peel Region, Brampton, Caledon and Mississauga. [S] https://cspuatxwww.brampton.ca/EN/Business/planning-development/Documents/e-Forms/DevServ/AppendixA_Digital_Submission_Standards_SitePlan-1.pdf ; https://www.peelregion.ca/planning/development-services/resources.asp (contents not read)
+- Reported, with findings from the document read in full: scale 1:200 for site plan applications `[C]` ("for Site Plan Application scale should be 1:200"); `[X]` no 1:500 option appears in the document; metric only `[C]`; `[X]` the document has no "title block" heading: it asks for a plan title and municipal address, and the City file number once issued; north arrow `[C]`; key plan relative to the nearest intersection of public roads `[C]`; summary statistics `[C]` except that "gross site area" is not listed (the list is lot area, lot coverage, building height, gross building floor area existing and proposed, floor area to be demolished, landscape area ratio, density and proportion of different uses).
+- Brampton GIS requirement `[C]`: one 2D CAD file (MicroStation DGN or AutoCAD DWG), georeferenced to UTM Zone 17 NAD83, metres at 1:1, layers per the City's level structure (Appendix A), "preferably 24\" x 36\" (Architectural D size) landscape print format", for Official Plan Amendment, Zoning By-law Amendment and Site Plan applications only. Brampton digital standards exist (Appendix A, Digital Submission Standards, site plan; Appendix A itself was not supplied) and the Peel Group publishes a digital drawing submission manual intended to be accepted across Peel Region, Brampton, Caledon and Mississauga. [S] https://cspuatxwww.brampton.ca/EN/Business/planning-development/Documents/e-Forms/DevServ/AppendixA_Digital_Submission_Standards_SitePlan-1.pdf ; https://www.peelregion.ca/planning/development-services/resources.asp (contents not read)
 
 ### 2.6 City of Vaughan [S]
 
@@ -189,17 +192,17 @@ https://www.toronto.ca/city-government/planning-development/application-forms-fe
 - Toronto's Official Plan Schedule 3 describes a plan of subdivision as a plan that identifies the legal description and illustrates how a property is proposed to be divided. https://www.toronto.ca/wp-content/uploads/2017/11/904d-cp-official-plan-Schedule-3.pdf
 - Toronto's PAC is described as mandatory for draft plan of subdivision in an older City document (2023); confirm. [S] https://www.toronto.ca/wp-content/uploads/2023/03/946c-city-planning-changes-to-city-of-toronto-pre-application-consultation-process.pdf
 
-### 3.3 City of Ottawa [S]
+### 3.3 City of Ottawa [S; Plan of Subdivision ToR read directly, December 2026]
 
-- Plan of Subdivision ToR: must satisfy Planning Act s. 51 and carry the correct signature block; the application form asks that the plan be tied to the Horizontal Control Network and signed by the owner; the draft plan and revisions must be supplied in AutoCAD or MicroStation format, in metric units, with the reference bearing identified and labelled; linework must show the subdivision perimeter and every lot, block or part with a clear text label; minimum mapped content includes lot boundaries and dimensions, streets, and school or park sites. https://documents.ottawa.ca/sites/default/files/plan_subdivision_tor_en.pdf ; https://app06.ottawa.ca/online_services/forms/ds/subdivision_en.pdf ; https://documents.ottawa.ca/sites/default/files/highlight_subdivision_en.pdf
+- Plan of Subdivision ToR: must satisfy Planning Act s. 51 and carry the correct signature block; the ToR (p. 2) says the plan "must be referenced to the Horizontal and Vertical Control Network and signed by the property owner" `[X]` (vertical control was missing from the excerpt); the draft plan and revisions must be supplied in AutoCAD or MicroStation format, in metric units, with the reference bearing identified and labelled `[C]`; "If possible" georeferenced in grid format, "MTM zone 9, NAD83" `[C]`; linework must show the subdivision perimeter and every lot, block or part with a clear text label `[C]`. `[X]` The ToR does not itself list streets, lot dimensions or school and park sites; it defers to Planning Act s. 51(17) (p. 2) and requires "the correct signature block". https://documents.ottawa.ca/sites/default/files/plan_subdivision_tor_en.pdf ; https://app06.ottawa.ca/online_services/forms/ds/subdivision_en.pdf ; https://documents.ottawa.ca/sites/default/files/highlight_subdivision_en.pdf
 - Conceptual landscape plan: must show road cross-sections leave room for tree planting.
-- Not confirmed: scale, key plan scale, land use table form.
+- Resolved `[C]`: the ToR prescribes no scale, no key plan scale (that comes from s. 51(17)(c), one centimetre to 100 metres) and no land use table. It does require two paper copies of each draft plan iteration for legal staff, PDFs "unlocked and flattened", and states that a plan of subdivision "is not valid unless it is an embossed original copy issued by an Ontario Land Surveyor" (p. 2).
 
 ### 3.4 Other municipalities
 
 - Wellington County: draft plan drawn to scale; OLS-certified boundaries; locations, widths and names of proposed and abutting highways; small key map. [S] link in 1.3.
 - Richmond Hill form lists total units or dwellings per hectare shown on the draft plan. [S] https://www.richmondhill.ca/en/shared-content/resources/documents/2022-Development-Applications/2022-Consolidated-Development-Application-Form.pdf
-- Mississauga, Vaughan, Brampton, Markham, Hamilton: no draft plan drawing standards were reached. Vaughan Block Plan appendix supplies a layer-structure spreadsheet and states UTM zone 17. [S] https://www.vaughan.ca/sites/default/files/2021%20BLOCK%20PLAN%20APPLICATION%20AND%20FEES_final.pdf
+- Brampton: the Draft Drawing Standards (May 2022) contain a draft plan section and a surveyor's certificate table; see the Brampton findings in the new section at the end of `ontario-plans-of-subdivision-and-survey.md`. Hamilton: the supplied document covers site plans only. Mississauga, Vaughan, Markham: no draft plan drawing standards were reached. Vaughan Block Plan appendix supplies a layer-structure spreadsheet and states UTM zone 17. [S] https://www.vaughan.ca/sites/default/files/2021%20BLOCK%20PLAN%20APPLICATION%20AND%20FEES_final.pdf
 - A "land use schedule" table (lots, blocks, areas, units, density) is common on Ontario draft plans, but no municipal source in this research prescribes its layout. See the template in section 7.7, marked common practice.
 
 ## 4. Comparison outside Ontario (conventions only)
@@ -294,10 +297,10 @@ Y means the municipality's cited document requires or lists it; blank means not 
 | # | Item | Toronto | Ottawa | Mississauga | Hamilton | Brampton | Vaughan | Source |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Metric units only | Y | Y | Y | Y | Y | Y | CofA checklist; Ottawa ToR; Brampton standards |
-| 2 | Standard scale (state it) | Y 1:100, 1:200 | Y (1:250 or 1:500 general) | Y | Y | Y 1:200 | | Toronto ToR; others [S] |
-| 3 | North arrow | Y | Y (landscape, grading) | Y | Y | Y | | Simplified Checklist; ToRs |
-| 4 | Bar scale | | Y (landscape ToR) | | | | | Ottawa landscape ToR [S] |
-| 5 | Key plan | Y (grading, servicing) | Y (grading) | Y (key location plan) | Y | Y | | ToRs [S] |
+| 2 | Standard scale (state it) | Y 1:100, 1:200 | Y, no value given (bar scale plus written ratio scale) [X] | Y | Y, "standard scale", no value [C] | Y 1:200 [C] | | Toronto ToR; Ottawa Site Plan ToR; Hamilton; Brampton; others [S] |
+| 3 | North arrow | Y | Y (site plan, landscape, grading; "oriented to top of page") [C] | Y | Y | Y | | Simplified Checklist; ToRs |
+| 4 | Bar scale | | Y (Site Plan and Landscape ToRs) [C] | | Y (in title block: "Scale of drawing") | | | Ottawa ToRs |
+| 5 | Key plan | Y (grading, servicing) | Y (grading, landscape, Facility Fit) [C] | Y (key location plan) | Y [C] | Y [C] | | ToRs; Hamilton; Brampton |
 | 6 | Title block: address, title, date, scale, firm | Y (CofA list) | Y | Y | Y (plus stamp, revision column) | Y (plus file no.) | Y (engineering drafting) | cited above |
 | 7 | Property lines with bearings and dimensions | Y (all property lines) | Y | | Y | | | Toronto ToR; Ottawa ToR; Hamilton |
 | 8 | Site area | Y (stats) | Y | Y (lot area) | Y (net lot area) | Y | | as above |
@@ -312,7 +315,7 @@ Y means the municipality's cited document requires or lists it; blank means not 
 | 17 | Fire route, hydrants, siamese | Y | | | | | | Toronto ToR |
 | 18 | Sidewalks, walkways, ramps (AODA) | Y | Y | | | | | Toronto ToR; Ottawa ToR |
 | 19 | Curb cuts and turning radii | Y | | | | | | Toronto ToR |
-| 20 | Sight (daylight) triangles | | | | | | | Peel (15 x 15 m, 2009) [S]; others not confirmed |
+| 20 | Sight (daylight) triangles | | | | Y: widening or daylight triangles dimensioned; visibility triangles at every access driveway, with a prescribed note [C] | | | Peel (15 x 15 m, 2009) [S]; Hamilton |
 | 21 | Easements, reserves, widenings | Y | Y | | Y | | | Toronto ToR; Hamilton |
 | 22 | Landscaping: trees to be retained, trees within 6 m, TPZ | Y | Y (landscape) | Y | | | | Toronto ToR |
 | 23 | Existing utilities: poles, hydrants, manholes | Y | | | Y (services) | | | Toronto; Hamilton |
@@ -320,7 +323,7 @@ Y means the municipality's cited document requires or lists it; blank means not 
 | 25 | Legend with all symbols and hatches | Y (CofA) | Y (landscape ToR) | | | | | CofA checklist; Ottawa landscape ToR |
 | 26 | Survey reference | | Y (based on Plan of Survey) | | Y (OLS) | | | Ottawa ToR; Hamilton; real Ottawa sheets |
 | 27 | Professional stamp and signature | Y (grading, survey) | Y | | Y | | | ToRs |
-| 28 | PDF, one sheet per file or combined | Y (combined, no layers) | | Y (one sheet per file, vector) | Y (digital) | | Y (layered, georeferenced) | conflicting: see 7.8 |
+| 28 | PDF, one sheet per file or combined | Y (combined, no layers) | Y (unlocked and flattened) [C] | Y (one sheet per file, vector) | Y (PDF, no password; named IndexNumber_CondensedAddress_CondensedName_Date) [C] | PDF/CAD per GIS requirement [C] | Y (layered, georeferenced) | conflicting: see 7.8 |
 | 29 | Adjacent property driveways | Y | | | | | | Toronto ToR |
 | 30 | TGS statistics on the plan | Y (if TGS applies) | | | | | | Toronto ToR, TGS template |
 
@@ -447,7 +450,7 @@ No municipal source found gives mm values. These are conventional drafting recom
 1. Verbatim text of Planning Act s. 41(4), (4.1) to (4.2), (7) and s. 51(17). Only fragments confirmed. Check https://www.ontario.ca/laws/statute/90p13 on the day of use.
 2. Exact O. Reg. 544/06 Schedule 1 draft plan list (scale, key plan).
 3. Bill 109 pre-consultation wording, current status of the 2026 site plan reform proposal at https://ero.ontario.ca/notice/026-0310.
-4. Full text of Ottawa Site Plan ToR (title block, scale, sheet size), Ottawa Plan of Subdivision ToR scale and key plan, Mississauga Drawing Requirements section, Hamilton full item list, Brampton Draft Drawing Standards, Vaughan GIS Digital Drawing Submission Standards (layer names), Markham Section H. All known only from search excerpts.
+4. Resolved in December 2026 (documents read): Ottawa Site Plan ToR, Landscape ToR and Plan of Subdivision ToR, Hamilton item list, Brampton Draft Drawing Standards. Neither Ottawa nor Hamilton nor Brampton prescribes a sheet size or numeric scale in these documents except Brampton's 1:200 and its preferred 24 x 36 in CAD print format. Still open: Mississauga Drawing Requirements section, Vaughan GIS Digital Drawing Submission Standards (layer names), Markham Section H, Brampton Appendix A level structure.
 5. Any municipal rule giving line weights, text heights, hatch patterns for site plans (none found), or a mandated sheet size (none found; only Mono 2 x 3 ft, Oxford and Dryden 24 x 36 in, and Toronto's "legible at letter size").
 6. Toronto's "Technical Requirements and Naming Conventions" document (not located) and exact PDF size limit (10 MB in CofA checklist vs 25 MB in search reports for the Application Submission Tool).
 7. Sight triangle drawing requirements beyond Peel's 2009 15 m x 15 m daylight triangle. York Region standards.
@@ -544,3 +547,169 @@ Read from https://www.ontario.ca/laws/statute/90p13 (consolidation period from N
 > (l) the nature and extent of any restrictions affecting the land proposed to be subdivided, including restrictive covenants or easements. 1994, c. 23, s. 30; 1996, c. 4, s. 28 (3); 2016, c. 25, Sched. 4, s. 8 (1).
 >
 
+
+## Documents supplied for review (December 2026)
+
+Five municipal documents were supplied after the first pass of this research and read in full: the City of Ottawa Site Plan, Landscape Plan and (for the subdivision file) Plan of Subdivision Terms of Reference, the City of Hamilton site plan submission requirements, and the City of Brampton draft drawing standards. This section covers the site plan, landscape and Hamilton material; the Brampton draft plan material and Brampton's full 21 item site plan checklist, the Ottawa Plan of Subdivision ToR, the Ottawa example subdivision drawing set and the Ottawa Park Development Manual are in the same-titled section of `ontario-plans-of-subdivision-and-survey.md`. Page numbers are the printed page numbers of each document. Quotes are short and only for prescriptive items. These are municipal publications and each one says staff may add requirements at pre-consultation.
+
+### A. City of Ottawa, Site Plan Terms of Reference
+
+- **Document:** "Site Plan Terms of Reference", City of Ottawa, "Updated Dec. 2024", 6 pages. https://documents.ottawa.ca/sites/default/files/site_plan_tor_en.pdf
+- **Three components (p. 1):** Component 1 Site Plan; Component 2 Concept Plan; Component 3 Facility Fit Plan. A Site Plan is "based off a Plan of Survey" and is "the base for other drawing submissions, including the Grading and Drainage Plan, Landscape Plan, and Tree Conservation Report, with detail removed as appropriate" (p. 1). A Site Plan is always required for a complete site plan control application (p. 2). The Concept Plan applies to larger or multi-owner or phased sites (list on p. 2); the Facility Fit Plan applies where a Park Planner has identified land conveyance (p. 2).
+
+Component 1, Site Plan, checklist (pp. 3 and 4; "in metric", "as applicable"):
+
+- [ ] Title, location and date of project.
+- [ ] Name and address of developer/owner and applicant; architect(s), designer(s), engineer(s) and surveyor(s).
+- [ ] Legend including "bar scale and written ratio scale, and any graphic symbols used on the plan". No numeric scale and no sheet size are given.
+- [ ] North arrow "oriented to top of page".
+- [ ] Area of site, and "bearings and lengths of all property lines".
+- [ ] Location, size and type of all existing and proposed buildings and structures, with their distance from front, rear and side lot lines.
+- [ ] "Clear delineation of limits of the site development", with buildings, site features and landscape elements on adjacent land "within a 5-meter limit of the site development", and the public rights of way.
+- [ ] Natural and artificial features "within 5 meters of limit of site development" (railways, watercourses, drainage ditches, banks, wetlands, trees, wooded areas, wells, septic tanks).
+- [ ] Areas labelled by function, type or use (landscape, parking, access points).
+- [ ] PIN(s) or legal description, and "a statement of where the property boundary information was derived from".
+- [ ] Location, width and name of roads within or abutting the land, stating whether each is an unopened road allowance, a public travelled road, a private road or a right of way.
+- [ ] Existing features to be retained, removed or relocated.
+- [ ] Gross floor area of all buildings, with dwelling unit types and other uses by floor area.
+- [ ] Pedestrian walking areas and surface treatment or materials.
+- [ ] Dimensions of buildings, roads, radii of turns, overhead clearances, parking areas with defined spaces, electric vehicle charging, steps, terraces, fences, walks, aisles and private approaches.
+- [ ] Dimensions required for zoning compliance and AODA.
+- [ ] Existing and proposed fire hydrants, proposed fire route and fire route sign locations.
+- [ ] Snow storage.
+- [ ] Waste and recycling enclosure location, design details and dimensions.
+- [ ] Bicycle parking location, design details and dimensions.
+- [ ] Location and nature of easements.
+- [ ] Phasing.
+
+Component 2, Concept Plan (pp. 4 and 5), additional content: proposed uses, current adjacent uses, sidewalks, bicycle pathways and other transportation facilities, existing and proposed parks, schools, transit and community services, open spaces including privately owned public spaces, "building massing including heights and stepbacks", existing and proposed lotting patterns within adjacent blocks, building footprints on adjacent lands, development parcel layout with setbacks and entrances, service areas (ramps, loading, waste) and phasing.
+
+Component 3, Facility Fit Plan (p. 5): the Site Plan items "but for the park block"; a key plan showing the park block within the development; optional overlay on an aerial photo; "critical dimensions of all park amenities including buffers and setbacks"; grading across the park block and its context; existing vegetation and special features to preserve. It "must be prepared, signed, and stamped by a full member of the Ontario Association of Landscape Architects" (p. 5).
+
+Qualifications and submission:
+
+- [ ] A Site Plan "should be prepared by a Licensed Professional Engineer (P.Eng.) or Licensed Architect or Landscape Architect (Full Member) or reviewed by a full Member of the Canadian Institute of Planners and/or Registered Professional Planner" (p. 5).
+- [ ] Electronic copies "in Adobe .PDF format ... unlocked and flattened"; georeferenced CAD/BIM/GIS files "may be requested" (p. 6).
+
+### B. City of Ottawa, Landscape Plan Terms of Reference
+
+- **Document:** "Landscape Plan Terms of Reference", City of Ottawa, 7 pages, no date printed (file properties indicate mid 2023). https://documents.ottawa.ca/sites/default/files/landscape_tor_en.pdf
+- **When required (p. 1):** site plan control, plans of subdivision and plans of condominium; a high-level conceptual plan may be asked for with zoning or official plan amendments. It must be "prepared, signed and stamped by a full member of the Ontario Association of Landscape Architects" (p. 2).
+
+General plan elements (p. 2):
+
+- [ ] Title, date and version of the plan.
+- [ ] Name and address of the subject property; developer/owner and agent(s); designer(s), engineer(s) and surveyor(s).
+- [ ] Legend with bar scale, written ratio scale in metric, graphic symbols, and north arrow "oriented to top of page".
+- [ ] Key plan showing the location of the site.
+- [ ] Professional seal of the landscape architect.
+- [ ] Property boundary with property line and road right of way, limits of construction, legal description, easements.
+- [ ] Surrounding landscape context on adjacent sites and the public right of way.
+
+Vegetation (pp. 2 to 4):
+
+- [ ] Existing trees and plants on site and in the adjacent road allowance, including boundary trees, each with species, size in centimetres, condition, ownership (City or private) and whether retained, removed or relocated. Retained trees are always shown on the Landscape Plan.
+- [ ] Tree protection and mitigation described or drawn for retained trees, consistent with the Tree Conservation Report.
+- [ ] Natural features and their setbacks from proposed site features.
+- [ ] Proposed vegetation listed by type (trees, shrubs, ground cover) with common and scientific names, "the code or key used on the plan (i.e., 'QR' for Quercus rubra / Red Oak)", size at planting, quantity by species and by ownership, a native yes/no flag, and other specifications such as spacing.
+- [ ] Tree planting details for soft and hard surface planting.
+- [ ] Soil volume: "a marked off horizontal area of soil and expected depth of uncompacted soil to calculate volume" for each planted tree (p. 4).
+- [ ] Low impact development elements where applicable.
+- [ ] Canopy projection: "a projection of the future canopy cover for the site to 40 years", with the calculations "shown on the plan" (p. 4).
+
+Site features and design details (pp. 5 and 6): unstable slopes, floodplain, watercourses, railway corridors, offsets and setbacks, existing pipes, services and utilities (overhead and underground), building footprints; transformer boxes, utility pedestals, light standards, street signs, mailboxes, bus stops, bike racks, snow storage, waste enclosures, stormwater management facilities, parking, EV charging; retaining walls, railings, stairs, accessibility indicators such as TWSIs, site furniture, play equipment, bike and stroller parking, food gardens, shade structures, public art, acoustical and wildlife fencing, recreation amenities, water features and signs; soft landscaped areas "noting seed, sod or other ground treatments"; pedestrian areas and multi-use pathways with surface materials. Details may go on a separate detail sheet. The plan "may be more than one page" (p. 6).
+
+Consistency (p. 6): information must be consistent with the site plan, grading and servicing plans, tree conservation report, environmental impact study, composite utility plan and design briefs.
+
+Digital submission (p. 7), for the final plan: a georeferenced CAD or GIS file in which "all trees to be planted shall be identified on one, or several, if necessary, trees only layer(s)" named such as `NEW_TREES` or `NEW_TREES1`; attribute table with identifying number, species (common and Latin), size at planting, lot location (front, side), ownership, season and year to be planted if known, and tree guard details; coordinate space stated, "Ottawa MTM, NAD 83, Zone 9"; species naming convention "<Genus Species>" for the common name (for example `Maple Sugar`) and `<Genus species>` for the Latin name (`Acer saccharum`).
+
+### C. City of Hamilton, Site Plan Application Submission Requirements and Information
+
+- **Document:** "Site Plan Application Submission Requirements and Information", Planning and Economic Development Department, City of Hamilton, page footers read "April 2026", 19 pages; the file name says May 2026. https://www.hamilton.ca/sites/default/files/2026-07/pedapplication-submission-requirements-site-plan-may2026.pdf
+- **Application package (pp. 2 and 3):** cover letter, form, fee, Survey Plan, Site Plan, Building Elevations, Zoning Compliance Review Letter, and either the Formal Consultation outputs or a Complete Application Compliance Summary. All plans must be "in digital (PDF) format", "without a password and/or restrictions", "in metric measurement", and "prepared and stamped / signed by qualified professionals" (p. 3). File names: "IndexNumber_CondensedAddress_CondensedName_Date (with no spaces)", for example `04_71MainSTW_SitePlan_02-07-2025` (p. 4). Submitted through a link requested from the Planning Division.
+
+A. General drawing requirements, all drawings (p. 6):
+
+- [ ] All measurements metric; "All drawings must have a standard scale" (no value given).
+- [ ] Title block containing: key plan (location of subject lands); north arrow; consultant's name and contact information; professional stamp, signed and dated; date of plan preparation with a revision column "(numbered and dated)"; municipal address; project name; scale of drawing.
+
+B. Survey Plan by an OLS (p. 6): net lot area in metric; property bearings, dimensions and stakes; location and size of existing watermain, hydro poles, Bell vaults; location and type of the closest existing fire hydrants.
+
+C. Site Plan drawing (pp. 6 to 9):
+
+- [ ] Property lines with bearings and dimensions; front, side and rear lot lines identified.
+- [ ] Right-of-way widenings and daylight triangles dimensioned, with the notation "lands to be dedicated to the City of Hamilton for right-of-way widening purposes".
+- [ ] Easements, rights of way and road reserves; adjacent street names.
+- [ ] Existing buildings and structures with a notation of retained or removed; existing and proposed hydro poles and vaults; outline of existing buildings on adjacent properties; entrances and exits.
+- [ ] Phasing line, and a "Details of Development chart for each phase", when phased.
+- [ ] The Undertaking (Schedule 4, p. 19) and the Site Plan notes (below) printed on the drawing.
+- [ ] Site Statistics Table (below).
+- [ ] Built form: location and dimensions of buildings, additions and accessory structures; setbacks to front, side and rear yards "(indicate min. / max. required by Zoning By-law)"; building blocks numbered with unit counts in the form "BUILDING NO. 2 / FOUR (4) DWELLING UNITS"; minimum distance between buildings. A note asks that dimensions be sufficient "to allow minor changes".
+- [ ] Streetscape: municipal sidewalks "must be shown to be continuous through driveways"; removal of redundant driveways noted, with curb and boulevard restored to City standards.
+- [ ] Pedestrian network: barrier-free access and designated parking.
+- [ ] Vehicular network: all access driveways with width and radius; "visibility triangles at all access driveway entrances"; closest fire hydrant, existing and proposed; traffic circulation and fire route signs; fire access routes.
+- [ ] Parking layout and ramps with minimum dimensions "(e.g. 6 m min.; 2.7 m min. - typical)"; underground parking layout for each level.
+- [ ] Waste: location and screening, details on a separate sheet, interior garbage areas.
+- [ ] Miscellaneous: interior walkways, stairs, entrances, interior amenity areas; landscaped areas and fences, barriers and retaining walls with heights; signs and setbacks; floor area breakdown including basements, cellars and mezzanines; floor plans where applicable; "existing vegetation with drip lines".
+
+Site Statistics Table (pp. 6 and 7), two value columns:
+
+| Row | Permitted / Required | Proposed |
+|---|---|---|
+| Net Lot Area (m2) | | |
+| Building Coverage (max.) | | |
+| Gross Floor Area (max.) | | |
+| Building Height (max.) | | |
+| Number of Storeys | | |
+| Number of Residential Units (max.) | | |
+| Number of Parking Spaces | | |
+| Number of Loading Spaces | | |
+| Landscaped Area (min.) | | |
+
+Required "Notes on Site Plan" (pp. 8 and 9), ten notes, paraphrased except for numbers: (1) municipal services work to the satisfaction of the Director of Planning and Chief Planner; (2) fire route signs and 3-way fire hydrants to the satisfaction of the Fire Department at the owner's expense; (3) main driveway dimensions at the property line are "plus or minus 7.5 m unless otherwise stated"; (4) driveway grades "within 5% maximum grade" for the first 7.5 m from the property line and "within 10% maximum grades" thereafter; (5) the plan does not exempt the contractor from permits (a list: building, sewer and water, road cut, relocation of services, approach, encroachment, Committee of Adjustment, sign); (6) abandoned accesses removed and curb and boulevard restored with sod; (7) a visibility triangle note: "__ metre by __ metre visibility triangles in which the maximum height of any objects or mature vegetation is not to exceed a height of 0.60 metres above the corresponding perpendicular centreline elevation of the adjacent street"; (8) signage is not part of the site plan process and must comply with the City sign by-law; (9) lighting directed on site, no spill to neighbours or street; (10) a "CALL BEFORE YOU DIG" utility locate note.
+
+D. Minimum grading information (pp. 9 and 10): description of the geodetic benchmark; existing and proposed elevations on the subject and adjacent lands showing drainage patterns; catch basins, swales, retaining walls, berms, accesses and drainage courses; ground floor and minimum basement floor elevations; how roof leaders drain (overland or to storm sewer); conceptual stormwater management detail.
+
+E. Building elevations (p. 10): an elevation of each façade; building materials and colours labelled; height "as per Zoning By-law definition of 'height' and 'grade'"; average grade indicated; rooftop mechanical and its screening. A perspective or section is optional.
+
+F. Lighting plan for public parking lots (p. 10): fixture locations, fixture type with wattage, voltage and lamp type, photometric data in foot-candles (a 5 F.C. level is named for the Hamilton Parking Authority outdoor lots), and the location of adjoining residential buildings.
+
+Professional stamp (pp. 10 and 11): plans are stamped by qualified professionals (OAA, OLA, RPP, P.Eng. or a combination); elevations by an architect or engineer except minor projects (a BCIN designer may stamp Part 9 buildings); grading and landscape plans by an architect, engineer or landscape architect. "Plans without a Professional stamp will not be Final Approved." Undertaking (Schedule 4, p. 19): signed by the owner, with corporate seal if a corporation, one original with the final submission (p. 13).
+
+### D. What the documents confirm or contradict in this file's `[S]` items
+
+| Item (location in this file) | Result |
+|---|---|
+| Ottawa Site Plan ToR: based on a Plan of Survey, always required (2.2) | Confirmed. |
+| Ottawa site plan contents: metric, site area, property line bearings and lengths, 5 m limit, AODA dimensions (2.2) | Confirmed. |
+| Ottawa: "prepared by a P.Eng." (excerpt cut off) (2.2) | Corrected: P.Eng. or architect or landscape architect, or reviewed by CIP member or RPP. |
+| Ottawa: scale 1:500 or 1:250 (2.2) | Contradicted for the Site Plan ToR: only bar scale and written ratio scale are required, no value. |
+| Ottawa Landscape ToR: legend, bar scale, ratio scale, north arrow, OALA, retained trees, plant list (2.2) | Confirmed; legend covers symbols, not lines. |
+| Ottawa: sheet size, title block, digital rules for site plans "not confirmed" (2.2) | Resolved: no sheet size, no title block layout, PDF flattened, CAD may be requested. |
+| Hamilton: standard scale, title block, survey plan, site plan items, Site Statistics Table, benchmark, height per zoning definition (2.4) | Confirmed. Version label differs: footer says April 2026, file name says May 2026. |
+| Hamilton: item list "reported" only (2.4) | Extended with the notes, undertaking, driveway grades, visibility triangle note, phasing chart, lighting plan and file naming above. |
+| Brampton: 1:200 site plan scale (2.5, 7.3) | Confirmed ("should be 1:200"). |
+| Brampton: optional 1:500 (2.5) | Contradicted: not in the document. |
+| Brampton: statistics list including "gross site area" (2.5) | Corrected: no gross site area item; adds density and proportion of uses. |
+| Brampton: "title block" with file number, date or version (2.5) | Corrected: the document asks for plan title, municipal address and the file number once issued, with no title block specification. |
+| Peel 15 m x 15 m daylight triangle (7.3 row 20) | Not tested by these documents; Hamilton adds its own visibility triangle note (size left blank for the applicant). |
+
+### Changes for the sheet builders
+
+Site plan builder:
+
+1. Add a configurable "jurisdiction note pack" for Hamilton: the ten required Site Plan notes (with the visibility triangle note's two blanks filled from user input), the widening dedication notation, and a printed Undertaking block as an empty placeholder form. Do not pre-fill any signature, seal or date.
+2. Make the statistics table rows jurisdiction-driven. Hamilton's nine rows and two columns (Permitted / Required, Proposed) are now confirmed; keep Ottawa's Required and Provided layout and Brampton's list (lot area, lot coverage, height, GFA existing and proposed, GFA to be demolished, landscape area ratio, density, proportion of uses) as separate presets. Drop "gross site area" from the Brampton preset.
+3. Replace the assumed Ottawa scale (1:250 or 1:500) with "any standard metric scale, stated as a bar scale and a written ratio" and put the numeric choice under practice defaults. Keep 1:200 as the Brampton default.
+4. Always draw both a bar scale and a written ratio scale in the legend, and orient north to the top of the page for Ottawa presets (offer rotation only with a visible "construction north" note elsewhere).
+5. Add an Ottawa "5 m context band": draw and label features and adjacent buildings within 5 m of the site development limit, and label each property line with bearing and length.
+6. Label roads with their status (unopened road allowance, public travelled road, private road, right of way) for Ottawa; add a "boundary information source" note and a PIN or legal description line.
+7. Building labels for Hamilton: "BUILDING NO. n" with a spelled-out unit count; show phasing lines and a per-phase development chart when phases exist; show vegetation drip lines.
+8. Title block for Hamilton must include: key plan, north arrow, consultant contact, stamp placeholder, preparation date, numbered and dated revision column, municipal address, project name, scale.
+9. Output rules: PDF unlocked, flattened and with no password for Ottawa and Hamilton; add Hamilton's file naming pattern (`01_71MainSTW_SitePlan_02-07-2025` style, no spaces) to the export presets.
+10. Landscape plan (future scope): plant list columns (key, common and scientific name, size, quantity, native yes/no, ownership), a soil volume marking, a 40 year canopy projection block, and a `NEW_TREES` layer with the listed attribute table in CAD exports.
+11. Facility Fit Plan (park block) is a site plan variant in Ottawa: key plan, critical dimensions of amenities with buffers and setbacks, and a grading overlay. See the park manual findings in the subdivision file for numeric guidelines.
+
+Draft plan and registered-plan builders:
+
+12. Nothing in the three site plan documents changes these sheets, except that the Ottawa Facility Fit Plan and the Landscape Plan ToR reference park blocks and tree data that the draft plan builder can export as a separate attribute table.

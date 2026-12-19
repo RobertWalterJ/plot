@@ -6,6 +6,7 @@ import type { ProgramKind } from '../core/zones.ts';
 import { PATTERN_PRESETS } from '../principles/presets.ts';
 import { patchPrinciples } from './pattern.ts';
 import { exportNow } from './exportAction.ts';
+import type { GisKind } from './exportGis.ts';
 import type { ExportKind } from './exportPlan.ts';
 import { SAMPLE_SITE } from './sample.ts';
 import { allPresets } from './rulesets.ts';
@@ -85,6 +86,13 @@ export function buildCommands(): Command[] {
   add('Site', 'Load the sample subdivision site', () => { st().setMode('subdivision'); st().loadSampleSubdivision(); ui().setStep(3); }, { keywords: '10 ha example streets' });
   add('Site', 'Load the sample parking site', () => { st().setMode('parking'); st().loadBoundary(SAMPLE_SITE); ui().setStep(3); }, { keywords: '1 ha example' });
   add('Site', 'Import a DXF or GeoJSON file', () => { reveal({ step: 1 }); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="import-file"]')?.click(), 60); }, { keywords: 'open upload' });
+  add('Site', 'Import a survey (DXF, GeoJSON, Shapefile zip, GeoPackage)', () => { reveal({ step: 1 }); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="import-file"]')?.click(), 60); }, { keywords: 'gis open upload georeferenced boundary candidates' });
+  add('Site', 'Coordinate system', () => reveal({ step: 1, more: 'site', focus: 'crs-select' }), { keywords: 'crs utm mtm epsg georeference projection' });
+  add('Site', 'Place on map', () => reveal({ step: 1, more: 'site', focus: 'place-start' }), { keywords: 'locate position rotate drag basemap sketch' });
+  add('Site', 'Map: show or hide', () => useUi.getState().setBasemap({ on: !useUi.getState().basemap.on }), { keywords: 'basemap openstreetmap tiles' });
+  add('Site', 'Map source: OpenStreetMap', () => useUi.getState().setBasemap({ provider: 'osm' }), { keywords: 'basemap tiles' });
+  add('Site', 'Map source: custom XYZ tiles', () => reveal({ step: 1, more: 'site', focus: 'basemap-provider' }), { keywords: 'basemap tiles url attribution' });
+  add('Site', 'Survey reference layers: show or hide', () => useUi.getState().setShowReference(!useUi.getState().showReference), { keywords: 'buildings lines imported' });
   add('Site', 'Clear the site', () => { st().run('Clear site', { boundary: [], others: [] }, `clear:${Date.now()}`); st().select({}); });
   add('Site', 'Toggle snap to grid', () => st().setGridOn(!st().gridOn));
 
@@ -122,10 +130,14 @@ export function buildCommands(): Command[] {
 
   for (const v of VIEWS) add('View', `View: ${v.label}${v.ready ? '' : ' (coming later)'}`, () => { if (v.ready) { ui().setView(v.id); ui().setStep(5); } else ui().showToast(`${v.label} is coming later`); });
   const exports: [ExportKind, string][] = [['dxf', 'DXF drawing'], ['pdf', 'PDF sheet'], ['geojson', 'GeoJSON'], ['csv-schedule', 'CSV land use schedule'], ['csv-lots', 'CSV lot table'], ['csv-stats', 'CSV parking statistics']];
-  for (const [k, label] of exports) add('Export', `Export ${label}`, () => ui().showToast(exportNow(k)), { keywords: 'download save draft plan site plan' });
+  for (const [k, label] of exports) add('Export', `Export ${label}`, () => void exportNow(k).then((m) => ui().showToast(m)), { keywords: 'download save draft plan site plan' });
+  const gis: [GisKind, string][] = [['gpkg', 'GeoPackage'], ['shp', 'Shapefiles (zip)'], ['geojson-lonlat', 'GeoJSON in longitude and latitude']];
+  for (const [k, label] of gis) add('Export', `Export ${label}`, () => void exportNow(k).then((m) => ui().showToast(m)), { keywords: 'gis qgis map layers download' });
 
   add('Interface', 'Toggle light and dark', () => ui().setTheme(resolvedTheme() === 'dark' ? 'light' : 'dark'), { keywords: 'theme appearance' });
   add('Interface', 'Follow the system theme', () => ui().setTheme('system'));
+  add('Interface', 'Clean view: hide the interface', () => ui().setClean(!ui().clean), { keywords: 'hide cards presentation screenshot', shortcut: 'H' });
+  add('Interface', 'Isolate the selection', () => ui().setIsolate(!ui().isolate), { keywords: 'focus dim', shortcut: 'I' });
   add('Interface', 'Show keyboard shortcuts', () => ui().setHelp(true), { shortcut: '?' });
   add('Interface', 'Show or hide the legend', () => ui().setLegend(!ui().legendOpen));
   add('Interface', 'Hide or show the step card', () => ui().setCardOpen(!ui().cardOpen));

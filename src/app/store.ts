@@ -5,6 +5,9 @@ import type { RoadResult } from '../generators/roads/index.ts';
 import { newId, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ComplianceMode } from '../rules/index.ts';
 import { arcThrough } from './arc.ts';
+import { reprojectSource, suggestTargetCrs, type GisImportResult, type GisSource } from '../io/gisImport.ts';
+import { localGeoref, type ProjectGeoref } from '../geo/crs.ts';
+import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referenceFromImport, rotateGeorefAbout, shiftPolygon, surveyOrigin, type SurveyPreview } from './georefTools.ts';
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
 import { applyPattern, gridStreets } from './pattern.ts';
 import { findPattern } from '../principles/presets.ts';
@@ -14,6 +17,7 @@ import {
   setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Principles, type Street,
 } from './docmodel.ts';
 import { insertNode, removeNode, setEdge } from './edges.ts';
+import { useUi } from './uiStore.ts';
 import { loadCustoms, persistCustoms, type CustomEntry } from './customRulesets.ts';
 import { setCustomEntries } from './rulesets.ts';
 import { addScenario, deleteScenario, duplicateScenario, loadScenarios, persistScenarios, renameScenario, type SavedScenario } from './scenarios.ts';
@@ -31,6 +35,24 @@ interface Command {
   before: Partial<Doc>;
   after: Partial<Doc>;
 }
+
+/** An imported survey waiting for the person to choose a boundary (nothing is in the project yet). */
+export interface GisFlow {
+  fileName: string;
+  source: GisSource;
+  /** The system the file's coordinates are in; empty until known. */
+  sourceCrs: string;
+  /** The project system the survey is converted to. */
+  targetCrs: string;
+  result: GisImportResult | null;
+  preview: SurveyPreview | null;
+  error: string;
+  /** Candidate under the pointer in the list, highlighted on the canvas. */
+  hover: string | null;
+}
+
+/** Placing a local sketch on the map: the draft placement, before it is kept. */
+export interface PlaceMap { georef: ProjectGeoref; pivot: Pt; rotationDeg: number }
 
 export interface Selection {
   node?: number;
@@ -125,6 +147,8 @@ interface Store {
   exportSettings: ExportSettings;
   scenarios: SavedScenario[];
   compareIds: string[];
+  gis: GisFlow | null;
+  placeMap: PlaceMap | null;
 
   run: (label: string, patch: Partial<Doc>, key?: string) => void;
   undo: () => void;
@@ -184,6 +208,19 @@ interface Store {
   deleteScenario: (id: string) => void;
   loadScenario: (id: string) => void;
   setCompare: (ids: string[]) => void;
+  setGeoref: (g: ProjectGeoref) => void;
+  /** Start an import: read result in, with the file's own system if it names one. */
+  gisStart: (fileName: string, source: GisSource) => void;
+  gisSetSourceCrs: (id: string) => void;
+  gisSetTargetCrs: (id: string) => void;
+  gisHover: (id: string | null) => void;
+  gisUse: (candidateId: string) => void;
+  gisCancel: () => void;
+  startPlace: (crs: string, lon: number, lat: number) => void;
+  placeMove: (dLocal: Pt) => void;
+  placeRotate: (deg: number) => void;
+  placeDone: () => void;
+  placeCancel: () => void;
   /** Replace the custom rulesets: register, save, and rerun the generators if the active rulesets changed. */
   setCustoms: (list: CustomEntry[]) => void;
   setRulesetEditor: (open: boolean) => void;
@@ -223,8 +260,23 @@ export function boundsFit(ring: Ring, w: number, h: number, inset: Insets = NO_I
   if (ring.length === 0 || availW <= 0 || availH <= 0) return { ox: cx, oy: cy, scale: DEFAULTS.startScale };
   const xs = ring.map((p) => p.x), ys = ring.map((p) => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const sc = Math.max(DEFAULTS.minScale, Math.min(DEFAULTS.maxScale, Math.min((availW - 2 * FIT_PAD) / Math.max(maxX - minX, 1), (availH - 2 * FIT_PAD) / Math.max(maxY - minY, 1))));
+  const pad = availW < 500 ? 16 : FIT_PAD; // a bottom sheet leaves little room: use less padding
+  const sc = Math.max(DEFAULTS.minScale, Math.min(DEFAULTS.maxScale, Math.min((availW - 2 * pad) / Math.max(maxX - minX, 1), (availH - 2 * pad) / Math.max(maxY - minY, 1))));
   return { scale: sc, ox: cx - ((minX + maxX) / 2) * sc, oy: cy + ((minY + maxY) / 2) * sc };
+}
+
+const centroidOf = (ring: readonly Pt[]): Pt => ({ x: ring.reduce((a, p) => a + p.x, 0) / ring.length, y: ring.reduce((a, p) => a + p.y, 0) / ring.length });
+
+/** Re-run the reprojection of an imported survey for the chosen systems. Never throws: a problem goes in `error`. */
+function gisCompute(f: GisFlow): GisFlow {
+  try {
+    const result = reprojectSource(f.source, { sourceCrs: f.sourceCrs || undefined, targetCrs: f.targetCrs || undefined });
+    if (result.needsCrs) return { ...f, result, preview: null, error: '' };
+    const targetCrs = f.targetCrs || result.targetCrs || suggestTargetCrs(f.source, result.sourceCrs!);
+    return { ...f, result, sourceCrs: result.sourceCrs ?? f.sourceCrs, targetCrs, preview: previewFromImport(result.layers, result.candidates), error: '' };
+  } catch (e) {
+    return { ...f, result: null, preview: null, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 export const useStore = create<Store>((set, get) => ({
@@ -255,6 +307,8 @@ export const useStore = create<Store>((set, get) => ({
   exportSettings: loadExportSettings(),
   scenarios: loadScenarios(),
   compareIds: [],
+  gis: null,
+  placeMap: null,
 
   run: (label, patch, key = label) => {
     const { doc, undoStack } = get();
@@ -341,7 +395,7 @@ export const useStore = create<Store>((set, get) => ({
 
   loadBoundary: (ring, others = []) => {
     set({ drawing: null, selection: {}, live: null });
-    get().run('Load site', { boundary: ring, others }, `load:${Date.now()}`);
+    get().run('Load site', { boundary: ring, others, georef: localGeoref(), reference: [] }, `load:${Date.now()}`);
     get().fit();
   },
   reset: () => {
@@ -434,6 +488,51 @@ export const useStore = create<Store>((set, get) => ({
     get().fit();
   },
   setCompare: (ids) => set({ compareIds: ids }),
+  setGeoref: (g) => get().run('Coordinate system', { georef: g }, 'georef'),
+
+  gisStart: (fileName, source) => {
+    const flow = gisCompute({ fileName, source, sourceCrs: '', targetCrs: '', result: null, preview: null, error: '', hover: null });
+    set({ gis: flow });
+    if (flow.preview) get().frameTo(flow.preview.candidates[0]?.polygon.outer ?? flow.preview.reference.flatMap((l) => l.polygons.flatMap((p) => p.outer)));
+  },
+  gisSetSourceCrs: (id) => {
+    const f = get().gis;
+    if (!f) return;
+    const next = gisCompute({ ...f, sourceCrs: id });
+    set({ gis: next });
+    if (next.preview) get().frameTo(next.preview.candidates[0]?.polygon.outer ?? next.preview.reference.flatMap((l) => l.polygons.flatMap((p) => p.outer)));
+  },
+  gisSetTargetCrs: (id) => { const f = get().gis; if (f) set({ gis: gisCompute({ ...f, targetCrs: id }) }); },
+  gisHover: (id) => { const f = get().gis; if (f) set({ gis: { ...f, hover: id } }); },
+  gisCancel: () => set({ gis: null }),
+  gisUse: (candidateId) => {
+    const f = get().gis;
+    const cand = f?.result?.candidates.find((c) => c.feature.id === candidateId);
+    if (!f || !f.result || !cand) return;
+    const origin = surveyOrigin(cand.polygon);
+    const boundary = shiftPolygon(cand.polygon, origin).outer;
+    const ref = referenceFromImport(f.result.layers, origin, candidateId);
+    const others = f.result.candidates.filter((c) => c !== cand).slice(0, 8).map((c) => ({ label: `${c.feature.layer} polygon`, ring: shiftPolygon(c.polygon, origin).outer }));
+    set({ drawing: null, streetDraft: null, selection: {}, live: null, liveStreets: null, gis: null });
+    const doc = get().doc;
+    get().run('Import survey', {
+      boundary, others, streets: [], zones: makeRoot(boundary, doc.mode),
+      georef: georefFromOrigin(f.result.targetCrs, origin), reference: ref.layers,
+    }, `survey:${newId('k')}`);
+    get().fit();
+    if (ref.dropped) set({ message: `${ref.dropped} survey features were left out of the reference layer to keep the project light.` });
+  },
+
+  startPlace: (crs, lon, lat) => {
+    const { doc } = get();
+    const pivot = doc.boundary.length >= 3 ? centroidOf(doc.boundary) : { x: 0, y: 0 };
+    set({ placeMap: { georef: placeAtLonLat(crs, { x: lon, y: lat }, pivot), pivot, rotationDeg: 0 } });
+    useUi.getState().setBasemap({ on: true });
+  },
+  placeMove: (d) => { const p = get().placeMap; if (p) set({ placeMap: { ...p, georef: moveGeoref(p.georef, d) } }); },
+  placeRotate: (deg) => { const p = get().placeMap; if (p) set({ placeMap: { ...p, rotationDeg: deg, georef: rotateGeorefAbout(p.georef, p.pivot, (deg * Math.PI) / 180) } }); },
+  placeDone: () => { const p = get().placeMap; if (p) { get().run('Place on map', { georef: p.georef }, `place:${newId('k')}`); set({ placeMap: null }); } },
+  placeCancel: () => set({ placeMap: null }),
   setCustoms: (list) => {
     const before = get().customs.map((e) => `${e.id}@${e.rev}`).join('|');
     persistCustoms(list);
@@ -505,6 +604,8 @@ export const useStore = create<Store>((set, get) => ({
     get().run('Load sample subdivision', {
       boundary: SAMPLE_SUBDIVISION_SITE,
       others: [],
+      georef: localGeoref(),
+      reference: [],
       streets: SAMPLE_SUBDIVISION_STREETS.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })),
       zones: makeRoot(SAMPLE_SUBDIVISION_SITE, 'subdivision'),
     }, `sample:${Date.now()}`);

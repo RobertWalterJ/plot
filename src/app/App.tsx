@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Canvas } from './Canvas.tsx';
 import { Palette } from './panels/Palette.tsx';
 import { WhyCard } from './panels/WhyCard.tsx';
+import { BasemapAttribution, CrsTag, PlaceCard } from './panels/GisPanels.tsx';
 import { RulesetEditor } from './panels/RulesetEditor.tsx';
 import { DetailsCard, SelectionCard } from './panels/SelectionCard.tsx';
 import { EmptyState, Legend, ResultsStrip, StepCard, StepRail, Toast, Tools } from './panels/Shell.tsx';
@@ -10,6 +11,7 @@ import { DEFAULTS } from './defaults.ts';
 import { saveDoc, useStore } from './store.ts';
 import { resetColours } from './theme.ts';
 import { useUi, type Step } from './uiStore.ts';
+import { installScrub } from './scrub.ts';
 import { useParking } from './useParking.ts';
 import { useSubdivision } from './useSubdivision.ts';
 
@@ -36,6 +38,8 @@ export function handleKey(e: KeyboardEvent): void {
   const s = useStore.getState();
   if (e.key === 'Escape') {
     if (ui.paletteOpen) ui.setPalette(false);
+    else if (ui.clean) ui.setClean(false);
+    else if (ui.isolate) ui.setIsolate(false);
     else if (ui.helpOpen) ui.setHelp(false);
     else if (s.rulesetEditorOpen) s.setRulesetEditor(false);
     else if (ui.why) ui.setWhy(null);
@@ -69,6 +73,10 @@ export function handleKey(e: KeyboardEvent): void {
     ui.setStep(Number(e.key) as Step);
   } else if (!mod && !e.altKey && !s.rulesetEditorOpen && e.key.toLowerCase() === 'f') {
     s.fit();
+  } else if (!mod && !e.altKey && !s.rulesetEditorOpen && e.key.toLowerCase() === 'h') {
+    ui.setClean(!ui.clean);
+  } else if (!mod && !e.altKey && !s.rulesetEditorOpen && e.key.toLowerCase() === 'i') {
+    ui.setIsolate(!ui.isolate);
   }
 }
 
@@ -108,6 +116,9 @@ export function App() {
   useParking();
   useSubdivision();
   useUiEffects();
+  useEffect(() => installScrub(), []);
+  const clean = useUi((s) => s.clean);
+  const isolate = useUi((s) => s.isolate);
   // One-time hint: Ctrl+K opens every command.
   useEffect(() => {
     const u = useUi.getState();
@@ -117,7 +128,7 @@ export function App() {
   }, []);
   const hasSite = useStore((s) => s.doc.boundary.length >= 3);
   return (
-    <div className="app">
+    <div className={`app${clean ? ' clean' : ''}`}>
       <div className="canvas-wrap"><Canvas /></div>
       <StepRail />
       <Tools />
@@ -129,9 +140,14 @@ export function App() {
       <DetailsCard />
       <WhyCard />
       <Toast />
+      <PlaceCard />
+      <BasemapAttribution />
+      <CrsTag />
       <Palette />
       <Shortcuts />
       <RulesetEditor />
+      {clean && <button className="chip-corner" onClick={() => useUi.getState().setClean(false)} data-testid="clean-chip">Interface hidden. H or Esc brings it back</button>}
+      {isolate && !clean && <button className="chip-corner" style={{ left: 'auto', right: 16 }} onClick={() => useUi.getState().setIsolate(false)} data-testid="isolate-chip">Isolating the selection. I or Esc returns</button>}
     </div>
   );
 }

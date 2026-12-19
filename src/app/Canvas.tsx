@@ -6,6 +6,9 @@ import { bindingFor, moveStreetNode } from './docmodel.ts';
 import { DEFAULTS } from './defaults.ts';
 import { drawGhostSite, drawScene, screenToWorld, worldToScreen } from './draw.ts';
 import { SAMPLE_SITE } from './sample.ts';
+import { chooseBasemap, drawBasemap, onTileLoaded, visibleTiles } from './basemap.ts';
+import { isGeoreferenced } from '../geo/crs.ts';
+import { drawCandidates, drawReference } from './drawSurvey.ts';
 import { drawDrawing } from './drawDrawing.ts';
 import { exportSourceFrom } from './exportAction.ts';
 import { drawSubdivision, type SubScene } from './drawSub.ts';
@@ -59,7 +62,13 @@ export function Canvas() {
   const subMode = doc.mode === 'subdivision';
   const streets = liveStreets ?? doc.streets;
   const [hover, setHover] = useState<SnapResult | null>(null);
-  const pan = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; button: number } | null>(null);
+  const pan = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; button: number; lx: number; ly: number } | null>(null);
+  const gis = useStore((s) => s.gis);
+  const placeMap = useStore((s) => s.placeMap);
+  const basemap = useUi((s) => s.basemap);
+  const showReference = useUi((s) => s.showReference);
+  const [, setTileTick] = useState(0);
+  useEffect(() => { onTileLoaded(() => setTileTick((n) => n + 1)); return () => onTileLoaded(null); }, []);
 
   void theme; void fontTick;
   const KC = colours();
@@ -67,6 +76,19 @@ export function Canvas() {
   const ring = live ?? doc.boundary;
   const layout = subMode ? null : gen.result?.options[optionIndex] ?? null;
   const blocks = doc.zones.children.filter((c) => c.kind === 'block');
+  const isolateOn = useUi((s) => s.isolate);
+  const isolateSet = useMemo(() => {
+    if (!isolateOn || !subMode || !sub.fabric) return null;
+    const f = sub.fabric;
+    if (selection.lot) { const l = f.lots.find((x) => x.id === selection.lot); return l ? { lots: [l], polys: [], massings: [] } : null; }
+    if (selection.massing !== undefined) { const m = f.massings[selection.massing]; return m ? { lots: [], polys: [m.polygon], massings: [m] } : null; }
+    if (selection.remnant !== undefined) { const r = f.remnants[selection.remnant]; return r ? { lots: [], polys: [r.polygon], massings: [] } : null; }
+    if (selection.zone && selection.zone !== doc.zones.id) {
+      const b = blocks.find((x) => x.id === selection.zone);
+      return b ? { lots: f.lots.filter((l) => l.blockId === b.id), polys: [], massings: f.massings.filter((m) => m.blockId === b.id) } : null;
+    }
+    return null;
+  }, [isolateOn, subMode, sub.fabric, selection, doc.zones, blocks]);
   const gridStep = gridStepFor(view.scale, DEFAULTS.gridTargetPx);
   const flexLots = useMemo(() => {
     if (!subMode || !sub.fabric) return new Set<string>();
@@ -113,7 +135,7 @@ export function Canvas() {
 
   const onMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     const p = pointer(e);
-    pan.current = { x: p.x, y: p.y, ox: view.ox, oy: view.oy, moved: false, button: e.evt.button };
+    pan.current = { x: p.x, y: p.y, ox: view.ox, oy: view.oy, moved: false, button: e.evt.button, lx: p.x, ly: p.y };
     if (e.evt.button === 1) e.evt.preventDefault();
   };
 
@@ -124,6 +146,12 @@ export function Canvas() {
       const dx = p.x - d.x, dy = p.y - d.y;
       if (d.moved || Math.hypot(dx, dy) > 4 || d.button === 1) {
         d.moved = true;
+        if (store.getState().placeMap) {
+          // Placing on the map: the drag moves the site over the map instead of panning.
+          store.getState().placeMove({ x: (p.x - d.lx) / view.scale, y: -(p.y - d.ly) / view.scale });
+          d.lx = p.x; d.ly = p.y;
+          return;
+        }
         store.getState().setView({ ...view, ox: d.ox + dx, oy: d.oy + dy });
         return;
       }
@@ -215,7 +243,7 @@ export function Canvas() {
                   selectedRemnant: selection.remnant,
                   selectedMassing: selection.massing,
                   selectedStall: selection.stall,
-                  flexLots, highlight: new Set(highlight),
+                  flexLots, highlight: new Set(highlight), isolate: isolateSet,
                   showNumbers, showEnvelopes,
                   walkways: sub.fabric?.walkways ?? [],
                   openSpace: sub.fabric?.openSpace ?? [],
@@ -227,8 +255,12 @@ export function Canvas() {
                   selectedStreet: selection.street,
                   violatedLots: false,
                 } : null;
+                const geo = placeMap?.georef ?? doc.georef;
+                const chosen = chooseBasemap(basemap);
+                const mapOn = (basemap.on || !!placeMap) && isGeoreferenced(geo) && !!chosen.choice;
+                if (mapOn) drawBasemap(g, visibleTiles(geo, view, viewport.w, viewport.h, chosen.choice!), view, basemap.opacity);
                 drawScene({
-                  g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, showEdgeLabels: !drawing,
+                  g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, underMap: mapOn, showEdgeLabels: !drawing, avoid: subMode ? streets.map((x) => x.points) : undefined,
                   overlay: scene || activeView.draw || sheetDrawing ? (c) => {
                     if (scene && !activeView.replaces) drawSubdivision(c, scene, view);
                     activeView.draw?.({ g: c, view, width: viewport.w, height: viewport.h });
@@ -239,7 +271,12 @@ export function Canvas() {
                   } : undefined,
                   selectedStall: selection.stall,
                 });
-                if (ring.length === 0 && !drawing && viewport.w > 0) drawGhostSite(g, SAMPLE_SITE, boundsFit(SAMPLE_SITE, viewport.w, viewport.h, fitInsets(viewport.w, viewport.h)));
+                if (showReference && !gis) drawReference(g, doc.reference, view);
+                if (gis?.preview) {
+                  drawReference(g, gis.preview.reference, view, 0.7);
+                  drawCandidates(g, gis.preview.candidates, gis.hover, view);
+                }
+                if (ring.length === 0 && !drawing && !gis && viewport.w > 0) drawGhostSite(g, SAMPLE_SITE, boundsFit(SAMPLE_SITE, viewport.w, viewport.h, fitInsets(viewport.w, viewport.h)));
               }}
             />
           </Layer>

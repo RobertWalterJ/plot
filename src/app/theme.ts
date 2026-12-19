@@ -41,7 +41,7 @@ const cache = new Map<Theme, Colours>();
 /** Fallbacks so drawing works where styles are not loaded (unit tests). */
 const FALLBACK: Colours = {
   bg: '#ffffff', ink: '#141414', rule: '#e6e6e6', red: '#e0301e', outline: '#141414', grid: '#ececec', faint: '#6b6b6b',
-  detached: '#f6ebb0', semi: '#ebcb7e', town: '#dfa455', apartment: '#c26f34', parking: '#b3afa5', open: '#6fb07f', walkway: '#e3d3a8',
+  detached: '#f7e98e', semi: '#f2b134', town: '#d9722a', apartment: '#8c3b30', parking: '#b3afa5', open: '#6fb07f', walkway: '#e3d3a8',
   road: '#eeedea', remnant: '#d8c7c0', block: '#f8f8f6', access: '#5a9bd5', swm: '#a4d8d0',
   typology: [],
 };
@@ -67,3 +67,18 @@ export const resetColours = () => cache.clear();
 
 /** Fill for a typology by its position in the mix. */
 export const typologyFill = (i: number): string => { const c = colours().typology; return c[i % c.length]!; };
+
+const lumOf = (hex: string): number => {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return 1;
+  const n = parseInt(m[1]!, 16);
+  const ch = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * ch((n >> 16) & 255) + 0.7152 * ch((n >> 8) & 255) + 0.0722 * ch(n & 255);
+};
+
+/** Dark or light text, whichever has more contrast on this fill (by luminance, not by theme). */
+export function readableOn(fill: string): string {
+  const L = lumOf(fill);
+  const onDark = (L + 0.05) / (lumOf('#141414') + 0.05), onLight = (1.05) / (L + 0.05);
+  return onDark >= onLight ? '#141414' : '#ffffff';
+}

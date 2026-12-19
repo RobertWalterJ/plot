@@ -7,6 +7,7 @@ import type { MixBasis, Typology } from '../generators/lots/index.ts';
 import type { ComplianceMode } from '../rules/index.ts';
 import { effectiveBinding, newId, updateNode, zone, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ReliefThresholds } from '../rules/index.ts';
+import { findCrs, localGeoref, type ProjectGeoref } from '../geo/crs.ts';
 import { findPattern } from '../principles/presets.ts';
 import type { Mix } from '../principles/tod.ts';
 import type { Binding } from './subdivide.ts';
@@ -86,6 +87,15 @@ export function mergePrinciples(r: Partial<Principles> | undefined): Principles 
   };
 }
 
+/** An imported survey layer kept as a quiet reference under the plan (existing buildings, lines, points). Local metres. */
+export interface RefLayer {
+  name: string;
+  role: 'boundary' | 'building' | 'road' | 'easement' | 'other';
+  polygons: Polygon[];
+  lines: Pt[][];
+  points: Pt[];
+}
+
 export interface LotMix { typologies: Typology[]; mixBasis: MixBasis }
 
 /** The saved, undoable part of a project. */
@@ -107,6 +117,10 @@ export interface Doc {
   maxLotDepth: number | null;
   relief: ReliefSettings;
   principles: Principles;
+  /** Where the project sits on the earth. Local (unreferenced) by default. */
+  georef: ProjectGeoref;
+  /** Survey layers imported for reference. */
+  reference: RefLayer[];
 }
 
 export const SITE_ID = 'site';
@@ -144,6 +158,8 @@ export const freshDoc = (): Doc => ({
   maxLotDepth: DEFAULTS.maxLotDepth,
   relief: { default: { ...DEFAULTS.reliefThresholds }, byRule: {} },
   principles: defaultPrinciples(),
+  georef: localGeoref(),
+  reference: [],
 });
 
 const isTypology = (t: unknown): t is Typology =>
@@ -170,6 +186,8 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.maxLotDepth = r.maxLotDepth === null ? null : typeof r.maxLotDepth === 'number' && r.maxLotDepth > 0 ? r.maxLotDepth : base.maxLotDepth;
   merged.relief = r.relief && r.relief.default ? { default: r.relief.default, byRule: r.relief.byRule ?? {} } : base.relief;
   merged.principles = mergePrinciples(r.principles);
+  merged.georef = sanitiseGeoref(r.georef);
+  merged.reference = Array.isArray(r.reference) ? r.reference.filter((l) => l && Array.isArray(l.polygons) && Array.isArray(l.lines) && Array.isArray(l.points)) : [];
   // Preset ids can be renamed; older saves keep working through aliases.
   // A custom ruleset that no longer exists falls back to the default for its kind.
   const known = (id: string, kind: 'zoning' | 'accessibility' | 'engineering', fallback: string) => {
@@ -320,4 +338,21 @@ export function removeReliefRule(r: ReliefSettings, ruleId: string): ReliefSetti
   const byRule = { ...r.byRule };
   delete byRule[ruleId];
   return { ...r, byRule };
+}
+
+const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+
+/** A saved georeference, or the local default when it is missing, unknown or malformed. */
+export function sanitiseGeoref(raw: unknown): ProjectGeoref {
+  if (!raw || typeof raw !== 'object') return localGeoref();
+  const g = raw as Partial<ProjectGeoref>;
+  if (typeof g.crs !== 'string' || !findCrs(g.crs)) return localGeoref();
+  const def = findCrs(g.crs)!;
+  if (def.kind === 'geographic') return localGeoref(); // degrees cannot be project coordinates
+  const out: ProjectGeoref = { crs: def.id };
+  const t = g.transform;
+  if (t && typeof t === 'object' && t.origin && finite(t.origin.x) && finite(t.origin.y) && finite(t.rotation) && finite(t.scale) && t.scale > 0) {
+    out.transform = { origin: { x: t.origin.x, y: t.origin.y }, rotation: t.rotation, scale: t.scale };
+  }
+  return out;
 }

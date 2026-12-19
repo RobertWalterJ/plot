@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { sheetSize, type Orientation, type SheetSize } from '../../io/pdfWrite.ts';
 import { downloadBytes } from '../download.ts';
 import { exportSourceFrom } from '../exportAction.ts';
+import { gisFile, lonLatAvailable, type GisKind } from '../exportGis.ts';
 import { EXPORT_SCALES, SHEETS, buildExport, exportFile, type ExportKind, type ExportSource } from '../exportPlan.ts';
 import { useStore } from '../store.ts';
 
@@ -32,6 +33,16 @@ export function ExportPanel() {
     if (!source || !plan || typeof plan === 'string') return;
     try {
       const f = exportFile(kind, source, settings, plan);
+      downloadBytes(f.name, f.data, f.mime);
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const goGis = async (kind: GisKind) => {
+    if (!source) return;
+    try {
+      const f = await gisFile(kind, doc, source);
       downloadBytes(f.name, f.data, f.mime);
       setError('');
     } catch (e) {
@@ -86,6 +97,13 @@ export function ExportPanel() {
           </>
         ) : <button disabled={!ready} onClick={() => go('csv-stats')} data-testid="export-csv-stats">CSV statistics</button>}
       </div>
+      <h3>GIS</h3>
+      <div className="row">
+        <button disabled={!ready} onClick={() => void goGis('gpkg')} data-testid="export-gpkg">GeoPackage</button>
+        <button disabled={!ready} onClick={() => void goGis('shp')} data-testid="export-shp">Shapefiles (zip)</button>
+        <button disabled={!ready || !lonLatAvailable(doc)} onClick={() => void goGis('geojson-lonlat')} data-testid="export-geojson-lonlat">GeoJSON lon/lat</button>
+      </div>
+      <p className="muted small" data-testid="gis-note">{lonLatAvailable(doc) ? 'Layers are written in the project coordinate system, styled for QGIS.' : 'This project has no coordinate system, so longitude and latitude are off. Choose one under Site, More.'}</p>
       {busy && source && <p className="muted small">Waiting for the layout to finish.</p>}
       {error && <p className="note error">{error}</p>}
       <p className="muted small">Drawings are in the site{'\u2019'}s own metre coordinates. A plan to submit needs a surveyor{'\u2019'}s base and your own checks.</p>

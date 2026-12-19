@@ -1,10 +1,12 @@
 import { useRef } from 'react';
 import { dragBoundary, nudge, percentages } from '../mixbar.ts';
-import { typologyFill } from '../theme.ts';
+import { readableOn, typologyFill } from '../theme.ts';
 import { useStore } from '../store.ts';
+import { useUi } from '../uiStore.ts';
 
 /** The housing mix as one stacked bar. Drag the handle between two segments to move share from one to the other. */
 export function MixBar() {
+  useUi((s) => s.theme);
   const mix = useStore((s) => s.doc.lotMix);
   const setMix = useStore((s) => s.setLotMix);
   const box = useRef<HTMLDivElement>(null);
@@ -36,7 +38,7 @@ export function MixBar() {
     <div data-testid="mixbar">
       <div className="mixbar" ref={box}>
         {mix.typologies.map((t, i) => (
-          <div key={t.id} className="seg-part" style={{ width: `${(shares[i]! / total) * 100}%`, background: typologyFill(i) }} title={`${t.label ?? t.id}: ${pct[i]}%`} data-testid={`mix-seg-${t.id}`} data-pct={pct[i]}>
+          <div key={t.id} className="seg-part" style={{ width: `${(shares[i]! / total) * 100}%`, background: typologyFill(i), color: readableOn(typologyFill(i)) }} title={`${t.label ?? t.id}: ${pct[i]}%`} data-testid={`mix-seg-${t.id}`} data-pct={pct[i]}>
             {shares[i]! / total > 0.1 ? `${pct[i]}` : ''}
             {i < mix.typologies.length - 1 && (
               <div className="handle" role="slider" tabIndex={0} aria-label={`Share between ${t.label ?? t.id} and ${mix.typologies[i + 1]!.label ?? mix.typologies[i + 1]!.id}`}

@@ -153,6 +153,10 @@ export interface SceneInput {
   layout: ParkingLayout | null;
   violatedIds: Set<string>;
   selectedStall?: string;
+  /** Draw the site fill see-through and skip the grid: a basemap is under the drawing. */
+  underMap?: boolean;
+  /** Street centrelines (world metres) that edge labels keep clear of. */
+  avoid?: readonly (readonly Pt[])[];
   showEdgeLabels: boolean;
   /** Drawn after the layout and before the boundary outline (subdivision scene). */
   overlay?: (g: CanvasRenderingContext2D) => void;
@@ -171,21 +175,25 @@ export function drawScene(s: SceneInput) {
   g.lineWidth = 1;
   g.beginPath();
   g.strokeStyle = C.grid;
-  for (let x = x0; x <= x1; x += step) {
-    const sx = Math.round(v.ox + x * v.scale) + 0.5;
-    g.moveTo(sx, 0); g.lineTo(sx, h);
+  if (!s.underMap) {
+    for (let x = x0; x <= x1; x += step) {
+      const sx = Math.round(v.ox + x * v.scale) + 0.5;
+      g.moveTo(sx, 0); g.lineTo(sx, h);
+    }
+    for (let y = y0; y <= y1; y += step) {
+      const sy = Math.round(v.oy - y * v.scale) + 0.5;
+      g.moveTo(0, sy); g.lineTo(w, sy);
+    }
+    g.stroke();
   }
-  for (let y = y0; y <= y1; y += step) {
-    const sy = Math.round(v.oy - y * v.scale) + 0.5;
-    g.moveTo(0, sy); g.lineTo(w, sy);
-  }
-  g.stroke();
 
   if (s.ring.length >= 3) {
     g.beginPath();
     ringPath(g, s.ring, v);
     g.fillStyle = C.block;
+    g.globalAlpha = s.underMap ? 0.55 : 1;
     g.fill();
+    g.globalAlpha = 1;
   }
 
   if (s.layout) drawLayout(g, s.layout, v, s.violatedIds, s.selectedStall);
@@ -200,19 +208,48 @@ export function drawScene(s: SceneInput) {
     g.stroke();
   }
 
-  if (s.showEdgeLabels && s.ring.length >= 3) {
-    g.font = monoFont(11);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    s.ring.forEach((a, i) => {
-      const b = s.ring[(i + 1) % s.ring.length]!;
-      const sa = worldToScreen(a, v), sb = worldToScreen(b, v);
-      if (Math.hypot(sb.x - sa.x, sb.y - sa.y) < 60) return;
-      const m = { x: (sa.x + sb.x) / 2, y: (sa.y + sb.y) / 2 };
-      const t = `${lengthM(a, b).toFixed(1)} m`;
-      labelBox(g, t, m.x, m.y, C.ink, C.bg);
-    });
-  }
+  if (s.showEdgeLabels && s.ring.length >= 3) drawEdgeLabels(g, s.ring, v, s.avoid ?? []);
+}
+
+/** Distance in pixels from a point to a segment. */
+function distToSegPx(p: Pt, a: Pt, b: Pt): number {
+  const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+  const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/**
+ * Edge lengths, set outside the boundary and clear of street centrelines.
+ * Each label tries a few places along its edge and takes the first that is
+ * at least `CLEAR_PX` from every street; it never sits on a line.
+ */
+export function drawEdgeLabels(g: CanvasRenderingContext2D, ring: Ring, v: View, avoid: readonly (readonly Pt[])[]) {
+  const C = colours();
+  const area = ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]!; return sum + (p.x * q.y - q.x * p.y); }, 0);
+  const sign = area >= 0 ? 1 : -1; // counter-clockwise rings (in world, y up) have their outside on the right of each edge; on screen that is (-dy, dx)
+  const OUT_PX = 15, CLEAR_PX = 30;
+  g.font = monoFont(11);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const streets: [Pt, Pt][] = [];
+  for (const line of avoid) for (let i = 0; i + 1 < line.length; i++) streets.push([worldToScreen(line[i]!, v), worldToScreen(line[i + 1]!, v)]);
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    const sa = worldToScreen(a, v), sb = worldToScreen(b, v);
+    const len = Math.hypot(sb.x - sa.x, sb.y - sa.y);
+    if (len < 70) return;
+    // Outward normal in screen space.
+    const nx = (-(sb.y - sa.y) / len) * sign, ny = ((sb.x - sa.x) / len) * sign;
+    const text = `${lengthM(a, b).toFixed(1)} m`;
+    // Far enough out that the text box, not just its centre, clears the line.
+    const off = OUT_PX - 7 + (g.measureText(text).width / 2) * Math.abs(nx) + 7 * Math.abs(ny);
+    for (const t of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+      const p = { x: sa.x + (sb.x - sa.x) * t + nx * off, y: sa.y + (sb.y - sa.y) * t + ny * off };
+      if (streets.some(([x, y]) => distToSegPx(p, x, y) < CLEAR_PX)) continue;
+      labelBox(g, text, p.x, p.y, C.ink, C.bg);
+      return;
+    }
+  });
 }
 
 /** A faint dashed example site with a label, shown before there is a site, so the empty canvas says what it is for. */

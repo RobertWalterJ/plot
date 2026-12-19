@@ -121,7 +121,7 @@ describe('command palette', () => {
   it('lists every step, export, pattern and setting with unique ids', () => {
     expect(new Set(cmds.map((c) => c.id)).size).toBe(cmds.length);
     for (const s of STEPS) expect(cmds.some((c) => c.label.startsWith(`Step ${s.n}`))).toBe(true);
-    expect(cmds.filter((c) => c.group === 'Export')).toHaveLength(6);
+    expect(cmds.filter((c) => c.group === 'Export')).toHaveLength(9);
     expect(cmds.filter((c) => c.group === 'Setting')).toHaveLength(SETTINGS.length);
     expect(cmds.some((c) => c.label.includes('Pattern: TOD'))).toBe(true);
     expect(cmds.some((c) => c.label.includes('Edit rulesets'))).toBe(true);
@@ -149,9 +149,9 @@ describe('command palette', () => {
 describe('interface state', () => {
   it('keeps the theme and view options under a plot: key', () => {
     const st = mem();
-    persistUi({ theme: 'dark', showNumbers: false, showEnvelopes: true, kHintSeen: true }, st);
+    persistUi({ theme: 'dark', showNumbers: false, showEnvelopes: true, kHintSeen: true, basemap: { on: true, provider: 'custom', opacity: 0.4, customUrl: 'https://t.example/{z}/{x}/{y}.png', customAttribution: 'Example' } }, st);
     expect([...st.m.keys()]).toEqual(['plot:ui']);
-    expect(loadUi(st)).toEqual({ theme: 'dark', showNumbers: false, showEnvelopes: true, kHintSeen: true });
+    expect(loadUi(st)).toEqual({ theme: 'dark', showNumbers: false, showEnvelopes: true, kHintSeen: true, basemap: { on: false, provider: 'custom', opacity: 0.4, customUrl: 'https://t.example/{z}/{x}/{y}.png', customAttribution: 'Example' } }); // the map starts off every session
     st.setItem('plot:ui', '{bad');
     expect(loadUi(st).theme).toBe('system');
   });

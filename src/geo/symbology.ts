@@ -31,7 +31,7 @@ export interface LabelStyle {
 }
 
 /** Typology fills, assigned in the order typologies appear. Same as the app's light land-use palette (styles.css, --fill-t0 to --fill-t7). */
-export const TYPOLOGY_COLOURS: readonly string[] = ['#f6ebb0', '#ebcb7e', '#dfa455', '#cc5e86', '#7b55a3', '#5a9bd5', '#a4d8d0', '#b3afa5'];
+export const TYPOLOGY_COLOURS: readonly string[] = ['#f7e98e', '#f2b134', '#d9722a', '#cc5e86', '#7b55a3', '#5a9bd5', '#a4d8d0', '#b3afa5'];
 /** Compliance is carried by hatch in the app, not colour; for a GIS the status fill is a plain grey step. */
 export const STATUS_COLOURS = { pass: '#ffffff', relief: '#c8c8c8' } as const;
 export const PARKING_COLOURS = {
@@ -41,7 +41,7 @@ export const PARKING_COLOURS = {
 export const OPEN_SPACE_COLOUR = '#6fb07f';
 
 /** Apartment tier colour by tier index from the ground up: the apartment fill mixed toward ink, 12 percent a tier, as in the app. */
-export const APARTMENT_COLOUR = '#c26f34';
+export const APARTMENT_COLOUR = '#8c3b30';
 export const tierColourHex = (k: number): string => {
   const t = Math.min(0.6, 0.12 * k);
   const a = parseInt(APARTMENT_COLOUR.slice(1), 16), b = 0x141414;
@@ -61,7 +61,7 @@ export const LAYER_SYMBOLS: Record<GisLayerId, SymbolStyle> = {
   rights_of_way: { fill: '#eeedea', outline: '#7b8189', outlineWidth: 0.2 },
   centrelines: { fill: null, outline: '#5b6168', outlineWidth: 0.3, outlineStyle: 'dash' },
   blocks: { fill: null, outline: '#7b8189', outlineWidth: 0.25, outlineStyle: 'dash' },
-  lots: { fill: '#f6ebb0', outline: '#141414', outlineWidth: 0.2 },
+  lots: { fill: '#f7e98e', outline: '#141414', outlineWidth: 0.2 },
   lot_envelopes: { fill: null, outline: '#3d444b', outlineWidth: 0.15, outlineStyle: 'dash' },
   remnants: { fill: '#d8c7c0', outline: '#141414', outlineWidth: 0.25, outlineStyle: 'dash' },
   walkways: { fill: '#e3d3a8', outline: '#7b8189', outlineWidth: 0.2 },

@@ -15,6 +15,7 @@ Source access limits (important for judging confidence):
 
 - Read directly: Planning Act, O. Reg. 544/06, O. Reg. 43/96 (current consolidation including the not-yet-in-force 2027 notes), O. Reg. 254/26, O. Reg. 216/10, O. Reg. 525/91, Registry Act, Land Titles Act, registry and land titles division regulations, ServiceOntario land registration bulletins, City of Toronto Terms of Reference, City of Toronto CADD and survey manuals, City of Toronto staff-report attachments including a real 66R reference plan.
 - Not reachable from the research environment (blocked hosts): AOLS (aols.org), files.ontario.ca (prescribed form PDFs), Ottawa, Brampton, Mississauga, Oakville, Markham, York Region, Teraview and OnLand sites. Statements about those sources come only from web-search result excerpts and are tagged [VERIFY].
+- **Update, December 2026:** the Brampton Draft Drawing Standards, the Ottawa Plan of Subdivision Terms of Reference, an Ottawa example subdivision engineering drawing set and the Ottawa Park Development Manual were later supplied and read in full. Items they resolve are marked `[RESOLVED Dec 2026]` below; the findings are in the section "Documents supplied for review (December 2026)" at the end.
 - The prescribed forms (surveyor's certificate, owner's certificate, registration certificate, schedule) were revoked from O. Reg. 43/96 in 2011 and are now issued as "prescribed forms" by the land registration authority. Their exact current text was not read. Wording quoted below comes from real plans and ministry memos, as stated.
 - Unusual date note: O. Reg. 254/26 (filed 2026-07-27) comes into force on the later of 2027-01-01 and its filing date. At research date it is not yet in force. Both the "before 2027" and "on or after 2027-01-01" rules are given below.
 
@@ -84,6 +85,7 @@ Read verbatim from https://www.ontario.ca/laws/regulation/060544 . Items that af
 - **Surveyor's certificate on a draft plan.** The statute requires the boundaries to be "certified by an Ontario land surveyor" [LAW] s. 51(17)(a). AOLS guidance (search-result excerpt of the AOLS Interpretive Guide) says a member should sign a draft plan certificate only where "the boundaries of the lands to be subdivided and their relationship to the adjacent lands are correctly shown", with "correctly" meaning sufficiently accurate for the draft plan's purposes. Ottawa draft plans use the fuller "accurately and correctly shown" form [PRACTICE, excerpt only, [VERIFY] against https://www.aols.org/site_files/content/pages/guides/2022-11-08-interpretive-guide-approved-by-council.pdf and any municipal template].
 - **Owner's authorization on a draft plan.** Typical practice (Oakville, Markham, Pickering, Scugog, Niagara-on-the-Lake examples in search excerpts): the owner authorizes a named firm "to prepare and submit this draft plan of subdivision to the [municipality] for approval". Signature, name, date. No statutory wording [PRACTICE, [VERIFY]].
 - **Approval certificates.** City of Toronto requires a "Draft Approval Certificate" on each draft plan at time of application and a "Final Approval Certificate" on each plan submitted for registration, plus owner name/signature/date and OLS name/signature/date [PRACTICE, read directly] https://www.toronto.ca/city-government/planning-development/application-forms-fees/building-toronto-together-a-development-guide/application-support-material-terms-of-reference/ (section "Draft Plan of Subdivision, Effective July 8, 2026"). Certificate wording is not on that page [VERIFY].
+- **Ottawa and Brampton [RESOLVED Dec 2026].** The Ottawa ToR asks for "the correct signature block" without giving wording, and says the plan is not valid unless it is "an embossed original copy issued by an Ontario Land Surveyor" (p. 2); the "accurately and correctly shown" wording above therefore stays unconfirmed. Brampton asks for "the applicants' certificate" on the draft plan and an OLS certification of the boundaries, again without wording (Draft Drawing Standards p. 1), plus a separate Surveyor's Certificate lot table for subdivision and condominium files (see the section at the end).
 
 ### 3.4 Toronto Terms of Reference for the draft plan (read directly, effective July 8, 2026)
 
@@ -103,12 +105,12 @@ Two City of Toronto staff-report attachments were rendered and inspected (extrac
 ### 3.6 Reserves, widenings, daylight triangles
 
 - **0.3 m reserves.** Not defined in the Planning Act text read. Appear as draft-approval conditions. Toronto condition wording: "The owner shall convey to the City all 0.3 metre (one foot) reserves shown on the plan of subdivision." (https://www.toronto.ca/legdocs/mmis/2024/sc/bgrd/backgroundfile-244243.pdf ) and "The Owner shall be required to convey to the City all 0.3 metre (one foot), if any, reserves shown on the plan." (https://www.toronto.ca/legdocs/mmis/2025/ny/bgrd/backgroundfile-253685.pdf ). Another Toronto condition says an existing 0.30 m reserve inside a proposed widening must be lifted before registration. On a real 66R plan a block is labelled `BLOCK B 0.30 RESERVE` [PRACTICE]. Registry Act s. 78(3) and LTA s. 151(2) refer to "any land designated as a reserve that is conveyed to the corporation of the municipality" [LAW].
-- **Road widenings and corner roundings.** Toronto condition: "The Owner shall dedicate all roads, corner roundings and road widenings shown on the plan." (https://www.toronto.ca/legdocs/mmis/2024/te/bgrd/backgroundfile-244461.pdf ). Planning Act s. 51(25)(c) allows a widening condition. "Corner rounding" is the Toronto term; other municipalities say "daylighting triangle" or "sight triangle" (search excerpts only, term usage [VERIFY]).
+- **Road widenings and corner roundings.** Toronto condition: "The Owner shall dedicate all roads, corner roundings and road widenings shown on the plan." (https://www.toronto.ca/legdocs/mmis/2024/te/bgrd/backgroundfile-244461.pdf ). Planning Act s. 51(25)(c) allows a widening condition. "Corner rounding" is the Toronto term; other municipalities say "daylighting triangle" or "sight triangle" (search excerpts only, term usage [VERIFY]). [RESOLVED Dec 2026 in part] Hamilton's site plan requirements use "daylight triangles" for right-of-way widening areas and "visibility triangles" for driveway sight lines, as two different things (Hamilton p. 6 and 7).
 - **Labelling.** No regulation text. [PRACTICE]: show as narrow blocks along street limits, labelled "0.3 m RESERVE", with block number if numbered as a block on the plan; widenings as blocks or as "WIDENING" labels with width in metres; corner roundings as small tinted triangles with the leg lengths (e.g. 5.0 x 5.0). Mark these as [ASSUMPTION] for the tool.
 
 ### 3.7 Typical sheet content and layout [PRACTICE]
 
-Municipal examples examined (excerpts only, hosts blocked): Ottawa, Oakville, Mississauga, Markham, Pickering, Brampton. Common to all: plan body at a metric scale, key plan, north arrow, legend, notes, land use schedule table, owner's authorization and surveyor's certificate blocks, title ("Draft Plan of Subdivision of Part of Lot x, Concession y, Geographic Township of z, Town/City of ..."), preparer title block with date and revisions. Scales: 1:500 or 1:1000 on a large sheet is typical (West Lincoln requires 1:1000 per search excerpt; Toronto boundary plans 1:100 to 1:500). Ottawa form: CAD in AutoCAD or MicroStation, metric, labelled reference bearing, referenced to the horizontal control network, signed by the property owner (search excerpt). Brampton: digital PDF preferably 24 x 36 inch (ARCH D), georeferenced (search excerpt). Sheet size is not regulated for draft plans.
+Municipal examples examined (excerpts only, hosts blocked): Ottawa, Oakville, Mississauga, Markham, Pickering, Brampton. Common to all: plan body at a metric scale, key plan, north arrow, legend, notes, land use schedule table, owner's authorization and surveyor's certificate blocks, title ("Draft Plan of Subdivision of Part of Lot x, Concession y, Geographic Township of z, Town/City of ..."), preparer title block with date and revisions. Scales: 1:500 or 1:1000 on a large sheet is typical (West Lincoln requires 1:1000 per search excerpt; Toronto boundary plans 1:100 to 1:500). Ottawa form: CAD in AutoCAD or MicroStation, metric, labelled reference bearing, signed by the property owner; [RESOLVED Dec 2026] the Ottawa ToR (p. 2) says "referenced to the Horizontal and Vertical Control Network" and that, if possible, the plan is georeferenced "in grid format ie. co-ordinated in MTM zone 9, NAD83". Brampton: [RESOLVED Dec 2026, corrected] the "preferably 24\" x 36\" (Architectural D size) landscape print format" and UTM Zone 17 NAD83 georeferencing sit in Brampton's GIS Requirement, which applies to Official Plan Amendment, Zoning By-law Amendment and Site Plan applications, not to subdivision; Brampton's draft plan section prescribes no sheet size or scale. Sheet size is not regulated for draft plans.
 
 ## 4. Registered plan of subdivision (M-plan)
 
@@ -222,7 +224,7 @@ Municipal digital standards found (search excerpts unless noted):
 - Kitchener: level-based symbology; files named with the plan series prefix `58M-` (excerpt) [VERIFY].
 - Muskoka: layers such as `SP-BOUNDARY_LINE`, `CENTRELINE`, `LOT_TXT`, `ROAD_TXT`, `PHASE_TXT`; text insertion point inside its lot or block (excerpt).
 - Richmond Hill Division F: numbered layers for draft-approved M-plans, one for subdivision unit boundary linework and one for unit numbers and road names (excerpt).
-- London, Middlesex: single AutoCAD .dwg, one layer per feature class, georeferenced NAD83 UTM Zone 17N (excerpt). Vaughan: georeferenced CAD in UTM NAD83 Zone 17 (excerpt). Ottawa: AutoCAD or MicroStation, metric, reference bearing labelled (excerpt). Brampton: DGN or DWG 2D, georeferenced, PDF 24 x 36 in (excerpt).
+- London, Middlesex: single AutoCAD .dwg, one layer per feature class, georeferenced NAD83 UTM Zone 17N (excerpt). Vaughan: georeferenced CAD in UTM NAD83 Zone 17 (excerpt). Ottawa: AutoCAD or MicroStation, metric, reference bearing labelled [RESOLVED Dec 2026, ToR p. 2]. Brampton: MicroStation DGN or AutoCAD DWG 2D, UTM Zone 17 NAD83, metres at 1:1, City level structure in an Appendix A that was not supplied, for OPA, ZBA and site plan files only [RESOLVED Dec 2026].
 
 ## 8. Reproduction specification
 
@@ -453,7 +455,8 @@ Recommendations for `plot`:
 - How plans of subdivision will be submitted after 2027-01-01 (bulletin excerpts only).
 - Daylight triangle / corner rounding labelling convention outside Toronto.
 - Whether the 110 x 160 mm registration box also applies to hard-copy plans of subdivision (s. 81 is in the electronic Part XIII; s. 13 says only "upper right corner").
-- Percent column in land-use schedules.
+- Percent column in land-use schedules. Still open after the December 2026 documents: none of them prescribes a land use schedule.
+- [RESOLVED Dec 2026] Ottawa Plan of Subdivision ToR text (scale none, key plan scale none, georeference MTM zone 9 NAD83), Brampton Draft Drawing Standards. Still open: Brampton Appendix A level structure, Ottawa's application form text.
 
 ## 11. Sources
 
@@ -471,10 +474,198 @@ Primary (read):
 - ServiceOntario land registration bulletins: https://www.ontario.ca/land-registration/2020-02-plan-approval-and-filing , https://www.ontario.ca/land-registration/2023-01-plan-filing-update , https://www.ontario.ca/land-registration/eplans-and-lt-applications , https://www.ontario.ca/land-registration/em2008-02-certificate-surveyor-ltcq-ltplus , https://www.ontario.ca/land-registration/2008-06-dedication-land-public-highway-plan-subdivision , https://www.ontario.ca/land-registration/87007-plans-subdivision-ownership-roads-owners-certificate , https://www.ontario.ca/land-registration/em199301-pins-plans-registration-or-deposit
 - City of Toronto: application support material Terms of Reference (https://www.toronto.ca/city-government/planning-development/application-forms-fees/building-toronto-together-a-development-guide/application-support-material-terms-of-reference/), draft plan page (https://www.toronto.ca/city-government/planning-development/application-forms-fees/building-toronto-together-a-development-guide/draft-plan-of-subdivision/), CADD manual and survey standards (URLs in section 7), staff-report attachments (URLs in sections 2, 3.5, 3.6, 5.3).
 
+Primary, read in December 2026 (documents supplied):
+
+- Brampton Draft Drawing Standards (last updated May 10, 2022): https://www.brampton.ca/EN/Business/planning-development/DevelopmentApplicationGuidelines/Draft%20Drawing%20Standards.pdf
+- Ottawa Plan of Subdivision Terms of Reference: https://documents.ottawa.ca/sites/default/files/plan_subdivision_tor_en.pdf
+- Ottawa subdivision example drawing set ("ideal submission"): https://documents.ottawa.ca/sites/default/files/subdivision_plan_ideal_submission_en.pdf
+- Ottawa Park Development Manual, 2nd Edition, August 2017: https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf
+
 Secondary (search-result excerpts only, [VERIFY]):
 
 - AOLS Interpretive Guide: https://www.aols.org/site_files/content/pages/guides/2022-11-08-interpretive-guide-approved-by-council.pdf
-- Brampton draft drawing standards: https://www.brampton.ca/EN/Business/planning-development/DevelopmentApplicationGuidelines/Draft%20Drawing%20Standards.pdf
-- Ottawa plan of subdivision terms of reference and application form: https://documents.ottawa.ca/sites/default/files/plan_subdivision_tor_en.pdf , https://app06.ottawa.ca/online_services/forms/ds/subdivision_en.pdf
+- Ottawa application form: https://app06.ottawa.ca/online_services/forms/ds/subdivision_en.pdf (excerpt only)
 - Municipal sample plans (Ottawa webcast, Oakville, Mississauga, Markham, Pickering), Muskoka, Kitchener, London, Middlesex, Richmond Hill digital standards (URLs surfaced by search; hosts blocked).
 - Teraview/OnLand bulletins on 2027 digital plan processes: https://www.teraview.ca/wp-content/uploads/2026/09/Bulletin-2026-06-Digital-Plans.pdf
+
+## Documents supplied for review (December 2026)
+
+Four documents were supplied after the first pass and read in full: the City of Brampton Draft Drawing Standards, the City of Ottawa Plan of Subdivision Terms of Reference, an Ottawa example subdivision drawing set labelled as the "ideal submission", and the Ottawa Park Development Manual (2nd Edition). Site plan, landscape and Hamilton material from the same batch is in the same-titled section of `site-plan-standards.md`. Page numbers are printed page numbers (for the park manual, the PDF page is the printed page plus 3). Quotes are short and limited to prescriptive items.
+
+### A. City of Brampton, Draft Drawing Standards
+
+- **Document:** "Drawing Standards", Planning, Building and Growth Management, City of Brampton, "Last Updated: May 10, 2022", 3 pages. https://www.brampton.ca/EN/Business/planning-development/DevelopmentApplicationGuidelines/Draft%20Drawing%20Standards.pdf
+- **Scope:** draft plan (p. 1), site plan (conceptual site development plan) (p. 2), elevations and roof plans (p. 2), floor plans, property survey, surveyor's certificate and GIS requirement (p. 3).
+
+Draft plan checklist (p. 1):
+
+- [ ] Show all information prescribed in Planning Act s. 51(17) (the standards cite "Section 16.1 and 34 (10.1 & 10.2)" as well; the cross reference is as printed).
+- [ ] "drawn to scale with boundaries certified by an Ontario Land Surveyor and include the applicants' certificate".
+- [ ] "All drawing dimensions must be shown in metric units."
+- [ ] The twelve s. 51(17) items, reproduced as a numbered list: certified boundaries; locations, widths and names of proposed and abutting highways; a small key plan "on a scale of not less than one centimetre to 100 metres" with adjacent land owned by the applicant, adjacent subdivisions, and the relation to the township lot or original grant; purpose of the lots; existing uses of adjoining land; approximate dimensions and layout of lots; natural and artificial features within or adjacent; domestic water supply; nature and porosity of soil; existing contours or elevations; municipal services; restrictions, covenants and easements. This matches the verbatim statute text in section 3.1 above and confirms the key plan scale `[RESOLVED Dec 2026]`.
+
+Surveyor's Certificate (subdivision and condominium files only, p. 3): "Lot/Block Number, Area (in Metres) with minimum 1 decimal, Frontage (in Metres) with minimum 1 decimal, Land Use Type". The same four columns are listed under "Residential" and under "All other lot/blocks". The document does not say whether this is a table on the plan or a separate certificate. "Area (in Metres)" is ambiguous; square metres is the reasonable reading `[ASSUMPTION]`.
+
+Site plan checklist (p. 2), 21 numbered items, in brief: title and municipal address; City file number once issued; scale (for a Site Plan Application "should be 1:200"); metric only; north arrow; summary statistics (lot area, lot coverage, building height, gross building floor area existing and proposed, floor area to be demolished, landscape area ratio, density, proportion of uses); location and dimensions of buildings including porches, garbage facilities and accessory structures; setbacks to all lot lines; key plan "within the City of Brampton with reference to nearest intersection of public roads"; current use of abutting lands; existing and proposed street widenings; all proposed access locations and widths plus existing accesses on abutting properties and across the road; parking, aisles and driveways with dimensions; landscape areas; hard surface driveways, walkways and patios with dimensions; "the full width of the municipal roadway, including all existing pavement markings"; easements; service lines; "temporary construction and material storage"; artificial or man-made features on or adjacent; and existing and proposed contours "when significant alterations to grade are proposed (Only for Official Plan Amendment and Zoning By-law Amendment applications)".
+
+Elevations and roof plans (p. 2): title and scale, grade level, type and colour of materials, roof slopes, building dimensions. Floor plans (p. 3): title and scale, overall and room dimensions, use of rooms, structural members, assemblies, plumbing fixtures. Property survey (p. 3): boundaries and dimensions, buildings with distances to lot lines, natural and artificial features including wells and septic tanks, certified by an OLS.
+
+GIS requirement, for Official Plan Amendment, Zoning By-law Amendment and Site Plan applications only (p. 3):
+
+- [ ] One 2D CAD file, "MicroStation DGN (2D) or AutoCAD DWG (2D)".
+- [ ] "georeferenced", "Universal Transverse Mercator (UTM) Zone 17 with the North American Datum 1983 (NAD83)".
+- [ ] Map units "metric, set to metres and un-scaled (1:1)"; a base seed file is available from the City on request.
+- [ ] Formatted to be "clear and legible in preferably 24\" x 36\" (Architectural D size) landscape print format", scaled proportionally by the applicant.
+- [ ] Layers or levels as set out in "the Level Structure (as shown in Appendix A)". Appendix A was not part of the document supplied.
+
+### B. City of Ottawa, Plan of Subdivision Terms of Reference
+
+- **Document:** "Plan of Subdivision Terms of Reference", City of Ottawa, 3 pages, no date printed (file properties indicate mid 2023). https://documents.ottawa.ca/sites/default/files/plan_subdivision_tor_en.pdf
+- **Three stages (p. 1):** Draft Plan (submitted with the application), Approved Draft Plan (required before a zoning by-law amendment that depends on the subdivision is accepted, pp. 1 to 3), Registered Plan (created after conditions are cleared and registered in the Land Registry Office; shows "exact surveyed boundaries, dimensions and numbering of lots and blocks", street locations and widths, and blocks for schools, parks, stormwater ponds, hydro corridors, hazard lands, environmental lands and infrastructure parcels).
+- **Contents (p. 2):** "detailed in Section 51 (17) of the Planning Act"; the City assesses against s. 51(24).
+- **Qualification (p. 2):** only holders of a Certificate of Authorization from the Association of Ontario Land Surveyors may offer cadastral surveying; "A Plan of Subdivision is not valid unless it is an embossed original copy issued by an Ontario Land Surveyor."
+
+Component 1, all applications (pp. 2 and 3):
+
+- [ ] Meet all s. 51 draft plan requirements and incorporate "the correct signature block" (no wording is given).
+- [ ] PDF "unlocked and flattened"; georeferenced CAD/BIM/GIS "may be requested".
+- [ ] "referenced to the Horizontal and Vertical Control Network and signed by the property owner".
+- [ ] Draft plan and every revision in AutoCAD or MicroStation, metric, "with reference bearing identified and labelled"; "If possible" georeferenced "in grid format ie. co-ordinated in MTM zone 9, NAD83".
+- [ ] "Linework must clearly indicate perimeter of subdivision and each lot, block or part internal to the subdivision with clear text labels."
+- [ ] "Two paper copies of all Draft Plan iterations" for legal staff.
+
+Component 2 is a process rule: a zoning by-law amendment tied to a subdivision is deemed complete only after draft approval of the subdivision (p. 3). The ToR lists "Subdivision Engineering Drawings - Ideal Drawings (except ponding of intersections)" as its resource (p. 3), which is the example set described in section C below. It prescribes no scale, key plan scale, sheet size, land use table or certificate wording.
+
+### C. City of Ottawa, example subdivision drawing set ("ideal submission")
+
+**What it is.** The ToR above links this file as its resource, and the user brief called it an example draft plan. It is not a draft plan of subdivision. It is an eleven page, 36 x 24 in (914 x 610 mm, landscape) set of subdivision engineering drawings for a fictional "SUBDIVISION PHASE 1" by a placeholder consultant and developer: a cover sheet, general notes and legend, standard road cross sections, details, a general plan of services, a plan and profile, erosion and sediment control plans, sanitary and storm drainage plans and a ponding and inlet control device plan. Its value for this project is the sheet furniture (cover, title block, legend, key plan, notes) and the lot and block labelling, not the legal content of a draft plan. The file properties date it September 2020; the sample dates printed on the sheets are placeholders ("DECEMBER 2000", "2nd SUBMISSION 01-02-15"). The grading plan is listed as sheet 6 and marked "NOT INCLUDED IN THIS SET". The sheet numbers below are the drawing numbers printed in the title block; the PDF page is the sheet number plus one for sheets 1 to 5 and equal to the sheet number from sheet 7 on. Measurements below are read off the rendered pages and are approximate (about plus or minus 5 percent).
+
+**Page 1, cover sheet (no sheet number).**
+
+- Border: a heavy outer frame with a thin inner frame, inset about 20 mm top and bottom and about 35 mm right; boxed panels carry a thick offset drop shadow at the lower right.
+- Top centre: "SUBDIVISION" in very large bold capitals (box height about 90 pt, roughly 30 mm) with "PHASE I" below at about two thirds of that size. Replace with the subdivision name and phase.
+- Left panel, "LIST OF DRAWINGS": a boxed table about 145 mm wide under the title, with a header row and columns `No.`, `TITLE`, `REV. No.`, `DATE`; the title column is wide, the other three narrow; rows are numbered 1 to 11 and list: General Notes; Standard Roadway Cross Sections; Details and Sections; General Plan; Street 2 (with stationing "STA. 0+360.000 TO STA. 0+580.833"); Grading Plan (not included in this set); Erosion and Sediment Control Plan (twice); Sanitary Drainage Plan; Storm Drainage Plan; Ponding Area and ICD Plan. The table box runs well below its last row (empty space reserved for more sheets).
+- Centre and right: a large framed key map (about 350 x 400 mm) with a compass-style north arrow in the upper right, tilted about 30 degrees clockwise from vertical, because the plan is rotated; "SCALE 1:2500" at the lower right inside the frame. On the map, the subdivision is outlined with a heavy solid black line, split into labelled areas "PHASE 1", "PHASE 2", "FUTURE PHASE" (twice) and "PARK" in sans-serif capitals; surrounding streets are drawn as thin grey linework with rotated street name labels.
+- Bottom row: three equal framed boxes with drop shadows: the municipality's logo and name; the consultant's name (large), address, telephone, fax and website at the right, a rule, and "PROJECT No. 10-100"; the developer's company name in a large serif face with address and telephone.
+- Right margin outside the frame: two vertical labels reading bottom to top, "CITY FILE No. ____" near the bottom and "CITY PLAN No. ____" above it, each with a blank rule.
+
+**Standard title block column (all other sheets).** A column about 155 to 160 mm wide fills the right of the frame from top to bottom, about 17 percent of the sheet width, in this order from the top (sheet 4 onward adds the key plan; sheets 1 to 3 start with the review box):
+
+1. Key plan box about 70 mm tall with "KEY PLAN" and "SCALE 1:12500" beneath it, north arrow in its upper right, the whole project outline shaded to show the area of the current sheet.
+2. Legend area (sheets 4 and later; on sheet 1 the legend is in the notes area, see below).
+3. Review stamp box, about 78 mm wide by 44 mm: "REVIEWED BY DEVELOPMENT REVIEW BRANCH", then `SIGNED ____`, `DATE ____` (printed with a sample "MONTH DAY, 2015"), `PLAN NUMBER ____` (sample "XXXXX"), and below it a file number pattern `#DXX-XX-XX-XXXX`.
+4. "TOPOGRAPHIC INFORMATION" (bold heading) with a two-line source note naming the OLS firm, project number and survey date; "LEGAL INFORMATION" with a source note naming the calculated plan, project number and survey date.
+5. Submission line, for example "2nd SUBMISSION 01-02-15", and below it "NOT FOR CONSTRUCTION" in large capitals (about 7 mm tall).
+6. Bench mark box: heading "BENCH MARK No. 001196530048" with "ELEVATION = 117.957 m" at the right, a note that "elevations shown on this plan are related to geodetic datum", and a short physical description of the bench mark.
+7. Revision table, columns `No.`, `DATE`, `BY`, `DESCRIPTION`; header at the bottom, newest revision at the top; about six rows of 5 mm each, two filled in the sample ("1. 00-12-12 X.X 1st SUBMISSION", "2. 01-02-15 X.X 2nd SUBMISSION").
+8. Municipality logo and name across the full width.
+9. Two boxes side by side, about 50 mm tall: a left blank box with "PROJECT No. 10-100" along its bottom, and a right box holding the engineer's seal graphic (circular, "LICENSED PROFESSIONAL ENGINEER, PROVINCE OF ONTARIO", with a signature and date placeholder). The tool must draw an empty, marked placeholder here, never a seal.
+10. Drawing title box, one or two lines in capitals about 6 to 7 mm high (for example "GENERAL PLAN OF SERVICES").
+11. Two boxes: developer's company name in a serif face at the left, and "SUBDIVISION" over "PHASE 1" at the right.
+12. Consultant's name (about 6 mm) with address, telephone, fax and website right aligned.
+13. Bottom grid, three rows by four columns: `DRAWN BY`, `CHECKED BY`, `DRAWING NO.`, `SHEET NO.`; `DESIGNED BY`, `CHECKED BY`; `SCALE`, `DATE`. The sheet number is large and centred in its cell. Scales used on the sheets: "N.T.S.", "1:1000 MAX" (general plan), "H=1:500/V=1:50" (plan and profile), "1:1000" (erosion control) and "1:750 MAX" (ponding plan).
+14. Outside the frame in the right margin, the two vertical "CITY PLAN No." and "CITY FILE No." labels repeat on every sheet.
+
+**Page 2, sheet 1, General Notes and Legend.** All text in uppercase. Four columns of numbered notes under bold underlined headings in this order: "GENERAL NOTES & SPECIFICATIONS", "STORM SEWERS", "SANITARY SEWERS", "WATER SUPPLY", "ROADWORK SPECIFICATIONS", "GRADING SPECIFICATIONS", "RETAINING WALLS", "GEOTECHNICAL REPORT". Body text about 7 pt box height (2.6 mm), headings about 22 pt box height (about 8 mm). Note 8 of the general notes: "ALL DIMENSIONS ARE IN METERS UNLESS OTHERWISE SPECIFIED." A boxed notice at the top right, in large type: "THESE NOTES ARE PROVIDED FOR EXAMPLE ONLY. FINAL NOTES TO BE PREPARED AT THE DISCRETION OF THE DESIGN ENGINEER." Below the notes, a "LEGEND" in sub-blocks headed WATERMAIN, SANITARY, STORM and BUILDING ENVELOPE, each row being a label text, a thin leader line ending in an arrowhead, and the drawn symbol at the right; a column of linework samples (curb and depressed curb, sidewalks, fences, noise barrier, phasing limits, property boundary, contour, spot elevations, flow direction, major overland flow arrow, ponding area, silt fence, rip rap, utility symbols). Pavement structure is given as a layered list by road class ("COLLECTOR ROADS", "LOCAL ROADS") with thicknesses and a total.
+
+**Page 3, sheet 2, Standard Roadway Cross Sections.** Four boxed cross sections (14.0 m, 16.5 m, 18.0 m and 24.0 m road allowances), each with dimension strings (for example 4.25 m lanes, 1.8 m sidewalk, 1.0 and 1.5 m boulevard offsets), utility positions (water, sanitary, storm, gas, joint utility trench, hydro transformer, light pole, tree), a mini title block at the lower right naming the standard drawing and its date, and a caption beneath the box listing the station range of the street it applies to (for example "STREET 2 (STA. 0+135.000 TO STA. 0+325.000)"). A fifth boxed panel carries numbered standard notes for the road allowance.
+
+**Page 4, sheet 3, Details and Sections.** Boxed typical details (service connections for townhouses and single family homes with a small table of lot width against driveway width, offset and connection position; an interconnected rear lot catch basin detail with notes), each titled in bold with "N.T.S." beneath it.
+
+**Page 5, sheet 4, General Plan of Services (the sheet closest to a subdivision plan).** Scale 1:1000 maximum.
+
+- Plan area fills the left of the frame, bleeding to the top. A boxed key plan at the top right of the title column; north arrow with a circled N, tilted with the plan.
+- Limit of subdivision: heavy dashed line labelled "LIMIT OF SUBDIVISION". Phasing limits: heavy grey dashed line with short dashes; the legend shows "PHASING LIMITS" and "PROPERTY BOUNDARY" as separate samples (thick dashes against a thin solid line).
+- Lot numbers: plain numerals centred in each lot, all lots numbered consecutively across the phase (1 to about 123), with rectangles for lot lines; blocks as "BLOCK 153" and so on, text rotated to the block's long axis. Street names "STREET 2" in capitals centred along the street, rotated to follow it. Existing adjoining registered plan labelled "EXISTING RESIDENTIAL (REG. PLAN NO. 4M-XXX)". Future phases and park labelled in larger capitals. Street labels about 11 to 14 pt box height (4 to 5 mm); the lot numerals about 8 to 10 pt box height.
+- Services drawn with thin line weights and small labelled symbols; the legend (headed "LEGEND" in bold) repeats the symbol set from sheet 1 in two columns.
+- Two data tables sit in the white space left of the title column: "INLET CONTROL DEVICE (ICD) DATA" with sub-tables "1. STREET CATCHBASIN" (columns street name, CB no., ICD type, max. release rate L/s) and "2. REAR LOT CATCHBASIN" (street name, RLCB no., ICD type, max. release rate), and a note "3. ICD TYPES AS PER CITY STANDARD". A table is drawn with thin grid lines, centred bold header, small centred text.
+
+**Page 6, sheet 5, Plan and Profile.** Plan view on the upper half at 1:500 with lot numbers and service labels; profile on the lower half at vertical 1:50, a boxed grid with elevations labelled at both left and right edges, and a table of rows beneath ("PROPOSED GRADES", "TOP OF WATERMAIN", "STORM INVERT", "SANITARY INVERT", "CENTERLINE CHAINAGE") with values written vertically. "MATCHLINE STA. 0+360.000" and "REFER TO DWG No. 20" annotations mark continuation.
+
+**Pages 7 and 8, sheets 7 and 8, Erosion and Sediment Control.** Plan at 1:1000 with contours, silt fence and flow direction symbols in the legend, a boxed "TEMPORARY SEDIMENT BASIN" volume summary, boxed numbered notes, a "MONITORING OF SEDIMENT AND EROSION CONTROLS" box and a boxed disclaimer that the plan is only a construction aid.
+
+**Pages 9 and 10, sheets 9 and 10, Sanitary and Storm Drainage Plans.** Plan with drainage area boundaries as heavy solid black lines; each drainage area labelled with a circle split into two (upstream and downstream manhole above, area in hectares and population below for sanitary; area and runoff coefficient for storm); external areas in dashed boxes with "A=", population and flow, and a note "PER FUNCTIONAL SERVICING REPORT DATED ____".
+
+**Page 11, sheet 11, Ponding Area and ICD Plan.** Plan at 1:750 maximum; ponding areas as hatched shapes tagged "PA-1" to "PA-30" in small boxes; a "PONDING AREA TABLE" (columns: area number, maximum static ponding depth (m), maximum static ponding elevation (m), maximum static ponding volume (m3), maximum static ponding area (m2), maximum 100 year ponding depth), and the ICD data tables repeated.
+
+**General features worth copying for any sheet set from this example:** uppercase text throughout; a consistent title column on the right at the same position on every sheet; the key plan, legend, review box, bench mark, revisions, seal placeholder and title boxes in a fixed vertical order; every plan with a north arrow and a stated scale in the bottom grid; the sheet list on the cover with revision number and date columns; and a status line ("NOT FOR CONSTRUCTION") on every sheet.
+
+### D. City of Ottawa, Park Development Manual (2nd Edition, August 2017)
+
+- **Document:** "Park Development Manual, 2nd Edition", City of Ottawa, August 2017, 106 pages. https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf Chapters read: 2 (park and pathway classification), 3 (process, skimmed), 4 (submission standards) and 5.1 (design criteria), plus the glossary.
+- **Role in a draft plan:** the City Park Planner "comments on park block size, shape, and location" at draft plan review (p. 37); park block sizes and locations are approved on the 4M-plan (p. 38). A Facility Fit Plan is a subdivision requirement that shows the proposed amenities, buffers and setbacks fit within the park block (p. 60).
+- **Unsuitable land (p. 12):** the City may refuse as parkland "hazardous or flood prone lands; wetlands and woodlots retained for conservation purposes; steep or unstable slopes; ... hydro rights-of-way or easements" and land for stormwater facilities, roads and walkways. At its discretion it may also refuse valley lands, watercourse corridors, environmental constraint lands and buffers, and transportation corridors.
+
+**Measurable park block guidelines (pp. 15 to 26).** All are guidelines or "preferred" values, not by-law minimums, except where the word "shall" is used.
+
+| Park type | Size | Frontage on abutting streets | Service radius | Location and shape |
+|---|---|---|---|---|
+| District Park | 10 ha minimum | "Preferred minimum 75% continuous frontage" | city and district wide | serves several communities; along an arterial with a major transit route where possible |
+| Community Park | 3.2 ha minimum, 10 ha maximum | "Preferred minimum 50% continuous frontage" | community wide | along collector roads, generally at major intersections; near a transit stop |
+| Neighbourhood Park | 1.2 ha minimum, 3.2 ha maximum | "Preferred minimum of 50% frontage" | about 10 minutes or 800 m walk | generally along local roads; in an offset grid pattern, integrated "as a complete block or part of a block" |
+| Parkette | 0.4 ha minimum, 1.2 ha maximum | "Preferred minimum of 50% frontage" | about 2 to 5 minutes or 200 to 450 m | along local roads; "Rectangular in shape" (guideline, p. 22); also integrated as a complete block or part of a block |
+| Urban Parkette | 0.2 ha to 0.4 ha | preferred minimum 50% | 200 to 450 m in residential areas | rectangular (p. 24); inner urban, mixed use, main streets |
+| Urban Plaza | 400 m2 minimum | preferred minimum 50% | varies | as above |
+| Woodland Park | 1.2 ha minimum, 3.2 ha maximum | "Minimum 25% street frontage" | about 800 m, where needed | only where an established woodland exists |
+
+Other numeric targets: canopy target 30 percent for District, Community, Neighbourhood parks and Parkettes (20 to 50 percent for Urban Parkettes); naturalization target 20 percent for District and Community Parks, "site specific" for the others (pp. 15 to 24). Parking: on site for District Parks; on site or in a lay-by for Community Parks; on street preferred for Neighbourhood Parks; none for Parkettes and Urban Parkettes. Sidewalks along street frontages (Neighbourhood, Community, District) or "in new neighbourhoods" (Parkette).
+
+**What the manual does not give.** There is no minimum frontage in metres, no minimum depth or width, no length-to-width ratio and no slope limit for a park block as a whole. "Rectangular" is stated only for Parkettes and Urban Parkettes. "Shape" is judged case by case by the Park Planner. These are open questions for maintainers, not values to invent.
+
+**Other measurable criteria usable as layout checks:**
+
+- Zoning for park blocks (p. 89): zone O1; minimum front yard setback for park structures 7.5 m; maximum structure height 11 m; maximum lot coverage 20 percent.
+- Sports fields (p. 92): preferred north-south long axis; set back at least 20 m from property lines or adjacent facilities and at least 10 m from plantings; drainage cross slopes not over 2 percent.
+- Outdoor rinks (pp. 91 and 92): an ice surface should have no drain and not sit on a slope; boarded rinks at least 1.2 km apart; double un-boarded surfaces at least 0.6 km apart.
+- Pathways (pp. 28 to 30, 89): recreational path width 2.0 to 3.0 m, clearance 4.0 to 5.0 m (1.0 m each side), vertical clearance 3.0 m, desirable grades 0 to 5 percent, one main path per park designed for maintenance vehicles at least 2.4 m wide of asphalt with 3.5 m vertical clearance; nature trail width 1.5 to 2.0 m. Older adult guidance recommends at most 7 percent where possible; paved areas drained at 1 to 2 percent; verges beside paths under 5 percent (pp. 100 to 102).
+- Planting (p. 89): conifers 4.5 m and deciduous trees 1.5 m from path edges, benches and entries. Critical root zone is "DBH × 10cm" (p. 90). Distinctive trees are those over 50 cm dbh (p. 76). A Park Woodlot Management Plan is required if a preserved continuously treed area exceeds 0.25 ha (2,500 m2) (p. 76).
+- Developer block preparation (p. 13): 1.5 m chain link fence without gates adjacent to residential lots and ravine lands; sanitary, stormwater, 50 mm minimum water service and hydro stubbed 2 m inside the property line; grading for positive surface drainage in line with the subdivision grading plan.
+- Demonstration plan sizes (pp. 79 to 84): a 0.04 ha plaza, 0.8 ha Parkette, 1.2 ha Neighbourhood Park and 3.2 ha Community Park, with a mini soccer field of about 36.5 m x 54.8 m (the concept plan sample prints 37.5 m x 55 m), a full soccer field of 54.8 m x 91.8 m plus run-off zone, and a double tennis court area of 31 m x 37 m.
+
+**Park drawing submissions (pp. 60 to 75):**
+
+| Drawing | Sheet size | Scale | Required content (selected) |
+|---|---|---|---|
+| Facility Fit Plan (p. 60) | varies with the park | 1:300 for urban parkettes, parkettes and neighbourhood parks; 1:500 for community and district parks; woodland parks vary | north arrow, legend, scale bar, date, key plan "showing location with respect to the street network", address, concept plan title block, critical dimensions of all amenities; may overlay an aerial photo |
+| Community Overview Plan (p. 62) | A3 minimum | "1:500 max" | north arrow "oriented to top of page", legend, scale bar, revision date, key plan, title block; each park numbered with its size; land uses, school blocks, open space types and path types differentiated in the legend |
+| Concept Plan (p. 66) | A1 minimum | "1:500 max" | as above plus notes or design intent, existing plants retained, removed or relocated, easements, adjacent stormwater facilities, turf treatments |
+| Presentation Plan (p. 68) | A1 minimum | "1:500 max" | coloured rendering with bilingual labels |
+| Working drawings, first to third submission and as-built (pp. 70 to 74) | A1 minimum | "1:500 max" | north arrow, legend, key plan, City standard title block (owner or applicant, consultant, project name and address, drawing title and number, scale bar, date, revisions, landscape architect's stamp), plant table with common and botanical names, size and quantity |
+
+"1:500 max" is read as no smaller than 1:500. Title sheet (p. 75): owner, municipality, key plan, development name "including Planning Subdivision File Number and 4M-plan number", park name and address, consultants, list of drawings, date. The Area Parks Plan (p. 64) is a document: cover, table of contents, community overview plan, a table of areas, budgets and status per park (columns park, type, area (ha), budget or status), an amenity matrix per park, and cost estimates. The sample plan sheets show a title block along the right edge, a revision table, a plant list, a City approval stamp area and a bilingual disclaimer.
+
+### E. What the documents confirm or contradict in this file's `[VERIFY]` and excerpt items
+
+| Item | Result |
+|---|---|
+| Ottawa: draft plan tied to horizontal control, owner signature (3.7) | Confirmed and extended: horizontal and vertical control network. |
+| Ottawa: MTM zone 9 (4.2 note on grid bearings) | Confirmed for the draft plan ("MTM zone 9, NAD83"), as a preference ("If possible"). The combined scale factor was not in the document. |
+| Brampton: digital PDF 24 x 36 in, georeferenced, DGN or DWG (3.7, 7) | Corrected: applies to OPA, ZBA and site plan files, not to subdivision; UTM Zone 17 NAD83. |
+| Draft plan key plan scale (3.4) | Confirmed in Brampton's list: "not less than one centimetre to 100 metres". |
+| Brampton "Representative for Land Registrar" line (8.3) | Not addressed by any supplied document; stays `[VERIFY]`. |
+| Surveyor's certificate wording on draft plans (3.3) | Not provided by Ottawa or Brampton; stays `[VERIFY]`. |
+| Land use schedule layout and the percent column (8.2) | No supplied document prescribes one; Brampton's lot table (lot or block number, area, frontage, land use) is the only tabular rule found. |
+| Daylight or sight triangle terminology (3.6) | Hamilton separates "daylight triangles" (widening) from "visibility triangles" (driveways). |
+
+### Changes for the sheet builders
+
+Draft plan of subdivision builder:
+
+1. Keep the key plan at a scale of 1 cm to 100 m or larger (1:10 000 or larger). Do not copy the 1:12 500 key plan on the Ottawa example sheets: it is an engineering drawing set, not a draft plan.
+2. Add an optional "Surveyor's Certificate lot table" schedule in the Brampton form: lot or block number, area in square metres to at least one decimal, frontage in metres to at least one decimal, land use type. Compute frontage from the street-line segment of each lot and label it "computed from drawing geometry, not surveyed".
+3. Label the reference bearing, state the coordinate reference in a note, and add an Ottawa preset (MTM zone 9, NAD83) and a Brampton CAD preset (UTM zone 17, NAD83, metres at 1:1). Present both as user choices.
+4. CAD and PDF output: one closed polygon per lot, block or part plus the subdivision perimeter, each with a text label placed inside; flattened, unlocked PDF for Ottawa; no sheet size is mandated for draft plans, so default to the user's choice and offer 24 x 36 in landscape only as a preference.
+5. Draw the signature and certificate blocks as empty, marked placeholders ("the correct signature block" has no wording here). Never draw a seal; add the note that an Ontario Land Surveyor issues the embossed original.
+6. Park block advisories (non-blocking): flag a park block whose area is outside the size band of its chosen type, whose frontage share on abutting streets is below the preferred minimum (75 percent District, 50 percent Community, Neighbourhood, Parkette and Urban Parkette, 25 percent Woodland), or whose shape is not rectangular for Parkettes. Cite the manual page. Put the missing numeric limits (minimum frontage in metres, depth, slope) in the rulesets open questions list.
+7. Lot and block labelling, following the Ottawa example: consecutive lot numerals centred in each lot; block labels rotated to the block's long axis; street names in capitals along the centreline; adjoining registered plans labelled "EXISTING ... (REG. PLAN NO. 4M-XXX)"; phase areas ("PHASE 1", "FUTURE PHASE", "PARK") in larger capitals on the key map.
+
+Registered-plan style builder:
+
+8. Keep "PLAN 4M-____" (Ottawa-Carleton series) as an empty placeholder and show the registered plan's lot, block and part numbering exactly as the draft plan produced it. The ToR says the legal document shows "exact surveyed boundaries, dimensions and numbering", so values must come from user-supplied survey data, not computed geometry, and the sheet must say so.
+9. Show park, school, stormwater and other blocks by purpose label (the ToR lists them), with area, so the Park Planner's size check can be read from the plan.
+
+Site plan builder (see also the same-titled section of `site-plan-standards.md`):
+
+10. Add the Brampton site plan items missing from the common set: full width of the adjoining municipal roadway with existing pavement markings, accesses on abutting properties and across the road, temporary construction and material storage, existing and proposed street widenings, and floor area to be demolished.
+11. Offer a multi-sheet "engineering set" template modelled on the Ottawa example: a cover with list of drawings (number, title, revision, date), a fixed right-hand title column in the order above, a status line, a revision table with the newest row on top, a bench mark note, and vertical file number labels in the right margin. All seal, review stamp and signature areas stay empty placeholders.
+12. Facility Fit Plan preset for Ottawa park blocks: 1:300 for parkettes and neighbourhood parks, 1:500 for community and district parks, with critical dimensions, a key plan to the street network, and a rink, field and path layout checker using the setbacks, cross slopes and path widths above.

@@ -18,12 +18,22 @@ export const STEPS: { n: Step; label: string; title: string }[] = [
 
 export const UI_KEY = 'plot:ui';
 
-interface Saved { theme: ThemePref; showNumbers: boolean; showEnvelopes: boolean; kHintSeen: boolean }
+export interface BasemapSettings {
+  /** Tiles are requested only while this is on (it starts off every session). */
+  on: boolean;
+  provider: 'osm' | 'custom';
+  opacity: number;
+  customUrl: string;
+  customAttribution: string;
+}
+export const defaultBasemap = (): BasemapSettings => ({ on: false, provider: 'osm', opacity: 0.7, customUrl: '', customAttribution: '' });
+
+interface Saved { theme: ThemePref; showNumbers: boolean; showEnvelopes: boolean; kHintSeen: boolean; basemap: BasemapSettings }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 export function loadUi(storage: Store | undefined = globalThis.localStorage): Saved {
-  const d: Saved = { theme: 'system', showNumbers: true, showEnvelopes: true, kHintSeen: false };
+  const d: Saved = { theme: 'system', showNumbers: true, showEnvelopes: true, kHintSeen: false, basemap: defaultBasemap() };
   try {
     const raw = storage?.getItem(UI_KEY);
     if (!raw) return d;
@@ -33,6 +43,13 @@ export function loadUi(storage: Store | undefined = globalThis.localStorage): Sa
       showNumbers: r.showNumbers !== false,
       showEnvelopes: r.showEnvelopes !== false,
       kHintSeen: r.kHintSeen === true,
+      basemap: {
+        on: false,
+        provider: r.basemap?.provider === 'custom' ? 'custom' : 'osm',
+        opacity: typeof r.basemap?.opacity === 'number' && r.basemap.opacity >= 0.1 && r.basemap.opacity <= 1 ? r.basemap.opacity : 0.7,
+        customUrl: typeof r.basemap?.customUrl === 'string' ? r.basemap.customUrl : '',
+        customAttribution: typeof r.basemap?.customAttribution === 'string' ? r.basemap.customAttribution : '',
+      },
     };
   } catch {
     return d;
@@ -61,9 +78,15 @@ interface Ui extends Saved {
   helpOpen: boolean;
   detailsOpen: boolean;
   cardOpen: boolean;
+  /** Hide all interface, keep keys and the palette. */
+  clean: boolean;
+  /** Dim everything but the selection. */
+  isolate: boolean;
   view: ViewId;
   legendOpen: boolean;
   toast: string;
+  /** Show the imported survey layers under the plan. */
+  showReference: boolean;
   /** Ids to mark with the selection outline (the places of a ledger row). */
   highlight: string[];
   why: WhyTarget | null;
@@ -73,6 +96,8 @@ interface Ui extends Saved {
   setHelp: (open: boolean) => void;
   setDetails: (open: boolean) => void;
   setCardOpen: (open: boolean) => void;
+  setClean: (on: boolean) => void;
+  setIsolate: (on: boolean) => void;
   setView: (v: ViewId) => void;
   setLegend: (open: boolean) => void;
   setHighlight: (ids: string[]) => void;
@@ -80,6 +105,8 @@ interface Ui extends Saved {
   markKHintSeen: () => void;
   setTheme: (t: ThemePref) => void;
   setShow: (patch: Partial<Pick<Saved, 'showNumbers' | 'showEnvelopes'>>) => void;
+  setBasemap: (patch: Partial<BasemapSettings>) => void;
+  setShowReference: (on: boolean) => void;
   showToast: (m: string) => void;
   /** Go to a step, open a More section and focus a control. */
   reveal: (r: Reveal) => void;
@@ -98,13 +125,18 @@ export const useUi = create<Ui>((set, get) => ({
   helpOpen: false,
   detailsOpen: false,
   cardOpen: true,
+  clean: false,
+  isolate: false,
   view: 'mockup',
   legendOpen: true,
   toast: '',
   highlight: [],
   why: null,
+  showReference: true,
   setStep: (step) => set({ step, cardOpen: true }),
   setCardOpen: (cardOpen) => set({ cardOpen }),
+  setClean: (clean) => set({ clean }),
+  setIsolate: (isolate) => set({ isolate }),
   setMore: (key, open) => set((s) => ({ more: { ...s.more, [key]: open } })),
   setPalette: (paletteOpen) => set({ paletteOpen, helpOpen: false }),
   setHelp: (helpOpen) => set({ helpOpen, paletteOpen: false }),
@@ -115,19 +147,26 @@ export const useUi = create<Ui>((set, get) => ({
   setWhy: (why) => set({ why }),
   markKHintSeen: () => {
     const s = get();
-    persistUi({ theme: s.theme, showNumbers: s.showNumbers, showEnvelopes: s.showEnvelopes, kHintSeen: true });
+    persistUi({ theme: s.theme, showNumbers: s.showNumbers, showEnvelopes: s.showEnvelopes, kHintSeen: true, basemap: s.basemap });
     set({ kHintSeen: true });
   },
   setTheme: (theme) => {
     applyTheme(theme);
     resetColours();
     const s = get();
-    persistUi({ theme, showNumbers: s.showNumbers, showEnvelopes: s.showEnvelopes, kHintSeen: s.kHintSeen });
+    persistUi({ theme, showNumbers: s.showNumbers, showEnvelopes: s.showEnvelopes, kHintSeen: s.kHintSeen, basemap: s.basemap });
     set({ theme });
   },
+  setBasemap: (patch) => {
+    const s = get();
+    const basemap = { ...s.basemap, ...patch };
+    persistUi({ theme: s.theme, showNumbers: s.showNumbers, showEnvelopes: s.showEnvelopes, kHintSeen: s.kHintSeen, basemap });
+    set({ basemap });
+  },
+  setShowReference: (showReference) => set({ showReference }),
   setShow: (patch) => {
     const s = { ...get(), ...patch };
-    persistUi({ theme: s.theme, showNumbers: s.showNumbers, showEnvelopes: s.showEnvelopes, kHintSeen: s.kHintSeen });
+    persistUi({ theme: s.theme, showNumbers: s.showNumbers, showEnvelopes: s.showEnvelopes, kHintSeen: s.kHintSeen, basemap: s.basemap });
     set(patch);
   },
   showToast: (toast) => {
