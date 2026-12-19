@@ -9,7 +9,9 @@ survey, parcel or client. Coordinates and names are invented.
 - `parking-site-1ha.geojson`: an irregular five-sided site of about 1.1 ha in metres, used by the parking generator tests and the Phase 1 acceptance test.
 - `subdivision-10ha.json`: a 400 m by 250 m parcel (10 ha) with four sketched local street centrelines, used by the road, lot and zone tree tests and the Phase 2 acceptance test.
 - `curved-site.json`: an irregular four-sided site of about 6 ha with a curved local street (meeting the site edge at a glancing angle) and a straight street, used by the irregular-site tests.
-- `curvilinear-site.json`: an invented irregular nine-sided site of about 11 ha for curvilinear street pattern tests (no real parcel). The same outline is the "Sample suburb" in the app.
+- `curvilinear-site.json`: an invented irregular nine-sided site of about 11 ha for curvilinear street pattern tests (no real parcel). The same outline is the "Sample suburb" in the app, and `streets` holds the layout the curvilinear proposer makes for it (`test/principles/curvilinear-layout.test.ts` checks that it still matches; regenerate it when the proposer changes).
+- `curvilinear-l-site.json`: an invented L-shaped site of about 8 ha, used to check the curvilinear proposer on an irregular outline.
+- `curvilinear-narrow-site.json`: an invented long, narrow site of about 6 ha (600 m by 100 m), used the same way.
 - `survey-utm17.dxf`: invented survey-style drawing in NAD83 / UTM zone 17N metres: a five-sided lot on layer `PROP`, a building on `BLDG`, a street line on `ROAD-CL`, and a larger sheet frame on layer `0`. Made by `scripts/make-gis-fixtures.ts`.
 - `survey-lonlat.geojson`: the same lot and building in WGS 84 longitude and latitude (RFC 7946), with a `layer` property.
 - `survey-utm17-shp.zip`: the same lot and building as zipped Shapefiles with `.prj`, `.cpg` and `.qml`, written by `src/io/shpWrite.ts`.

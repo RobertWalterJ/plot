@@ -42,6 +42,12 @@ async function guardNetwork(pg, counts) {
 }
 const expectStalls = process.env.E2E_EXPECT_STALLS === '1';
 
+
+const go1 = (pg) => pg.getByTestId('step-1').click();
+const go2 = (pg) => pg.getByTestId('step-2').click();
+const go4 = (pg) => pg.getByTestId('step-4').click();
+const go5 = (pg) => pg.getByTestId('step-5').click();
+
 const freePort = () => new Promise((resolve, reject) => {
   const s = createServer();
   s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
@@ -822,6 +828,204 @@ try {
     await pg.screenshot({ path: process.env.E2E_SHOT_CULDESAC ?? '/tmp/plot-curves-culdesac.png' });
     console.log('screenshot: cul-de-sac close-up');
     check(errs.length === 0, `no console errors on the curved sample ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+
+
+  // Terrain, grading and yield: import a topo file, see terrain, grade the sample layout, read the checks, open Yield, Quick yield and Quick zoning.
+  {
+    const SHOTS = process.env.E2E_SHOT_DIR ?? '/tmp/plot-shots';
+    mkdirSync(SHOTS, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', deviceScaleFactor: 2, acceptDownloads: true });
+    const pg = await ctx.newPage();
+    await guardNetwork(pg, {});
+    const errs = [];
+    pg.on('pageerror', (e) => errs.push(String(e)));
+    pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    await pg.goto(url);
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const stale0 = () => pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    const gradeDone = () => pg.waitForFunction(() => /done/i.test(document.querySelector('[data-testid="grade-status"]')?.textContent ?? ''), null, { timeout: 60000 });
+    const moreOpen = async (id) => { const t = pg.getByTestId(`more-${id}`); if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click(); };
+    const text = (id) => pg.getByTestId(id).innerText();
+
+    // Quick yield needs no site at all.
+    await pg.getByTestId('empty-quick-yield').click();
+    await pg.waitForSelector('[data-testid="quick-yield"]');
+    check((await pg.getByTestId('quick-error').count()) === 1, 'Quick yield asks for a parcel area when there is no site');
+    await pg.getByTestId('quick-area').fill('10');
+    await pg.waitForSelector('[data-testid="quick-result"]');
+    const q3 = async (key) => ['low', 'likely', 'high'].map((c) => pg.getByTestId(`quick-${key}-${c}`).innerText());
+    const nums = async (key) => (await Promise.all(await q3(key))).map((t) => Number(t.replace(/[^0-9.\-]/g, '')));
+    for (const method of ['density', 'fsi', 'lots']) {
+      await pg.getByTestId(`quick-method-${method}`).click();
+      const [lo, mid, hi] = await nums('units.total');
+      check(lo <= mid && mid <= hi && hi > 0, `Quick yield by ${method}: low <= likely <= high (${lo}, ${mid}, ${hi})`);
+    }
+    check(/Estimate/.test(await text('quick-label')), 'Quick yield is labelled an estimate');
+    const [qdl] = await Promise.all([pg.waitForEvent('download'), pg.getByTestId('quick-csv').click()]);
+    check(/quick-yield\.csv$/.test(qdl.suggestedFilename()), 'Quick yield downloads a CSV');
+    await pg.getByTestId('yield-close').click();
+
+    // A sample subdivision, then a topo file.
+    await pg.getByTestId('empty-sample').click();
+    await stale0();
+    await go1(pg);
+    await pg.getByTestId('topo-input').setInputFiles('fixtures/topo-synthetic.dxf');
+    await pg.waitForSelector('[data-testid="topo-counts"]');
+    await pg.waitForFunction(() => /spot heights/.test(document.querySelector('[data-testid="topo-counts"]')?.textContent ?? ''), null, { timeout: 20000 });
+    check(/455 spot heights/.test(await text('topo-counts')), `the topo import reads the spot heights (${await text('topo-counts')})`);
+    check((await text('topo-datum-line')).includes('CGVD28'), 'the datum named in the file is recorded');
+    check((await pg.getByTestId('open-elevation').isDisabled()), '"Use open elevation data" is a disabled item with a note');
+    const sev = await pg.locator('[data-testid="topo-warnings"] li').evaluateAll((els) => els.map((e) => e.getAttribute('data-severity')));
+    const order = { blocking: 0, warn: 1, info: 2 };
+    check(sev.length > 0 && sev.every((v, i) => i === 0 || order[sev[i - 1]] <= order[v]), `warnings are listed worst first (${sev.join(', ')})`);
+    await pg.getByTestId('more-topo').click();
+    check((await pg.locator('[data-testid="topo-layers"] tbody tr').count()) >= 1, 'the layer role table lists the layers');
+    await pg.getByTestId('topo-datum').fill('CGVD2013');
+    check((await text('topo-datum-line')).includes('CGVD2013'), 'the datum can be recorded by hand');
+    await pg.waitForSelector('[data-testid="topo-warnings"] li:has-text("does not convert")', { timeout: 10000 });
+    check(true, 'a datum that differs from the file is flagged, not converted');
+    await pg.getByTestId('topo-datum').fill('CGVD28');
+
+    // Terrain view: off by default, then on.
+    check((await pg.getByTestId('terrain-toggle').isChecked()) === false, 'the Terrain view is off by default');
+    await pg.getByTestId('terrain-toggle').check();
+    await pg.waitForTimeout(600);
+    check((await pg.getByTestId('terrain-shade-hillshade').getAttribute('aria-pressed')) === 'true', 'the Terrain view starts with hillshade, contours, flow and ponding');
+    await pg.getByTestId('more-topo').click();
+    await pg.getByTestId('terrain-controls').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await pg.mouse.move(1150, 760);
+    await pg.screenshot({ path: `${SHOTS}/ui-terrain.png` });
+    await pg.getByTestId('terrain-shade-slope').click();
+    check((await pg.getByTestId('slope-legend').locator('li').count()) === 5, 'slope bands come with a five-class legend');
+    await pg.getByTestId('terrain-shade-hillshade').click();
+
+    // Grading view.
+    await go5(pg);
+    check((await pg.getByTestId('view-grading').count()) === 1, 'the Grading view is offered once there is ground');
+    await pg.getByTestId('view-grading').click();
+    await gradeDone();
+    await pg.waitForTimeout(500);
+    check((await text('grading-preliminary')).includes('A licensed engineer designs and seals the final grading plan.'), 'the grading screen carries the preliminary line');
+    await pg.getByTestId('terrain-toggle').count();
+    await pg.mouse.move(1150, 760);
+    // Click a lot, then pin its first floor by typing a level.
+    const [lx, ly] = W2S(100, 65);
+    await pg.mouse.click(lx, ly);
+    await pg.waitForSelector('[data-testid="lot-grading"]');
+    const before = Number(await pg.getByTestId('ffe-input').inputValue());
+    await pg.getByTestId('ffe-input').fill(String(before + 0.35));
+    await pg.waitForFunction(() => document.querySelector('[data-testid="pin-count"]')?.textContent?.startsWith('1 '), null, { timeout: 5000 });
+    check(true, 'typing a first-floor level pins it');
+    await pg.waitForTimeout(900);
+    await gradeDone();
+    await pg.waitForTimeout(500);
+    const after = Number(await pg.getByTestId('ffe-input').inputValue());
+    check(Math.abs(after - (before + 0.35)) < 0.006, `the pinned level is held by the next run (${before} to ${after})`);
+    await pg.screenshot({ path: `${SHOTS}/ui-grading.png` });
+    await pg.getByTestId('ffe-unpin').click();
+    await pg.getByTestId('grading-ground-cutfill').click();
+    check((await pg.getByTestId('cutfill-legend').count()) === 1, 'the cut and fill map has a legend');
+    await pg.getByTestId('grading-ground-none').click();
+    await pg.getByTestId('grading-show-spots').click();
+    await pg.getByTestId('selection-close').click();
+
+    // Check step: grading violations by rule, earthwork, stormwater.
+    await go4(pg);
+    await pg.waitForSelector('[data-testid="grading-groups"]');
+    const groupCount = await pg.getByTestId('grading-group').count();
+    check(groupCount >= 1, `grading violations are grouped by rule (${groupCount} rules)`);
+    const cite = await pg.getByTestId('grading-group').first().innerText();
+    check(/Design Criteria|Building Code/.test(cite), 'each rule group carries its citation');
+    check((await pg.getByTestId('not-checked').count()) === 1, 'rules with no standard loaded are listed quietly');
+    const cut = Number((await text('cut-value')).replace(/[^0-9]/g, '')), fill = Number((await text('fill-value')).replace(/[^0-9]/g, ''));
+    check(cut + fill > 0, `earthwork has numbers (cut ${cut} m3, fill ${fill} m3)`);
+    await pg.getByTestId('why-cut').click();
+    check((await text('why-formula')).includes('cell'), 'the earthwork number opens a Why card with its formula');
+    await pg.getByTestId('why-close').click();
+    await pg.getByTestId('why-storage').click();
+    check(/Storage estimate/i.test(await text('why-card')), 'stormwater storage opens a Why card');
+    await pg.getByTestId('why-close').click();
+    check((await text('excess-soil-note')).length > 20, 'the excess soil note is shown');
+    await gradeDone();
+    await pg.getByTestId('grading-check').scrollIntoViewIfNeeded();
+    await pg.getByTestId('grading-check').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await pg.mouse.move(1150, 760);
+    await pg.screenshot({ path: `${SHOTS}/ui-check-grading.png` });
+
+    // Dark theme, grading view.
+    await pg.getByTestId('theme-toggle').click();
+    await go5(pg);
+    await pg.mouse.move(1150, 760);
+    await pg.waitForTimeout(400);
+    await pg.screenshot({ path: `${SHOTS}/ui-grading-dark.png` });
+    await pg.getByTestId('theme-toggle').click();
+    await pg.getByTestId('view-mockup').click();
+
+    // Yield: from the results strip.
+    await pg.getByTestId('strip-yield').click();
+    await pg.waitForSelector('[data-testid="land-budget"]');
+    const gross = await text('land-gross');
+    check(/10(\.0+)? ha/.test(gross), `the land budget starts from the gross area (${gross.replace(/\s+/g, ' ')})`);
+    check((await pg.getByTestId('land-takeout').count()) >= 1, 'the land budget lists takeouts');
+    check((await pg.getByTestId('yield-metric').count()) > 8, 'yield metrics are listed with sources');
+    await pg.getByTestId('why-ym-units.total').click();
+    check(/Measured from the layout|layout/i.test(await text('why-card')), 'a yield number opens a Why card with its source');
+    await pg.getByTestId('why-close').click();
+    check((await pg.getByTestId('parkland-line').count()) === 1, 'parkland shows land and cash-in-lieu');
+    const [ydl] = await Promise.all([pg.waitForEvent('download'), pg.getByTestId('yield-csv').click()]);
+    const ypath = await ydl.path();
+    check(readFileSync(ypath, 'utf8').startsWith('key,label,value,unit,source,note'), 'the yield CSV downloads with its sources');
+    await pg.getByTestId('yield-card').locator('.body').evaluate((el) => { el.scrollTop = 0; });
+    await pg.mouse.move(600, 760);
+    await pg.screenshot({ path: `${SHOTS}/ui-yield.png` });
+    // Scenarios: save, change the jobs entered, save again, and compare.
+    await pg.getByTestId('yield-tab-scenarios').click();
+    await pg.getByTestId('scenario-name').fill('Base');
+    await pg.getByTestId('scenario-save').click();
+    await pg.getByTestId('yield-tab-layout').click();
+    await pg.getByTestId('more-yield-settings').click();
+    await pg.getByTestId('y-jobs').fill('800');
+    await pg.getByTestId('yield-tab-scenarios').click();
+    await pg.getByTestId('scenario-name').fill('With jobs');
+    await pg.getByTestId('scenario-save').click();
+    for (const c of await pg.getByTestId('scenario-compare').all()) await c.check();
+    await pg.waitForSelector('[data-testid="compare-table"]', { timeout: 30000 });
+    const row = pg.locator('[data-testid="compare-row"][data-measure="people and jobs per gross ha"]');
+    check((await row.count()) === 1 && Number(await row.locator('[data-testid="compare-delta"]').getAttribute('data-delta')) > 0, 'saved yield scenarios compare, with a delta on people and jobs per hectare');
+    await pg.getByTestId('yield-close').click();
+
+    // Quick zoning.
+    await go2(pg);
+    await pg.getByTestId('more-quickzoning').click();
+    await pg.waitForSelector('[data-testid="quick-zoning"]');
+    const lotsBefore = await pg.evaluate(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent));
+    await pg.getByTestId('qz-name').fill('Narrow lots');
+    await pg.getByTestId('qz-source').fill('Test input');
+    await pg.getByTestId('qz-minLotFrontageM').fill('6');
+    await pg.getByTestId('qz-minLotAreaM2').fill('150');
+    await pg.mouse.move(1150, 760);
+    await pg.getByTestId('qz-apply').scrollIntoViewIfNeeded();
+    await pg.getByTestId('qz-apply').click();
+    await pg.waitForSelector('[data-testid="qz-done"]');
+    check((await text('bylaw-line')).includes('Narrow lots'), 'Quick zoning becomes the active by-law');
+    await stale0();
+    const lotsAfter = await pg.evaluate(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent));
+    check(lotsAfter > 0, `the layout reruns on the user zoning (${lotsBefore} lots, now ${lotsAfter})`);
+    await pg.getByTestId('qz-apply').scrollIntoViewIfNeeded();
+    await pg.mouse.move(1150, 760);
+    await pg.screenshot({ path: `${SHOTS}/ui-quickzoning.png` });
+    // Palette: every new action is reachable.
+    await pg.keyboard.press('Control+k');
+    for (const q of ['terrain view', 'quick yield', 'grading', 'quick zoning', 'import topo']) {
+      await pg.getByTestId('palette-input').fill(q);
+      check((await pg.locator('[data-testid="palette-item"]').count()) >= 1, `the palette finds "${q}"`);
+    }
+    await pg.keyboard.press('Escape');
+    const stored2 = await pg.evaluate(() => Object.keys(localStorage));
+    check(stored2.every((k) => k.startsWith('plot:')), 'terrain, grading and yield keep to the plot: storage prefix');
+    check(errs.length === 0, `no console errors in terrain, grading and yield ${errs.join(' | ')}`);
     await ctx.close();
   }
 

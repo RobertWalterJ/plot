@@ -14,6 +14,10 @@ import { useStore } from './store.ts';
 import { resolvedTheme } from './theme.ts';
 import { STEPS, useUi, type Reveal, type Step } from './uiStore.ts';
 import { VIEWS } from './views.ts';
+import { downloadText } from './download.ts';
+import { GRADING_PRELIMINARY } from './gradingReport.ts';
+import { quickYieldCsv, quickYieldFromForm, yieldFromLayout } from './yieldRun.ts';
+import { yieldCsv, landBudgetCsv } from '../yield/index.ts';
 
 export interface Command {
   id: string;
@@ -57,6 +61,12 @@ export const SETTINGS: { label: string; keywords?: string; reveal: Reveal }[] = 
   { label: 'Relief thresholds: minor variance limits', keywords: 'percent absolute schedule', reveal: { step: 4, focus: 'relief-percent' } },
   { label: 'Scenario name', keywords: 'save compare', reveal: { step: 4, focus: 'scenario-name' } },
   { label: 'Snap to grid', reveal: { step: 1, more: 'site', focus: 'snap-grid' } },
+  { label: 'Topo datum and vertical offset', keywords: 'existing ground survey cgvd elevation convert', reveal: { step: 1, more: 'topo', focus: 'topo-datum' } },
+  { label: 'Topo file units and shift', keywords: 'existing ground feet metres move place survey', reveal: { step: 1, more: 'topo', focus: 'topo-units' } },
+  { label: 'Topo layer roles', keywords: 'existing ground contours spot heights breaklines ignore dxf', reveal: { step: 1, more: 'topo' } },
+  { label: 'Quick zoning', keywords: 'standards yield setbacks lot area frontage coverage fsi parking user ruleset', reveal: { step: 2, more: 'quickzoning', focus: 'qz-name' } },
+  { label: 'Grading standards loaded', keywords: 'not checked stormwater water balance excess soil rulesets', reveal: { step: 4, more: 'grading-settings' } },
+  { label: 'Yield assumptions: floor area per unit, takeouts, parkland, density target', keywords: 'land budget jobs gfa', reveal: { step: 4, more: 'yield-settings' } },
   { label: 'Sheet size', keywords: 'export A1 A2 A3 A4 ARCH-D', reveal: { step: 5, focus: 'export-sheet' } },
   { label: 'Sheet orientation', reveal: { step: 5, focus: 'export-orientation' } },
   { label: 'Plan scale', reveal: { step: 5, focus: 'export-scale-select' } },
@@ -97,7 +107,7 @@ export function buildCommands(): Command[] {
   add('Site', 'Toggle snap to grid', () => st().setGridOn(!st().gridOn));
 
   add('Rules', 'Change the by-law', () => reveal({ step: 2, more: 'bylaw', focus: 'zoning-select' }), { keywords: 'zoning toronto' });
-  for (const p of allPresets()) {
+  for (const p of allPresets().filter((x) => x.kind === 'zoning' || x.kind === 'accessibility' || x.kind === 'engineering')) {
     const key = p.kind === 'zoning' ? 'zoningId' : p.kind === 'accessibility' ? 'accessId' : 'engineeringId';
     add('Rules', `Use ${p.kind === 'zoning' ? 'by-law' : p.kind === 'accessibility' ? 'accessibility standard' : 'road standards'}: ${p.label}`, () => st().run('Ruleset', { [key]: p.id, ...(p.kind === 'engineering' ? {} : { settings: {} }) }, `ruleset:${p.kind}`), { keywords: p.kind });
   }
@@ -129,7 +139,54 @@ export function buildCommands(): Command[] {
   add('Check', 'Save the project as a scenario', () => reveal({ step: 4, focus: 'scenario-name' }));
   add('Check', 'Relief schedule', () => ui().setStep(4), { keywords: 'minor variance csv' });
 
-  for (const v of VIEWS) add('View', `View: ${v.label}${v.ready ? '' : ' (coming later)'}`, () => { if (v.ready) { ui().setView(v.id); ui().setStep(5); } else ui().showToast(`${v.label} is coming later`); });
+  for (const v of VIEWS) add('View', `View: ${v.label}${v.ready ? '' : ' (coming later)'}`, () => {
+    if (!v.ready) { ui().showToast(`${v.label} is coming later`); return; }
+    if (v.requiresGround && !st().doc.ground) { ui().showToast('Import a topo file first (Site step)'); return; }
+    if (!v.modes.includes(st().doc.mode)) { ui().showToast(`${v.label} needs ${v.modes.join(' or ')} mode`); return; }
+    ui().setView(v.id);
+    if (v.id !== 'grading') ui().setStep(5);
+  });
+
+  // Terrain, grading and yield.
+  const needGround = (fn: () => void) => () => { if (!st().doc.ground) { ui().showToast('Import a topo file first (Site step)'); return; } fn(); };
+  add('Terrain', 'Import topo (DXF, CSV or GeoTIFF)', () => { reveal({ step: 1 }); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="import-topo"]')?.click(), 80); }, { keywords: 'existing ground survey elevation contours dem' });
+  add('Terrain', 'Use open elevation data (not built in yet)', () => ui().showToast('Open elevation data is not built in yet. Import a DEM (GeoTIFF) to use one.'), { keywords: 'dem lidar' });
+  add('Terrain', 'Remove the topo', needGround(() => st().removeGround()));
+  add('Terrain', 'Terrain view: show or hide', needGround(() => ui().setTerrainView({ on: !ui().terrainView.on })), { keywords: 'contours slope hillshade flow ponding', shortcut: 'T' });
+  add('Terrain', 'Terrain shading: hillshade', needGround(() => ui().setTerrainView({ on: true, shade: 'hillshade' })));
+  add('Terrain', 'Terrain shading: slope bands', needGround(() => ui().setTerrainView({ on: true, shade: 'slope' })), { keywords: 'colour blind safe' });
+  add('Terrain', 'Terrain shading: none', needGround(() => ui().setTerrainView({ on: true, shade: 'off' })));
+  for (const [key, label] of [['contours', 'Contours'], ['flow', 'Flow paths'], ['ponds', 'Ponding spots']] as const) {
+    add('Terrain', `Terrain: ${label} show or hide`, needGround(() => ui().setTerrainView({ on: true, [key]: !ui().terrainView[key] })));
+  }
+  add('Grading', 'Grading: show on the plan', () => { if (!st().doc.ground) { ui().showToast('Import a topo file first (Site step)'); return; } st().setMode('subdivision'); ui().setView('grading'); }, { keywords: 'drainage first floor swales cut fill lot grading' });
+  add('Grading', 'Grading: results and violations', () => { ui().setStep(4); }, { keywords: 'earthwork stormwater water balance rules citations' });
+  for (const [key, label] of [['ffe', 'First-floor levels'], ['types', 'Lot drainage types'], ['swales', 'Swales'], ['spots', 'Spot elevations']] as const) {
+    add('Grading', `Grading: ${label} show or hide`, () => ui().setGradingShow({ [key]: !ui().gradingShow[key] }));
+  }
+  add('Grading', 'Grading: cut and fill map', () => ui().setGradingShow({ ground: 'cutfill' }), { keywords: 'earthwork' });
+  add('Grading', 'Grading: catchments map', () => ui().setGradingShow({ ground: 'catchments' }), { keywords: 'inlets stormwater' });
+  add('Grading', 'Grading: plain ground', () => ui().setGradingShow({ ground: 'none' }));
+  add('Grading', 'Grading: clear all pins', () => st().patchGrading('Clear pins', { pins: [] }, 'pins-clear'), { keywords: 'unpin' });
+  add('Grading', 'Grading: standards and settings', () => reveal({ step: 4, more: 'grading-settings' }), { keywords: GRADING_PRELIMINARY });
+
+  add('Yield', 'Open yield', () => ui().setYieldOpen(true, 'layout'), { keywords: 'land budget density parkland people jobs units per hectare' });
+  add('Yield', 'Quick yield (parcel area, no layout)', () => { ui().setYieldOpen(true, 'quick'); }, { keywords: 'estimate range low likely high fsi density lots' });
+  add('Yield', 'Save the yield as a scenario', () => { ui().setStep(4); ui().setYieldOpen(true, 'scenarios'); }, { keywords: 'compare scenarios' });
+  add('Yield', 'Yield: download CSV', () => {
+    const s = st(); const y = s.sub.fabric && s.sub.roads ? yieldFromLayout(s.doc, s.sub.roads, s.sub.fabric) : null;
+    if (!y) { ui().showToast('Lay out a subdivision with lots first'); return; }
+    downloadText('plot-yield.csv', yieldCsv(y), 'text/csv'); ui().showToast('Saved plot-yield.csv');
+  }, { keywords: 'export' });
+  add('Yield', 'Yield: download land budget CSV', () => {
+    const s = st(); const y = s.sub.fabric && s.sub.roads ? yieldFromLayout(s.doc, s.sub.roads, s.sub.fabric) : null;
+    if (!y) { ui().showToast('Lay out a subdivision with lots first'); return; }
+    downloadText('plot-land-budget.csv', landBudgetCsv(y.land), 'text/csv'); ui().showToast('Saved plot-land-budget.csv');
+  }, { keywords: 'export takeouts' });
+  add('Yield', 'Quick yield: download CSV', () => {
+    try { downloadText('plot-quick-yield.csv', quickYieldCsv(quickYieldFromForm(st().doc)), 'text/csv'); ui().showToast('Saved plot-quick-yield.csv'); } catch (e) { ui().showToast(e instanceof Error ? e.message : 'Quick yield is not ready'); }
+  }, { keywords: 'export estimate' });
+  add('Rules', 'Quick zoning form', () => reveal({ step: 2, more: 'quickzoning', focus: 'qz-name' }), { keywords: 'user ruleset standards yield' });
   const exports: [ExportKind, string][] = [['dxf', 'DXF drawing'], ['pdf', 'PDF sheet'], ['geojson', 'GeoJSON'], ['csv-schedule', 'CSV land use schedule'], ['csv-lots', 'CSV lot table'], ['csv-stats', 'CSV parking statistics']];
   for (const [k, label] of exports) add('Export', `Export ${label}`, () => void exportNow(k).then((m) => ui().showToast(m)), { keywords: 'download save draft plan site plan' });
   const gis: [GisKind, string][] = [['gpkg', 'GeoPackage'], ['shp', 'Shapefiles (zip)'], ['geojson-lonlat', 'GeoJSON in longitude and latitude']];

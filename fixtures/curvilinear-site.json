@@ -1,5 +1,126 @@
 {
   "description": "Synthetic irregular site of about 12 ha for curvilinear suburban street tests. Made up for tests; metres in a local projected frame. Source: invented outline, no real parcel, survey or open data.",
   "source": "Synthetic. Not derived from any real parcel.",
-  "site": [[0, 40], [150, 0], [330, 22], [450, 95], [445, 235], [310, 310], [125, 292], [25, 220], [-12, 120]]
+  "site": [
+    [0, 40],
+    [150, 0],
+    [330, 22],
+    [450, 95],
+    [445, 235],
+    [310, 310],
+    [125, 292],
+    [25, 220],
+    [-12, 120]
+  ],
+  "streets": [
+    {
+      "id": "C1",
+      "roadClass": "major-local",
+      "points": [
+        [-11.02, 113.5],
+        [144.87, 99.26],
+        [302.83, 115.87],
+        [446.57, 191.12]
+      ],
+      "corner": 70
+    },
+    {
+      "id": "K1",
+      "roadClass": "minor-local",
+      "points": [
+        [68.95, 106.2],
+        [72.74, 148.02],
+        [66.55, 206.95]
+      ],
+      "corner": 60,
+      "culDeSac": true
+    },
+    {
+      "id": "K2",
+      "roadClass": "minor-local",
+      "points": [
+        [158.62, 100.71],
+        [141.89, 261.34]
+      ],
+      "culDeSac": true
+    },
+    {
+      "id": "K3",
+      "roadClass": "minor-local",
+      "points": [
+        [238.74, 109.13],
+        [221.88, 268.74]
+      ],
+      "culDeSac": true
+    },
+    {
+      "id": "K4",
+      "roadClass": "minor-local",
+      "points": [
+        [332.83, 131.57],
+        [313.39, 168.8],
+        [302.28, 274.47]
+      ],
+      "corner": 60,
+      "culDeSac": true
+    },
+    {
+      "id": "K5",
+      "roadClass": "minor-local",
+      "points": [
+        [409.58, 171.75],
+        [390.11, 208.97],
+        [388.31, 226.13]
+      ],
+      "corner": 60,
+      "culDeSac": true
+    },
+    {
+      "id": "K6",
+      "roadClass": "minor-local",
+      "points": [
+        [85.49, 104.69],
+        [80.75, 52.4]
+      ],
+      "culDeSac": true
+    },
+    {
+      "id": "K7",
+      "roadClass": "minor-local",
+      "points": [
+        [158.7, 100.72],
+        [165.59, 34.58]
+      ],
+      "culDeSac": true
+    },
+    {
+      "id": "K8",
+      "roadClass": "minor-local",
+      "points": [
+        [238.7, 109.13],
+        [245.58, 43.99]
+      ],
+      "culDeSac": true
+    },
+    {
+      "id": "K9",
+      "roadClass": "minor-local",
+      "points": [
+        [307.55, 118.88],
+        [322.76, 79.73],
+        [324.98, 58.6]
+      ],
+      "corner": 60,
+      "culDeSac": true
+    },
+    {
+      "id": "K10",
+      "roadClass": "minor-local",
+      "points": [
+        [380.1, 156.32],
+        [406.27, 106.25]
+      ],
+      "culDeSac": true
+    }
+  ]
 }

@@ -1,0 +1,10 @@
+{
+  "description": "Synthetic long, narrow site of about 6 ha (about 600 m by 100 m) for curvilinear street pattern tests. Made up for tests; metres in a local projected frame.",
+  "source": "Synthetic. Invented outline, not derived from any real parcel, survey or open data.",
+  "site": [
+    [0, 0],
+    [610, 15],
+    [605, 115],
+    [5, 95]
+  ]
+}

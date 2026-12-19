@@ -105,7 +105,9 @@ The canvas fills the screen. A rail at the top left has five steps, and each sho
 2. **Rules**: the by-law as one line. More holds the accessibility and road standards; the ruleset editor is here too.
 3. **Layout**: choose Parking or Subdivision. Subdivision has streets, pattern chips and a mix bar you can drag. More holds the mix details, principles, blocks and parking options.
 4. **Check**: the compliance ledger, tables, relief schedule and scenarios. A strip at the bottom always shows lots, units, units per hectare, stalls and relief. Each figure opens "Why this number" with the formula, the rule excerpt and the ruleset version.
-5. **Draft**: the view switcher (Mock-up now; the formal plan views are registered in `src/app/views.ts` and will arrive later) and the export card.
+5. **Draft**: the view switcher (Mock-up, and Grading once a topo is imported; the formal plan views are registered in `src/app/views.ts` and will arrive later) and the export card.
+
+Import a topographic file (DXF, CSV or GeoTIFF) under Site to get a Terrain view (contours, hillshade or slope bands, flow, ponding) and a preliminary Grading view with first-floor levels you can pin; the Check step lists grading violations by rule, earthwork, stormwater and water balance. The YIELD cell in the results strip opens the land budget, yield, parkland and people and jobs per hectare, with Quick yield for a parcel with no layout. Under Rules, Quick zoning turns a short form into your own by-law. Every grading screen says it is preliminary: a licensed engineer designs and seals the final grading plan.
 
 Click anything on the plan to get a small card with its key numbers and Details. `Ctrl+K` opens a palette that lists every action and setting, `?` lists the keys, `Esc` deselects and then backs out of the tool in use.
 

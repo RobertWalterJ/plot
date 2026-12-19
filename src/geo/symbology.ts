@@ -52,7 +52,7 @@ export const tierColourHex = (k: number): string => {
 /** Fixed layer ids used by the GIS export. */
 export const GIS_LAYER_IDS = [
   'site_boundary', 'rights_of_way', 'centrelines', 'blocks', 'lots', 'lot_envelopes', 'remnants', 'walkways', 'open_space',
-  'massing_tiers', 'parking_stalls', 'parking_aisles', 'parking_islands', 'parking_landscape',
+  'massing_tiers', 'parking_stalls', 'parking_aisles', 'parking_islands', 'parking_landscape', 'contours', 'swales',
 ] as const;
 export type GisLayerId = (typeof GIS_LAYER_IDS)[number];
 
@@ -71,6 +71,8 @@ export const LAYER_SYMBOLS: Record<GisLayerId, SymbolStyle> = {
   parking_aisles: { fill: PARKING_COLOURS.aisle, outline: '#7b8189', outlineWidth: 0.1 },
   parking_islands: { fill: PARKING_COLOURS.island, outline: '#141414', outlineWidth: 0.1 },
   parking_landscape: { fill: PARKING_COLOURS.landscape, outline: '#6fb07f', outlineWidth: 0.1 },
+  contours: { fill: null, outline: '#8a6a44', outlineWidth: 0.15 },
+  swales: { fill: null, outline: '#1f6fb2', outlineWidth: 0.3, outlineStyle: 'dash' },
 };
 
 /** The relief rule: lots needing relief get a heavy ink outline over their typology fill (the app adds a cross-hatch). */

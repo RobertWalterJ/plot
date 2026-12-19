@@ -13,11 +13,12 @@ import { MassingDetail } from './MassingDetail.tsx';
 import { EdgeEditor } from './SitePanel.tsx';
 import { LimitBar } from './LimitBar.tsx';
 import { ZonePanel, PROGRAM_LABELS } from './ZonePanel.tsx';
+import { LotGradingFields, Preliminary, SpotFields } from './GradingPanels.tsx';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString());
 const BLOCK_PROGRAMS: ProgramKind[] = ['lot_fabric', 'surface_parking', 'open_space', 'swm_facility', 'manual'];
 
-type Kind = 'lot' | 'massing' | 'remnant' | 'stall' | 'street' | 'edge' | 'block';
+type Kind = 'lot' | 'massing' | 'remnant' | 'stall' | 'street' | 'edge' | 'block' | 'spot';
 
 /** A small machine card next to whatever is selected, with its key numbers and a Details button. */
 export function SelectionCard() {
@@ -30,6 +31,8 @@ export function SelectionCard() {
   const optionIndex = useStore((s) => s.optionIndex);
   const select = useStore((s) => s.select);
   const setDetails = useUi((s) => s.setDetails);
+  const viewId = useUi((s) => s.view);
+  const grade = useStore((s) => s.grade);
   const st = useStore.getState;
 
   const fabric = sub.fabric;
@@ -40,11 +43,13 @@ export function SelectionCard() {
   const stall = selection.stall ? layout?.stalls.find((x) => x.id === selection.stall) : undefined;
   const street = selection.street ? doc.streets.find((x) => x.id === selection.street) : undefined;
   const block = selection.zone && selection.zone !== doc.zones.id ? doc.zones.children.find((c) => c.id === selection.zone) : undefined;
+  const spot = selection.spot !== undefined ? grade.run?.result?.spotElevations[selection.spot] : undefined;
   const hasEdge = selection.edge !== undefined && doc.boundary.length >= 3;
 
   let kind: Kind | null = null;
   let anchor: Pt | null = null;
-  if (lot) { kind = 'lot'; anchor = centroid(lot.polygon.outer); }
+  if (spot && viewId === 'grading') { kind = 'spot'; anchor = spot; }
+  else if (lot) { kind = 'lot'; anchor = centroid(lot.polygon.outer); }
   else if (massing) { kind = 'massing'; anchor = centroid(massing.polygon.outer); }
   else if (remnant) { kind = 'remnant'; anchor = centroid(remnant.polygon.outer); }
   else if (stall) { kind = 'stall'; anchor = centroid(stall.ring); }
@@ -57,10 +62,11 @@ export function SelectionCard() {
 
   const s = worldToScreen(anchor, view);
   const left = Math.min(Math.max(8, s.x + 16), Math.max(8, viewport.w - 248));
-  const top = Math.min(Math.max(8, s.y - 24), Math.max(8, viewport.h - 220));
+  const tall = viewId === 'grading' && (kind === 'lot' || kind === 'spot');
+  const top = Math.min(Math.max(8, s.y - 24), Math.max(8, viewport.h - (tall ? 500 : 220)));
   const hasDetails = kind === 'lot' || kind === 'massing' || kind === 'remnant' || kind === 'block';
 
-  const title = kind === 'lot' ? `Lot ${lot!.number}` : kind === 'massing' ? `Apartments ${massing!.id}` : kind === 'remnant' ? 'Remnant' : kind === 'stall' ? 'Stall'
+  const title = kind === 'spot' ? 'Spot elevation' : kind === 'lot' ? `Lot ${lot!.number}` : kind === 'massing' ? `Apartments ${massing!.id}` : kind === 'remnant' ? 'Remnant' : kind === 'stall' ? 'Stall'
     : kind === 'street' ? `Street ${doc.streets.findIndex((x) => x.id === street!.id) + 1}` : kind === 'edge' ? `Edge ${selection.edge! + 1}` : block!.name;
 
   return (
@@ -79,9 +85,11 @@ export function SelectionCard() {
               <dt>Units</dt><dd>{lot!.units}</dd>
               <dt>Status</dt><dd>{lot!.status === 'pass' ? 'Plain (passes)' : 'Cross-hatch (relief)'}</dd>
             </dl>
+            {viewId === 'grading' && <><LotGradingFields lotId={lot!.id} /><Preliminary /></>}
             {lot!.violations[0] && <div className="row"><button onClick={() => useUi.getState().setWhy({ kind: 'violation', violation: lot!.violations[0]! })} data-testid="lot-why">Why</button></div>}
           </>
         )}
+        {kind === 'spot' && <><SpotFields index={selection.spot!} /><Preliminary /></>}
         {kind === 'massing' && (
           <dl className="facts">
             <dt>Storeys</dt><dd data-testid="massing-storeys">{massing!.storeys}</dd>

@@ -8,7 +8,12 @@
 import { loadRuleset, RulesetError, startCustomRuleset, type CustomRulesetMeta, type Ruleset } from '../rules/index.ts';
 import { DEFAULTS } from './defaults.ts';
 
-export type RulesetKind = 'zoning' | 'accessibility' | 'engineering';
+/** The three kinds a project picks one of, and the supporting standards that yield and grading read (one preset each for now). */
+export type CoreKind = 'zoning' | 'accessibility' | 'engineering';
+export const SUPPORT_KINDS = ['parkland-act', 'parkland-municipal', 'persons-per-unit', 'density-targets', 'grading', 'stormwater', 'water-balance', 'excess-soil'] as const;
+export type SupportKind = (typeof SUPPORT_KINDS)[number];
+export type RulesetKind = CoreKind | SupportKind;
+export const RULESET_KINDS: readonly RulesetKind[] = ['zoning', 'accessibility', 'engineering', ...SUPPORT_KINDS];
 
 export interface CustomEntry {
   id: string;
@@ -28,7 +33,7 @@ export function loadCustoms(storage: Store | undefined = globalThis.localStorage
     const raw = storage?.getItem(DEFAULTS.rulesetsKey);
     if (!raw) return [];
     const d = JSON.parse(raw) as { rulesets?: CustomEntry[] };
-    return Array.isArray(d.rulesets) ? d.rulesets.filter((e) => e && typeof e.id === 'string' && e.ruleset && Array.isArray(e.ruleset.rules) && ['zoning', 'accessibility', 'engineering'].includes(e.kind)) : [];
+    return Array.isArray(d.rulesets) ? d.rulesets.filter((e) => e && typeof e.id === 'string' && e.ruleset && Array.isArray(e.ruleset.rules) && RULESET_KINDS.includes(e.kind)) : [];
   } catch {
     return [];
   }

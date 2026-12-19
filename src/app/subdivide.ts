@@ -21,6 +21,7 @@ import { directness, intersectionDensity, shareWithin, walkshed } from '../princ
 import { buildGraph, type NetLine } from '../principles/network.ts';
 import type { Mix } from '../principles/tod.ts';
 import { loadCombined } from './rulesets.ts';
+import { yieldFromLayout } from './yieldRun.ts';
 
 /** What a zone runs with: the ruleset, option choices, override layers and mode. */
 export interface Binding {
@@ -358,8 +359,15 @@ export function computeScenario(doc: Doc): Measures {
     maxDepthRatio: DEFAULTS.maxDepthRatio,
     principles: buildPrinciples(doc, roads),
   });
+  const y = yieldFromLayout(doc, roads, fabric);
+  const yv = (key: string, label: string): Measures => { const v = y?.byKey[key]?.value; return v === null || v === undefined || !Number.isFinite(v) ? {} : { [label]: v }; };
   return {
     ...lotMeasures(fabric),
+    ...yv('land.netDevelopableHa', 'net developable (ha)'),
+    ...yv('density.netResidentialUph', 'units per net residential ha'),
+    ...yv('population.total', 'population'),
+    ...yv('peopleAndJobs.perGrossHa', 'people and jobs per gross ha'),
+    ...yv('parkland.requiredLandM2', 'parkland to convey (m2)'),
     'apartment units': fabric.principles?.apartmentUnits ?? 0,
     'road area (m2)': roads.metrics.roadArea,
     'block area (m2)': roads.metrics.blockArea,

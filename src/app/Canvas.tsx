@@ -12,6 +12,8 @@ import { drawCandidates, drawReference } from './drawSurvey.ts';
 import { drawDrawing } from './drawDrawing.ts';
 import { useFormalSheet } from './useSheet.ts';
 import { drawSubdivision, type SubScene } from './drawSub.ts';
+import { drawTerrain } from './drawTerrain.ts';
+import { SPOT_SCALE, nearestSpot } from './drawGrading.ts';
 import { arcThrough } from './arc.ts';
 import { pickZone, snapNodes, snapSegments, snapToSegments } from './streets.ts';
 import { closestOnSegment } from './edges.ts';
@@ -46,6 +48,10 @@ export function Canvas() {
   const streetVia = useStore((s) => s.streetVia);
   const streetCurve = useStore((s) => s.streetCurve);
   const placingStation = useStore((s) => s.placingStation);
+  const terrain = useStore((s) => s.terrain);
+  const grade = useStore((s) => s.grade);
+  const terrainView = useUi((s) => s.terrainView);
+  const gradingShow = useUi((s) => s.gradingShow);
   const theme = useUi((s) => s.theme);
   const showNumbers = useUi((s) => s.showNumbers);
   const showEnvelopes = useUi((s) => s.showEnvelopes);
@@ -77,7 +83,8 @@ export function Canvas() {
   const [, setTileTick] = useState(0);
   useEffect(() => { onTileLoaded(() => setTileTick((n) => n + 1)); return () => onTileLoaded(null); }, []);
 
-  void theme; void fontTick;
+  void theme; void fontTick; void grade; void gradingShow;
+  const terrainOverlay = terrainView.on && !!terrain.result && !sheetDrawing;
   const KC = colours();
   const RED = KC.red, INK = KC.ink, BG = KC.bg;
   const ring = live ?? doc.boundary;
@@ -197,6 +204,12 @@ export function Canvas() {
       const s = snapPoint(w, snapCtx([], undefined, false));
       st.addDrawingPoint(s.pt);
     } else if (st.doc.mode === 'subdivision') {
+      const gr = st.grade.run?.result;
+      const ui = useUi.getState();
+      if (ui.view === 'grading' && gr && ui.gradingShow.spots && view.scale >= SPOT_SCALE) {
+        const si = nearestSpot(gr, w, 8 / view.scale);
+        if (si >= 0) { st.select({ spot: si }); return; }
+      }
       const hit = pickZone(w, st.sub.fabric?.lots ?? [], st.doc.zones.children, st.sub.fabric?.remnants ?? [], st.sub.fabric?.massings ?? []);
       st.select({ lot: hit.lot?.id, zone: hit.block?.id, remnant: hit.remnant, massing: hit.massing });
     } else {
@@ -253,7 +266,7 @@ export function Canvas() {
                   selectedMassing: selection.massing,
                   selectedStall: selection.stall,
                   flexLots, highlight: new Set(highlight), isolate: isolateSet,
-                  showNumbers, showEnvelopes,
+                  showNumbers: showNumbers && viewId !== 'grading', showEnvelopes,
                   walkways: sub.fabric?.walkways ?? [],
                   openSpace: sub.fabric?.openSpace ?? [],
                   massings: sub.fabric?.massings ?? [],
@@ -270,8 +283,9 @@ export function Canvas() {
                 if (mapOn) drawBasemap(g, visibleTiles(geo, view, viewport.w, viewport.h, chosen.choice!), view, basemap.opacity);
                 drawScene({
                   g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, underMap: mapOn, showEdgeLabels: !drawing && !sheetDrawing, avoid: subMode ? streets.map((x) => x.points) : undefined,
-                  overlay: scene || activeView.draw || sheetDrawing ? (c) => {
+                  overlay: scene || activeView.draw || sheetDrawing || terrainOverlay ? (c) => {
                     if (scene && !activeView.replaces) drawSubdivision(c, scene, view);
+                    if (terrainOverlay && !activeView.replaces) drawTerrain(c, terrain.result!, view, terrainView);
                     activeView.draw?.({ g: c, view, width: viewport.w, height: viewport.h });
                     if (sheetDrawing) {
                       if (activeView.replaces) { c.fillStyle = KC.bg; c.fillRect(0, 0, viewport.w, viewport.h); }

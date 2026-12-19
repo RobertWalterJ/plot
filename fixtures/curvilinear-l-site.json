@@ -1,0 +1,5 @@
+{
+  "description": "Synthetic L-shaped site of about 8 ha for curvilinear street pattern tests. Made up for tests; metres in a local projected frame.",
+  "source": "Synthetic. Invented outline, not derived from any real parcel, survey or open data.",
+  "site": [[0, 0], [385, 10], [380, 130], [170, 135], [165, 320], [0, 320]]
+}

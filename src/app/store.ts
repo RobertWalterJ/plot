@@ -24,6 +24,9 @@ import { loadCombined, roadClasses, setCustomEntries } from './rulesets.ts';
 import { addScenario, deleteScenario, duplicateScenario, loadScenarios, persistScenarios, renameScenario, type SavedScenario } from './scenarios.ts';
 import { SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from './sample.ts';
 import type { FabricResult } from './subdivide.ts';
+import type { GradingRun, TerrainResult } from './gradeRun.ts';
+import { importGround, type Ground } from './ground.ts';
+import { pinFfe, pinSpot, type GradingSettings } from './gradingModel.ts';
 
 export type { Doc, EditorMode, Street };
 export { freshDoc };
@@ -69,6 +72,8 @@ export interface Selection {
   remnant?: number;
   /** Index into the fabric's apartment massings. */
   massing?: number;
+  /** Grading view: an index into the grading result's spot elevations. */
+  spot?: number;
 }
 export interface View { ox: number; oy: number; scale: number }
 
@@ -87,7 +92,12 @@ export const saveDoc = (doc: Doc) => {
   try {
     localStorage.setItem(DEFAULTS.storageKey, JSON.stringify({ v: 1, doc }));
   } catch {
-    /* storage full or blocked: autosave is best effort */
+    // A big survey can fill storage. Keep the rest of the project and drop the ground; the Site card says so.
+    try {
+      if (doc.ground) localStorage.setItem(DEFAULTS.storageKey, JSON.stringify({ v: 1, doc: { ...doc, ground: null } }));
+    } catch {
+      /* storage full or blocked: autosave is best effort */
+    }
   }
 };
 
@@ -110,6 +120,11 @@ export interface SubState {
   wallMs?: number;
 }
 
+/** Existing-ground analysis for the Terrain view (not saved). */
+export interface TerrainState { status: 'idle' | 'running' | 'done' | 'error'; result?: TerrainResult | null; error?: string }
+/** The grading run (not saved). `stale` is true from an edit until the new run arrives. */
+export interface GradeState { status: 'idle' | 'running' | 'done' | 'error'; run?: GradingRun; wallMs?: number; error?: string; stale: boolean }
+
 export type LotColour = 'typology' | 'status';
 
 interface Store {
@@ -129,6 +144,10 @@ interface Store {
   gen: GenState;
   message: string;
   sub: SubState;
+  terrain: TerrainState;
+  grade: GradeState;
+  /** A topo file being read (or the last error), for the Site card. */
+  groundFlow: { busy: boolean; error: string };
   /** Points placed so far for a new street, or null when not drawing one. */
   streetDraft: Pt[] | null;
   streetClass: string;
@@ -191,6 +210,18 @@ interface Store {
   /** Take the road generator's result: store it and keep the block nodes in step (no history entry). */
   applyRoads: (r: RoadResult, wallMs: number) => void;
   setSub: (p: Partial<SubState>) => void;
+  setTerrain: (p: Partial<TerrainState>) => void;
+  setGrade: (p: Partial<GradeState>) => void;
+  /** Read a topo file (DXF, CSV or GeoTIFF) and keep it as the project's existing ground. */
+  importTopo: (fileName: string, bytes: Uint8Array) => Promise<void>;
+  /** Change the ground's own settings (datum, offset, units, shift, layer roles). */
+  patchGround: (label: string, patch: Partial<Ground>, key?: string) => void;
+  removeGround: () => void;
+  patchGrading: (label: string, patch: Partial<GradingSettings>, key?: string) => void;
+  /** Pin or unpin (z null) a lot's first-floor level. */
+  setFfePin: (lotId: string, z: number | null) => void;
+  /** Pin or unpin a spot elevation at a place. */
+  setSpotPin: (x: number, y: number, z: number | null) => void;
   /** Pan and zoom so these points fill the part of the canvas the cards leave free. */
   frameTo: (points: Pt[]) => void;
   editZones: (label: string, fn: (root: ZoneNode) => ZoneNode, key?: string) => void;
@@ -303,6 +334,9 @@ export const useStore = create<Store>((set, get) => ({
   gen: { status: 'idle' },
   message: '',
   sub: { status: 'idle', fabricStatus: 'idle' },
+  terrain: { status: 'idle' },
+  grade: { status: 'idle', stale: false },
+  groundFlow: { busy: false, error: '' },
   streetDraft: null,
   streetClass: 'local',
   liveStreets: null,
@@ -409,7 +443,7 @@ export const useStore = create<Store>((set, get) => ({
     get().fit();
   },
   reset: () => {
-    set({ doc: freshDoc(), undoStack: [], redoStack: [], drawing: null, live: null, selection: {}, gen: { status: 'idle' }, sub: { status: 'idle', fabricStatus: 'idle' }, streetDraft: null, liveStreets: null });
+    set({ doc: freshDoc(), undoStack: [], redoStack: [], drawing: null, live: null, selection: {}, gen: { status: 'idle' }, sub: { status: 'idle', fabricStatus: 'idle' }, terrain: { status: 'idle' }, grade: { status: 'idle', stale: false }, streetDraft: null, liveStreets: null });
     get().fit();
   },
 
@@ -600,6 +634,30 @@ export const useStore = create<Store>((set, get) => ({
     return { doc: zones === s.doc.zones ? s.doc : { ...s.doc, zones }, sub: { ...s.sub, status: 'done', roads: r, wallMs, error: undefined } };
   }),
   setSub: (p) => set((s) => ({ sub: { ...s.sub, ...p } })),
+  setTerrain: (p) => set((s) => ({ terrain: { ...s.terrain, ...p } })),
+  setGrade: (p) => set((s) => ({ grade: { ...s.grade, ...p } })),
+  importTopo: async (fileName, bytes) => {
+    set({ groundFlow: { busy: true, error: '' } });
+    try {
+      const ground = await importGround(fileName, bytes, get().doc.boundary);
+      get().run('Import topo', { ground }, `topo:${newId('k')}`);
+      set({ groundFlow: { busy: false, error: '' } });
+    } catch (e) {
+      set({ groundFlow: { busy: false, error: e instanceof Error ? e.message : 'This file could not be read.' } });
+    }
+  },
+  patchGround: (label, patch, key = label) => {
+    const g = get().doc.ground;
+    if (g) get().run(label, { ground: { ...g, ...patch } }, key);
+  },
+  removeGround: () => {
+    get().run('Remove topo', { ground: null }, `topo-rm:${Date.now()}`);
+    set({ terrain: { status: 'idle' }, grade: { status: 'idle', stale: false } });
+    if (useUi.getState().view === 'grading') useUi.getState().setView('mockup');
+  },
+  patchGrading: (label, patch, key = label) => get().run(label, { grading: { ...get().doc.grading, ...patch } }, key),
+  setFfePin: (lotId, z) => get().patchGrading('Pin first floor', { pins: pinFfe(get().doc.grading.pins, lotId, z) }, `pin-ffe:${lotId}`),
+  setSpotPin: (x, y, z) => get().patchGrading('Pin spot elevation', { pins: pinSpot(get().doc.grading.pins, x, y, z) }, `pin-spot:${x.toFixed(2)},${y.toFixed(2)}`),
   frameTo: (points) => {
     if (points.length === 0) return;
     const { viewport } = get();

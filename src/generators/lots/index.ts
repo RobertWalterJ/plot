@@ -8,7 +8,9 @@
  *     locus equidistant from the frontage facing it across the block (the
  *     medial line), so double-loaded lots back onto each other along a true
  *     rear line. Where the block is deeper than two maximum lot depths the
- *     band stops at the target depth and the interior is left as one block.
+ *     band stops at the target depth and the interior is left as one block,
+ *     except where the site boundary is within the maximum depth: lots that
+ *     back onto it run to it rather than leave a strip of back land.
  *     Chains are settled longest first, so at a corner one street's corner
  *     lot takes the corner and the other street's lots start behind it.
  *  3. Measure frontage where the by-law does (Toronto: the chord at the
@@ -199,6 +201,8 @@ const FAR = 1e4;                     // length used to extend construction lines
 const FACING = 0.3;
 /** Reflex corners are filled with rays at most this far apart (radians): a drawing tolerance. */
 const FAN_STEP = Math.PI / 18;
+/** How far past the end of a back edge a ray may pass and still count as reaching it (m): a drawing tolerance. */
+const BACK_SLACK = 2;
 
 export function generateLots(input: LotInput): LotResult {
   const { rules, mode, typologies } = input;
@@ -593,7 +597,16 @@ function stripsOf(block: Polygon, row: Polygon[], blockNo: number, piece: number
     const rear = (r: Ray) => {
       const key = `${r.p.x.toFixed(6)},${r.p.y.toFixed(6)},${r.n.x.toFixed(6)},${r.n.y.toFixed(6)}`;
       let v = cache.get(key);
-      if (v === undefined) { v = cap(medial(r, facing, Infinity, true)); cache.set(key, v); }
+      if (v === undefined) {
+        v = cap(medial(r, facing, Infinity, true));
+        // A lot that backs onto the edge of the block (the site boundary) runs to it, up to the maximum depth,
+        // rather than leaving a strip of back land behind the target depth.
+        if (v < design.max) {
+          const b = backEdge(r, ring, frontEdges, block.holes, row);
+          if (b !== null && b > v && b <= design.max) v = b + REACH_TOLERANCE;
+        }
+        cache.set(key, v);
+      }
       return v;
     };
     // A corner already taken by the street across it: start where this chain's rays clear that corner lot.
@@ -685,6 +698,34 @@ function rayAt(path: Path, normals: Pt[], s: number): Ray {
   if (u * l < eps && i > 0) nrm = unit(pt(normals[i - 1]!.x + nrm.x, normals[i - 1]!.y + nrm.y));
   else if ((1 - u) * l < eps && i + 1 < normals.length) nrm = unit(pt(normals[i + 1]!.x + nrm.x, normals[i + 1]!.y + nrm.y));
   return { p: pt(a.x + u * (b.x - a.x), a.y + u * (b.y - a.y)), n: nrm };
+}
+
+/**
+ * Distance along a ray to the back of the block: the first edge that is not
+ * street frontage (the site boundary) and faces the ray. Null when frontage
+ * comes first. A ray from the end of a chain can run just outside a block
+ * whose corner is not square, so the back edge is taken as reached when the
+ * ray passes within a quarter of its length of the edge's end (a geometric
+ * tolerance, not a standard).
+ */
+function backEdge(r: Ray, ring: Pt[], frontEdges: readonly boolean[], holes: readonly Pt[][], row: Polygon[]): number | null {
+  let back = Infinity, front = Infinity;
+  const test = (a: Pt, b: Pt, isFront: () => boolean, inner: Pt) => {
+    const e = pt(b.x - a.x, b.y - a.y);
+    const el = Math.hypot(e.x, e.y);
+    const den = r.n.x * e.y - r.n.y * e.x;
+    if (el < 1e-9 || Math.abs(den) < 1e-12) return;
+    const t = ((a.x - r.p.x) * e.y - (a.y - r.p.y) * e.x) / den;
+    if (t <= 1e-6) return;
+    const u = ((a.x - r.p.x) * r.n.y - (a.y - r.p.y) * r.n.x) / den;
+    if (isFront()) { if (u >= 0 && u <= 1 && t < front) front = t; return; }
+    if (r.n.x * inner.x + r.n.y * inner.y > -FACING) return;
+    const slack = Math.max(BACK_SLACK, 0.25 * t) / el;
+    if (u >= -slack && u <= 1 + slack && t < back) back = t;
+  };
+  ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]!; test(a, b, () => frontEdges[i]!, leftOf(unit(pt(b.x - a.x, b.y - a.y)))); });
+  for (const h of holes) h.forEach((a, i) => { const b = h[(i + 1) % h.length]!; test(a, b, () => fronts(a, b, row, false), pt(-(b.y - a.y), b.x - a.x)); });
+  return Number.isFinite(back) && back < front ? back : null;
 }
 
 /**

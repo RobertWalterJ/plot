@@ -8,6 +8,8 @@ import type { CustomEntry } from './customRulesets.ts';
 import { loadCombined, setCustomEntries } from './rulesets.ts';
 import type { Measures } from '../core/scenarios.ts';
 import type { Doc } from './docmodel.ts';
+import { computeGrading, computeTerrain, type GradingRequest, type GradingRun, type TerrainResult } from './gradeRun.ts';
+import type { Ground } from './ground.ts';
 import { computeFabric, computeRoads, computeScenario, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
 
 /** One worker module runs every generator; each request says which. */
@@ -25,6 +27,8 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
   | ({ kind: 'roads'; id: number } & RoadsRequest)
   | ({ kind: 'fabric'; id: number } & FabricRequest)
   | { kind: 'scenario'; id: number; doc: Doc }
+  | { kind: 'terrain'; id: number; ground: Ground }
+  | ({ kind: 'grading'; id: number } & GradingRequest)
 );
 
 export type WorkerResponse =
@@ -32,6 +36,8 @@ export type WorkerResponse =
   | { id: number; ok: true; kind: 'roads'; result: RoadResult; wallMs: number }
   | { id: number; ok: true; kind: 'fabric'; result: FabricResult; wallMs: number }
   | { id: number; ok: true; kind: 'scenario'; result: Measures; wallMs: number }
+  | { id: number; ok: true; kind: 'terrain'; result: TerrainResult | null; wallMs: number }
+  | { id: number; ok: true; kind: 'grading'; result: GradingRun; wallMs: number }
   | { id: number; ok: false; error: string };
 
 self.onmessage = (e: MessageEvent<WorkerRequest>) => {
@@ -46,6 +52,10 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       send({ id: q.id, ok: true, kind: 'parking', result, wallMs: performance.now() - t0 });
     } else if (q.kind === 'roads') {
       send({ id: q.id, ok: true, kind: 'roads', result: computeRoads(q), wallMs: performance.now() - t0 });
+    } else if (q.kind === 'terrain') {
+      send({ id: q.id, ok: true, kind: 'terrain', result: computeTerrain(q), wallMs: performance.now() - t0 });
+    } else if (q.kind === 'grading') {
+      send({ id: q.id, ok: true, kind: 'grading', result: computeGrading(q), wallMs: performance.now() - t0 });
     } else if (q.kind === 'scenario') {
       send({ id: q.id, ok: true, kind: 'scenario', result: computeScenario(q.doc), wallMs: performance.now() - t0 });
     } else {

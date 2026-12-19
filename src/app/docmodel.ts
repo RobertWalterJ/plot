@@ -13,6 +13,9 @@ import type { Mix } from '../principles/tod.ts';
 import type { Binding } from './subdivide.ts';
 import { DEFAULTS, type ParamsForm } from './defaults.ts';
 import { currentPresetId, defaultPresetId, findPreset } from './rulesets.ts';
+import { sanitiseGround, type Ground } from './ground.ts';
+import { defaultGrading, mergeGrading, type GradingSettings } from './gradingModel.ts';
+import { defaultYield, mergeYield, type YieldSettings } from './yieldModel.ts';
 
 export type EditorMode = 'parking' | 'subdivision';
 
@@ -134,6 +137,12 @@ export interface Doc {
   georef: ProjectGeoref;
   /** Survey layers imported for reference. */
   reference: RefLayer[];
+  /** Existing ground from a topographic survey or DEM, or null. */
+  ground: Ground | null;
+  /** Grading pins and the standards loaded for it. */
+  grading: GradingSettings;
+  /** Yield assumptions and the Quick yield form. */
+  yield: YieldSettings;
 }
 
 export const SITE_ID = 'site';
@@ -173,6 +182,9 @@ export const freshDoc = (): Doc => ({
   principles: defaultPrinciples(),
   georef: localGeoref(),
   reference: [],
+  ground: null,
+  grading: defaultGrading(),
+  yield: defaultYield(),
 });
 
 const isTypology = (t: unknown): t is Typology =>
@@ -201,6 +213,9 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.principles = mergePrinciples(r.principles);
   merged.georef = sanitiseGeoref(r.georef);
   merged.reference = Array.isArray(r.reference) ? r.reference.filter((l) => l && Array.isArray(l.polygons) && Array.isArray(l.lines) && Array.isArray(l.points)) : [];
+  merged.ground = sanitiseGround(r.ground);
+  merged.grading = mergeGrading(r.grading);
+  merged.yield = mergeYield(r.yield);
   // Preset ids can be renamed; older saves keep working through aliases.
   // A custom ruleset that no longer exists falls back to the default for its kind.
   const known = (id: string, kind: 'zoning' | 'accessibility' | 'engineering', fallback: string) => {

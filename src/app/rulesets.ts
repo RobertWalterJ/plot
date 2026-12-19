@@ -1,13 +1,13 @@
 import index from '../../rulesets/index.json';
 import { combineRulesets, loadRuleset, type LoadedRuleset } from '../rules/index.ts';
-import { loadCustoms, type CustomEntry } from './customRulesets.ts';
+import { loadCustoms, type CustomEntry, type RulesetKind } from './customRulesets.ts';
 
 export interface Preset {
   id: string;
   files: string[];
   aliases?: string[];
   label: string;
-  kind: 'zoning' | 'accessibility' | 'engineering';
+  kind: RulesetKind;
   default?: boolean;
   /** A user-entered ruleset kept in the browser (files is empty). */
   custom?: boolean;

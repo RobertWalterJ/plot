@@ -8,6 +8,7 @@ import { DetailsCard, SelectionCard } from './panels/SelectionCard.tsx';
 import { useFormalView } from './useSheet.ts';
 import { EmptyState, Legend, ResultsStrip, StepCard, StepRail, Toast, Tools } from './panels/Shell.tsx';
 import { Shortcuts } from './panels/Shortcuts.tsx';
+import { YieldCard } from './panels/YieldPanels.tsx';
 import { DEFAULTS } from './defaults.ts';
 import { saveDoc, useStore } from './store.ts';
 import { resetColours } from './theme.ts';
@@ -15,6 +16,7 @@ import { useUi, type Step } from './uiStore.ts';
 import { installScrub } from './scrub.ts';
 import { useParking } from './useParking.ts';
 import { useSubdivision } from './useSubdivision.ts';
+import { useGrading, useTerrain } from './useGrading.ts';
 
 const hasSelection = (s: Record<string, unknown>) => Object.values(s).some((v) => v !== undefined);
 
@@ -76,6 +78,8 @@ export function handleKey(e: KeyboardEvent): void {
     s.fit();
   } else if (!mod && !e.altKey && !s.rulesetEditorOpen && e.key.toLowerCase() === 'h') {
     ui.setClean(!ui.clean);
+  } else if (!mod && !e.altKey && !s.rulesetEditorOpen && e.key.toLowerCase() === 't' && s.doc.ground) {
+    ui.setTerrainView({ on: !ui.terrainView.on });
   } else if (!mod && !e.altKey && !s.rulesetEditorOpen && e.key.toLowerCase() === 'i') {
     ui.setIsolate(!ui.isolate);
   }
@@ -116,6 +120,8 @@ export function App() {
   useAutosave();
   useParking();
   useSubdivision();
+  useTerrain();
+  useGrading();
   useUiEffects();
   useEffect(() => installScrub(), []);
   const clean = useUi((s) => s.clean);
@@ -140,6 +146,7 @@ export function App() {
       {hasSite && !formalView && <Legend />}
       <SelectionCard />
       <DetailsCard />
+      <YieldCard />
       <WhyCard />
       <Toast />
       <PlaceCard />

@@ -1,0 +1,120 @@
+/**
+ * Shared layout checks for lot fabric tests: run a site and its streets
+ * through the same pipeline the app uses, and measure what a planner checks
+ * by eye (side lines square to the street, lots on one street, back land).
+ */
+import { closestOnSegment, intersection, lineLength, offset, polygon, pt, totalArea, type Pt } from '../src/geometry/index.ts';
+import { freshDoc, makeRoot, bindingFor, centrelinesOf, defaultPresetIds, type Doc, type Street } from '../src/app/docmodel.ts';
+import { applyPattern, curvedStreets } from '../src/app/pattern.ts';
+import { findPattern } from '../src/principles/presets.ts';
+import { computeRoads, computeFabric, buildPrinciples } from '../src/app/subdivide.ts';
+import { toParkingParams } from '../src/app/params.ts';
+import { DEFAULTS } from '../src/app/defaults.ts';
+import { loadCombined, roadClasses } from '../src/app/rulesets.ts';
+
+export type Layout = ReturnType<typeof runLayout>;
+
+/**
+ * Lots for a site on the Toronto DIPS streets, with a pattern preset applied.
+ * `streets` 'propose' asks the pattern's street proposer for them, as the
+ * Propose streets button does.
+ */
+export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string) {
+  let doc: Doc = freshDoc();
+  doc = { ...doc, mode: 'subdivision', boundary: site, engineeringId: 'toronto-dips/local-streets', streets: [], zones: makeRoot(site, 'subdivision') };
+  const preset = patternId ? findPattern(patternId) : undefined;
+  if (preset) doc = { ...doc, ...applyPattern(doc, preset) };
+  let notes: string[] = [];
+  if (streets === 'propose') {
+    if (!preset) throw new Error('Proposing streets needs a pattern');
+    const r = curvedStreets(doc, preset, loadCombined(defaultPresetIds(doc)), roadClasses(defaultPresetIds(doc)));
+    doc = { ...doc, streets: r.streets };
+    notes = r.notes;
+  } else {
+    doc = { ...doc, streets: streets.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })) };
+  }
+  const binding = bindingFor(doc, doc.zones.id);
+  const roads = computeRoads({ site: polygon(doc.boundary), streets: centrelinesOf(doc.streets), binding, minBlockArea: DEFAULTS.minBlockArea });
+  const jobs = roads.blocks.map((p, i) => ({ id: `b${i}`, name: `B${i + 1}`, polygon: p, program: 'lot_fabric' as const, binding }));
+  const fab = computeFabric({
+    blocks: jobs, row: roads.row, typologies: doc.lotMix.typologies, mixBasis: doc.lotMix.mixBasis, parkingParams: toParkingParams(doc.params),
+    maxLotDepth: doc.maxLotDepth ?? undefined, lotDepth: DEFAULTS.lotDepth, maxDepthRatio: DEFAULTS.maxDepthRatio, principles: buildPrinciples(doc, roads),
+  });
+  return { doc, roads, fab, notes };
+}
+
+/** Headline numbers: lots, net density (lots per block hectare), back land share, street length per lot. */
+export function measures(r: Layout) {
+  const blocks = totalArea(r.roads.blocks);
+  const back = totalArea(r.fab.remnants.filter((x) => x.kind === 'block').map((x) => x.polygon));
+  const unassigned = totalArea(r.fab.remnants.filter((x) => x.kind !== 'block').map((x) => x.polygon));
+  const streetLength = r.doc.streets.reduce((s, x) => s + lineLength(x.points), 0);
+  return {
+    lots: r.fab.lots.length,
+    net: r.fab.lots.length / (blocks / 1e4),
+    backShare: back / blocks,
+    unassignedShare: unassigned / blocks,
+    streetLength,
+    streetPerLot: streetLength / Math.max(1, r.fab.lots.length),
+  };
+}
+
+/** Edges of a ring that lie along a right-of-way edge. */
+function onStreet(a: Pt, b: Pt, rings: Pt[][], site: Pt[]): { dir: Pt } | null {
+  const m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+  const onSite = (p: Pt) => site.some((s, k) => closestOnSegment(p, s, site[(k + 1) % site.length]!).dist < 0.02);
+  for (const r of rings) for (let i = 0; i < r.length; i++) {
+    const p = r[i]!, q = r[(i + 1) % r.length]!;
+    // A right-of-way edge along the site boundary (where a street is cut off at the edge) is not frontage.
+    if (onSite(p) && onSite(q)) continue;
+    if (closestOnSegment(m, p, q).dist < 0.02 && closestOnSegment(a, p, q).dist < 0.02 && closestOnSegment(b, p, q).dist < 0.02) {
+      const l = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+      return { dir: pt((q.x - p.x) / l, (q.y - p.y) / l) };
+    }
+  }
+  return null;
+}
+
+/**
+ * Angle (degrees) between each shared side lot line and the street normal
+ * where it leaves the street. The street direction is read from the lot's own
+ * front edges beside that point.
+ */
+export function sideLineAngles(r: Layout): { lot: number; corner: boolean; angle: number }[] {
+  const rings = r.roads.row.flatMap((p) => [p.outer, ...p.holes]);
+  const lots = r.fab.lots;
+  const out: { lot: number; corner: boolean; angle: number }[] = [];
+  for (const l of lots) {
+    const ring = l.polygon.outer, n = ring.length;
+    const street = ring.map((a, i) => onStreet(a, ring[(i + 1) % n]!, rings, r.doc.boundary));
+    for (let i = 0; i < n; i++) {
+      // A side line starts where a run of street frontage ends.
+      const prev = street[(i - 1 + n) % n], here = street[i];
+      if (!(prev && !here) && !(!prev && here)) continue;
+      const front = (prev ?? here)!.dir;
+      const a = ring[i]!;
+      // Follow the side line inward over its straight first stretch.
+      const step = prev ? 1 : -1;
+      const b = ring[(i + step + n) % n]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 2) continue;
+      // Shared with a neighbour: a lot on the other side of its midpoint.
+      const mid = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+      const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;
+      const probes = [pt(mid.x + nx * 0.05, mid.y + ny * 0.05), pt(mid.x - nx * 0.05, mid.y - ny * 0.05)];
+      const owners = lots.filter((o) => o !== l && probes.some((p) => totalArea(intersection([o.polygon], [polygon([pt(p.x - 0.01, p.y - 0.01), pt(p.x + 0.01, p.y - 0.01), pt(p.x + 0.01, p.y + 0.01), pt(p.x - 0.01, p.y + 0.01)])])) > 0)).length;
+      if (!owners) continue;
+      const cos = Math.abs(((b.x - a.x) * front.x + (b.y - a.y) * front.y) / len);
+      out.push({ lot: l.number, corner: l.corner, angle: (Math.asin(Math.min(1, cos)) * 180) / Math.PI });
+    }
+  }
+  return out;
+}
+
+/** Lots that touch two streets that do not meet at the lot's corner (a through lot). */
+export function throughLots(r: Layout) {
+  const roads = r.roads.roads;
+  const touching = r.fab.lots.map((l) => roads.filter((rd) => totalArea(intersection(offset([l.polygon], 0.05), rd.row)) > 0.01));
+  const meet = (a: typeof roads[number], b: typeof roads[number]) => totalArea(intersection(offset(a.row, 0.05), b.row)) > 0.01;
+  return touching.filter((ts) => ts.some((a, i) => ts.slice(i + 1).some((b) => !meet(a, b))));
+}

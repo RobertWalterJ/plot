@@ -17,6 +17,7 @@ export function WhyCard() {
 
   const why: Why | null = useMemo(() => {
     if (!target) return null;
+    if (target.kind === 'card') return target.why;
     if (target.kind === 'stat') return whyStat(target.id, doc.mode === 'subdivision' ? fabric : undefined, doc.mode === 'parking' ? layout : null);
     const rules = safeRules(() => loadCombined(defaultPresetIds(doc)));
     const lot = fabric?.lots.find((l) => l.id === target.violation.geometryRef);

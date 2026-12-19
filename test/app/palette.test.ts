@@ -59,3 +59,24 @@ describe.each([['light', light], ['dark', dark]] as const)('%s land-use palette'
     expect(L(p['fill-town']!)).toBeGreaterThan(L(p['fill-apt']!));
   });
 });
+
+function terVars(block: string): Record<string, string> {
+  return Object.fromEntries([...block.matchAll(/--((?:ter-s\d|gr-cut|gr-fill|ter-contour|ter-flow))\s*:\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1]!, m[2]!.toLowerCase()]));
+}
+const terLight = terVars(css.slice(css.indexOf(':root {'), css.indexOf(":root[data-theme='dark']")));
+const terDark = terVars(css.slice(css.indexOf(":root[data-theme='dark']"), css.indexOf('@media (prefers-color-scheme: dark)')));
+
+describe.each([['light', terLight], ['dark', terDark]] as const)('%s terrain and grading palette', (name, p) => {
+  const bands = ['ter-s0', 'ter-s1', 'ter-s2', 'ter-s3', 'ter-s4'];
+  it('has every colour', () => { for (const k of [...bands, 'gr-cut', 'gr-fill', 'ter-contour', 'ter-flow']) expect(p[k], k).toBeTruthy(); });
+  it('orders the slope bands by lightness, one step at a time, and keeps them apart under every colour-vision simulation', () => {
+    const L = (h: string) => lab(hex(h))[0]!;
+    const ls = bands.map((k) => L(p[k]!));
+    const sign = Math.sign(ls[1]! - ls[0]!);
+    for (let i = 1; i < ls.length; i++) expect(Math.sign(ls[i]! - ls[i - 1]!), `${name} step ${i}`).toBe(sign);
+    for (const mode of MODES) for (let i = 1; i < bands.length; i++) expect(dist(as(p[bands[i - 1]!]!, mode), as(p[bands[i]!]!, mode)), `${mode} ${i}`).toBeGreaterThanOrEqual(9);
+  });
+  it('keeps cut and fill apart under every colour-vision simulation', () => {
+    for (const mode of MODES) expect(dist(as(p['gr-cut']!, mode), as(p['gr-fill']!, mode)), mode).toBeGreaterThanOrEqual(25);
+  });
+});

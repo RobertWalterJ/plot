@@ -1,0 +1,129 @@
+/**
+ * The curvilinear street proposer judged by its lots: on the sample suburb,
+ * an L-shaped site and a long narrow one, the proposed streets should reach
+ * every developable part of the site within about a lot depth, and the lots
+ * cut from them should pass the same quality checks as the sketched sample.
+ */
+import { describe, expect, it } from 'vitest';
+import { polygon, polygonArea, pt, type Pt } from '../../src/geometry/index.ts';
+import { proposeCurvilinear, servedShare, type CurvilinearInput } from '../../src/principles/curvilinear.ts';
+import { findPattern } from '../../src/principles/presets.ts';
+import { DEFAULTS } from '../../src/app/defaults.ts';
+import type { Street } from '../../src/app/docmodel.ts';
+import { SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from '../../src/app/sample.ts';
+import { measures, runLayout, sideLineAngles, throughLots, type Layout } from '../fabricChecks.ts';
+import { readJson } from '../helpers.ts';
+
+interface Fixture { site: number[][]; streets?: { id: string; roadClass: string; points: number[][]; corner?: number; culDeSac?: boolean }[] }
+const ring = (f: Fixture): Pt[] => f.site.map(([x, y]) => pt(x!, y!));
+const suburbFx = readJson('fixtures/curvilinear-site.json') as Fixture;
+const lFx = readJson('fixtures/curvilinear-l-site.json') as Fixture;
+const narrowFx = readJson('fixtures/curvilinear-narrow-site.json') as Fixture;
+
+/** The proposer's inputs as the app sets them for the Curvilinear preset on Toronto DIPS streets. */
+function inputFor(site: Pt[]): CurvilinearInput {
+  const c = findPattern('curvilinear')!.curve!;
+  return {
+    site: polygon(site),
+    collector: { roadClass: 'major-local', width: 20, minRadius: c.minRadius.collector },
+    local: { roadClass: 'minor-local', width: 16.5, minRadius: c.minRadius.local },
+    lotDepth: Math.min(c.lotDepth, DEFAULTS.maxLotDepth), spacing: c.spacing, courtLength: c.courtLength, bulbRadius: 15.25, sway: c.sway,
+  };
+}
+
+const offSquare = (r: Layout) => {
+  const interior = sideLineAngles(r).filter((s) => !s.corner);
+  return { interior: interior.length, share: interior.filter((s) => s.angle > 5).length / interior.length };
+};
+
+const report = (name: string, r: Layout) => {
+  const m = measures(r);
+  return `${name}: ${m.lots} lots, ${m.net.toFixed(1)} u/ha net, back land ${(100 * m.backShare).toFixed(1)}% of blocks, ${m.streetLength.toFixed(0)} m of street (${m.streetPerLot.toFixed(1)} m a lot)`;
+};
+
+describe('curvilinear proposer on the sample suburb', () => {
+  const before = runLayout(SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS as Street[], 'curvilinear');
+  const after = runLayout(SAMPLE_SUBURB_SITE, 'propose', 'curvilinear');
+
+  it('reports the numbers before and after', () => {
+    // Before (sketched sample streets, earlier proposer): 128 lots, 13.9 u/ha, 39% back land, 9.1 m of street a lot.
+    // After: 175 lots, 20.2 u/ha, 4.5% back land, 8.1 m a lot.
+    console.log([report('sketched sample streets', before), report('proposed streets', after)].join('\n'));
+    expect(measures(after).streetPerLot).toBeLessThan(measures(before).streetPerLot);
+  });
+
+  it('leaves under 10% of the block land as back land and reaches 18 units/ha net', () => {
+    const m = measures(after);
+    expect(m.backShare).toBeLessThan(0.1);
+    expect(m.net).toBeGreaterThanOrEqual(18);
+    expect(m.lots).toBeGreaterThanOrEqual(170);
+    expect(m.unassignedShare).toBeLessThan(0.02);
+  });
+
+  it('keeps the lot quality of the sketched sample', () => {
+    expect(after.fab.lots.every((l) => l.status === 'pass')).toBe(true);
+    expect(throughLots(after).length).toBe(0);
+    const sq = offSquare(after);
+    expect(sq.interior).toBeGreaterThan(250);
+    expect(sq.share).toBeLessThan(0.03);
+    expect(after.fab.lots.filter((l) => l.depth / l.frontage > DEFAULTS.maxDepthRatio).length).toBeLessThanOrEqual(3);
+    expect(Math.max(...after.fab.lots.map((l) => l.depth / l.frontage))).toBeLessThan(1.1 * DEFAULTS.maxDepthRatio);
+    expect(after.roads.violations).toEqual([]);
+  });
+
+  it('reaches over 90% of the block land within a lot depth of a street', () => {
+    const p = proposeCurvilinear(inputFor(SAMPLE_SUBURB_SITE));
+    expect(servedShare(inputFor(SAMPLE_SUBURB_SITE), p.centrelines).served).toBeGreaterThan(0.9);
+  });
+
+  it('spaces parallel courts so two rows of lots fit between them, each running on toward the site edge', () => {
+    const inp = inputFor(SAMPLE_SUBURB_SITE);
+    const p = proposeCurvilinear(inp);
+    const courts = p.centrelines.filter((c) => c.culDeSac);
+    expect(courts.length).toBeGreaterThanOrEqual(6);
+    const gap = inp.local.width + 2 * inp.lotDepth;
+    // Last legs of courts on the same side, parallel: their spacing is a whole number of court spacings.
+    const legs = courts.map((c) => ({ a: c.points[c.points.length - 2]!, b: c.points[c.points.length - 1]! }));
+    for (let i = 0; i < legs.length; i++) for (let j = i + 1; j < legs.length; j++) {
+      const u = legs[i]!, v = legs[j]!;
+      const du = pt(u.b.x - u.a.x, u.b.y - u.a.y), dv = pt(v.b.x - v.a.x, v.b.y - v.a.y);
+      const lu = Math.hypot(du.x, du.y), lv = Math.hypot(dv.x, dv.y);
+      if ((du.x * dv.x + du.y * dv.y) / (lu * lv) < 1 - 1e-9) continue;
+      const apart = Math.abs(((v.a.x - u.a.x) * du.y - (v.a.y - u.a.y) * du.x) / lu);
+      expect(Math.abs(apart / gap - Math.round(apart / gap))).toBeLessThan(0.02);
+    }
+  });
+
+  it('matches the streets stored in the fixture', () => {
+    const p = proposeCurvilinear(inputFor(ring(suburbFx)));
+    expect(suburbFx.streets?.length).toBe(p.centrelines.length);
+    p.centrelines.forEach((c, i) => {
+      const s = suburbFx.streets![i]!;
+      expect([s.id, s.roadClass, !!s.culDeSac]).toEqual([c.id, c.roadClass, !!c.culDeSac]);
+      c.points.forEach((q, k) => expect(Math.hypot(q.x - s.points[k]![0]!, q.y - s.points[k]![1]!)).toBeLessThan(0.01));
+    });
+  });
+
+  it('is deterministic', () => {
+    expect(proposeCurvilinear(inputFor(SAMPLE_SUBURB_SITE))).toEqual(proposeCurvilinear(inputFor(SAMPLE_SUBURB_SITE)));
+  });
+});
+
+describe('curvilinear proposer on other irregular sites', () => {
+  for (const [name, fx, served] of [['L-shaped 8 ha', lFx, 0.85], ['long narrow 6 ha', narrowFx, 0.9]] as const) {
+    it(`${name}: lots on most of the land, every lot passing`, () => {
+      const site = ring(fx);
+      const r = runLayout(site, 'propose', 'curvilinear');
+      const m = measures(r);
+      const s = servedShare(inputFor(site), proposeCurvilinear(inputFor(site)).centrelines);
+      console.log(`${report(name, r)}; ${(100 * s.served).toFixed(1)}% of block land within a lot depth of a street`);
+      expect(s.served).toBeGreaterThan(served);
+      expect(m.backShare).toBeLessThan(0.15);
+      expect(m.net).toBeGreaterThan(15);
+      expect(r.fab.lots.every((l) => l.status === 'pass')).toBe(true);
+      expect(throughLots(r).length).toBe(0);
+      expect(r.roads.violations).toEqual([]);
+      expect(polygonArea(polygon(site))).toBeGreaterThan(5e4);
+    });
+  }
+});

@@ -10,6 +10,7 @@ import { useUi } from '../uiStore.ts';
 import { readGisFile } from '../../io/gisImport.ts';
 import { CoordinatePanel, ImportFlow } from './GisPanels.tsx';
 import { More } from './More.tsx';
+import { TopoPanel } from './TopoPanel.tsx';
 
 const ha = (m2: number) => `${(m2 / 10000).toFixed(2)} ha (${Math.round(m2).toLocaleString('en-CA')} m\u00b2)`;
 const areaOf = (r: Ring) => polygonArea(polygon(r));
@@ -149,6 +150,7 @@ export function SitePanel() {
           </ul>
         </div>
       )}
+      <TopoPanel />
       <More id="site" label="More">
         <label className="check"><input type="checkbox" checked={gridOn} onChange={(e) => st().setGridOn(e.target.checked)} data-testid="snap-grid" /> Snap to grid</label>
         <CoordinatePanel />

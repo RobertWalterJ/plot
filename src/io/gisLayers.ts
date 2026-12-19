@@ -53,6 +53,11 @@ export interface GisSource {
   openSpace?: readonly Polygon[];
   massings?: readonly (MassingResult & { block?: number })[];
   parking?: ParkingLayout;
+  /** Existing-ground contours and designed swales (preliminary grading), in project metres. */
+  terrain?: {
+    contours?: readonly { elevation: number; points: readonly Pt[]; major: boolean }[];
+    swales?: readonly { id: string; kind: string; length: number; invert: readonly { x: number; y: number; z: number }[] }[];
+  };
   /** Display names for typology ids. */
   typologyLabels?: Record<string, string>;
   /** Typology ids in the app's palette order, so QGIS colours match the plan. Default: order of appearance. */
@@ -171,6 +176,21 @@ export function buildGisLayers(src: GisSource): GisLayerSet {
     add(polyLayer('parking_landscape', 'Parking landscape', [F('area', 'real', 'm2')], p.landscape.map((a) => ({ geometry: multiPolygon([a], map), attrs: { area: polygonArea(a) } }))));
   }
 
+  const t = src.terrain;
+  if (t?.contours?.length) {
+    add({
+      id: 'contours', title: 'Existing ground contours', geometryType: 'LineString',
+      fields: [F('elevation', 'real', 'm, in the datum of the survey'), F('major', 'boolean')],
+      features: t.contours.map((c) => ({ geometry: lineGeom(c.points), attrs: { elevation: c.elevation, major: c.major } })),
+    });
+  }
+  if (t?.swales?.length) {
+    add({
+      id: 'swales', title: 'Swales (preliminary grading)', geometryType: 'LineString',
+      fields: [F('id', 'string'), F('kind', 'string', 'side or rear'), F('length', 'real', 'm'), F('inv_start', 'real', 'invert at the first point, m'), F('inv_end', 'real', 'invert at the last point, m')],
+      features: t.swales.map((s) => ({ geometry: lineGeom(s.invert), attrs: { id: s.id, kind: s.kind, length: s.length, inv_start: s.invert[0]?.z ?? null, inv_end: s.invert[s.invert.length - 1]?.z ?? null } })),
+    });
+  }
   return { crs: crsDef.id, crsDef, layers };
 }
 

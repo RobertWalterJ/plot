@@ -8,10 +8,10 @@
  * for the road class, lot depth and spacing are design choices, and the
  * radius is a design floor for the proposal, not a standard.
  */
-import { bounds, pointInRing, pt, rotatePt, type Polygon, type Pt } from '../geometry/index.ts';
+import { bounds, bufferLine, difference, intersection, labelPoint, lineLength, pointInRing, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
-import { distanceToRing } from '../generators/roads/ends.ts';
+import { circlePolygon, distanceToRing } from '../generators/roads/ends.ts';
 
 export interface ClassSpec {
   roadClass: string;
@@ -70,23 +70,100 @@ function firstHit(a: Pt, b: Pt, ring: readonly Pt[]): Pt | null {
   return best?.p ?? null;
 }
 
+/** Local y-intervals where the vertical line x = u crosses a ring. */
+function chords(ring: readonly Pt[], u: number): [number, number][] {
+  const ys: number[] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
+    if ((p.x <= u && q.x > u) || (q.x <= u && p.x > u)) ys.push(p.y + ((u - p.x) / (q.x - p.x)) * (q.y - p.y));
+  }
+  ys.sort((x, y) => x - y);
+  const out: [number, number][] = [];
+  for (let i = 0; i + 1 < ys.length; i += 2) out.push([ys[i]!, ys[i + 1]!]);
+  return out;
+}
+
+/**
+ * Bend offsets for the collector that keep the land each side of it a depth
+ * the lots can use: either one lot deep (lots back onto the site edge) or deep
+ * enough for a court. Depths in between leave back land, so they are what the
+ * search avoids. Each bend may sit up to twice the sway either side of the
+ * long axis, in quarter steps, and the collector turns no more sharply than
+ * the sway allows. Returns a few good options, best first.
+ */
+export function collectorOffsets(input: Pick<CurvilinearInput, 'site' | 'collector' | 'local' | 'lotDepth' | 'bulbRadius' | 'sway'> & { bendSpacing: number }, count: number): number[][] {
+  const { local: ring, bb, n, xs, cy } = collectorFrame(input.site, input.bendSpacing);
+  const swing = input.sway * input.bendSpacing;
+  const levels = SEARCH.bendLevels;
+  const step = swing / (levels / 2);
+  const ks = Array.from({ length: 2 * levels + 1 }, (_, i) => i - levels);
+  const maxJump = levels; // a turn of at most twice the sway between bends
+  const d = input.lotDepth, half = input.collector.width / 2;
+  const lotsOnly = half + d * (1 + SEARCH.reachSlack);
+  const courtMin = half + Math.max(2 * input.bulbRadius, input.local.width) + d;
+  const bad = (D: number) => (D < half ? 4 * d : D < half + d * (1 - SEARCH.squeeze) ? half + d - D : D > lotsOnly && D < courtMin ? D - lotsOnly : 0);
+  // Badness of the stretch between bend i and i+1 for offsets (ki, kj).
+  const samples = xs.slice(0, -1).map((x0, i) => {
+    const x1 = xs[i + 1]!, out: { t: number; c: [number, number][] }[] = [];
+    for (let x = Math.max(x0, bb.minX); x < Math.min(x1, bb.maxX); x += SEARCH.depthSample) out.push({ t: (x - x0) / (x1 - x0), c: chords(ring, x) });
+    return out;
+  });
+  const cost = (i: number, ki: number, kj: number) => {
+    let c = 0;
+    for (const sm of samples[i]!) {
+      const y = cy + step * (ki + (kj - ki) * sm.t);
+      const hit = sm.c.find(([lo, hi]) => y >= lo && y <= hi);
+      if (!hit) { c += 4 * d; continue; }
+      c += bad(hit[1] - y) + bad(y - hit[0]);
+    }
+    return c * SEARCH.depthSample;
+  };
+  const table = Array.from({ length: n }, (_, i) => ks.map((ki) => ks.map((kj) => (Math.abs(ki - kj) <= maxJump ? cost(i, ki, kj) + SEARCH.slopeCost * d * Math.abs(ki - kj) * step : Infinity))));
+  // Best path for each pair of end offsets (dynamic programming from the far end), so the options differ at both ends.
+  const best: { c: number; path: number[] }[] = [];
+  const bendCost = (k: number) => SEARCH.straightness * Math.abs(ks[k]!) * step;
+  ks.forEach((_, e) => {
+    let acc = ks.map((__, b) => (b === e ? bendCost(b) : Infinity));
+    const back: number[][] = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const next = ks.map((__, x) => { let m = Infinity, arg = 0; ks.forEach((___, y) => { const v = table[i]![x]![y]! + acc[y]!; if (v < m) { m = v; arg = y; } }); return [m + bendCost(x), arg] as const; });
+      back.unshift(next.map((x) => x[1]));
+      acc = next.map((x) => x[0]);
+    }
+    ks.forEach((__, a0) => {
+      if (!Number.isFinite(acc[a0]!)) return;
+      const path = [a0];
+      for (let i = 0; i < n; i++) path.push(back[i]![path[i]!]!);
+      best.push({ c: acc[a0]!, path: path.map((x) => ks[x]! * step) });
+    });
+  });
+  return best.sort((x, y) => x.c - y.c).slice(0, count).map((b) => b.path);
+}
+
+/** Number of bends of a collector along the site's long axis, and the long-axis frame. */
+function collectorFrame(site: Polygon, bendSpacing: number) {
+  const ring = site.outer;
+  const a = longAxis(ring);
+  const local = ring.map((p) => rotatePt(p, -a));
+  const bb = bounds(local);
+  const n = Math.max(2, Math.round((bb.maxX - bb.minX) / bendSpacing));
+  const xs = Array.from({ length: n + 1 }, (_, i) => bb.minX - 5 + ((bb.maxX - bb.minX + 10) * i) / n);
+  return { ring, a, local, bb, n, xs, cy: (bb.minY + bb.maxY) / 2 };
+}
+
 /**
  * A collector that follows the site's long axis, swaying a little either side
  * of it so it reads as a curving street. Both ends run to the site edge.
  * `sway` is the sideways swing as a fraction of the distance between bends.
+ * `offsets`, when given, sets each bend's distance from the long axis instead
+ * (one per bend, ends included; see collectorOffsets).
  */
-export function proposeCollector(input: { site: Polygon; collector: ClassSpec; bendSpacing: number; sway: number; id?: string }): Proposal {
-  const ring = input.site.outer;
-  const a = longAxis(ring);
-  const local = ring.map((p) => rotatePt(p, -a));
-  const bb = bounds(local);
-  const cy = (bb.minY + bb.maxY) / 2;
+export function proposeCollector(input: { site: Polygon; collector: ClassSpec; bendSpacing: number; sway: number; id?: string; offsets?: readonly number[] }): Proposal {
+  const { ring, a, n, xs, cy } = collectorFrame(input.site, input.bendSpacing);
   const waypoints: Pt[] = [];
-  const n = Math.max(2, Math.round((bb.maxX - bb.minX) / input.bendSpacing));
   for (let i = 0; i <= n; i++) {
-    const x = bb.minX - 5 + ((bb.maxX - bb.minX + 10) * i) / n;
-    const y = cy + (i % 2 ? 1 : -1) * (i === 0 || i === n ? 0 : 1) * input.sway * input.bendSpacing;
-    waypoints.push(rotatePt(pt(x, y), a));
+    const y = cy + (input.offsets?.[i] ?? (i % 2 ? 1 : -1) * (i === 0 || i === n ? 0 : 1) * input.sway * input.bendSpacing);
+    waypoints.push(rotatePt(pt(xs[i]!, y), a));
   }
   const ins = waypoints.map((p) => pointInRing(p, [...ring]));
   const first = ins.indexOf(true), last = ins.lastIndexOf(true);
@@ -184,63 +261,477 @@ export interface CurvilinearInput {
   local: ClassSpec;
   /** Design choice: depth of a lot (m). Blocks are two lot depths deep. */
   lotDepth: number;
-  /** Distance along the collector between side streets (m). */
+  /** Distance along the collector between bends (m), as a design default. */
   spacing: number;
+  /** Design default: the longest court the proposal draws is twice this (m). */
   courtLength: number;
+  /** Turning circle street line radius from the ruleset (m), or 0 when none is loaded. */
   bulbRadius: number;
   sway: number;
 }
 
-/** Step used when running a court on toward the site edge (m): a search increment, not a standard. */
-const COURT_STEP = 1;
+/**
+ * Search settings for the proposer. None of these is a planning standard:
+ * they set how finely the proposer searches and how it trades street length
+ * against land that no street reaches.
+ */
+const SEARCH = {
+  /** Step when running a court on toward the site edge (m). */
+  courtStep: 1,
+  /** Positions tried for the first court on each side, per court spacing. */
+  phases: 12,
+  /** Collector alignments laid out in full; the best is kept. */
+  collectorOptions: 6,
+  /** Offsets a bend may take each side of the long axis, in steps of half the sway. */
+  bendLevels: 4,
+  /** Spacing of the depth samples when placing the collector (m). */
+  depthSample: 5,
+  /** Small cost per metre of a bend's offset, so a straighter collector wins a tie. */
+  straightness: 1,
+  /** Cost of the collector swinging sideways between bends, in lot depths per metre: side streets off a steep stretch turn more. */
+  slopeCost: 0,
+  /** Land within a lot depth plus this share of it from a street counts as served. */
+  reachSlack: 0.1,
+  /** Two streets may squeeze the two rows of lots between them by this share of their depth. */
+  squeeze: 0.15,
+  /** A turning circle may squeeze the lots behind it by this share. */
+  bulbSqueeze: 0.25,
+  /** A street is worth adding when it serves at least this share of a lot depth per metre of its length. */
+  worth: 0.5,
+  /** Unserved pieces smaller than this share of a square lot depth are ignored. */
+  minPiece: 1,
+  /** Most streets added to serve leftover land. */
+  maxRepairs: 12,
+  /** Sampling step along streets for clearance checks (m). */
+  sample: 2,
+  /** Cost of a side street turning after it leaves the collector, in square lot depths per radian: lots beside the turn are less regular. */
+  turnCost: 2,
+  /** A court turns to run parallel with its neighbours on a curve this many times the tightest local curve: a gentler turn keeps the lots beside it regular. */
+  bendRadius: 1.5,
+  /** A side street that would have to turn more than this (radians) to run parallel with its neighbours runs straight on, square to the collector. */
+  maxTurn: Math.PI / 6,
+  /** A court that would turn less than this (radians) after leaving the collector is drawn straight. */
+  straightTurn: Math.PI / 60,
+} as const;
 
-/** A collector with crescents and courts off it, alternating along its length; courts run on until their lots back onto the site edge. */
-export function proposeCurvilinear(input: CurvilinearInput): Proposal {
-  const col = proposeCollector({ site: input.site, collector: input.collector, bendSpacing: Math.max(input.spacing * 1.5, 2 * input.collector.minRadius), sway: input.sway });
-  const notes = [...col.notes];
-  const out: Centreline[] = [...col.centrelines];
-  const spine = col.centrelines[0];
-  if (!spine) return { centrelines: out, notes };
-  const spineLine = filletPolyline(spine.points, spine.corner ?? 0);
-  const total = spineLine.slice(1).reduce((s, p, i) => s + len(sub(p, spineLine[i]!)), 0);
-  const gap = input.local.width + 2 * input.lotDepth;
-  const placed: Pt[][] = [];
-  let k = 0, c = 0;
-  for (let s = input.spacing / 2; s < total - input.spacing / 4; s += input.spacing, k++) {
-    const candidates: Centreline[] = [];
-    if (k % 2 === 0) {
-      const x = proposeCrescent({ site: input.site, parent: spineLine, parentWidth: input.collector.width, at: s, lotDepth: input.lotDepth, local: input.local, id: `X${k + 1}` });
-      if (x) candidates.push(x);
-    }
-    const sides: (1 | -1)[] = [1, -1];
-    for (const side of sides) {
-      // A court shares a station with a crescent only on the side the crescent did not take.
-      if (candidates[0] && candidates[0].points[1] && sideOf(spineLine, s, candidates[0].points[1]) === side) continue;
-      const base = { site: input.site, parent: spineLine, at: s, side, lotDepth: input.lotDepth, local: input.local, bulbRadius: input.bulbRadius, id: `K${++c}` };
-      let court = proposeCourt({ ...base, length: input.courtLength });
-      // Run the court on toward the site edge until its lots back onto it, so no strip of back land is left
-      // between the bulb lots and the boundary (up to twice the preset length).
-      for (let l = input.courtLength + COURT_STEP; court && l <= 2 * input.courtLength; l += COURT_STEP) {
-        const longer = proposeCourt({ ...base, length: l });
-        if (!longer) break;
-        court = longer;
-      }
-      if (court) candidates.push(court);
-    }
-    for (const cand of candidates) {
-      const shape = cand.corner ? filletPolyline(cand.points, cand.corner) : cand.points;
-      // Keep clear of what is already placed, apart from the attachment to the collector.
-      const free = shape.filter((p) => polylineGap([p], spineLine) > input.collector.width);
-      if (placed.some((q) => free.some((p) => polylineGap([p], q) < gap))) continue;
-      placed.push(free);
-      out.push(cand);
-    }
-  }
-  if (out.length === 1) notes.push('Only the collector fit: the site is too narrow for crescents or courts at this lot depth.');
-  return { centrelines: out, notes };
+interface Placed {
+  line: Centreline;
+  /** Sampled centreline. */
+  shape: Pt[];
+  width: number;
+  /** Turning circle centre, for a court. */
+  bulb: Pt | null;
+  /** Index of the street it leaves, or -1 (the collector). */
+  parent: number;
+  side: 1 | -1 | 0;
+  /** How far the street turns after leaving its parent (radians). */
+  turn?: number;
 }
 
-function sideOf(parent: readonly Pt[], s: number, p: Pt): 1 | -1 {
-  const a = alongLine(parent, s);
-  return a.dir.x * (p.y - a.at.y) - a.dir.y * (p.x - a.at.x) >= 0 ? 1 : -1;
+const unit = (v: Pt) => { const l = len(v) || 1; return pt(v.x / l, v.y / l); };
+const add = (a: Pt, v: Pt, k: number) => pt(a.x + v.x * k, a.y + v.y * k);
+
+function distToLine(p: Pt, line: readonly Pt[]): number {
+  let best = Infinity;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = line[i]!, b = line[i + 1]!, dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+    best = Math.min(best, Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)));
+  }
+  return line.length === 1 ? len(sub(p, line[0]!)) : best;
+}
+
+function densify(line: readonly Pt[], step: number): Pt[] {
+  const out: Pt[] = [line[0]!];
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = line[i]!, b = line[i + 1]!, n = Math.max(1, Math.ceil(len(sub(b, a)) / step));
+    for (let k = 1; k <= n; k++) out.push(lerp(a, b, k / n));
+  }
+  return out;
+}
+
+/** True when segment a-b crosses the ring. */
+const crossesRing = (a: Pt, b: Pt, ring: readonly Pt[]) => firstHit(a, b, ring) !== null;
+
+/**
+ * The layout context: the site, the sizes, and the land each street serves
+ * (within a lot depth of its right-of-way, or of its turning circle).
+ */
+class Layout {
+  readonly placed: Placed[] = [];
+  readonly reach: number;
+  readonly gap: number;
+  private unservedCache: Polygon[] | null = null;
+  constructor(readonly input: CurvilinearInput) {
+    this.reach = input.lotDepth * (1 + SEARCH.reachSlack);
+    this.gap = input.local.width + 2 * input.lotDepth;
+  }
+  servedBy(p: Pick<Placed, 'shape' | 'width' | 'bulb'>): Polygon[] {
+    const body = bufferLine(p.shape, p.width / 2 + this.reach);
+    return p.bulb && this.input.bulbRadius > 0 ? union(body, [circlePolygon(p.bulb, this.input.bulbRadius + this.reach, 0.5)]) : body;
+  }
+  rowOf(p: Pick<Placed, 'shape' | 'width' | 'bulb'>): Polygon[] {
+    const body = bufferLine(p.shape, p.width / 2);
+    return p.bulb && this.input.bulbRadius > 0 ? union(body, [circlePolygon(p.bulb, this.input.bulbRadius, 0.5)]) : body;
+  }
+  unserved(): Polygon[] {
+    if (!this.unservedCache) this.unservedCache = difference([this.input.site], union(this.placed.flatMap((p) => this.servedBy(p))));
+    return this.unservedCache;
+  }
+  push(p: Placed) { this.placed.push(p); this.unservedCache = null; }
+  remove(idx: number[]) {
+    const keep = this.placed.filter((_, i) => !idx.includes(i));
+    const old = [...this.placed];
+    this.placed.length = 0;
+    for (const p of keep) this.placed.push({ ...p, parent: p.parent < 0 ? -1 : keep.indexOf(old[p.parent]!) });
+    this.unservedCache = null;
+  }
+  length(): number { return this.placed.reduce((s, p) => s + lineLength(p.shape), 0); }
+  /** Land no street reaches, net of the cost of the streets, in square metres: lower is better. */
+  score(): number {
+    const d = this.input.lotDepth;
+    return totalArea(this.unserved()) + SEARCH.worth * d * this.length() + SEARCH.turnCost * d * d * this.placed.reduce((s, p) => s + (p.turn ?? 0), 0);
+  }
+
+  /**
+   * Does a new street keep two rows of lots (squeezed a little at most)
+   * between itself and every other street, apart from where it leaves its parent?
+   */
+  clear(c: Pick<Placed, 'shape' | 'width' | 'bulb'>, parent: number, ignore: readonly number[] = []): boolean {
+    const d = this.input.lotDepth, R = this.input.bulbRadius;
+    const pts = densify(c.shape, SEARCH.sample);
+    const origin = c.shape[0]!;
+    for (let i = 0; i < this.placed.length; i++) {
+      if (ignore.includes(i)) continue;
+      const o = this.placed[i]!;
+      const need = (o.width + c.width) / 2 + 2 * d * (1 - SEARCH.squeeze);
+      for (const q of pts) {
+        // Where it leaves its parent the two right-of-ways meet: skip that stretch.
+        if (i === parent && len(sub(q, origin)) < need) continue;
+        if (i !== parent && len(sub(q, origin)) < o.width / 2 + c.width / 2 && distToLine(origin, o.shape) < o.width / 2 + 1e-6) continue;
+        if (distToLine(q, o.shape) < need) return false;
+        if (o.bulb && len(sub(q, o.bulb)) < R + c.width / 2 + 2 * d * (1 - SEARCH.bulbSqueeze)) return false;
+      }
+      if (c.bulb) {
+        if (distToLine(c.bulb, o.shape) < R + o.width / 2 + 2 * d * (1 - SEARCH.bulbSqueeze)) return false;
+        if (o.bulb && len(sub(c.bulb, o.bulb)) < 2 * R + 2 * d * (1 - SEARCH.bulbSqueeze)) return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * The longest court that starts along `prefix` (its first point on the
+   * parent street) and then runs on along `dir`, up to `maxLen` in all, whose
+   * turning circle and the lots behind it stay inside the site, and whose stem
+   * keeps close to a lot depth from the edge each side. Null when even the
+   * shortest court (its circle clear of the parent street) does not fit.
+   */
+  fitCourt(prefix: readonly Pt[], dir: Pt, parentWidth: number, maxLen: number): { points: Pt[]; bulb: Pt | null; length: number } | null {
+    const { lotDepth: d, bulbRadius: R, local } = this.input;
+    const ring = this.input.site.outer;
+    const base = prefix[prefix.length - 1]!;
+    const head = lineLength(prefix);
+    for (let i = 0; i + 1 < prefix.length; i++) if (crossesRing(prefix[i]!, prefix[i + 1]!, ring)) return null;
+    const minLen = Math.max(parentWidth / 2 + Math.max(2 * R, local.width), head + R);
+    const side = local.width / 2 + d * (1 - SEARCH.squeeze);
+    let best: { points: Pt[]; bulb: Pt | null; length: number } | null = null;
+    let checked = parentWidth / 2;
+    for (let L = minLen; L <= maxLen; L += SEARCH.courtStep) {
+      const end = add(base, dir, L - head), centre = add(end, dir, -R);
+      if (!inside(ring, end, d) || !inside(ring, centre, R + d) || crossesRing(base, end, ring)) break;
+      // Lots each side of the stem need room before the edge.
+      const path = [...prefix, end];
+      let ok = true;
+      for (; checked <= L - R; checked += SEARCH.sample) if (distanceToRing(alongLine(path, checked).at, ring) < side) { ok = false; break; }
+      if (!ok) break;
+      best = { points: path, bulb: R > 0 ? centre : null, length: L };
+    }
+    return best;
+  }
+
+  /**
+   * The longest leg of a crescent from `prefix` on along `dir`: like a court,
+   * but with no turning circle, so it may run on until the crescent's far
+   * side, with a row of lots behind it, meets the site edge.
+   */
+  fitLeg(prefix: readonly Pt[], dir: Pt, parentWidth: number, maxLen: number): { points: Pt[]; length: number } | null {
+    const { lotDepth: d, local } = this.input;
+    const ring = this.input.site.outer;
+    if (!prefix.length) return null;
+    const base = prefix[prefix.length - 1]!;
+    const head = lineLength(prefix);
+    for (let i = 0; i + 1 < prefix.length; i++) if (crossesRing(prefix[i]!, prefix[i + 1]!, ring)) return null;
+    const minLen = Math.max(parentWidth / 2 + this.gap / 2 + local.width / 2, head);
+    const side = local.width / 2 + d * (1 - SEARCH.squeeze);
+    let best: { points: Pt[]; length: number } | null = null;
+    let checked = parentWidth / 2;
+    for (let L = minLen; L <= maxLen; L += SEARCH.courtStep) {
+      const end = add(base, dir, L - head);
+      if (!inside(ring, end, side) || crossesRing(base, end, ring)) break;
+      const path = [...prefix, end];
+      let ok = true;
+      for (; checked <= L; checked += SEARCH.sample) if (distanceToRing(alongLine(path, checked).at, ring) < side) { ok = false; break; }
+      if (!ok) break;
+      best = { points: path, length: L };
+    }
+    return best;
+  }
+
+  /** Two neighbouring legs joined across their far ends into a crescent, shortened until its far side clears the edge; or null. */
+  fitLoop(A: { prefix: Pt[]; dir: Pt; leg: { length: number } | null }, B: { prefix: Pt[]; dir: Pt; leg: { length: number } | null }, parentWidth: number): Pick<Placed, 'line' | 'shape' | 'width' | 'bulb'> | null {
+    if (!A.leg || !B.leg) return null;
+    const { lotDepth: d, local } = this.input;
+    const ring = this.input.site.outer;
+    const side = local.width / 2 + d * (1 - SEARCH.squeeze);
+    const endOf = (g: typeof A, L: number) => add(g.prefix[g.prefix.length - 1]!, g.dir, L - lineLength(g.prefix));
+    const minA = Math.max(parentWidth / 2 + this.gap / 2 + local.width / 2, lineLength(A.prefix));
+    const minB = Math.max(parentWidth / 2 + this.gap / 2 + local.width / 2, lineLength(B.prefix));
+    for (let cut = 0; ; cut += SEARCH.courtStep * 2) {
+      const la = A.leg.length - cut, lb = B.leg.length - cut;
+      if (la < minA || lb < minB) return null;
+      const ea = endOf(A, la), eb = endOf(B, lb);
+      const radius = Math.max(local.minRadius, len(sub(ea, eb)) / 2);
+      const points = [...A.prefix, ea, eb, ...[...B.prefix].reverse()];
+      const shape = filletPolyline(points, radius);
+      const far = shape.filter((q) => distToLine(q, [A.prefix[0]!, B.prefix[0]!]) > parentWidth / 2 + local.width);
+      if (far.every((q) => pointInRing(q, [...ring]) && distanceToRing(q, ring) >= side)) {
+        return { line: { id: 'X', points, roadClass: local.roadClass, corner: radius }, shape, width: local.width, bulb: null };
+      }
+    }
+  }
+}
+
+/** Where the collector crosses the line x = u in the long-axis frame, with its station and direction. */
+function crossAt(spineLocal: readonly Pt[], spine: readonly Pt[], u: number): { at: Pt; s: number; dir: Pt } | null {
+  let s = 0;
+  for (let i = 0; i + 1 < spineLocal.length; i++) {
+    const a = spineLocal[i]!, b = spineLocal[i + 1]!, l = len(sub(spine[i + 1]!, spine[i]!));
+    if ((a.x - u) * (b.x - u) <= 0 && a.x !== b.x) {
+      const t = (u - a.x) / (b.x - a.x);
+      return { at: lerp(spine[i]!, spine[i + 1]!, t), s: s + t * l, dir: unit(sub(spine[i + 1]!, spine[i]!)) };
+    }
+    s += l;
+  }
+  return null;
+}
+
+/**
+ * A collector with courts and crescents off it. Courts on each side run
+ * parallel, square to the site's long axis, spaced so the land between two
+ * stems holds two rows of lots back to back, and each runs on until the lots
+ * round its turning circle back onto the site edge. Land that no street then
+ * reaches within a lot depth is served by adding streets one at a time (a
+ * court aimed at it, a court off a court, or two courts joined into a
+ * crescent), each kept only if it serves enough land for its length. The
+ * collector is tried at a few sideways shifts and the best layout kept.
+ */
+export function proposeCurvilinear(input: CurvilinearInput): Proposal {
+  let best: { layout: Layout; score: number; notes: string[] } | null = null;
+  for (const offsets of collectorOffsets({ ...input, bendSpacing: bendSpacing(input) }, SEARCH.collectorOptions)) {
+    const r = layoutWithCollector(input, offsets);
+    if (!r) continue;
+    const score = r.layout.score();
+    if (!best || score < best.score - 1e-6) best = { layout: r.layout, score, notes: r.notes };
+  }
+  if (!best) {
+    const col = proposeCollector({ site: input.site, collector: input.collector, bendSpacing: bendSpacing(input), sway: input.sway });
+    return { centrelines: col.centrelines, notes: col.notes };
+  }
+  const centrelines = best.layout.placed.map((p) => p.line);
+  const notes = [...best.notes];
+  if (centrelines.length === 1) notes.push('Only the collector fit: the site is too narrow for crescents or courts at this lot depth.');
+  return { centrelines: renumber(centrelines), notes };
+}
+
+const bendSpacing = (input: CurvilinearInput) => Math.max(input.spacing * 1.5, 2 * input.collector.minRadius);
+
+function renumber(cs: Centreline[]): Centreline[] {
+  let k = 0, x = 0;
+  return cs.map((c, i) => ({ ...c, id: i === 0 ? c.id : c.culDeSac ? `K${++k}` : `X${++x}` }));
+}
+
+/** Measures of a proposal against its site: land within a lot depth of a street, and street length. */
+export function servedShare(input: Pick<CurvilinearInput, 'site' | 'lotDepth' | 'bulbRadius' | 'local' | 'collector'>, centrelines: readonly Centreline[]): { served: number; unserved: Polygon[]; streetLength: number } {
+  const L = new Layout({ ...input, spacing: 0, courtLength: 0, sway: 0 });
+  for (const c of centrelines) {
+    const shape = c.corner ? filletPolyline(c.points, c.corner) : [...c.points];
+    const width = c.roadClass === input.collector.roadClass ? input.collector.width : input.local.width;
+    const bulb = c.culDeSac && input.bulbRadius > 0 ? alongLine(shape, lineLength(shape) - input.bulbRadius).at : null;
+    L.push({ line: c, shape, width, bulb, parent: -1, side: 0 });
+  }
+  const unserved = L.unserved();
+  const rows = union(L.placed.flatMap((p) => L.rowOf(p)));
+  const blocks = totalArea(difference([input.site], rows));
+  return { served: blocks > 0 ? 1 - totalArea(unserved) / blocks : 0, unserved, streetLength: L.length() };
+}
+
+function layoutWithCollector(input: CurvilinearInput, offsets: readonly number[]): { layout: Layout; notes: string[] } | null {
+  const col = proposeCollector({ site: input.site, collector: input.collector, bendSpacing: bendSpacing(input), sway: input.sway, offsets });
+  const spine = col.centrelines[0];
+  if (!spine) return null;
+  const L = new Layout(input);
+  const spineShape = filletPolyline(spine.points, spine.corner ?? 0);
+  L.push({ line: spine, shape: spineShape, width: input.collector.width, bulb: null, parent: -1, side: 0 });
+  const a = longAxis(input.site.outer);
+  const spineLocal = spineShape.map((p) => rotatePt(p, -a));
+  const bb = bounds(input.site.outer.map((p) => rotatePt(p, -a)));
+  const S = L.gap;
+  const maxLen = 2 * input.courtLength;
+  const local = input.local;
+
+  // Side streets each side, square to the long axis, at the phase that serves most for its length. Each
+  // leaves the collector square to it, for a corner lot's depth, then turns to run parallel with its
+  // neighbours, a court's width of land apart. Neighbours may be joined at their far ends into a crescent.
+  const lead = input.collector.width / 2 + input.lotDepth;
+  const bendR = SEARCH.bendRadius * local.minRadius;
+  interface Leg { prefix: Pt[]; dir: Pt; turn: number; court: Placed | null; leg: { points: Pt[]; length: number } | null }
+  const legsFor = (side: 1 | -1, phase: number): Leg[] => {
+    const n = rotatePt(pt(0, side), a);
+    // Where along the collector a street starts so that its parallel run sits at x = u (long-axis frame).
+    const starts = spineShape.map((p, i) => {
+      const dir = unit(sub(spineShape[Math.min(i + 1, spineShape.length - 1)]!, spineShape[Math.max(i - 1, 0)]!));
+      const m = pt(-dir.y * side, dir.x * side);
+      return { p, m, u: rotatePt(add(p, m, lead), -a).x };
+    });
+    const out: Leg[] = [];
+    for (let u = bb.minX + phase; u < bb.maxX; u += S) {
+      let hit: { at: Pt; m: Pt } | null = null;
+      for (let i = 0; i + 1 < starts.length && !hit; i++) {
+        const s0 = starts[i]!, s1 = starts[i + 1]!;
+        if ((s0.u - u) * (s1.u - u) > 0 || s0.u === s1.u) continue;
+        const t = (u - s0.u) / (s1.u - s0.u);
+        hit = { at: lerp(s0.p, s1.p, t), m: unit(lerp(s0.m, s1.m, t)) };
+      }
+      if (!hit) { out.push({ prefix: [], dir: n, turn: 0, court: null, leg: null }); continue; }
+      const turn = Math.acos(Math.max(-1, Math.min(1, hit.m.x * n.x + hit.m.y * n.y)));
+      const bent = turn > SEARCH.straightTurn && turn <= SEARCH.maxTurn;
+      const prefix = bent ? [hit.at, add(hit.at, hit.m, lead)] : [hit.at];
+      const dir = bent ? n : hit.m;
+      let court: Placed | null = null;
+      let fit = L.fitCourt(prefix, dir, input.collector.width, maxLen);
+      if (fit) {
+        court = { line: { id: 'K', points: fit.points, roadClass: local.roadClass, culDeSac: true, ...(bent ? { corner: bendR } : {}) }, shape: bent ? filletPolyline(fit.points, bendR) : fit.points, width: local.width, bulb: fit.bulb, parent: 0, side, turn: bent ? turn : 0 };
+      } else if (bent && (fit = L.fitCourt([hit.at], hit.m, input.collector.width, maxLen))) {
+        court = { line: { id: 'K', points: fit.points, roadClass: local.roadClass, culDeSac: true }, shape: fit.points, width: local.width, bulb: fit.bulb, parent: 0, side };
+      }
+      out.push({ prefix, dir, turn: bent ? turn : 0, court, leg: L.fitLeg(prefix, dir, input.collector.width, maxLen) });
+    }
+    return out;
+  };
+  // Courts only (pair < 0), or neighbours joined into crescents starting with the first or second leg.
+  const sideStreets = (legs: Leg[], pair: -1 | 0 | 1): Placed[] => {
+    const out: Placed[] = [];
+    for (let i = 0; i < legs.length; i++) {
+      const A = legs[i]!, B = legs[i + 1];
+      if (pair >= 0 && i % 2 === pair && B) {
+        const loop = A.leg && B.leg ? L.fitLoop(A, B, input.collector.width) : null;
+        if (loop) { out.push({ ...loop, parent: 0, side: 0, turn: A.turn + B.turn }); i++; continue; }
+      }
+      if (A.court) out.push(A.court);
+    }
+    return out;
+  };
+  const stationsOf = (ps: readonly Placed[]) => ps.flatMap((p) => [p.shape[0]!, ...(p.bulb ? [] : [p.shape[p.shape.length - 1]!])]).map((q) => crossAt(spineLocal, spineShape, rotatePt(q, -a).x)?.s ?? 0);
+  let otherStations: number[] = [];
+  for (const side of [1, -1] as const) {
+    const base = L.unserved();
+    const baseArea = totalArea(base);
+    let pick: { streets: Placed[]; net: number } | null = null;
+    for (let k = 0; k < SEARCH.phases; k++) {
+      const legs = legsFor(side, (S * k) / SEARCH.phases);
+      for (const pair of [-1, 0, 1] as const) {
+        const streets = sideStreets(legs, pair);
+        if (!streets.length) continue;
+        const gain = baseArea - totalArea(difference(base, union(streets.flatMap((c) => L.servedBy(c)))));
+        let net = gain - SEARCH.worth * input.lotDepth * streets.reduce((s, c) => s + lineLength(c.shape), 0) - SEARCH.turnCost * input.lotDepth ** 2 * streets.reduce((s, c) => s + (c.turn ?? 0), 0);
+        // Junctions across the collector line up (a four-way crossing) or sit apart; a short jog costs a lot depth of frontage.
+        for (const s of stationsOf(streets)) {
+          const jog = Math.min(...otherStations.map((o) => Math.abs(o - s)), Infinity);
+          if (jog > input.local.width / 2 && jog < input.collector.width / 2 + input.lotDepth) net -= input.lotDepth * input.lotDepth;
+        }
+        if (!pick || net > pick.net + 1e-6) pick = { streets, net };
+      }
+    }
+    if (pick && pick.net > 0) {
+      for (const c of pick.streets) L.push(c);
+      otherStations = stationsOf(pick.streets);
+    }
+  }
+
+  repair(L, spineShape, maxLen);
+  return { layout: L, notes: col.notes };
+}
+
+/** Add streets one at a time where land is left that no street reaches. */
+function repair(L: Layout, spineShape: readonly Pt[], maxLen: number) {
+  const { input } = L;
+  const d = input.lotDepth, local = input.local;
+  const worth = SEARCH.worth * d;
+  for (let round = 0; round < SEARCH.maxRepairs; round++) {
+    const unserved = L.unserved().filter((p) => polygonArea(p) >= SEARCH.minPiece * d * d);
+    if (!unserved.length) return;
+    let best: { net: number; add: Placed[]; drop: number[] } | null = null;
+    const consider = (add: Placed[], drop: number[]) => {
+      const before = totalArea(L.unserved());
+      let gain: number;
+      if (drop.length) {
+        const keep = L.placed.filter((_, i) => !drop.includes(i));
+        gain = before - totalArea(difference([input.site], union([...keep, ...add].flatMap((p) => L.servedBy(p)))));
+      } else {
+        gain = totalArea(intersection(L.unserved(), union(add.flatMap((p) => L.servedBy(p)))));
+      }
+      const extra = add.reduce((s, p) => s + lineLength(p.shape), 0) - drop.reduce((s, i) => s + lineLength(L.placed[i]!.shape), 0);
+      const net = gain - worth * extra;
+      if (net > 0 && (!best || net > best.net + 1e-6)) best = { net, add, drop };
+    };
+
+    for (const piece of unserved) {
+      const target = labelPoint(piece);
+      // Courts off any street, from the stations nearest the piece, aimed square to it or at the piece.
+      L.placed.forEach((par, pi) => {
+        const shape = par.shape;
+        const total = lineLength(shape);
+        let near = 0, nd = Infinity;
+        for (let s = 0; s <= total; s += SEARCH.sample) { const q = alongLine(shape, s).at, dd = len(sub(q, target)); if (dd < nd) { nd = dd; near = s; } }
+        if (nd > maxLen + par.width) return;
+        // Off a court, keep clear of its own turning circle.
+        const limit = par.bulb ? total - input.bulbRadius - local.width / 2 - d : total;
+        for (let s = near - L.gap; s <= near + L.gap; s += L.gap / 8) {
+          if (s < par.width / 2 + d && pi !== 0) continue;
+          if (s < 0 || s > limit) continue;
+          const { at, dir } = alongLine(shape, s);
+          const toward = unit(sub(target, at));
+          const side = dir.x * toward.y - dir.y * toward.x >= 0 ? 1 : -1;
+          const square = pt(-dir.y * side, dir.x * side);
+          for (const n of [square, toward]) {
+            if (n.x * square.x + n.y * square.y < Math.cos(Math.PI / 6)) continue; // keep junctions near square
+            const fit = L.fitCourt([at], n, par.width, maxLen);
+            if (!fit) continue;
+            const c: Placed = { line: { id: 'K', points: fit.points, roadClass: local.roadClass, culDeSac: true }, shape: fit.points, width: local.width, bulb: fit.bulb, parent: pi, side: 0 };
+            if (L.clear(c, pi)) consider([c], []);
+          }
+        }
+      });
+    }
+    // Two courts off the same street joined into a crescent, where that reaches land their turning circles do not.
+    for (let i = 1; i < L.placed.length; i++) for (let j = i + 1; j < L.placed.length; j++) {
+      const p = L.placed[i]!, q = L.placed[j]!;
+      if (!p.bulb || !q.bulb || p.parent !== q.parent) continue;
+      if (len(sub(p.shape[0]!, q.shape[0]!)) > 2 * L.gap) continue;
+      const radius = Math.max(local.minRadius, len(sub(p.shape[0]!, q.shape[0]!)) / 2);
+      const pts = [p.shape[0]!, p.shape[1]!, q.shape[1]!, q.shape[0]!];
+      const shape = filletPolyline(pts, radius);
+      if (!shape.slice(1, -1).every((x) => inside(input.site.outer, x, d + local.width / 2 - d * SEARCH.squeeze))) continue;
+      const c: Placed = { line: { id: 'X', points: pts, roadClass: local.roadClass, corner: radius }, shape, width: local.width, bulb: null, parent: p.parent, side: 0 };
+      // A crescent's two ends both meet the parent, so check clearance against the others only.
+      const others = L.placed.map((_, k) => k).filter((k) => k === i || k === j || k === p.parent);
+      if (!L.clear({ ...c, shape: shape.slice(0, Math.ceil(shape.length / 2)) }, p.parent, others) || !L.clear({ ...c, shape: shape.slice(Math.floor(shape.length / 2)).reverse() }, p.parent, others)) continue;
+      consider([c], [i, j]);
+    }
+    if (!best) return;
+    const b: { add: Placed[]; drop: number[] } = best;
+    if (b.drop.length) L.remove(b.drop);
+    for (const p of b.add) L.push(p);
+  }
 }

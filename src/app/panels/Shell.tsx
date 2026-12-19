@@ -24,6 +24,8 @@ import type { StatId } from '../why.ts';
 import { stepSummaries } from '../steps.ts';
 import { LedgerPanel } from './LedgerPanel.tsx';
 import { MapToggle } from './GisPanels.tsx';
+import { GradingCheck } from './GradingPanels.tsx';
+import { QuickZoningPanel, YieldCheck } from './YieldPanels.tsx';
 
 /** True while a layout is being worked out (drives the red progress line and the dimmed strip). */
 export function useBusy(): boolean {
@@ -116,7 +118,26 @@ export function SiteCard() {
 }
 
 export function RulesCard() {
-  return <Card n={2}><BylawPanel /></Card>;
+  return <Card n={2}><BylawPanel /><section className="panel" aria-label="Quick zoning"><QuickZoningPanel /></section></Card>;
+}
+
+function GroundViewSwitch() {
+  const hasGround = useStore((s) => !!s.doc.ground);
+  const mode = useStore((s) => s.doc.mode);
+  const view = useUi((s) => s.view);
+  const setView = useUi((s) => s.setView);
+  const terrainOn = useUi((s) => s.terrainView.on);
+  const setTerrain = useUi((s) => s.setTerrainView);
+  if (!hasGround) return null;
+  return (
+    <section className="panel" aria-label="Ground" data-testid="ground-views">
+      <h2>On the plan</h2>
+      <div className="chips">
+        <button className={terrainOn ? 'on' : ''} aria-pressed={terrainOn} onClick={() => setTerrain({ on: !terrainOn })} data-testid="layout-terrain">Terrain</button>
+        {mode === 'subdivision' && <button className={view === 'grading' ? 'on' : ''} aria-pressed={view === 'grading'} onClick={() => setView(view === 'grading' ? 'mockup' : 'grading')} data-testid="layout-grading">Grading</button>}
+      </div>
+    </section>
+  );
 }
 
 export function LayoutCard() {
@@ -124,6 +145,7 @@ export function LayoutCard() {
   return (
     <Card n={3}>
       <ModeSwitch />
+      <GroundViewSwitch />
       {mode === 'parking' ? <ParamsPanel /> : (
         <>
           <StreetsPanel />
@@ -142,6 +164,23 @@ export function LayoutCard() {
   );
 }
 
+function GradingCheckIfGround() {
+  const hasGround = useStore((s) => !!s.doc.ground);
+  return hasGround ? <GradingCheck /> : null;
+}
+
+/** Parking projects have no units, so only Quick yield applies. */
+function YieldCheckQuick() {
+  const setOpen = useUi((s) => s.setYieldOpen);
+  return (
+    <section className="panel" aria-label="Yield">
+      <h2>Yield</h2>
+      <p className="muted small">A parking layout has no units. Quick yield works from a parcel area.</p>
+      <div className="row"><button onClick={() => { setOpen(true, 'quick'); }} data-testid="open-quick-yield">Quick yield</button></div>
+    </section>
+  );
+}
+
 export function CheckCard() {
   const mode = useStore((s) => s.doc.mode);
   const fabric = useStore((s) => s.sub.fabric);
@@ -156,7 +195,7 @@ export function CheckCard() {
         </div>
       )}
       <LedgerPanel />
-      {mode === 'subdivision' ? <><SubStatsPanel /><MetricsPanel /><ReliefPanel /><ScenarioPanel /></> : <StatsPanel />}
+      {mode === 'subdivision' ? <><SubStatsPanel /><GradingCheckIfGround /><YieldCheck /><MetricsPanel /><ReliefPanel /><ScenarioPanel /></> : <><StatsPanel /><YieldCheckQuick /></>}
     </Card>
   );
 }
@@ -166,17 +205,18 @@ export function DraftCard() {
   const view = useUi((s) => s.view);
   const setView = useUi((s) => s.setView);
   const showToast = useUi((s) => s.showToast);
+  const hasGround = useStore((s) => !!s.doc.ground);
   const active = viewById(view);
   const Options = active.Options;
-  // A view that does not apply to this mode (the mode changed) falls back to the mock-up.
-  const applies = active.modes.includes(mode);
+  // A view that does not apply to this mode (the mode changed) or needs ground that is gone falls back to the mock-up.
+  const applies = active.modes.includes(mode) && (!active.requiresGround || hasGround);
   useEffect(() => { if (!applies) setView('mockup'); }, [applies, setView]);
   return (
     <Card n={5}>
       <section className="panel" aria-label="View">
         <h2>View</h2>
         <div className="chips" role="group" aria-label="View">
-          {viewsFor(mode).map((v) => (
+          {viewsFor(mode, hasGround).map((v) => (
             <button key={v.id} className={view === v.id ? 'on' : ''} aria-pressed={view === v.id} aria-disabled={v.ready ? undefined : true}
               onClick={() => (v.ready ? setView(v.id) : showToast(`${v.label} is coming later`))} title={v.description} data-testid={`view-${v.id}`}>
               {v.label}{v.ready ? '' : ' (soon)'}
@@ -205,6 +245,7 @@ export function ResultsStrip() {
   const genBusy = useStore((s) => s.gen.status === 'running');
   const setStep = useUi((s) => s.setStep);
   const setWhy = useUi((s) => s.setWhy);
+  const setYieldOpen = useUi((s) => s.setYieldOpen);
   const cell = (k: string, v: string | number, id: string, stat: StatId) => (
     <button className="cell" onClick={() => setWhy({ kind: 'stat', id: stat })} aria-label={`Why: ${k} ${v}`} data-testid={`why-${stat}`}>
       <span className="k">{k}</span><span className="v" data-testid={id}>{v}</span>
@@ -222,6 +263,7 @@ export function ResultsStrip() {
         {cell('Units/ha', m.unitsPerHa.toFixed(1), 'strip-density', 'density')}
         {fabric.parking.length > 0 && cell('Stalls', fabric.stalls, 'strip-stalls', 'stalls')}
         {cell('Relief', m.relief, 'strip-relief', 'relief')}
+        <button className="cell go" onClick={() => setYieldOpen(true, 'layout')} aria-label="Open the yield card" data-testid="strip-yield"><span className="k">Yield</span><span className="v">{'\u2192'}</span></button>
         {more}
       </div>
     );
@@ -297,6 +339,7 @@ export function EmptyState() {
         <button onClick={() => { st().setMode('subdivision'); st().loadSampleSuburb(); useUi.getState().setStep(3); }} data-testid="empty-suburb">Sample suburb</button>
         <button onClick={() => st().startDrawing()} data-testid="empty-draw">Draw a boundary</button>
         <button onClick={() => { useUi.getState().reveal({ step: 1 }); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="import-file"]')?.click(), 60); }} data-testid="empty-import">Import DXF or GeoJSON</button>
+        <button onClick={() => { useUi.getState().setYieldOpen(true, 'quick'); }} data-testid="empty-quick-yield">Quick yield</button>
         <p className="muted small">Ctrl+K opens every command.</p>
       </div>
     </section>

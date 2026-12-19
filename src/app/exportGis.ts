@@ -6,6 +6,7 @@ import { layerSetToGeoJson } from '../io/geojsonLayers.ts';
 import { buildGisLayers, type GisLayerSet } from '../io/gisLayers.ts';
 import { writeShapefileBundle } from '../io/shpWrite.ts';
 import type { Doc } from './docmodel.ts';
+import { useStore } from './store.ts';
 import type { ExportFile, ExportSource } from './exportPlan.ts';
 
 export type GisKind = 'gpkg' | 'shp' | 'geojson-lonlat';
@@ -18,7 +19,14 @@ export function gisLayerSet(doc: Doc, src: ExportSource): GisLayerSet {
     return buildGisLayers({ georef: doc.georef, site: polygon(doc.boundary), parking: src.layout });
   }
   const f = src.fabric;
+  // Contours and swales ride along when the project has ground (and, for swales, a grading run). Cheap: already computed for the screen.
+  const st = useStore.getState();
+  const terrain = doc.ground ? {
+    contours: st.terrain.result?.contours.map((c) => ({ elevation: c.elevation, points: c.points, major: c.major })),
+    swales: st.grade.run?.result?.swales,
+  } : undefined;
   return buildGisLayers({
+    terrain,
     georef: doc.georef,
     site: src.site,
     roads: src.roads,

@@ -1,0 +1,216 @@
+/**
+ * Yield for the app: the land budget and yield of the current layout, the
+ * Quick yield form turned into a range, Quick zoning turned into a ruleset,
+ * and "why this number" cards for yield metrics. Pure; the Yield card renders
+ * what these return. Standards come from rulesets through src/yield.
+ */
+import { polygonArea, totalArea, type Polygon } from '../geometry/index.ts';
+import type { Ruleset } from '../rules/index.ts';
+import {
+  QUICK_ZONING_STANDARDS, TAKEOUT_LABELS, computeYield, densityTargetRules, describeSource, planningActS42, planningActSubdivision, quickYield, quickZoningFromRuleset,
+  quickZoningRuleset, torontoParkland, torontoPpuRules, type Metric, type QuickYieldResult, type QuickZoningForm, type TakeoutInput, type UnitMixRow, type YieldInput, type YieldResult,
+} from '../yield/index.ts';
+import type { RoadResult } from '../generators/roads/index.ts';
+import type { Doc } from './docmodel.ts';
+import { defaultPresetIds } from './docmodel.ts';
+import { mergeRulesets, problemsOf } from './customRulesets.ts';
+import { fmt } from './gradingReport.ts';
+import { loadCombined, presetJson } from './rulesets.ts';
+import type { FabricResult } from './subdivide.ts';
+import type { Why } from './why.ts';
+import type { YieldSettings } from './yieldModel.ts';
+
+/** Density targets the person can compare with: a rule id, its context and how the area is counted. */
+export const DENSITY_TARGETS: readonly { id: string; label: string; ruleId: string; context?: Record<string, string>; basis: 'gross' | 'gross-less-constraints' }[] = [
+  { id: 'pps2024', label: 'Provincial Planning Statement 2024, designated growth areas', ruleId: 'density.target.pps2024.designatedGrowthAreas.peopleAndJobsPerGrossHa', basis: 'gross' },
+  { id: 'gp-greenfield-50', label: 'Growth Plan, designated greenfield area (regions)', ruleId: 'density.target.growthPlan.designatedGreenfield.peopleAndJobsPerHa', context: { municipalityGroup: 'regions-50' }, basis: 'gross-less-constraints' },
+  { id: 'gp-mtsa-subway', label: 'Growth Plan, major transit station area (subway)', ruleId: 'density.target.growthPlan.mtsa.peopleAndJobsPerHa', context: { transit: 'subway' }, basis: 'gross-less-constraints' },
+  { id: 'gp-mtsa-lrt', label: 'Growth Plan, major transit station area (LRT or BRT)', ruleId: 'density.target.growthPlan.mtsa.peopleAndJobsPerHa', context: { transit: 'lrt-brt' }, basis: 'gross-less-constraints' },
+  { id: 'gp-mtsa-go', label: 'Growth Plan, major transit station area (GO rail)', ruleId: 'density.target.growthPlan.mtsa.peopleAndJobsPerHa', context: { transit: 'go-rail' }, basis: 'gross-less-constraints' },
+];
+
+/** Persons-per-unit category for each housing kind. A mapping to the ruleset's own categories, not a number. */
+export const PPU_CATEGORY: Record<string, string> = { detached: 'single-semi', 'semi-detached': 'single-semi', townhouse: 'multiple-2plus-bed', apartment: 'apartment-2plus-bed' };
+
+const densityTarget = (id: string): YieldInput['densityTarget'] => {
+  const t = DENSITY_TARGETS.find((x) => x.id === id);
+  return t ? { rules: densityTargetRules(), ruleId: t.ruleId, context: t.context, basis: t.basis } : undefined;
+};
+
+const parklandFor = (s: YieldSettings, roadM2: number): NonNullable<YieldInput['parkland']> => ({
+  path: s.parkland.path,
+  statute: s.parkland.path === 'subdivision' ? planningActSubdivision() : planningActS42(),
+  ...(s.parkland.policy === 'toronto' ? { municipal: torontoParkland() } : {}),
+  alternativeRateApplies: s.parkland.alternativeRate,
+  ...(s.parkland.landValuePerHa !== null ? { landValuePerHa: s.parkland.landValuePerHa } : {}),
+  roadConveyanceM2: roadM2,
+});
+
+const sumArea = (ps: readonly Polygon[]) => ps.reduce((s, p) => s + polygonArea(p), 0);
+
+/** The yield of the layout as it stands: land budget from the generated blocks, units from the lots and apartments. Null with no lots or apartments. */
+export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric: FabricResult): YieldResult | null {
+  if (doc.boundary.length < 3 || fabric.metrics.units === 0) return null;
+  const s = doc.yield;
+  const gross = polygonArea({ outer: doc.boundary, holes: [] });
+  const blocks = doc.zones.children.filter((c) => c.kind === 'block');
+  const area = (kind: string) => blocks.filter((b) => b.program?.kind === kind).reduce((a, b) => a + polygonArea(b.geometry), 0);
+  const takeouts: TakeoutInput[] = [];
+  const rowArea = sumArea(roads.row);
+  if (rowArea > 0) takeouts.push({ kind: 'row', area: { value: rowArea, from: 'layout', ref: 'rights-of-way' } });
+  const walk = fabric.walkways.reduce((a, w) => a + sumArea(w.polygon), 0);
+  if (walk > 0) takeouts.push({ kind: 'walkway', area: { value: walk, from: 'layout', ref: 'mid-block walkways' } });
+  const park = totalArea(fabric.openSpace) + area('open_space');
+  if (park > 0) takeouts.push({ kind: 'park', area: { value: park, from: 'layout', ref: 'open space blocks' } });
+  const swm = area('swm_facility');
+  if (swm > 0) takeouts.push({ kind: 'stormwater', area: { value: swm, from: 'layout', ref: 'stormwater blocks' } });
+  for (const t of s.takeouts) takeouts.push({ kind: t.kind, percentOfGross: t.percent });
+
+  const parkingArea = fabric.parking.reduce((a, p) => a + (blocks.find((b) => b.id === p.blockId) ? polygonArea(blocks.find((b) => b.id === p.blockId)!.geometry) : 0), 0);
+  const aptBlocks = new Map<string, Polygon>();
+  for (const m of fabric.massings) aptBlocks.set(m.blockId, m.polygon);
+  const residential = fabric.lots.reduce((a, l) => a + l.area, 0) + sumArea([...aptBlocks.values()]);
+
+  const typ = new Map(doc.lotMix.typologies.map((t) => [t.id, t]));
+  const rows: UnitMixRow[] = [];
+  for (const m of fabric.mix) {
+    if (m.units <= 0) continue;
+    const t = typ.get(m.typology);
+    const kind = t?.kind ?? 'detached';
+    rows.push({ id: m.typology, label: t?.label ?? m.typology, count: m.units, from: 'layout', category: PPU_CATEGORY[kind] ?? PPU_CATEGORY.detached, gfaPerUnitM2: s.gfaPerUnit[kind] ?? s.gfaPerUnit.detached });
+  }
+  const aptUnits = fabric.massings.reduce((a, m) => a + m.units, 0);
+  if (aptUnits > 0) rows.push({ id: 'apartment', label: 'Apartments', count: aptUnits, from: 'layout', category: PPU_CATEGORY.apartment, gfaPerUnitM2: fabric.massings.reduce((a, m) => a + m.gfa, 0) / aptUnits });
+  const rules = (() => { try { return loadCombined(defaultPresetIds(doc)); } catch { return undefined; } })();
+  const m = doc.principles.massing;
+  return computeYield({
+    id: 'layout', label: 'Current layout',
+    land: { gross: { value: gross, from: 'layout', ref: 'site boundary' }, takeouts, nonResidentialBlocks: parkingArea > 0 ? [{ label: 'Parking blocks', area: { value: parkingArea, from: 'layout', ref: 'parking blocks' } }] : [], residentialArea: { value: residential, from: 'layout', ref: 'lots and apartment blocks' } },
+    units: rows,
+    ppu: { kind: 'ruleset', rules: torontoPpuRules() },
+    rules,
+    ruleContext: { labelDensity: m.labelDensity ?? 0, labelUnits: m.labelUnits ?? 0, overlayHeight: m.overlayHeight ?? 0, overlayStoreys: m.overlayStoreys ?? 0 },
+    ...(s.jobs !== null ? { jobs: { total: s.jobs } } : {}),
+    ...(fabric.parking.length ? { parkingProvided: { value: fabric.stalls, from: 'layout' as const, ref: 'parking blocks' } } : {}),
+    densityTarget: densityTarget(s.densityTarget),
+    parkland: parklandFor(s, rowArea),
+  });
+}
+
+/** The Quick yield form as a range. Throws with a plain message when the form is not usable. */
+export function quickYieldFromForm(doc: Pick<Doc, 'boundary' | 'yield'>): QuickYieldResult {
+  const s = doc.yield, q = s.quick;
+  const site = doc.boundary.length >= 3 ? polygonArea({ outer: doc.boundary, holes: [] }) : 0;
+  const parcel = q.areaM2 ?? site;
+  if (!(parcel > 0)) throw new Error('Enter a parcel area, or draw the site.');
+  if (!q.mix.some((t) => t.share > 0)) throw new Error('Give at least one unit type a share above zero.');
+  const mix = q.mix.filter((t) => t.share > 0).map((t) => ({ id: t.id, label: t.label, category: t.category, share: t.share, ...(q.method === 'lots' ? { lotAreaM2: t.lotArea } : {}) }));
+  return quickYield({
+    id: 'quick', label: 'Quick yield', parcelAreaM2: parcel,
+    takeouts: [{ kind: 'other', label: 'Takeouts (roads, parks, stormwater)', percent: q.takeoutPercent }],
+    mix,
+    method: q.method === 'density' ? { kind: 'density', netUph: q.density } : q.method === 'fsi' ? { kind: 'fsi', fsi: q.fsi, efficiency: q.efficiency, avgUnitM2: q.unitArea } : { kind: 'lots' },
+    ...(s.jobs !== null ? { jobs: { min: s.jobs, likely: s.jobs, max: s.jobs } } : {}),
+    base: { ppu: { kind: 'ruleset', rules: torontoPpuRules() }, densityTarget: densityTarget(s.densityTarget), parkland: parklandFor(s, 0) },
+  });
+}
+
+// ---- display ------------------------------------------------------------------------------------
+
+export function fmtMetric(m: Pick<Metric, 'value' | 'unit'>): string {
+  const v = m.value;
+  if (v === null || !Number.isFinite(v)) return 'n/a';
+  switch (m.unit) {
+    case 'm2': return `${fmt.n0(v)} m\u00b2`;
+    case 'ha': return `${fmt.n2(v)} ha`;
+    case 'count': return fmt.n0(v);
+    case 'persons': return fmt.n0(v);
+    case 'jobs': return fmt.n0(v);
+    case 'ratio': return fmt.n2(v);
+    case 'percent': return `${fmt.n1(v)}%`;
+    case 'uph': return `${fmt.n1(v)} u/ha`;
+    case 'perHa': return `${fmt.n1(v)} per ha`;
+    case 'currency': return `$${fmt.n0(v)}`;
+    default: return fmt.n2(v);
+  }
+}
+
+export interface MetricGroup { id: string; title: string; metrics: Metric[] }
+
+/** Yield metrics grouped by topic, in reading order. Per-line land rows and per-type rows stay out of the groups. */
+export function groupMetrics(r: YieldResult): MetricGroup[] {
+  const take = (keys: string[]) => keys.map((k) => r.byKey[k]).filter((m): m is Metric => !!m);
+  const startsWith = (p: string) => r.metrics.filter((m) => m.key.startsWith(p) && !m.key.startsWith('land.line.'));
+  const groups: MetricGroup[] = [
+    { id: 'density', title: 'Density', metrics: take(['units.total', 'density.grossUph', 'density.netDevelopableUph', 'density.netResidentialUph', 'fsi.netDevelopable', 'gfa.totalM2', 'coverage.percent']) },
+    { id: 'people', title: 'People and jobs', metrics: take(['population.total', 'jobs.total', 'peopleAndJobs.total', 'peopleAndJobs.perGrossHa', 'peopleAndJobs.perHaLessConstraints', 'target.peopleAndJobsPerHa', 'target.deltaPerHa']) },
+    { id: 'parkland', title: 'Parkland', metrics: startsWith('parkland.').filter((m) => m.value !== null) },
+    { id: 'parking', title: 'Parking and amenity', metrics: take(['parking.required', 'parking.provided', 'amenity.requiredM2', 'amenity.providedM2']) },
+    { id: 'limits', title: 'Limits from the by-law', metrics: startsWith('limit.') },
+    { id: 'dc', title: 'Development charges', metrics: take(['dc.estimate']) },
+  ];
+  return groups.filter((g) => g.metrics.length > 0);
+}
+
+const labelOf = (r: YieldResult, key: string) => r.byKey[key]?.label ?? key;
+
+/** A Why card for one yield metric: the result, the inputs that made it, and where each came from. */
+export function whyMetric(m: Metric, r: YieldResult): Why {
+  const src = m.source;
+  const inputs = src.kind === 'derived' ? src.from.map((k) => (k.endsWith('*') ? k : `${labelOf(r, k)} = ${r.byKey[k] ? fmtMetric(r.byKey[k]!) : 'n/a'}`)) : [];
+  const formula: string[] = [];
+  if (src.kind === 'derived') formula.push(`${m.label} is worked out from:`, ...inputs, ...(src.note ? [src.note] : []));
+  else if (src.kind === 'assumption') formula.push(src.note);
+  else if (src.kind === 'user') formula.push('Entered by you.');
+  else if (src.kind === 'layout') formula.push(src.ref ? `Measured from the layout (${src.ref}).` : 'Measured from the layout.');
+  else formula.push(`Value of rule ${src.ruleId}.`);
+  if (m.note) formula.push(m.note);
+  const base: Why = { title: m.label, result: `${fmtMetric(m)}. ${describeSource(src)}`, formula };
+  if (src.kind !== 'ruleset') return { ...base, ...(r.estimate ? { citation: 'An estimate, not a layout.' } : {}) };
+  return { ...base, excerpt: src.citation.text, citation: `${src.citation.document}, ${src.citation.clause}`, status: src.status, ruleset: `rule ${src.ruleId}${src.overriddenBy ? `, overridden by ${src.overriddenBy}` : ''}` };
+}
+
+// ---- CSV ----------------------------------------------------------------------------------------
+
+const cell = (v: string | number | null): string => { const s = v === null ? '' : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+
+/** The Quick yield range as CSV: each headline figure at the low, likely and high case, labelled an estimate. */
+export function quickYieldCsv(r: QuickYieldResult, digits = 2): string {
+  const f = (v: number | null) => (v === null || !Number.isFinite(v) ? '' : String(Number(v.toFixed(digits))));
+  const rows = [['key', 'label', 'low', 'likely', 'high', 'note'], ...Object.entries(r.range).map(([k, v]) => [k, r.cases.likely.byKey[k]?.label ?? k, f(v.low), f(v.likely), f(v.high), 'estimate']), ...r.assumptions.map((a) => ['assumption', a, '', '', '', ''])];
+  return rows.map((x) => x.map(cell).join(',')).join('\r\n') + '\r\n';
+}
+
+export { TAKEOUT_LABELS };
+
+// ---- Quick zoning -------------------------------------------------------------------------------
+
+/** The form filled from the active by-law, so the person edits what is in force instead of starting blank. */
+export function quickZoningDefaults(doc: Pick<Doc, 'zoningId'>): QuickZoningForm {
+  try { return quickZoningFromRuleset(loadCombined([doc.zoningId]), 'My zoning'); } catch { return { name: 'My zoning' }; }
+}
+
+export interface QuickZoningBuild { ruleset: Ruleset | null; problems: string[] }
+
+/**
+ * The active by-law with the standards the form fills in replaced by the
+ * person's values, each a user-entered rule with a "User input" citation. A
+ * blank field keeps the by-law's own rule (type 0 for no minimum). Everything
+ * else in the base by-law (parking dimensions, other lot rules) stays, so the
+ * generators keep working.
+ */
+export function buildQuickZoning(doc: Pick<Doc, 'zoningId'>, form: QuickZoningForm, id = 'custom/quick-zoning'): QuickZoningBuild {
+  if (!form.name.trim()) return { ruleset: null, problems: ['Give the zoning a name.'] };
+  let quick: Ruleset;
+  try { quick = quickZoningRuleset({ ...form, name: form.name.trim() }, id); } catch (e) { return { ruleset: null, problems: [e instanceof Error ? e.message : 'The values could not be read.'] }; }
+  const base = mergeRulesets(presetJson(doc.zoningId) as Ruleset[]);
+  const replaced = new Set(QUICK_ZONING_STANDARDS.filter((s) => form[s.field] !== undefined).flatMap((s) => s.ruleIds));
+  const merged: Ruleset = {
+    ...base, id, name: form.name.trim(), jurisdiction: quick.jurisdiction, document: quick.document, sourceVersion: 'User entered', custom: true,
+    review: `Started from '${base.id}'. The standards in the Quick zoning form are the user's own; everything else is still the original, as transcribed.`,
+    rules: [...base.rules.filter((r) => !replaced.has(r.id)), ...quick.rules],
+  };
+  delete merged.sourceUrl;
+  const problems = problemsOf(merged);
+  return { ruleset: problems.length ? null : merged, problems };
+}

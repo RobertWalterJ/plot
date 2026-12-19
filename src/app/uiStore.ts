@@ -62,7 +62,19 @@ export function persistUi(s: Saved, storage: Store | undefined = globalThis.loca
 }
 
 /** What the Why card is explaining: a statistic, or one violation. */
-export type WhyTarget = { kind: 'stat'; id: import('./why.ts').StatId } | { kind: 'violation'; violation: import('../rules/index.ts').Violation };
+export type WhyTarget =
+  | { kind: 'stat'; id: import('./why.ts').StatId }
+  | { kind: 'violation'; violation: import('../rules/index.ts').Violation }
+  /** A card built by a panel that knows the numbers (grading, yield). */
+  | { kind: 'card'; why: import('./why.ts').Why };
+
+/** The Terrain view: what shows over the plan. Off until asked for, and not saved. */
+export interface TerrainView { on: boolean; shade: 'hillshade' | 'slope' | 'off'; contours: boolean; flow: boolean; ponds: boolean }
+export const defaultTerrainView = (): TerrainView => ({ on: false, shade: 'hillshade', contours: true, flow: true, ponds: true });
+
+/** The Grading view: which symbols show, and what shades the ground under them. */
+export interface GradingShow { spots: boolean; ffe: boolean; types: boolean; swales: boolean; ground: 'none' | 'cutfill' | 'catchments' }
+export const defaultGradingShow = (): GradingShow => ({ spots: false, ffe: true, types: true, swales: true, ground: 'none' });
 
 export interface Reveal {
   step?: Step;
@@ -93,6 +105,11 @@ interface Ui extends Saved {
   /** Ids to mark with the selection outline (the places of a ledger row). */
   highlight: string[];
   why: WhyTarget | null;
+  terrainView: TerrainView;
+  gradingShow: GradingShow;
+  /** The Yield card, opened from the results strip or the Check step. */
+  yieldOpen: boolean;
+  yieldTab: 'layout' | 'quick' | 'scenarios';
   setStep: (s: Step) => void;
   setMore: (key: string, open: boolean) => void;
   setPalette: (open: boolean) => void;
@@ -106,6 +123,10 @@ interface Ui extends Saved {
   setLegend: (open: boolean) => void;
   setHighlight: (ids: string[]) => void;
   setWhy: (w: WhyTarget | null) => void;
+  setTerrainView: (p: Partial<TerrainView>) => void;
+  setGradingShow: (p: Partial<GradingShow>) => void;
+  setYieldOpen: (open: boolean, tab?: 'layout' | 'quick' | 'scenarios') => void;
+  setYieldTab: (tab: 'layout' | 'quick' | 'scenarios') => void;
   markKHintSeen: () => void;
   setTheme: (t: ThemePref) => void;
   setShow: (patch: Partial<Pick<Saved, 'showNumbers' | 'showEnvelopes'>>) => void;
@@ -137,6 +158,10 @@ export const useUi = create<Ui>((set, get) => ({
   toast: '',
   highlight: [],
   why: null,
+  terrainView: defaultTerrainView(),
+  gradingShow: defaultGradingShow(),
+  yieldOpen: false,
+  yieldTab: 'layout',
   showReference: true,
   setStep: (step) => set({ step, cardOpen: true }),
   setCardOpen: (cardOpen) => set({ cardOpen }),
@@ -151,6 +176,10 @@ export const useUi = create<Ui>((set, get) => ({
   setLegend: (legendOpen) => set({ legendOpen }),
   setHighlight: (highlight) => set({ highlight }),
   setWhy: (why) => set({ why }),
+  setTerrainView: (p) => set((s) => ({ terrainView: { ...s.terrainView, ...p } })),
+  setGradingShow: (p) => set((s) => ({ gradingShow: { ...s.gradingShow, ...p } })),
+  setYieldOpen: (yieldOpen, tab) => set((s) => ({ yieldOpen, yieldTab: tab ?? s.yieldTab, ...(yieldOpen ? { why: null } : {}) })),
+  setYieldTab: (yieldTab) => set({ yieldTab }),
   markKHintSeen: () => {
     const s = get();
     persistUi({ theme: s.theme, showNumbers: s.showNumbers, showEnvelopes: s.showEnvelopes, kHintSeen: true, basemap: s.basemap });
