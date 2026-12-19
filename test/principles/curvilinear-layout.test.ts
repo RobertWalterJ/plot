@@ -58,7 +58,8 @@ describe('curvilinear proposer on the sample suburb', () => {
 
   it('reports the numbers before and after', () => {
     // Before (the sketched streets the sample used to have): 92 lots, 10.0 u/ha, 36% back land, 12.7 m of street a lot.
-    // After (the proposed streets, with the lot shape rules): 136 lots, 15.7 u/ha, 7.5% back land, 10.4 m a lot.
+    // After (the proposed streets, with the lot shape rules): 136 lots, 15.7 u/ha at first;
+    // now 172 lots, 19.9 u/ha, 5.0% back land, 8.2 m of street a lot (the sketched streets now give 123 lots).
     console.log([report('sketched sample streets', before), report('proposed streets', after)].join('\n'));
     expect(measures(after).streetPerLot).toBeLessThan(measures(before).streetPerLot);
   });
@@ -66,9 +67,10 @@ describe('curvilinear proposer on the sample suburb', () => {
   it('leaves under 10% of the block land as back land and reaches 15 units/ha net', () => {
     const m = measures(after);
     expect(m.backShare).toBeLessThan(0.1);
-    // The lot shape rules (no necks, notches or spikes) merge about a quarter of the earlier 178 lots into wider ones.
-    expect(m.net).toBeGreaterThanOrEqual(15);
-    expect(m.lots).toBeGreaterThanOrEqual(130);
+    // The lot shape rules (no necks, notches or spikes) first cost a quarter of the earlier 178 lots (136 left);
+    // cutting well-shaped lots in the first place, rather than merging misshapen ones, recovers most of them.
+    expect(m.net).toBeGreaterThanOrEqual(19);
+    expect(m.lots).toBeGreaterThanOrEqual(165);
     expect(m.unassignedShare).toBeLessThan(0.02);
   });
 
@@ -122,7 +124,8 @@ describe('curvilinear proposer on the sample suburb', () => {
 });
 
 describe('curvilinear proposer on other irregular sites', () => {
-  for (const [name, fx, served] of [['L-shaped 8 ha', lFx, 0.85], ['long narrow 6 ha', narrowFx, 0.9]] as const) {
+  // Lots: the L-shaped site had 127 before the lot shape rules, 107 with them at first, 129 now; the narrow site 117 throughout.
+  for (const [name, fx, served, minLots] of [['L-shaped 8 ha', lFx, 0.85, 120], ['long narrow 6 ha', narrowFx, 0.9, 115]] as const) {
     it(`${name}: lots on most of the land, every lot passing`, () => {
       const site = ring(fx);
       const r = runLayout(site, 'propose', 'curvilinear');
@@ -132,6 +135,7 @@ describe('curvilinear proposer on other irregular sites', () => {
       expect(s.served).toBeGreaterThan(served);
       expect(m.backShare).toBeLessThan(0.15);
       expect(m.net).toBeGreaterThan(15);
+      expect(m.lots).toBeGreaterThanOrEqual(minLots);
       expect(r.fab.lots.every((l) => l.status === 'pass')).toBe(true);
       expect(throughLots(r).length).toBe(0);
       expect(r.roads.violations).toEqual([]);

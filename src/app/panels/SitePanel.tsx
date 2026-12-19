@@ -97,23 +97,51 @@ export function SitePanel() {
     st().fit();
   };
 
-  return (
-    <section className="panel" aria-label="Site">
-      <h2>Site</h2>
-      {gis && <ImportFlow onLocal={importLocal} canLocal={!!legacy.current} />}
-      <p className="muted small">Click the canvas to draw the boundary, or start from an example.</p>
-      <div className="row">
-        <button className="primary" onClick={() => { st().setMode('subdivision'); st().loadSampleSubdivision(); setNotes([]); useUi.getState().setStep(3); }} data-testid="sample-subdivision">Sample subdivision</button>
-        <button onClick={() => { st().setMode('parking'); st().loadBoundary(SAMPLE_SITE); setNotes([]); useUi.getState().setStep(3); }} data-testid="sample-site">Sample site</button>
-      </div>
-      <div className="row">
-        <button onClick={() => st().startDrawing()} disabled={!!drawing} data-testid="draw-boundary">Draw boundary</button>
-        <button onClick={() => file.current?.click()} data-testid="import-file">Import file</button>
-        <input ref={file} type="file" accept=".dxf,.geojson,.json,.zip,.gpkg" hidden data-testid="file-input"
-          onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ''; }} />
-        <button onClick={() => { st().run('Clear site', { boundary: [], others: [] }, `clear:${Date.now()}`); st().select({}); }} disabled={doc.boundary.length === 0} data-testid="clear-site">Clear</button>
-      </div>
+  const input = (
+    <input ref={file} type="file" accept=".dxf,.geojson,.json,.zip,.gpkg" hidden data-testid="file-input"
+      onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ''; }} />
+  );
+  const loadSub = () => { st().setMode('subdivision'); st().loadSampleSubdivision(); setNotes([]); useUi.getState().setStep(3); };
+  const loadParking = () => { st().setMode('parking'); st().loadBoundary(SAMPLE_SITE); setNotes([]); useUi.getState().setStep(3); };
+  /** Nothing to show yet: one Start card, the only place the first actions live. */
+  const starting = !hasSite && !drawing && !gis;
 
+  return (
+    <section className="panel" aria-label={starting ? 'Start' : 'Site'} data-testid={starting ? 'empty-state' : undefined}>
+      {gis && <ImportFlow onLocal={importLocal} canLocal={!!legacy.current} />}
+      {starting ? (
+        <>
+          <div className="stack">
+            <button className="primary" onClick={() => st().startDrawing()} data-testid="empty-draw">Draw a boundary</button>
+            <button onClick={() => file.current?.click()} data-testid="empty-import">Import DXF or GeoJSON</button>
+            <button onClick={loadSub} data-testid="empty-sample" aria-label="Try a sample subdivision, 10 hectares with four streets">Try a sample subdivision</button>
+          </div>
+          <p className="links">
+            <button className="link" onClick={loadParking} data-testid="empty-parking" aria-label="Sample parking lot, about 1 hectare">Sample parking lot</button>
+            <span aria-hidden="true"> / </span>
+            <button className="link" onClick={() => useUi.getState().setYieldOpen(true, 'quick')} data-testid="empty-quick-yield">Quick yield</button>
+          </p>
+          {doc.ground && <p className="note" data-testid="ground-without-site">Existing ground is loaded ({doc.ground.fileName}). Draw the boundary over it, then press T to see the terrain.</p>}
+          <p className="muted small">Ctrl+K opens every command.</p>
+          {input}
+          <input type="file" accept=".dxf,.csv,.txt,.tif,.tiff" hidden data-testid="topo-input" aria-hidden="true" tabIndex={-1}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.arrayBuffer().then((b) => st().importTopo(f.name, new Uint8Array(b))); e.target.value = ''; }} />
+        </>
+      ) : (
+        <>
+          <h2>Site</h2>
+          <dl className="facts">
+            <dt>Area</dt>
+            <dd data-testid="site-area" data-m2={hasSite ? areaOf(ring).toFixed(1) : ''}>{hasSite ? ha(areaOf(ring)) : 'No site yet'}</dd>
+          </dl>
+          <div className="row">
+            <button onClick={() => st().startDrawing()} disabled={!!drawing} data-testid="draw-boundary">Draw again</button>
+            <button onClick={() => file.current?.click()} data-testid="import-file">Import file</button>
+            <button onClick={() => { st().run('Clear site', { boundary: [], others: [] }, `clear:${Date.now()}`); st().select({}); }} disabled={doc.boundary.length === 0} data-testid="clear-site">Clear</button>
+            {input}
+          </div>
+        </>
+      )}
       {pending && (
         <label className="field">
           <span>DXF layer</span>
@@ -125,13 +153,6 @@ export function SitePanel() {
       )}
       {notes.map((n, i) => <p key={i} className="note">{n}</p>)}
       {message && <p className="note">{message}</p>}
-
-      <dl className="facts">
-        <dt>Area</dt>
-        <dd data-testid="site-area" data-m2={hasSite ? areaOf(ring).toFixed(1) : ''}>{hasSite ? ha(areaOf(ring)) : 'No site yet'}</dd>
-        <dt>Nodes</dt>
-        <dd>{ring.length}</dd>
-      </dl>
 
       {selection.node !== undefined && hasSite && (
         <p className="muted small">Node {selection.node + 1} selected. Press Delete to remove it.</p>
@@ -150,11 +171,17 @@ export function SitePanel() {
           </ul>
         </div>
       )}
-      <TopoPanel />
-      <More id="site" label="More">
+      {hasSite && <TopoPanel />}
+      {hasSite && <More id="samples" label="Load a sample">
+        <div className="row">
+          <button onClick={loadSub} data-testid="sample-subdivision" aria-label="Load the sample subdivision, replacing this site">Sample subdivision</button>
+          <button onClick={loadParking} data-testid="sample-site" aria-label="Load the sample parking lot, replacing this site">Sample parking lot</button>
+        </div>
+      </More>}
+      {hasSite && <More id="site" label="Coordinates, grid and map">
         <label className="check"><input type="checkbox" checked={gridOn} onChange={(e) => st().setGridOn(e.target.checked)} data-testid="snap-grid" /> Snap to grid</label>
         <CoordinatePanel />
-      </More>
+      </More>}
     </section>
   );
 }

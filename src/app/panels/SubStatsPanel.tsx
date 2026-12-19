@@ -10,6 +10,19 @@ import { PROGRAM_LABELS } from './ZonePanel.tsx';
 const ha = (m2: number) => `${(m2 / 10000).toFixed(2)} ha`;
 const pct = (n: number) => `${n.toFixed(1)}%`;
 
+/** How far the achieved housing mix is from the target: one bullet bar. */
+export function MixGap() {
+  const fabric = useStore((s) => s.sub.fabric);
+  if (!fabric || fabric.lots.length === 0) return null;
+  return (
+    <section className="panel" aria-label="Housing mix gap">
+      <div data-testid="mix-gap" data-value={fabric.maxMixGap.toFixed(2)}>
+        <LimitBar label="Largest gap from the mix target" value={Math.round(fabric.maxMixGap * 10) / 10} limit={DEFAULTS.mixTolerance} unit="points" comparator="max" />
+      </div>
+    </section>
+  );
+}
+
 export function SubStatsPanel() {
   const doc = useStore((s) => s.doc);
   const sub = useStore((s) => s.sub);
@@ -60,9 +73,6 @@ export function SubStatsPanel() {
               ))}
             </tbody>
           </table>
-          <div data-testid="mix-gap" data-value={fabric.maxMixGap.toFixed(2)}>
-            <LimitBar label="Largest gap from the mix target" value={Math.round(fabric.maxMixGap * 10) / 10} limit={DEFAULTS.mixTolerance} unit="points" comparator="max" />
-          </div>
         </>
       )}
       {fabric && fabric.remnants.length > 0 && (

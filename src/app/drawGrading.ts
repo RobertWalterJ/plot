@@ -3,7 +3,7 @@
  * levels, swales with their fall, proposed spot elevations, and a ground
  * shading of cut and fill or of the inlet catchments. Canvas 2D only.
  */
-import { centroid, type Pt } from '../geometry/index.ts';
+import { centroid, pointInRing, type Pt } from '../geometry/index.ts';
 import type { GradeSiteResult } from '../grading/index.ts';
 import { cellAt, type Grid } from '../terrain/index.ts';
 import { drawRaster } from './drawTerrain.ts';
@@ -220,19 +220,21 @@ export function drawGrading(g: CanvasRenderingContext2D, sc: GradingScene, view:
     if (Math.min(wpx, hpx) < 20) continue;
     const important = sel || sc.pinnedLots.has(lg.lotId);
     const pinned = sc.pinnedLots.has(lg.lotId);
-    const ffeText = show.ffe && lg.ffe !== null ? lg.ffe.toFixed(2) : '';
+    // Levels and drainage types are for the selected (or pinned) lot; the toggles show every lot.
+    const showFfe = show.ffe || important, showType = show.types || sel;
+    const ffeText = showFfe && lg.ffe !== null ? lg.ffe.toFixed(2) : '';
     g.font = monoFont(10, 700);
     const ffeW = ffeText ? g.measureText(ffeText).width + 6 : 0;
     g.font = monoFont(9, 700);
-    const typeW = show.types ? g.measureText(lg.type).width : 0;
+    const typeW = showType ? g.measureText(lg.type).width : 0;
     const len = Math.min(18, Math.min(wpx, hpx) * 0.4);
-    const symW = show.types ? len * 0.9 + 6 + typeW : 0;
-    const bw = Math.max(symW, ffeW) + 2, rows = (show.types ? 1 : 0) + (ffeText ? 1 : 0);
+    const symW = showType ? len * 0.9 + 6 + typeW : 0;
+    const bw = Math.max(symW, ffeW) + 2, rows = (showType ? 1 : 0) + (ffeText ? 1 : 0);
     const bh = rows * 14;
     if (bh === 0) continue;
     if (!placer.place(cs.x, cs.y, bw, bh, false)) { if (!important || !placer.place(cs.x, cs.y, bw, bh, true)) continue; }
     let y = cs.y - bh / 2 + 7;
-    if (show.types) {
+    if (showType) {
       const st = nearestStation(r, c);
       let f: Pt = { x: 0, y: 1 };
       if (st) { const sp = worldToScreen(st, view); const d = Math.hypot(sp.x - cs.x, sp.y - cs.y) || 1; f = { x: (sp.x - cs.x) / d, y: (sp.y - cs.y) / d }; }
@@ -268,9 +270,11 @@ export function drawGrading(g: CanvasRenderingContext2D, sc: GradingScene, view:
     }
   }
 
-  if (show.spots && view.scale >= SPOT_SCALE) {
+  // Spot heights: every one when asked for, otherwise just those inside the selected lot.
+  const selRing = sc.selectedLot ? lotsById.get(sc.selectedLot)?.polygon.outer : undefined;
+  if ((show.spots || selRing || sc.selectedSpot !== undefined) && view.scale >= SPOT_SCALE) {
     g.font = monoFont(9, 400); g.textAlign = 'left'; g.textBaseline = 'middle';
-    const idx = r.spotElevations.map((s, i) => i).filter((i) => SPOT_KINDS_SHOWN.has(r.spotElevations[i]!.kind));
+    const idx = r.spotElevations.map((s, i) => i).filter((i) => SPOT_KINDS_SHOWN.has(r.spotElevations[i]!.kind) && (show.spots || sc.selectedSpot === i || (!!selRing && pointInRing(r.spotElevations[i]!, selRing))));
     const rank = (i: number) => {
       const s = r.spotElevations[i]!;
       if (sc.selectedSpot === i) return -2;

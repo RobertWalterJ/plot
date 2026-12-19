@@ -3,10 +3,10 @@
   "id": "toronto-design-criteria-sewers-watermains/stormwater",
   "name": "Toronto stormwater design (Design Criteria for Sewers and Watermains: Rational Method, IDF, runoff coefficients, release rate)",
   "jurisdiction": "City of Toronto, Ontario",
-  "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-  "sourceVersion": "July 2026",
+  "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+  "sourceVersion": "3rd Edition July 2026",
   "sourceUrl": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf",
-  "review": "Transcribed from the project research notes (research/grading-drainage-water-balance.md), which summarise the City document with printed page numbers. Citation text is the research notes' wording of each clause, not yet re-read from the PDF: see rulesets/OPEN_QUESTIONS.md (grading and stormwater section). Values are for preliminary planning. A P.Eng. designs and seals the final grading plan.",
+  "review": "Citation text re-read from the City PDF on 2026-12-19 (the clause gives the printed page number, which is the PDF page minus 22). Text is verbatim with line breaks joined; table cells are joined in reading order and separate excerpts from the same page are joined by ' ... '. The 2006 coefficients come from the Wet Weather Flow Management Guidelines, November 2006 (printed page numbers). Status 'verified' means the value and the cited text agree. Values are for preliminary planning. A P.Eng. designs and seals the final grading plan.",
   "options": [
     {
       "id": "runoffCoefficientEdition",
@@ -17,9 +17,9 @@
           "value": "2026",
           "label": "Design Criteria for Sewers and Watermains, July 2026 (Table 21)",
           "citation": {
-            "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-            "clause": "Table 21, p. 102",
-            "text": "Table 21, Runoff coefficients: forest 0.10 to 0.25; parks 0.25; single family 0.65; semi-detached 0.70; townhouse 0.75; apartments 0.75 to 0.85; industrial 0.85; commercial 0.90; institutional 0.75; dense paved 0.90; roofs and asphalt 0.90; green roof 0.25 (non-saturated) or 0.85 (saturated); permeable pavement 0.15 to 0.25. Weighted by area for mixed use.",
+            "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+            "clause": "Chapter 3, Storm Sewers, Runoff Coefficients, Table 21, p. 102",
+            "text": "Table 21: Runoff coefficients Land use Runoff coefficient forest and dense wooded areas 0.10 – 0.25 parks, open space and playgrounds 0.25 single family residential 0.65 semi-detached residential 0.70 townhouse or rowhouse 0.75 apartments or hi-rise residential 0.75 – 0.85 industrial 0.85 commercial 0.90 institutional 0.75 densely built, paved 0.90 asphalt, concrete, roof areas— 0.90 without green roofs green roofs – when 10 year storm is 0.25 (non-saturated) and used 0.85 (saturated) permeable pavements 0.15 – 0.25 The above runoff coefficients are provided in absence of actual runoff coefficients. When the development consists of a mix of land uses, a weighted average value of the runoff coefficient should be calculated with its respective area percentages.",
             "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
           }
         },
@@ -28,8 +28,8 @@
           "label": "Wet Weather Flow Management Guidelines, November 2006 (single family 0.5, semi 0.6, townhouse 0.65)",
           "citation": {
             "document": "City of Toronto, Wet Weather Flow Management Guidelines, November 2006",
-            "clause": "cash-in-lieu formula, p. 30",
-            "text": "Runoff coefficients: single family 0.5, semi-detached 0.6, townhouse 0.65.",
+            "clause": "Section 2.4, Off-Site Compensation/Cash-in-Lieu, formula term B, p. 30",
+            "text": "B = Runoff Coefficient: Single Family Residential = 0.5 Semi-detached Residential = 0.6 Townhouses = 0.65 Apartments = 0.75 Parkland = 0.25 Commercial = 0.90 Industrial = 0.85 Institutional = 0.75 Asphalt, concrete and roof areas = 0.95 The above coefficients are provided for general guidance.",
             "url": "https://www.toronto.ca/wp-content/uploads/2017/11/9191-wwfm-guidelines-2006-AODA.pdf"
           }
         }
@@ -44,28 +44,28 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Rational Method, p. 83",
-        "text": "Rational Method: Q = 2.78 C I A (L/s; A in ha; I in mm/h). Not accepted above 40 ha where storage, quality or watercourse design is involved.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 3, Storm Sewers, Design Flow and Hydrology, Rational Method, p. 99",
+        "text": "The Rational Method is expressed as: Q = 2.78 C I A Where: Q = flow in litres per second A = drainage area in hectares C = run-off coefficient, dimensionless I = intensity of rainfall in mm/hr Storm sewers shall be designed to drain all lands for individual catchment areas based on the Rational Method. For drainage areas greater than 40 hectares, the Rational Method will not be accepted where storage, flooding, storm water quality and design of watercourses is involved. In those cases, only computer modeling methods will be acceptable.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 2.78
     },
     {
       "id": "stormwater.rational.catchmentArea.max",
-      "title": "Catchment area for the Rational Method where storage, quality or watercourse design is involved, maximum",
+      "title": "Catchment area for the Rational Method where storage, flooding, quality or watercourse design is involved, maximum",
       "unit": "m2",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Rational Method, p. 83",
-        "text": "Rational Method: Q = 2.78 C I A (L/s; A in ha; I in mm/h). Not accepted above 40 ha where storage, quality or watercourse design is involved.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 3, Storm Sewers, Design Flow and Hydrology, Rational Method, p. 99",
+        "text": "The Rational Method is expressed as: Q = 2.78 C I A Where: Q = flow in litres per second A = drainage area in hectares C = run-off coefficient, dimensionless I = intensity of rainfall in mm/hr Storm sewers shall be designed to drain all lands for individual catchment areas based on the Rational Method. For drainage areas greater than 40 hectares, the Rational Method will not be accepted where storage, flooding, storm water quality and design of watercourses is involved. In those cases, only computer modeling methods will be acceptable.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 400000,
-      "notes": "The 2006 Wet Weather Flow Management Guidelines (s. 2.2.3.1) said sites under 2 ha may use the Rational Method. See OPEN_QUESTIONS."
+      "notes": "40 hectares is 400,000 m2. Also p. 83: the Rational Method and Manning's formula are acceptable \"provided that the drainage area is less than 40 hectares and the outlet isn't submerged\" and \"cannot be used for dual drainage analyses\". The 2006 Wet Weather Flow Management Guidelines (s. 2.2.3.1(d), p. 21) say: \"(d) For development sites < 2 ha, the proponent may use a simplified approach such as the Rational Method / IDF curves to compute peak flows.\" See OPEN_QUESTIONS G2."
     },
     {
       "id": "stormwater.idf.a",
@@ -73,12 +73,12 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Table 20, p. 100",
-        "text": "Table 20, Rainfall Intensity-Duration-Frequency: I = A T^C, with T in hours; minimum inlet time 10 minutes.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 3, Storm Sewers, Storm Design Requirements, IDF Curves and Equations, Table 20, p. 100",
+        "text": "The equation of IDF curves is expressed as: ... Where: I = intensity of rainfall in mm/hour T = time of concentration in hours (use 10 minutes inlet time or initial time of concentration) Parameters of A and C are as follows: Table 20: Parameters of A and C Return period (year) A C 2 21.8 -0.78 5 32.0 -0.79 10 38.7 -0.80 25 45.2 -0.80 50 53.5 -0.80 100 59.7 -0.80",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "inputs": [
         {
           "name": "returnPeriod",
@@ -111,7 +111,8 @@
           "when": "returnPeriod == 100",
           "value": 59.7
         }
-      ]
+      ],
+      "notes": "The equation is I = A T^C with T in hours (the superscript is lost in the PDF text). The values agree with Figure 5 on p. 101."
     },
     {
       "id": "stormwater.idf.c",
@@ -119,12 +120,12 @@
       "unit": "none",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Table 20, p. 100",
-        "text": "Table 20, Rainfall Intensity-Duration-Frequency: I = A T^C, with T in hours; minimum inlet time 10 minutes.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 3, Storm Sewers, Storm Design Requirements, IDF Curves and Equations, Table 20, p. 100",
+        "text": "The equation of IDF curves is expressed as: ... Where: I = intensity of rainfall in mm/hour T = time of concentration in hours (use 10 minutes inlet time or initial time of concentration) Parameters of A and C are as follows: Table 20: Parameters of A and C Return period (year) A C 2 21.8 -0.78 5 32.0 -0.79 10 38.7 -0.80 25 45.2 -0.80 50 53.5 -0.80 100 59.7 -0.80",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "inputs": [
         {
           "name": "returnPeriod",
@@ -157,7 +158,8 @@
           "when": "returnPeriod == 100",
           "value": -0.8
         }
-      ]
+      ],
+      "notes": "C is negative because the equation is written in multiplication form. The values agree with Figure 5 on p. 101."
     },
     {
       "id": "stormwater.inletTime.min",
@@ -165,13 +167,14 @@
       "unit": "none",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Table 20, p. 100",
-        "text": "Table 20, Rainfall Intensity-Duration-Frequency: I = A T^C, with T in hours; minimum inlet time 10 minutes.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 3, Storm Sewers, Storm Design Requirements, IDF Curves and Equations, Table 20, p. 100",
+        "text": "The equation of IDF curves is expressed as: ... Where: I = intensity of rainfall in mm/hour T = time of concentration in hours (use 10 minutes inlet time or initial time of concentration) Parameters of A and C are as follows: Table 20: Parameters of A and C Return period (year) A C 2 21.8 -0.78 5 32.0 -0.79 10 38.7 -0.80 25 45.2 -0.80 50 53.5 -0.80 100 59.7 -0.80",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
       "status": "transcribed",
-      "value": 10
+      "value": 10,
+      "notes": "The value 10 minutes is in the text, which says to use 10 minutes inlet time or the initial time of concentration (Figure 5, p. 101: \"Use 10 minutes inlet time\"). Reading it as a minimum is Plot's; the status stays transcribed. See OPEN_QUESTIONS G16."
     },
     {
       "id": "stormwater.runoff.coefficient",
@@ -179,12 +182,12 @@
       "unit": "ratio",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Table 21, p. 102",
-        "text": "Table 21, Runoff coefficients: forest 0.10 to 0.25; parks 0.25; single family 0.65; semi-detached 0.70; townhouse 0.75; apartments 0.75 to 0.85; industrial 0.85; commercial 0.90; institutional 0.75; dense paved 0.90; roofs and asphalt 0.90; green roof 0.25 (non-saturated) or 0.85 (saturated); permeable pavement 0.15 to 0.25. Weighted by area for mixed use.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 3, Storm Sewers, Runoff Coefficients, Table 21, p. 102",
+        "text": "Table 21: Runoff coefficients Land use Runoff coefficient forest and dense wooded areas 0.10 – 0.25 parks, open space and playgrounds 0.25 single family residential 0.65 semi-detached residential 0.70 townhouse or rowhouse 0.75 apartments or hi-rise residential 0.75 – 0.85 industrial 0.85 commercial 0.90 institutional 0.75 densely built, paved 0.90 asphalt, concrete, roof areas— 0.90 without green roofs green roofs – when 10 year storm is 0.25 (non-saturated) and used 0.85 (saturated) permeable pavements 0.15 – 0.25 The above runoff coefficients are provided in absence of actual runoff coefficients. When the development consists of a mix of land uses, a weighted average value of the runoff coefficient should be calculated with its respective area percentages.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "inputs": [
         {
           "name": "landUse",
@@ -251,7 +254,7 @@
           "expr": "0.85"
         }
       ],
-      "notes": "Ranges in Table 21 (forest, apartments, permeable pavement) are not transcribed: a range needs a design decision. See OPEN_QUESTIONS."
+      "notes": "Ranges in Table 21 (forest 0.10 to 0.25, apartments 0.75 to 0.85, permeable pavements 0.15 to 0.25) are not transcribed: a range needs a design decision. The green roof values apply \"when 10 year storm is used\"; Plot applies them regardless. The table is for use \"in absence of actual runoff coefficients\". The 2006 values behind option runoffCoefficientEdition come from the Wet Weather Flow Management Guidelines, p. 30. See OPEN_QUESTIONS G9."
     },
     {
       "id": "stormwater.release.postReturnPeriod",
@@ -259,12 +262,12 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Release rate, pp. 102 to 103",
-        "text": "100-year post-development release not to exceed 2-year pre-development rate or the receiving sewer capacity, whichever is less. If pre-development imperviousness is over 50%, pre-development C is capped at 0.5.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 3, Storm Sewers, Pre-development Runoff, pp. 102 to 103",
+        "text": "The allowable release rate from the site during a 100-year post development storm shall not exceed the 2-year pre-development condition or the existing capacity of the receiving storm sewer, whichever is less. Should the controlled rate of flow be limited by the existing capacity of the storm sewer, the existing capacity shall be considered to be the minimum manning flowrate with no surcharge of the existing storm sewer located immediately downstream of the development extending to the first junction maintenance hole. When the percent imperviousness of a development site under pre-development conditions is higher than 50 percent, regardless of what the post-development condition is, the runoff coefficient 'C' to use in calculating the pre-development peak runoff rate is limited to a maximum value of 0.5.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 100
     },
     {
@@ -273,12 +276,12 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Release rate, pp. 102 to 103",
-        "text": "100-year post-development release not to exceed 2-year pre-development rate or the receiving sewer capacity, whichever is less. If pre-development imperviousness is over 50%, pre-development C is capped at 0.5.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 3, Storm Sewers, Pre-development Runoff, pp. 102 to 103",
+        "text": "The allowable release rate from the site during a 100-year post development storm shall not exceed the 2-year pre-development condition or the existing capacity of the receiving storm sewer, whichever is less. Should the controlled rate of flow be limited by the existing capacity of the storm sewer, the existing capacity shall be considered to be the minimum manning flowrate with no surcharge of the existing storm sewer located immediately downstream of the development extending to the first junction maintenance hole. When the percent imperviousness of a development site under pre-development conditions is higher than 50 percent, regardless of what the post-development condition is, the runoff coefficient 'C' to use in calculating the pre-development peak runoff rate is limited to a maximum value of 0.5.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 2
     },
     {
@@ -287,12 +290,12 @@
       "unit": "ratio",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Release rate, pp. 102 to 103",
-        "text": "100-year post-development release not to exceed 2-year pre-development rate or the receiving sewer capacity, whichever is less. If pre-development imperviousness is over 50%, pre-development C is capped at 0.5.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 3, Storm Sewers, Pre-development Runoff, pp. 102 to 103",
+        "text": "The allowable release rate from the site during a 100-year post development storm shall not exceed the 2-year pre-development condition or the existing capacity of the receiving storm sewer, whichever is less. Should the controlled rate of flow be limited by the existing capacity of the storm sewer, the existing capacity shall be considered to be the minimum manning flowrate with no surcharge of the existing storm sewer located immediately downstream of the development extending to the first junction maintenance hole. When the percent imperviousness of a development site under pre-development conditions is higher than 50 percent, regardless of what the post-development condition is, the runoff coefficient 'C' to use in calculating the pre-development peak runoff rate is limited to a maximum value of 0.5.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 0.5
     },
     {
@@ -301,13 +304,14 @@
       "unit": "percent",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Release rate, pp. 102 to 103",
-        "text": "100-year post-development release not to exceed 2-year pre-development rate or the receiving sewer capacity, whichever is less. If pre-development imperviousness is over 50%, pre-development C is capped at 0.5.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 3, Storm Sewers, Pre-development Runoff, pp. 102 to 103",
+        "text": "The allowable release rate from the site during a 100-year post development storm shall not exceed the 2-year pre-development condition or the existing capacity of the receiving storm sewer, whichever is less. Should the controlled rate of flow be limited by the existing capacity of the storm sewer, the existing capacity shall be considered to be the minimum manning flowrate with no surcharge of the existing storm sewer located immediately downstream of the development extending to the first junction maintenance hole. When the percent imperviousness of a development site under pre-development conditions is higher than 50 percent, regardless of what the post-development condition is, the runoff coefficient 'C' to use in calculating the pre-development peak runoff rate is limited to a maximum value of 0.5.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
-      "value": 50
+      "status": "verified",
+      "value": 50,
+      "notes": "The text says \"higher than 50 percent\"."
     }
   ]
 }

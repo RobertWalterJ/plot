@@ -7,6 +7,7 @@ Research for Plot rulesets. Written 2026-12-19. Not committed. Metric. Complemen
 - **Read** = full text downloaded and the clause checked. Only toronto.ca and ontario.ca (including e-Laws) were reachable. Tried once and refused: vaughan.ca, mississauga.ca, markham.ca, brampton.ca, hamilton.ca, trca.ca, cvc.ca (DNS), documents.ottawa.ca, sustainabletechnologies.ca, ero.ontario.ca file paths (403).
 - **Snippet** = a web search summary of a document I could not open. Marked [VERIFY].
 - Page numbers for G1 are the printed page numbers ("July 2026 NNN"), not PDF page indexes.
+- Corrections made 2026-12-19 after re-reading the Design Criteria PDF (3rd Edition July 2026): the HGL freeboard text is Chapter 2, Sanitary Sewers, p. 53; the Rational Method equation and 40 ha limit are on p. 99; the TGS 5 mm and 50% wording below was not found in the TGS Tier 1 checklists (WQ 1.1 refers to the WWFM targets) and the numbers are in the WWFM, 2.2.1.1 and 2.2.2.1. See `rulesets/OPEN_QUESTIONS.md`, G1 to G3.
 
 | ID | Document | URL | Status |
 |---|---|---|---|
@@ -138,7 +139,7 @@ Toronto's driveway 2% to 8% matches Vaughan and Mississauga, which supports a sh
 | Default minimum basement floor | **1.7 m below road centreline** at the service connection, when HGL is unknown | 181 |
 | Sanitary sewer minimum cover | 2.75 m, centreline of road to obvert | about 63 (in sanitary chapter) [VERIFY page] |
 | If standard depth impossible | Sanitary invert at least 0.9 to 1.5 m below the basement floor; basement slabs within 900 mm of the invert shown on profile and lot grading plans | same |
-| HGL at new sanitary connection | Greater than 1.8 m below road crown; basement floor freeboard to HGL 1.0 m desirable, 0.5 m absolute minimum | 53 to 54 |
+| HGL at new sanitary connection | Greater than 1.8 m below road crown; basement floor freeboard to HGL 1.0 m desirable, 0.5 m absolute minimum | 53 (Chapter 2, Sanitary Sewers) |
 | Foundation drain connected to storm sewer | Basement floor at least 1 m above storm sewer obvert, preferably 150 mm above the 100-year HGL; above the 100-year flood elevation near an outfall; exemption needs the General Manager | about 150 [VERIFY page] |
 | Sag or depression overflow | Water depth controlled to 0.15 m below finished floor or top of foundation | 94 to 95 |
 | Major flow near buildings | "No part of the major system flow should be allowed on private property or close to the finished floor elevation of a building" | 94 |
@@ -165,7 +166,7 @@ Toronto's driveway 2% to 8% matches Vaughan and Mississauga, which supports a sh
 | Item | Value | Source |
 |---|---|---|
 | Water balance | Retain on site "typically 5 mm" runoff; WWFM sets the allowable annual runoff at pre-development level, capped at 50% of annual rainfall. Table 3 gives allowable annual runoff as a share of precipitation, for example 31%, 38%, 49% for high-density residential (70% imperviousness) on soil groups AB, BC, CD; 23, 28, 37 for medium (50%); 15, 17, 25 for low (30%) | G2 s. 2.2.1.1, p. 7; Table 3 |
-| **TGS v4 (current)** | Tier 1 WQ 1.1: retain "a minimum of 50% of the total average annual rainfall volume (or equivalent 5 mm from each rainfall event)", 80% TSS removal annual loading, peak flow control per WWFM. WQ 1.3 (on-site green infrastructure: green roof on 80% of available roof, or bioretention capturing 75% of hardscape runoff) is voluntary for applications from 2 June 2026 | G4 |
+| **TGS v4 (current)** | Tier 1 WQ 1.1: retain "a minimum of 50% of the total average annual rainfall volume (or equivalent 5 mm from each rainfall event)", 80% TSS removal annual loading, peak flow control per WWFM [VERIFY: this wording was not found in the Tier 1 checklists, which say to meet the WWFM water balance, water quality and water quantity targets]. WQ 1.3 (on-site green infrastructure: green roof on 80% of available roof, or bioretention capturing 75% of hardscape runoff) is voluntary for applications from 2 June 2026 | G4 |
 | TGS status | v4 in force since 1 May 2022; after Bill 98 (Royal Assent 2 June 2026), applications follow the "Interim Version 4" checklists. Check before encoding | https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/ |
 | Quality | Long-term average 80% TSS removal, annual loading, post-development imperviousness. Not applicable to infill under 0.1 ha | G2 s. 2.2.2.1, p. 17, note (2) |
 | Quantity (flood) | Follow TRCA flood flow criteria map; 100-year storm adopted as the protection level; sites under 2 ha may use the Rational Method | G2 s. 2.2.3.1 |
@@ -176,8 +177,8 @@ Toronto's driveway 2% to 8% matches Vaughan and Mississauga, which supports a sh
 
 ### 3.2 Runoff methods and IDF
 
-- **Rational:** Q = 2.78 C I A (L/s; A in ha; I in mm/h). Not accepted above 40 ha where storage, quality or watercourse design is involved (G1 p. 83).
-- **Toronto IDF (G1 Table 20, p. 100; same in G2):** I = A T^C, T in hours, minimum inlet time 10 min.
+- **Rational:** Q = 2.78 C I A (L/s; A in ha; I in mm/h). Not accepted above 40 ha where "storage, flooding, storm water quality and design of watercourses is involved" (G1 p. 99; p. 83 says the method is acceptable only under 40 ha and not for dual drainage).
+- **Toronto IDF (G1 Table 20, p. 100; same in G2):** I = A T^C, T in hours; "use 10 minutes inlet time or initial time of concentration" (p. 100).
 
 | Return period (yr) | A | C | I at 10 min (mm/h, computed) |
 |---|---|---|---|
@@ -266,7 +267,7 @@ Toronto's driveway 2% to 8% matches Vaughan and Mississauga, which supports a sh
 | Retaining wall flags | Height over 1.0 m (permit, guard, P.Eng.) | G1 p. 187 |
 | Road and sewer slopes | See `engineering-standards.md` section 2 | S4 |
 | Parking lot ponding | 0.3 m maximum | G1 p. 189 |
-| Rational peak flow | Q = 2.78 C I A with Toronto IDF and Table 21 C | G1 pp. 83, 100, 102 |
+| Rational peak flow | Q = 2.78 C I A with Toronto IDF and Table 21 C | G1 pp. 99, 100, 102 |
 | Release rate and storage | 100-year post to 2-year pre, C capped at 0.5; storage by modified Rational | G1 p. 102 |
 | Quality storage | Table 3.2 m3/ha by imperviousness | G5 |
 | 5 mm retention volume | 0.005 m x impervious area, compared to provided storage | G4 |

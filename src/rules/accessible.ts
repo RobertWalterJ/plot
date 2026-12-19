@@ -70,9 +70,11 @@ export interface AccessibleWidths {
 /**
  * The governing minimum width for each accessible type: the greater of the
  * provincial type width and any municipal accessible-space minimum. In
- * Toronto, for example, every accessible space must be at least 3.4 m, so a
- * Type B space is held to 3.4 m rather than the provincial 2.4 m and the A/B
- * split decides only which spaces are signed "van accessible".
+ * Toronto, for example, an accessible space must be at least 3.4 m wide
+ * (200.15.1(1)), except a parallel space, which is 2.6 m (200.15.1(2)(B)). So
+ * outside the parallel case a Type B space is held to 3.4 m rather than the
+ * provincial 2.4 m, and the A/B split decides only which spaces are signed
+ * "van accessible".
  */
 export function accessibleWidths(loaded: LoadedRuleset, context: Scope = {}, opts: ResolveOptions = {}): AccessibleWidths {
   const lookup = (ruleId: string) => (loaded.rules.has(ruleId) ? resolveIfApplicable(loaded, ruleId, context, opts) : null);

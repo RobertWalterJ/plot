@@ -58,21 +58,21 @@ export const SETTINGS: { label: string; keywords?: string; reveal: Reveal }[] = 
   { label: 'Required stalls (minimum, maximum)', reveal: { step: 3, more: 'parking', focus: 'param-req-min' } },
   { label: 'Accessibility standard', reveal: { step: 2, more: 'rules', focus: 'access-select' } },
   { label: 'Road standards', keywords: 'engineering right of way', reveal: { step: 2, more: 'rules', focus: 'engineering-select' } },
-  { label: 'Relief thresholds: minor variance limits', keywords: 'percent absolute schedule', reveal: { step: 4, focus: 'relief-percent' } },
-  { label: 'Scenario name', keywords: 'save compare', reveal: { step: 4, focus: 'scenario-name' } },
+  { label: 'Relief thresholds: minor variance limits', keywords: 'percent absolute schedule', reveal: { step: 4, tab: 'check', focus: 'relief-percent' } },
+  { label: 'Scenario name', keywords: 'save compare', reveal: { step: 4, tab: 'yield', focus: 'scenario-name', yieldTab: 'scenarios' } },
   { label: 'Snap to grid', reveal: { step: 1, more: 'site', focus: 'snap-grid' } },
   { label: 'Topo datum and vertical offset', keywords: 'existing ground survey cgvd elevation convert', reveal: { step: 1, more: 'topo', focus: 'topo-datum' } },
   { label: 'Topo file units and shift', keywords: 'existing ground feet metres move place survey', reveal: { step: 1, more: 'topo', focus: 'topo-units' } },
   { label: 'Topo layer roles', keywords: 'existing ground contours spot heights breaklines ignore dxf', reveal: { step: 1, more: 'topo' } },
   { label: 'Quick zoning', keywords: 'standards yield setbacks lot area frontage coverage fsi parking user ruleset', reveal: { step: 2, more: 'quickzoning', focus: 'qz-name' } },
-  { label: 'Grading standards loaded', keywords: 'not checked stormwater water balance excess soil rulesets', reveal: { step: 4, more: 'grading-settings' } },
-  { label: 'Yield assumptions: floor area per unit, takeouts, parkland, density target', keywords: 'land budget jobs gfa', reveal: { step: 4, more: 'yield-settings' } },
-  { label: 'Sheet size', keywords: 'export A1 A2 A3 A4 ARCH-D', reveal: { step: 5, focus: 'export-sheet' } },
-  { label: 'Sheet orientation', reveal: { step: 5, focus: 'export-orientation' } },
-  { label: 'Plan scale', reveal: { step: 5, focus: 'export-scale-select' } },
-  { label: 'Title block: project title', reveal: { step: 5, focus: 'export-project' } },
-  { label: 'Lot numbers on the mock-up', reveal: { step: 5, focus: 'opt-numbers' } },
-  { label: 'Building envelopes on the mock-up', reveal: { step: 5, focus: 'opt-envelopes' } },
+  { label: 'Grading standards loaded', keywords: 'not checked stormwater water balance excess soil rulesets', reveal: { step: 5, more: 'grading-settings' } },
+  { label: 'Yield assumptions: floor area per unit, takeouts, parkland, density target', keywords: 'land budget jobs gfa', reveal: { step: 4, tab: 'yield', yieldTab: 'layout', more: 'yield-settings' } },
+  { label: 'Sheet size', keywords: 'export A1 A2 A3 A4 ARCH-D', reveal: { step: 6, more: 'sheet-setup', focus: 'export-sheet' } },
+  { label: 'Sheet orientation', reveal: { step: 6, more: 'sheet-setup', focus: 'export-orientation' } },
+  { label: 'Plan scale', reveal: { step: 6, more: 'sheet-setup', focus: 'export-scale-select' } },
+  { label: 'Title block: project title', reveal: { step: 6, more: 'sheet-setup', focus: 'export-project' } },
+  { label: 'Lot numbers on the mock-up', reveal: { legend: true, focus: 'opt-numbers' } },
+  { label: 'Building envelopes on the mock-up', reveal: { legend: true, focus: 'opt-envelopes' } },
 ];
 
 const PROGRAMS: { kind: ProgramKind; label: string }[] = [
@@ -135,8 +135,8 @@ export function buildCommands(): Command[] {
   for (const [mode, label] of [['typology', 'Colour by program'], ['status', 'Colour by compliance']] as const) add('View', label, () => st().setLotColour(mode), { keywords: 'relief hatch pass' });
 
   add('Check', 'Show the results tables', () => ui().setStep(4), { keywords: 'stats compliance metrics' });
-  add('Check', 'Compare scenarios', () => reveal({ step: 4, focus: 'scenario-name' }));
-  add('Check', 'Save the project as a scenario', () => reveal({ step: 4, focus: 'scenario-name' }));
+  add('Check', 'Compare scenarios', () => reveal({ step: 4, tab: 'yield', yieldTab: 'scenarios', focus: 'scenario-name' }));
+  add('Check', 'Save the project as a scenario', () => reveal({ step: 4, tab: 'yield', yieldTab: 'scenarios', focus: 'scenario-name' }));
   add('Check', 'Relief schedule', () => ui().setStep(4), { keywords: 'minor variance csv' });
 
   for (const v of VIEWS) add('View', `View: ${v.label}${v.ready ? '' : ' (coming later)'}`, () => {
@@ -144,13 +144,12 @@ export function buildCommands(): Command[] {
     if (v.requiresGround && !st().doc.ground) { ui().showToast('Import a topo file first (Site step)'); return; }
     if (!v.modes.includes(st().doc.mode)) { ui().showToast(`${v.label} needs ${v.modes.join(' or ')} mode`); return; }
     ui().setView(v.id);
-    if (v.id !== 'grading') ui().setStep(5);
+    ui().setStep(v.id === 'grading' ? 5 : 6);
   });
 
   // Terrain, grading and yield.
   const needGround = (fn: () => void) => () => { if (!st().doc.ground) { ui().showToast('Import a topo file first (Site step)'); return; } fn(); };
-  add('Terrain', 'Import topo (DXF, CSV or GeoTIFF)', () => { reveal({ step: 1 }); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="import-topo"]')?.click(), 80); }, { keywords: 'existing ground survey elevation contours dem' });
-  add('Terrain', 'Use open elevation data (not built in yet)', () => ui().showToast('Open elevation data is not built in yet. Import a DEM (GeoTIFF) to use one.'), { keywords: 'dem lidar' });
+  add('Terrain', 'Import topo (DXF, CSV or GeoTIFF)', () => { reveal({ step: 1 }); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="import-topo"], [data-testid="topo-input"]')?.click(), 80); }, { keywords: 'existing ground survey elevation contours dem' });
   add('Terrain', 'Remove the topo', needGround(() => st().removeGround()));
   add('Terrain', 'Terrain view: show or hide', needGround(() => ui().setTerrainView({ on: !ui().terrainView.on })), { keywords: 'contours slope hillshade flow ponding', shortcut: 'T' });
   add('Terrain', 'Terrain shading: hillshade', needGround(() => ui().setTerrainView({ on: true, shade: 'hillshade' })));
@@ -159,8 +158,8 @@ export function buildCommands(): Command[] {
   for (const [key, label] of [['contours', 'Contours'], ['flow', 'Flow paths'], ['ponds', 'Ponding spots']] as const) {
     add('Terrain', `Terrain: ${label} show or hide`, needGround(() => ui().setTerrainView({ on: true, [key]: !ui().terrainView[key] })));
   }
-  add('Grading', 'Grading: show on the plan', () => { if (!st().doc.ground) { ui().showToast('Import a topo file first (Site step)'); return; } st().setMode('subdivision'); ui().setView('grading'); }, { keywords: 'drainage first floor swales cut fill lot grading' });
-  add('Grading', 'Grading: results and violations', () => { ui().setStep(4); }, { keywords: 'earthwork stormwater water balance rules citations' });
+  add('Grading', 'Grading: show on the plan', () => { if (!st().doc.ground) { ui().showToast('Import a topo file first (Site step)'); return; } st().setMode('subdivision'); ui().setView('grading'); ui().setStep(5); }, { keywords: 'drainage first floor swales cut fill lot grading' });
+  add('Grading', 'Grading: results and violations', () => { ui().setStep(5); }, { keywords: 'earthwork stormwater water balance rules citations' });
   for (const [key, label] of [['ffe', 'First-floor levels'], ['types', 'Lot drainage types'], ['swales', 'Swales'], ['spots', 'Spot elevations']] as const) {
     add('Grading', `Grading: ${label} show or hide`, () => ui().setGradingShow({ [key]: !ui().gradingShow[key] }));
   }
@@ -172,7 +171,7 @@ export function buildCommands(): Command[] {
 
   add('Yield', 'Open yield', () => ui().setYieldOpen(true, 'layout'), { keywords: 'land budget density parkland people jobs units per hectare' });
   add('Yield', 'Quick yield (parcel area, no layout)', () => { ui().setYieldOpen(true, 'quick'); }, { keywords: 'estimate range low likely high fsi density lots' });
-  add('Yield', 'Save the yield as a scenario', () => { ui().setStep(4); ui().setYieldOpen(true, 'scenarios'); }, { keywords: 'compare scenarios' });
+  add('Yield', 'Save the yield as a scenario', () => { ui().setYieldOpen(true, 'scenarios'); }, { keywords: 'compare scenarios' });
   add('Yield', 'Yield: download CSV', () => {
     const s = st(); const y = s.sub.fabric && s.sub.roads ? yieldFromLayout(s.doc, s.sub.roads, s.sub.fabric) : null;
     if (!y) { ui().showToast('Lay out a subdivision with lots first'); return; }
@@ -197,6 +196,11 @@ export function buildCommands(): Command[] {
   add('Interface', 'Clean view: hide the interface', () => ui().setClean(!ui().clean), { keywords: 'hide cards presentation screenshot', shortcut: 'H' });
   add('Interface', 'Isolate the selection', () => ui().setIsolate(!ui().isolate), { keywords: 'focus dim', shortcut: 'I' });
   add('Interface', 'Show keyboard shortcuts', () => ui().setHelp(true), { shortcut: '?' });
+  add('Interface', 'Street centrelines on the plan: show or hide', () => ui().setShow({ showCentrelines: !ui().showCentrelines }), { keywords: 'dashed lines' });
+  add('Interface', 'Boundary dimensions on the plan: show or hide', () => ui().setShow({ showEdgeDims: !ui().showEdgeDims }), { keywords: 'edge lengths' });
+  add('Interface', 'Block labels on the plan: show or hide', () => ui().setShow({ showBlockLabels: !ui().showBlockLabels }));
+  add('Interface', 'Lot numbers on the plan: show or hide', () => ui().setShow({ showNumbers: !ui().showNumbers }));
+  add('Interface', 'Building envelopes on the plan: show or hide', () => ui().setShow({ showEnvelopes: !ui().showEnvelopes }));
   add('Interface', 'Show or hide the legend', () => ui().setLegend(!ui().legendOpen));
   add('Interface', 'Hide or show the step card', () => ui().setCardOpen(!ui().cardOpen));
 

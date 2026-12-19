@@ -158,6 +158,8 @@ export interface SceneInput {
   /** Street centrelines (world metres) that edge labels keep clear of. */
   avoid?: readonly (readonly Pt[])[];
   showEdgeLabels: boolean;
+  /** Which boundary edges get a length label (all of them when absent). */
+  edgeLabelFilter?: (edge: number) => boolean;
   /** Drawn after the layout and before the boundary outline (subdivision scene). */
   overlay?: (g: CanvasRenderingContext2D) => void;
 }
@@ -208,7 +210,7 @@ export function drawScene(s: SceneInput) {
     g.stroke();
   }
 
-  if (s.showEdgeLabels && s.ring.length >= 3) drawEdgeLabels(g, s.ring, v, s.avoid ?? []);
+  if (s.showEdgeLabels && s.ring.length >= 3) drawEdgeLabels(g, s.ring, v, s.avoid ?? [], s.edgeLabelFilter);
 }
 
 /** Distance in pixels from a point to a segment. */
@@ -223,7 +225,7 @@ function distToSegPx(p: Pt, a: Pt, b: Pt): number {
  * Each label tries a few places along its edge and takes the first that is
  * at least `CLEAR_PX` from every street; it never sits on a line.
  */
-export function drawEdgeLabels(g: CanvasRenderingContext2D, ring: Ring, v: View, avoid: readonly (readonly Pt[])[]) {
+export function drawEdgeLabels(g: CanvasRenderingContext2D, ring: Ring, v: View, avoid: readonly (readonly Pt[])[], only?: (edge: number) => boolean) {
   const C = colours();
   const area = ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]!; return sum + (p.x * q.y - q.x * p.y); }, 0);
   const sign = area >= 0 ? 1 : -1; // counter-clockwise rings (in world, y up) have their outside on the right of each edge; on screen that is (-dy, dx)
@@ -234,10 +236,11 @@ export function drawEdgeLabels(g: CanvasRenderingContext2D, ring: Ring, v: View,
   const streets: [Pt, Pt][] = [];
   for (const line of avoid) for (let i = 0; i + 1 < line.length; i++) streets.push([worldToScreen(line[i]!, v), worldToScreen(line[i + 1]!, v)]);
   ring.forEach((a, i) => {
+    if (only && !only(i)) return;
     const b = ring[(i + 1) % ring.length]!;
     const sa = worldToScreen(a, v), sb = worldToScreen(b, v);
     const len = Math.hypot(sb.x - sa.x, sb.y - sa.y);
-    if (len < 70) return;
+    if (len < (only ? 40 : 70)) return;
     // Outward normal in screen space.
     const nx = (-(sb.y - sa.y) / len) * sign, ny = ((sb.x - sa.x) / len) * sign;
     const text = `${lengthM(a, b).toFixed(1)} m`;

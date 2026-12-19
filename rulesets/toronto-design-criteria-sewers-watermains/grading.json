@@ -3,10 +3,10 @@
   "id": "toronto-design-criteria-sewers-watermains/grading",
   "name": "Toronto lot grading criteria (Design Criteria for Sewers and Watermains, Chapter 5)",
   "jurisdiction": "City of Toronto, Ontario",
-  "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-  "sourceVersion": "July 2026",
+  "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+  "sourceVersion": "3rd Edition July 2026",
   "sourceUrl": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf",
-  "review": "Transcribed from the project research notes (research/grading-drainage-water-balance.md), which summarise the City document with printed page numbers. Citation text is the research notes' wording of each clause, not yet re-read from the PDF: see rulesets/OPEN_QUESTIONS.md (grading and stormwater section). Values are for preliminary planning. A P.Eng. designs and seals the final grading plan.",
+  "review": "Citation text re-read from the City PDF on 2026-12-19 (299 pages; the clause gives the printed page number, which is the PDF page minus 22). Text is verbatim with line breaks joined; bullets are kept as printed, and separate excerpts from the same section are joined by ' ... '. Status 'verified' means the value and the cited text agree. Rules left 'transcribed' or 'open-question' are named in rulesets/OPEN_QUESTIONS.md. Values are for preliminary planning. A P.Eng. designs and seals the final grading plan.",
   "rules": [
     {
       "id": "grading.rearYard.slope.max",
@@ -14,12 +14,12 @@
       "unit": "percent",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 184",
-        "text": "Rear yard average slope not over 10%, measured by one of: house rear to rear lot line; house rear to lowest rear swale invert; side lot line to side lot line. If over 10%, the City requires a retaining wall.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Rear Yard Slope, p. 184",
+        "text": "The average slope of rear yard surfaces will not exceed 10 percent and will be measured by dividing the elevation difference by the measured distance using one of the following three methods: 1 From the rear of the house to the rear lot line, or 2 From the rear of the house to the lowest invert elevation of the rear swale, and 3 From side lot line to side lot line over the full width of the lot. Should the average slope exceed 10 percent, the City will require construction of a retaining wall to reduce the average gradient to an acceptable amount.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 10
     },
     {
@@ -28,12 +28,12 @@
       "unit": "percent",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 185",
-        "text": "Swale longitudinal slope: 2% minimum, 5% maximum.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Swales, p. 185",
+        "text": "Swales will have a • minimum slope of 2 percent • maximum slope of 5 percent • minimum depth of 150 mm • maximum side yard depth of 300 mm • maximum rear yard depth of 400 mm • maximum side slope is 3:1 • side slopes greater than 5 percent or 2:1 side slopes should not be used in order to maximize the usable areas in the backyard.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 2
     },
     {
@@ -42,12 +42,12 @@
       "unit": "percent",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 185",
-        "text": "Swale longitudinal slope: 2% minimum, 5% maximum.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Swales, p. 185",
+        "text": "Swales will have a • minimum slope of 2 percent • maximum slope of 5 percent • minimum depth of 150 mm • maximum side yard depth of 300 mm • maximum rear yard depth of 400 mm • maximum side slope is 3:1 • side slopes greater than 5 percent or 2:1 side slopes should not be used in order to maximize the usable areas in the backyard.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 5
     },
     {
@@ -56,12 +56,12 @@
       "unit": "m",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 185",
-        "text": "Swale depth: 150 mm minimum; 300 mm maximum in side yards; 400 mm maximum in rear yards.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Swales, p. 185",
+        "text": "Swales will have a • minimum slope of 2 percent • maximum slope of 5 percent • minimum depth of 150 mm • maximum side yard depth of 300 mm • maximum rear yard depth of 400 mm • maximum side slope is 3:1 • side slopes greater than 5 percent or 2:1 side slopes should not be used in order to maximize the usable areas in the backyard.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 0.15
     },
     {
@@ -70,12 +70,12 @@
       "unit": "m",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 185",
-        "text": "Swale depth: 150 mm minimum; 300 mm maximum in side yards; 400 mm maximum in rear yards.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Swales, p. 185",
+        "text": "Swales will have a • minimum slope of 2 percent • maximum slope of 5 percent • minimum depth of 150 mm • maximum side yard depth of 300 mm • maximum rear yard depth of 400 mm • maximum side slope is 3:1 • side slopes greater than 5 percent or 2:1 side slopes should not be used in order to maximize the usable areas in the backyard.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 0.3
     },
     {
@@ -84,12 +84,12 @@
       "unit": "m",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 185",
-        "text": "Swale depth: 150 mm minimum; 300 mm maximum in side yards; 400 mm maximum in rear yards.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Swales, p. 185",
+        "text": "Swales will have a • minimum slope of 2 percent • maximum slope of 5 percent • minimum depth of 150 mm • maximum side yard depth of 300 mm • maximum rear yard depth of 400 mm • maximum side slope is 3:1 • side slopes greater than 5 percent or 2:1 side slopes should not be used in order to maximize the usable areas in the backyard.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 0.4
     },
     {
@@ -98,14 +98,14 @@
       "unit": "ratio",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 185",
-        "text": "Swale side slope 3:1 maximum (sod cannot be maintained steeper). Side slopes over 5%, or 2:1, not to be used.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Swales, p. 185",
+        "text": "maximum side slope is 3:1 • side slopes greater than 5 percent or 2:1 side slopes should not be used in order to maximize the usable areas in the backyard. Sod cannot be maintained on side slopes greater than 3:1, therefore side slopes steeper than 3:1 will not be permitted. The maximum side slope between houses in any direction will be 3:1. If these objectives cannot be met, steps or retaining walls will be required.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 3,
-      "notes": "Stored as horizontal run per unit of rise. A provided value below 3 is steeper than 3:1."
+      "notes": "Stored as horizontal run per unit of rise. A provided value below 3 is steeper than 3:1. The same page says all swales with a velocity over 1.5 metres/second need erosion protection, and swales carried around houses should be as far from the house as possible with their depth held as close to the 150 mm minimum as possible; neither is checked."
     },
     {
       "id": "grading.swale.alignmentChange.max",
@@ -113,12 +113,12 @@
       "unit": "degrees",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 185",
-        "text": "Swale alignment change not more than 45 degrees, else extra catch basins.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Swales, p. 185",
+        "text": "The alignment of swales will not change more than 45 degrees. If this occurs, additional catch basins may need to be installed.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 45
     },
     {
@@ -127,12 +127,12 @@
       "unit": "m",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 185",
-        "text": "Rear swale length 50 m maximum for lots under 15 m wide.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Swales, p. 185",
+        "text": "For lots less than 15 metres in width, rear yard swales will not exceed 50 metres in length.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "inputs": [
         {
           "name": "lotFrontage",
@@ -146,7 +146,8 @@
           "when": "lotFrontage < 15",
           "value": 50
         }
-      ]
+      ],
+      "notes": "p. 186 adds: \"For infill developments where lot widths are small, no rear yard swale will exceed 50 metres in length.\" and \"The maximum distance from any rear lot line to the centre of any rear lot swale will be one metre.\" Neither is modelled."
     },
     {
       "id": "grading.swale.catchment.max",
@@ -154,14 +155,14 @@
       "unit": "m2",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, pp. 185 to 186",
-        "text": "Swale flow limits: side yard 0.5 ha or three backyards (lots 15 m or wider), whichever is less. Rear yard 0.5 ha. Swale onto a road: 0.5 ha, above that an inlet is needed.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Maximum Swale Flows, pp. 185 to 186",
+        "text": "The maximum flow allowable in a side yard swale will be that volume contributing from a drainage area of half hectare or three backyards—where lot widths are 15 metres or greater, whichever is less. The maximum flow allowable in a rear yard swale will be that volume contributing from a drainage area of half hectare. The maximum flow in any swale, which may discharge directly onto any road allowance, will be that from a maximum area of half hectare of contributory area. Areas in excess of half hectare necessitate installation of an inlet structure to intercept run-off prior to its entering the road allowance.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 5000,
-      "notes": "The \"three backyards\" alternative is not modelled; only the 0.5 ha limit is checked."
+      "notes": "The \"three backyards\" alternative (side yard swales, lots 15 m or wider) is not modelled; only the half hectare limit is checked."
     },
     {
       "id": "grading.driveway.slope.min",
@@ -169,12 +170,12 @@
       "unit": "percent",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, pp. 182 and 186",
-        "text": "Driveway slope: 2% minimum; 4% recommended maximum; 8% absolute maximum (written engineer justification above 4%). Measured from back of a City-standard sidewalk. Reverse-grade driveways prohibited.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Reverse Grade Driveways and Residential Driveways, pp. 182 and 186",
+        "text": "The City prohibits the construction of reverse driveways. ... The minimum slope on any driveway will be 2 percent. The recommended maximum slope on any driveway will be 4 percent. Proposed driveway slope in excess of 4 percent will only be considered upon the receipt of written justification for the owner’s consulting engineer. The maximum slope on any driveway will be 8 percent. Driveway slopes will be calculated based upon the back edge of a sidewalk constructed at the City’s standard location and elevation, regardless of whether or not the sidewalk actually exists.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 2
     },
     {
@@ -183,13 +184,14 @@
       "unit": "percent",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, pp. 182 and 186",
-        "text": "Driveway slope: 2% minimum; 4% recommended maximum; 8% absolute maximum (written engineer justification above 4%). Measured from back of a City-standard sidewalk. Reverse-grade driveways prohibited.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Reverse Grade Driveways and Residential Driveways, pp. 182 and 186",
+        "text": "The City prohibits the construction of reverse driveways. ... The minimum slope on any driveway will be 2 percent. The recommended maximum slope on any driveway will be 4 percent. Proposed driveway slope in excess of 4 percent will only be considered upon the receipt of written justification for the owner’s consulting engineer. The maximum slope on any driveway will be 8 percent. Driveway slopes will be calculated based upon the back edge of a sidewalk constructed at the City’s standard location and elevation, regardless of whether or not the sidewalk actually exists.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
-      "value": 4
+      "status": "verified",
+      "value": 4,
+      "notes": "Above 4 percent the City asks for written justification from the owner's consulting engineer (p. 186)."
     },
     {
       "id": "grading.driveway.slope.max",
@@ -197,13 +199,14 @@
       "unit": "percent",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, pp. 182 and 186",
-        "text": "Driveway slope: 2% minimum; 4% recommended maximum; 8% absolute maximum (written engineer justification above 4%). Measured from back of a City-standard sidewalk. Reverse-grade driveways prohibited.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Reverse Grade Driveways and Residential Driveways, pp. 182 and 186",
+        "text": "The City prohibits the construction of reverse driveways. ... The minimum slope on any driveway will be 2 percent. The recommended maximum slope on any driveway will be 4 percent. Proposed driveway slope in excess of 4 percent will only be considered upon the receipt of written justification for the owner’s consulting engineer. The maximum slope on any driveway will be 8 percent. Driveway slopes will be calculated based upon the back edge of a sidewalk constructed at the City’s standard location and elevation, regardless of whether or not the sidewalk actually exists.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
-      "value": 8
+      "status": "verified",
+      "value": 8,
+      "notes": "Slope is measured from the back edge of a sidewalk at the City's standard location and elevation, whether or not the sidewalk exists (p. 186). Plot measures from the street line: see OPEN_QUESTIONS G6."
     },
     {
       "id": "grading.driveway.reverseGrade.max",
@@ -211,14 +214,14 @@
       "unit": "percent",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, pp. 182 and 186",
-        "text": "Reverse-grade driveways prohibited.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Reverse Grade Driveways, p. 182",
+        "text": "The City prohibits the construction of reverse driveways. For existing reverse driveways, their drainage will comply with the Sewer Bylaw, Section 681-11-O of the Toronto Municipal Code.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
       "status": "transcribed",
       "value": 0,
-      "notes": "Provided value is the reverse grade in percent: 0 when the driveway rises from the street line to the garage."
+      "notes": "Provided value is the reverse grade in percent: 0 when the driveway rises from the street line to the garage. The text prohibits construction of reverse driveways and gives no number; zero is Plot's encoding of 'prohibited', so the status stays transcribed. Existing reverse driveways drain under the Sewer Bylaw. p. 188 adds that catchbasins in reverse driveways are acceptable but such driveways 'should be discouraged'."
     },
     {
       "id": "grading.boulevard.slope.min",
@@ -226,12 +229,12 @@
       "unit": "percent",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 186",
-        "text": "Boulevard: 2% to 4% within the right-of-way.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Boulevard Areas, p. 186",
+        "text": "The boulevard area will have a 2 to 4 percent slope within the right-of-way.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 2
     },
     {
@@ -240,12 +243,12 @@
       "unit": "percent",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 186",
-        "text": "Boulevard: 2% to 4% within the right-of-way.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Boulevard Areas, p. 186",
+        "text": "The boulevard area will have a 2 to 4 percent slope within the right-of-way.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 4
     },
     {
@@ -254,13 +257,14 @@
       "unit": "m",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, pp. 186 to 187",
-        "text": "Max vertical transition across a front or rear yard 1.2 m; walkout side yard 2.5 m; 3:1 slopes max 0.6 m high in rear yards, offset 0.6 m from the line; top of slope at the property line.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Transition Slopes, p. 187",
+        "text": "The maximum vertical grade transition across a front or rear yard will be 1.2 metres. For walkout lots, the maximum vertical grade transition within the side yard between dwellings will be 2.5 metres.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
-      "value": 1.2
+      "status": "verified",
+      "value": 1.2,
+      "notes": "The same page limits 3:1 transition slopes to 0.6 metre high in rear yards, offsets transition slopes 0.6 metre from the property line in side and rear yards, and keeps the top of slope adjacent to the property line. Not modelled."
     },
     {
       "id": "grading.transition.walkoutSide.max",
@@ -268,12 +272,12 @@
       "unit": "m",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, pp. 186 to 187",
-        "text": "Max vertical transition across a front or rear yard 1.2 m; walkout side yard 2.5 m; 3:1 slopes max 0.6 m high in rear yards, offset 0.6 m from the line; top of slope at the property line.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Transition Slopes, p. 187",
+        "text": "The maximum vertical grade transition across a front or rear yard will be 1.2 metres. For walkout lots, the maximum vertical grade transition within the side yard between dwellings will be 2.5 metres.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 2.5
     },
     {
@@ -282,14 +286,14 @@
       "unit": "m",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 189",
-        "text": "Side access strip: 0.6 m flat at 2% on at least one side, plus 150 mm apron around buildings.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Grading Constraints, p. 189",
+        "text": "Provide a 0.6 metre wide flat access strip at a 2 percent slope along at least one side of the building where side yard setbacks permit—usually along the garage side or side door entrance. This stipulation is in addition to the 150 mm apron required around buildings and is needed to permit the construction of a walkway to the rear of the house.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
       "status": "open-question",
       "value": 0.6,
-      "notes": "The City clause is about the side access strip. Plot applies the 0.6 m width and 2% fall to every side of the dwelling as a conservative reading of \"grade away from the house\". See OPEN_QUESTIONS."
+      "notes": "The City clause asks for the 0.6 m strip along at least one side of the building, where side yard setbacks permit. Plot applies the 0.6 m width and 2% fall to every side of the dwelling as a conservative reading of \"grade away from the house\" (p. 184: \"Drainage flows shall be directed away from houses\"). The text does not say whether the 150 mm apron is a width or a height. See OPEN_QUESTIONS G7."
     },
     {
       "id": "grading.sideAccess.slope.min",
@@ -297,14 +301,14 @@
       "unit": "percent",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 189",
-        "text": "Side access strip: 0.6 m flat at 2% on at least one side, plus 150 mm apron around buildings.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Grading Constraints, p. 189",
+        "text": "Provide a 0.6 metre wide flat access strip at a 2 percent slope along at least one side of the building where side yard setbacks permit—usually along the garage side or side door entrance. This stipulation is in addition to the 150 mm apron required around buildings and is needed to permit the construction of a walkway to the rear of the house.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
       "status": "open-question",
       "value": 2,
-      "notes": "Applied to every side of the dwelling as a conservative reading. OBC 9.14.6.1 itself gives no percentage."
+      "notes": "Applied to every side of the dwelling as a conservative reading; the City clause asks for one side at least. OBC 9.14.6.1 itself gives no percentage. See OPEN_QUESTIONS G7."
     },
     {
       "id": "grading.basement.floor.belowRoadCentreline.max",
@@ -312,12 +316,12 @@
       "unit": "m",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 181",
-        "text": "Default minimum basement floor 1.7 m below road centreline at the service connection, when HGL is unknown.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Proposed Information, p. 181",
+        "text": "Show minimum basement floor elevations of the proposed dwellings. Minimum basement floor elevations will be calculated based on the elevation of the sanitary or the storm connections. For all practical purposes such as when the hydraulic grade line is not known and unless the design of the services indicates special consideration for the service connections, the generally accepted practice is that the minimum basement floor elevation is 1.7 metres lower than the centerline of the road at the location of the service connection.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 1.7
     },
     {
@@ -326,12 +330,12 @@
       "unit": "m",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 3 Sanitary Sewers, pp. 53 to 54",
-        "text": "HGL at new sanitary connection greater than 1.8 m below road crown; basement floor freeboard to HGL 1.0 m desirable, 0.5 m absolute minimum.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 2, Sanitary Sewers, Level of Protection, Hydraulic Grade Line Requirements, p. 53",
+        "text": "To prevent basement flooding due to surcharging of the new system from the existing downstream system at connection point, the maximum hydraulic grade line must be greater than 1.8 m below the crown of the road. When assessing individual basements, a free board of one metre between the new basement floor elevation and hydraulic grade line is desirable with an absolute minimum of one half-metre.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 0.5
     },
     {
@@ -340,12 +344,12 @@
       "unit": "m",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 3 Sanitary Sewers, pp. 53 to 54",
-        "text": "HGL at new sanitary connection greater than 1.8 m below road crown; basement floor freeboard to HGL 1.0 m desirable, 0.5 m absolute minimum.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 2, Sanitary Sewers, Level of Protection, Hydraulic Grade Line Requirements, p. 53",
+        "text": "To prevent basement flooding due to surcharging of the new system from the existing downstream system at connection point, the maximum hydraulic grade line must be greater than 1.8 m below the crown of the road. When assessing individual basements, a free board of one metre between the new basement floor elevation and hydraulic grade line is desirable with an absolute minimum of one half-metre.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 1
     },
     {
@@ -354,13 +358,14 @@
       "unit": "m",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 187",
-        "text": "Wall built wholly on the upper property; over 1 m exposed height next to public space or a building access needs a building permit; walls over 1000 mm need guards (OBC 4.4.4.1) and a structural design sealed by a P.Eng.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Retaining Walls, p. 187",
+        "text": "Retaining walls will be constructed entirely on the upper property so that tie backs, if required, do not encroach onto adjacent properties. If a retaining wall is required, a detailed drawing showing location and cross section of the design will be submitted for approval. If the retaining wall exceeds one metre in exposed height and is adjacent to space used by the public, adjacent to access points to a building or private property to which the public is admitted, a building permit will be required. You will have to contact Toronto Building to determine the review, certification, permit issuance and inspection process. Retaining walls greater than 1000 mm in height will require guards according to OBC 4.4.4.1. Retaining walls greater than 1000 mm in height as designated by OBC 1.3.1.1 (1) a) will require a structural design sealed, signed and dated by a professional engineer licensed to practice in the province of Ontario.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
-      "value": 1
+      "status": "verified",
+      "value": 1,
+      "notes": "The building permit applies where the wall exceeds one metre in exposed height and is adjacent to space used by the public or to access points to a building or private property to which the public is admitted; the guard and the P.Eng. design apply to walls greater than 1000 mm in height. Plot flags every wall over 1.0 m. No retaining walls are allowed in the road allowance (p. 187)."
     },
     {
       "id": "grading.ponding.nearBuilding.max",
@@ -375,7 +380,7 @@
       },
       "status": "transcribed",
       "value": 0,
-      "notes": "The Code is a performance requirement with no number. Zero is the faithful encoding of \"will not accumulate\"; the analysis ignores depressions shallower than its modelling tolerance."
+      "notes": "The Code is a performance requirement with no number. Zero is the faithful encoding of \"will not accumulate\"; the analysis ignores depressions shallower than its modelling tolerance. Not re-read in this pass: the Ontario Building Code text was not among the source PDFs, so the status stays transcribed. The Design Criteria gives a separate 0.3 metre maximum ponding depth in parking lots (p. 189) and says \"Lot grading will be finished to prevent ponding\" (p. 110); neither sets a depth for a lot."
     },
     {
       "id": "grading.spot.frontage.interval.max",
@@ -383,13 +388,14 @@
       "unit": "m",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 181",
-        "text": "Proposed levels at all lot corners and grade breaks; on long blocks every 15 m along the frontage; front-of-dwelling ground level; rear or side level too where it differs by more than 0.4 m from the front.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Proposed Information, p. 181",
+        "text": "Show proposed ground elevations at all lot corners and at intermediate points for change in grade. On large blocks, proposed ground elevations at 15 metres spacing along the frontage of the block and at reasonable spacing along the sides and rear of the block will be shown. • Show proposed ground elevations at the front of all dwellings on the proposed lots. For split type drainage patterns where the elevation at the rear or side of dwelling will vary by more than 0.4 metre from the elevation at the front of the dwelling, the proposed ground elevation at the rear or side of the dwelling will also be specified.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
-      "value": 15
+      "status": "verified",
+      "value": 15,
+      "notes": "The City's Conceptual Grading Plan Terms of Reference (zoning by-law amendment applications, effective 2 January 2025) asks for existing and proposed elevations at 6 metre intervals along property lines, driveways, sidewalks, walkways and other paved areas. That is a different submission stage and a finer interval; it is recorded here as a note only (read in the earlier verification of the Terms of Reference page, not re-read in this pass). See OPEN_QUESTIONS G20."
     },
     {
       "id": "grading.spot.roadCentreline.interval.max",
@@ -397,12 +403,12 @@
       "unit": "m",
       "comparator": "max",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 181",
-        "text": "Roads: centreline elevation at grade changes, intersections, opposite each lot corner; every 15 m if frontage over 45 m; slope-direction symbols.",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Proposed Information, p. 181",
+        "text": "Proposed road centre line elevations at all changes in grade, at all intersections, and opposite each proposed lot and block corner. If the frontage of the blocks is greater than 45 metres, proposed centerline road elevations at 15 metres spacing will be provided.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 15
     },
     {
@@ -411,12 +417,12 @@
       "unit": "count",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition, July 2026",
-        "clause": "Chapter 5, Lot Grading, p. 183",
-        "text": "Percent grades shown to one decimal place",
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
+        "clause": "Chapter 5, Lot Grading, Other Information, p. 183",
+        "text": "Percent grades shown to one decimal place.",
         "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 1
     }
   ]

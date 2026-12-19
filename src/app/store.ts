@@ -126,6 +126,8 @@ export interface TerrainState { status: 'idle' | 'running' | 'done' | 'error'; r
 export interface GradeState { status: 'idle' | 'running' | 'done' | 'error'; run?: GradingRun; wallMs?: number; error?: string; stale: boolean }
 
 export type LotColour = 'typology' | 'status';
+/** What colours the lots: the person's choice, or Program until some lot needs flex or relief. */
+export const resolveLotColour = (choice: LotColour | null, needsAttention: boolean): LotColour => choice ?? (needsAttention ? 'status' : 'typology');
 
 interface Store {
   doc: Doc;
@@ -153,7 +155,8 @@ interface Store {
   streetClass: string;
   /** Live streets while a node is being dragged (not yet in history). */
   liveStreets: Street[] | null;
-  lotColour: LotColour;
+  /** null: automatic (Program, or Compliance once any lot is flex or relief). */
+  lotColour: LotColour | null;
   /** Curve mode: the next street segment is an arc through the clicked point. */
   streetCurve: boolean;
   /** The through point of an arc waiting for its end point. */
@@ -206,7 +209,7 @@ interface Store {
   commitStreets: (label: string, streets: Street[]) => void;
   moveStreetNodeTo: (id: string, node: number, p: Pt) => void;
   deleteSelectedStreet: () => void;
-  setLotColour: (c: LotColour) => void;
+  setLotColour: (c: LotColour | null) => void;
   /** Take the road generator's result: store it and keep the block nodes in step (no history entry). */
   applyRoads: (r: RoadResult, wallMs: number) => void;
   setSub: (p: Partial<SubState>) => void;
@@ -340,7 +343,7 @@ export const useStore = create<Store>((set, get) => ({
   streetDraft: null,
   streetClass: 'local',
   liveStreets: null,
-  lotColour: 'status',
+  lotColour: null,
   streetCurve: false,
   streetVia: null,
   streetHasArc: false,

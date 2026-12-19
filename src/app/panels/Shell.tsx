@@ -1,8 +1,9 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { typologyFill } from '../theme.ts';
-import { useStore } from '../store.ts';
-import { STEPS, useUi, type Step } from '../uiStore.ts';
-import { viewsFor } from '../views.ts';
+import { resolveLotColour, useStore } from '../store.ts';
+import { STEPS, LAST_STEP, useUi, type Step } from '../uiStore.ts';
+import { viewsFor, viewById } from '../views.ts';
+import { bindingFor } from '../docmodel.ts';
 import { BylawPanel } from './BylawPanel.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
 import { MetricsPanel } from './MetricsPanel.tsx';
@@ -13,19 +14,32 @@ import { ParamsPanel } from './ParamsPanel.tsx';
 import { PatternChips, PatternCurves, PatternGrid } from './PatternPanel.tsx';
 import { PrinciplesPanel } from './PrinciplesPanel.tsx';
 import { ReliefPanel } from './ReliefPanel.tsx';
-import { ScenarioPanel } from './ScenarioPanel.tsx';
 import { SitePanel } from './SitePanel.tsx';
 import { StatsPanel } from './StatsPanel.tsx';
-import { StreetsPanel } from './StreetsPanel.tsx';
-import { SubStatsPanel } from './SubStatsPanel.tsx';
+import { NewStreetClass, StreetsPanel } from './StreetsPanel.tsx';
+import { MixGap, SubStatsPanel } from './SubStatsPanel.tsx';
 import { ZonePanel } from './ZonePanel.tsx';
-import { viewById } from '../views.ts';
 import type { StatId } from '../why.ts';
 import { stepSummaries } from '../steps.ts';
 import { LedgerPanel } from './LedgerPanel.tsx';
 import { MapToggle } from './GisPanels.tsx';
-import { GradingCheck } from './GradingPanels.tsx';
-import { QuickZoningPanel, YieldCheck } from './YieldPanels.tsx';
+import { GradingCheck, GradingOptions } from './GradingPanels.tsx';
+import { TerrainControls } from './TopoPanel.tsx';
+import { YieldTabs } from './YieldPanels.tsx';
+
+/** True at phone width, where the step card is a bottom sheet. */
+export function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => typeof matchMedia !== 'undefined' && matchMedia('(max-width: 700px)').matches);
+  useEffect(() => {
+    if (typeof matchMedia === 'undefined') return;
+    const mq = matchMedia('(max-width: 700px)');
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener('change', on);
+    on();
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return narrow;
+}
 
 /** True while a layout is being worked out (drives the red progress line and the dimmed strip). */
 export function useBusy(): boolean {
@@ -43,23 +57,28 @@ export function StepRail() {
   const fabric = useStore((s) => s.sub.fabric);
   const layout = useStore((s) => s.gen.result?.options[s.optionIndex]);
   const view = useUi((s) => s.view);
-  const sums = stepSummaries(doc, fabric, layout, view);
+  const sums = stepSummaries(doc, fabric, layout, view, !!doc.ground);
+  const hasSite = doc.boundary.length >= 3;
   return (
     <>
       {busy && <div className="progress" data-testid="progress" role="progressbar" aria-label="Working"><i /></div>}
       <nav className="rail" aria-label="Steps">
         <span className="brand">Plot</span>
-        {STEPS.map((s) => (
-          <button key={s.n} className="step" aria-current={step === s.n ? 'step' : undefined} onClick={() => setStep(s.n)} data-testid={`step-${s.n}`} title={`${s.n}. ${s.title}: ${sums[s.n - 1]}`}>
-            <span className="top"><span className="n">{s.n}</span><span className="t">{s.label}</span></span>
-            <span className="sum" data-testid={`step-sum-${s.n}`}>{sums[s.n - 1]}</span>
-          </button>
-        ))}
+        {STEPS.map((s) => {
+          const done = hasSite && (s.n === 1 || s.n < step);
+          return (
+            <button key={s.n} className={`step${done ? ' done' : ''}`} aria-current={step === s.n ? 'step' : undefined} onClick={() => setStep(s.n)} data-testid={`step-${s.n}`} title={`${s.n}. ${s.title}: ${sums[s.n - 1]}${done ? ' (done)' : ''}`}>
+              <span className="top"><span className="n" aria-hidden={done ? 'true' : undefined}>{done ? '\u2713' : s.n}</span><span className="t">{s.label}</span>{done && <span className="sr-only"> done</span>}</span>
+              <span className="sum" data-testid={`step-sum-${s.n}`}>{sums[s.n - 1]}</span>
+            </button>
+          );
+        })}
       </nav>
     </>
   );
 }
 
+/** Undo and redo show once there is history. Everything else lives in Ctrl K and one small menu. */
 export function Tools() {
   const canUndo = useStore((s) => s.undoStack.length > 0);
   const canRedo = useStore((s) => s.redoStack.length > 0);
@@ -67,38 +86,97 @@ export function Tools() {
   const setTheme = useUi((s) => s.setTheme);
   const setPalette = useUi((s) => s.setPalette);
   const setHelp = useUi((s) => s.setHelp);
+  const open = useUi((s) => s.menuOpen);
+  const setMenu = useUi((s) => s.setMenu);
   const st = useStore.getState;
   const dark = theme === 'dark' || (theme === 'system' && typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('.tools')) setMenu(false); };
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, [open, setMenu]);
+  const item = (label: string, run: () => void, testId: string, hint?: string) => (
+    <button role="menuitem" onClick={() => { setMenu(false); run(); }} data-testid={testId}><span>{label}</span>{hint && <kbd>{hint}</kbd>}</button>
+  );
   return (
     <div className="tools">
-      <button className="icon" onClick={() => st().undo()} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" data-testid="undo-btn">{'\u21B6'}</button>
-      <button className="icon" onClick={() => st().redo()} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-testid="redo-btn">{'\u21B7'}</button>
-      <MapToggle />
-      <button className="wide-only" onClick={() => st().fit()} title="Fit the site (F)" data-testid="fit-btn">Fit</button>
-      <button className="wide-only" onClick={() => setTheme(dark ? 'light' : 'dark')} aria-label="Switch between light and dark" data-testid="theme-toggle">{dark ? 'Light' : 'Dark'}</button>
+      {(canUndo || canRedo) && <button className="icon" onClick={() => st().undo()} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" data-testid="undo-btn">{'\u21B6'}</button>}
+      {(canUndo || canRedo) && <button className="icon" onClick={() => st().redo()} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-testid="redo-btn">{'\u21B7'}</button>}
       <button onClick={() => setPalette(true)} title="Command palette (Ctrl+K)" data-testid="palette-btn">Ctrl K</button>
-      <button className="icon wide-only" onClick={() => setHelp(true)} aria-label="Shortcuts" title="Shortcuts (?)" data-testid="help-btn">?</button>
+      <button className="icon" aria-haspopup="menu" aria-expanded={open} aria-label="More: fit, theme, shortcuts" onClick={() => setMenu(!open)} data-testid="menu-btn">{'\u22EF'}</button>
+      {open && (
+        <div className="menu pop" role="menu" data-testid="menu" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(false); } }}>
+          {item('Fit the site', () => st().fit(), 'fit-btn', 'F')}
+          {item(dark ? 'Light theme' : 'Dark theme', () => setTheme(dark ? 'light' : 'dark'), 'theme-toggle')}
+          <MapToggle />
+          {item('Keyboard shortcuts', () => setHelp(true), 'help-btn', '?')}
+        </div>
+      )}
     </div>
   );
 }
 
-function Card({ n, wide, children }: { n: Step; wide?: boolean; children: ReactNode }) {
+interface CardProps {
+  n: Step;
+  children: ReactNode;
+  /** Header text in place of "Step n of 6 / LABEL". */
+  label?: string;
+  /** default: Back and a primary Next. quiet: Next is not the primary action. none: no footer. */
+  footer?: 'default' | 'quiet' | 'none';
+  /** What the collapsed phone sheet shows beside its handle (defaults to Next). */
+  peek?: ReactNode;
+}
+
+function Card({ n, children, label, footer = 'default', peek }: CardProps) {
   const open = useUi((s) => s.cardOpen);
+  const sheetOpen = useUi((s) => s.sheetOpen);
   const setOpen = useUi((s) => s.setCardOpen);
+  const setSheet = useUi((s) => s.setSheetOpen);
   const setStep = useUi((s) => s.setStep);
+  const narrow = useNarrow();
   const title = STEPS[n - 1]!;
   if (!open) return <button className="card-tab machine" onClick={() => setOpen(true)} data-testid="card-open">{n} {title.label}</button>;
+  const next = n < LAST_STEP ? <button className={footer === 'default' ? 'primary' : ''} onClick={() => setStep((n + 1) as Step)} data-testid="card-next">Next: {STEPS[n]!.title}</button> : null;
+  const foot = footer === 'none' ? null : (
+    <footer>
+      {n > 1 ? <button onClick={() => setStep((n - 1) as Step)} data-testid="card-back">Back</button> : <span />}
+      {next ?? <span />}
+    </footer>
+  );
+  if (narrow) {
+    return (
+      <section className={`card sheet machine${sheetOpen ? '' : ' collapsed'}`} aria-label={`Step ${n}: ${title.title}`} data-testid={`card-${n}`}>
+        <button className="handle" onClick={() => setSheet(!sheetOpen)} aria-expanded={sheetOpen} aria-label={sheetOpen ? 'Collapse the panel' : 'Expand the panel'} data-testid="sheet-handle">
+          <span className="grip" aria-hidden="true" /><span>{label ?? `${n} ${title.label}`}</span>
+        </button>
+        <ResultsStrip inline />
+        {sheetOpen ? (<><div className="body">{children}</div>{foot}</>) : <div className="peek">{peek ?? next}</div>}
+      </section>
+    );
+  }
   return (
-    <section className={`card machine${wide ? ' wide' : ''}`} aria-label={`Step ${n}: ${title.title}`} data-testid={`card-${n}`}>
-      <header><span>Step {n} of 5 / {title.label}</span><button onClick={() => setOpen(false)} aria-label="Hide this card" data-testid="card-collapse">Hide</button></header>
+    <section className="card machine" aria-label={`Step ${n}: ${title.title}`} data-testid={`card-${n}`}>
+      <header><span>{label ?? `Step ${n} of ${LAST_STEP} / ${title.label}`}</span><button onClick={() => setOpen(false)} aria-label="Hide this card" data-testid="card-collapse">Hide</button></header>
       <div className="body">{children}</div>
-      <footer>
-        {n > 1 ? <button onClick={() => setStep((n - 1) as Step)} data-testid="card-back">Back</button> : <span />}
-        {n < 5 ? <button className="primary" onClick={() => setStep((n + 1) as Step)} data-testid="card-next">Next: {STEPS[n]!.title}</button> : <span />}
-      </footer>
+      {foot}
     </section>
   );
 }
+
+/** Shown where a step has nothing to work on yet. One primary action: go and add a site. */
+export function NeedSite({ what }: { what: string }) {
+  const setStep = useUi((s) => s.setStep);
+  return (
+    <section className="panel" aria-label="No site" data-testid="need-site">
+      <h2>Add a site first</h2>
+      <p className="muted small">{what}</p>
+      <div className="row"><button className="primary" onClick={() => setStep(1)} data-testid="need-site-go">Go to Step 1, Site</button></div>
+    </section>
+  );
+}
+
+const useHasSite = () => useStore((s) => s.doc.boundary.length >= 3);
 
 function ModeSwitch() {
   const mode = useStore((s) => s.doc.mode);
@@ -114,182 +192,257 @@ function ModeSwitch() {
 }
 
 export function SiteCard() {
-  return <Card n={1}><SitePanel /></Card>;
+  const empty = useStore((s) => s.doc.boundary.length === 0 && !s.drawing && !s.gis);
+  const draw = useStore((s) => s.startDrawing);
+  return (
+    <Card n={1} label={empty ? 'Start' : undefined} footer={empty ? 'none' : 'default'} peek={empty ? <button className="primary" onClick={() => draw()}>Draw a boundary</button> : undefined}>
+      <SitePanel />
+    </Card>
+  );
 }
 
 export function RulesCard() {
-  return <Card n={2}><BylawPanel /><section className="panel" aria-label="Quick zoning"><QuickZoningPanel /></section></Card>;
-}
-
-function GroundViewSwitch() {
-  const hasGround = useStore((s) => !!s.doc.ground);
-  const mode = useStore((s) => s.doc.mode);
-  const view = useUi((s) => s.view);
-  const setView = useUi((s) => s.setView);
-  const terrainOn = useUi((s) => s.terrainView.on);
-  const setTerrain = useUi((s) => s.setTerrainView);
-  if (!hasGround) return null;
-  return (
-    <section className="panel" aria-label="Ground" data-testid="ground-views">
-      <h2>On the plan</h2>
-      <div className="chips">
-        <button className={terrainOn ? 'on' : ''} aria-pressed={terrainOn} onClick={() => setTerrain({ on: !terrainOn })} data-testid="layout-terrain">Terrain</button>
-        {mode === 'subdivision' && <button className={view === 'grading' ? 'on' : ''} aria-pressed={view === 'grading'} onClick={() => setView(view === 'grading' ? 'mockup' : 'grading')} data-testid="layout-grading">Grading</button>}
-      </div>
-    </section>
-  );
+  return <Card n={2}><BylawPanel /></Card>;
 }
 
 export function LayoutCard() {
   const mode = useStore((s) => s.doc.mode);
+  const hasSite = useHasSite();
   return (
-    <Card n={3}>
-      <ModeSwitch />
-      <GroundViewSwitch />
-      {mode === 'parking' ? <ParamsPanel /> : (
+    <Card n={3} footer={hasSite ? 'default' : 'quiet'}>
+      {!hasSite ? <NeedSite what="Streets, lots and parking need a boundary to work in." /> : (
         <>
-          <StreetsPanel />
-          <section className="panel" aria-label="Pattern"><h2>Pattern</h2><PatternChips /><PatternCurves /></section>
-          <section className="panel" aria-label="Mix"><h2>Housing mix</h2><MixBar /></section>
-          <More id="layout" label="More">
-            <section className="panel"><h2>Mix details</h2><MixPanel /></section>
-            <section className="panel"><h2>Street grid</h2><PatternGrid /></section>
-            <PrinciplesPanel />
-            <ZonePanel />
-            <ParamsPanel blocks />
-          </More>
+          <ModeSwitch />
+          {mode === 'parking' ? <ParamsPanel /> : (
+            <>
+              <StreetsPanel />
+              <section className="panel" aria-label="Pattern"><h2>Pattern</h2><PatternChips /><PatternCurves /></section>
+              <More id="layout-mix" label="Housing mix">
+                <MixBar />
+                <section className="panel"><h2>Mix details</h2><MixPanel /></section>
+              </More>
+              <More id="layout-blocks" label="Blocks"><ZonePanel /></More>
+              <More id="layout-advanced" label="Advanced layout">
+                <NewStreetClass />
+                <section className="panel"><h2>Street grid</h2><PatternGrid /></section>
+                <PrinciplesPanel />
+                <ParamsPanel blocks />
+              </More>
+            </>
+          )}
         </>
       )}
     </Card>
   );
 }
 
-function GradingCheckIfGround() {
-  const hasGround = useStore((s) => !!s.doc.ground);
-  return hasGround ? <GradingCheck /> : null;
+/** The figures the strip shows, each with its Why. The strip itself is plain text. */
+function FigureRows() {
+  const mode = useStore((s) => s.doc.mode);
+  const fabric = useStore((s) => s.sub.fabric);
+  const layout = useStore((s) => s.gen.result?.options[s.optionIndex]);
+  const setWhy = useUi((s) => s.setWhy);
+  const rows: [string, string | number, StatId][] = mode === 'subdivision'
+    ? (fabric ? [
+      ['Lots', fabric.metrics.lots, 'lots'], ['Units', fabric.metrics.units, 'units'], ['Units/ha', fabric.metrics.unitsPerHa.toFixed(1), 'density'],
+      ...(fabric.parking.length > 0 ? [['Stalls', fabric.stalls, 'stalls'] as [string, number, StatId]] : []), ['Relief', fabric.metrics.relief, 'relief'],
+    ] : [])
+    : (layout ? [
+      ['Stalls', layout.metrics.stalls, 'stalls'], ['Accessible', layout.metrics.accessibleA + layout.metrics.accessibleB, 'accessible'],
+      ['Landscape', `${layout.metrics.landscapePercent.toFixed(0)}%`, 'landscape'], ['Relief', layout.violations.length, 'relief'],
+    ] : []);
+  if (rows.length === 0) return null;
+  return (
+    <ul className="list" data-testid="figure-rows">
+      {rows.map(([k, v, id]) => (
+        <li key={id}><span>{k}</span><span className="mono">{v}</span><button className="link small" onClick={() => setWhy({ kind: 'stat', id })} aria-label={`Why: ${k} ${v}`} data-testid={`why-${id}`}>Why</button></li>
+      ))}
+    </ul>
+  );
 }
 
-/** Parking projects have no units, so only Quick yield applies. */
-function YieldCheckQuick() {
-  const setOpen = useUi((s) => s.setYieldOpen);
+function CheckBody() {
+  const mode = useStore((s) => s.doc.mode);
+  if (mode !== 'subdivision') {
+    return (
+      <>
+        <LedgerPanel />
+        <StatsPanel />
+        <details className="quiet"><summary data-testid="all-figures">Why these figures</summary><FigureRows /></details>
+      </>
+    );
+  }
   return (
-    <section className="panel" aria-label="Yield">
-      <h2>Yield</h2>
-      <p className="muted small">A parking layout has no units. Quick yield works from a parcel area.</p>
-      <div className="row"><button onClick={() => { setOpen(true, 'quick'); }} data-testid="open-quick-yield">Quick yield</button></div>
-    </section>
+    <>
+      <LedgerPanel />
+      <MixGap />
+      <ReliefPanel />
+      <details className="quiet" data-testid="all-figures-details">
+        <summary data-testid="all-figures">All figures and Why</summary>
+        <FigureRows />
+        <SubStatsPanel />
+        <MetricsPanel />
+      </details>
+    </>
   );
 }
 
 export function CheckCard() {
-  const mode = useStore((s) => s.doc.mode);
-  const fabric = useStore((s) => s.sub.fabric);
-  const layout = useStore((s) => s.gen.result?.options[s.optionIndex]);
-  const big = mode === 'subdivision' ? fabric?.metrics.units : layout?.metrics.stalls;
+  const tab = useUi((s) => s.checkTab);
+  const setTab = useUi((s) => s.setCheckTab);
+  const hasSite = useHasSite();
   return (
-    <Card n={4} wide>
-      {big !== undefined && (
-        <div className="row between" style={{ alignItems: 'flex-end' }}>
-          <span className="display" data-testid="big-number">{big}</span>
-          <span className="mono">{mode === 'subdivision' ? 'Units' : 'Stalls'}</span>
-        </div>
-      )}
-      <LedgerPanel />
-      {mode === 'subdivision' ? <><SubStatsPanel /><GradingCheckIfGround /><YieldCheck /><MetricsPanel /><ReliefPanel /><ScenarioPanel /></> : <><StatsPanel /><YieldCheckQuick /></>}
+    <Card n={4} footer={hasSite ? 'default' : 'quiet'}>
+      <div className="seg tabs" role="group" aria-label="Check views">
+        <button className={tab === 'check' ? 'on' : ''} aria-pressed={tab === 'check'} onClick={() => setTab('check')} data-testid="check-tab-check">Check</button>
+        <button className={tab === 'yield' ? 'on' : ''} aria-pressed={tab === 'yield'} onClick={() => setTab('yield')} data-testid="check-tab-yield">Yield and scenarios</button>
+      </div>
+      {tab === 'yield' ? <YieldTabs /> : hasSite ? <CheckBody /> : <NeedSite what="The check reads rules against a layout. Quick yield, under Yield and scenarios, needs no site." />}
     </Card>
   );
 }
 
-export function DraftCard() {
+/** Step 5: what the ground does. Terrain views, grading and drainage. */
+export function AnalyseCard() {
+  const hasSite = useHasSite();
+  const hasGround = useStore((s) => !!s.doc.ground);
+  const mode = useStore((s) => s.doc.mode);
+  const view = useUi((s) => s.view);
+  const setView = useUi((s) => s.setView);
+  const setStep = useUi((s) => s.setStep);
+  // Arriving with ground and a layout, show the grading; leaving, put the mock-up back.
+  useEffect(() => {
+    const u = useUi.getState(), s = useStore.getState();
+    if (s.doc.ground && s.doc.mode === 'subdivision' && u.view === 'mockup') u.setView('grading');
+    return () => { if (useUi.getState().view === 'grading') useUi.getState().setView('mockup'); };
+  }, []);
+  const grading = view === 'grading';
+  return (
+    <Card n={5} footer={hasGround ? 'default' : 'quiet'}>
+      {!hasGround ? (
+        <section className="panel" aria-label="No ground" data-testid="need-ground">
+          <h2>Add existing ground first</h2>
+          <p className="muted small">Terrain views, grading and drainage start from a topo file (DXF, CSV or GeoTIFF).</p>
+          <div className="row"><button className="primary" onClick={() => { setStep(1); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="import-topo"], [data-testid="topo-input"]')?.click(), 80); }} data-testid="need-ground-go">Import a topo file</button></div>
+        </section>
+      ) : (
+        <>
+          <section className="panel" aria-label="Terrain"><h2>Terrain</h2><TerrainControls /></section>
+          <section className="panel" aria-label="Grading" data-testid="ground-views">
+            <h2>Grading</h2>
+            {!hasSite ? <p className="muted small">Draw or load a site to grade it.</p> : mode !== 'subdivision' ? <p className="muted small">Grading works on a subdivision layout. Switch to Subdivision on Step 3.</p> : (
+              <>
+                <div className="chips">
+                  <button className={grading ? 'on' : ''} aria-pressed={grading} onClick={() => setView(grading ? 'mockup' : 'grading')} data-testid="layout-grading">Show grading on the plan</button>
+                </div>
+                {grading && <GradingOptions />}
+              </>
+            )}
+          </section>
+          {grading && mode === 'subdivision' && <GradingCheck />}
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** Step 6: choose the sheet, then Export. */
+export function ExportCard() {
   const mode = useStore((s) => s.doc.mode);
   const view = useUi((s) => s.view);
   const setView = useUi((s) => s.setView);
   const showToast = useUi((s) => s.showToast);
-  const hasGround = useStore((s) => !!s.doc.ground);
+  const hasSite = useHasSite();
   const active = viewById(view);
   const Options = active.Options;
-  // A view that does not apply to this mode (the mode changed) or needs ground that is gone falls back to the mock-up.
-  const applies = active.modes.includes(mode) && (!active.requiresGround || hasGround);
+  const applies = active.modes.includes(mode) && !active.requiresGround;
   useEffect(() => { if (!applies) setView('mockup'); }, [applies, setView]);
   return (
-    <Card n={5}>
-      <section className="panel" aria-label="View">
-        <h2>View</h2>
-        <div className="chips" role="group" aria-label="View">
-          {viewsFor(mode, hasGround).map((v) => (
-            <button key={v.id} className={view === v.id ? 'on' : ''} aria-pressed={view === v.id} aria-disabled={v.ready ? undefined : true}
-              onClick={() => (v.ready ? setView(v.id) : showToast(`${v.label} is coming later`))} title={v.description} data-testid={`view-${v.id}`}>
-              {v.label}{v.ready ? '' : ' (soon)'}
-            </button>
-          ))}
-        </div>
-        <p className="muted small">{active.description}</p>
-        {Options && <Options />}
-      </section>
-      <ExportPanel />
+    <Card n={6} footer={hasSite ? 'default' : 'quiet'}>
+      {!hasSite ? <NeedSite what="Drawings and tables are made from a laid-out site." /> : (
+        <>
+          <section className="panel" aria-label="View">
+            <h2>Sheet</h2>
+            <div className="chips" role="group" aria-label="View">
+              {viewsFor(mode, false).map((v) => (
+                <button key={v.id} className={view === v.id ? 'on' : ''} aria-pressed={view === v.id} aria-disabled={v.ready ? undefined : true}
+                  onClick={() => (v.ready ? setView(v.id) : showToast(`${v.label} is coming later`))} title={v.description} data-testid={`view-${v.id}`}>
+                  {v.label}{v.ready ? '' : ' (soon)'}
+                </button>
+              ))}
+            </div>
+            <p className="muted small">{active.description}</p>
+            {Options && <Options />}
+          </section>
+          <ExportPanel />
+        </>
+      )}
     </Card>
   );
 }
 
 export function StepCard() {
   const step = useUi((s) => s.step);
-  return step === 1 ? <SiteCard /> : step === 2 ? <RulesCard /> : step === 3 ? <LayoutCard /> : step === 4 ? <CheckCard /> : <DraftCard />;
+  return step === 1 ? <SiteCard /> : step === 2 ? <RulesCard /> : step === 3 ? <LayoutCard /> : step === 4 ? <CheckCard /> : step === 5 ? <AnalyseCard /> : <ExportCard />;
 }
 
-/** The results readout: always visible once there is a result. Each figure opens its Why card. */
-export function ResultsStrip() {
+/** The results readout, once there is a result: plain figures. Why lives on the Check card. */
+export function ResultsStrip({ inline = false }: { inline?: boolean }) {
   const mode = useStore((s) => s.doc.mode);
   const fabric = useStore((s) => s.sub.fabric);
   const stale = useStore((s) => !!s.sub.fabricStale || s.sub.status === 'running');
   const layout = useStore((s) => s.gen.result?.options[s.optionIndex]);
   const genBusy = useStore((s) => s.gen.status === 'running');
   const setStep = useUi((s) => s.setStep);
-  const setWhy = useUi((s) => s.setWhy);
-  const setYieldOpen = useUi((s) => s.setYieldOpen);
-  const cell = (k: string, v: string | number, id: string, stat: StatId) => (
-    <button className="cell" onClick={() => setWhy({ kind: 'stat', id: stat })} aria-label={`Why: ${k} ${v}`} data-testid={`why-${stat}`}>
-      <span className="k">{k}</span><span className="v" data-testid={id}>{v}</span>
-    </button>
+  const cell = (k: string, v: string | number, id: string) => (
+    <div className="cell"><span className="k">{k}</span><span className="v" data-testid={id}>{v}</span></div>
   );
   const more = <button className="cell go" onClick={() => setStep(4)} aria-label="Open the check step" data-testid="strip-open-check"><span className="k">Check</span><span className="v">{'\u2192'}</span></button>;
+  const cls = `strip machine${inline ? ' inline' : ''}`;
 
   if (mode === 'subdivision') {
     if (!fabric) return null;
     const m = fabric.metrics;
     return (
-      <div className="strip machine" role="group" aria-label="Results" data-testid="results-strip" data-stale={stale ? '1' : '0'}>
-        {cell('Lots', m.lots, 'strip-lots', 'lots')}
-        {cell('Units', m.units, 'strip-units', 'units')}
-        {cell('Units/ha', m.unitsPerHa.toFixed(1), 'strip-density', 'density')}
-        {fabric.parking.length > 0 && cell('Stalls', fabric.stalls, 'strip-stalls', 'stalls')}
-        {cell('Relief', m.relief, 'strip-relief', 'relief')}
-        <button className="cell go" onClick={() => setYieldOpen(true, 'layout')} aria-label="Open the yield card" data-testid="strip-yield"><span className="k">Yield</span><span className="v">{'\u2192'}</span></button>
+      <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale ? '1' : '0'}>
+        {cell('Lots', m.lots, 'strip-lots')}
+        {cell('Units', m.units, 'strip-units')}
+        {cell('Units/ha', m.unitsPerHa.toFixed(1), 'strip-density')}
+        {fabric.parking.length > 0 && cell('Stalls', fabric.stalls, 'strip-stalls')}
+        {cell('Relief', m.relief, 'strip-relief')}
         {more}
       </div>
     );
   }
   if (!layout) return null;
   return (
-    <div className="strip machine" role="group" aria-label="Results" data-testid="results-strip" data-stale={genBusy ? '1' : '0'}>
-      {cell('Stalls', layout.metrics.stalls, 'stall-count', 'stalls')}
-      {cell('Accessible', layout.metrics.accessibleA + layout.metrics.accessibleB, 'strip-accessible', 'accessible')}
-      {cell('Landscape', `${layout.metrics.landscapePercent.toFixed(0)}%`, 'strip-landscape', 'landscape')}
-      {cell('Relief', layout.violations.length, 'strip-relief', 'relief')}
+    <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={genBusy ? '1' : '0'}>
+      {cell('Stalls', layout.metrics.stalls, 'stall-count')}
+      {cell('Accessible', layout.metrics.accessibleA + layout.metrics.accessibleB, 'strip-accessible')}
+      {cell('Landscape', `${layout.metrics.landscapePercent.toFixed(0)}%`, 'strip-landscape')}
+      {cell('Relief', layout.violations.length, 'strip-relief')}
       {more}
     </div>
   );
 }
 
-/** Colour key and the compliance toggle. */
+/** Colour key as a one-line chip. It opens to the key, the colour choice and the plan toggles. */
 export function Legend() {
   const mode = useStore((s) => s.doc.mode);
+  const doc = useStore((s) => s.doc);
   const typologies = useStore((s) => s.doc.lotMix.typologies);
   const fabric = useStore((s) => s.sub.fabric);
-  const lotColour = useStore((s) => s.lotColour);
+  const layout = useStore((s) => s.gen.result?.options[s.optionIndex]);
+  const choice = useStore((s) => s.lotColour);
   const setLotColour = useStore((s) => s.setLotColour);
   const open = useUi((s) => s.legendOpen);
   const setOpen = useUi((s) => s.setLegend);
+  const show = useUi();
   useUi((s) => s.theme);
+  const blocks = doc.zones.children.filter((c) => c.kind === 'block');
+  const relief = fabric?.lots.filter((l) => l.status === 'relief').length ?? 0;
+  const attention = mode === 'subdivision' ? relief > 0 || blocks.some((b) => bindingFor(doc, b.id).mode === 'flex') : (layout?.violations.length ?? 0) > 0;
+  const colour = resolveLotColour(choice, attention);
   const sw = (bg: string) => <span className="swatch" style={{ background: bg }} />;
   const items: [string, string][] = mode === 'parking'
     ? [['Stall', 'var(--bg)'], ['Accessible', 'var(--fill-access)'], ['Aisle', 'var(--fill-road)'], ['Landscape', 'var(--fill-open)']]
@@ -302,17 +455,30 @@ export function Legend() {
       ['Street', 'var(--fill-road)'],
       ...(fabric?.remnants.length ? [['Remnant', 'var(--fill-remnant)'] as [string, string]] : []),
     ];
+  const toggle = (label: string, key: 'showNumbers' | 'showEnvelopes' | 'showCentrelines' | 'showEdgeDims' | 'showBlockLabels', testId: string) => (
+    <label className="check" key={key}><input type="checkbox" checked={show[key]} onChange={(e) => show.setShow({ [key]: e.target.checked })} data-testid={testId} /> {label}</label>
+  );
   return (
-    <aside className="legend machine" aria-label="Legend" data-testid="legend">
-      <header><span>Legend</span><button onClick={() => setOpen(!open)} aria-label={open ? 'Hide legend' : 'Show legend'}>{open ? '\u2212' : '+'}</button></header>
+    <aside className="legend machine" aria-label="Legend" data-testid="legend" data-open={open ? '1' : '0'}>
+      <button className="legend-chip" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Hide the legend' : 'Show the legend'} data-testid="legend-chip">
+        <span className="chip-sw" aria-hidden="true">{items.slice(0, 3).map(([l, bg]) => <span key={l} className="swatch" style={{ background: bg }} />)}</span>
+        <span>{colour === 'status' ? 'Compliance' : 'Program'}{colour === 'status' && relief > 0 ? `, ${relief} relief` : ''}</span>
+        <span aria-hidden="true">{open ? '\u2212' : '+'}</span>
+      </button>
       {open && (
         <div className="body">
           <ul className="list">{items.map(([label, bg]) => (<li key={label}>{sw(bg)}<span>{label}</span></li>))}</ul>
           <div className="seg" role="group" aria-label="Colour by">
-            <button className={lotColour === 'typology' ? 'on' : ''} aria-pressed={lotColour === 'typology'} onClick={() => setLotColour('typology')} data-testid="colour-typology">Program</button>
-            <button className={lotColour === 'status' ? 'on' : ''} aria-pressed={lotColour === 'status'} onClick={() => setLotColour('status')} data-testid="colour-status">Compliance</button>
+            <button className={colour === 'typology' ? 'on' : ''} aria-pressed={colour === 'typology'} onClick={() => setLotColour('typology')} data-testid="colour-typology">Program</button>
+            <button className={colour === 'status' ? 'on' : ''} aria-pressed={colour === 'status'} onClick={() => setLotColour('status')} data-testid="colour-status">Compliance</button>
           </div>
-          {lotColour === 'status' && <p className="muted small">Plain: passes. One hatch: flex. Cross-hatch: relief.</p>}
+          {colour === 'status' && <p className="muted small">Plain: passes. One hatch: flex. Cross-hatch: relief.</p>}
+          <h3>On the plan</h3>
+          {mode === 'subdivision' && toggle('Lot numbers', 'showNumbers', 'opt-numbers')}
+          {mode === 'subdivision' && toggle('Building envelopes', 'showEnvelopes', 'opt-envelopes')}
+          {mode === 'subdivision' && toggle('Street centrelines', 'showCentrelines', 'opt-centrelines')}
+          {mode === 'subdivision' && toggle('Block labels', 'showBlockLabels', 'opt-blocklabels')}
+          {toggle('Boundary dimensions', 'showEdgeDims', 'opt-edgedims')}
         </div>
       )}
     </aside>
@@ -323,25 +489,4 @@ export function Toast() {
   const t = useUi((s) => s.toast);
   if (!t) return null;
   return <div className="toast machine" role="status" data-testid="toast">{t}</div>;
-}
-
-/** Before there is a site: a worked example. Draw, import, or try a sample, and where the command palette is. */
-export function EmptyState() {
-  const hasSite = useStore((s) => s.doc.boundary.length > 0);
-  const drawing = useStore((s) => s.drawing);
-  const st = useStore.getState;
-  if (hasSite || drawing) return null;
-  return (
-    <section className="empty machine" aria-label="Start" data-testid="empty-state">
-      <header><span>Start</span></header>
-      <div className="body">
-        <button className="primary" onClick={() => { st().setMode('subdivision'); st().loadSampleSubdivision(); useUi.getState().setStep(3); }} data-testid="empty-sample">Try a sample site</button>
-        <button onClick={() => { st().setMode('subdivision'); st().loadSampleSuburb(); useUi.getState().setStep(3); }} data-testid="empty-suburb">Sample suburb</button>
-        <button onClick={() => st().startDrawing()} data-testid="empty-draw">Draw a boundary</button>
-        <button onClick={() => { useUi.getState().reveal({ step: 1 }); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="import-file"]')?.click(), 60); }} data-testid="empty-import">Import DXF or GeoJSON</button>
-        <button onClick={() => { useUi.getState().setYieldOpen(true, 'quick'); }} data-testid="empty-quick-yield">Quick yield</button>
-        <p className="muted small">Ctrl+K opens every command.</p>
-      </div>
-    </section>
-  );
 }

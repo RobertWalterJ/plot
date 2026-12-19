@@ -4,16 +4,16 @@
   "name": "Ontario O. Reg. 191/11: accessible off-street parking (Type A and Type B)",
   "jurisdiction": "Province of Ontario",
   "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
-  "sourceVersion": "e-Laws consolidation period from March 30, 2026 to the e-Laws currency date",
+  "sourceVersion": "e-Laws consolidation period from March 30, 2026 to the e-Laws currency date (last amendment O. Reg. 69/26)",
   "sourceUrl": "https://www.ontario.ca/laws/regulation/110191",
-  "review": "Transcribed 2026-12-18 from e-Laws, sections 80.32 to 80.38. Not yet marked verified. Applies to 'obligated organizations' constructing new or redeveloping off-street parking facilities (80.32), with exceptions in 80.33. Use alongside a municipal zoning ruleset: zoning sets the minimum size of every accessible space, this regulation sets the count and the Type A / Type B split.",
+  "review": "Transcribed 2026-12-18 from e-Laws, sections 80.32 to 80.38, and checked on 2026-12-19 against the e-Laws text (last amendment O. Reg. 69/26). Applies to 'obligated organizations' constructing new or redeveloping off-street parking facilities (80.32), with exceptions in 80.33. 80.33(1) lists uses that are exempt (buses, delivery vehicles, law enforcement vehicles, medical transportation vehicles, impound lots). 80.33(2), added by O. Reg. 69/26, s. 3, also exempts a facility that is not located on a barrier-free path of travel under Ontario Regulation 163/24 (Building Code) where the organization has multiple off-street parking facilities on a single site that serve a building or facility. The exceptions change no value in this ruleset and are not modelled. Use alongside a municipal zoning ruleset: zoning sets the minimum size of every accessible space, this regulation sets the count and the Type A / Type B split.",
   "rules": [
     {
       "id": "parking.accessible.typeA.width",
       "title": "Minimum Type A (van accessible) space width",
       "unit": "m",
       "comparator": "min",
-      "status": "transcribed",
+      "status": "verified",
       "value": 3.4,
       "citation": {
         "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
@@ -30,7 +30,7 @@
       "title": "Minimum Type B space width",
       "unit": "m",
       "comparator": "min",
-      "status": "transcribed",
+      "status": "verified",
       "value": 2.4,
       "citation": {
         "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
@@ -40,14 +40,14 @@
           "413/12, s. 6"
         ]
       },
-      "notes": "A municipal minimum for accessible spaces can be wider than this; where it is, the wider municipal minimum governs every accessible space (e.g. Toronto requires 3.4 m for all accessible spaces). See accessibleWidths."
+      "notes": "A municipal minimum for accessible spaces can be wider than this; where it is, the wider municipal minimum governs (see accessibleWidths). In Toronto a Type B space that is not parallel is held to 3.4 m (200.15.1(1)), but a space adjacent and parallel to the drive aisle is held to 2.6 m (200.15.1(2)(B)), so a parallel Type B space is 2.6 m and a parallel Type A space stays at 3.4 m."
     },
     {
       "id": "parking.accessible.accessAisle.width",
       "title": "Minimum access aisle width (may be shared by two accessible spaces)",
       "unit": "m",
       "comparator": "min",
-      "status": "transcribed",
+      "status": "verified",
       "value": 1.5,
       "citation": {
         "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
@@ -151,14 +151,14 @@
           }
         }
       ],
-      "notes": "The percentages are read as percentages of the total parking spaces. Where a municipal by-law also sets an accessible count, the greater governs. 80.36(2): with more than one facility on a site, count each facility separately."
+      "notes": "The percentages are read as percentages of the total parking spaces; the text says \"additional three per cent of parking spaces\" and does not say whether that is of the total or of the spaces over 100, so the status stays transcribed. Plot design note, not in the regulation: where a municipal by-law also sets an accessible count, the greater governs. 80.36(2): with more than one facility on a site, count each facility separately."
     },
     {
       "id": "parking.accessible.typeA.minimum",
       "title": "Minimum Type A spaces among the accessible spaces",
       "unit": "count",
       "comparator": "min",
-      "status": "transcribed",
+      "status": "verified",
       "inputs": [
         {
           "name": "totalSpaces",

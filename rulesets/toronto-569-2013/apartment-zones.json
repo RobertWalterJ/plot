@@ -6,7 +6,7 @@
   "document": "City of Toronto Zoning By-law 569-2013, as amended (Office Consolidation)",
   "sourceVersion": "Version Date: July 31, 2024, including City-wide Amendments up to April 30, 2026",
   "sourceUrl": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm",
-  "review": "Transcribed 2026-12-18 from the office consolidation web page for Section 15.10. Zone label values (f, a, au, u, d) and overlay values (HT, ST, lot coverage) are inputs read from the maps for the site. Values are not yet marked verified. Open items are in rulesets/OPEN_QUESTIONS.md.",
+  "review": "Transcribed 2026-12-18 from the office consolidation web page for Section 15.10, and checked on 2026-12-19 against the office consolidation text (Office Consolidation July 31, 2024, including City-wide Amendments to April 30, 2026). Zone label values (f, a, au, u, d) and overlay values (HT, ST, lot coverage) are inputs read from the maps for the site. Status 'verified' means the value and the cited text agree; readings still open are named in rule notes and rulesets/OPEN_QUESTIONS.md.",
   "rules": [
     {
       "id": "apartment.lot.frontage.min",
@@ -33,7 +33,7 @@
         "text": "Minimum Lot Frontage",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "labelFrontage > 0",
@@ -82,7 +82,7 @@
         "text": "Minimum Lot Area",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "labelArea > 0",
@@ -126,7 +126,7 @@
         "text": "Minimum Lot Area for Each Dwelling Unit in a Residential Building",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "labelAreaPerUnit > 0",
@@ -160,7 +160,7 @@
         "text": "Maximum Lot Coverage",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "overlayCoverage > 0",
@@ -193,7 +193,7 @@
         "text": "Number of Dwelling Units on a Lot",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "labelUnits > 0",
@@ -226,7 +226,7 @@
         "text": "Floor Space Index",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "labelDensity > 0",
@@ -268,7 +268,7 @@
         "text": "Maximum Height",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "buildingType == 'townhouse'",
@@ -321,7 +321,7 @@
         "text": "Maximum Number of Storeys",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "overlayStoreys > 0",
@@ -347,7 +347,7 @@
         "text": "The required minimum front yard setback in the RA zone is 6.0 metres.",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 6
     },
     {
@@ -370,7 +370,7 @@
         "text": "Minimum Rear Yard Setback",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "portionHeight > 11.0",
@@ -392,7 +392,8 @@
             "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
           }
         }
-      ]
+      ],
+      "notes": "Values verified. Plot applies the height step storey by storey; whether that is how 15.10.40.70(4) reads is OPEN_QUESTIONS item 6."
     },
     {
       "id": "apartment.setback.side.min",
@@ -414,7 +415,7 @@
         "text": "Minimum Side Yard Setback",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "portionHeight > 11.0",
@@ -436,7 +437,8 @@
             "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
           }
         }
-      ]
+      ],
+      "notes": "Values verified. Plot applies the height step storey by storey; whether that is how 15.10.40.70(4) reads is OPEN_QUESTIONS item 6."
     },
     {
       "id": "apartment.separation.min",
@@ -468,7 +470,7 @@
         "text": "Distance Between Residential Buildings on the Same Lot",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "portionHeight > 11.0",
@@ -500,7 +502,8 @@
             "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
           }
         }
-      ]
+      ],
+      "notes": "The values for separation between buildings also apply within one building under 15.10.40.80(1). 15.10.40.80(3) (at least 15.0 m from a lot in an RD or RS zone) is not transcribed."
     },
     {
       "id": "apartment.amenity.min",
@@ -521,7 +524,7 @@
         "text": "Amenity Space for Residential Buildings",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "units >= 20",
@@ -554,7 +557,7 @@
         "text": "Outdoor amenity space",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "units >= 20",

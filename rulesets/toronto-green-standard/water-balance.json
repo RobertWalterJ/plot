@@ -1,17 +1,17 @@
 {
   "$schema": "../../schema/ruleset.schema.json",
   "id": "toronto-green-standard/water-balance",
-  "name": "Toronto Green Standard v4 water balance (5 mm retention) and MOE infiltration factors",
+  "name": "Toronto water balance and water quality targets (5 mm retention, 50 per cent, 80 per cent TSS; Wet Weather Flow Management Guidelines, cited by Toronto Green Standard v4) and MOE infiltration factors",
   "jurisdiction": "City of Toronto, Ontario",
-  "document": "City of Toronto, Toronto Green Standard Version 4, Water Quality and Efficiency",
-  "sourceVersion": "Version 4 (in force 1 May 2022; \"Interim Version 4\" checklists after Bill 98, Royal Assent 2 June 2026)",
-  "sourceUrl": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/low-rise-residential-version-4/water-quality-efficiency/",
-  "review": "Transcribed from the project research notes (research/grading-drainage-water-balance.md, section 3.1 and 4). The TGS text is quoted as the notes quote it. Whether the Interim Version 4 checklists change Tier 1 water balance is not confirmed; see OPEN_QUESTIONS. An estimate, not a compliance finding.",
+  "document": "City of Toronto, Wet Weather Flow Management Guidelines, November 2006; Toronto Green Standard Version 4, Water Quality and Efficiency (Tier 1 WQ 1.1 refers to these targets)",
+  "sourceVersion": "Wet Weather Flow Management Guidelines, November 2006; Toronto Green Standard Version 4 (in force 1 May 2022; \"Interim Version 4\" checklists after Bill 98, Royal Assent 2 June 2026)",
+  "sourceUrl": "https://www.toronto.ca/wp-content/uploads/2017/11/9191-wwfm-guidelines-2006-AODA.pdf",
+  "review": "The 5 mm, 50 per cent and 80 per cent TSS targets were checked on 2026-12-19 against the Wet Weather Flow Management Guidelines (November 2006, printed page numbers in the clause), which is where the numbers are written. The Toronto Green Standard v4 Tier 1 checklist row WQ 1.1 requires the site to meet the water balance, water quality and water quantity targets of those Guidelines (checklist wording as read in the earlier verification; the TGS pages were not re-read in this pass, and no TGS page was found that states 5 mm, 50 per cent or 80 per cent itself). Whether the Interim Version 4 checklists change Tier 1 is not confirmed here. The MOE infiltration factors were not among the source documents checked and keep status transcribed. An estimate, not a compliance finding.",
   "options": [
     {
       "id": "retentionAreaBasis",
       "title": "Area the 5 mm retention depth is applied to",
-      "description": "The TGS wording (\"5 mm from each rainfall event\") does not say whether the depth applies to the whole site or to its impervious area. Impervious area is the default.",
+      "description": "The Guidelines say the minimum on-site retention is \"all runoff from a small design rainfall event - typically 5 mm\" (s. 2.2.1.1(d)); they do not say which area the depth is applied to. Impervious area, the area that produces most of that runoff, is the default.",
       "choices": [
         {
           "value": "impervious",
@@ -32,14 +32,14 @@
       "unit": "m",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Toronto Green Standard Version 4, Water Quality and Efficiency",
-        "clause": "Tier 1, WQ 1.1 Water Balance",
-        "text": "Retain a minimum of 50% of the total average annual rainfall volume (or equivalent 5 mm from each rainfall event)",
-        "url": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/low-rise-residential-version-4/water-quality-efficiency/"
+        "document": "City of Toronto, Wet Weather Flow Management Guidelines, November 2006",
+        "clause": "Section 2.2.1.1 Water Balance Targets, (d), p. 7",
+        "text": "(d) In most cases, the minimum on-site runoff retention requires the proponent to retain all runoff from a small design rainfall event (1) - typically 5 mm (In Toronto, storms with 24-hour volumes of 5 mm or less contribute about 50% of the total average annual rainfall volume) through infiltration, evapotranspiration and rainwater reuse.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/11/9191-wwfm-guidelines-2006-AODA.pdf"
       },
-      "status": "open-question",
+      "status": "transcribed",
       "value": 0.005,
-      "notes": "Interim Version 4 status after Bill 98 not confirmed. Area basis is the option retentionAreaBasis."
+      "notes": "The Guidelines say \"typically 5 mm\" and \"in most cases\", and speak of retaining all runoff from the event, so 5 mm is the usual design event, not a fixed limit. Footnote (1) on the same page: storms of 5 mm or less contribute about 50% of the total average annual rainfall volume. Status stays transcribed for that reason, and because the Toronto Green Standard wording was not available. Area basis is the option retentionAreaBasis."
     },
     {
       "id": "waterBalance.retention.annualFraction.min",
@@ -47,14 +47,14 @@
       "unit": "percent",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Toronto Green Standard Version 4, Water Quality and Efficiency",
-        "clause": "Tier 1, WQ 1.1 Water Balance",
-        "text": "Retain a minimum of 50% of the total average annual rainfall volume (or equivalent 5 mm from each rainfall event)",
-        "url": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/low-rise-residential-version-4/water-quality-efficiency/"
+        "document": "City of Toronto, Wet Weather Flow Management Guidelines, November 2006",
+        "clause": "Section 2.2.1.1 Water Balance Targets, (c), p. 7",
+        "text": "(c) If the allowable annual runoff volume (see Table 3 & Figure 2) from the development site under post-development conditions is less than the pre-development conditions, then the more stringent runoff volume requirement becomes the governing target for the development site. The maximum allowable annual runoff volume from any development site is 50% of the total average annual rainfall depth.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/11/9191-wwfm-guidelines-2006-AODA.pdf"
       },
-      "status": "open-question",
+      "status": "transcribed",
       "value": 50,
-      "notes": "Listed for reference; Plot does not model annual rainfall volume."
+      "notes": "The Guidelines state the limit as maximum annual runoff, 50% of the total average annual rainfall depth; Plot's rule is the complement (share retained). Table 3 (not transcribed) gives allowable annual runoff by land use and soil group. Listed for reference; Plot does not model annual rainfall volume."
     },
     {
       "id": "waterBalance.quality.tssRemoval.min",
@@ -62,14 +62,14 @@
       "unit": "percent",
       "comparator": "min",
       "citation": {
-        "document": "City of Toronto, Toronto Green Standard Version 4, Water Quality and Efficiency",
-        "clause": "Tier 1, WQ 1.1 Water Quality",
-        "text": "80% TSS removal annual loading",
-        "url": "https://www.toronto.ca/city-government/planning-development/official-plan-guidelines/toronto-green-standard/toronto-green-standard-version-4/low-rise-residential-version-4/water-quality-efficiency/"
+        "document": "City of Toronto, Wet Weather Flow Management Guidelines, November 2006",
+        "clause": "Section 2.2.2.1 Water Quality Targets - Total Suspended Solids (TSS), (a), p. 17",
+        "text": "(a) The wet weather flow (WWF) water quality target is the long-term average removal of 80 % of Total Suspended Solids (TSS) on an annual loading basis from all runoff leaving the proposed development site based on the post-development level of imperviousness.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/11/9191-wwfm-guidelines-2006-AODA.pdf"
       },
-      "status": "open-question",
+      "status": "verified",
       "value": 80,
-      "notes": "Listed for reference; Plot does not model water quality. Not checked."
+      "notes": "Section 2.2.2.2(2), p. 17: the 80% requirement \"is not applicable for residential infill or intensification situations with site area less than 0.1 ha\". Listed for reference; Plot does not model water quality. Not checked."
     },
     {
       "id": "waterBalance.infiltrationFactor.topography",

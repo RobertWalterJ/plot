@@ -47,6 +47,16 @@ const go1 = (pg) => pg.getByTestId('step-1').click();
 const go2 = (pg) => pg.getByTestId('step-2').click();
 const go4 = (pg) => pg.getByTestId('step-4').click();
 const go5 = (pg) => pg.getByTestId('step-5').click();
+const go6 = (pg) => pg.getByTestId('step-6').click();
+/** Some More ids stand for a group of nested sections. */
+const MORE_GROUPS = { layout: ['layout-mix', 'layout-blocks', 'layout-advanced'], quickzoning: ['rules', 'quickzoning'] };
+const openMore = async (pg, id) => {
+  for (const k of MORE_GROUPS[id] ?? [id]) { const t = pg.getByTestId(`more-${k}`); if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click(); }
+};
+/** The legend is a one-line chip; the colour choice and plan toggles are inside it. */
+const openLegend = async (pg) => { const t = pg.getByTestId('legend-chip'); if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click(); };
+/** Fit, theme and shortcuts are in the small menu. */
+const menuItem = async (pg, id) => { await pg.getByTestId('menu-btn').click(); await pg.getByTestId(id).click(); };
 
 const freePort = () => new Promise((resolve, reject) => {
   const s = createServer();
@@ -91,7 +101,9 @@ try {
   const sampleScale = Math.min((W - FREE.l - FREE.r - 2 * FIT_PAD) / 400, (H - FREE.t - FREE.b - 2 * FIT_PAD) / 250);
   const W2S = (wx, wy) => [cx + (wx - 200) * sampleScale, cy - (wy - 125) * sampleScale];
   const go = (n) => page.getByTestId(`step-${n}`).click();
-  const more = async (id) => { const t = page.getByTestId(`more-${id}`); if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click(); };
+  const more = (id) => openMore(page, id);
+  /** Yield and scenarios is a tab of the Check card. */
+  const scen = async () => { await go(4); await page.getByTestId('check-tab-yield').click(); await page.getByTestId('yield-tab-scenarios').click(); };
   const settled = () => page.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
   const lotsNow = () => page.evaluate(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent));
   const unitsOf = () => page.evaluate(() => Number(document.querySelector('[data-testid="strip-units"]')?.textContent));
@@ -100,6 +112,10 @@ try {
   check((await page.getByTestId('empty-state').count()) === 1, 'the empty state is shown before there is a site');
   check((await page.getByTestId('empty-state').innerText()).includes('Ctrl+K'), 'the empty state mentions Ctrl+K');
   check((await page.getByTestId('step-1').getAttribute('aria-current')) === 'step', 'the step rail starts on step 1, Site');
+  check((await page.locator('.hint').count()) === 0 && (await page.getByTestId('open-elevation').count()) === 0, 'first open has no tooltip banner and no unbuilt buttons');
+  check((await page.getByTestId('undo-btn').count()) === 0, 'undo and redo stay hidden until there is history');
+  check((await page.getByTestId('card-1').getByRole('button').count()) <= 6, 'the first card holds only the Start actions');
+  check((await page.getByTestId('empty-sample').getAttribute('aria-label')) !== (await page.getByTestId('empty-parking').getAttribute('aria-label')), 'the two samples have distinct accessible names');
 
   // Draw an irregular 5-node site, about 1 ha.
   await page.getByTestId('empty-draw').click();
@@ -131,14 +147,16 @@ try {
   check((await page.getByTestId('selection-card').count()) === 0, 'Esc deselects and the selection card goes away');
   await page.locator('body').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('Control+z');
-  await page.waitForFunction(() => document.querySelector('[data-testid="site-area"]')?.textContent === 'No site yet');
+  await page.waitForSelector('[data-testid="empty-state"]');
   check(true, 'undo removes the drawn boundary');
   await page.keyboard.press('Control+Shift+z');
   await page.waitForFunction(() => Number(document.querySelector('[data-testid="site-area"]')?.getAttribute('data-m2')) > 0);
   check(true, 'redo restores it');
 
   // Sample site.
-  await page.getByRole('button', { name: 'Sample site' }).click();
+  await go(1);
+  await more('samples');
+  await page.getByTestId('sample-site').click();
   await go(1);
   await page.waitForFunction(() => {
     const m = Number(document.querySelector('[data-testid="site-area"]')?.getAttribute('data-m2'));
@@ -163,6 +181,7 @@ try {
   await go(3);
   await page.getByTestId('mode-subdivision').click();
   await go(1);
+  await more('samples');
   await page.getByTestId('sample-subdivision').click();
   check((await page.getByTestId('step-3').getAttribute('aria-current')) === 'step', 'loading a sample moves on to the Layout step');
   await go(1);
@@ -185,6 +204,10 @@ try {
   const lots = await lotsNow();
   console.log(`lots: ${lots}`);
   check(lots > 200, 'lots render and show in the results strip');
+  check((await page.getByTestId('legend-chip').getAttribute('aria-expanded')) === 'false', 'the legend starts as a one-line chip');
+  check((await page.getByTestId('why-lots').count()) === 0, 'the results strip has no Why chips');
+  await go(3);
+  check((await page.getByTestId('street-count').innerText()).toLowerCase().includes('4 streets'), 'the street list collapses to a count');
   await go(4);
   const readStats = () => page.evaluate(() => ({
     lots: Number(document.querySelector('[data-testid="strip-lots"]')?.textContent),
@@ -214,6 +237,8 @@ try {
   check((await page.getByTestId('selection-card').count()) === 0, 'a second Esc deselects');
 
   // Why this number: a statistic opens its formula with real inputs.
+  await go(4);
+  await page.getByTestId('all-figures').click();
   await page.getByTestId('why-density').click();
   await page.waitForSelector('[data-testid="why-card"]');
   check(/\//.test(await page.getByTestId('why-formula').innerText()), 'Why this number shows the formula with the real inputs');
@@ -221,6 +246,7 @@ try {
   check((await page.getByTestId('why-card').count()) === 0, 'Esc closes the Why card');
 
   // Colour by compliance is a toggle in the legend; then draw a new street and see the blocks change.
+  await openLegend(page);
   await page.getByTestId('colour-status').click();
   await go(3);
   await more('layout');
@@ -241,7 +267,9 @@ try {
   const after = await readStats();
   check(after.lots === before.lots, `after undo the lot count is back to ${before.lots} (${after.lots})`);
   check(JSON.stringify(after.mix) === JSON.stringify(before.mix) && after.gap === before.gap, 'after undo the mix table equals the one before');
+  await openLegend(page);
   await page.getByTestId('colour-typology').click();
+  await page.getByTestId('legend-chip').click();
 
   // Back to Parking mode: the single-zone flow still works.
   await go(3);
@@ -258,7 +286,7 @@ try {
   check((await page.getByText('Where lot frontage is measured').count()) > 0, 'by-law panel shows the frontage measurement option');
   check((await page.getByTestId('bylaw-line').innerText()).includes('Toronto'), 'the by-law is shown as one line, Toronto by default');
   const unitsBase = await unitsOf();
-  await go(4);
+  await scen();
   await page.getByTestId('scenario-name').fill('As of right');
   await page.getByTestId('scenario-save').click();
   await go(3);
@@ -272,7 +300,7 @@ try {
   await go(3);
   check((await page.getByTestId('slider-detached').getAttribute('min')) === '6', 'in relief the slider reaches half the by-law minimum');
   check((await page.getByTestId('below-min-detached').count()) === 1, 'the part of the slider below the minimum is marked');
-  await go(4);
+  await scen();
   await page.getByTestId('scenario-name').fill('Reduced frontage');
   await page.getByTestId('scenario-save').click();
   await page.getByTestId('scenario-compare').nth(0).check();
@@ -326,6 +354,7 @@ try {
 
   // ---- Phase 4: pattern preset, principles, station, apartment blocks ----
   await go(1);
+  await more('samples');
   await page.getByTestId('sample-subdivision').click();
   await go(3);
   await more('layout');
@@ -398,6 +427,7 @@ try {
 
   // ---- Phase 6: ruleset editor ----
   await go(1);
+  await more('samples');
   await page.getByTestId('sample-subdivision').click();
   await go(3);
   await more('layout');
@@ -410,16 +440,19 @@ try {
   const lotsToronto = await lotsNow();
 
   // ---- Phase 5: export ----
-  await go(5);
-  check((await page.getByTestId('view-mockup').getAttribute('aria-pressed')) === 'true', 'the Draft step starts on the Mock-up view');
+  await go(6);
+  check((await page.getByTestId('view-mockup').getAttribute('aria-pressed')) === 'true', 'the Export step starts on the Mock-up view');
   check((await page.getByTestId('view-draft-plan').getAttribute('aria-disabled')) === null, 'the formal views are offered');
   const { default: DxfParser } = await import('dxf-parser');
   const exportReady = (id) => page.waitForSelector(`[data-testid="${id}"]:not([disabled])`, { timeout: 30000 });
   const grab = async (id) => {
+    const menu = page.getByTestId('export-menu');
+    if ((await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
     await exportReady(id);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId(id).click()]);
     return { name: dl.suggestedFilename(), bytes: readFileSync(await dl.path()) };
   };
+  await more('sheet-setup');
   check((await page.getByTestId('export-fit').getAttribute('data-fits')) === '1', `the best-fit scale ${await page.getByTestId('export-scale').innerText()} fits the A1 sheet`);
   await page.getByTestId('export-sheet').selectOption('A4');
   await page.getByTestId('export-scale-select').selectOption('250');
@@ -469,7 +502,7 @@ try {
   await go(3);
   await page.getByTestId('mode-parking').click();
   await page.waitForSelector('[data-testid="stall-count"]', { timeout: 15000 });
-  await go(5);
+  await go(6);
   const pdxf = await grab('export-dxf');
   check(pdxf.name === 'plot-site-plan.dxf', `Parking mode DXF is named ${pdxf.name}`);
   const pParsed = new DxfParser().parseSync(pdxf.bytes.toString('utf8'));
@@ -643,15 +676,18 @@ try {
   // ---- GIS: placing, the map, GIS export, and a georeferenced survey ----
   const osmHits = () => hostCounts['tile.openstreetmap.org'] ?? 0;
   await go(1);
+  await more('samples');
   await page.getByTestId('sample-subdivision').click();
   await page.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 200, null, { timeout: 30000 });
   await settled();
   const lotsLocal = await lotsNow();
   check(!(await page.getByTestId('map-toggle').count()), 'a local project has no Map toggle');
   check(osmHits() === 0, 'no tile requests happen while the map is off');
-  await go(5);
-  check(await page.getByTestId('export-geojson-lonlat').isDisabled(), 'longitude and latitude output is off for a local project');
-  check((await page.getByTestId('gis-note').innerText()).includes('no coordinate system'), 'the export card says why');
+  await go(6);
+  await page.getByTestId('export-menu').click();
+  check((await page.getByTestId('export-geojson-lonlat').count()) === 0 && (await page.getByTestId('export-gpkg').count()) === 0, 'GIS items are left out for a local project');
+  check((await page.getByTestId('gis-note').innerText()).includes('need a coordinate system'), 'the export menu says why');
+  await page.getByTestId('export-menu').click();
 
   // Place the sketch on the map: pick a system, a place, drag and turn it, keep it.
   await go(1);
@@ -677,7 +713,7 @@ try {
   check((await lotsNow()) === lotsLocal, 'placing on a map does not change the layout');
 
   // GIS export from the placed project.
-  await go(5);
+  await go(6);
   const { unzipSync } = require('fflate');
   const initSqlJs = require('sql.js');
   const SQL = await initSqlJs();
@@ -700,7 +736,13 @@ try {
   // Map on and off, a custom tile source with its own attribution.
   await go(1);
   await more('site');
-  const toggle = page.getByTestId('map-toggle');
+  // The Map toggle is in the small menu.
+  const ensureMenu = async (open) => { const b = page.getByTestId('menu-btn'); if (((await b.getAttribute('aria-expanded')) === 'true') !== open) await b.click(); };
+  const toggle = {
+    count: async () => { await ensureMenu(true); const n = await page.getByTestId('map-toggle').count(); await ensureMenu(false); return n; },
+    getAttribute: async (a) => { await ensureMenu(true); const v = await page.getByTestId('map-toggle').getAttribute(a); await ensureMenu(false); return v; },
+    click: async () => { await ensureMenu(true); await page.getByTestId('map-toggle').click(); await ensureMenu(false); },
+  };
   check((await toggle.count()) === 1, 'a placed project has the Map toggle');
   if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
   check((await page.getByTestId('basemap-attribution').innerText()).includes('OpenStreetMap'), 'OpenStreetMap attribution is shown while the map is on');
@@ -749,6 +791,7 @@ try {
     const pg = await ctx.newPage();
     await pg.goto(url);
     await pg.waitForSelector('[data-testid="canvas"] canvas');
+    if (viewport.width < 700) await pg.getByTestId('sheet-handle').click();
     await pg.getByTestId('empty-sample').click();
     await pg.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 200, null, { timeout: 30000 });
     await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
@@ -792,6 +835,22 @@ try {
     check(!!rail && rail.y < 60, 'the step rail stays at the top on a narrow screen');
   });
 
+  // Phone width: the sheet starts as a handle with the primary action; the rail marks finished steps.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 400, height: 860 }, deviceScaleFactor: 1 });
+    const pg = await ctx.newPage();
+    await pg.goto(url);
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+    check((await pg.getByTestId('sheet-handle').getAttribute('aria-expanded')) === 'false', 'on a phone the sheet starts collapsed');
+    check(await pg.getByRole('button', { name: 'Draw a boundary' }).isVisible(), 'the collapsed sheet shows the primary action');
+    await pg.getByTestId('sheet-handle').click();
+    await pg.getByTestId('empty-sample').click();
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    check((await pg.getByTestId('card-3').getByTestId('results-strip').count()) === 1, 'the results strip sits in the sheet header');
+    check((await pg.getByTestId('step-1').innerText()).includes('\u2713'), 'a finished step shows a check mark in the rail');
+    await ctx.close();
+  }
+
   // Curved streets: the sample suburb on the Toronto road standards, then the Curvilinear pattern.
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', deviceScaleFactor: 2 });
@@ -802,7 +861,9 @@ try {
     pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
     await pg.goto(url);
     await pg.waitForSelector('[data-testid="canvas"] canvas');
-    await pg.getByTestId('empty-suburb').click();
+    await pg.keyboard.press('Control+k');
+    await pg.getByTestId('palette-input').fill('sample suburb');
+    await pg.getByTestId('palette-input').press('Enter');
     const lotsOf = () => pg.evaluate(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent));
     await pg.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 20, null, { timeout: 30000 });
     await pg.getByTestId('pattern-chip-curvilinear').click();
@@ -865,7 +926,7 @@ try {
     check(/Estimate/.test(await text('quick-label')), 'Quick yield is labelled an estimate');
     const [qdl] = await Promise.all([pg.waitForEvent('download'), pg.getByTestId('quick-csv').click()]);
     check(/quick-yield\.csv$/.test(qdl.suggestedFilename()), 'Quick yield downloads a CSV');
-    await pg.getByTestId('yield-close').click();
+    await go1(pg);
 
     // A sample subdivision, then a topo file.
     await pg.getByTestId('empty-sample').click();
@@ -876,7 +937,7 @@ try {
     await pg.waitForFunction(() => /spot heights/.test(document.querySelector('[data-testid="topo-counts"]')?.textContent ?? ''), null, { timeout: 20000 });
     check(/455 spot heights/.test(await text('topo-counts')), `the topo import reads the spot heights (${await text('topo-counts')})`);
     check((await text('topo-datum-line')).includes('CGVD28'), 'the datum named in the file is recorded');
-    check((await pg.getByTestId('open-elevation').isDisabled()), '"Use open elevation data" is a disabled item with a note');
+    check((await pg.getByTestId('open-elevation').count()) === 0, 'the unbuilt "Use open elevation data" button is gone');
     const sev = await pg.locator('[data-testid="topo-warnings"] li').evaluateAll((els) => els.map((e) => e.getAttribute('data-severity')));
     const order = { blocking: 0, warn: 1, info: 2 };
     check(sev.length > 0 && sev.every((v, i) => i === 0 || order[sev[i - 1]] <= order[v]), `warnings are listed worst first (${sev.join(', ')})`);
@@ -888,12 +949,13 @@ try {
     check(true, 'a datum that differs from the file is flagged, not converted');
     await pg.getByTestId('topo-datum').fill('CGVD28');
 
-    // Terrain view: off by default, then on.
+    // Terrain view: on the Analyse step, off by default, then on.
+    await go5(pg);
     check((await pg.getByTestId('terrain-toggle').isChecked()) === false, 'the Terrain view is off by default');
     await pg.getByTestId('terrain-toggle').check();
     await pg.waitForTimeout(600);
-    check((await pg.getByTestId('terrain-shade-hillshade').getAttribute('aria-pressed')) === 'true', 'the Terrain view starts with hillshade, contours, flow and ponding');
-    await pg.getByTestId('more-topo').click();
+    check((await pg.getByTestId('terrain-shade-hillshade').getAttribute('aria-pressed')) === 'true' && (await pg.getByTestId('terrain-contours').getAttribute('aria-pressed')) === 'false' && (await pg.getByTestId('terrain-flow').getAttribute('aria-pressed')) === 'false', 'the Terrain view starts with hillshade only; contours, flow and ponding are opt-in');
+    await pg.getByTestId('terrain-contours').click();
     await pg.getByTestId('terrain-controls').evaluate((el) => el.scrollIntoView({ block: 'end' }));
     await pg.mouse.move(1150, 760);
     await pg.screenshot({ path: `${SHOTS}/ui-terrain.png` });
@@ -902,9 +964,8 @@ try {
     await pg.getByTestId('terrain-shade-hillshade').click();
 
     // Grading view.
-    await go5(pg);
-    check((await pg.getByTestId('view-grading').count()) === 1, 'the Grading view is offered once there is ground');
-    await pg.getByTestId('view-grading').click();
+    check((await pg.getByTestId('layout-grading').count()) === 1, 'the Grading view is offered once there is ground');
+    if ((await pg.getByTestId('layout-grading').getAttribute('aria-pressed')) !== 'true') await pg.getByTestId('layout-grading').click();
     await gradeDone();
     await pg.waitForTimeout(500);
     check((await text('grading-preliminary')).includes('A licensed engineer designs and seals the final grading plan.'), 'the grading screen carries the preliminary line');
@@ -943,8 +1004,7 @@ try {
       await pg.waitForTimeout(300);
     }
 
-    // Check step: grading violations by rule, earthwork, stormwater.
-    await go4(pg);
+    // Analyse step: grading violations by rule, earthwork, stormwater.
     await pg.waitForSelector('[data-testid="grading-groups"]');
     const groupCount = await pg.getByTestId('grading-group').count();
     check(groupCount >= 1, `grading violations are grouped by rule (${groupCount} rules)`);
@@ -967,17 +1027,21 @@ try {
     await pg.screenshot({ path: `${SHOTS}/ui-check-grading.png` });
 
     // Dark theme, grading view.
-    await pg.getByTestId('theme-toggle').click();
+    await menuItem(pg, 'theme-toggle');
     await go5(pg);
     await pg.mouse.move(1150, 760);
     await pg.waitForTimeout(400);
     await pg.screenshot({ path: `${SHOTS}/ui-grading-dark.png` });
-    await pg.getByTestId('theme-toggle').click();
+    await menuItem(pg, 'theme-toggle');
+    await go6(pg);
     await pg.getByTestId('view-mockup').click();
 
-    // Yield: from the results strip.
-    await pg.getByTestId('strip-yield').click();
+    // Yield: a tab of the Check card.
+    await go4(pg);
+    await pg.getByTestId('check-tab-yield').click();
+    await pg.getByTestId('yield-tab-layout').click();
     await pg.waitForSelector('[data-testid="land-budget"]');
+    await pg.locator('[data-testid^="yield-group-"]').evaluateAll((els) => els.forEach((e) => { e.open = true; }));
     const gross = await text('land-gross');
     check(/10(\.0+)? ha/.test(gross), `the land budget starts from the gross area (${gross.replace(/\s+/g, ' ')})`);
     check((await pg.getByTestId('land-takeout').count()) >= 1, 'the land budget lists takeouts');
@@ -989,7 +1053,7 @@ try {
     const [ydl] = await Promise.all([pg.waitForEvent('download'), pg.getByTestId('yield-csv').click()]);
     const ypath = await ydl.path();
     check(readFileSync(ypath, 'utf8').startsWith('key,label,value,unit,source,note'), 'the yield CSV downloads with its sources');
-    await pg.getByTestId('yield-card').locator('.body').evaluate((el) => { el.scrollTop = 0; });
+    await pg.getByTestId('card-4').locator('.body').evaluate((el) => { el.scrollTop = 0; });
     await pg.mouse.move(600, 760);
     await pg.screenshot({ path: `${SHOTS}/ui-yield.png` });
     // Scenarios: save, change the jobs entered, save again, and compare.
@@ -1006,11 +1070,10 @@ try {
     await pg.waitForSelector('[data-testid="compare-table"]', { timeout: 30000 });
     const row = pg.locator('[data-testid="compare-row"][data-measure="people and jobs per gross ha"]');
     check((await row.count()) === 1 && Number(await row.locator('[data-testid="compare-delta"]').getAttribute('data-delta')) > 0, 'saved yield scenarios compare, with a delta on people and jobs per hectare');
-    await pg.getByTestId('yield-close').click();
 
     // Quick zoning.
     await go2(pg);
-    await pg.getByTestId('more-quickzoning').click();
+    await openMore(pg, 'quickzoning');
     await pg.waitForSelector('[data-testid="quick-zoning"]');
     const lotsBefore = await pg.evaluate(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent));
     await pg.getByTestId('qz-name').fill('Narrow lots');

@@ -5,7 +5,7 @@ import { DEFAULTS } from './defaults.ts';
 import type { Street } from './docmodel.ts';
 import type { LotColour, View } from './store.ts';
 import type { BlockGradientOut, BlockParking, PlacedLot, PlacedMassing } from './subdivide.ts';
-import { colours, type Colours } from './theme.ts';
+import { colours, resolvedTheme, type Colours } from './theme.ts';
 
 /** Fill for a block by its program. */
 export function programFill(C: Colours, program: ProgramKind | undefined): string {
@@ -58,6 +58,11 @@ export interface SubScene {
   highlight?: Set<string>;
   showNumbers?: boolean;
   showEnvelopes?: boolean;
+  /** Street centrelines for every street (the selected street always shows its own). */
+  showCentrelines?: boolean;
+  /** Block labels on every block (a hovered or selected block always shows its own). */
+  showBlockLabels?: boolean;
+  hoverBlock?: string;
 }
 
 /**
@@ -81,7 +86,8 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   const lots = s.lots.filter((l) => onScreen(l.polygon));
 
   g.lineJoin = 'round';
-  g.lineWidth = 0.8;
+  // Dark fills sit close to the dark ground, so the lot edge is heavier there.
+  g.lineWidth = resolvedTheme() === 'dark' ? 1.3 : 0.8;
   g.strokeStyle = C.outline;
   for (const l of lots) {
     g.beginPath();
@@ -193,7 +199,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   g.setLineDash([8, 6]);
   g.lineWidth = 1;
   g.strokeStyle = C.faint;
-  for (const st of s.streets) {
+  for (const st of s.showCentrelines ? s.streets : []) {
     g.beginPath();
     (s.smooth?.get(st.id) ?? st.points).forEach((p, i) => { const q = worldToScreen(p, v); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
     g.stroke();
@@ -274,6 +280,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   }
   g.font = monoFont(11, 700);
   if (!s.isolate) for (const b of s.blocks) {
+    if (!s.showBlockLabels && b.id !== s.hoverBlock && b.id !== s.selectedZone) continue;
     const c = worldToScreen(labelPoint(b.polygon), v);
     if (v.scale >= DEFAULTS.lotLabelScale && s.lots.some((l) => l.blockId === b.id)) continue;
     const dists = s.gradient?.filter((x) => x.blockId === b.id && Number.isFinite(x.distance)) ?? [];

@@ -80,11 +80,17 @@ describe('Toronto and Ontario together', () => {
     expect(both.options.has('accessibleStandard')).toBe(true);
   });
 
-  it('Toronto holds every accessible space, Type B included, to 3.4 m', () => {
+  it('Toronto holds every non-parallel accessible space, Type B included, to 3.4 m', () => {
     const w = accessibleWidths(combineRulesets(toronto(), on), { parallel: false });
     expect(w.typeA.value).toBe(3.4);
     expect(w.typeB.value).toBe(3.4);
     expect(w.typeB.ruleId).toBe('parking.accessible.width');
+  });
+
+  it('a parallel accessible space is 2.6 m in Toronto (200.15.1(2)(B)), so Type B is 2.6 m and Type A keeps the provincial 3.4 m', () => {
+    const w = accessibleWidths(combineRulesets(toronto(), on), { parallel: true });
+    expect(w.typeA.value).toBe(3.4);
+    expect(w.typeB.value).toBe(2.6);
   });
 
   it('the earlier Toronto text (3.9 m) governs both types when selected', () => {

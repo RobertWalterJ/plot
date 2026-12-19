@@ -6,7 +6,7 @@
   "document": "City of Toronto Zoning By-law 569-2013, as amended (Office Consolidation)",
   "sourceVersion": "Version Date: July 31, 2024, including City-wide Amendments up to April 30, 2026",
   "sourceUrl": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10.htm",
-  "review": "Transcribed 2026-12-18 from the office consolidation web pages for Sections 10.5, 10.20, 10.40 and 10.60. Zone label values (f, a) and the Lot Coverage Overlay value are inputs, read from the Zoning By-law Map for the site. Values are not yet marked verified. Open items are in rulesets/OPEN_QUESTIONS.md.",
+  "review": "Transcribed 2026-12-18 from the office consolidation web pages for Sections 10.5, 10.20, 10.40 and 10.60, and checked on 2026-12-19 against the office consolidation text (Office Consolidation July 31, 2024, including City-wide Amendments to April 30, 2026). Zone label values (f, a) and the Lot Coverage Overlay value are inputs, read from the Zoning By-law Map for the site. Status 'verified' means the value and the cited text agree for the typologies modelled; readings still open are named in rule notes and rulesets/OPEN_QUESTIONS.md.",
   "options": [
     {
       "id": "frontageMeasurement",
@@ -81,7 +81,7 @@
         "clause": "10.20.30.20(1), 10.40.30.20(1), 10.60.30.20(1)",
         "text": "Minimum Lot Frontage"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RD' && typology == 'detached' && labelFrontage > 0",
@@ -190,7 +190,7 @@
           }
         }
       ],
-      "notes": "Lots abutting a major street have separate townhouse rules (10.20.30.20(1)(C),(D) and 10.40.30.20(1)(D),(E)); they are not transcribed yet. A typology that the zone does not permit gives no applicable case."
+      "notes": "Lots abutting a major street have separate townhouse rules (10.20.30.20(1)(C),(D) and 10.40.30.20(1)(D),(E)); they are not transcribed yet. A typology that the zone does not permit gives no applicable case. Not modelled either: RT 30.0 m (10.60.30.20(1)(D)) and RT houseplex 6.0 m ((E))."
     },
     {
       "id": "lot.area.min",
@@ -237,7 +237,7 @@
         "clause": "10.20.30.10(1), 10.40.30.10(1), 10.60.30.10(1)",
         "text": "Minimum Lot Area"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "zone != 'RD' && typology == 'semi-detached' && labelArea > 0",
@@ -303,7 +303,7 @@
         "clause": "10.20.40.70(1), 10.40.40.70(1), 10.60.40.70(1)",
         "text": "If regulation 10.5.40.70(1) does not apply, the required minimum front yard setback in the RD zone is 6.0 metres."
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "neighbourAverage > 0",
@@ -375,7 +375,7 @@
         "clause": "10.20.40.70(2), 10.40.40.70(2), 10.60.40.70(2)",
         "text": "Minimum Rear Yard Setback"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RD' || zone == 'RS'",
@@ -438,7 +438,7 @@
         "clause": "10.20.40.70(3), 10.40.40.70(3), 10.60.40.70(3)",
         "text": "Minimum Side Yard Setback"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RD' && frontageRequired < 6.0",
@@ -587,7 +587,7 @@
           }
         }
       ],
-      "notes": "RS: 'required minimum lot frontage for a permitted residential building' is read as the per-lot required frontage. See OPEN_QUESTIONS.md. RD 10.20.40.70(4) lets one side shift by up to 0.3 m; not modelled."
+      "notes": "RS: 'required minimum lot frontage for a permitted residential building' is read as the per-lot required frontage. See OPEN_QUESTIONS.md. RD 10.20.40.70(4) lets one side shift by up to 0.3 m; not modelled. Not modelled: RD 10.20.40.70(5) (7.5 m for any portion of a building farther from the front lot line than the lesser of 17.0 m from the front main wall or 19.0 m from the required front yard setback) and RS 10.40.40.70(3)(E) (non-residential 1.8 m)."
     },
     {
       "id": "lot.setback.sideStreet.min",
@@ -624,7 +624,7 @@
         "text": "Despite regulation 10.20.40.70(3) and (4), for a corner lot in the RD zone, the required minimum side yard setback from a side lot line abutting a street is 3.0 metres, if: (A) the required minimum lot frontage for the corner lot is 12.0 metres or more; and (B) there is an adjacent lot fronting on the street abutting the side lot line of the corner lot .",
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RD' && frontageRequired >= 12.0 && adjacentLotFrontsSideStreet",
@@ -654,7 +654,7 @@
         ],
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "overlayCoverage > 0",
@@ -695,14 +695,14 @@
         ],
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RD' && frontageRequired <= 18.0",
           "value": 17.0
         }
       ],
-      "notes": "The one-storey extension in 10.20.40.20(2) and the houseplex length in (3) are not modelled."
+      "notes": "The one-storey extension in 10.20.40.20(2) and the houseplex length in (3) are not modelled. The RS zone has its own building length (10.40.40.20(1), 17.0 m) and depth (10.40.40.30(1), 19.0 m) limits; not transcribed yet (research/standards-backlog.md)."
     },
     {
       "id": "building.depth.max",
@@ -736,7 +736,7 @@
         ],
         "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter10_20.htm"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RD' && frontageRequired <= 18.0",

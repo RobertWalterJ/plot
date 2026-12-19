@@ -174,7 +174,10 @@ export function BasemapAttribution() {
 export function CrsTag() {
   const g = useStore((s) => s.doc.georef);
   const has = useStore((s) => s.doc.boundary.length > 0);
-  if (!has) return null;
+  const step = useUi((s) => s.step);
+  const mapNeedsOne = useUi((s) => s.basemap.on) && !isGeoreferenced(g);
+  // Quiet by default: on the Site step, or when something needs a coordinate system and has none.
+  if (!has || !(step === 1 || mapNeedsOne)) return null;
   return <div className="crs-tag" data-testid="crs-tag">{crsTag(g)}</div>;
 }
 
@@ -184,7 +187,7 @@ export function MapToggle() {
   const on = useUi((s) => s.basemap.on);
   const setBasemap = useUi((s) => s.setBasemap);
   if (!geo) return null;
-  return <button className="wide-only" aria-pressed={on} onClick={() => setBasemap({ on: !on })} title="Map under the plan" data-testid="map-toggle">Map</button>;
+  return <button role="menuitem" aria-pressed={on} onClick={() => setBasemap({ on: !on })} title="Map under the plan" data-testid="map-toggle"><span>{on ? 'Hide the map' : 'Show the map'}</span></button>;
 }
 
 export const areaHa = (ring: { x: number; y: number }[]) => ha(polygonArea(polygon(ring)));

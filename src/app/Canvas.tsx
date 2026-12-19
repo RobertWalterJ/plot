@@ -4,8 +4,7 @@ import type Konva from 'konva';
 import { pointInRing, type Pt } from '../geometry/index.ts';
 import { bindingFor, moveStreetNode } from './docmodel.ts';
 import { DEFAULTS } from './defaults.ts';
-import { drawGhostSite, drawScene, screenToWorld, worldToScreen } from './draw.ts';
-import { SAMPLE_SITE } from './sample.ts';
+import { drawScene, screenToWorld, worldToScreen } from './draw.ts';
 import { chooseBasemap, drawBasemap, onTileLoaded, visibleTiles } from './basemap.ts';
 import { isGeoreferenced } from '../geo/crs.ts';
 import { drawCandidates, drawReference } from './drawSurvey.ts';
@@ -18,7 +17,7 @@ import { arcThrough } from './arc.ts';
 import { pickZone, snapNodes, snapSegments, snapToSegments } from './streets.ts';
 import { closestOnSegment } from './edges.ts';
 import { gridStepFor, snapPoint, type SnapResult } from './snap.ts';
-import { boundsFit, fitInsets, useStore } from './store.ts';
+import { boundsFit, fitInsets, resolveLotColour, useStore } from './store.ts';
 import { colours } from './theme.ts';
 import { useUi } from './uiStore.ts';
 import { viewById } from './views.ts';
@@ -44,7 +43,7 @@ export function Canvas() {
   const sub = useStore((s) => s.sub);
   const streetDraft = useStore((s) => s.streetDraft);
   const liveStreets = useStore((s) => s.liveStreets);
-  const lotColour = useStore((s) => s.lotColour);
+  const lotChoice = useStore((s) => s.lotColour);
   const streetVia = useStore((s) => s.streetVia);
   const streetCurve = useStore((s) => s.streetCurve);
   const placingStation = useStore((s) => s.placingStation);
@@ -55,6 +54,12 @@ export function Canvas() {
   const theme = useUi((s) => s.theme);
   const showNumbers = useUi((s) => s.showNumbers);
   const showEnvelopes = useUi((s) => s.showEnvelopes);
+  const showCentrelines = useUi((s) => s.showCentrelines);
+  const showEdgeDims = useUi((s) => s.showEdgeDims);
+  const showBlockLabels = useUi((s) => s.showBlockLabels);
+  const step = useUi((s) => s.step);
+  const [hoverEdge, setHoverEdge] = useState<number | null>(null);
+  const [hoverBlock, setHoverBlock] = useState<string | undefined>(undefined);
   const viewId = useUi((s) => s.view);
   const highlight = useUi((s) => s.highlight);
   const [fontTick, setFontTick] = useState(0);
@@ -90,6 +95,10 @@ export function Canvas() {
   const ring = live ?? doc.boundary;
   const layout = subMode ? null : gen.result?.options[optionIndex] ?? null;
   const blocks = doc.zones.children.filter((c) => c.kind === 'block');
+  const needsAttention = subMode
+    ? (sub.fabric?.lots.some((l) => l.status === 'relief') ?? false) || blocks.some((b) => bindingFor(doc, b.id).mode === 'flex')
+    : (layout?.violations.length ?? 0) > 0;
+  const lotColour = resolveLotColour(lotChoice, needsAttention);
   const isolateOn = useUi((s) => s.isolate);
   const isolateSet = useMemo(() => {
     if (!isolateOn || !subMode || !sub.fabric) return null;
@@ -176,6 +185,26 @@ export function Canvas() {
     } else if (streetDraft) {
       const w = screenToWorld(p, view);
       setHover({ pt: snapStreet(w, undefined, streetDraft[streetDraft.length - 1], e.evt.shiftKey), kind: 'none' });
+    } else if (!sheetDrawing) {
+      // Edge lengths and block labels show under the pointer, so the plan stays quiet.
+      let edge: number | null = null;
+      if (ring.length >= 3) {
+        const sr = ring.map((q) => worldToScreen(q, view));
+        let best = 8;
+        sr.forEach((a, i) => {
+          const b = sr[(i + 1) % sr.length]!;
+          const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+          const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+          const dist = Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+          if (dist < best) { best = dist; edge = i; }
+        });
+      }
+      setHoverEdge((cur) => (cur === edge ? cur : edge));
+      if (subMode) {
+        const w = screenToWorld(p, view);
+        const b = blocks.find((x) => pointInRing(w, x.geometry.outer));
+        setHoverBlock((cur) => (cur === b?.id ? cur : b?.id));
+      }
     }
   };
 
@@ -240,7 +269,7 @@ export function Canvas() {
           onMouseDown={onMouseDown}
           onMouseMove={onMouseMove}
           onMouseUp={onMouseUp}
-          onMouseLeave={() => { pan.current = null; setHover(null); }}
+          onMouseLeave={() => { pan.current = null; setHover(null); setHoverEdge(null); setHoverBlock(undefined); }}
           onWheel={onWheel}
           style={{ cursor: drawing || streetDraft || placingStation || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
         >
@@ -266,7 +295,7 @@ export function Canvas() {
                   selectedMassing: selection.massing,
                   selectedStall: selection.stall,
                   flexLots, highlight: new Set(highlight), isolate: isolateSet,
-                  showNumbers: showNumbers && viewId !== 'grading', showEnvelopes,
+                  showNumbers: showNumbers && viewId !== 'grading', showEnvelopes, showCentrelines, showBlockLabels, hoverBlock,
                   walkways: sub.fabric?.walkways ?? [],
                   openSpace: sub.fabric?.openSpace ?? [],
                   massings: sub.fabric?.massings ?? [],
@@ -282,7 +311,7 @@ export function Canvas() {
                 const mapOn = (basemap.on || !!placeMap) && isGeoreferenced(geo) && !!chosen.choice;
                 if (mapOn) drawBasemap(g, visibleTiles(geo, view, viewport.w, viewport.h, chosen.choice!), view, basemap.opacity);
                 drawScene({
-                  g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, underMap: mapOn, showEdgeLabels: !drawing && !sheetDrawing, avoid: subMode ? streets.map((x) => x.points) : undefined,
+                  g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, underMap: mapOn, showEdgeLabels: !drawing && !sheetDrawing, edgeLabelFilter: showEdgeDims || step === 1 ? undefined : (i) => i === hoverEdge || i === selection.edge, avoid: subMode ? streets.map((x) => x.points) : undefined,
                   overlay: scene || activeView.draw || sheetDrawing || terrainOverlay ? (c) => {
                     if (scene && !activeView.replaces) drawSubdivision(c, scene, view);
                     if (terrainOverlay && !activeView.replaces) drawTerrain(c, terrain.result!, view, terrainView);
@@ -299,7 +328,6 @@ export function Canvas() {
                   drawReference(g, gis.preview.reference, view, 0.7);
                   drawCandidates(g, gis.preview.candidates, gis.hover, view);
                 }
-                if (ring.length === 0 && !drawing && !gis && viewport.w > 0) drawGhostSite(g, SAMPLE_SITE, boundsFit(SAMPLE_SITE, viewport.w, viewport.h, fitInsets(viewport.w, viewport.h)));
               }}
             />
           </Layer>
@@ -464,7 +492,6 @@ export function Canvas() {
       {placingStation && <div className="hint">Click the canvas to place the station. Esc cancels.</div>}
       {streetDraft && <div className="hint">{streetVia ? 'Click the end of the curve.' : streetCurve ? 'Curve on: click a point the curve passes through, then its end.' : 'Click to add street nodes. Hold Alt for a curve.'} Double-click or press Enter to finish. Esc cancels.</div>}
       {drawing && <div className="hint">Click to add nodes. Click the first node or press Enter to close. Esc cancels. Hold Shift for 15{'\u00b0'} steps.</div>}
-      {!drawing && doc.boundary.length === 0 && <div className="hint">Click on the canvas to start the site boundary, or load the sample site.</div>}
     </div>
   );
 }

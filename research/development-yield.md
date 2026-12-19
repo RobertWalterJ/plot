@@ -139,7 +139,7 @@ features under Chapter 658, stormwater facilities, and rail berms and noise wall
   area and over gross area.
 - **Lot coverage**, 800.50(435): "the portion of the lot that is covered by any
   part of any building or structure on or above the surface of the lot."
-- **Lot area**, 800.50(430): "the horizontal area within all the lot lines of a lot."
+- **Lot area**, 800.50(425): "the horizontal area within all the lot lines of a lot."
 - **Density, units per hectare**: reported three ways (gross, net developable,
   net residential) because municipalities define "net" differently [VERIFY the
   local official plan definition before comparing to a limit].

@@ -29,7 +29,7 @@ export function GradeStatus() {
   return <p className="mono-status" data-testid="grade-status" data-state={grade.status === 'running' || grade.stale ? 'working' : grade.status}>{text}</p>;
 }
 
-/** Grading view options: what shows on the plan. Lives on the Draft card. */
+/** Grading view options: what shows on the plan. Lives on the Analyse card. */
 export function GradingOptions() {
   const show = useUi((s) => s.gradingShow);
   const set = useUi((s) => s.setGradingShow);
@@ -40,7 +40,8 @@ export function GradingOptions() {
   const K = colours();
   return (
     <div data-testid="grading-options">
-      <div className="chips" role="group" aria-label="Show on the plan">
+      <h3>Show on every lot</h3>
+      <div className="chips" role="group" aria-label="Show on every lot">
         {([['ffe', 'First floor'], ['types', 'Drainage type'], ['swales', 'Swales'], ['spots', 'Spot elevations']] as const).map(([id, label]) => (
           <button key={id} className={show[id] ? 'on' : ''} aria-pressed={show[id]} onClick={() => set({ [id]: !show[id] })} data-testid={`grading-show-${id}`}>{label}</button>
         ))}
@@ -56,14 +57,12 @@ export function GradingOptions() {
           <li><span className="swatch" style={{ background: K.fill }} /><span>Fill (ground raised)</span></li>
         </ul>
       )}
-      <p className="muted small">Click a lot to pin its first-floor level{show.spots ? ', or a spot elevation to pin that.' : '. Turn on spot elevations to pin one.'}</p>
+      <p className="muted small">Click a lot to see its first-floor level and spot heights, and to pin the level{show.spots ? ', or a spot elevation to pin that.' : '. Turn on spot elevations to pin one.'}</p>
       <div className="row between">
         <span className="muted small" data-testid="pin-count">{pins.length} {pins.length === 1 ? 'pin' : 'pins'}</span>
         <button onClick={() => patch('Clear pins', { pins: [] }, 'pins-clear')} disabled={pins.length === 0} data-testid="clear-pins">Clear pins</button>
       </div>
       {run?.result?.retainingWalls && run.result.retainingWalls.length > 0 && <p className="muted small">{run.result.retainingWalls.length === 1 ? '1 place implies a retaining wall.' : `${run.result.retainingWalls.length} places imply a retaining wall.`}</p>}
-      <GradeStatus />
-      <Preliminary />
     </div>
   );
 }
@@ -144,7 +143,7 @@ export function GradingCheck() {
   const e = r?.earthwork;
   return (
     <section className="panel" aria-label="Grading" data-testid="grading-check">
-      <h2>Grading</h2>
+      <h2>Grading results</h2>
       <GradeStatus />
       {grade.run && <WarningList warnings={grade.run.warnings} testId="grading-warnings" />}
       {r && storm && e && (

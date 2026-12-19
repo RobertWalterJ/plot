@@ -8,9 +8,9 @@ import { groupViolations, lotVerdict, targetFor, verdictText } from '../../src/a
 import { barGeometry, inferComparator } from '../../src/app/limit.ts';
 import { dragBoundary, nudge, percentages } from '../../src/app/mixbar.ts';
 import { loadCombined } from '../../src/app/rulesets.ts';
-import { boundsFit, fitInsets, useStore } from '../../src/app/store.ts';
+import { boundsFit, fitInsets, resolveLotColour, useStore } from '../../src/app/store.ts';
 import { colours, typologyFill } from '../../src/app/theme.ts';
-import { STEPS, loadUi, persistUi, useUi } from '../../src/app/uiStore.ts';
+import { STEPS, UI_KEY, loadUi, persistUi, useUi } from '../../src/app/uiStore.ts';
 import { VIEWS, viewById, viewsFor, type ViewDef } from '../../src/app/views.ts';
 import { rulesetOfRule, safeRules, whyStat, whyViolation } from '../../src/app/why.ts';
 import type { Violation } from '../../src/rules/index.ts';
@@ -149,17 +149,22 @@ describe('command palette', () => {
 describe('interface state', () => {
   it('keeps the theme and view options under a plot: key', () => {
     const st = mem();
-    persistUi({ theme: 'dark', showNumbers: false, showEnvelopes: true, kHintSeen: true, basemap: { on: true, provider: 'custom', opacity: 0.4, customUrl: 'https://t.example/{z}/{x}/{y}.png', customAttribution: 'Example' } }, st);
+    persistUi({ theme: 'dark', showNumbers: false, showEnvelopes: true, showCentrelines: false, showEdgeDims: false, showBlockLabels: false, kHintSeen: true, basemap: { on: true, provider: 'custom', opacity: 0.4, customUrl: 'https://t.example/{z}/{x}/{y}.png', customAttribution: 'Example' } }, st);
     expect([...st.m.keys()]).toEqual(['plot:ui']);
-    expect(loadUi(st)).toEqual({ theme: 'dark', showNumbers: false, showEnvelopes: true, kHintSeen: true, basemap: { on: false, provider: 'custom', opacity: 0.4, customUrl: 'https://t.example/{z}/{x}/{y}.png', customAttribution: 'Example' } }); // the map starts off every session
+    expect(loadUi(st)).toEqual({ theme: 'dark', showNumbers: false, showEnvelopes: true, showCentrelines: false, showEdgeDims: false, showBlockLabels: false, kHintSeen: true, basemap: { on: false, provider: 'custom', opacity: 0.4, customUrl: 'https://t.example/{z}/{x}/{y}.png', customAttribution: 'Example' } }); // the map starts off every session
     st.setItem('plot:ui', '{bad');
+    // Saved by the old build (v1), lot numbers and envelopes were on by default and always written: they are not a choice.
+    const old = new Map<string, string>([[UI_KEY, JSON.stringify({ v: 1, theme: 'light', showNumbers: true, showEnvelopes: true })]]);
+    const oldLoaded = loadUi({ getItem: (k) => old.get(k) ?? null, setItem: () => {} });
+    expect([oldLoaded.showNumbers, oldLoaded.showEnvelopes, oldLoaded.showEdgeDims]).toEqual([false, false, false]);
     expect(loadUi(st).theme).toBe('system');
   });
   it('reveal goes to a step, opens More and shows the card', () => {
     useUi.getState().setCardOpen(false);
     useUi.getState().reveal({ step: 3, more: 'layout' });
     const s = useUi.getState();
-    expect([s.step, s.more.layout, s.cardOpen]).toEqual([3, true, true]);
+    // 'layout' stands for the three layout sections.
+    expect([s.step, s.more['layout-mix'], s.more['layout-blocks'], s.more['layout-advanced'], s.cardOpen]).toEqual([3, true, true, true, true]);
   });
   it('a step click always shows the card', () => {
     useUi.getState().setCardOpen(false);
@@ -235,6 +240,10 @@ describe('first blocks take the lot fabric', () => {
     useStore.getState().assignAllBlocks(null);
     useStore.getState().applyRoads(roads, 1);
     expect(useStore.getState().doc.zones.children.every((b) => b.program === undefined)).toBe(true);
-    expect(useStore.getState().lotColour).toBe('status');
+    // Colour is automatic until the person picks one: Program, then Compliance once a lot needs flex or relief.
+    expect(useStore.getState().lotColour).toBeNull();
+    expect(resolveLotColour(null, false)).toBe('typology');
+    expect(resolveLotColour(null, true)).toBe('status');
+    expect(resolveLotColour('typology', true)).toBe('typology');
   });
 });

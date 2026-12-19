@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { polygon } from '../geometry/index.ts';
 import { gradingLayoutFrom } from './gradeRun.ts';
 import { createRunner } from './runner.ts';
+import { gridBounds } from '../terrain/index.ts';
 import { useStore } from './store.ts';
 import { useUi } from './uiStore.ts';
 
@@ -15,7 +16,15 @@ export function useTerrain() {
     if (!ground) { r.cancel(); st.setTerrain({ status: 'idle', result: undefined, error: undefined }); return; }
     st.setTerrain({ status: 'running' });
     const timer = setTimeout(() => {
-      r.run('terrain', { ground }, (res) => useStore.getState().setTerrain({ status: 'done', result: res.result, error: undefined }),
+      r.run('terrain', { ground }, (res) => {
+        const s = useStore.getState();
+        s.setTerrain({ status: 'done', result: res.result, error: undefined });
+        // Ground with no site yet: the plan is not fitted to anything, so the ground can sit off screen. Frame it.
+        if (s.doc.boundary.length === 0 && res.result) {
+          const b = gridBounds(res.result.grid);
+          s.frameTo([{ x: b.minX, y: b.minY }, { x: b.maxX, y: b.maxY }]);
+        }
+      },
         (error) => useStore.getState().setTerrain({ status: 'error', error }));
     }, 150);
     return () => clearTimeout(timer);

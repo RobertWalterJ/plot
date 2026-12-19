@@ -3,6 +3,7 @@ import { allPresets, findPreset, loadCombined } from '../rulesets.ts';
 import { useStore } from '../store.ts';
 import { useUi } from '../uiStore.ts';
 import { More } from './More.tsx';
+import { QuickZoningPanel } from './YieldPanels.tsx';
 
 /** The by-law as one line (default Toronto) with Change; the rest sits under More. */
 export function BylawPanel() {
@@ -44,7 +45,7 @@ export function BylawPanel() {
         </label>
       )}
       {combined.error && <p className="note error">{combined.error}</p>}
-      <More id="rules" label="More">
+      <More id="rules" label="Advanced">
         <label className="field">
           <span>Accessibility</span>
           <select value={doc.accessId} onChange={(e) => run('Accessibility', { accessId: e.target.value, settings: {} }, 'access')} data-testid="access-select">
@@ -70,8 +71,9 @@ export function BylawPanel() {
             </select>
           </label>
         ))}
+        <div className="row" style={{ marginTop: 10 }}><button onClick={() => setEditor(true)} data-testid="edit-rulesets">Edit rulesets</button></div>
+        <section className="panel" aria-label="Quick zoning"><QuickZoningPanel /></section>
       </More>
-      <div className="row" style={{ marginTop: 10 }}><button onClick={() => setEditor(true)} data-testid="edit-rulesets">Edit rulesets</button></div>
     </section>
   );
 }

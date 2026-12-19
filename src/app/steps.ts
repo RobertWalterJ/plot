@@ -9,7 +9,7 @@ import { viewById } from './views.ts';
 
 const short = (label: string) => label.split(' (')[0]!.replace(/: Zoning By-law /, ' ');
 
-export function stepSummaries(doc: Doc, fabric: FabricResult | undefined, layout: ParkingLayout | null | undefined, viewId: string): [string, string, string, string, string] {
+export function stepSummaries(doc: Doc, fabric: FabricResult | undefined, layout: ParkingLayout | null | undefined, viewId: string, hasGround = false): [string, string, string, string, string, string] {
   const has = doc.boundary.length >= 3;
   const area = has ? polygonArea(polygon(doc.boundary)) / 1e4 : 0;
   const crs = isGeoreferenced(doc.georef) ? `, ${getCrs(doc.georef.crs).name.split(' / ').pop()}` : '';
@@ -20,5 +20,7 @@ export function stepSummaries(doc: Doc, fabric: FabricResult | undefined, layout
   const check = sub
     ? (fabric ? `${fabric.metrics.lots} lots, ${fabric.metrics.relief} relief` : 'No result yet')
     : (layout ? `${layout.metrics.stalls} stalls, ${layout.violations.length} relief` : 'No result yet');
-  return [site, rules, layoutText, check, viewById(viewId).label];
+  const analyse = !hasGround ? 'No ground yet' : viewId === 'grading' ? 'Grading' : 'Terrain';
+  const exportLabel = viewId === 'grading' ? 'Mock-up' : viewById(viewId).label;
+  return [site, rules, layoutText, check, analyse, exportLabel];
 }

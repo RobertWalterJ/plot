@@ -17,7 +17,7 @@ export const SHORTCUTS: [string, string][] = [
   ['I', 'Isolate the selection'],
   ['T', 'Terrain view on or off (with a topo imported)'],
   ['Drag a label', 'Change a number; Shift fine, Ctrl round, click to type'],
-  ['1 to 5', 'Go to a step'],
+  ['1 to 6', 'Go to a step'],
 ];
 
 export function Shortcuts() {

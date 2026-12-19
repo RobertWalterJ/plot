@@ -138,16 +138,16 @@ function LayoutYield() {
   return (
     <>
       <LandBudget r={r} />
-      {groups.map((g) => (
-        <section className="panel" key={g.id} aria-label={g.title} data-testid={`yield-group-${g.id}`}>
-          <h2>{g.title}</h2>
+      {groups.map((g, i) => (
+        <details className="quiet group" key={g.id} open={i === 0} aria-label={g.title} data-testid={`yield-group-${g.id}`}>
+          <summary>{g.title}</summary>
           <table className="req"><tbody>{g.metrics.map((m) => <MetricRow key={m.key} m={m} r={r} />)}</tbody></table>
           {g.id === 'parkland' && r.parkland && (
             <p className="muted small" data-testid="parkland-line">
               {r.parkland.exempt ? 'Exempt from parkland.' : `Land: ${fmt.n0(r.parkland.landM2)} m\u00b2. Cash-in-lieu: ${fmt.n0(r.parkland.cashEquivalentM2)} m\u00b2 of land value${r.parkland.cashValue !== null ? `, $${fmt.n0(r.parkland.cashValue)}` : ''}.`}
             </p>
           )}
-        </section>
+        </details>
       ))}
       {r.violations.length > 0 && (
         <section className="panel" aria-label="Limits broken" data-testid="yield-violations">
@@ -248,56 +248,21 @@ export function QuickYieldPanel() {
 
 type Tab = 'layout' | 'quick' | 'scenarios';
 
-/** The Yield card: land budget and yield of the layout, Quick yield, and scenarios. Opens from the results strip, the Check step or the palette. */
-export function YieldCard() {
-  const open = useUi((s) => s.yieldOpen);
-  const setOpen = useUi((s) => s.setYieldOpen);
+/** The "Yield and scenarios" tab of the Check card: land budget and yield of the layout, Quick yield, and scenarios. */
+export function YieldTabs() {
   const active: Tab = useUi((s) => s.yieldTab);
   const pick = (t: Tab) => useUi.getState().setYieldTab(t);
-  if (!open) return null;
   return (
-    <aside className="yieldcard machine" aria-label="Yield" data-testid="yield-card">
-      <header><span>Yield</span><button onClick={() => setOpen(false)} aria-label="Close yield" data-testid="yield-close">Close</button></header>
-      <div className="body">
-        <div className="seg" role="group" aria-label="Yield views" style={{ marginBottom: 10 }}>
-          {([['layout', 'Layout'], ['quick', 'Quick yield'], ['scenarios', 'Scenarios']] as const).map(([id, label]) => (
-            <button key={id} className={active === id ? 'on' : ''} aria-pressed={active === id} onClick={() => pick(id)} data-testid={`yield-tab-${id}`}>{label}</button>
-          ))}
-        </div>
-        {active === 'layout' && <LayoutYield />}
-        {active === 'quick' && <QuickYieldPanel />}
-        {active === 'scenarios' && <ScenarioPanel />}
+    <div data-testid="yield-card">
+      <div className="seg" role="group" aria-label="Yield views" style={{ marginBottom: 10 }}>
+        {([['layout', 'Layout'], ['quick', 'Quick yield'], ['scenarios', 'Scenarios']] as const).map(([id, label]) => (
+          <button key={id} className={active === id ? 'on' : ''} aria-pressed={active === id} onClick={() => pick(id)} data-testid={`yield-tab-${id}`}>{label}</button>
+        ))}
       </div>
-    </aside>
-  );
-}
-
-/** A short yield section in the Check step. */
-export function YieldCheck() {
-  const r = useLayoutYield();
-  const setOpen = useUi((s) => s.setYieldOpen);
-  const setWhy = useUi((s) => s.setWhy);
-  const line = (key: string, label?: string) => {
-    const m = r?.byKey[key];
-    if (!m) return null;
-    return <><dt>{label ?? m.label}</dt><dd><button className="link" onClick={() => setWhy({ kind: 'card', why: whyMetric(m, r!) })} data-testid={`check-${key}`} aria-label={`Why: ${m.label}`}>{fmtMetric(m)}</button></dd></>;
-  };
-  return (
-    <section className="panel" aria-label="Yield" data-testid="yield-check">
-      <h2>Yield</h2>
-      {r ? (
-        <dl className="facts">
-          {line('density.netResidentialUph', 'Units per net residential ha')}
-          {line('peopleAndJobs.perGrossHa', 'People and jobs per gross ha')}
-          {line('target.deltaPerHa', 'Against the density target')}
-          {line('parkland.requiredLandM2', 'Parkland to convey')}
-        </dl>
-      ) : <p className="muted small">Needs a subdivision with lots.</p>}
-      <div className="row">
-        <button onClick={() => setOpen(true, 'layout')} data-testid="open-yield">Open yield</button>
-        <button onClick={() => { setOpen(true, 'quick'); }} data-testid="open-quick-yield">Quick yield</button>
-      </div>
-    </section>
+      {active === 'layout' && <LayoutYield />}
+      {active === 'quick' && <QuickYieldPanel />}
+      {active === 'scenarios' && <ScenarioPanel />}
+    </div>
   );
 }
 

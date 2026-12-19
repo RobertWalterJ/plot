@@ -148,7 +148,7 @@ Note: 3.2.5.6 governs routes to large buildings (site plans, apartment blocks). 
 | Standard | Value | Source | Clause / page | Access |
 |---|---|---|---|---|
 | Lot frontage, Toronto 569-2013 | "the horizontal distance between the side lot lines of a lot, or the projection of the side lot lines, measured along a straight line drawn perpendicular to the lot centreline at the required minimum front yard setback" | S15 | 800.50(445) | Free |
-| Lot centreline | "a straight line joining the midpoint of the front lot line and the midpoint of the rear lot line" | S15 | 800.50(435) | Free |
+| Lot centreline | "a straight line joining the midpoint of the front lot line and the midpoint of the rear lot line" | S15 | 800.50(430) | Free |
 | Lot depth | Horizontal distance between front and rear lot lines, measured along the lot centreline | S15 | 800.50(440) | Free |
 | Front lot line, front yard setback | Front lot line is the line or contiguous lines dividing a lot from a street. Front yard setback is measured at a right angle from the front lot line to the nearest main wall | S15 | 800.50(275), (290) | Free |
 | Effect on curved lots | Frontage is a chord at the setback line, not arc length. A pie-shaped lot on a bulb has its required frontage tested at the setback depth, where it is wider than at the street line | S15 | derived | Interpretation, [VERIFY] with a zoning examiner |

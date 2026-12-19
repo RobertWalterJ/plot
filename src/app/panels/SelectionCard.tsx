@@ -32,6 +32,7 @@ export function SelectionCard() {
   const optionIndex = useStore((s) => s.optionIndex);
   const select = useStore((s) => s.select);
   const setDetails = useUi((s) => s.setDetails);
+  const detailsOpen = useUi((s) => s.detailsOpen);
   const viewId = useUi((s) => s.view);
   const grade = useStore((s) => s.grade);
   const st = useStore.getState;
@@ -70,8 +71,8 @@ export function SelectionCard() {
     : kind === 'street' ? `Street ${doc.streets.findIndex((x) => x.id === street!.id) + 1}` : kind === 'edge' ? `Edge ${selection.edge! + 1}` : block!.name;
 
   return (
-    <aside className="selcard machine" style={{ left, top }} aria-label="Selection" data-testid="selection-card" data-kind={kind}>
-      <header><span>{title}</span><button onClick={() => select({})} aria-label="Deselect" data-testid="selection-close">Esc</button></header>
+    <aside className={`selcard machine${hasDetails && detailsOpen ? ' wide' : ''}`} style={{ left, top }} aria-label="Selection" data-testid="selection-card" data-kind={kind}>
+      <header><span>{title}</span><button onClick={() => select({})} aria-label="Close and deselect" title="Close (Esc)" data-testid="selection-close">{'\u00d7'}</button></header>
       <div className="body">
         {kind === 'lot' && (
           <>
@@ -127,7 +128,12 @@ export function SelectionCard() {
             </label>
           </>
         )}
-        {hasDetails && <div className="row"><button onClick={() => setDetails(true)} data-testid="selection-details">Details</button></div>}
+        {hasDetails && (
+          <div className="more">
+            <button className="more-toggle" aria-expanded={detailsOpen} onClick={() => setDetails(!detailsOpen)} data-testid="selection-details"><span>Details</span><span aria-hidden="true">{detailsOpen ? '\u2212' : '+'}</span></button>
+            {detailsOpen && <div className="more-body" data-testid="details-card"><DetailsBody /></div>}
+          </div>
+        )}
       </div>
     </aside>
   );
@@ -168,23 +174,11 @@ function StreetBody({ id }: { id: string }) {
   );
 }
 
-/** The full table for what is selected: a floating card with the existing detail panels. */
-export function DetailsCard() {
-  const open = useUi((s) => s.detailsOpen);
-  const setDetails = useUi((s) => s.setDetails);
+/** The full table for what is selected: the existing detail panels, as a section of the selection card. */
+function DetailsBody() {
   const selection = useStore((s) => s.selection);
-  const sub = useStore((s) => s.sub);
-  const hasThing = !!selection.lot || selection.massing !== undefined || selection.remnant !== undefined || (!!selection.zone && !selection.street);
-  if (!open || !hasThing) return null;
-  const fabric = sub.fabric;
+  const fabric = useStore((s) => s.sub.fabric);
   const isMassing = selection.massing !== undefined && !!fabric?.massings[selection.massing];
   const isLotOrRemnant = !!selection.lot || selection.remnant !== undefined;
-  return (
-    <aside className="details machine" aria-label="Details" data-testid="details-card">
-      <header><span>Details</span><button onClick={() => setDetails(false)} aria-label="Close details" data-testid="details-close">Close</button></header>
-      <div className="body">
-        {isMassing ? <MassingDetail /> : isLotOrRemnant ? <LotDetail /> : <ZonePanel />}
-      </div>
-    </aside>
-  );
+  return isMassing ? <MassingDetail /> : isLotOrRemnant ? <LotDetail /> : <ZonePanel />;
 }

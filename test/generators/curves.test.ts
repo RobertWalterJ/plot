@@ -169,14 +169,14 @@ describe('street ends and corners', () => {
     expect(r.unchecked.map((u) => u.ruleId)).not.toContain('road.centreline.radius.min');
   });
 
-  it('property: blocks, remnants and right-of-way tile the site, with curves, bulbs and corners', () => {
+  it('property: blocks, remnants and right-of-way tile the site, with curves, bulbs and corners', async () => {
     const coord = fc.integer({ min: 30, max: 270 });
     const street = fc.record({
       pts: fc.array(fc.tuple(coord, coord), { minLength: 2, maxLength: 4 }),
       corner: fc.integer({ min: 0, max: 60 }),
       cul: fc.boolean(),
     });
-    fc.assert(fc.property(fc.array(street, { minLength: 1, maxLength: 3 }), (ss) => {
+    await fc.assert(fc.property(fc.array(street, { minLength: 1, maxLength: 3 }), (ss) => {
       const centrelines: Centreline[] = ss.map((s, i) => ({ id: `S${i}`, roadClass: 'minor-local', points: s.pts.map(([x, y]) => pt(x!, y!)), corner: s.corner, culDeSac: s.cul }));
       const r = generateRoads({ site: block, centrelines, rules: dips });
       expectTiling(r, block);

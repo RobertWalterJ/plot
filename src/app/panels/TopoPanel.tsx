@@ -130,9 +130,8 @@ export function TopoPanel() {
         <input ref={file} type="file" accept=".dxf,.csv,.txt,.tif,.tiff" hidden data-testid="topo-input"
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.arrayBuffer().then((b) => importTopo(f.name, new Uint8Array(b))); e.target.value = ''; }} />
         {ground && <button onClick={remove} data-testid="remove-topo">Remove</button>}
-        <button disabled title="Open elevation data is not built in yet. Import a DEM (GeoTIFF) to use one." data-testid="open-elevation">Use open elevation data</button>
       </div>
-      {!ground && <p className="muted small">DXF, CSV (PNEZD) or GeoTIFF. Open elevation data is not built in yet: import a DEM file to use one.</p>}
+      {!ground && <p className="muted small">DXF, CSV (PNEZD) or a GeoTIFF DEM.</p>}
       {flow.error && <p className="note error" data-testid="topo-error">{flow.error}</p>}
       {ground && (
         <>
@@ -143,7 +142,6 @@ export function TopoPanel() {
             <dt>Datum</dt><dd data-testid="topo-datum-line">{ground.datum || 'not recorded'}{ground.verticalOffset ? `, ${ground.verticalOffset > 0 ? '+' : ''}${ground.verticalOffset} m` : ''}</dd>
           </dl>
           <WarningList warnings={warnings} />
-          <TerrainControls />
           <More id="topo" label="Datum, units and layers"><TopoDetails g={ground} /></More>
         </>
       )}

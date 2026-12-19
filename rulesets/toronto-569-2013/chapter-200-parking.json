@@ -6,7 +6,7 @@
   "document": "City of Toronto Zoning By-law 569-2013, as amended (Office Consolidation)",
   "sourceVersion": "Version Date: July 31, 2024, including City-wide Amendments up to April 30, 2026",
   "sourceUrl": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter200.htm",
-  "review": "Transcribed 2026-12-18 from the office consolidation web pages for Chapter 200 (Section 200.5), Section 200.15 and Chapter 800 definitions. Readings decided by the maintainer on 2026-12-18: the By-law 579-2017 accessible standard is the default although under appeal; fractional accessible rates round up; 'each additional 100 square metres' is pro rata, then rounded up; the parallel-space clause 200.5.1.10(2)(C) governs parallel spaces as the specific provision. Values are not yet marked verified. Open items are in rulesets/OPEN_QUESTIONS.md.",
+  "review": "Transcribed 2026-12-18 from the office consolidation web pages for Chapter 200 (Section 200.5), Section 200.15 and Chapter 800 definitions, and checked on 2026-12-19 against the office consolidation text (Office Consolidation July 31, 2024, including City-wide Amendments to April 30, 2026). Readings decided by the maintainer on 2026-12-18: the By-law 579-2017 accessible standard is the default although under appeal; fractional accessible rates round up; 'each additional 100 square metres' is pro rata, then rounded up; the parallel-space clause 200.5.1.10(2)(C) governs parallel spaces as the specific provision. Status 'verified' means the value and the cited text agree; readings that are decisions are named in rule notes. Open items are in rulesets/OPEN_QUESTIONS.md.",
   "rules": [
     {
       "id": "parking.driveAisle.width",
@@ -27,7 +27,7 @@
         "clause": "200.5.1(3)",
         "text": "The following are the minimum drive aisle widths:"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "stallAngle >= 70 && stallAngle <= 90",
@@ -49,7 +49,7 @@
             "clause": "200.5.1(3)(B)",
             "text": "If the centreline of a parking space is at an interior angle from 50 to less than 70 degrees to the centreline of the drive aisle providing vehicle access, the minimum width for that drive aisle is 5.5 metres for each aisle;",
             "amendedBy": [
-              "0559-2014 (OMB PL130592)"
+              "559-2014 (OMB PL130592)"
             ]
           }
         },
@@ -61,7 +61,7 @@
             "clause": "200.5.1(3)(C)",
             "text": "If the centreline of a parking space is at an interior angle of less than 50 degrees from the centreline of the drive aisle providing vehicle access, the minimum width for that drive aisle is 4.0 metres for each aisle.",
             "amendedBy": [
-              "0559-2014 (OMB PL130592)"
+              "559-2014 (OMB PL130592)"
             ]
           }
         }
@@ -85,7 +85,7 @@
         "clause": "200.5.1.10(2)",
         "text": "A parking space is subject to the following:"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "parallel",
@@ -141,7 +141,7 @@
         "clause": "200.5.1.10(2)",
         "text": "A parking space is subject to the following:"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "parallel",
@@ -183,7 +183,7 @@
         "clause": "200.5.1.10(2)(A)(iii)",
         "text": "(iii) vertical clearance of 2.0 metres;"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 2.0,
       "notes": "Same value in (2)(B)(iii) and (2)(C)(iii). Under 200.5.1.10(4) the clearance extends over the whole space, excluding a wheel stop under 18.0 cm high."
     },
@@ -223,7 +223,7 @@
         "clause": "200.5.1.10(3)(B)",
         "text": "The maximum dimensions for a parking space are: ... (B) width of 3.2 metres"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 3.2
     },
     {
@@ -237,7 +237,7 @@
         "clause": "200.5.1.10(2)(D)(i)",
         "text": "The side of a parking space is obstructed if any part of a fixed object such as a wall, column, bollard, fence or pipe is situated: (i) within 0.3 metres of the side of the parking space, measured at right angles, and"
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 0.3
     },
     {
@@ -251,7 +251,7 @@
         "clause": "200.5.1.10(2)(D)(ii)",
         "text": "(ii) more than 1.0 metre from the front or rear of the parking space."
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 1.0,
       "notes": "The by-law says 'more than', so an object exactly 1.0 m from the end does not obstruct. Generators must use a strict comparison here."
     },
@@ -277,7 +277,7 @@
         "clause": "200.5.1.10(14)",
         "text": "Parking spaces must be equipped with an energized outlet, which is clearly marked and identified for electric vehicle charging, in accordance with the following:"
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "residentialDwellingSpace",
@@ -325,10 +325,14 @@
       ],
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
-        "clause": "200.15.1",
-        "text": "Regulations Applying to Accessible Parking Spaces: General"
+        "clause": "200.15.1(1)(A) and 200.15.1(2)(A)",
+        "text": "An accessible parking space must have the following minimum dimensions: (A) length of 5.6 metres; ... The minimum dimensions of an accessible parking space that is adjacent and parallel to a drive aisle from which vehicle access is provided is: (A) length of 7.1 metres;",
+        "amendedBy": [
+          "579-2017",
+          "579-2017 Under Appeal"
+        ]
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "parallel",
@@ -351,7 +355,8 @@
             "text": "An accessible parking space must have the following minimum dimensions: (A) length of 5.6 metres;"
           }
         }
-      ]
+      ],
+      "notes": "Section 200.15 is 'Regulations Applying to Accessible Parking Spaces'; 200.15.1 is 'General'. The earlier text of 200.15.1(1) (3.9 m wide) has the same 5.6 m length."
     },
     {
       "id": "parking.accessible.width",
@@ -367,8 +372,12 @@
       ],
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
-        "clause": "200.15.1",
-        "text": "Regulations Applying to Accessible Parking Spaces: General"
+        "clause": "200.15.1(1)(B) and 200.15.1(2)(B)",
+        "text": "An accessible parking space must have the following minimum dimensions: (A) length of 5.6 metres; (B) width of 3.4 metres; and (C) vertical clearance of 2.1 metres; ... The minimum dimensions of an accessible parking space that is adjacent and parallel to a drive aisle from which vehicle access is provided is: (A) length of 7.1 metres; (B) width of 2.6 metres; and (C) vertical clearance of 2.1 metres;",
+        "amendedBy": [
+          "579-2017",
+          "579-2017 Under Appeal"
+        ]
       },
       "status": "under-appeal",
       "cases": [
@@ -406,7 +415,7 @@
           }
         }
       ],
-      "notes": "Set by the accessibleStandard option. The 579-2017 version (default) pairs the 3.4 m space with the 1.5 m barrier free aisle in parking.accessible.barrierFreeAisle.width."
+      "notes": "Set by the accessibleStandard option. The 579-2017 version (default) pairs the 3.4 m space with the 1.5 m barrier free aisle in parking.accessible.barrierFreeAisle.width, and is marked 'Under Appeal' in the consolidation. A space adjacent and parallel to the drive aisle is held to 2.6 m by 200.15.1(2)(B) (By-law 579-2017, not marked under appeal) under both options. Toronto does not require 3.4 m for every accessible space: a parallel Type B space is 2.6 m, and a parallel Type A space stays at the provincial 3.4 m (O. Reg. 191/11, 80.34)."
     },
     {
       "id": "parking.accessible.verticalClearance",
@@ -418,7 +427,7 @@
         "clause": "200.15.1(1)(C)",
         "text": "(C) vertical clearance of 2.1 metres."
       },
-      "status": "transcribed",
+      "status": "verified",
       "value": 2.1,
       "notes": "The same 2.1 m appears in both versions of 200.15.1(1) and in 200.15.1(2)(C) for parallel accessible spaces."
     },
@@ -486,12 +495,12 @@
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
         "clause": "200.15.10.5(1)",
-        "text": "If the number of parking spaces associated with dwelling units and dwelling rooms is 5 or more, or if the number of parking spaces associated with uses other than dwelling units and dwelling rooms is 1 or more, clearly identified accessible parking spaces must be provided on the same lot as every building or structure erected or enlarged, in compliance with the greater of the number of accessible parking spaces required by Table 200.15.10.5 Minimum Parking Spaces Rates for Accessible Parking Spaces below or with 200.15.10.5(1)(A) to (E).",
+        "text": "If the number of parking spaces associated with dwelling units and dwelling rooms is 5 or more, or if the number of parking spaces associated with uses other than dwelling units and dwelling rooms is 1 or more, clearly identified accessible parking spaces must be provided on the same lot as every building or structure erected or enlarged, in compliance with the greater of the number of accessible parking spaces required by Table 200.15.10.5 – Minimum Parking Spaces Rates for Accessible Parking Spaces below or with 200.15.10.5(1)(A) to (E).",
         "amendedBy": [
           "223-2025"
         ]
       },
-      "status": "transcribed",
+      "status": "verified",
       "rounding": {
         "mode": "up"
       },
@@ -563,12 +572,12 @@
       "citation": {
         "document": "City of Toronto Zoning By-law 569-2013",
         "clause": "Table 200.15.10.5",
-        "text": "Resident Requirement for a Dwelling Unit in an Apartment Building, Assisted Housing or a Mixed Use Building: Accessible parking spaces must be provided at a minimum rate of: (A) In Parking Zone A, 0.02 for each dwelling unit (B) In Parking Zone B and in all other areas of the city, 0.025 for each dwelling unit",
+        "text": "Resident Requirement for a Dwelling Unit in an Apartment Building, Assisted Housing or a Mixed Use Building Accessible parking spaces must be provided at a minimum rate of: (A) In Parking Zone A, 0.02 for each dwelling unit (B) In Parking Zone B and in all other areas of the city, 0.025 for each dwelling unit",
         "amendedBy": [
           "223-2025"
         ]
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "parkingZone == 'A'",
@@ -579,7 +588,7 @@
           "expr": "dwellingUnits * 0.025"
         }
       ],
-      "notes": "Rounded up, following the accessible rounding rule in 200.15.10.5(1)(E) (maintainer decision; the table itself is silent). Compare against parking.accessible.count.shareOfProvided and take the greater.",
+      "notes": "Rounded up, following the accessible rounding rule in 200.15.10.5(1)(E) (maintainer decision; the table itself is silent). Compare against parking.accessible.count.shareOfProvided and take the greater. Table 200.15.10.5 also gives \"Multiple Dwelling Unit Building\" residents a minimum rate of 0.05 for each dwelling unit; not transcribed.",
       "rounding": {
         "mode": "up"
       }
@@ -606,7 +615,7 @@
           "223-2025"
         ]
       },
-      "status": "transcribed",
+      "status": "verified",
       "cases": [
         {
           "when": "gfa <= 500",
@@ -617,7 +626,7 @@
           "expr": "1 + 0.05 * (gfa - 500) / 100"
         }
       ],
-      "notes": "Pro rata (fractions of 100 square metres count), then the total is rounded up, following 200.15.10.5(1)(E) (maintainer decision). Example: 1,150 m2 gives 1 + 0.05 x 6.5 = 1.325, so 2 spaces. Compare against parking.accessible.count.shareOfProvided and take the greater.",
+      "notes": "Pro rata (fractions of 100 square metres count), then the total is rounded up, following 200.15.10.5(1)(E) (maintainer decision). Example: 1,150 m2 gives 1 + 0.05 x 6.5 = 1.325, so 2 spaces. Compare against parking.accessible.count.shareOfProvided and take the greater. The rates are verified; pro rata and rounding are the maintainer's decision, as the table is silent.",
       "rounding": {
         "mode": "up"
       }

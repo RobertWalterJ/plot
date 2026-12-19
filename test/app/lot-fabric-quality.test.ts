@@ -96,9 +96,10 @@ describe('lot fabric on the sample suburb (curvilinear pattern)', () => {
   it('reaches a suburban net density (one unit a lot, over block area)', () => {
     const net = suburb.fab.lots.length / (totalArea(suburb.roads.blocks) / 1e4);
     // Before this rework: 81 lots, 8.7 units/ha. The rest of the blocks are labelled back land.
-    // The improved sample streets gave 178 lots (20.5 units/ha) before the lot shape rules; with them, 136 (15.7).
-    expect(suburb.fab.lots.length).toBeGreaterThanOrEqual(130);
-    expect(net).toBeGreaterThan(15);
+    // The improved sample streets gave 178 lots (20.5 units/ha) before the lot shape rules; with them, at first 134 (15.4),
+    // and 167 (19.2) once the generator cut well-shaped lots in the first place rather than merging the misshapen ones.
+    expect(suburb.fab.lots.length).toBeGreaterThanOrEqual(165);
+    expect(net).toBeGreaterThan(19);
   });
 
   it('runs interior side lot lines within 5 degrees of the street normal', () => {
@@ -165,8 +166,8 @@ describe('lot fabric partitions any block it is given', () => {
     });
   };
 
-  it('lots and remnants fill a skewed block between two streets exactly (property)', () => {
-    fc.assert(fc.property(
+  it('lots and remnants fill a skewed block between two streets exactly (property)', async () => {
+    await fc.assert(fc.property(
       fc.integer({ min: 50, max: 90 }), fc.integer({ min: 120, max: 260 }), fc.integer({ min: -25, max: 25 }), fc.integer({ min: -15, max: 15 }),
       (depth, length, skew, tilt) => {
         const a = pt(0, 0), b = pt(length, tilt), c = pt(length + skew, depth + tilt), d = pt(skew, depth);
@@ -182,8 +183,8 @@ describe('lot fabric partitions any block it is given', () => {
     ), { numRuns: 25, seed: 7 });
   });
 
-  it('lots and remnants fill a block wrapped round a curve exactly (property)', () => {
-    fc.assert(fc.property(fc.integer({ min: 40, max: 120 }), fc.integer({ min: 60, max: 150 }), (radius, sweep) => {
+  it('lots and remnants fill a block wrapped round a curve exactly (property)', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 40, max: 120 }), fc.integer({ min: 60, max: 150 }), (radius, sweep) => {
       // An annular sector: street on the inside arc, back land beyond.
       const arc = (r: number) => Array.from({ length: 25 }, (_, k) => { const t = (k / 24) * (sweep * Math.PI / 180); return pt(r * Math.cos(t), r * Math.sin(t)); });
       const inner = arc(radius), outer = arc(radius + 60).reverse();

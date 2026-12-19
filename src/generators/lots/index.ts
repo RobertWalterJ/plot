@@ -20,17 +20,23 @@
  *     widened by the ruleset's flanking street setback where one applies.
  *  4. Cut side lot lines along the frontage normal: square on straight runs,
  *     radial on arcs, so lots around a turning circle are pies.
- *  5. Measure each lot as the by-law defines it, merge any lot that falls
- *     short into its neighbour, then fold leftover pieces below the minimum
- *     lot area into a touching lot where the result still complies. What is
- *     left becomes a labelled block (walkway, park or future development).
- *  6. Place the building envelope from the setbacks and check every lot.
+ *  5. Measure each lot as the by-law defines it and against the shape rules.
+ *     A lot that falls short is reshaped first: widened from the lots along
+ *     the whole run, given free land between its own side lines, or cut back
+ *     by a straight rear line square to its centreline. Only then is it
+ *     merged into its neighbour, or left out if the merged lot would still
+ *     fail. Fold leftover pieces below the minimum lot area into a touching
+ *     lot where the result still complies. What is left becomes a labelled
+ *     block (walkway, park or future development).
+ *  6. Draw each side lot line as one edge, moving shared points together in
+ *     every neighbour, and measure again any lot whose outline moved.
+ *  7. Place the building envelope from the setbacks and check every lot.
  *
  * Every dimension comes from the ruleset or the user's design choices.
  * Pure function.
  */
 import {
-  bufferLine, chordLength, difference, intersection, pointInPolygon, polygonArea, pt, totalArea, union, bounds, offset,
+  bufferLine, chordLength, difference, intersection, pointInPolygon, polygonArea, pt, totalArea, union, bounds, offset, TOL,
   type Polygon, type Pt,
 } from '../../geometry/index.ts';
 import {
@@ -178,13 +184,19 @@ interface Strip {
 
 interface Sizing { typology: Typology; width: number; module: number }
 
-interface Slot { s0: number; s1: number; t: Typology; openStart: boolean; openEnd: boolean; merged: boolean }
+interface Slot { s0: number; s1: number; t: Typology; openStart: boolean; openEnd: boolean; merged: boolean; /** No lot: the land joins the leftover. */ void?: boolean }
 
 /** What a built lot needs to be measured again after it takes in a leftover piece. */
 /** Options carried through lot building: the ruleset resolve options and the shape tolerances. */
-type BuildOpts = ResolveOptions & { shape: ShapeParams; /** Right-of-way polygons, to confirm a front lot line really faces a street. */ row: Polygon[] };
+type BuildOpts = ResolveOptions & {
+  shape: ShapeParams;
+  /** Right-of-way polygons, to confirm a front lot line really faces a street. */
+  row: Polygon[];
+  /** Land in each block piece that no band will cut lots from, which a notched lot may take in to square itself up. */
+  free?: Map<number, Polygon[]>;
+};
 
-interface Built { lot: Lot; short: boolean; /** Failed a shape rule (landlocked, neck, spike, wedge) rather than a size standard. */ shapeBad: boolean; strip: Strip; slot: Slot; u0: number; u1: number; corner: boolean; /** Area before any leftover was folded in (m²). */ base?: number }
+interface Built { lot: Lot; short: boolean; /** Makes the building envelope, once the lot is final. */ envelope: () => Polygon | null; /** Failed a shape rule (landlocked, neck, spike, wedge) rather than a size standard. */ shapeBad: boolean; strip: Strip; slot: Slot; u0: number; u1: number; corner: boolean; /** Area before any leftover was folded in (m²). */ base?: number; /** Took in a hairline tail, so keeps its vertices (see straighten). */ tail?: boolean }
 
 interface Design {
   /** Depth the band stops at when the block is deep (m). */
@@ -207,6 +219,10 @@ const REACH_TOLERANCE = 0.05;
 const FAR = 1e4;                     // length used to extend construction lines (m)
 /** Frontage counts as facing a ray when its normal is more than about 107 degrees from the ray: opposite streets, not a corner. A geometric test, not a standard. */
 const FACING = 0.3;
+/** Widening a short lot: tries before it is merged instead (a lot short of a size standard, of a shape rule), and the share of its width a shape fix asks for at least. Search settings. */
+const SIZE_TRIES = 3;
+const SHAPE_TRIES = 2;
+const SHAPE_NUDGE = 0.15;
 /** Reflex corners are filled with rays at most this far apart (radians): a drawing tolerance. */
 const FAN_STEP = Math.PI / 18;
 /** How far past the end of a back edge a ray may pass and still count as reaching it (m): a drawing tolerance. */
@@ -290,8 +306,17 @@ export function generateLots(input: LotInput): LotResult {
       for (const sl of slots) { sl.s0 += strip.uLo; sl.s1 += strip.uLo; }
       pending.push({ strip, slots });
     }
+    // Land no band will cut lots from: a lot notched by it can take it in.
+    const free = new Map<number, Polygon[]>();
+    for (const i of new Set(pending.map((p) => p.strip.piece))) {
+      free.set(i, difference([pieces[i]!.poly], [...built[i]!.map((b) => b.lot.polygon), ...pending.filter((p) => p.strip.piece === i).flatMap((p) => p.strip.poly)]).filter((q) => polygonArea(q) > 1e-6));
+    }
+    opts.free = free;
     for (const p of pending) {
-      let cut = cutStrip(p.strip, p.slots, rules, mode, opts);
+      const memo = new Map<string, Built>();
+      const recut = () => cutStrip(p.strip, p.slots, rules, mode, opts, memo);
+      let cut = recut();
+      const widened = new Map<Slot, number>();
       // As-of-right never leaves a short lot. First widen it into the slack of its neighbours (side lines
       // converge where a court stem meets its bulb); failing that, merge it into a neighbour. Re-cut each time.
       for (let guard = 0; mode !== 'relief' && guard < 4 * p.slots.length; guard++) {
@@ -299,7 +324,7 @@ export function generateLots(input: LotInput): LotResult {
         if (bad < 0) break;
         const b = cut[bad]!, w = p.slots[bad]!.s1 - p.slots[bad]!.s0;
         const reqF = b.lot.requirements.frontage?.value ?? 0, reqA = b.lot.requirements.area?.value ?? 0;
-        const need = NUDGE * Math.max(reqF - b.lot.frontage, b.lot.area > 0 ? (reqA / b.lot.area - 1) * w : w, 0) + 1e-3;
+        let need = NUDGE * Math.max(reqF - b.lot.frontage, b.lot.area > 0 ? (reqA / b.lot.area - 1) * w : w, 0) + 1e-3;
         const slack = (k: number) => {
           const o = cut[k];
           if (!o || o.short) return 0;
@@ -308,13 +333,27 @@ export function generateLots(input: LotInput): LotResult {
           const a = o.lot.area > 0 ? (1 - (o.lot.requirements.area?.value ?? 0) / o.lot.area) * ow : 0;
           return Math.max(0, Math.min(f, a) / NUDGE);
         };
-        const left = slack(bad - 1), right = slack(bad + 1);
-        if (!b.shapeBad && left + right >= need && guard < 2 * p.slots.length) {
-          const fromLeft = need * left / (left + right), fromRight = need - fromLeft;
-          if (bad > 0) { p.slots[bad]!.s0 -= fromLeft; p.slots[bad - 1]!.s1 -= fromLeft; }
-          if (bad + 1 < p.slots.length) { p.slots[bad]!.s1 += fromRight; p.slots[bad + 1]!.s0 += fromRight; }
-          cut = cutStrip(p.strip, p.slots, rules, mode, opts);
-          continue;
+        // Take the width from the nearest lots that can spare it, along the whole run if need be, by moving
+        // every side line between them. A lot short of a shape rule gets a couple of tries before it is merged.
+        const gives = p.slots.map((_, k) => (k === bad ? 0 : slack(k)));
+        const tries = widened.get(p.slots[bad]!) ?? 0;
+        if (b.shapeBad) {
+          const wv = b.lot.violations.find((v) => v.ruleId === 'lot.shape.width.min');
+          need = Math.max(need, wv ? NUDGE * (wv.required - wv.provided) : 0, SHAPE_NUDGE * w);
+        }
+        const take = (b.shapeBad ? tries < SHAPE_TRIES : tries < SIZE_TRIES) && gives.reduce((a, v) => a + v, 0) >= need ? spread(gives, bad, need) : null;
+        if (take) {
+          widened.set(p.slots[bad]!, tries + 1);
+          const before = p.slots.map((x) => [x.s0, x.s1] as const);
+          // Side line between slot k and k+1 moves by the width passed across it toward the short lot.
+          let moved = 0;
+          for (let k = 0; k < bad; k++) { moved += take[k]!; p.slots[k]!.s1 -= moved; p.slots[k + 1]!.s0 -= moved; }
+          moved = 0;
+          for (let k = p.slots.length - 1; k > bad; k--) { moved += take[k]!; p.slots[k]!.s0 += moved; p.slots[k - 1]!.s1 += moved; }
+          const next = recut();
+          // Keep the move only if no lot that complied falls short.
+          if (next.every((x, k) => !x.short || cut[k]!.short)) { cut = next; continue; }
+          for (let k = 0; k < p.slots.length; k++) { p.slots[k]!.s0 = before[k]![0]; p.slots[k]!.s1 = before[k]![1]; }
         }
         if (p.slots.length < 2) break;
         // Merge with the neighbour it shares the longest edge with.
@@ -322,8 +361,18 @@ export function generateLots(input: LotInput): LotResult {
         const next = bad + 1 < p.slots.length ? sharedLength(b.lot.polygon, cut[bad + 1]!.lot.polygon) : -1;
         const i = next >= prev ? bad : bad - 1;
         const keep = bad === i ? p.slots[i + 1]! : p.slots[i]!;
+        const pair = p.slots.slice(i, i + 2);
         p.slots.splice(i, 2, { s0: p.slots[i]!.s0, s1: p.slots[i + 1]!.s1, t: keep.t, openStart: p.slots[i]!.openStart, openEnd: p.slots[i + 1]!.openEnd, merged: true });
-        cut = cutStrip(p.strip, p.slots, rules, mode, opts);
+        const merged = recut();
+        // A short lot that is still short when merged would only spoil its neighbour: leave its land
+        // out instead, to join the lot behind or a labelled block.
+        if (merged[i]!.short && !pair.some((x) => x.void)) {
+          p.slots.splice(i, 1, ...pair);
+          p.slots[bad] = { ...p.slots[bad]!, void: true };
+          cut = recut();
+          continue;
+        }
+        cut = merged;
       }
       // The design ratio, likewise: widen a lot that came out too deep for its width, where its neighbours can spare it.
       const narrow = (b: Built) => !b.short && b.lot.frontage > 0 && b.lot.depth / b.lot.frontage > design.ratio;
@@ -345,7 +394,7 @@ export function generateLots(input: LotInput): LotResult {
         const fromLeft = need * left / (left + right), fromRight = need - fromLeft;
         if (bad > 0) { p.slots[bad]!.s0 -= fromLeft; p.slots[bad - 1]!.s1 -= fromLeft; }
         if (bad + 1 < p.slots.length) { p.slots[bad]!.s1 += fromRight; p.slots[bad + 1]!.s0 += fromRight; }
-        const next = cutStrip(p.strip, p.slots, rules, mode, opts);
+        const next = recut();
         if (next.some((x) => x.short) && !cut.some((x) => x.short)) { // undo a nudge that broke a standard
           if (bad > 0) { p.slots[bad]!.s0 += fromLeft; p.slots[bad - 1]!.s1 += fromLeft; }
           if (bad + 1 < p.slots.length) { p.slots[bad]!.s1 -= fromRight; p.slots[bad + 1]!.s0 -= fromRight; }
@@ -354,6 +403,9 @@ export function generateLots(input: LotInput): LotResult {
         cut = next;
       }
       for (const b of cut) if (b.lot.polygon.outer.length >= 3) built[p.strip.piece]!.push(b);
+      // What this band left uncut is free for the bands after it; what its lots took in is not.
+      const lots = cut.filter((b) => b.lot.polygon.outer.length >= 3 && (!b.short || mode === 'relief')).map((b) => b.lot.polygon);
+      free.set(p.strip.piece, difference(union(free.get(p.strip.piece) ?? [], difference(p.strip.poly, lots)), lots).filter((q) => polygonArea(q) > 1e-6));
     }
   };
 
@@ -375,6 +427,9 @@ export function generateLots(input: LotInput): LotResult {
 
   // Lots still short after merging are dropped, so their land joins the leftover.
   if (mode !== 'relief') built.forEach((list, i) => { built[i] = list.filter((b) => !b.short); });
+  const lotsBefore = built.map((list) => list.map((b) => b.lot.polygon));
+  // Straighten the lots now, so the leftover is cut from them as they will be drawn (see straighten below).
+  straighten(built.flat().map((b) => b.lot), pieces.map((pc) => pc.poly));
 
   // Leftover pieces: fold small ones into a touching lot if it still complies, else label them.
   // A piece beyond the maximum lot depth from every street stays out of the lots.
@@ -386,6 +441,8 @@ export function generateLots(input: LotInput): LotResult {
     for (const part of parts) {
       const area = polygonArea(part);
       if (area < minLotArea && withinReach(part) && foldInto(part, built[i]!, rowUnion, design, rules, mode, opts)) continue;
+      // A crumb of the boolean cutting that no lot can take (it touches none, or only at a point) is not land to label.
+      if (area < CRUMB) continue;
       // Frontage too short for any lot counts as none: the piece is back land.
       const fronting = part.outer.reduce((sum, a, k) => {
         const b = part.outer[(k + 1) % part.outer.length]!;
@@ -403,6 +460,18 @@ export function generateLots(input: LotInput): LotResult {
       }
     }
   });
+
+  // Each side lot line as one edge: drop straight-through vertices, moving the same point in every neighbour so edges stay shared.
+  straighten([...built.flatMap((list) => list.map((b) => b.lot)), ...remnants], pieces.map((pc) => pc.poly), true, new Set(built.flat().filter((b) => b.tail).map((b) => b.lot)));
+  // A lot whose corner moved onto a neighbour's straightened line is measured again as drawn.
+  built.forEach((list, i) => list.forEach((b, k) => {
+    const was = lotsBefore[i]![k]!.outer, now = b.lot.polygon.outer;
+    if (was.length === now.length && was.every((q, j) => q.x === now[j]!.x && q.y === now[j]!.y)) return;
+    const again = buildLot(b.strip, { ...b.slot, merged: b.lot.merged }, b.lot.polygon, b.u0, b.u1, b.corner, rules, mode, opts);
+    list[k] = { ...b, lot: again.lot };
+  }));
+
+  for (const list of built) for (const b of list) b.lot.envelope = b.envelope();
 
   // Number lots in block order, then along each block.
   const lots: Lot[] = [];
@@ -1046,20 +1115,299 @@ function sharedLength(a: Polygon, b: Polygon): number {
   return total;
 }
 
-function cutStrip(strip: Strip, slots: Slot[], rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts): Built[] {
+/**
+ * How much width each lot gives a short lot at index `bad`: from the nearest
+ * lots outward on both sides, each up to what it can spare, until `need` is met.
+ */
+function spread(gives: number[], bad: number, need: number): number[] {
+  const take = gives.map(() => 0);
+  let rest = need;
+  for (let d = 1; rest > 1e-9 && (bad - d >= 0 || bad + d < gives.length); d++) {
+    const side = [bad - d, bad + d].filter((k) => k >= 0 && k < gives.length);
+    const avail = side.reduce((a, k) => a + gives[k]!, 0);
+    if (avail <= 0) continue;
+    const f = Math.min(1, rest / avail);
+    for (const k of side) take[k] = gives[k]! * f;
+    rest -= avail * f;
+  }
+  return take;
+}
+
+function cutStrip(strip: Strip, slots: Slot[], rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts, memo?: Map<string, Built>): Built[] {
   const done: Polygon[] = [];
+  // A lot depends only on its own slot and the lots cut before it, so re-cuts reuse what did not change.
+  let chain = '';
   return slots.map((sl, k) => {
     // Side lot lines on the frontage normal: the first and last lots run to the ends of the band.
     const sa = k === 0 ? strip.sLo : sOf(strip.ext, strip.measure, sl.s0);
     const sb = k === slots.length - 1 ? strip.sHi : sOf(strip.ext, strip.measure, sl.s1);
-    let parts = intersection(union(quads(strip.ext, strip.normals, strip.turns, strip.rear, sa, sb)), strip.poly);
-    if (done.length) parts = difference(parts, done);
-    const poly = parts.sort((p, q) => polygonArea(q) - polygonArea(p))[0] ?? { outer: [], holes: [] };
-    if (poly.outer.length) done.push(poly);
     const corner = (k === 0 && strip.cornerStart) || (k === slots.length - 1 && strip.cornerEnd);
     const u0 = Math.max(strip.uLo, sl.s0), u1 = Math.min(strip.uHi, sl.s1);
-    return buildLot(strip, sl, poly, u0, u1, corner, rules, mode, opts);
+    chain += `|${sa},${sb},${u0},${u1},${sl.t.id},${sl.openStart},${sl.openEnd},${sl.merged},${corner},${!!sl.void}`;
+    if (sl.void) {
+      const none = buildLot(strip, sl, { outer: [], holes: [] }, u0, u1, corner, rules, mode, opts);
+      return { ...none, short: false, shapeBad: false };
+    }
+    const hit = memo?.get(chain);
+    if (hit) {
+      if (hit.lot.polygon.outer.length) done.push(hit.lot.polygon);
+      return { ...hit, slot: sl };
+    }
+    let parts = intersection(union(quads(strip.ext, strip.normals, strip.turns, strip.rear, sa, sb)), strip.poly);
+    if (done.length) parts = difference(parts, done);
+    const poly = tidy(parts.sort((p, q) => polygonArea(q) - polygonArea(p))[0]);
+    if (poly.outer.length) done.push(poly);
+    const b = squaredOff(filled(buildLot(strip, sl, poly, u0, u1, corner, rules, mode, opts), sa, sb, done, rules, mode, opts), rules, mode, opts);
+    if (poly.outer.length) done.splice(done.indexOf(poly), 1, b.lot.polygon);
+    memo?.set(chain, b);
+    return b;
   });
+}
+
+/**
+ * A lot notched by land no band cuts lots from (a wedge left between two
+ * bands) takes in that land, within its own side lines and depth, where that
+ * makes it pass every rule.
+ */
+function filled(b: Built, sa: number, sb: number, done: Polygon[], rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts): Built {
+  const land = opts.free?.get(b.strip.piece);
+  if (!b.shapeBad || !land?.length || !b.lot.polygon.outer.length) return b;
+  const { strip } = b;
+  const m = at(strip.measure, (b.u0 + b.u1) / 2).p;
+  const a0 = rayAt(strip.ext, strip.normals, sa), a1 = rayAt(strip.ext, strip.normals, sb);
+  const dir = unit(pt(a0.n.x + a1.n.x, a0.n.y + a1.n.y));
+  const far = Math.max(...b.lot.polygon.outer.map((q) => (q.x - m.x) * dir.x + (q.y - m.y) * dir.y)) + strip.setback;
+  const own = union(quads(strip.ext, strip.normals, strip.turns, () => far, sa, sb));
+  let extra = intersection(land, own);
+  const others = done.filter((q) => q !== b.lot.polygon);
+  if (others.length) extra = difference(extra, others);
+  if (totalArea(extra) < 1e-3) return b;
+  const joined = tidy(union([b.lot.polygon], extra).sort((p, q) => polygonArea(q) - polygonArea(p))[0]);
+  const next = buildLot(strip, b.slot, joined, b.u0, b.u1, b.corner, rules, mode, opts);
+  return next.short ? b : { ...next, lot: { ...next.lot, merged: true } };
+}
+
+/** Steps tried when squaring off a lot's rear (m): a search setting. */
+const TRIM_STEP = 1;
+
+/**
+ * A lot that fails a shape rule only because of its rear (a notch where two
+ * rear lines meet, a tail along a neighbour, a jagged site edge) is cut back
+ * by a straight rear line square to its centreline, as deep as it can be while
+ * it passes every rule. The land behind returns to the leftover, where it can
+ * join the lot behind or a labelled block.
+ */
+function squaredOff(b: Built, rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts): Built {
+  if (!b.shapeBad || !b.lot.polygon.outer.length) return b;
+  const { strip, slot, u0, u1, corner } = b;
+  const m = at(strip.measure, (u0 + u1) / 2).p;
+  const a0 = rayAt(strip.ext, strip.normals, sOf(strip.ext, strip.measure, u0));
+  const a1 = rayAt(strip.ext, strip.normals, sOf(strip.ext, strip.measure, u1));
+  const dir = unit(pt(a0.n.x + a1.n.x, a0.n.y + a1.n.y));
+  const ring = b.lot.polygon.outer;
+  const far = Math.max(...ring.map((q) => (q.x - m.x) * dir.x + (q.y - m.y) * dir.y));
+  const side = pt(-dir.y, dir.x);
+  for (let t = far - TRIM_STEP; t > strip.setback + TRIM_STEP; t -= TRIM_STEP) {
+    const c = pt(m.x + dir.x * t, m.y + dir.y * t);
+    const keep = polygonOf([pt(c.x - side.x * FAR / 10, c.y - side.y * FAR / 10), pt(c.x + side.x * FAR / 10, c.y + side.y * FAR / 10),
+      pt(c.x + side.x * FAR / 10 - dir.x * FAR / 10, c.y + side.y * FAR / 10 - dir.y * FAR / 10), pt(c.x - side.x * FAR / 10 - dir.x * FAR / 10, c.y - side.y * FAR / 10 - dir.y * FAR / 10)]);
+    const piece = tidy(intersection([b.lot.polygon], [keep]).sort((p, q) => polygonArea(q) - polygonArea(p))[0]);
+    if (!piece.outer.length) break;
+    const next = buildLot(strip, slot, piece, u0, u1, corner, rules, mode, opts);
+    if (!next.short) return next;
+    // Too small now: cutting further back cannot help.
+    if (next.lot.area < (next.lot.requirements.area?.value ?? 0)) break;
+  }
+  return b;
+}
+
+function polygonOf(r: Pt[]): Polygon {
+  const a = r.reduce((s, q, i) => { const w = r[(i + 1) % r.length]!; return s + q.x * w.y - w.x * q.y; }, 0);
+  return { outer: a > 0 ? r : [...r].reverse(), holes: [] };
+}
+
+/** Hairlines narrower than twice this are cut off a lot (m): boolean cutting leaves zero-width tails along shared lines. A drawing tolerance. */
+const HAIRLINE = 0.01;
+/** Less area than this taken off by the hairline test means there was none (m²): the micron lattice. */
+const HAIRLINE_AREA = 1e-6;
+
+/** A spur turns back on itself within this angle (radians): a zero-width tail left by boolean cutting. A drawing tolerance. */
+const SPUR = 1e-5;
+/** Vertices closer than this (m) count as one when looking for spurs. A drawing tolerance. */
+const DOUBLED = 1e-5;
+
+/** The polygon without zero-width spurs: vertices where the outline runs out and straight back. Area is unchanged. */
+function unspurred(poly: Polygon): Polygon {
+  const fix = (ring: Pt[]) => {
+    const out = [...ring];
+    for (let i = 0; out.length > 3 && i < out.length;) {
+      // The previous vertex, passing over doubled vertices, which would hide the turn.
+      let back = 1;
+      while (back < out.length - 2 && Math.hypot(out[i]!.x - out[(i - back + out.length) % out.length]!.x, out[i]!.y - out[(i - back + out.length) % out.length]!.y) < DOUBLED) back++;
+      const a = out[(i - back + out.length) % out.length]!, b = out[i]!, c = out[(i + 1) % out.length]!;
+      const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y, l = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+      if (l > 0 && ux * vx + uy * vy < 0 && Math.abs(ux * vy - uy * vx) / l < SPUR) {
+        // Remove the spur tip and its doubles.
+        const gone = Array.from({ length: Math.min(back, out.length - 3) }, (_, k) => (i - k + out.length) % out.length).sort((x, y) => y - x);
+        for (const j of gone) out.splice(j, 1);
+        i = Math.max(0, Math.min(...gone) - 1);
+      } else i++;
+    }
+    return out;
+  };
+  return { outer: fix(poly.outer), holes: poly.holes.map(fix) };
+}
+
+/** Vertices within this of the straight line through their neighbours are dropped (m): the micron lattice of the boolean operations. A drawing tolerance. */
+const COLLINEAR = 2e-6;
+/** Lattice steps searched either way for the point nearest a block outline (see outlineSnap). A drawing tolerance. */
+const SNAP_REACH = 2;
+/** Leftover pieces smaller than this (m²) are crumbs of the boolean cutting, not land: a square centimetre. A drawing tolerance. */
+const CRUMB = 1e-4;
+/** Distance tolerance (m) for vertices that tie as farthest from the front lot line: a millimetre, well clear of the micron moves made by straighten, so a reading does not flip when a lot is measured again. */
+const FARTHEST = 1e-3;
+
+/**
+ * The polygon without hairline tails and slivers (shrunk and grown back by
+ * HAIRLINE, mitred so real corners keep their shape, kept inside the original,
+ * largest piece). What is cut off joins the leftover land.
+ */
+function tidy(poly: Polygon | undefined): Polygon {
+  if (!poly || !poly.outer.length) return { outer: [], holes: [] };
+  poly = unspurred(poly);
+  const back = intersection(offset(offset([poly], -HAIRLINE), HAIRLINE), [poly]).sort((p, q) => polygonArea(q) - polygonArea(p))[0];
+  // Only where there is a hairline to remove: otherwise the original edges stay exactly where they were.
+  const cut = back ? polygonArea(poly) - polygonArea(back) : 0;
+  const p = back && cut > HAIRLINE_AREA && polygonArea(back) > 0.5 * polygonArea(poly) ? back : poly;
+  return p;
+}
+
+/**
+ * Drop the straight-through vertices of each lot's outer ring. A vertex that
+ * is only within COLLINEAR of the line through its neighbours is moved onto
+ * that line in every other lot and piece that shares it, so shared edges stay
+ * shared and the pieces still tile the block.
+ */
+function straighten(items: { polygon: Polygon }[], blocks: Polygon[], snapToOutline = false, fixedLots: ReadonlySet<object> = new Set()): void {
+  const key = (p: Pt) => `${p.x},${p.y}`;
+  const onBlock = onOutline(blocks);
+  const moved = new Map<string, Pt>();
+  const drop = items.map(() => new Set<number>());
+  items.forEach((it, idx) => {
+    if (!('number' in it) || fixedLots.has(it)) return; // remnants, and lots with a hairline tail, keep their vertices
+    const ring = it.polygon.outer;
+    const keep = dropStraight(ring, onBlock);
+    if (keep.length === ring.length) return;
+    const kept = new Set(keep);
+    ring.forEach((v, i) => {
+      if (kept.has(v)) return;
+      // Neighbours that stay, either side.
+      let a = i, c = i;
+      do a = (a - 1 + ring.length) % ring.length; while (!kept.has(ring[a]!));
+      do c = (c + 1) % ring.length; while (!kept.has(ring[c]!));
+      const P = ring[a]!, Q = ring[c]!, dx = Q.x - P.x, dy = Q.y - P.y, l2 = dx * dx + dy * dy || 1;
+      const f = ((v.x - P.x) * dx + (v.y - P.y) * dy) / l2;
+      if (!moved.has(key(v))) moved.set(key(v), pt(P.x + f * dx, P.y + f * dy));
+      drop[idx]!.add(i);
+    });
+  });
+  // Vertices on the block outline (between its corners) go to the lattice point nearest the outline, so the
+  // lots along it leave as little sliver against the block as the lattice allows.
+  // A vertex stays where an edge running from it carries another piece's vertex part way along: moving it would
+  // swing that edge across the other piece.
+  const snap = snapToOutline ? outlineSnap(blocks) : () => null;
+  // Rings as they will be: without the vertices dropped above.
+  const rings = items.flatMap((it, idx) => [it.polygon.outer.filter((_, i) => !drop[idx]!.has(i)), ...it.polygon.holes]);
+  const all = rings.flat();
+  const ends = new Map<string, Pt[]>();
+  for (const r of rings) r.forEach((v, i) => {
+    const k = key(v), list = ends.get(k) ?? [];
+    list.push(r[(i + 1) % r.length]!, r[(i - 1 + r.length) % r.length]!);
+    ends.set(k, list);
+  });
+  const carries = (v: Pt, w: Pt) => {
+    const dx = w.x - v.x, dy = w.y - v.y, l = Math.hypot(dx, dy);
+    if (l < COLLINEAR) return false;
+    return all.some((q) => {
+      const f = ((q.x - v.x) * dx + (q.y - v.y) * dy) / (l * l);
+      return f * l > COLLINEAR && (1 - f) * l > COLLINEAR && Math.abs(dx * (q.y - v.y) - dy * (q.x - v.x)) / l < 10 * COLLINEAR;
+    });
+  };
+  // Copies of one corner a lattice step apart move together, to one point.
+  const groups: { at: Pt; s: Pt; members: Pt[] }[] = [];
+  const seen = new Set<string>();
+  for (const v of all) {
+    const k = key(v);
+    if (moved.has(k) || seen.has(k)) continue;
+    seen.add(k);
+    const g = groups.find((x) => Math.hypot(x.at.x - v.x, x.at.y - v.y) < DOUBLED);
+    if (g) { g.members.push(v); continue; }
+    const s = snap(v);
+    if (s) groups.push({ at: v, s, members: [v] });
+  }
+  for (const g of groups) {
+    if (g.members.some((v) => (ends.get(key(v)) ?? []).some((w) => carries(v, w)))) continue;
+    for (const v of g.members) moved.set(key(v), g.s);
+  }
+  items.forEach((it, idx) => {
+    const fix = (r: Pt[], outer: boolean) => {
+      const out = r.filter((_, i) => !(outer && drop[idx]!.has(i))).map((p) => moved.get(key(p)) ?? p);
+      // Copies of one corner now coincide: keep one.
+      return out.filter((p, i) => { const q = out[(i + 1) % out.length]!; return out.length < 4 || p.x !== q.x || p.y !== q.y; });
+    };
+    if (moved.size) it.polygon = { outer: fix(it.polygon.outer, true), holes: it.polygon.holes.map((h) => fix(h, false)) };
+  });
+}
+
+/**
+ * For a point on an edge of the given outlines (within ten times COLLINEAR, not at a corner), the lattice point
+ * (TOL) nearest that edge's line, close to the point; otherwise null.
+ */
+function outlineSnap(polys: Polygon[]): (v: Pt) => Pt | null {
+  const edges = polys.flatMap((b) => [b.outer, ...b.holes].flatMap((r) => r.map((a, i) => [a, r[(i + 1) % r.length]!] as const)));
+  return (v: Pt) => {
+    for (const [a, b] of edges) {
+      const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy);
+      if (l < COLLINEAR) continue;
+      const f = ((v.x - a.x) * dx + (v.y - a.y) * dy) / (l * l);
+      if (f * l < 10 * COLLINEAR || (1 - f) * l < 10 * COLLINEAR) continue;
+      const off = (p: Pt) => Math.abs(dx * (p.y - a.y) - dy * (p.x - a.x)) / l;
+      if (off(v) >= 10 * COLLINEAR) continue;
+      let best = v, bestOff = off(v);
+      const ix = Math.round(v.x / TOL), iy = Math.round(v.y / TOL);
+      for (let i = -SNAP_REACH; i <= SNAP_REACH; i++) for (let j = -SNAP_REACH; j <= SNAP_REACH; j++) {
+        const q = pt((ix + i) * TOL, (iy + j) * TOL), o = off(q);
+        if (o < bestOff - 1e-12) { best = q; bestOff = o; }
+      }
+      return best === v ? null : best;
+    }
+    return null;
+  };
+}
+
+/** A test for points on the outlines of the given polygons (within ten times COLLINEAR). */
+function onOutline(polys: Polygon[]): (v: Pt) => boolean {
+  const edges = polys.flatMap((b) => [b.outer, ...b.holes].flatMap((r) => r.map((a, i) => [a, r[(i + 1) % r.length]!] as const)));
+  return (v: Pt) => edges.some(([a, b]) => {
+    const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, f = l2 ? Math.max(0, Math.min(1, ((v.x - a.x) * dx + (v.y - a.y) * dy) / l2)) : 0;
+    return Math.hypot(v.x - a.x - f * dx, v.y - a.y - f * dy) < 10 * COLLINEAR;
+  });
+}
+
+/**
+ * A ring without vertices that sit on the straight line between their
+ * neighbours. Vertices on a block's outline (`fixed`) stay: moving them would
+ * open a gap against the block.
+ */
+function dropStraight(ring: Pt[], fixed?: (v: Pt) => boolean): Pt[] {
+  const out = [...ring];
+  for (let i = 0; out.length > 3 && i < out.length;) {
+    const a = out[(i - 1 + out.length) % out.length]!, b = out[i]!, c = out[(i + 1) % out.length]!;
+    const dx = c.x - a.x, dy = c.y - a.y, l = Math.hypot(dx, dy);
+    const along = l > 0 ? ((b.x - a.x) * dx + (b.y - a.y) * dy) / (l * l) : -1;
+    if (l > 0 && along > 0 && along < 1 && Math.abs((b.x - a.x) * dy - (b.y - a.y) * dx) / l < COLLINEAR && !fixed?.(b)) { out.splice(i, 1); i = Math.max(0, i - 1); } else i++;
+  }
+  return out;
 }
 
 const SHAPE_CITATION = {
@@ -1068,12 +1416,25 @@ const SHAPE_CITATION = {
   text: 'A lot reaches a street, stays at least a set fraction of the minimum lot frontage wide along its whole depth, has no interior angle below a set minimum, and fills a set share of its widest width times its depth.',
 };
 
+/** The ring's vertices farthest from the straight line through the ends of the front lot line, in ring order (empty if fewer than two). */
+function farthestRun(ring: readonly Pt[], front: readonly Pt[]): Pt[] {
+  if (front.length < 2 || ring.length < 3) return [];
+  const a = front[0]!, z = front[front.length - 1]!, l = Math.hypot(z.x - a.x, z.y - a.y);
+  if (l < COLLINEAR) return [];
+  const dist = (p: Pt) => Math.abs((z.x - a.x) * (p.y - a.y) - (z.y - a.y) * (p.x - a.x)) / l;
+  const top = Math.max(...ring.map(dist));
+  return ring.filter((p) => dist(p) > top - FARTHEST);
+}
+
 function buildLot(
   strip: Strip, sl: Slot, poly: Polygon, u0: number, u1: number, corner: boolean,
   rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts,
 ): Built {
   const t = sl.t;
   const ref = 'lot';
+  // Measured as it will be drawn: without straight-through vertices (see straighten), so each side lot line is one edge.
+  const raw = poly;
+  poly = { outer: raw.outer.length ? dropStraight(raw.outer) : raw.outer, holes: raw.holes };
   const area = polygonArea(poly);
   // Lot centreline: from the middle of the frontage at the setback, inward, bisecting the two side lot lines.
   const m = at(strip.measure, (u0 + u1) / 2);
@@ -1114,7 +1475,14 @@ function buildLot(
   });
   const shapeViolations: Violation[] = [];
   if (poly.outer.length) {
-    const sh = measureShape(poly, front, ringRear.length >= 2 ? ringRear : [r0, r1], strip.setback, area, opts.shape);
+    let sh = measureShape(poly, front, ringRear.length >= 2 ? ringRear : [r0, r1], strip.setback, area, opts.shape);
+    // Read a second way too, with the rear as the boundary farthest from the front lot line, and keep the worse
+    // reading: a lot that flares out and then tapers to a point at the back passes the first reading but not this one.
+    const far = farthestRun(poly.outer, front);
+    if (!sh.landlocked && far.length >= 2) {
+      const alt = measureShape(poly, front, far, strip.setback, area, opts.shape);
+      sh = { ...sh, minWidth: Math.min(sh.minWidth, alt.minWidth), compactness: Math.min(sh.compactness, alt.compactness) };
+    }
     if (sh.landlocked) shapeViolations.push(shapeRef('lot.shape.streetFrontage', 'Street frontage', 'm', fr, 0));
     else {
       const wMin = opts.shape.minWidthFraction * fr;
@@ -1147,8 +1515,10 @@ function buildLot(
   if (coverage) req.coverage = coverage;
 
   // Envelope: take away a band along each front, rear and open side lot line.
-  let envelope: Polygon | null = null;
-  if (poly.outer.length) {
+  // The envelope is drawn only for lots that are kept, so it is made once the layout is settled (see Built.envelope).
+  const makeEnvelope = (): Polygon | null => {
+    let envelope: Polygon | null = null;
+    if (!poly.outer.length) return null;
     const ring = poly.outer, n = ring.length;
     const bands: Polygon[] = [];
     const frontEdges: Pt[][] = [];
@@ -1174,12 +1544,13 @@ function buildLot(
     }
     envelope = env.sort((p, q) => polygonArea(q) - polygonArea(p))[0] ?? null;
     if (envelope && polygonArea(envelope) < 1e-6) envelope = null;
-  }
+    return envelope;
+  };
   return {
-    short, shapeBad, strip, slot: sl, u0, u1, corner,
+    short, shapeBad, strip, slot: sl, u0, u1, corner, envelope: makeEnvelope,
     lot: {
       id: '', number: 0, block: strip.block, typology: t.id, kind: t.kind, zone: t.zone,
-      polygon: poly, envelope, frontage, depth, area, corner, units: 1, merged: sl.merged,
+      polygon: raw, envelope: null, frontage, depth, area, corner, units: 1, merged: sl.merged,
       status: violations.length ? 'relief' : 'pass', requirements: req, violations,
     },
   };
@@ -1206,17 +1577,24 @@ function foldInto(part: Polygon, list: Built[], row: Polygon[], design: Design, 
     .map((b, i) => ({ b, i, shared: totalArea(intersection(grown, [b.lot.polygon])) }))
     .filter((x) => x.shared > 1e-6)
     .sort((x, y) => Number(y.b.corner) - Number(x.b.corner) || y.shared - x.shared);
+  const crumb = polygonArea(part) < CRUMB;
   for (const { b, i } of touching) {
     // A lot takes in at most half its own area again, so folding cannot swell one lot into a block.
     const base = b.base ?? b.lot.area;
     if (b.lot.area + polygonArea(part) > FOLD_GROWTH * base) continue;
-    const joined = union([b.lot.polygon], [part]).sort((p, q) => polygonArea(q) - polygonArea(p));
+    // A crumb-sized hole closed off by the join (a hairline between the lot and the piece) is filled.
+    const joined = union([b.lot.polygon], [part]).sort((p, q) => polygonArea(q) - polygonArea(p)).map(unspurred)
+      .map((p) => ({ outer: p.outer, holes: p.holes.filter((h) => polygonArea({ outer: h, holes: [] }) >= CRUMB) }));
     if (joined.length !== 1) continue;
     const next = buildLot(b.strip, { ...b.slot, merged: true }, joined[0]!, b.u0, b.u1, b.corner, rules, mode, opts);
     if (next.lot.violations.length > b.lot.violations.length) continue;
     if (next.lot.depth / Math.max(1e-9, next.lot.frontage) > design.ratio && next.lot.depth > b.lot.depth + 1e-6) continue;
-    if (frontageRuns(joined[0]!, row) > Math.max(1, frontageRuns(b.lot.polygon, row))) continue;
-    list[i] = { ...next, base };
+    // A crumb on the street line is not a second frontage.
+    if (!crumb && frontageRuns(joined[0]!, row) > Math.max(1, frontageRuns(b.lot.polygon, row))) continue;
+    // A hairline tail (a sliver left along the lots this one backs onto) keeps its vertices when the lots are
+    // straightened: they are the corners of the lots along it.
+    const tail = b.tail || polygonArea(joined[0]!) - polygonArea(tidy(joined[0]!)) > HAIRLINE_AREA;
+    list[i] = { ...next, base, tail };
     return true;
   }
   return false;

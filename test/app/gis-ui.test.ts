@@ -259,7 +259,8 @@ describe('labels, text colour and step summaries', () => {
     expect(s[1]).toMatch(/Toronto/);
     expect(s[2]).toBe('Subdivision, 4 streets');
     expect(s[3]).toBe('254 lots, 3 relief');
-    expect(s[4]).toBe('Mock-up');
+    expect(s[4]).toBe('No ground yet');
+    expect(s[5]).toBe('Mock-up');
     d.georef = georefFromOrigin('EPSG:26917', pt(0, 0));
     expect(stepSummaries(d, undefined, null, 'mockup')[0]).toMatch(/UTM zone 17N|17N/);
   });

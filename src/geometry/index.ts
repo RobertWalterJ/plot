@@ -161,6 +161,20 @@ function strictlyInsideConvex(p: Pt, convex: Ring): boolean {
 
 const toPaths = (ps: readonly Polygon[]): PathsD => ps.flatMap((p) => [ccw(p.outer), ...p.holes.map(cw)]);
 
+/** How far inside a hole its probe point sits (m): ten times the Clipper lattice. */
+const HOLE_PROBE = 1e-5;
+
+/** A point inside a clockwise hole ring: the middle of its longest edge, moved a hair to the right (into the hole). */
+function holeProbe(h: Ring): Pt {
+  let best = 0, bl = -1;
+  for (let i = 0; i < h.length; i++) {
+    const a = h[i]!, b = h[(i + 1) % h.length]!, l = Math.hypot(b.x - a.x, b.y - a.y);
+    if (l > bl) { bl = l; best = i; }
+  }
+  const a = h[best]!, b = h[(best + 1) % h.length]!, l = bl || 1;
+  return pt((a.x + b.x) / 2 + ((b.y - a.y) / l) * HOLE_PROBE, (a.y + b.y) / 2 - ((b.x - a.x) / l) * HOLE_PROBE);
+}
+
 /** Rebuild polygons-with-holes from Clipper's flat output by orientation and containment. */
 function fromPaths(paths: PathsD): Polygon[] {
   const outers: Polygon[] = [];
@@ -172,10 +186,13 @@ function fromPaths(paths: PathsD): Polygon[] {
     else holes.push(r);
   }
   for (const h of holes) {
-    const probe = h[0]!;
+    // A hole's vertices can lie on its owner's outline (a hole that touches it), so probe just inside the
+    // hole, beside the middle of its longest edge, rather than at a vertex.
+    const probe = holeProbe(h);
     const owner = outers
       .filter((o) => pointInRing(probe, o.outer))
-      .sort((a, b) => ringArea(a.outer) - ringArea(b.outer))[0];
+      .sort((a, b) => ringArea(a.outer) - ringArea(b.outer))[0]
+      ?? outers.filter((o) => pointInRing(h[0]!, o.outer)).sort((a, b) => ringArea(a.outer) - ringArea(b.outer))[0];
     owner?.holes.push(h);
   }
   return outers;
