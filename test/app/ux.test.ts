@@ -193,9 +193,10 @@ describe('colours and fitting', () => {
 });
 
 describe('views registry', () => {
-  it('has the mock-up ready and the formal views announced', () => {
+  it('has every view ready, the formal ones marked and replacing the mock-up', () => {
     expect(viewById('mockup').ready).toBe(true);
-    expect(VIEWS.filter((v) => !v.ready).map((v) => v.id)).toEqual(['draft-plan', 'registered-plan', 'site-plan']);
+    expect(VIEWS.filter((v) => !v.ready)).toEqual([]);
+    expect(VIEWS.filter((v) => v.formal && v.replaces).map((v) => v.id)).toEqual(['draft-plan', 'registered-plan', 'site-plan']);
     expect(viewsFor('parking').map((v) => v.id)).toEqual(['mockup', 'site-plan']);
     expect(viewsFor('subdivision').map((v) => v.id)).toEqual(['mockup', 'draft-plan', 'registered-plan']);
     expect(viewById('nope').id).toBe('mockup');
@@ -213,9 +214,6 @@ describe('views registry', () => {
     expect(calls).toContain('stroke');
     expect(calls).toContain('arc');
     expect(calls).toContain('fillText');
-    // A registered view can hand back that Drawing from the current result.
-    const fake: ViewDef = { id: 'draft-plan', label: 'x', description: '', modes: ['subdivision'], ready: true, replaces: true, sheet: () => d };
-    expect(fake.sheet!({} as never, {} as never)).toBe(d);
   });
 });
 

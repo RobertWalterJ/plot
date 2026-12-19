@@ -1,5 +1,6 @@
 import { bounds, rotatePolygon, type Polygon } from '../geometry/index.ts';
 import { coordArea } from './drawing.ts';
+import { resolve, type LoadedRuleset } from '../rules/index.ts';
 import { distToSeg, type Seg } from './subdivisionPlan.ts';
 
 /**
@@ -8,8 +9,10 @@ import { distToSeg, type Seg } from './subdivisionPlan.ts';
  * shape. They are notes for a reviewer, never errors.
  *
  * The guideline values are planning standards, so this module holds none:
- * the caller supplies a table (type, band, preferred frontage share, citation)
- * from a ruleset or from its own data. Without a table no advisory is made.
+ * the caller supplies a table (type, band, preferred frontage share, citation).
+ * `parkGuidelinesFromRules` builds one from a ruleset with rules named
+ * park.<type>.area.min, park.<type>.area.max and park.<type>.frontage.min
+ * (rulesets/ottawa-park-development-manual). Without a table no advisory is made.
  */
 export interface ParkGuideline {
   type: string;
@@ -75,4 +78,32 @@ export function parkAdvisories(
     out.push({ number: b.number, type: b.type, messages, areaHa: ha, frontageShare: share, rectangularity: rect });
   }
   return out;
+}
+
+const M2_PER_HA = 10000;
+
+/**
+ * A guideline table from a ruleset: one entry per park type that has a
+ * park.<type>.area.min, area.max or frontage.min rule. Areas are square
+ * metres in the ruleset and hectares in the table; frontage is a percent there
+ * and a share here. The citation is the first rule's. The ruleset has no shape
+ * rule, so `rectangular` is never set (see OPEN_QUESTIONS).
+ */
+export function parkGuidelinesFromRules(rules: LoadedRuleset): ParkGuideline[] {
+  const types = new Set<string>();
+  for (const id of rules.rules.keys()) {
+    const m = /^park\.([a-z0-9-]+)\.(area\.min|area\.max|frontage\.min)$/.exec(id);
+    if (m) types.add(m[1]!);
+  }
+  return [...types].map((type) => {
+    const get = (id: string) => (rules.rules.has(id) ? resolve(rules, id) : null);
+    const min = get(`park.${type}.area.min`), max = get(`park.${type}.area.max`), front = get(`park.${type}.frontage.min`);
+    const first = (min ?? max ?? front)!;
+    const label = type.split('-').map((w) => w[0]!.toUpperCase() + w.slice(1)).join(' ');
+    const g: ParkGuideline = { type, label, citation: `${first.citation.document}, ${first.citation.clause}.` };
+    if (min) g.minHa = min.value / M2_PER_HA;
+    if (max) g.maxHa = max.value / M2_PER_HA;
+    if (front) g.minFrontageShare = front.value / 100;
+    return g;
+  });
 }

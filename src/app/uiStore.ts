@@ -5,6 +5,7 @@
  */
 import { create } from 'zustand';
 import { applyTheme, resetColours, type ThemePref } from './theme.ts';
+import { defaultSheetOptions, type SheetOptions } from './sheetOptions.ts';
 import type { ViewId } from './views.ts';
 
 export type Step = 1 | 2 | 3 | 4 | 5;
@@ -83,6 +84,8 @@ interface Ui extends Saved {
   /** Dim everything but the selection. */
   isolate: boolean;
   view: ViewId;
+  /** Inputs of the formal Draft sheets (not saved). */
+  sheetOptions: SheetOptions;
   legendOpen: boolean;
   toast: string;
   /** Show the imported survey layers under the plan. */
@@ -99,6 +102,7 @@ interface Ui extends Saved {
   setClean: (on: boolean) => void;
   setIsolate: (on: boolean) => void;
   setView: (v: ViewId) => void;
+  setSheetOptions: (patch: Partial<SheetOptions>) => void;
   setLegend: (open: boolean) => void;
   setHighlight: (ids: string[]) => void;
   setWhy: (w: WhyTarget | null) => void;
@@ -128,6 +132,7 @@ export const useUi = create<Ui>((set, get) => ({
   clean: false,
   isolate: false,
   view: 'mockup',
+  sheetOptions: defaultSheetOptions(),
   legendOpen: true,
   toast: '',
   highlight: [],
@@ -142,6 +147,7 @@ export const useUi = create<Ui>((set, get) => ({
   setHelp: (helpOpen) => set({ helpOpen, paletteOpen: false }),
   setDetails: (detailsOpen) => set({ detailsOpen }),
   setView: (view) => set({ view }),
+  setSheetOptions: (patch) => set((s) => ({ sheetOptions: { ...s.sheetOptions, ...patch } })),
   setLegend: (legendOpen) => set({ legendOpen }),
   setHighlight: (highlight) => set({ highlight }),
   setWhy: (why) => set({ why }),

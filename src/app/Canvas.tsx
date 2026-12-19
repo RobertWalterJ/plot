@@ -10,7 +10,7 @@ import { chooseBasemap, drawBasemap, onTileLoaded, visibleTiles } from './basema
 import { isGeoreferenced } from '../geo/crs.ts';
 import { drawCandidates, drawReference } from './drawSurvey.ts';
 import { drawDrawing } from './drawDrawing.ts';
-import { exportSourceFrom } from './exportAction.ts';
+import { useFormalSheet } from './useSheet.ts';
 import { drawSubdivision, type SubScene } from './drawSub.ts';
 import { arcThrough } from './arc.ts';
 import { pickZone, snapNodes, snapSegments, snapToSegments } from './streets.ts';
@@ -53,12 +53,18 @@ export function Canvas() {
   const highlight = useUi((s) => s.highlight);
   const [fontTick, setFontTick] = useState(0);
   const activeView = viewById(viewId);
-  const exportSettings = useStore((s) => s.exportSettings);
-  const sheetDrawing = useMemo(() => {
-    if (!activeView.sheet) return null;
-    const src = exportSourceFrom(doc, sub.roads, sub.fabric, gen.result?.options[optionIndex] ?? null);
-    return src ? activeView.sheet(src, exportSettings) : null;
-  }, [activeView, doc, sub.roads, sub.fabric, gen.result, optionIndex, exportSettings]);
+  const formal = useFormalSheet();
+  const sheetDrawing = formal && formal.error === undefined ? formal.drawing : null;
+  // Fit the page to the view when a sheet first shows or changes size; back to the site when it goes.
+  const ext = sheetDrawing?.extents;
+  const fitKey = ext ? `${viewId}|${ext.min.x}|${ext.min.y}|${ext.max.x}|${ext.max.y}` : '';
+  const lastFit = useRef('');
+  useEffect(() => {
+    if (!ext || viewport.w === 0) { if (lastFit.current && !ext) { lastFit.current = ''; store.getState().fit(); } return; }
+    if (lastFit.current === fitKey) return;
+    lastFit.current = fitKey;
+    store.getState().setView(boundsFit([ext.min, ext.max, { x: ext.min.x, y: ext.max.y }, { x: ext.max.x, y: ext.min.y }], viewport.w, viewport.h, fitInsets(viewport.w, viewport.h)));
+  }, [fitKey, viewport.w, viewport.h]); // eslint-disable-line react-hooks/exhaustive-deps
   const subMode = doc.mode === 'subdivision';
   const streets = liveStreets ?? doc.streets;
   const [hover, setHover] = useState<SnapResult | null>(null);
@@ -260,13 +266,13 @@ export function Canvas() {
                 const mapOn = (basemap.on || !!placeMap) && isGeoreferenced(geo) && !!chosen.choice;
                 if (mapOn) drawBasemap(g, visibleTiles(geo, view, viewport.w, viewport.h, chosen.choice!), view, basemap.opacity);
                 drawScene({
-                  g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, underMap: mapOn, showEdgeLabels: !drawing, avoid: subMode ? streets.map((x) => x.points) : undefined,
+                  g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, underMap: mapOn, showEdgeLabels: !drawing && !sheetDrawing, avoid: subMode ? streets.map((x) => x.points) : undefined,
                   overlay: scene || activeView.draw || sheetDrawing ? (c) => {
                     if (scene && !activeView.replaces) drawSubdivision(c, scene, view);
                     activeView.draw?.({ g: c, view, width: viewport.w, height: viewport.h });
                     if (sheetDrawing) {
                       if (activeView.replaces) { c.fillStyle = KC.bg; c.fillRect(0, 0, viewport.w, viewport.h); }
-                      drawDrawing(c, sheetDrawing, view);
+                      drawDrawing(c, sheetDrawing, view, { paper: true });
                     }
                   } : undefined,
                   selectedStall: selection.stall,
@@ -280,7 +286,7 @@ export function Canvas() {
               }}
             />
           </Layer>
-          <Layer>
+          <Layer visible={!sheetDrawing}>
             {!drawing && ring.length >= 3 && ring.map((a, i) => {
               const sa = screenRing[i]!, sb = screenRing[(i + 1) % ring.length]!;
               const sel = selection.edge === i;
@@ -434,10 +440,10 @@ export function Canvas() {
           </Layer>
         </Stage>
       )}
-      <div className="scalebar" aria-hidden="true">
+      {!sheetDrawing && <div className="scalebar" aria-hidden="true">
         <div className="scalebar-line" style={{ width: barLen * view.scale }} />
         <span>{barLen >= 1000 ? `${barLen / 1000} km` : `${barLen} m`}</span>
-      </div>
+      </div>}
       {placingStation && <div className="hint">Click the canvas to place the station. Esc cancels.</div>}
       {streetDraft && <div className="hint">{streetVia ? 'Click the end of the curve.' : streetCurve ? 'Curve on: click a point the curve passes through, then its end.' : 'Click to add street nodes. Hold Alt for a curve.'} Double-click or press Enter to finish. Esc cancels.</div>}
       {drawing && <div className="hint">Click to add nodes. Click the first node or press Enter to close. Esc cancels. Hold Shift for 15{'\u00b0'} steps.</div>}

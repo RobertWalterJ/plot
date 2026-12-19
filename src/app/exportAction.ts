@@ -5,7 +5,9 @@ import type { Doc } from './docmodel.ts';
 import { downloadBytes } from './download.ts';
 import { gisFile, type GisKind } from './exportGis.ts';
 import { buildExport, exportFile, type ExportKind, type ExportSource } from './exportPlan.ts';
+import { formalSheet, sheetFile } from './sheetViews.ts';
 import { useStore } from './store.ts';
+import { useUi } from './uiStore.ts';
 import type { FabricResult } from './subdivide.ts';
 
 /** What can be exported from the current result, or null while there is nothing to draft. */
@@ -38,6 +40,15 @@ export async function exportNow(kind: ExportKind | GisKind): Promise<string> {
   }
   const subdivisionOnly = kind === 'csv-schedule' || kind === 'csv-lots';
   if ((subdivisionOnly && src.mode !== 'subdivision') || (kind === 'csv-stats' && src.mode !== 'parking')) return 'That file is not available in this mode.';
+  if (kind === 'dxf' || kind === 'pdf' || kind === 'geojson') {
+    const ui = useUi.getState();
+    const sheet = ui.view === 'mockup' ? null : formalSheet(ui.view, src, s.exportSettings, ui.sheetOptions);
+    if (sheet && sheet.error === undefined) {
+      const f = sheetFile(kind, sheet);
+      downloadBytes(f.name, f.data, f.mime);
+      return `Saved ${f.name}`;
+    }
+  }
   const plan = buildExport(src, s.exportSettings);
   const f = exportFile(kind, src, s.exportSettings, plan);
   downloadBytes(f.name, f.data, f.mime);

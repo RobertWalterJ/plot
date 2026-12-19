@@ -406,7 +406,7 @@ try {
   // ---- Phase 5: export ----
   await go(5);
   check((await page.getByTestId('view-mockup').getAttribute('aria-pressed')) === 'true', 'the Draft step starts on the Mock-up view');
-  check((await page.getByTestId('view-draft-plan').getAttribute('aria-disabled')) === 'true', 'the formal views are listed but not built yet');
+  check((await page.getByTestId('view-draft-plan').getAttribute('aria-disabled')) === null, 'the formal views are offered');
   const { default: DxfParser } = await import('dxf-parser');
   const exportReady = (id) => page.waitForSelector(`[data-testid="${id}"]:not([disabled])`, { timeout: 30000 });
   const grab = async (id) => {
@@ -441,6 +441,20 @@ try {
   check(sched.name === 'plot-land-use-schedule.csv' && sched.bytes.toString('utf8').startsWith('description,lots_or_blocks,units,area_m2,percent_of_site'), 'the land use schedule CSV has its header row');
   const lotsCsv = await grab('export-csv-lots');
   check(lotsCsv.name === 'plot-lot-table.csv' && lotsCsv.bytes.toString('utf8').split('\r\n').filter(Boolean).length === lotsToronto + 1, 'the lot table CSV has one row per lot');
+
+  // Formal sheets: each style shows its sheet on the canvas and exports that sheet.
+  const sheetReady = () => page.waitForFunction(() => /mm at/.test(document.querySelector('[data-testid="sheet-line"]')?.textContent ?? ''), null, { timeout: 30000 });
+  for (const [id, base, texts] of [['draft-plan', 'plot-draft-plan-sheet', /DRAFT PLAN OF SUBDIVISION/], ['registered-plan', 'plot-registered-plan-sheet', /PLAN 66M-/]]) {
+    if (id === 'registered-plan') { await page.getByTestId('view-registered-plan').click(); await page.getByTestId('opt-lro').selectOption('66'); } else await page.getByTestId(`view-${id}`).click();
+    await sheetReady();
+    check((await page.getByTestId(`view-${id}`).getAttribute('aria-pressed')) === 'true', `${id} is the active view`);
+    const sp = await grab('export-pdf');
+    check(sp.name === `${base}.pdf` && sp.bytes.subarray(0, 8).toString('latin1') === '%PDF-1.4' && sp.bytes.length > 5000, `${id} exports its sheet as a PDF (${sp.bytes.length} bytes)`);
+    const sd = await grab('export-dxf');
+    check(sd.name === `${base}.dxf` && texts.test(sd.bytes.toString('utf8')), `${id} exports its sheet as a DXF with its heading`);
+    if (id === 'draft-plan') await page.screenshot({ path: process.env.E2E_SHEET_SHOT ?? '/tmp/plot-draft-sheet.png' });
+  }
+  await page.getByTestId('view-mockup').click();
   mkdirSync(dirname(SHOT), { recursive: true });
   await page.screenshot({ path: SHOT });
   console.log('screenshot: ' + SHOT);
@@ -456,6 +470,18 @@ try {
   check(pParsed.entities.filter((e) => e.layer === 'C-PKNG-STRP' && e.shape === true).length > 0, 'the parking DXF has stall polylines');
   const pcsv = await grab('export-csv-stats');
   check(pcsv.bytes.toString('utf8').startsWith('item,required,provided,unit,check'), 'the parking statistics CSV has its header row');
+  await page.getByTestId('view-site-plan').click();
+  await page.waitForFunction(() => /mm at/.test(document.querySelector('[data-testid="sheet-line"]')?.textContent ?? ''), null, { timeout: 30000 });
+  const spdf = await grab('export-pdf');
+  check(spdf.name === 'plot-site-plan-sheet.pdf' && spdf.bytes.subarray(0, 8).toString('latin1') === '%PDF-1.4' && spdf.bytes.length > 5000, `the site plan exports its sheet as a PDF (${spdf.bytes.length} bytes)`);
+  const sdxf = await grab('export-dxf');
+  check(sdxf.name === 'plot-site-plan-sheet.dxf' && /SITE PLAN/.test(sdxf.bytes.toString('utf8')), 'the site plan exports its sheet as a DXF');
+  check(!/UNDERTAKING/.test(sdxf.bytes.toString('utf8')), 'the Hamilton notes are off by default');
+  await page.getByTestId('opt-stats-preset').selectOption('hamilton');
+  await page.waitForFunction(() => document.querySelector('[data-testid="opt-hamilton-notes"]')?.checked === true);
+  const hdxf = await grab('export-dxf');
+  check(/UNDERTAKING/.test(hdxf.bytes.toString('utf8')), 'picking the Hamilton preset turns the Hamilton notes on');
+  await page.getByTestId('view-mockup').click();
   await go(3);
   await page.getByTestId('mode-subdivision').click();
   await page.waitForFunction((n) => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) === n, lotsToronto, { timeout: 30000 });

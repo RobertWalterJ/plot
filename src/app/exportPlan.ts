@@ -121,7 +121,7 @@ export interface ExportPlan {
   lotCount: number;
 }
 
-const lotResultOf = (f: FabricResult): LotResult => ({
+export const lotResultOf = (f: FabricResult): LotResult => ({
   lots: f.lots, remnants: f.remnants, mix: f.mix, maxMixGap: f.maxMixGap,
   metrics: { lots: f.metrics.lots, units: f.metrics.units, blockArea: f.metrics.lotBlockArea, lotArea: f.metrics.lotArea, unitsPerHa: f.metrics.unitsPerHa },
   violations: f.violations, notes: f.notes,

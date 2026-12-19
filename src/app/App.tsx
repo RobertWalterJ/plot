@@ -5,6 +5,7 @@ import { WhyCard } from './panels/WhyCard.tsx';
 import { BasemapAttribution, CrsTag, PlaceCard } from './panels/GisPanels.tsx';
 import { RulesetEditor } from './panels/RulesetEditor.tsx';
 import { DetailsCard, SelectionCard } from './panels/SelectionCard.tsx';
+import { useFormalView } from './useSheet.ts';
 import { EmptyState, Legend, ResultsStrip, StepCard, StepRail, Toast, Tools } from './panels/Shell.tsx';
 import { Shortcuts } from './panels/Shortcuts.tsx';
 import { DEFAULTS } from './defaults.ts';
@@ -127,6 +128,7 @@ export function App() {
     return () => clearTimeout(t);
   }, []);
   const hasSite = useStore((s) => s.doc.boundary.length >= 3);
+  const formalView = useFormalView();
   return (
     <div className={`app${clean ? ' clean' : ''}`}>
       <div className="canvas-wrap"><Canvas /></div>
@@ -135,7 +137,7 @@ export function App() {
       <StepCard />
       <ResultsStrip />
       <EmptyState />
-      {hasSite && <Legend />}
+      {hasSite && !formalView && <Legend />}
       <SelectionCard />
       <DetailsCard />
       <WhyCard />

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { typologyFill } from '../theme.ts';
 import { useStore } from '../store.ts';
 import { STEPS, useUi, type Step } from '../uiStore.ts';
@@ -168,13 +168,16 @@ export function DraftCard() {
   const showToast = useUi((s) => s.showToast);
   const active = viewById(view);
   const Options = active.Options;
+  // A view that does not apply to this mode (the mode changed) falls back to the mock-up.
+  const applies = active.modes.includes(mode);
+  useEffect(() => { if (!applies) setView('mockup'); }, [applies, setView]);
   return (
     <Card n={5}>
       <section className="panel" aria-label="View">
         <h2>View</h2>
         <div className="chips" role="group" aria-label="View">
           {viewsFor(mode).map((v) => (
-            <button key={v.id} className={view === v.id ? 'on' : ''} aria-pressed={view === v.id} aria-disabled={!v.ready}
+            <button key={v.id} className={view === v.id ? 'on' : ''} aria-pressed={view === v.id} aria-disabled={v.ready ? undefined : true}
               onClick={() => (v.ready ? setView(v.id) : showToast(`${v.label} is coming later`))} title={v.description} data-testid={`view-${v.id}`}>
               {v.label}{v.ready ? '' : ' (soon)'}
             </button>

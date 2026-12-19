@@ -1,15 +1,13 @@
 /**
  * Views of the project on the canvas. A view supplies a renderer over the
- * canvas and its own options card. Only the mock-up exists today. Later
- * views (draft plan, registered plan, site plan) register here: give them an
- * id, a label, the modes they apply to, set `ready` and provide `draw`
- * and/or `Options`. Nothing else in the app needs to change.
+ * canvas and its own options card. The formal views (draft plan,
+ * registered plan, site plan) set `formal`; their sheets are built in
+ * sheetViews.ts. Nothing else in the app needs to change.
  */
 import type { ComponentType } from 'react';
-import type { Drawing } from '../drafting/drawing.ts';
 import type { EditorMode } from './docmodel.ts';
-import type { ExportSettings, ExportSource } from './exportPlan.ts';
 import { MockupOptions } from './panels/MockupOptions.tsx';
+import { DraftPlanOptions, RegisteredPlanOptions, SitePlanOptions } from './panels/SheetOptionsPanels.tsx';
 
 export type ViewId = 'mockup' | 'draft-plan' | 'registered-plan' | 'site-plan';
 
@@ -32,11 +30,11 @@ export interface ViewDef {
   /** Draws over the mock-up (or instead of it, if `replaces` is set). */
   draw?: (ctx: ViewDrawContext) => void;
   /**
-   * A drafted sheet for the current result: the Drawing model from src/drafting
-   * (draftPlanSheet, registeredPlanSheet, sitePlanSheet). The canvas renders it
-   * in ink over the surface, with the same pan and zoom.
+   * A formal view shows a drafted sheet (src/drafting, built in sheetViews.ts)
+   * as black ink on a white page, with the same pan and zoom, and exports that
+   * sheet instead of the plan.
    */
-  sheet?: (src: ExportSource, settings: ExportSettings) => Drawing;
+  formal?: boolean;
   /** Draw only this view, not the mock-up underneath (the formal views). */
   replaces?: boolean;
   /** The view's own options, shown on the Draft card. */
@@ -45,9 +43,9 @@ export interface ViewDef {
 
 export const VIEWS: ViewDef[] = [
   { id: 'mockup', label: 'Mock-up', description: 'Coloured blocks, lots and streets as they are laid out now.', modes: ['parking', 'subdivision'], ready: true, Options: MockupOptions },
-  { id: 'draft-plan', label: 'Draft plan', description: 'The drafted plan of subdivision on the sheet. Coming later.', modes: ['subdivision'], ready: false },
-  { id: 'registered-plan', label: 'Registered plan', description: 'The plan as it would be registered. Coming later.', modes: ['subdivision'], ready: false },
-  { id: 'site-plan', label: 'Site plan', description: 'The site plan with dimensions on the sheet. Coming later.', modes: ['parking'], ready: false },
+  { id: 'draft-plan', label: 'Draft plan', description: 'The drafted plan of subdivision on its sheet, in black and white.', modes: ['subdivision'], ready: true, formal: true, replaces: true, Options: DraftPlanOptions },
+  { id: 'registered-plan', label: 'Registered plan', description: 'The plan laid out as a registered plan would be. Illustrative only.', modes: ['subdivision'], ready: true, formal: true, replaces: true, Options: RegisteredPlanOptions },
+  { id: 'site-plan', label: 'Site plan', description: 'The site plan with dimensions and statistics on its sheet.', modes: ['parking'], ready: true, formal: true, replaces: true, Options: SitePlanOptions },
 ];
 
 export const viewById = (id: string): ViewDef => VIEWS.find((v) => v.id === id) ?? VIEWS[0]!;

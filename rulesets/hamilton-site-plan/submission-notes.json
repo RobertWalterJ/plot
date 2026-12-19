@@ -1,0 +1,84 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "hamilton-site-plan/submission-notes",
+  "name": "Hamilton site plan submission notes (values printed on the site plan sheet)",
+  "jurisdiction": "City of Hamilton, Ontario",
+  "document": "Site Plan Application Submission Requirements and Information (City of Hamilton, Planning and Economic Development Department)",
+  "sourceVersion": "April 2026 (page footers; the file name says May 2026)",
+  "sourceUrl": "https://www.hamilton.ca/sites/default/files/2026-07/pedapplication-submission-requirements-site-plan-may2026.pdf",
+  "review": "Values quoted in the Notes on Site Plan. They are printed as note text on the sheet; they are not checked against the drawing. Open the cited PDF and confirm the current edition before relying on them.",
+  "rules": [
+    {
+      "id": "siteplan.hamilton.driveway.dimension",
+      "title": "Main driveway dimension at the property line (plus or minus)",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Site Plan Application Submission Requirements and Information (City of Hamilton, Planning and Economic Development Department)",
+        "clause": "Notes on Site Plan, note 3, pp. 8 and 9",
+        "text": "Main driveway dimensions at the property line are \"plus or minus 7.5 m unless otherwise stated\".",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-07/pedapplication-submission-requirements-site-plan-may2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 7.5,
+      "notes": "A tolerance, not a limit. The schema has no plus or minus comparator, so 'max' stands in; see OPEN_QUESTIONS. Used only as note text on the sheet."
+    },
+    {
+      "id": "siteplan.hamilton.driveway.grade.first",
+      "title": "Driveway grade, first length from the property line",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Site Plan Application Submission Requirements and Information (City of Hamilton, Planning and Economic Development Department)",
+        "clause": "Notes on Site Plan, note 4, pp. 8 and 9",
+        "text": "Driveway grades \"within 5% maximum grade\" for the first 7.5 m from the property line.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-07/pedapplication-submission-requirements-site-plan-may2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 5
+    },
+    {
+      "id": "siteplan.hamilton.driveway.grade.firstLength",
+      "title": "Length from the property line over which the first driveway grade applies",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Site Plan Application Submission Requirements and Information (City of Hamilton, Planning and Economic Development Department)",
+        "clause": "Notes on Site Plan, note 4, pp. 8 and 9",
+        "text": "Driveway grades \"within 5% maximum grade\" for the first 7.5 m from the property line.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-07/pedapplication-submission-requirements-site-plan-may2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 7.5,
+      "notes": "A distance over which a grade limit applies; 'max' is the nearest comparator."
+    },
+    {
+      "id": "siteplan.hamilton.driveway.grade.thereafter",
+      "title": "Driveway grade beyond the first length",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Site Plan Application Submission Requirements and Information (City of Hamilton, Planning and Economic Development Department)",
+        "clause": "Notes on Site Plan, note 4, pp. 8 and 9",
+        "text": "Driveway grades \"within 10% maximum grades\" thereafter.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-07/pedapplication-submission-requirements-site-plan-may2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 10
+    },
+    {
+      "id": "siteplan.hamilton.visibility.height",
+      "title": "Visibility triangle: maximum height of objects or mature vegetation above the street centreline elevation",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Site Plan Application Submission Requirements and Information (City of Hamilton, Planning and Economic Development Department)",
+        "clause": "Notes on Site Plan, note 7, pp. 8 and 9",
+        "text": "__ metre by __ metre visibility triangles in which the maximum height of any objects or mature vegetation is not to exceed a height of 0.60 metres above the corresponding perpendicular centreline elevation of the adjacent street.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-07/pedapplication-submission-requirements-site-plan-may2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.6
+    }
+  ]
+}

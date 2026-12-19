@@ -46,6 +46,31 @@ Where a reading is a matter of judgement, the ruleset exposes it as an
    length of the front lot lines, not the 800.50(445) measurement. Indoor
    amenity (2.0 m² per unit) and the 25 percent green roof cap are not
    checked.
+8. **Park block frontage, depth and slope limits.** The Ottawa Park
+   Development Manual (2nd Edition, August 2017) gives size bands and a
+   preferred share of street frontage per park type (pp. 15 to 26), now in
+   `ottawa-park-development-manual/park-blocks.json`. It gives no minimum
+   frontage in metres, no minimum depth or width, no length-to-width ratio and
+   no slope limit for a park block as a whole. "Rectangular" appears only for
+   Parkettes (p. 22) and Urban Parkettes (p. 24); the ruleset schema has no
+   place for a qualitative shape guideline, so the shape advisory is not fed
+   from the ruleset. Please say whether to add custom values, and whether the
+   schema should gain a flag rule.
+9. **Hamilton driveway dimension "plus or minus 7.5 m".** Note 3 of the Notes
+   on Site Plan is read as a tolerance on main driveway dimensions at the
+   property line. The schema has min and max comparators only, so
+   `siteplan.hamilton.driveway.dimension` and `...grade.firstLength` (a
+   distance over which a grade limit applies) are stored with `max` as the
+   nearest fit. They are printed as note text and never checked against the
+   drawing. Please confirm the reading against the current document (page
+   footers say April 2026, the file name says May 2026).
+10. **Registered plan purpose labels versus O. Reg. 43/96 s. 11.** The
+    registered plan sheet prints a purpose and area for park, walkway and other
+    blocks by default (`purposeLabels`), because the Ottawa Terms of Reference
+    ask for block purposes. O. Reg. 43/96 s. 11 says a plan shall not describe
+    the purpose for which land is intended to be used, except as an Act
+    requires. Please decide which governs for a plan to be registered, and
+    whether the default should be off, with labels only on the draft plan.
 
 ## Decided (2026-12-18)
 

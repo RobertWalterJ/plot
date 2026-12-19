@@ -4,7 +4,9 @@ import { downloadBytes } from '../download.ts';
 import { exportSourceFrom } from '../exportAction.ts';
 import { gisFile, lonLatAvailable, type GisKind } from '../exportGis.ts';
 import { EXPORT_SCALES, SHEETS, buildExport, exportFile, type ExportKind, type ExportSource } from '../exportPlan.ts';
+import { sheetFile } from '../sheetViews.ts';
 import { useStore } from '../store.ts';
+import { useFormalSheet } from '../useSheet.ts';
 
 const mm = (n: number) => `${Math.round(n)} mm`;
 
@@ -28,11 +30,13 @@ export function ExportPanel() {
     try { return buildExport(source, settings); } catch (e) { return e instanceof Error ? e.message : String(e); }
   }, [source, settings]);
 
-  const ready = !!source && typeof plan === 'object' && plan !== null && !busy;
+  const formal = useFormalSheet();
+  const sheet = formal && formal.error === undefined ? formal : null;
+  const ready = !!source && typeof plan === 'object' && plan !== null && !busy && (!formal || !!sheet);
   const go = (kind: ExportKind) => {
     if (!source || !plan || typeof plan === 'string') return;
     try {
-      const f = exportFile(kind, source, settings, plan);
+      const f = sheet && (kind === 'dxf' || kind === 'pdf' || kind === 'geojson') ? sheetFile(kind, sheet) : exportFile(kind, source, settings, plan);
       downloadBytes(f.name, f.data, f.mime);
       setError('');
     } catch (e) {
@@ -55,6 +59,7 @@ export function ExportPanel() {
   return (
     <section className="panel" aria-label="Export" data-testid="export-panel">
       <h2>Export</h2>
+      {sheet ? <p className="muted small" data-testid="export-sheet-note">DXF, PDF and GeoJSON are of the sheet shown, at its own size and scale.</p> : <>
       <div className="grid2">
         <label className="field"><span>Sheet</span>
           <select value={settings.sheet} onChange={(e) => set({ sheet: e.target.value as SheetSize })} data-testid="export-sheet">{SHEETS.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
@@ -74,6 +79,7 @@ export function ExportPanel() {
             : `Warning: the drawing needs ${mm(plan.fit.widthMm)} by ${mm(plan.fit.heightMm)} but only ${mm(plan.fit.availW)} by ${mm(plan.fit.availH)} is available. Choose a smaller scale or a larger sheet.`}
         </p>
       )}
+      </>}
       {typeof plan === 'string' && <p className="note error">{plan}</p>}
       {!source && <p className="muted small">{subdivision ? 'Load a site and assign lot fabric to a block to draft a plan.' : 'Load a site with a parking layout to draft a plan.'}</p>}
 

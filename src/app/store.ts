@@ -249,7 +249,7 @@ export interface Insets { left: number; top: number; right: number; bottom: numb
 
 /** The part of the canvas the floating cards do not cover: where the site should sit. */
 export const fitInsets = (w: number, h: number): Insets =>
-  w >= 700 ? { left: 372, top: 64, right: 16, bottom: 80 } : { left: 8, top: 150, right: 8, bottom: Math.round(h * 0.54) };
+  w >= 700 ? { left: 372, top: 64, right: 16, bottom: 80 } : { left: 48, top: 166, right: 48, bottom: Math.round(h * 0.54) };
 
 const NO_INSETS: Insets = { left: 0, top: 0, right: 0, bottom: 0 };
 const FIT_PAD = 48;

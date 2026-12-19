@@ -74,6 +74,7 @@ button.primary { background: var(--ink); color: var(--bg); border-color: var(--i
 button.primary:hover:not(:disabled) { background: var(--ink); filter: brightness(1.15); }
 button.primary:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--red); }
 button.on, button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
+button.on:hover:not(:disabled), button[aria-pressed='true']:hover:not(:disabled) { background: var(--ink); }
 button.link { border: none; background: none; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
 button.link:hover:not(:disabled) { background: none; }
 button.icon { width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 14px; }
@@ -257,15 +258,17 @@ fieldset.newform { max-width: 520px; }
   .card-tab { top: auto; left: 8px; bottom: 8px; }
   .strip { left: 8px; right: 8px; top: 92px; bottom: auto; transform: none; justify-content: space-between; overflow-x: auto; }
   .strip .cell { padding: 5px 8px; min-width: 0; }
-  .scalebar { left: 10px; top: auto; bottom: calc(52% + 8px); }
+  /* Top left, in the gutter above the site: clear of the dimension labels, which sit beside and below it. */
+  .scalebar { left: 10px; top: 158px; bottom: auto; }
   .legend { display: none; }
   .selcard { left: 8px !important; right: 8px; top: 140px !important; width: auto; }
   .details { top: 140px; left: 8px; right: 8px; width: auto; max-height: 46%; }
   .editor-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .editor-col { border-right: none; border-bottom: 1px solid var(--rule); max-height: 30vh; }
   .rules-split { grid-template-columns: 1fr; }
-  .hint { top: 96px; }
-  .toast { bottom: auto; top: 96px; }
+  /* Over the step rail, briefly: the results strip and scale bar below stay readable. */
+  .hint { top: 8px; z-index: 31; }
+  .toast { bottom: auto; top: 8px; }
 }
 
 /* Limit-tick bullet bars: no colour carries the verdict */

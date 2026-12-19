@@ -1,0 +1,297 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "ottawa-park-development-manual/park-blocks",
+  "name": "Ottawa park block guidelines (size and street frontage)",
+  "jurisdiction": "City of Ottawa, Ontario",
+  "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+  "sourceVersion": "August 2017",
+  "sourceUrl": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf",
+  "review": "Guidelines the manual states as preferred values, used for non-blocking advisories on a draft plan. The manual gives no minimum frontage in metres, no depth or width and no slope limit for a park block; see OPEN_QUESTIONS. Areas are in square metres (1 ha is 10 000 m2).",
+  "rules": [
+    {
+      "id": "park.district.area.min",
+      "title": "District Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, District Park, pp. 15 to 26",
+        "text": "Size: 10 ha minimum. Frontage on abutting streets: \"Preferred minimum 75% continuous frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 100000,
+      "notes": "A guideline value, not a by-law minimum."
+    },
+    {
+      "id": "park.district.frontage.min",
+      "title": "District Park: preferred minimum share of the block perimeter on abutting streets",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, District Park, pp. 15 to 26",
+        "text": "Size: 10 ha minimum. Frontage on abutting streets: \"Preferred minimum 75% continuous frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 75,
+      "notes": "A preferred value, not a by-law minimum."
+    },
+    {
+      "id": "park.community.area.min",
+      "title": "Community Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Community Park, pp. 15 to 26",
+        "text": "Size: 3.2 ha minimum, 10 ha maximum. Frontage on abutting streets: \"Preferred minimum 50% continuous frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 32000,
+      "notes": "A guideline value, not a by-law minimum."
+    },
+    {
+      "id": "park.community.area.max",
+      "title": "Community Park: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Community Park, pp. 15 to 26",
+        "text": "Size: 3.2 ha minimum, 10 ha maximum. Frontage on abutting streets: \"Preferred minimum 50% continuous frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 100000,
+      "notes": "A guideline value, not a by-law maximum."
+    },
+    {
+      "id": "park.community.frontage.min",
+      "title": "Community Park: preferred minimum share of the block perimeter on abutting streets",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Community Park, pp. 15 to 26",
+        "text": "Size: 3.2 ha minimum, 10 ha maximum. Frontage on abutting streets: \"Preferred minimum 50% continuous frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 50,
+      "notes": "A preferred value, not a by-law minimum."
+    },
+    {
+      "id": "park.neighbourhood.area.min",
+      "title": "Neighbourhood Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Neighbourhood Park, pp. 15 to 26",
+        "text": "Size: 1.2 ha minimum, 3.2 ha maximum. Frontage on abutting streets: \"Preferred minimum of 50% frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 12000,
+      "notes": "A guideline value, not a by-law minimum."
+    },
+    {
+      "id": "park.neighbourhood.area.max",
+      "title": "Neighbourhood Park: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Neighbourhood Park, pp. 15 to 26",
+        "text": "Size: 1.2 ha minimum, 3.2 ha maximum. Frontage on abutting streets: \"Preferred minimum of 50% frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 32000,
+      "notes": "A guideline value, not a by-law maximum."
+    },
+    {
+      "id": "park.neighbourhood.frontage.min",
+      "title": "Neighbourhood Park: preferred minimum share of the block perimeter on abutting streets",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Neighbourhood Park, pp. 15 to 26",
+        "text": "Size: 1.2 ha minimum, 3.2 ha maximum. Frontage on abutting streets: \"Preferred minimum of 50% frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 50,
+      "notes": "A preferred value, not a by-law minimum."
+    },
+    {
+      "id": "park.parkette.area.min",
+      "title": "Parkette: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Parkette, pp. 15 to 26 (parkette, p. 22)",
+        "text": "Size: 0.4 ha minimum, 1.2 ha maximum. Frontage on abutting streets: \"Preferred minimum of 50% frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 4000,
+      "notes": "A guideline value, not a by-law minimum."
+    },
+    {
+      "id": "park.parkette.area.max",
+      "title": "Parkette: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Parkette, pp. 15 to 26 (parkette, p. 22)",
+        "text": "Size: 0.4 ha minimum, 1.2 ha maximum. Frontage on abutting streets: \"Preferred minimum of 50% frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 12000,
+      "notes": "A guideline value, not a by-law maximum."
+    },
+    {
+      "id": "park.parkette.frontage.min",
+      "title": "Parkette: preferred minimum share of the block perimeter on abutting streets",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Parkette, pp. 15 to 26 (parkette, p. 22)",
+        "text": "Size: 0.4 ha minimum, 1.2 ha maximum. Frontage on abutting streets: \"Preferred minimum of 50% frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 50,
+      "notes": "A preferred value, not a by-law minimum."
+    },
+    {
+      "id": "park.urban-parkette.area.min",
+      "title": "Urban Parkette: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Urban Parkette, pp. 15 to 26 (urban parkette, p. 24)",
+        "text": "Size: 0.2 ha to 0.4 ha. Frontage on abutting streets: \"Preferred minimum 50% frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 2000,
+      "notes": "A guideline value, not a by-law minimum."
+    },
+    {
+      "id": "park.urban-parkette.area.max",
+      "title": "Urban Parkette: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Urban Parkette, pp. 15 to 26 (urban parkette, p. 24)",
+        "text": "Size: 0.2 ha to 0.4 ha. Frontage on abutting streets: \"Preferred minimum 50% frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 4000,
+      "notes": "A guideline value, not a by-law maximum."
+    },
+    {
+      "id": "park.urban-parkette.frontage.min",
+      "title": "Urban Parkette: preferred minimum share of the block perimeter on abutting streets",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Urban Parkette, pp. 15 to 26 (urban parkette, p. 24)",
+        "text": "Size: 0.2 ha to 0.4 ha. Frontage on abutting streets: \"Preferred minimum 50% frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 50,
+      "notes": "A preferred value, not a by-law minimum."
+    },
+    {
+      "id": "park.urban-plaza.area.min",
+      "title": "Urban Plaza: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Urban Plaza, pp. 15 to 26",
+        "text": "Size: 400 m2 minimum. Frontage on abutting streets: \"Preferred minimum 50% frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 400,
+      "notes": "A guideline value, not a by-law minimum."
+    },
+    {
+      "id": "park.urban-plaza.frontage.min",
+      "title": "Urban Plaza: preferred minimum share of the block perimeter on abutting streets",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Urban Plaza, pp. 15 to 26",
+        "text": "Size: 400 m2 minimum. Frontage on abutting streets: \"Preferred minimum 50% frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 50,
+      "notes": "A preferred value, not a by-law minimum."
+    },
+    {
+      "id": "park.woodland.area.min",
+      "title": "Woodland Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Woodland Park, pp. 15 to 26",
+        "text": "Size: 1.2 ha minimum, 3.2 ha maximum. Frontage on abutting streets: \"Minimum 25% street frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 12000,
+      "notes": "A guideline value, not a by-law minimum."
+    },
+    {
+      "id": "park.woodland.area.max",
+      "title": "Woodland Park: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Woodland Park, pp. 15 to 26",
+        "text": "Size: 1.2 ha minimum, 3.2 ha maximum. Frontage on abutting streets: \"Minimum 25% street frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 32000,
+      "notes": "A guideline value, not a by-law maximum."
+    },
+    {
+      "id": "park.woodland.frontage.min",
+      "title": "Woodland Park: preferred minimum share of the block perimeter on abutting streets",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Woodland Park, pp. 15 to 26",
+        "text": "Size: 1.2 ha minimum, 3.2 ha maximum. Frontage on abutting streets: \"Minimum 25% street frontage\".",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 25,
+      "notes": "A preferred value, not a by-law minimum."
+    }
+  ]
+}

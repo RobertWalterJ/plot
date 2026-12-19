@@ -4,6 +4,8 @@ import type { Sheet } from './sheet.ts';
 import type { SheetStyle } from './styles.ts';
 import type { SitePlanSheetInput, StatRow } from './sitePlanSheet.ts';
 import { coordArea } from './drawing.ts';
+import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
+import hamiltonRules from '../../rulesets/hamilton-site-plan/submission-notes.json' with { type: 'json' };
 
 /**
  * Jurisdiction note packs and statistics presets for the site plan sheet.
@@ -17,16 +19,26 @@ import { coordArea } from './drawing.ts';
 
 export const WIDENING_NOTATION = 'LANDS TO BE DEDICATED TO THE CITY OF HAMILTON FOR RIGHT-OF-WAY WIDENING PURPOSES';
 
+let hamilton: LoadedRuleset | undefined;
+const hamiltonValue = (id: string): number => resolve(hamilton ??= loadRuleset(hamiltonRules), id).value;
+/** Text of a ruleset number, with a fixed number of places when given. */
+const num = (v: number, places?: number) => (places === undefined ? String(v) : v.toFixed(places));
+
 export function hamiltonNotePack(vt: { a?: number; b?: number } = {}): string[] {
+  const driveway = num(hamiltonValue('siteplan.hamilton.driveway.dimension'));
+  const gradeLen = num(hamiltonValue('siteplan.hamilton.driveway.grade.firstLength'));
+  const grade1 = num(hamiltonValue('siteplan.hamilton.driveway.grade.first'));
+  const grade2 = num(hamiltonValue('siteplan.hamilton.driveway.grade.thereafter'));
+  const vtHeight = num(hamiltonValue('siteplan.hamilton.visibility.height'), 2);
   const blank = (v: number | undefined) => (v === undefined ? '____' : String(v));
   return [
     '1. ALL MUNICIPAL SERVICES WORK TO BE TO THE SATISFACTION OF THE DIRECTOR OF PLANNING AND CHIEF PLANNER.',
     "2. FIRE ROUTE SIGNS AND 3-WAY FIRE HYDRANTS TO THE SATISFACTION OF THE FIRE DEPARTMENT, AT THE OWNER'S EXPENSE.",
-    '3. MAIN DRIVEWAY DIMENSIONS AT THE PROPERTY LINE ARE PLUS OR MINUS 7.5 m UNLESS OTHERWISE STATED.',
-    '4. DRIVEWAY GRADES WITHIN 5% MAXIMUM FOR THE FIRST 7.5 m FROM THE PROPERTY LINE AND WITHIN 10% MAXIMUM THEREAFTER.',
+    `3. MAIN DRIVEWAY DIMENSIONS AT THE PROPERTY LINE ARE PLUS OR MINUS ${driveway} m UNLESS OTHERWISE STATED.`,
+    `4. DRIVEWAY GRADES WITHIN ${grade1}% MAXIMUM FOR THE FIRST ${gradeLen} m FROM THE PROPERTY LINE AND WITHIN ${grade2}% MAXIMUM THEREAFTER.`,
     '5. THIS PLAN DOES NOT EXEMPT THE CONTRACTOR FROM PERMITS: BUILDING, SEWER AND WATER, ROAD CUT, RELOCATION OF SERVICES, APPROACH, ENCROACHMENT, COMMITTEE OF ADJUSTMENT AND SIGN.',
     '6. ABANDONED ACCESSES ARE TO BE REMOVED AND THE CURB AND BOULEVARD RESTORED WITH SOD.',
-    `7. ${blank(vt.a)} METRE BY ${blank(vt.b)} METRE VISIBILITY TRIANGLES IN WHICH THE MAXIMUM HEIGHT OF ANY OBJECTS OR MATURE VEGETATION IS NOT TO EXCEED A HEIGHT OF 0.60 METRES ABOVE THE CORRESPONDING PERPENDICULAR CENTRELINE ELEVATION OF THE ADJACENT STREET.`,
+    `7. ${blank(vt.a)} METRE BY ${blank(vt.b)} METRE VISIBILITY TRIANGLES IN WHICH THE MAXIMUM HEIGHT OF ANY OBJECTS OR MATURE VEGETATION IS NOT TO EXCEED A HEIGHT OF ${vtHeight} METRES ABOVE THE CORRESPONDING PERPENDICULAR CENTRELINE ELEVATION OF THE ADJACENT STREET.`,
     '8. SIGNAGE IS NOT PART OF THE SITE PLAN PROCESS AND MUST COMPLY WITH THE CITY SIGN BY-LAW.',
     '9. LIGHTING IS TO BE DIRECTED ON SITE, WITH NO SPILL TO NEIGHBOURS OR THE STREET.',
     '10. CALL BEFORE YOU DIG: LOCATE UTILITIES BEFORE EXCAVATION.',

@@ -10,15 +10,30 @@ const DASH: Record<string, number[]> = { CONTINUOUS: [], DASHED: [6, 3], CENTER:
  * canvas, in ink on the surface colour: the formal views are black and white.
  * Coordinates are the drawing's own metres, so the same pan and zoom apply.
  */
-export function drawDrawing(g: CanvasRenderingContext2D, d: Drawing, v: View): void {
+export function drawDrawing(g: CanvasRenderingContext2D, d: Drawing, v: View, opts: { paper?: boolean } = {}): void {
   const C = colours();
+  // A paper sheet is black on white whatever the theme; its line weights are plotted millimetres.
+  const ink = opts.paper ? '#000000' : C.ink;
+  const pxPerMm = d.page ? (v.scale * (d.extents.max.x - d.extents.min.x)) / d.page.w : 0;
+  if (opts.paper) {
+    const a = worldToScreen(d.extents.min, v), b = worldToScreen(d.extents.max, v);
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,0.28)'; g.shadowBlur = 14; g.shadowOffsetY = 3;
+    g.fillStyle = '#ffffff';
+    g.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    g.restore();
+  }
   const layers = new Map(d.layers.map((l) => [l.name, l]));
   g.save();
-  g.strokeStyle = C.ink;
-  g.fillStyle = C.ink;
+  g.strokeStyle = ink;
+  g.fillStyle = ink;
   g.lineJoin = 'round';
   g.lineWidth = 1;
-  const style = (e: Entity) => g.setLineDash(DASH[layers.get(e.layer)?.linetype ?? 'CONTINUOUS'] ?? []);
+  const style = (e: Entity) => {
+    const l = layers.get(e.layer);
+    g.setLineDash(DASH[l?.linetype ?? 'CONTINUOUS'] ?? []);
+    g.lineWidth = opts.paper && pxPerMm > 0 ? Math.min(4, Math.max(0.6, (l?.weight ?? 0.25) * pxPerMm)) : 1;
+  };
   for (const e of d.entities) {
     style(e);
     if (e.kind === 'polyline') {
