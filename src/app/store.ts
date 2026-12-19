@@ -9,7 +9,10 @@ import { reprojectSource, suggestTargetCrs, type GisImportResult, type GisSource
 import { localGeoref, transformPoint, type ProjectGeoref } from '../geo/crs.ts';
 import { readSurveyEntities } from '../survey/dxfEntities.ts';
 import { reviewSurvey } from '../survey/review.ts';
-import { newSurveyState, setChecklistState, setChoice, setIgnoreAll, transformConstraints } from '../survey/state.ts';
+import { newSurveyState, setChecklistState, setChoice, setConstraintType, setIgnoreAll, setReleased, setTreatment, transformConstraints } from '../survey/state.ts';
+import type { ConstraintType, Treatment } from '../survey/treatments.ts';
+import { OVERRIDE_MATCH, type LotLineRole } from '../generators/lots/index.ts';
+import { snapToBoundary, type SiteAccess } from './access.ts';
 import type { ConstraintStatus, PdfItemState, PdfReviewResult, SurveyReviewResult, SurveyReviewState } from '../survey/types.ts';
 import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referenceFromImport, rotateGeorefAbout, shiftPolygon, surveyOrigin, type SurveyPreview } from './georefTools.ts';
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
@@ -171,6 +174,8 @@ interface Store {
   streetHasArc: boolean;
   /** The Place station tool is waiting for a click on the canvas. */
   placingStation: boolean;
+  /** Placing an access point on the site boundary (SPEC 4.4). */
+  placingAccess: boolean;
   /** Custom rulesets, and a counter that changes when one in use changes (so generators rerun). */
   customs: CustomEntry[];
   rulesetRev: number;
@@ -287,6 +292,17 @@ interface Store {
   setStreetProps: (id: string, patch: { corner?: number; culDeSac?: boolean }) => void;
   startPlacingStation: () => void;
   placeStation: (p: Pt | null) => void;
+  /** Access points (SPEC 4.4): place one on the boundary, change, remove, or use a suggestion. */
+  startPlacingAccess: () => void;
+  placeAccess: (p: Pt | null) => void;
+  updateAccessPoint: (id: string, patch: Partial<Omit<SiteAccess, 'id'>>) => void;
+  removeAccessPoint: (id: string) => void;
+  /** Set a lot line's role (SPEC 4.5); null or the auto role clears the override. */
+  setLotLineRole: (lot: string, at: Pt, role: LotLineRole | null) => void;
+  /** Survey treatments (SPEC 21.12). */
+  setConstraintType: (id: string, type: ConstraintType) => void;
+  setConstraintTreatment: (id: string, treatment: Treatment) => void;
+  setConstraintReleased: (id: string, ref: string) => void;
 }
 
 const COALESCE_MS = 800;
@@ -361,6 +377,7 @@ export const useStore = create<Store>((set, get) => ({
   streetVia: null,
   streetHasArc: false,
   placingStation: false,
+  placingAccess: false,
   customs: loadCustoms(),
   rulesetRev: 0,
   rulesetEditorOpen: false,
@@ -544,7 +561,7 @@ export const useStore = create<Store>((set, get) => ({
   loadScenario: (id) => {
     const sc = get().scenarios.find((x) => x.id === id);
     if (!sc) return;
-    set({ drawing: null, streetDraft: null, streetVia: null, placingStation: false, selection: {}, live: null, liveStreets: null });
+    set({ drawing: null, streetDraft: null, streetVia: null, placingStation: false, placingAccess: false, selection: {}, live: null, liveStreets: null });
     get().run(`Load scenario ${sc.name}`, structuredClone(migrateDoc(sc.snapshot)), `scenario:${Date.now()}`);
     get().fit();
   },
@@ -652,6 +669,31 @@ export const useStore = create<Store>((set, get) => ({
   },
   setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => ({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
   startPlacingStation: () => set({ placingStation: true, streetDraft: null, drawing: null, selection: {} }),
+  startPlacingAccess: () => set({ placingAccess: true, placingStation: false, streetDraft: null, drawing: null, selection: {} }),
+  placeAccess: (p) => {
+    const { doc } = get();
+    set({ placingAccess: false });
+    if (!p || doc.boundary.length < 3) return;
+    const at = snapToBoundary(p, doc.boundary).at;
+    const externalClass = doc.streets[0]?.roadClass ?? roadClasses(defaultPresetIds(doc))[0] ?? 'local';
+    get().run('Add access point', { accessPoints: [...doc.accessPoints, { id: newId('a'), at, externalClass, movement: 'full' }] }, `access:${newId('k')}`);
+  },
+  updateAccessPoint: (id, patch) => {
+    const { doc } = get();
+    const next = doc.accessPoints.map((a) => (a.id === id ? { ...a, ...patch, ...(patch.at && doc.boundary.length >= 3 ? { at: snapToBoundary(patch.at, doc.boundary).at } : {}) } : a));
+    get().run('Access point', { accessPoints: next }, `access-edit:${id}:${Object.keys(patch)[0]}`);
+  },
+  removeAccessPoint: (id) => get().run('Remove access point', { accessPoints: get().doc.accessPoints.filter((a) => a.id !== id) }, `access-remove:${id}`),
+  setLotLineRole: (lot, at, role) => {
+    const { doc, sub } = get();
+    const rest = doc.lotLineRoles.filter((o) => !(o.lot === lot && Math.hypot(o.at.x - at.x, o.at.y - at.y) <= OVERRIDE_MATCH));
+    const line = sub.fabric?.lots.find((l) => l.id === lot)?.lines.find((x) => Math.hypot((x.a.x + x.b.x) / 2 - at.x, (x.a.y + x.b.y) / 2 - at.y) <= OVERRIDE_MATCH);
+    const keep = role && role !== line?.auto;
+    get().run('Lot line role', { lotLineRoles: keep ? [...rest, { lot, at, role }] : rest }, `line-role:${lot}:${at.x.toFixed(2)},${at.y.toFixed(2)}`);
+  },
+  setConstraintType: (id, type) => { const s = get().doc.survey; if (s) get().run('Constraint type', { survey: setConstraintType(s, id, type) }, `survey-type:${id}`); },
+  setConstraintTreatment: (id, treatment) => { const s = get().doc.survey; if (s) get().run('Constraint treatment', { survey: setTreatment(s, id, treatment) }, `survey-treatment:${id}`); },
+  setConstraintReleased: (id, ref) => { const s = get().doc.survey; if (s) get().run('Release reference', { survey: setReleased(s, id, ref) }, `survey-release:${id}`); },
   placeStation: (p) => {
     const { doc } = get();
     set({ placingStation: false });

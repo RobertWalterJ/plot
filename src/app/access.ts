@@ -1,0 +1,114 @@
+/**
+ * Access points (SPEC 4.4): where traffic may enter the site, stored on the boundary.
+ * Points in the project are confirmed by the person; suggestions are worked out from
+ * reference streets and kept rights-of-way that abut the boundary, and never reach a
+ * generator until the person uses one. Pure: no browser APIs.
+ */
+import type { Pt } from '../geometry/index.ts';
+import type { AccessPoint } from '../principles/curvilinear.ts';
+import { constraintRegion } from '../survey/geom.ts';
+import { effectiveChoice } from '../survey/state.ts';
+import type { SurveyReviewState } from '../survey/types.ts';
+import type { RefLayer } from './docmodel.ts';
+
+export type AccessMovement = AccessPoint['movement'];
+
+/** A confirmed access point in the project. */
+export interface SiteAccess {
+  id: string;
+  at: Pt;
+  /** Road class of the external street it meets. */
+  externalClass: string;
+  movement: AccessMovement;
+}
+
+/** A proposed access point: shown to the person, never used until confirmed. */
+export interface AccessSuggestion { key: string; at: Pt; from: string }
+
+export const MOVEMENT_LABEL: Record<AccessMovement, string> = { full: 'Full movement', 'right-in-right-out': 'Right-in, right-out' };
+
+/** How near a street must run to the boundary to count as abutting it (m): a drawing tolerance, not a standard. */
+const ABUT = 1.0;
+/** Suggestions closer than this to a confirmed point are already covered (m): a drawing tolerance. */
+const COVERED = 5;
+
+/** Nearest point on a closed ring, with the edge index. */
+export function snapToBoundary(p: Pt, ring: readonly Pt[]): { at: Pt; edge: number; dist: number } {
+  let best = { at: ring[0] ?? p, edge: 0, dist: Infinity };
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+    const q = { x: a.x + t * dx, y: a.y + t * dy }, d = Math.hypot(p.x - q.x, p.y - q.y);
+    if (d < best.dist) best = { at: q, edge: i, dist: d };
+  });
+  return best;
+}
+
+/** Clean saved access points: drop malformed ones and keep known movements. */
+export function sanitiseAccessPoints(raw: unknown): SiteAccess[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((x): SiteAccess[] => {
+    if (!x || typeof x !== 'object') return [];
+    const a = x as Partial<SiteAccess>;
+    if (!a.at || !Number.isFinite(a.at.x) || !Number.isFinite(a.at.y)) return [];
+    return [{
+      id: typeof a.id === 'string' ? a.id : `a${Math.round(a.at.x)}_${Math.round(a.at.y)}`,
+      at: { x: a.at.x, y: a.at.y },
+      externalClass: typeof a.externalClass === 'string' ? a.externalClass : 'local',
+      movement: a.movement === 'right-in-right-out' ? 'right-in-right-out' : 'full',
+    }];
+  });
+}
+
+/** What the street solver takes: the confirmed points, snapped to the boundary. */
+export function solverAccess(points: readonly SiteAccess[], ring: readonly Pt[]): AccessPoint[] {
+  return points.map((p) => ({ id: p.id, at: ring.length >= 3 ? snapToBoundary(p.at, ring).at : p.at, externalClass: p.externalClass, movement: p.movement }));
+}
+
+/** The single-access flag (SPEC 4.4): exactly one confirmed access point. No threshold or rule is applied (OPEN_QUESTIONS D11). */
+export function singleAccess(points: readonly SiteAccess[]): boolean {
+  return points.length === 1;
+}
+
+export const SINGLE_ACCESS_SHEET_NOTE = 'SINGLE ACCESS: THE SITE HAS ONE CONFIRMED ACCESS POINT.';
+export const SINGLE_ACCESS_NOTE = 'Single access: the site has one confirmed access point. Some municipalities and fire access rules treat this specially; no rule is applied until a ruleset supplies one.';
+
+/** Middle of the stretch of boundary that runs within ABUT of the given lines, or null. */
+function abutment(ring: readonly Pt[], lines: readonly Pt[][]): Pt | null {
+  const hits: Pt[] = [];
+  const near = (q: Pt) => lines.some((l) => l.length >= 2 && snapToBoundary(q, l).dist <= ABUT);
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, n = Math.max(2, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y)));
+    for (let k = 0; k < n; k++) {
+      const q = { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n };
+      if (near(q)) hits.push(q);
+    }
+  });
+  if (!hits.length) return null;
+  const mid = hits[Math.floor(hits.length / 2)]!;
+  return snapToBoundary(mid, ring).at;
+}
+
+/** Proposed access points: one per reference street or kept right-of-way that abuts the boundary, less those already confirmed. */
+export function suggestAccess(ring: readonly Pt[], reference: readonly RefLayer[], survey: SurveyReviewState | null, confirmed: readonly SiteAccess[]): AccessSuggestion[] {
+  if (ring.length < 3) return [];
+  const sources: { key: string; from: string; lines: Pt[][] }[] = [];
+  reference.filter((l) => l.role === 'road').forEach((l, li) => {
+    l.lines.forEach((line, i) => sources.push({ key: `ref-${li}-${i}`, from: l.name, lines: [line] }));
+    l.polygons.forEach((p, i) => sources.push({ key: `refp-${li}-${i}`, from: l.name, lines: [[...p.outer, p.outer[0]!]] }));
+  });
+  for (const c of survey?.constraints ?? []) {
+    if (c.kind !== 'right-of-way' || !c.geometry || effectiveChoice(survey!, c).status !== 'respect') continue;
+    const outline = constraintRegion(c.geometry).map((p) => [...p.outer, p.outer[0]!]);
+    sources.push({ key: `row-${c.id}`, from: c.label, lines: outline });
+  }
+  const out: AccessSuggestion[] = [];
+  for (const s of sources) {
+    const at = abutment(ring, s.lines);
+    if (!at) continue;
+    if (confirmed.some((c) => Math.hypot(c.at.x - at.x, c.at.y - at.y) < COVERED)) continue;
+    if (out.some((o) => Math.hypot(o.at.x - at.x, o.at.y - at.y) < COVERED)) continue;
+    out.push({ key: s.key, at, from: s.from });
+  }
+  return out;
+}

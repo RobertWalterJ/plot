@@ -23,6 +23,8 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
       settings: Record<string, string>;
       params: ParkingParams;
       mode: ComplianceMode;
+      /** Land the layout may not use, from the survey review (SPEC 21.13). */
+      exclusions?: Polygon[];
     }
   | ({ kind: 'roads'; id: number } & RoadsRequest)
   | ({ kind: 'fabric'; id: number } & FabricRequest)
@@ -48,7 +50,7 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
   try {
     if (q.kind === 'parking') {
       const rules = loadCombined(q.presetIds);
-      const result = generateParking({ boundary: q.boundary, rules, params: q.params, mode: q.mode, resolveOptions: { settings: q.settings }, geometryRef: 'site' });
+      const result = generateParking({ boundary: q.boundary, rules, params: q.params, mode: q.mode, resolveOptions: { settings: q.settings }, geometryRef: 'site', exclusions: q.exclusions });
       send({ id: q.id, ok: true, kind: 'parking', result, wallMs: performance.now() - t0 });
     } else if (q.kind === 'roads') {
       send({ id: q.id, ok: true, kind: 'roads', result: computeRoads(q), wallMs: performance.now() - t0 });

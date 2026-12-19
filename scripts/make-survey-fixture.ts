@@ -7,7 +7,14 @@
  *                                      plus topographic noise (contours, spot heights, a tree label)
  *   survey-constraints-synthetic.pdf   a vector PDF carrying the same labels as text (no linework)
  *   survey-scanned-synthetic.pdf       a PDF that is one image and no text, standing for a scan
- * Everything is invented: coordinates, instrument number (TEST-0001), plan number (66R-00001), text.
+ *   survey-title-synthetic.dxf         a made-up 100 m by 60 m lot whose labels exercise the title and pattern
+ *                                      fixes of SPEC 21.14: a schedule note tying parts to instruments, a PIN,
+ *                                      a tract name and a reserve fund that are not reserves, a daylight
+ *                                      triangle, a proposed widening, a widening already conveyed, a fence
+ *                                      offset as "0.07E", a wetland limit, an easement in gross, a part on an
+ *                                      adjoining plan, provenance tags and a "not shown" note
+ * Everything is invented: coordinates, instrument numbers (TEST-0001, AB000001 to AB000003), plan numbers
+ * (66R-00001, 99R-00001 to 99R-00003), PIN 00000-0001, text.
  * It describes no real place, parcel, person or firm. Run with: npx tsx scripts/make-survey-fixture.ts
  */
 import { writeFileSync } from 'node:fs';
@@ -54,6 +61,55 @@ export function surveyDxfText(): string {
   text('SPOT-TEXT', 15, 30, '131.45');
   text('TREE', 95, 70, 'MAPLE 40');
   text('TITLE', 5, 100, 'SYNTHETIC FIXTURE. NOT A REAL SURVEY.');
+
+  return ['0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n6\n0\nENDSEC', '0\nSECTION\n2\nENTITIES', ...ents, '0\nENDSEC\n0\nEOF'].join('\n') + '\n';
+}
+
+/** The title and pattern fixture (SPEC 21.14 and the later additions). Local metres, invented throughout. */
+export function titleDxfText(): string {
+  const ents: string[] = [];
+  const lw = (layer: string, pts: [number, number][], closed: boolean) =>
+    ents.push(['0\nLWPOLYLINE', g(8, layer), g(90, pts.length), g(70, closed ? 1 : 0), ...pts.map(([x, y]) => `${g(10, x)}\n${g(20, y)}`)].join('\n'));
+  const text = (layer: string, x: number, y: number, s: string) => ents.push(['0\nTEXT', g(8, layer), g(10, x), g(20, y), g(30, 0), g(40, 1), g(1, s)].join('\n'));
+  const strip = (layer: string, x0: number, y0: number, x1: number, y1: number) => lw(layer, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true);
+
+  lw('PROP-BOUNDARY', [[0, 0], [100, 0], [100, 60], [0, 60]], true);
+  // Title block: a tract name and a plan-shaped drawing number that must not be read.
+  text('TITLE', 0, 90, 'PLAN OF SURVEY OF PART OF LOT 1, CONCESSION 1, ADJOINING INDIAN RESERVE NO. 00');
+  text('TITLE', 0, 86, 'DWG NO. 99R-00345. SYNTHETIC FIXTURE. NOT A REAL SURVEY.');
+  // Notes that mention reserves and easements without being constraints.
+  text('SURV-NOTES', 0, -30, 'LANDS NORTH ARE A NATURE RESERVE');
+  text('SURV-NOTES', 0, -34, 'RESERVE FUND CONTRIBUTION PAID');
+  text('SURV-NOTES', 0, -38, 'EASEMENTS, IF ANY, ARE NOT SHOWN');
+  text('SURV-NOTES', 0, -42, 'PIN 00000-0001 (LT)');
+  text('SURV-NOTES', 0, -46, 'P1 DENOTES PLAN 99R-00001');
+  text('SURV-NOTES', 0, -50, 'N 72 30 40 E 30.48 (P1) 30.50 (P1&MEAS)');
+  // Parts tied to instruments by a schedule note placed far from them.
+  strip('PARTS', 20, 0, 26, 60);
+  text('PARTS', 22, 30, 'PART 2');
+  strip('PARTS', 70, 40, 100, 46);
+  text('PARTS', 85, 43, 'PART 4');
+  text('SURV-NOTES', 0, -20, 'PARTS 2 & 4 ARE SUBJECT TO EASEMENTS PER INST. NOS. AB000001 & AB000002');
+  // An easement in gross with its purpose.
+  strip('EASEMENT', 50, 0, 56, 40);
+  text('SURV-TEXT', 51, 20, 'HYDRO EASEMENT IN GROSS AS IN AB000003');
+  // A daylight triangle at the south-west corner.
+  lw('DAYLIGHT-TRIANGLE', [[0, 0], [5, 0], [0, 5]], true);
+  text('SURV-TEXT', 1, 1.5, 'DAYLIGHT TRIANGLE');
+  // A proposed widening along the north edge, in a box.
+  strip('ROAD-WIDENING', 0, 58, 60, 60);
+  text('SURV-TEXT', 10, 59, 'PROPOSED WIDENING');
+  // Land already conveyed south of the lot: base information.
+  strip('WIDENING-EXIST', 0, -3, 100, 0);
+  text('SURV-TEXT', 40, -1.5, 'WIDENING BY DEPOSITED PLAN 99R-00003');
+  // A fence just east of the east line, offset as a bare number and letter.
+  lw('FENCE', [[100.07, 10], [100.07, 30]], false);
+  text('SURV-TEXT', 101, 20, '0.07E');
+  // A wetland limit.
+  lw('WETLAND-LIMIT', [[60, 60], [80, 50], [100, 48]], false);
+  text('SURV-TEXT', 80, 52, 'WETLAND LIMIT');
+  // A part on an adjoining plan, outside the lot.
+  text('SURV-TEXT', 110, 30, 'PART 7, PLAN 99R-00001');
 
   return ['0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n6\n0\nENDSEC', '0\nSECTION\n2\nENTITIES', ...ents, '0\nENDSEC\n0\nEOF'].join('\n') + '\n';
 }
@@ -114,5 +170,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(new URL('survey-constraints-synthetic.dxf', here), surveyDxfText());
   writeFileSync(new URL('survey-constraints-synthetic.pdf', here), surveyPdfBytes());
   writeFileSync(new URL('survey-scanned-synthetic.pdf', here), scannedPdfBytes());
-  console.log('wrote survey-constraints-synthetic.dxf, survey-constraints-synthetic.pdf, survey-scanned-synthetic.pdf');
+  writeFileSync(new URL('survey-title-synthetic.dxf', here), titleDxfText());
+  console.log('wrote survey-constraints-synthetic.dxf, survey-constraints-synthetic.pdf, survey-scanned-synthetic.pdf, survey-title-synthetic.dxf');
 }

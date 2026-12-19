@@ -39,6 +39,8 @@ export interface ParkingInput {
   resolveOptions?: ResolveOptions;
   /** Id used in violations, e.g. the zone id. */
   geometryRef?: string;
+  /** Land no stall or aisle may use (SPEC 21.13): conveyed land, limit areas, through-ways, easements kept as open soft landscaping. Survey facts, not standards. */
+  exclusions?: Polygon[];
 }
 
 export type StallKind = 'standard' | 'accessible-a' | 'accessible-b';

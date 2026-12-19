@@ -433,6 +433,8 @@ K7. **Stormwater blocks beside parks. OPEN.** Ponds sit beside parks so the spac
 
 K8. **Private common open space in cluster plans. OPEN.** Do condominium common elements count toward parkland or only toward a landscaped open space share?
 
+K9. **Minimum public access width for a park. OPEN.** Plot flags a park, open space or park block with no public access (own frontage on a public street, or a public walkway block that fronts one; SPEC 22.1, check id `design.park.publicAccess`). The access width used is the design parameter `OpenSpaceParams.accessWidth` (6 m), not a standard. No municipal minimum park frontage or minimum walkway access width has been sourced. If one is found it becomes `park.frontage.min` in a ruleset, and the check uses it with its citation. Related to item 8, K5 and Y1.
+
 ## Title layer and constraint treatments (open)
 
 Raised while specifying the title layer and treatments (SPEC.md sections 21.11 to 21.15, from `research/title-and-survey-reading.md`). Statute and regulation references in that note are tagged to verify. No value is proposed.
@@ -466,6 +468,14 @@ T13. **Release or relocation supersession. OPEN.** Does a subdivision agreement 
 T14. **Register age. OPEN.** Whether any age of a register print is a standard. Plot shows the print date and survey date side by side and no number of years.
 
 T15. **Airport zoning and similar notices. OPEN.** A notice names a regulation but carries no geometry. How should a height limit surface be entered and shown?
+
+T16. **Type default limits in `rulesets/survey-constraint/type-defaults.json`. OPEN.** The default treatment per easement type (keep as open soft landscaping for servicing, utility and other; count in landscaped area for access; keep as road for an existing right-of-way) is a Plot design default, and the six limit rules there (no building, no trees over the pipe, low planting only, passable and connected) are `open-question` with no value. They wait on T1, T7 and T8.
+
+T17. **Private roads kept as roads. OPEN.** A right-of-way labelled private road or private lane and kept as a road is taken out of lot land and kept clear of buildings, but it never joins the public street network, so it gives no park access and no street frontage. Is that right where a municipality accepts a private road as frontage (for example a common element condominium road)?
+
+T18. **Survey's own plan number. OPEN.** "PART 7, PLAN 99R-00001" on a survey is paired with a part on the survey only when the plan matches the survey's own reference plan. Plot reads the own plan from the title block text ("PLAN OF SURVEY OF ... PLAN 99R-...") or the input. A practitioner should confirm how adjoining parts are labelled in practice.
+
+T19. **HP and LP point codes. OPEN.** Plot reads HP and LP as high and low point on a grading plan and as hydro pole and lamp pole on a survey or topographic plan. The codes are survey-company practice, not a published standard; confirm, and say whether a legend on the sheet should override.
 
 ## Subdivision layout parameters (open)
 

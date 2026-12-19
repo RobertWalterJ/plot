@@ -43,6 +43,7 @@
     "delaunator": "^5.1.0",
     "dxf-parser": "^1.1.2",
     "fflate": "^0.8.4",
+    "flatbush": "^4.10.0",
     "geotiff": "^3.0.5",
     "konva": "^10.14.0",
     "pdfjs-dist": "^6.5.438",

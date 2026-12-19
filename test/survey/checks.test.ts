@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { rect, type Polygon } from '../../src/geometry/index.ts';
 import {
-  checkSurvey, ignoredSheetNotes, newSurveyState, readSurveyEntities, respectedRegions, reviewSurvey, sanitiseSurveyState, setChecklistState, setChoice, setIgnoreAll, statusCounts, transformConstraints,
+  checkSurvey, constraintInputs, ignoredSheetNotes, newSurveyState, setConstraintType, setReleased, setTreatment, treatmentOf, evidenceOf, limitsFor, suggestType, readSurveyEntities, respectedRegions, reviewSurvey, sanitiseSurveyState, setChecklistState, setChoice, setIgnoreAll, statusCounts, transformConstraints,
   type CheckElement, type SurveyReviewState,
 } from '../../src/survey/index.ts';
 import { root } from '../helpers.ts';
@@ -62,28 +62,42 @@ describe('checks', () => {
   const east = rect(38, 10, 50, 30); // across the easement strip (x 40 to 46)
   const free = rect(10, 10, 30, 30);
 
-  it('reports a lot over a respected easement with every field a violation carries', () => {
-    const c = checkSurvey(s, [el('lot-1', 'lot', east), el('lot-2', 'lot', free)]);
-    const v = c.violations.find((x) => x.ruleId === 'survey.easement')!;
-    expect(v).toMatchObject({ geometryRef: 'lot-1', comparator: 'max', unit: 'm2', required: 0, delta: v.provided, elementKind: 'lot' });
+  it('reports a building over a respected easement with every field a violation carries (21.13)', () => {
+    const c = checkSurvey(s, [el('b-1', 'building', east), el('b-2', 'building', free)]);
+    const v = c.violations.find((x) => x.geometryRef === 'b-1')!;
+    expect(v).toMatchObject({ ruleId: 'survey.limit.other.noBuilding', comparator: 'max', unit: 'm2', required: 0, delta: v.provided, elementKind: 'building' });
     expect(v.provided).toBeCloseTo(6 * 20, 6);
     expect(v.citation.document).toBe('Survey survey-constraints-synthetic.dxf, layer EASEMENT');
     expect(v.citation.clause).toContain('instrument TEST-0001');
     expect(v.citation.clause).toContain('plan 66R-00001');
-    expect(v.title).toBe('Lot overlaps easement on the survey');
-    expect(c.violations.some((x) => x.geometryRef === 'lot-2')).toBe(false);
+    expect(v.title).toMatch(/^Building on an easement: easement: no building \(no standard loaded; open question\)$/);
+    expect(c.violations.some((x) => x.geometryRef === 'b-2')).toBe(false);
   });
 
-  it('checks buildings and parking the same way', () => {
-    const c = checkSurvey(s, [el('b1', 'building', east), el('p1', 'parking', east)]);
-    expect(c.violations.filter((x) => x.ruleId === 'survey.easement').map((x) => x.elementKind).sort()).toEqual(['building', 'parking']);
+  it('a lot over an easement is burdened, not a violation (21.13)', () => {
+    const c = checkSurvey(s, [el('lot-1', 'lot', east)]);
+    expect(c.violations.filter((x) => x.constraintId === id(s, 'easement'))).toEqual([]);
+    expect(c.burdened).toEqual([expect.objectContaining({ elementId: 'lot-1', constraintId: id(s, 'easement') })]);
+    expect(c.burdened[0]!.area).toBeCloseTo(120, 6);
+  });
+
+  it('a street or parking over an easement is a consent item when it counts in landscaped area, a violation when kept soft', () => {
+    const counted = setTreatment(s, id(s, 'easement'), 'count-landscaped');
+    const c = checkSurvey(counted, [el('p1', 'parking', east), el('st', 'street', east)]);
+    expect(c.violations).toEqual([]);
+    expect(c.openItems.filter((i) => i.reason === 'consent').map((i) => i.detail)).toEqual([
+      'Parking over the easement: crossing or encroachment agreement needed (holder not known)',
+      'Street over the easement: crossing or encroachment agreement needed (holder not known)',
+    ]);
+    const soft = checkSurvey(s, [el('p1', 'parking', east)]);
+    expect(soft.violations.map((v) => v.ruleId)).toEqual(['survey.easement.keep-soft']);
   });
 
   it('does not count a street meeting a right-of-way or a widening, but does count a lot on one', () => {
     const onRow = rect(10, -15, 30, -5);
     const onWidening = rect(10, 0, 30, 2);
     const c = checkSurvey(s, [el('st', 'street', onRow), el('st2', 'street', onWidening), el('lot', 'lot', onRow), el('lot2', 'lot', onWidening)]);
-    expect(c.violations.map((x) => `${x.ruleId}:${x.geometryRef}`).sort()).toEqual(['survey.right-of-way:lot', 'survey.road-widening:lot2']);
+    expect(c.violations.map((x) => `${x.ruleId}:${x.geometryRef}`).sort()).toEqual(['survey.conveyed.road-widening:lot2', 'survey.right-of-way.keep-road:lot']);
   });
 
   it('measures a line limit by the length of it inside the element, in metres', () => {
@@ -106,8 +120,8 @@ describe('checks', () => {
 
   it('notes ignored constraints with their reasons and stops checking them', () => {
     const t = setChoice(s, id(s, 'easement'), 'ignore', 'released');
-    const c = checkSurvey(t, [el('lot', 'lot', east)]);
-    expect(c.violations.some((v) => v.ruleId === 'survey.easement')).toBe(false);
+    const c = checkSurvey(t, [el('lot', 'building', east)]);
+    expect(c.violations.some((v) => v.constraintId === id(s, 'easement'))).toBe(false);
     expect(c.ignored).toEqual([{ id: id(s, 'easement'), label: expect.stringContaining('TEST-0001'), reason: 'released' }]);
   });
 
@@ -128,8 +142,8 @@ describe('checks', () => {
   });
 
   it('ignores overlaps at or under the 1e-6 geometry tolerance', () => {
-    const c = checkSurvey(s, [el('lot', 'lot', rect(46 - 1e-9, 10, 60, 30))]);
-    expect(c.violations.some((v) => v.ruleId === 'survey.easement')).toBe(false);
+    const c = checkSurvey(s, [el('b', 'building', rect(46 - 1e-9, 10, 60, 30))]);
+    expect(c.violations.some((v) => v.constraintId === id(s, 'easement'))).toBe(false);
   });
 
   it('exports the respected areas for generators that take exclusions later', () => {
@@ -157,7 +171,107 @@ describe('sheet notes', () => {
       'EASEMENT, INSTRUMENT TEST-0001 (LAYER EASEMENT). REASON: RELEASED BY OWNER',
     ]);
     const all = ignoredSheetNotes(setIgnoreAll(s, true));
-    expect(all[0]).toBe('ALL 7 SURVEY AND TITLE CONSTRAINTS READ FROM THE SURVEY WERE IGNORED IN THIS LAYOUT:');
+    expect(all[0]).toBe('ALL 7 SURVEY AND TITLE CONSTRAINTS READ FROM THE SURVEY WERE IGNORED IN THIS LAYOUT, TITLE ITEMS INCLUDED:');
     expect(all).toHaveLength(8);
+  });
+});
+
+describe('treatments, types and evidence (21.12)', () => {
+  const s = state();
+
+  it('keeps check status, treatment and evidence as three separate fields', () => {
+    const e = s.constraints.find((c) => c.kind === 'easement')!;
+    const t = setTreatment(s, e.id, 'count-landscaped');
+    expect(t.choices).toEqual({});
+    expect(t.treatments).toEqual({ [e.id]: { treatment: 'count-landscaped' } });
+    expect(treatmentOf(t, e).treatment).toBe('count-landscaped');
+    expect(evidenceOf(e)).toBe('drawing only');
+    expect(setChoice(t, e.id, 'ignore').treatments).toEqual(t.treatments);
+  });
+
+  it('offers treatments per kind, with defaults from the survey-constraint ruleset', () => {
+    const tr = (kind: string) => treatmentOf(s, s.constraints.find((c) => c.kind === kind)!);
+    expect(tr('right-of-way')).toMatchObject({ type: 'access', treatment: 'keep-road', typeConfirmed: true });
+    expect(tr('easement')).toMatchObject({ type: 'other', treatment: 'keep-soft', typeConfirmed: false });
+    expect(tr('reserve').treatment).toBe('convey');
+    expect(tr('road-widening').treatment).toBe('convey');
+    expect(tr('limit-line').treatment).toBe('keep-outside');
+    expect(tr('encroachment').treatment).toBeNull();
+    // A treatment a kind does not offer is refused.
+    expect(setTreatment(s, id(s, 'reserve'), 'keep-soft')).toBe(s);
+  });
+
+  it('suggests a type from the purpose words; the confirmed type sets the default treatment and limits', () => {
+    const r = reviewSurvey({ entities: [
+      { type: 'polyline', layer: 'EASEMENT', points: [{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 40 }, { x: 0, y: 40 }], closed: true },
+      { type: 'text', layer: 'T', text: '6.0 M WIDE ACCESS EASEMENT', position: { x: 3, y: 20 } },
+    ] });
+    const c = r.constraints[0]!;
+    expect(suggestType(c)).toBe('access');
+    let st = newSurveyState('x.dxf', 'dxf', r.constraints);
+    expect(treatmentOf(st, c)).toMatchObject({ type: 'access', typeConfirmed: false, treatment: 'count-landscaped' });
+    st = setConstraintType(st, c.id, 'servicing');
+    expect(treatmentOf(st, c)).toMatchObject({ type: 'servicing', typeConfirmed: true, treatment: 'keep-soft' });
+    expect(limitsFor('easement', 'servicing').map((l) => [l.ruleId, l.status])).toEqual([
+      ['survey.limit.servicing.noBuilding', 'open-question'], ['survey.limit.servicing.noTreesOverPipe', 'open-question'],
+    ]);
+    expect(limitsFor('right-of-way', null).map((l) => l.ruleId)).toEqual(['survey.limit.access.passableConnected']);
+  });
+
+  it('keeps a released item respected until the release is recorded, then lists it to be released', () => {
+    const row = id(s, 'right-of-way');
+    let t = setTreatment(s, row, 'release');
+    const lot = el('lot', 'lot', rect(10, -15, 30, -5));
+    let c = checkSurvey(t, [lot]);
+    expect(c.violations.some((v) => v.constraintId === row)).toBe(true);
+    expect(c.openItems.some((i) => i.id === row && i.reason === 'release')).toBe(true);
+    t = setReleased(t, row, 'AB000009');
+    c = checkSurvey(t, [lot]);
+    expect(c.violations.some((v) => v.constraintId === row)).toBe(false);
+    expect(c.toRelease).toEqual([expect.objectContaining({ id: row, reason: 'AB000009' })]);
+    expect(ignoredSheetNotes(t).at(-1)).toMatch(/TO BE RELEASED \(RELEASE AB000009\)$/);
+  });
+
+  it('flags a conflict when two labels give lifecycle words that disagree', () => {
+    const r = reviewSurvey({ entities: [
+      { type: 'polyline', layer: 'EASEMENT', points: [{ x: 0, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 40 }, { x: 0, y: 40 }], closed: true },
+      { type: 'text', layer: 'T', text: 'EX. EASEMENT', position: { x: 3, y: 10 } },
+      { type: 'text', layer: 'T', text: 'EASEMENT TO BE RELEASED', position: { x: 3, y: 30 } },
+    ] });
+    expect(evidenceOf(r.constraints[0]!)).toBe('conflict');
+  });
+
+  it('saves and cleans treatments', () => {
+    const t = setReleased(setTreatment(setConstraintType(s, id(s, 'easement'), 'utility'), id(s, 'right-of-way'), 'release'), id(s, 'right-of-way'), 'AB000009');
+    expect(sanitiseSurveyState(JSON.parse(JSON.stringify(t)))).toEqual(t);
+    const bad = sanitiseSurveyState({ ...t, treatments: { [id(s, 'reserve')]: { treatment: 'keep-road', type: 'utility' }, ghost: { type: 'access' } } })!;
+    expect(bad.treatments).toBeUndefined();
+  });
+});
+
+describe('generator inputs (21.13)', () => {
+  const s = state();
+  it('gives holes for conveyed land, building keep-clear for easements, and a fixed street for a right-of-way kept as a road', () => {
+    const g = constraintInputs(s);
+    expect(g.holes).toHaveLength(2); // reserve and widening; the top of bank line has no width
+    expect(g.buildingKeepClear).toHaveLength(2); // easement and right-of-way
+    expect(g.noHardSurface).toHaveLength(1); // the easement, kept as open soft landscaping
+    expect(g.fixedStreets).toHaveLength(1);
+    const st = g.fixedStreets[0]!;
+    expect(Math.abs(st.points[0]!.y + 10)).toBeLessThan(1e-6);
+    expect(st.width).toBeCloseTo(20, 6);
+  });
+  it('a through-way is a hole; an ignored or released item gives nothing', () => {
+    const row = id(s, 'right-of-way');
+    expect(constraintInputs(setTreatment(s, row, 'keep-through-way')).holes).toHaveLength(3);
+    expect(constraintInputs(setReleased(setTreatment(s, row, 'release'), row, 'AB000009')).fixedStreets).toEqual([]);
+    expect(constraintInputs(setIgnoreAll(s, true))).toEqual({ holes: [], buildingKeepClear: [], noHardSurface: [], fixedStreets: [] });
+  });
+  it('a private road kept as a road is a hole, never a public street', () => {
+    const row = id(s, 'right-of-way');
+    const priv = { ...s, constraints: s.constraints.map((c) => (c.id === row ? { ...c, subKind: 'private-road' } : c)) };
+    const g = constraintInputs(priv);
+    expect(g.fixedStreets).toEqual([]);
+    expect(g.holes).toHaveLength(3);
   });
 });

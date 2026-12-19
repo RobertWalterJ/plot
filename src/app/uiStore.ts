@@ -116,6 +116,8 @@ interface Ui extends Saved {
   more: Record<string, boolean>;
   paletteOpen: boolean;
   helpOpen: boolean;
+  /** About Plot: credits from NOTICE (SPEC 17). */
+  aboutOpen: boolean;
   detailsOpen: boolean;
   cardOpen: boolean;
   /** Hide all interface, keep keys and the palette. */
@@ -154,6 +156,7 @@ interface Ui extends Saved {
   setMore: (key: string, open: boolean) => void;
   setPalette: (open: boolean) => void;
   setHelp: (open: boolean) => void;
+  setAbout: (open: boolean) => void;
   setDetails: (open: boolean) => void;
   setCardOpen: (open: boolean) => void;
   setClean: (on: boolean) => void;
@@ -190,6 +193,7 @@ export const useUi = create<Ui>((set, get) => ({
   more: {},
   paletteOpen: false,
   helpOpen: false,
+  aboutOpen: false,
   detailsOpen: false,
   cardOpen: true,
   clean: false,
@@ -220,6 +224,7 @@ export const useUi = create<Ui>((set, get) => ({
   setMore: (key, open) => set((s) => ({ more: { ...s.more, [key]: open } })),
   setPalette: (paletteOpen) => set({ paletteOpen, helpOpen: false }),
   setHelp: (helpOpen) => set({ helpOpen, paletteOpen: false }),
+  setAbout: (aboutOpen) => set({ aboutOpen, paletteOpen: false, helpOpen: false }),
   setDetails: (detailsOpen) => set({ detailsOpen }),
   setView: (view) => set({ view }),
   setSheetOptions: (patch) => set((s) => ({ sheetOptions: { ...s.sheetOptions, ...patch } })),

@@ -233,3 +233,5 @@ Avoid in Plot output: "approved", "cleared", "title confirmed", "free of easemen
 Handling: registers contain owner and lender names. Process in the browser, do not upload, and write no register, party name or instrument number to logs, fixtures, saved test data or analytics. Fixtures use invented identifiers. Plot reads files the user supplies and does not fetch registry data.
 
 Limits of this guide: instrument contents were not available (effects are inferred from type, remarks and parties); statute references are tagged [VERIFY] where not read directly; municipal condition wording varies; the patterns need more anonymized real samples before they are trusted.
+
+A second sample of plans of survey and reference plans (plan number forms, instrument lists, part-based easement notes, provenance tags, fence offsets) is in the addendum at the end of `engineering-drawing-conventions.md`, section 3.

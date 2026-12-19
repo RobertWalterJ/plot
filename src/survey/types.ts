@@ -12,6 +12,8 @@ export type SurveyEntity =
 
 export interface SurveyInput {
   entities: readonly SurveyEntity[];
+  /** This drawing's own plan number, when known ("99R-00001"). Parts on another plan are land beside this one. */
+  ownPlan?: string;
 }
 
 export type ConstraintKind =
@@ -68,6 +70,16 @@ export interface EncroachmentDetail {
   direction: string;
 }
 
+/** Direction of a title item for this land (SPEC 21.11): burdened ("SUBJECT TO", "S/T"), benefiting ("TOGETHER WITH", "T/W"), or land already conveyed beside it. */
+export type ConstraintRole = 'burden' | 'benefit' | 'conveyed-adjoining' | 'unknown';
+/** What the drawing says about the item's life (SPEC 21.11). */
+export type Lifecycle = 'existing' | 'proposed' | 'to-release' | 'to-relocate' | 'removed';
+/** Which documents mention a constraint (SPEC 21.12). Computed, never set by the person. */
+export type Evidence = 'title and drawing' | 'drawing only' | 'title only' | 'conflict';
+
+/** A PIN as written on the drawing ("00000-0001") and its suffix (LT, R, LTC). Copied, never looked up. */
+export interface PinRef { pin: string; suffix?: string }
+
 export interface SurveyConstraint {
   /** Stable within one review: "sc-<n>". */
   id: string;
@@ -83,12 +95,31 @@ export interface SurveyConstraint {
   /** Where the status starts, before the person changes it. */
   defaultStatus: ConstraintStatus;
   encroachment?: EncroachmentDetail;
+  /** Title fields read from the labels (SPEC 21.11, 21.14). Absent when the labels say nothing. */
+  role?: ConstraintRole;
+  lifecycle?: Lifecycle;
+  /** The lifecycle words as written, for the conflict check ("EX.", "TO BE RELEASED"). */
+  lifecycleWords?: string[];
+  inGross?: boolean;
+  /** Width the label states (m), as written; the geometry may carry it too. */
+  statedWidth?: number;
+  /** Purpose words from the label ("storm", "access"), lower case. */
+  statedPurpose?: string[];
+  /** Area the label states (m2). */
+  statedArea?: number;
+  pin?: PinRef;
+  /** Every instrument number the labels give, as written. `source.instrument` is the first. */
+  instruments?: string[];
+  /** How a road came to be, as the labels say ("public road by registered plan 99M-001"). */
+  roadStatus?: string;
 }
 
 export interface SurveyReviewResult {
   constraints: SurveyConstraint[];
   /** Labels that matched a pattern but belong to no constraint (kept so nothing found is silently lost). */
   unplaced: string[];
+  /** Labels of parts on another plan ("PART 7, PLAN 99R-00001"): land beside this survey, not its parts. */
+  adjoining?: string[];
   /** Counts for the summary line. */
   counts: { polylines: number; texts: number; layers: number };
 }
@@ -133,6 +164,18 @@ export interface PdfReviewResult {
 
 export interface StatusChoice { status: ConstraintStatus; reason?: string }
 
+/** What kind of easement it is, for its defaults (SPEC 21.12). A right-of-way is always access. */
+export type ConstraintType = 'servicing' | 'utility' | 'access' | 'other';
+/** What the proposal does with a constraint (SPEC 21.12). Offered per kind; see treatments.ts. */
+export type Treatment = 'keep-road' | 'keep-through-way' | 'release' | 'ignore' | 'keep-soft' | 'count-landscaped' | 'convey' | 'keep-outside';
+
+/**
+ * The person's type and treatment for one constraint, kept apart from its check status. Only what the person set
+ * is stored. `released` records that a registered release exists (its reference), which alone lets released
+ * geometry leave the checks.
+ */
+export interface TreatmentChoice { type?: ConstraintType; treatment?: Treatment; released?: string }
+
 /** The survey review as saved in the project (SPEC 21.4). Constraint geometry is in project local metres. */
 export interface SurveyReviewState {
   fileName: string;
@@ -142,6 +185,8 @@ export interface SurveyReviewState {
   choices: Record<string, StatusChoice>;
   /** The global switch: "Ignore all survey and title constraints". */
   ignoreAll: boolean;
+  /** Type and treatment per constraint, as the person set them (SPEC 21.12). Missing means the defaults. */
+  treatments?: Record<string, TreatmentChoice>;
   /** PDF review items (no geometry). Empty for a DXF review. */
   checklist: PdfChecklistItem[];
   /** One line from the PDF reader when there was nothing to read. */

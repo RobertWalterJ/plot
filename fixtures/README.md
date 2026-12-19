@@ -23,6 +23,7 @@ Made by `npx tsx scripts/make-survey-fixture.ts`. Every identifier in them is in
 
 - `survey-constraints-synthetic.dxf`: a plan-of-survey style drawing with a boundary, an easement with an instrument number, a 0.3 m reserve, a road widening part, a fence off the line, a top of bank line, an existing right-of-way and an unlabelled corridor, with the label text a surveyor would write, used by the survey review tests.
 - `survey-constraints-synthetic.pdf`: the same labels as a vector PDF with selectable text.
+- `survey-title-synthetic.dxf`: a 100 m by 60 m plan-of-survey style drawing whose labels exercise the pattern fixes of SPEC 21.14 (Phase 7): a schedule note that ties Parts 2 and 4 to instruments `AB000001` and `AB000002` by number, PIN `00000-0001 (LT)`, an easement in gross (`AB000003`), a daylight triangle, a proposed widening, a widening already conveyed by plan `99R-00003`, a fence offset written "0.07E", a wetland limit, a part on an adjoining plan (`99R-00001`), provenance tags, and notes that must not become constraints (a tract name in the title block, a nature reserve, a reserve fund, "easements, if any, are not shown"). Every identifier is invented.
 - `survey-scanned-synthetic.pdf`: an image-only PDF with no text layer, used to check that the review says it cannot read a scan rather than reporting no constraints.
 
 ## Terrain fixtures

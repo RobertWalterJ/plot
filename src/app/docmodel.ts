@@ -17,6 +17,8 @@ import { sanitiseGround, type Ground } from './ground.ts';
 import { defaultGrading, mergeGrading, type GradingSettings } from './gradingModel.ts';
 import { defaultYield, mergeYield, type YieldSettings } from './yieldModel.ts';
 import { sanitiseSurveyState } from '../survey/state.ts';
+import type { LotLineOverride, LotLineRole } from '../generators/lots/index.ts';
+import { sanitiseAccessPoints, type SiteAccess } from './access.ts';
 import type { SurveyReviewState } from '../survey/types.ts';
 
 export type EditorMode = 'parking' | 'subdivision';
@@ -139,6 +141,10 @@ export interface Doc {
   georef: ProjectGeoref;
   /** Survey layers imported for reference. */
   reference: RefLayer[];
+  /** Confirmed access points on the site boundary (SPEC 4.4). Suggestions are not stored. */
+  accessPoints: SiteAccess[];
+  /** The person's lot line roles (SPEC 4.5), each replacing the auto role of one lot line. */
+  lotLineRoles: LotLineOverride[];
   /** The survey and title constraint review (SPEC section 21), or null when no survey was reviewed. */
   survey: SurveyReviewState | null;
   /** Existing ground from a topographic survey or DEM, or null. */
@@ -150,6 +156,18 @@ export interface Doc {
 }
 
 export const SITE_ID = 'site';
+
+const LINE_ROLES: readonly LotLineRole[] = ['front', 'secondFront', 'exteriorSide', 'interiorSide', 'rear'];
+
+/** Clean saved lot line roles: keep well-formed overrides with a known role. */
+export function sanitiseLotLineRoles(raw: unknown): LotLineOverride[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((x): LotLineOverride[] => {
+    const o = x as Partial<LotLineOverride> | null;
+    if (!o || typeof o.lot !== 'string' || !o.at || !Number.isFinite(o.at.x) || !Number.isFinite(o.at.y) || !LINE_ROLES.includes(o.role as LotLineRole)) return [];
+    return [{ lot: o.lot, at: { x: o.at.x, y: o.at.y }, role: o.role as LotLineRole }];
+  });
+}
 
 const emptyPolygon = (): Polygon => ({ outer: [], holes: [] });
 
@@ -186,6 +204,8 @@ export const freshDoc = (): Doc => ({
   principles: defaultPrinciples(),
   georef: localGeoref(),
   reference: [],
+  accessPoints: [],
+  lotLineRoles: [],
   survey: null,
   ground: null,
   grading: defaultGrading(),
@@ -219,6 +239,8 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.georef = sanitiseGeoref(r.georef);
   merged.reference = Array.isArray(r.reference) ? r.reference.filter((l) => l && Array.isArray(l.polygons) && Array.isArray(l.lines) && Array.isArray(l.points)) : [];
   merged.survey = sanitiseSurveyState(r.survey);
+  merged.accessPoints = sanitiseAccessPoints(r.accessPoints);
+  merged.lotLineRoles = sanitiseLotLineRoles(r.lotLineRoles);
   merged.ground = sanitiseGround(r.ground);
   merged.grading = mergeGrading(r.grading);
   merged.yield = mergeYield(r.yield);

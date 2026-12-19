@@ -1229,6 +1229,103 @@ try {
     await ctx.close();
   }
 
+  // Phase 7: survey treatments, access points, lot line roles and the About credits.
+  {
+    const SHOTS = process.env.E2E_P7_SHOTS ?? process.env.E2E_SHOT_DIR ?? '/tmp/plot-shots';
+    mkdirSync(SHOTS, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', deviceScaleFactor: 1 });
+    const pg = await ctx.newPage();
+    await guardNetwork(pg, {});
+    const errs = [];
+    pg.on('pageerror', (e) => errs.push(String(e)));
+    pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    await pg.goto(url);
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+
+    // Survey treatments: type, treatment and evidence, apart from the check status.
+    await pg.getByTestId('file-input').setInputFiles('fixtures/survey-constraints-synthetic.dxf');
+    await pg.waitForSelector('[data-testid="import-flow"]');
+    await pg.getByTestId('import-source-crs').selectOption('EPSG:26917');
+    await pg.waitForSelector('[data-testid="candidate"]');
+    await pg.getByTestId('candidate-use').first().click();
+    await pg.waitForSelector('[data-testid="survey-review"]');
+    const ease = pg.locator('[data-testid="constraint-row"][data-kind="easement"]');
+    const row = pg.locator('[data-testid="constraint-row"][data-kind="right-of-way"]');
+    check((await ease.getByTestId('constraint-evidence').innerText()).startsWith('Evidence:'), 'each constraint shows its computed evidence');
+    check((await row.getByTestId('constraint-treatment').inputValue()) === 'keep-road', 'an existing right-of-way is kept as a road by default');
+    await ease.getByTestId('constraint-type').selectOption('servicing');
+    await ease.getByTestId('constraint-treatment').selectOption('count-landscaped');
+    check((await ease.getByTestId('constraint-treatment').inputValue()) === 'count-landscaped' && (await ease.getAttribute('data-status')) === 'respect', 'type and treatment change without changing the check status');
+    await row.getByTestId('constraint-treatment').selectOption('release');
+    await row.getByTestId('constraint-release').fill('AB000009');
+    await row.getByTestId('constraint-release').press('Enter');
+    await ease.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await pg.screenshot({ path: `${SHOTS}/p7-survey-treatments.png` });
+    await go4(pg);
+    await pg.waitForSelector('[data-testid="survey-check"]');
+    await pg.waitForSelector('[data-testid="survey-to-release"]', { timeout: 30000 });
+    check(/AB000009/.test(await pg.getByTestId('survey-to-release').innerText()), 'a released right-of-way is listed as to be released with its instrument');
+
+    // Access points on the sample subdivision: place one on the boundary, see the single-access flag.
+    await go1(pg);
+    await pg.getByTestId('survey-remove').click();
+    await pg.getByTestId('clear-site').click();
+    await pg.waitForSelector('[data-testid="empty-sample"]');
+    await pg.getByTestId('empty-sample').click();
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    await go1(pg);
+    await openMore(pg, 'access');
+    await pg.getByTestId('access-add').click();
+    const [ax, ay] = W2S(0, 80);
+    await pg.mouse.click(ax, ay);
+    await pg.waitForSelector('[data-testid="access-point"]');
+    check((await pg.getByTestId('access-point').count()) === 1, 'a click on the boundary places a confirmed access point');
+    check((await pg.getByTestId('single-access').count()) === 1, 'one access point raises the single-access flag');
+    await pg.getByTestId('access-movement').selectOption('right-in-right-out');
+    await pg.screenshot({ path: `${SHOTS}/p7-access-points.png` });
+    await go4(pg);
+    check((await pg.getByTestId('single-access-flag').count()) === 1, 'the Check step shows the single-access flag once');
+    await pg.waitForTimeout(800);
+    check(await pg.evaluate(() => (localStorage.getItem('plot:project') ?? '').includes('"accessPoints":[{')), 'access points are saved with the project');
+
+    // Lot line roles: interior side to exterior side changes the setback with no other edit.
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    const [lx, ly] = W2S(120, 150);
+    await pg.mouse.click(lx, ly);
+    await pg.waitForSelector('[data-testid="selection-card"][data-kind="lot"]', { timeout: 5000 });
+    await pg.getByTestId('selection-details').click();
+    await pg.waitForSelector('[data-testid="details-card"] [data-testid="lot-lines-summary"]', { timeout: 5000 });
+    await openMore(pg, 'lot-lines');
+    const roles = await pg.getByTestId('lot-line-role').evaluateAll((els) => els.map((e) => e.value));
+    const k = roles.indexOf('interiorSide');
+    check(k >= 0, `the lot lists each line with its role (${roles.join(', ')})`);
+    const before = await pg.getByTestId('lot-line-setback').nth(k).innerText();
+    const lotsBefore = await pg.evaluate(() => document.querySelector('[data-testid="strip-lots"]')?.textContent);
+    await pg.getByTestId('lot-line-role').nth(k).selectOption('exteriorSide');
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    await pg.waitForTimeout(300);
+    check((await pg.getByTestId('lot-line-role').nth(k).inputValue()) === 'exteriorSide', 'the role is set on that line');
+    check(/ES\*/.test(await pg.getByTestId('lot-lines-summary').innerText()), `the lot's line summary marks the changed role (${await pg.getByTestId('lot-lines-summary').innerText()})`);
+    const after = await pg.getByTestId('lot-line-setback').nth(k).innerText();
+    check(after !== before, `the line takes a new setback (${before} to ${after})`);
+    check((await pg.evaluate(() => document.querySelector('[data-testid="strip-lots"]')?.textContent)) === lotsBefore, 'no other lot changes');
+    await pg.screenshot({ path: `${SHOTS}/p7-lot-line-role.png` });
+    await pg.keyboard.press('Escape');
+    await pg.keyboard.press('Escape');
+
+    // About: the credits come from NOTICE.
+    await pg.getByTestId('menu-btn').click();
+    await pg.getByTestId('about-btn').click();
+    await pg.waitForSelector('[data-testid="about"]');
+    const about = await pg.getByTestId('about').innerText();
+    check(/Created and designed by/.test(about) && /flatbush/.test(about) && /ISC/.test(about) && /OpenStreetMap/.test(about), 'About lists the creator credit and the credits from NOTICE');
+    await pg.screenshot({ path: `${SHOTS}/p7-about.png` });
+    await pg.keyboard.press('Escape');
+    check((await pg.getByTestId('about').count()) === 0, 'Esc closes About');
+    check(errs.length === 0, `no console errors in Phase 7 ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+
   const stored = await page.evaluate(() => Object.keys(localStorage));
   check(stored.every((k) => k.startsWith('plot:')), `storage keys are prefixed (${stored.join(', ')})`);
   check(errors.length === 0, `no console errors ${errors.join(' | ')}`);

@@ -9,12 +9,14 @@ import { formalSheet, sheetFile } from './sheetViews.ts';
 import { useStore } from './store.ts';
 import { ignoredSheetNotes } from '../survey/checks.ts';
 import { useUi } from './uiStore.ts';
+import { SINGLE_ACCESS_SHEET_NOTE, singleAccess } from './access.ts';
 import type { FabricResult } from './subdivide.ts';
 
 /** What can be exported from the current result, or null while there is nothing to draft. */
 export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric: FabricResult | undefined, layout: ParkingLayout | null): ExportSource | null {
   if (doc.boundary.length < 3) return null;
-  const notes = ignoredSheetNotes(doc.survey);
+  // Sheet notes: survey items ignored in this layout, and the single-access flag (SPEC 4.4).
+  const notes = [...ignoredSheetNotes(doc.survey), ...(singleAccess(doc.accessPoints) ? [SINGLE_ACCESS_SHEET_NOTE] : [])];
   const surveyNotes = notes.length ? { surveyNotes: notes } : {};
   if (doc.mode === 'subdivision') {
     if (!roads || !fabric) return null;

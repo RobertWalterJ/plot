@@ -10,6 +10,7 @@ import {
   bufferLine, closestOnSegment, difference, halfPlane, intersection, lineLength, offset, polygonArea, pt, totalArea, union,
   type Polygon, type Pt,
 } from '../../geometry/index.ts';
+import { subtractNear } from '../../geometry/spatial.ts';
 import { check, resolve, resolveIfApplicable, type LoadedRuleset, type Requirement, type ResolveOptions, type Violation } from '../../rules/index.ts';
 import { fillet, minCurveRadius, reverseCurveTangents, sampleAlignment, type Alignment } from '../../geometry/alignment.ts';
 import { backFromEnd, circlePolygon, cornerPieces, distanceToRing } from './ends.ts';
@@ -22,6 +23,8 @@ export interface Centreline {
   corner?: number;
   /** Give each free (unjoined, off-boundary) end a turning circle sized by the ruleset. */
   culDeSac?: boolean;
+  /** An existing right-of-way kept as a street (SPEC 21.12): its width as surveyed, a survey fact, used in place of the ruleset width. The ruleset requirement is still reported. */
+  existingWidth?: number | null;
 }
 
 /** A turning circle at a dead end. */
@@ -62,6 +65,11 @@ export interface RoadInput {
   sliverWidth?: number;
   /** Design choice for the right-of-way corner radius at junctions (m); defaults to the ruleset's curb return minimum. */
   curbReturnRadius?: number;
+  /**
+   * Land that leaves the blocks (SPEC 21.13): conveyed widenings, reserves and daylight triangles, limit-line areas
+   * and rights-of-way kept as through-ways. Survey facts, not standards. Reported back as `excluded`.
+   */
+  exclusions?: Polygon[];
 }
 
 export interface RoadSegment {
@@ -92,6 +100,8 @@ export interface RoadResult {
   row: Polygon[];
   blocks: Polygon[];
   remnants: Polygon[];
+  /** The parts of the site taken out by `exclusions` (not right-of-way, not block). Site = row + blocks + remnants + excluded. */
+  excluded: Polygon[];
   junctions: Junction[];
   bulbs: Bulb[];
   /** Radius used to round the right-of-way at junctions, or null when none was (no standard loaded). */
@@ -172,7 +182,7 @@ export function generateRoads(input: RoadInput): RoadResult {
 
   const roads: RoadSegment[] = lines.map((line) => {
     const requirement = resolve(rules, 'road.row.width', { roadClass: line.roadClass }, opts);
-    const width = requirement.value;
+    const width = line.existingWidth && line.existingWidth > 0 ? line.existingWidth : requirement.value;
     let pts = line.points;
     const extra: Polygon[] = [];
     if (line.culDeSac && bulbRules) {
@@ -239,8 +249,13 @@ export function generateRoads(input: RoadInput): RoadResult {
   // The right-of-way is then taken as what blocks and remnants leave of the site, so the three tile it exactly (specks included).
   rowUnion = difference([site], [...pieces, ...slivers]);
   const minBlock = input.minBlockArea ?? 0;
-  const blocks = pieces.filter((p) => polygonArea(p) >= minBlock);
-  const remnants = [...pieces.filter((p) => polygonArea(p) < minBlock), ...slivers];
+  // Exclusions leave the blocks: each piece loses the excluded land near it.
+  const ex = (input.exclusions ?? []).filter((p) => p.outer.length >= 3);
+  const kept = ex.length ? subtractNear(pieces, ex).filter((p) => polygonArea(p) >= 0.01) : pieces;
+  const excluded = ex.length ? difference(pieces, kept) : [];
+  if (ex.length && totalArea(excluded) > 0.01) notes.push(`${(totalArea(excluded)).toFixed(0)} m\u00b2 of conveyed land, limit areas and kept through-ways is left out of the blocks.`);
+  const blocks = kept.filter((p) => polygonArea(p) >= minBlock);
+  const remnants = [...kept.filter((p) => polygonArea(p) < minBlock), ...slivers];
 
   // Optional checks, only where the ruleset has them.
   for (const j of rules.rules.has('road.intersection.angle.min') ? junctions : []) {
@@ -278,7 +293,7 @@ export function generateRoads(input: RoadInput): RoadResult {
 
   const siteArea = polygonArea(site), roadArea = totalArea(rowUnion), blockArea = totalArea(blocks);
   return {
-    roads, row: rowUnion, blocks, remnants, junctions, bulbs, cornerRadius, unchecked,
+    roads, row: rowUnion, blocks, remnants, excluded, junctions, bulbs, cornerRadius, unchecked,
     metrics: { siteArea, roadArea, roadPercent: (roadArea / siteArea) * 100, blockArea, blocks: blocks.length, roadLength: roads.reduce((s, r) => s + r.length, 0) },
     violations, notes,
   };

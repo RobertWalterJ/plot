@@ -4,7 +4,10 @@
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
 import { centroid, intersection, polygonArea, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
-import { generateLots, type Lot, type LotResult, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
+import { DEFAULT_OPEN_SPACE_PARAMS, generateLots, type Lot, type LotLineOverride, type LotResult, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
+import { checkParkAccess, type ParkParcel } from '../generators/parks/access.ts';
+import { constraintInputs } from '../survey/checks.ts';
+import type { SurveyReviewState } from '../survey/types.ts';
 import type { MassingContext, MassingDesign, MassingResult } from '../generators/massing/index.ts';
 import { generateParking } from '../generators/parking/index.ts';
 import type { ParkingLayout, ParkingParams } from '../generators/parking/types.ts';
@@ -33,9 +36,32 @@ export interface Binding {
 
 export interface RoadsRequest {
   site: Polygon;
-  streets: { id: string; roadClass: string; points: { x: number; y: number }[]; corner?: number; culDeSac?: boolean }[];
+  streets: { id: string; roadClass: string; points: { x: number; y: number }[]; corner?: number; culDeSac?: boolean; existingWidth?: number | null }[];
   binding: Binding;
   minBlockArea: number;
+  /** Land that is not block land (SPEC 21.13): conveyed widenings and reserves, limit-line areas, through-ways. */
+  exclusions?: Polygon[];
+}
+
+/** What the survey review hands the generators (SPEC 21.13), in the plain form the worker takes. */
+export interface SurveyGeneratorInputs {
+  exclusions: Polygon[];
+  buildingKeepClear: Polygon[];
+  /** Land parking may not use: the exclusions plus easements kept as open soft landscaping. */
+  parkingExclusions: Polygon[];
+  /** Existing rights-of-way kept as streets, as centrelines with their surveyed width. */
+  fixedStreets: RoadsRequest['streets'];
+}
+
+/** The survey review's respected regions for the generators. Empty when there is no review. */
+export function surveyGeneratorInputs(survey: SurveyReviewState | null | undefined, roadClass: string): SurveyGeneratorInputs {
+  const g = constraintInputs(survey);
+  return {
+    exclusions: g.holes,
+    buildingKeepClear: g.buildingKeepClear,
+    parkingExclusions: [...g.holes, ...g.noHardSurface],
+    fixedStreets: g.fixedStreets.map((f) => ({ id: f.id, roadClass, points: f.points, existingWidth: f.width })),
+  };
 }
 
 export function computeRoads(q: RoadsRequest): RoadResult {
@@ -46,6 +72,7 @@ export function computeRoads(q: RoadsRequest): RoadResult {
     rules,
     resolveOptions: { settings: q.binding.settings, overrides: q.binding.overrides },
     minBlockArea: q.minBlockArea,
+    exclusions: q.exclusions,
   });
 }
 
@@ -86,6 +113,12 @@ export interface FabricRequest {
   lotDepth?: number;
   maxDepthRatio?: number;
   principles?: PrinciplesRequest;
+  /** From the survey review (SPEC 21.13): land that is not lot land, and regions buildings keep off. */
+  exclusions?: Polygon[];
+  buildingKeepClear?: Polygon[];
+  parkingExclusions?: Polygon[];
+  /** The person's lot line roles (SPEC 4.5). */
+  lotLineOverrides?: LotLineOverride[];
 }
 
 export type PlacedMassing = MassingResult & { block: number; blockId: string; polygon: Polygon };
@@ -116,7 +149,7 @@ export interface BlockParking {
 
 export interface FabricResult {
   lots: PlacedLot[];
-  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant' }[];
+  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' }[];
   mix: MixRow[];
   maxMixGap: number;
   metrics: { lots: number; units: number; lotBlockArea: number; lotArea: number; unitsPerHa: number; relief: number };
@@ -210,6 +243,7 @@ export function computeFabric(q: FabricRequest): FabricResult {
       const res: LotResult = generateLots({
         blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules, mode: b.mode,
         resolveOptions, startNumber: lots.length + 1, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio,
+        exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, lotLineOverrides: q.lotLineOverrides,
       });
       for (const l of res.lots) lots.push({ ...l, blockId: jobs[l.block - 1]!.id });
       remnants.push(...res.remnants);
@@ -222,6 +256,7 @@ export function computeFabric(q: FabricRequest): FabricResult {
     const layout = patternLayout({
       blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules, mode: b.mode,
       resolveOptions, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, network,
+      exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, lotLineOverrides: q.lotLineOverrides,
       tod: { station: pr!.station!, coreDistance: t.coreDistance, edgeDistance: t.edgeDistance, apartmentDistance: t.apartmentDistance, coreMix: t.coreMix, edgeMix: t.edgeMix },
       massing: pr!.massing,
     });
@@ -253,13 +288,25 @@ export function computeFabric(q: FabricRequest): FabricResult {
     if (j.program !== 'surface_parking') continue;
     const rules = loadCombined(j.binding.presetIds);
     try {
-      const r = generateParking({ boundary: j.polygon, rules, params: q.parkingParams, mode: j.binding.mode, resolveOptions: { settings: j.binding.settings, overrides: j.binding.overrides }, geometryRef: j.id });
+      const r = generateParking({ boundary: j.polygon, rules, params: q.parkingParams, mode: j.binding.mode, resolveOptions: { settings: j.binding.settings, overrides: j.binding.overrides }, geometryRef: j.id, exclusions: q.parkingExclusions });
       const best = r.options[0] ?? null;
       parking.push({ blockId: j.id, name: j.name, layout: best, violations: best?.violations ?? [], notes: best ? best.notes : ['No parking layout fits this block with these settings.'] });
       if (best) violations.push(...best.violations);
     } catch (e) {
       parking.push({ blockId: j.id, name: j.name, layout: null, violations: [], notes: [e instanceof Error ? e.message : 'The parking generator failed.'] });
     }
+  }
+
+  // Every park needs public access (SPEC 22.1): park blocks the lot fabric made, cluster open space and open space blocks.
+  const publicWalkways = [...walkways.flatMap((w) => w.polygon), ...remnants.filter((r) => r.use === 'walkway').map((r) => r.polygon)];
+  const parks: ParkParcel[] = [
+    ...remnants.filter((r) => r.use === 'park').map((r, i) => ({ id: `park-${i + 1}`, polygon: r.polygon, label: `Park block ${i + 1}` })),
+    ...openSpace.map((p, i) => ({ id: `open-${i + 1}`, polygon: p, label: `Open space ${i + 1}` })),
+    ...q.blocks.filter((b) => b.program === 'open_space').map((b) => ({ id: b.id, polygon: b.polygon, label: b.name })),
+  ];
+  if (parks.length) {
+    const rules = loadCombined((q.blocks[0] ?? lotJobs[0])?.binding.presetIds ?? []);
+    violations.push(...checkParkAccess({ parks, publicRow: q.row, walkways: publicWalkways, accessWidth: DEFAULT_OPEN_SPACE_PARAMS.accessWidth, rules }));
   }
 
   const { mix, maxMixGap } = siteMix(lots, q.typologies, q.mixBasis);
@@ -334,14 +381,21 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
   };
 }
 
+/** The road class a kept right-of-way takes: the class of the first drawn street, else the local class. */
+export function fixedStreetClass(doc: Pick<Doc, 'streets'>): string {
+  return doc.streets[0]?.roadClass ?? 'local';
+}
+
 /** Run a whole saved project (roads, then lots and parking) and return its measures for comparison. */
 export function computeScenario(doc: Doc): Measures {
   if (doc.boundary.length < 3) return {};
+  const sv = surveyGeneratorInputs(doc.survey, fixedStreetClass(doc));
   const roads = computeRoads({
     site: siteGeometry(doc.boundary),
-    streets: centrelinesOf(doc.streets),
+    streets: [...centrelinesOf(doc.streets), ...sv.fixedStreets],
     binding: bindingFor(doc, doc.zones.id),
     minBlockArea: DEFAULTS.minBlockArea,
+    exclusions: sv.exclusions,
   });
   const zones = syncBlocks(doc.zones, doc.boundary, roads.blocks);
   const d = { ...doc, zones };
@@ -358,6 +412,7 @@ export function computeScenario(doc: Doc): Measures {
     lotDepth: DEFAULTS.lotDepth,
     maxDepthRatio: DEFAULTS.maxDepthRatio,
     principles: buildPrinciples(doc, roads),
+    exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions, lotLineOverrides: doc.lotLineRoles,
   });
   const y = yieldFromLayout(doc, roads, fabric);
   const yv = (key: string, label: string): Measures => { const v = y?.byKey[key]?.value; return v === null || v === undefined || !Number.isFinite(v) ? {} : { [label]: v }; };

@@ -35,6 +35,7 @@ Runtime dependencies
 - react-konva, MIT, Copyright (c) 2017 Anton Lavrenov: React bindings for Konva.
 - react and react-dom, MIT, Copyright (c) Meta Platforms, Inc. and affiliates: user interface.
 - zustand, MIT, Copyright (c) 2019 Paul Henschel: app state.
+- flatbush, ISC, Copyright (c) 2022, Vladimir Agafonkin: spatial index for constraint overlap and snapping queries (lots, buildings, parking and streets against easements, widenings and reserves).
 
 Bundled through geotiff
 - pako, MIT and Zlib, Copyright (C) 2014-2017 Vitaly Puzrin and Andrei Tuputcyn: deflate decoding.

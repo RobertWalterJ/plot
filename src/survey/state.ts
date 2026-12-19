@@ -6,8 +6,10 @@
 import type { Polygon, Pt } from '../geometry/index.ts';
 import {
   CONSTRAINT_KINDS, CONSTRAINT_STATUSES,
-  type ConstraintGeometry, type ConstraintStatus, type PdfChecklistItem, type PdfItemState, type StatusChoice, type SurveyConstraint, type SurveyReviewState,
+  type ConstraintGeometry, type ConstraintStatus, type ConstraintType, type PdfChecklistItem, type PdfItemState, type StatusChoice, type SurveyConstraint, type SurveyReviewState,
+  type Treatment, type TreatmentChoice,
 } from './types.ts';
+import { CONSTRAINT_TYPES, defaultTreatment, hasType, suggestType, treatmentsFor } from './treatments.ts';
 
 export function newSurveyState(fileName: string, source: 'dxf' | 'pdf', constraints: SurveyConstraint[], checklist: PdfChecklistItem[] = [], note?: string): SurveyReviewState {
   return { fileName, source, constraints, choices: {}, ignoreAll: false, checklist, ...(note ? { note } : {}) };
@@ -31,6 +33,52 @@ export function setChoice(state: SurveyReviewState, id: string, status: Constrai
   if (status === c.defaultStatus && !why) delete choices[id]; else choices[id] = { status, ...(why ? { reason: why } : {}) };
   return { ...state, choices };
 }
+
+/** A constraint's type and treatment as the checks and generators use them, with whether each was set by the person. */
+export interface EffectiveTreatment {
+  /** The confirmed type, or Plot's suggestion until the person confirms one. Null for kinds without a type. */
+  type: ConstraintType | null;
+  typeConfirmed: boolean;
+  /** The chosen treatment, or the type's default. Null for kinds that take none. */
+  treatment: Treatment | null;
+  /** The reference of a registered release, once recorded. */
+  released?: string;
+}
+
+export function treatmentOf(state: SurveyReviewState, c: SurveyConstraint): EffectiveTreatment {
+  const t = state.treatments?.[c.id] ?? {};
+  const type = c.kind === 'right-of-way' ? 'access' : hasType(c.kind) ? t.type ?? suggestType(c) : null;
+  const treatment = t.treatment && treatmentsFor(c.kind).includes(t.treatment) ? t.treatment : defaultTreatment(c.kind, type);
+  return { type, typeConfirmed: !!t.type || c.kind === 'right-of-way', treatment, ...(t.released ? { released: t.released } : {}) };
+}
+
+function patchTreatment(state: SurveyReviewState, id: string, patch: Partial<TreatmentChoice>): SurveyReviewState {
+  if (!state.constraints.some((x) => x.id === id)) return state;
+  const all = { ...(state.treatments ?? {}) };
+  const next: TreatmentChoice = { ...all[id], ...patch };
+  for (const k of Object.keys(next) as (keyof TreatmentChoice)[]) if (next[k] === undefined || next[k] === '') delete next[k];
+  if (Object.keys(next).length) all[id] = next; else delete all[id];
+  return { ...state, treatments: all };
+}
+
+/** The person confirms (or changes) the type. A change of type puts the treatment back to the new type's default. */
+export function setConstraintType(state: SurveyReviewState, id: string, type: ConstraintType): SurveyReviewState {
+  const c = state.constraints.find((x) => x.id === id);
+  if (!c || !hasType(c.kind)) return state;
+  const was = state.treatments?.[id]?.type;
+  return patchTreatment(state, id, { type, ...(was && was !== type ? { treatment: undefined } : {}) });
+}
+
+/** The person sets the treatment. Setting it back to the type's default leaves no trace. */
+export function setTreatment(state: SurveyReviewState, id: string, treatment: Treatment): SurveyReviewState {
+  const c = state.constraints.find((x) => x.id === id);
+  if (!c || !treatmentsFor(c.kind).includes(treatment)) return state;
+  const def = defaultTreatment(c.kind, treatmentOf(state, c).type);
+  return patchTreatment(state, id, { treatment: treatment === def ? undefined : treatment });
+}
+
+/** Record (or clear, with an empty reference) that a registered release exists. Only then does released geometry leave the checks. */
+export const setReleased = (state: SurveyReviewState, id: string, reference: string): SurveyReviewState => patchTreatment(state, id, { released: reference.trim() || undefined });
 
 export const setIgnoreAll = (state: SurveyReviewState, ignoreAll: boolean): SurveyReviewState => ({ ...state, ignoreAll });
 
@@ -85,8 +133,29 @@ function sanitiseConstraint(raw: unknown): SurveyConstraint | null {
       ...(str(s.instrument) ? { instrument: s.instrument } : {}), ...(str(s.part) ? { part: s.part } : {}), ...(str(s.plan) ? { plan: s.plan } : {}),
     },
     confidence: conf, defaultStatus: status,
+    ...titleFields(c),
     ...(c.encroachment && typeof c.encroachment.subject === 'string' ? { encroachment: { subject: c.encroachment.subject, distance: finite(c.encroachment.distance) ? c.encroachment.distance : null, direction: String(c.encroachment.direction ?? '') } } : {}),
   };
+}
+
+const ROLES = ['burden', 'benefit', 'conveyed-adjoining', 'unknown'];
+const LIFECYCLES = ['existing', 'proposed', 'to-release', 'to-relocate', 'removed'];
+const strings = (v: unknown): string[] | undefined => (Array.isArray(v) && v.length && v.every((x) => typeof x === 'string') ? v : undefined);
+
+/** The title fields of a saved constraint (SPEC 21.11), each kept only when well formed. */
+function titleFields(c: Partial<SurveyConstraint>): Partial<SurveyConstraint> {
+  const out: Partial<SurveyConstraint> = {};
+  if (ROLES.includes(c.role as string)) out.role = c.role;
+  if (LIFECYCLES.includes(c.lifecycle as string)) out.lifecycle = c.lifecycle;
+  const words = strings(c.lifecycleWords); if (words) out.lifecycleWords = words;
+  if (c.inGross === true) out.inGross = true;
+  if (finite(c.statedWidth) && c.statedWidth > 0) out.statedWidth = c.statedWidth;
+  if (finite(c.statedArea) && c.statedArea > 0) out.statedArea = c.statedArea;
+  const purpose = strings(c.statedPurpose); if (purpose) out.statedPurpose = purpose;
+  const inst = strings(c.instruments); if (inst) out.instruments = inst;
+  if (c.pin && typeof c.pin.pin === 'string') out.pin = { pin: c.pin.pin, ...(typeof c.pin.suffix === 'string' ? { suffix: c.pin.suffix } : {}) };
+  if (typeof c.roadStatus === 'string') out.roadStatus = c.roadStatus;
+  return out;
 }
 
 function sanitiseChecklistItem(raw: unknown): PdfChecklistItem | null {
@@ -114,8 +183,21 @@ export function sanitiseSurveyState(raw: unknown): SurveyReviewState | null {
       if (ids.has(id) && v && CONSTRAINT_STATUSES.includes((v as StatusChoice).status)) choices[id] = { status: (v as StatusChoice).status, ...(typeof (v as StatusChoice).reason === 'string' && (v as StatusChoice).reason ? { reason: (v as StatusChoice).reason } : {}) };
     }
   }
+  const treatments: Record<string, TreatmentChoice> = {};
+  if (r.treatments && typeof r.treatments === 'object') {
+    for (const [id, v] of Object.entries(r.treatments)) {
+      const c = constraints.find((x) => x.id === id);
+      if (!c || !v || typeof v !== 'object') continue;
+      const t: TreatmentChoice = {};
+      if (hasType(c.kind) && CONSTRAINT_TYPES.includes(v.type as ConstraintType)) t.type = v.type;
+      if (treatmentsFor(c.kind).includes(v.treatment as Treatment)) t.treatment = v.treatment;
+      if (typeof v.released === 'string' && v.released.trim()) t.released = v.released.trim();
+      if (Object.keys(t).length) treatments[id] = t;
+    }
+  }
   return {
     fileName: typeof r.fileName === 'string' ? r.fileName : 'survey', source: r.source === 'pdf' ? 'pdf' : 'dxf', constraints, choices, ignoreAll: r.ignoreAll === true, checklist,
+    ...(Object.keys(treatments).length ? { treatments } : {}),
     ...(typeof r.note === 'string' && r.note ? { note: r.note } : {}),
   };
 }

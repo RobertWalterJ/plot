@@ -11,6 +11,7 @@ import { readGisFile } from '../../io/gisImport.ts';
 import { CoordinatePanel, ImportFlow } from './GisPanels.tsx';
 import { More } from './More.tsx';
 import { TopoPanel } from './TopoPanel.tsx';
+import { AccessPanel } from './AccessPanel.tsx';
 import { SurveyReviewPanel } from './SurveyPanels.tsx';
 import { readSurveyEntities } from '../../survey/dxfEntities.ts';
 import { reviewSurvey } from '../../survey/review.ts';
@@ -193,6 +194,7 @@ export function SitePanel() {
         </div>
       )}
       {hasSite && <TopoPanel />}
+      {hasSite && !gis && <AccessPanel />}
       {hasSite && <More id="samples" label="Load a sample">
         <div className="row">
           <button onClick={loadSub} data-testid="sample-subdivision" aria-label="Load the sample subdivision, replacing this site">Sample subdivision</button>

@@ -8,6 +8,7 @@ import { SelectionCard } from './panels/SelectionCard.tsx';
 import { useFormalView } from './useSheet.ts';
 import { Legend, ResultsStrip, StepCard, StepRail, Toast, Tools, useNarrow } from './panels/Shell.tsx';
 import { Shortcuts } from './panels/Shortcuts.tsx';
+import { About } from './panels/About.tsx';
 import { DEFAULTS } from './defaults.ts';
 import { saveDoc, useStore } from './store.ts';
 import { resetColours } from './theme.ts';
@@ -43,12 +44,14 @@ export function handleKey(e: KeyboardEvent): void {
     else if (ui.clean) ui.setClean(false);
     else if (ui.isolate) ui.setIsolate(false);
     else if (ui.helpOpen) ui.setHelp(false);
+    else if (ui.aboutOpen) ui.setAbout(false);
     else if (s.rulesetEditorOpen) s.setRulesetEditor(false);
     else if (ui.why) ui.setWhy(null);
     else if (ui.menuOpen) ui.setMenu(false);
     else if (ui.detailsOpen) ui.setDetails(false);
     else if (hasSelection(s.selection as Record<string, unknown>) || ui.highlight.length) { s.select({}); ui.setHighlight([]); }
     else if (s.placingStation) useStore.setState({ placingStation: false });
+    else if (s.placingAccess) useStore.setState({ placingAccess: false });
     else if (s.streetDraft) s.cancelStreet();
     else if (s.drawing) s.cancelDrawing();
     return;
@@ -145,6 +148,7 @@ export function App() {
       <CrsTag />
       <Palette />
       <Shortcuts />
+      <About />
       <RulesetEditor />
       {clean && <button className="chip-corner" onClick={() => useUi.getState().setClean(false)} data-testid="clean-chip">Interface hidden. H or Esc brings it back</button>}
       {isolate && !clean && <button className="chip-corner" style={{ left: 'auto', right: 16 }} onClick={() => useUi.getState().setIsolate(false)} data-testid="isolate-chip">Isolating the selection. I or Esc returns</button>}

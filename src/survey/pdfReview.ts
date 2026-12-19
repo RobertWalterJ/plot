@@ -6,8 +6,9 @@
  * on the plan or confirm. A PDF with no text (a scan) is reported as such;
  * there is no OCR. Pure: the PDF reader itself lives in src/app/pdfSurvey.ts.
  */
-import { INSTRUMENT_PATTERN, MIN_LABEL_LENGTH, PART_PATTERN, PLAN_PATTERN, TEXT_RULES } from './patterns.ts';
-import { cleanText, firstMatch, grab } from './text.ts';
+import { MIN_LABEL_LENGTH, NOT_SHOWN_PATTERN, TEXT_RULES } from './patterns.ts';
+import { readLabelAttributes } from './attributes.ts';
+import { cleanText, firstMatch } from './text.ts';
 import { KIND_LABEL, type PdfChecklistItem, type PdfPageText, type PdfReviewResult } from './types.ts';
 
 interface Line { page: number; x: number; y: number; width: number; height: number; text: string }
@@ -58,16 +59,16 @@ export function reviewPdfPages(pages: readonly PdfPageText[]): PdfReviewResult {
     if (ln.text.length < MIN_LABEL_LENGTH) return;
     const up = ln.text.toUpperCase();
     const rule = firstMatch(TEXT_RULES, up);
-    if (!rule) return;
+    if (!rule || rule.layerOnly || NOT_SHOWN_PATTERN.test(up)) return;
     const near = lines.filter((o, j) => j !== idx && o.page === ln.page && ln.y - o.y > 0 && ln.y - o.y <= CONTEXT_BELOW_PT && !firstMatch(TEXT_RULES, o.text.toUpperCase())).map((o) => o.text.toUpperCase());
     const joined = [up, ...near].join(' ');
-    const instrument = grab(INSTRUMENT_PATTERN, joined);
-    const part = PART_PATTERN.exec(joined);
-    const plan = PLAN_PATTERN.exec(joined);
+    const a = readLabelAttributes(joined);
+    const instrument = a.instruments[0];
+    const plan = a.plans[0]?.written;
     const at = { x: ln.x / ln.width, y: 1 - ln.y / ln.height };
     items.push({
       id: `pdf-${items.length + 1}`, kind: rule.kind, ...(rule.subKind ? { subKind: rule.subKind } : {}), label: KIND_LABEL[rule.kind], text: ln.text, page: ln.page, at, where: describePlace(at.x, at.y),
-      ...(instrument ? { instrument } : {}), ...(part ? { part: part[1]!.replace(/\s+/g, ' ') } : {}), ...(plan ? { plan: `${plan[1]}-${plan[2]}` } : {}), state: 'open',
+      ...(instrument ? { instrument } : {}), ...(a.part ? { part: a.part } : {}), ...(plan ? { plan } : {}), state: 'open',
     });
   });
   const message = items.length

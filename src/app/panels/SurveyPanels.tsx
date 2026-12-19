@@ -1,10 +1,20 @@
 import { useEffect, useMemo } from 'react';
-import { effectiveChoice } from '../../survey/state.ts';
+import { effectiveChoice, treatmentOf } from '../../survey/state.ts';
+import { CONSTRAINT_TYPES, EVIDENCE_TEXT, TREATMENT_LABEL, TYPE_LABEL, evidenceOf, hasType, treatmentsFor, type ConstraintType, type Treatment } from '../../survey/treatments.ts';
 import { pointsOfGeometry } from '../../survey/geom.ts';
 import { CONSTRAINT_STATUSES, KIND_LABEL, STATUS_LABEL, type ConstraintStatus, type SurveyConstraint } from '../../survey/types.ts';
 import { runSurveyCheck } from '../surveyCheck.ts';
 import { useStore } from '../store.ts';
 import { useUi } from '../uiStore.ts';
+
+const OPEN_REASON = {
+  'needs-documentation': 'Needs documentation',
+  'no-geometry': 'Respected, but no line on the survey to check',
+  'pdf-trace-or-confirm': 'Trace on the plan or confirm',
+  consent: 'Needs the easement holder\u2019s consent',
+  release: 'To be released: record the release instrument',
+  'through-way': 'Kept as a paved through-way: confirm with the holder',
+} as const;
 
 const confidenceText = { high: 'high confidence', medium: 'medium confidence', low: 'low confidence' } as const;
 
@@ -33,7 +43,7 @@ export function SurveyReviewPanel() {
   return (
     <section className="panel survey-review" aria-label="Survey review" data-testid="survey-review">
       <h2 data-testid="survey-review-title">Survey review: {n} {n === 1 ? 'constraint' : 'constraints'} found</h2>
-      <p className="muted small">From {survey.fileName}. Respect each one, mark it as needing documentation, or ignore it. The Check step reads these.</p>
+      <p className="muted small">From {survey.fileName}. Respect each one, mark it as needing documentation, or ignore it. Set the type and how the layout treats it. The Check step and the generators read these.</p>
       <label className="check"><input type="checkbox" checked={survey.ignoreAll} onChange={(e) => st().setSurveyIgnoreAll(e.target.checked)} data-testid="survey-ignore-all" /> Ignore all survey and title constraints</label>
       <label className="check"><input type="checkbox" checked={show} onChange={(e) => useUi.getState().setSurveyShow(e.target.checked)} data-testid="survey-show" /> Show constraints on the plan</label>
       <ul className="list survey-list" data-testid="survey-list" style={off ? { opacity: 0.55 } : undefined}>
@@ -49,6 +59,8 @@ export function SurveyReviewPanel() {
                 </span>
                 {c.source.text && <span className="muted small" style={{ display: 'block' }}>Label: {c.source.text}</span>}
                 {c.encroachment && <span className="muted small" style={{ display: 'block' }}>{c.encroachment.subject.toLowerCase()} {c.encroachment.distance ?? '?'} m {c.encroachment.direction.toLowerCase()}</span>}
+                <span className="muted small" style={{ display: 'block' }} data-testid="constraint-evidence">Evidence: {EVIDENCE_TEXT[evidenceOf(c)]}</span>
+                {!off && choice.status !== 'ignore' && <TreatmentControls c={c} />}
                 {!off && choice.status === 'ignore' && (
                   <input type="text" placeholder="Reason (optional)" defaultValue={survey.choices[c.id]?.reason ?? ''} aria-label={`Reason for ignoring ${c.label}`} data-testid="constraint-reason"
                     onBlur={(e) => { if ((survey.choices[c.id]?.reason ?? '') !== e.target.value.trim()) st().setConstraintStatus(c.id, 'ignore', e.target.value); }}
@@ -68,6 +80,38 @@ export function SurveyReviewPanel() {
       {survey.constraints.length === 0 && <p className="muted small">Nothing in this survey reads as a constraint.</p>}
       <p className="links"><button className="link" onClick={() => st().setSurvey(null)} data-testid="survey-remove">Remove this review</button></p>
     </section>
+  );
+}
+
+/**
+ * Type and treatment for one constraint (SPEC 21.12): kept apart from its check status and its evidence.
+ * Shown only where there is a choice to make; a type is Plot's suggestion until the person confirms it.
+ */
+function TreatmentControls({ c }: { c: SurveyConstraint }) {
+  const survey = useStore((s) => s.doc.survey)!;
+  const st = useStore.getState;
+  const t = treatmentOf(survey, c);
+  const options = treatmentsFor(c.kind);
+  if (!hasType(c.kind) && options.length < 2) return null;
+  return (
+    <span className="treatment" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+      {hasType(c.kind) && (
+        <select value={t.typeConfirmed ? t.type ?? '' : ''} aria-label={`Type of ${c.label}`} data-testid="constraint-type" onChange={(e) => st().setConstraintType(c.id, e.target.value as ConstraintType)}>
+          {!t.typeConfirmed && <option value="">{t.type ? `${TYPE_LABEL[t.type]} (suggested)` : 'Set the type'}</option>}
+          {CONSTRAINT_TYPES.map((x) => <option key={x} value={x}>{TYPE_LABEL[x]}</option>)}
+        </select>
+      )}
+      {options.length > 1 && (
+        <select value={t.treatment ?? ''} aria-label={`Treatment of ${c.label}`} data-testid="constraint-treatment" onChange={(e) => st().setConstraintTreatment(c.id, e.target.value as Treatment)}>
+          {options.map((x) => <option key={x} value={x}>{TREATMENT_LABEL[x]}</option>)}
+        </select>
+      )}
+      {t.treatment === 'release' && (
+        <input type="text" placeholder="Release instrument" defaultValue={t.released ?? ''} aria-label={`Release instrument for ${c.label}`} data-testid="constraint-release"
+          onBlur={(e) => { if ((t.released ?? '') !== e.target.value.trim()) st().setConstraintReleased(c.id, e.target.value); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+      )}
+    </span>
   );
 }
 
@@ -148,7 +192,7 @@ export function SurveyCheckPanel() {
               const c = constraintOf(o.id);
               return (
                 <li key={o.id} data-testid="survey-open-item">
-                  <span>{o.label}<span className="muted small" style={{ display: 'block' }}>{o.reason === 'needs-documentation' ? 'Needs documentation' : o.reason === 'no-geometry' ? 'Respected, but no line on the survey to check' : 'Trace on the plan or confirm'}{o.detail ? `: ${o.detail}` : ''}</span></span>
+                  <span>{o.label}<span className="muted small" style={{ display: 'block' }}>{OPEN_REASON[o.reason]}{o.detail ? `: ${o.detail}` : ''}</span></span>
                   {c?.geometry && <button onClick={() => showConstraint(c)}>Show</button>}
                 </li>
               );
@@ -159,7 +203,11 @@ export function SurveyCheckPanel() {
       {!check.ignoreAll && check.ignored.length > 0 && (
         <p className="muted small" data-testid="survey-ignored">Ignored: {check.ignored.map((i) => `${i.label}${i.reason ? ` (${i.reason})` : ''}`).join('; ')}. Exported sheets list these.</p>
       )}
-      <p className="muted small">Plot reports these overlaps. The generators do not yet keep clear of them.</p>
+      {!check.ignoreAll && check.burdened.length > 0 && (
+        <p className="muted small" data-testid="survey-burdened">Lots over an easement: {check.burdened.length}. The lot stays whole; its building envelope keeps off the easement.</p>
+      )}
+      {check.toRelease.length > 0 && <p className="muted small" data-testid="survey-to-release">To be released: {check.toRelease.map((i) => `${i.label}${i.reason ? ` (${i.reason})` : ''}`).join('; ')}. Exported sheets list these.</p>}
+      <p className="muted small">The generators keep lots off conveyed land and buildings off easements and rights-of-way you respect.</p>
     </section>
   );
 }

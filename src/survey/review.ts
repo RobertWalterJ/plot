@@ -9,13 +9,15 @@
  * property boundary. Everything is a guess with a confidence, shown to the
  * person to confirm. Pure: no UI, no I/O, no planning standards.
  */
-import { boundsArea, boxOfEntities, cleanText, firstMatch, grab } from './text.ts';
+import { boundsArea, boxOfEntities, cleanText, firstMatch } from './text.ts';
 import { geometryDistance, distanceToPath } from './geom.ts';
 import {
-  ASSOCIATION_RADIUS_M, BOUNDARY_LAYER, SAME_KIND_REACH_FACTOR, CONTAINMENT_MAX_AREA_SHARE, COVERED_DISTANCE_M, INSTRUMENT_PATTERN, LAYER_RULES, MIN_LABEL_LENGTH,
-  METRES_PATTERN, NOT_A_TARGET_LAYER, OFFSET_PATTERN, OVER_PATTERN, PART_PATTERN, PLAN_PATTERN, RESERVE_FALLBACK_WIDTH_M, TEXT_RULES, WIDE_PATTERN,
+  ADJOINING_PART_PATTERN, ASSOCIATION_RADIUS_M, BOUNDARY_LAYER, COMPASS_OFFSET_PATTERN, SAME_KIND_REACH_FACTOR, CONTAINMENT_MAX_AREA_SHARE, COVERED_DISTANCE_M, INSTRUMENT_PATTERN, LAYER_RULES, MIN_LABEL_LENGTH,
+  METRES_PATTERN, NOT_A_TARGET_LAYER, NOT_SHOWN_PATTERN, OFFSET_PATTERN, ON_LINE_PATTERN, OVER_PATTERN, PART_PATTERN, PLAN_PATTERN, RESERVE_FALLBACK_WIDTH_M, SCHEDULE_NOTE_PATTERN,
+  TEXT_RULES, TITLE_TEXT_LAYER, partNumbers, readInstruments, readPlans, stripProvenance,
   type LayerRule,
 } from './patterns.ts';
+import { readLabelAttributes } from './attributes.ts';
 import { pointInRing, polygon, polygonArea, type Pt } from '../geometry/index.ts';
 import {
   CONSTRAINT_KINDS, KIND_LABEL,
@@ -34,12 +36,23 @@ interface Draft {
   texts: string[];
   /** Distance from the (first) label to the shape (m); null when no label. */
   labelDistance: number | null;
+  /** Made from a schedule note that names the part by number. */
+  schedule?: boolean;
 }
 
 /** Kinds that a registered instrument, part or plan reference can belong to. */
 const REGISTERED: readonly ConstraintKind[] = ['easement', 'right-of-way', 'reserve', 'road-widening'];
 
 const SUB_LABEL: Record<string, string> = {
+  'closed-road': 'Road closed by by-law',
+  'public-highway': 'Public highway',
+  'original-road-allowance': 'Original road allowance',
+  'right-to-enter': 'Right to enter',
+  'daylight-triangle': 'Daylight triangle or corner rounding',
+  buffer: 'Buffer line',
+  setback: 'Setback line',
+  wetland: 'Wetland limit',
+  'meander-belt': 'Meander belt',
   'existing-road': 'Existing right-of-way',
   'private-road': 'Private right-of-way',
   'unopened-road-allowance': 'Unopened road allowance',
@@ -92,20 +105,26 @@ function nearest(l: Label, shapes: readonly Shape[], extentArea: number, radius:
 
 const sameGeometry = (a: Shape | null, b: Shape | null) => !!a && !!b && a.idx === b.idx;
 
-function parseDetail(text: string): EncroachmentDetail | undefined {
-  const o = OFFSET_PATTERN.exec(text);
+/** What an offset label says. `fallback` is the subject the shape's layer gives when the label names none ("0.07S" beside a fence). */
+export function parseDetail(text: string, fallback = 'FENCE'): EncroachmentDetail | undefined {
+  const t = stripProvenance(text.toUpperCase());
+  const o = OFFSET_PATTERN.exec(t);
   if (o) return { subject: o[1]!, distance: Number(o[2]), direction: o[3]! };
-  const v = OVER_PATTERN.exec(text);
+  const v = OVER_PATTERN.exec(t);
   if (v) return { subject: v[1]!, distance: Number(v[2]), direction: 'OVER' };
+  const c = COMPASS_OFFSET_PATTERN.exec(t);
+  if (c) return { subject: c[1] ?? fallback, distance: Number(c[2]), direction: c[3]! };
+  const l = ON_LINE_PATTERN.exec(t);
+  if (l) return { subject: l[1] ?? fallback, distance: 0, direction: 'ON LINE' };
   return undefined;
 }
 
 function widthOf(kind: ConstraintKind, texts: string[]): number | undefined {
   const joined = texts.join(' ').toUpperCase();
-  const wide = WIDE_PATTERN.exec(joined);
-  if (wide) return Number(wide[1]);
+  const width = readLabelAttributes(joined).width;
+  if (width !== undefined) return width;
   if (kind === 'reserve') {
-    const m = METRES_PATTERN.exec(joined);
+    const m = METRES_PATTERN.exec(stripProvenance(joined));
     return m ? Number(m[1]) : RESERVE_FALLBACK_WIDTH_M;
   }
   return undefined;
@@ -115,6 +134,17 @@ function buildGeometry(kind: ConstraintKind, shape: Shape, texts: string[]): Con
   if (shape.closed) return { type: 'polygon', polygon: polygon(shape.pts) };
   const width = widthOf(kind, texts);
   return width ? { type: 'line', points: shape.pts, width } : { type: 'line', points: shape.pts };
+}
+
+/** The plan number this drawing is, when its title says so ("REFERENCE PLAN 99R-00001"), or the one given. Parts on it are this survey's parts. */
+function ownPlanKey(input: SurveyInput, labels: readonly Label[]): string | null {
+  const given = input.ownPlan ? readPlans(input.ownPlan.toUpperCase())[0] : undefined;
+  if (given) return given.key;
+  for (const l of labels) {
+    const up = l.text.toUpperCase();
+    if (/\bREFERENCE\s+PLAN\b|\bTHIS\s+PLAN\b/.test(up)) { const p = readPlans(up)[0]; if (p) return p.key; }
+  }
+  return null;
 }
 
 export function reviewSurvey(input: SurveyInput): SurveyReviewResult {
@@ -127,6 +157,9 @@ export function reviewSurvey(input: SurveyInput): SurveyReviewResult {
   }
   const extentArea = Math.max(boundsArea(boxOfEntities(input.entities)), 1);
   const drafts: Draft[] = [];
+  const own = ownPlanKey(input, labels);
+  const adjoining: string[] = [];
+  const schedule: { parts: string[]; text: string }[] = [];
 
   // 1. Layers that say what they are.
   for (const s of shapes) {
@@ -135,11 +168,32 @@ export function reviewSurvey(input: SurveyInput): SurveyReviewResult {
 
   // 2. Labels that say what a thing is: tie each to a shape.
   const attributeOnly: Label[] = [];
+  const unplacedEarly: string[] = [];
   for (const l of [...labels].sort((a, b) => a.pos.x - b.pos.x || a.pos.y - b.pos.y || (a.text < b.text ? -1 : 1))) {
     const up = l.text.toUpperCase();
+    // Title blocks, borders and legends carry tract names and drawing numbers, not constraint labels.
+    if (TITLE_TEXT_LAYER.test(l.layer.toUpperCase())) continue;
+    // "Easements, if any, are not shown": a note about the drawing, not a constraint.
+    if (NOT_SHOWN_PATTERN.test(up)) continue;
+    // A schedule note ties parts to instruments by number, not by place.
+    const sched = SCHEDULE_NOTE_PATTERN.exec(up);
+    if (sched) { schedule.push({ parts: partNumbers(sched[1]!), text: l.text }); continue; }
     const rule = firstMatch(TEXT_RULES, up);
     if (!rule) {
-      if (INSTRUMENT_PATTERN.test(up) || PART_PATTERN.test(up) || PLAN_PATTERN.test(up)) attributeOnly.push(l);
+      // A part on another plan ("PART 7, PLAN 99R-00001") is land beside this one, unless the plan is this one.
+      const adj = ADJOINING_PART_PATTERN.exec(up);
+      if (adj && readPlans(adj[2]!)[0]?.key !== own) { adjoining.push(l.text); continue; }
+      if (INSTRUMENT_PATTERN.test(up) || readInstruments(up).length || PART_PATTERN.test(up) || PLAN_PATTERN.test(up)) attributeOnly.push(l);
+      continue;
+    }
+    if (rule.layerOnly) {
+      // Too short to trust anywhere but beside a shape on a layer of its own kind.
+      const mates = shapes.filter((s) => s.rule?.kind === rule.kind && (!rule.subKind || !s.rule.subKind || s.rule.subKind === rule.subKind));
+      const hit = nearest(l, mates, extentArea, ASSOCIATION_RADIUS_M);
+      if (!hit) { unplacedEarly.push(l.text); continue; }
+      const existing = drafts.find((d) => d.kind === rule.kind && sameGeometry(d.shape, hit.shape));
+      if (existing) existing.texts.push(l.text);
+      else drafts.push({ kind: rule.kind, subKind: rule.subKind, shape: hit.shape, fromLayer: true, texts: [l.text], labelDistance: hit.d });
       continue;
     }
     // Same kind first: a seeded layer within reach, then any shape that is a fit for a label.
@@ -162,8 +216,22 @@ export function reviewSurvey(input: SurveyInput): SurveyReviewResult {
     }
   }
 
+  // 2b. Schedule notes: each part number names a closed shape labelled with that part, and the note's instruments go to it.
+  const partLabel = (n: string) => new RegExp(`^(?:PART|PT\\.?)\\s+${n}$`);
+  for (const note of schedule) {
+    for (const n of note.parts) {
+      const tag = labels.find((l) => partLabel(n).test(l.text.toUpperCase().trim()));
+      const shape = tag ? shapes.filter((s) => s.closed && !NOT_A_TARGET_LAYER.test(s.layer.toUpperCase()) && pointInRing(tag.pos, s.pts)).sort((a, b) => a.area - b.area)[0] : undefined;
+      const kind: ConstraintKind = /RIGHTS?[- ]OF[- ]WAY/.test(note.text.toUpperCase()) ? 'right-of-way' : 'easement';
+      const existing = drafts.find((d) => d.kind === kind && (shape ? sameGeometry(d.shape, shape) : false));
+      const texts = [note.text.replace(/\b(?:PARTS?|PTS?\.?)\s+[\d\s,&AND]+?\s+(IS|ARE)\b/i, `PART ${n} $1`)];
+      if (existing) existing.texts.push(...texts);
+      else drafts.push({ kind, shape: shape ?? null, fromLayer: false, texts, labelDistance: shape ? 0 : null, schedule: true });
+    }
+  }
+
   // 3. Labels that only carry an instrument, part or plan reference: attach to the nearest registered constraint.
-  const unplaced: string[] = [];
+  const unplaced: string[] = [...unplacedEarly];
   for (const l of attributeOnly) {
     const regs = drafts.filter((d) => REGISTERED.includes(d.kind) && d.shape);
     const hit = nearest(l, regs.map((d) => d.shape!), extentArea, ASSOCIATION_RADIUS_M);
@@ -185,28 +253,40 @@ export function reviewSurvey(input: SurveyInput): SurveyReviewResult {
   for (const { d, texts, joined, geometry } of finished) {
     // A hydro, pipeline or watercourse shape that lies on a registered easement or right-of-way is not a surprise.
     if (d.kind === 'possible-unregistered' && geometry && registeredGeoms.some((g) => geometryDistance(g, geometry) <= COVERED_DISTANCE_M)) continue;
-    const instrument = grab(INSTRUMENT_PATTERN, joined);
-    const partMatch = PART_PATTERN.exec(joined);
-    const plan = PLAN_PATTERN.exec(joined);
-    const detail = d.kind === 'encroachment' ? parseDetail(joined) : undefined;
+    const at = readLabelAttributes(joined);
+    const instrument = at.instruments[0];
+    const partMatch = at.part ? [at.part, at.part] : null;
+    const planRef = at.plans[0];
+    const detail = d.kind === 'encroachment' ? parseDetail(joined, d.shape?.rule?.subKind === 'structure' ? 'STRUCTURE' : 'FENCE') : undefined;
     const labelled = texts.length > 0;
     let confidence: Confidence;
     if (d.kind === 'possible-unregistered') confidence = labelled && d.fromLayer ? 'medium' : 'low';
     else if (!geometry) confidence = 'low';
     else if (d.kind === 'encroachment') confidence = detail && d.shape?.rule?.kind === 'encroachment' ? 'high' : detail ? 'medium' : 'low';
     else if (d.fromLayer) confidence = labelled ? 'high' : 'medium';
+    else if (d.schedule) confidence = 'medium';
     else confidence = (d.labelDistance ?? Infinity) <= ASSOCIATION_RADIUS_M / 3 ? 'medium' : 'low';
     const defaultStatus: ConstraintStatus = d.kind === 'encroachment' || d.kind === 'possible-unregistered' || confidence === 'low' ? 'needsDocumentation' : 'respect';
-    const head = (d.subKind && SUB_LABEL[d.subKind]) || KIND_LABEL[d.kind];
-    const label = instrument ? `${head}, instrument ${instrument}` : partMatch && plan ? `${head}, part ${partMatch[1]!.replace(/\s+/g, ' ')} on ${plan[1]}-${plan[2]}` : head;
+    const baseHead = (d.subKind && SUB_LABEL[d.subKind]) || KIND_LABEL[d.kind];
+    const head = at.conveyedBase ? `${baseHead}, already conveyed` : at.lifecycle === 'proposed' ? `Proposed ${baseHead.toLowerCase()}` : baseHead;
+    const label = at.instruments.length ? `${head}, instrument${at.instruments.length > 1 ? 's' : ''} ${at.instruments.join(', ')}` : partMatch && planRef ? `${head}, part ${partMatch[1]} on ${planRef.written}` : head;
     const first = d.shape?.pts[0] ?? { x: 0, y: 0 };
     const c: SurveyConstraint = {
       id: '', kind: d.kind, ...(d.subKind ? { subKind: d.subKind } : {}), label, geometry,
       source: {
         layer: d.shape?.layer ?? null, text: texts[0] ?? null, texts: [...texts],
-        ...(instrument ? { instrument } : {}), ...(partMatch ? { part: partMatch[1]!.replace(/\s+/g, ' ') } : {}), ...(plan ? { plan: `${plan[1]}-${plan[2]}` } : {}),
+        ...(instrument ? { instrument } : {}), ...(partMatch ? { part: partMatch[1] } : {}), ...(planRef ? { plan: planRef.written } : {}),
       },
       confidence, defaultStatus, ...(detail ? { encroachment: detail } : {}),
+      ...(at.role ? { role: at.role } : {}),
+      ...(at.lifecycle ? { lifecycle: at.lifecycle, lifecycleWords: at.lifecycleWords } : {}),
+      ...(at.inGross ? { inGross: true } : {}),
+      ...(at.width !== undefined ? { statedWidth: at.width } : {}),
+      ...(at.purposes.length ? { statedPurpose: at.purposes } : {}),
+      ...(at.area !== undefined ? { statedArea: at.area } : {}),
+      ...(at.pin ? { pin: at.pin } : {}),
+      ...(at.instruments.length > 1 ? { instruments: at.instruments } : {}),
+      ...(d.kind === 'right-of-way' && at.roadStatus ? { roadStatus: at.roadStatus } : {}),
     };
     done.push({ ...c, sort: [CONSTRAINT_KINDS.indexOf(d.kind), d.shape?.layer ?? '', first.x, first.y] });
   }
@@ -215,7 +295,7 @@ export function reviewSurvey(input: SurveyInput): SurveyReviewResult {
   const constraints = done.map(({ sort, ...c }, i) => { void sort; return { ...c, id: `sc-${i + 1}` }; });
   const layers = new Set(input.entities.map((e) => e.layer));
   return {
-    constraints, unplaced,
+    constraints, unplaced, adjoining,
     counts: { polylines: shapes.length, texts: labels.length, layers: layers.size },
   };
 }

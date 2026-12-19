@@ -22,6 +22,7 @@ import {
   bounds, centroid, convexInside, difference, edgeDirections, intersection, offset, polygon, polygonArea, pt,
   rotatePolygon, rotateRing, totalArea, union, type Polygon, type Pt, type Ring,
 } from '../../geometry/index.ts';
+import { subtractNear } from '../../geometry/spatial.ts';
 import {
   accessibleWidths, allocateAccessible, check, resolve, resolveIfApplicable, resolveParameter,
   type Requirement, type Violation,
@@ -78,7 +79,12 @@ export function generateParking(input: ParkingInput): ParkingResult {
   const { boundary, rules, params, mode } = input;
   const ref = input.geometryRef ?? 'site';
   const opts = input.resolveOptions ?? {};
-  const base: Polygon = polygon(boundary.outer, boundary.holes);
+  const whole: Polygon = polygon(boundary.outer, boundary.holes);
+  // Excluded land leaves the parking field; the largest piece left is laid out.
+  const ex = (input.exclusions ?? []).filter((p) => p.outer.length >= 3);
+  const left = ex.length ? subtractNear([whole], ex).sort((a, b) => polygonArea(b) - polygonArea(a)) : [whole];
+  if (!left.length) return { options: [], elapsedMs: (globalThis.performance?.now() ?? Date.now()) - t0 };
+  const base: Polygon = left[0]!;
   const pivot = centroid(base.outer);
   const violations: Violation[] = [];
   const requirements: Record<string, Requirement> = {};

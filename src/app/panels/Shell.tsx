@@ -26,6 +26,7 @@ import { MapToggle } from './GisPanels.tsx';
 import { GradingCheck, GradingOptions } from './GradingPanels.tsx';
 import { TerrainControls } from './TopoPanel.tsx';
 import { SurveyCheckPanel } from './SurveyPanels.tsx';
+import { SINGLE_ACCESS_NOTE, singleAccess } from '../access.ts';
 import { YieldTabs } from './YieldPanels.tsx';
 
 /** True at phone width, where the step card is a bottom sheet. */
@@ -105,13 +106,14 @@ export function Tools() {
       {(canUndo || canRedo) && <button className="icon" onClick={() => st().undo()} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" data-testid="undo-btn">{'\u21B6'}</button>}
       {(canUndo || canRedo) && <button className="icon" onClick={() => st().redo()} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-testid="redo-btn">{'\u21B7'}</button>}
       <button onClick={() => setPalette(true)} title="Command palette (Ctrl+K)" data-testid="palette-btn">Ctrl K</button>
-      <button className="icon" aria-haspopup="menu" aria-expanded={open} aria-label="More: fit, theme, shortcuts" onClick={() => setMenu(!open)} data-testid="menu-btn">{'\u22EF'}</button>
+      <button className="icon" aria-haspopup="menu" aria-expanded={open} aria-label="More: fit, theme, shortcuts, about" onClick={() => setMenu(!open)} data-testid="menu-btn">{'\u22EF'}</button>
       {open && (
         <div className="menu pop" role="menu" data-testid="menu" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(false); } }}>
           {item('Fit the site', () => st().fit(), 'fit-btn', 'F')}
           {item(dark ? 'Light theme' : 'Dark theme', () => setTheme(dark ? 'light' : 'dark'), 'theme-toggle')}
           <MapToggle />
           {item('Keyboard shortcuts', () => setHelp(true), 'help-btn', '?')}
+          {item('About Plot', () => useUi.getState().setAbout(true), 'about-btn')}
         </div>
       )}
     </div>
@@ -262,12 +264,19 @@ function FigureRows() {
   );
 }
 
+/** The single-access flag (SPEC 4.4), shown once on the Check step. */
+function SingleAccessNote() {
+  const one = useStore((s) => singleAccess(s.doc.accessPoints));
+  return one ? <p className="note" data-testid="single-access-flag">{SINGLE_ACCESS_NOTE}</p> : null;
+}
+
 function CheckBody() {
   const mode = useStore((s) => s.doc.mode);
   if (mode !== 'subdivision') {
     return (
       <>
         <LedgerPanel />
+        <SingleAccessNote />
         <SurveyCheckPanel />
         <StatsPanel />
         <details className="quiet"><summary data-testid="all-figures">Why these figures</summary><FigureRows /></details>
@@ -277,6 +286,7 @@ function CheckBody() {
   return (
     <>
       <LedgerPanel />
+      <SingleAccessNote />
       <SurveyCheckPanel />
       <MixGap />
       <ReliefPanel />

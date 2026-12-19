@@ -1,4 +1,5 @@
 import { proposeGrid } from '../principles/streets.ts';
+import { solverAccess } from './access.ts';
 import { proposeCrescents, proposeCurvilinear, type ClassSpec } from '../principles/curvilinear.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import { lineLength } from '../geometry/index.ts';
@@ -64,7 +65,7 @@ const rowWidth = (rules: LoadedRuleset, roadClass: string) => resolveIfApplicabl
  * preset's design defaults. Returns streets with fresh ids, or notes saying why none fit.
  */
 export function curvedStreets(
-  doc: Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'>, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string,
+  doc: Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints'>>, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string,
 ): { streets: Street[]; notes: string[] } {
   const c = p.curve;
   if (!c || doc.boundary.length < 3) return { streets: [], notes: ['Load a site first.'] };
@@ -86,6 +87,8 @@ export function curvedStreets(
     const r = proposeCrescents({ site, parent: smooth, parentWidth: pw, spacing: c.spacing, lotDepth, local, avoid: doc.streets.filter((s) => s.id !== parent.id).map((s) => s.points) });
     return { streets: toStreets(r.centrelines), notes: r.notes };
   }
-  const r = proposeCurvilinear({ site, collector, local, lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway });
+  // Only confirmed access points reach the solver (SPEC 4.4); suggestions are never stored in the project.
+  const accessPoints = solverAccess(doc.accessPoints ?? [], doc.boundary);
+  const r = proposeCurvilinear({ site, collector, local, lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway, ...(accessPoints.length ? { accessPoints } : {}) });
   return { streets: toStreets(r.centrelines), notes: bulb ? r.notes : [...r.notes, 'No turning circle standard is loaded, so court ends stay square.'] };
 }

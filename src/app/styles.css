@@ -225,6 +225,11 @@ legend { color: var(--faint); padding: 0 4px; }
 .help dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
 .help dt { font-family: var(--font-mono); font-size: 12px; }
 .help dd { margin: 0; }
+.help.about { width: min(560px, 92vw); }
+.help.about .body { max-height: 66vh; overflow-y: auto; }
+.help.about h3 { margin: 12px 0 4px; }
+.credits { margin: 0; padding-left: 16px; }
+.credits li { margin: 2px 0; }
 .toast { position: absolute; left: 50%; transform: translateX(-50%); bottom: 76px; z-index: 30; padding: 6px 12px; font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
 
 /* Seg control */

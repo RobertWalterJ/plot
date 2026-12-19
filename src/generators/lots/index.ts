@@ -43,6 +43,7 @@ import {
   check, effectiveSettings, resolve, resolveIfApplicable, resolveParameter, type ComplianceMode, type LoadedRuleset, type Requirement,
   type ResolveOptions, type Violation,
 } from '../../rules/index.ts';
+import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/spatial.ts';
 import { lotFrontageAtSetback } from './frontage.ts';
 import { DEFAULT_SHAPE_PARAMS, measureShape, type ShapeParams } from './shape.ts';
 
@@ -97,7 +98,22 @@ export interface LotInput {
   shape?: Partial<ShapeParams>;
   /** Design choice: when leftover land is a usable park or walkway block. Not by-law standards; see DEFAULT_OPEN_SPACE_PARAMS. */
   openSpace?: Partial<OpenSpaceParams>;
+  /** Land that is not lot land (SPEC 21.13): conveyed widenings, reserves and daylight triangles, limit-line areas, through-ways. Taken out of the blocks before lots are cut, so lot areas exclude it. */
+  exclusions?: Polygon[];
+  /** Regions that constrain buildings, not lots (SPEC 21.13): easements and kept rights-of-way. Lots run over them; building envelopes keep off. */
+  buildingKeepClear?: Polygon[];
+  /** The person's lot line roles (SPEC 4.5): each replaces the role `lotLineRoles` gives the edge of that lot whose middle is at `at`. */
+  lotLineOverrides?: LotLineOverride[];
 }
+
+/** A user override of one lot line's role, pinned like any hand edit (SPEC 4.5). */
+export interface LotLineOverride { lot: string; at: Pt; role: LotLineRole }
+
+/** A lot line with its role and the setback applied to it (SPEC 7.4). `auto` is the role before any override. */
+export interface LotLine { a: Pt; b: Pt; role: LotLineRole; auto: LotLineRole; setback: number; open: boolean }
+
+/** How near an override's point must lie to an edge's middle to name that edge (m): a drafting tolerance, not a standard. */
+export const OVERRIDE_MATCH = 0.05;
 
 export interface Lot {
   id: string;
@@ -108,6 +124,10 @@ export interface Lot {
   zone: string;
   polygon: Polygon;
   envelope: Polygon | null;
+  /** Each lot line with its role and setback (SPEC 4.5, 7.4). Empty until the envelope is placed. */
+  lines: LotLine[];
+  /** The building envelope was cut back to keep off an easement or right-of-way (SPEC 21.13). */
+  keptClear?: boolean;
   /** Measured as the ruleset's frontage option says. */
   frontage: number;
   /** Measured along the lot centreline. */
@@ -219,9 +239,13 @@ type BuildOpts = ResolveOptions & {
   row: Polygon[];
   /** Land in each block piece that no band will cut lots from, which a notched lot may take in to square itself up. */
   free?: Map<number, Polygon[]>;
+  /** Building-only keep-clear regions (SPEC 21.13), indexed. */
+  keepClear?: PolygonIndex;
 };
 
-interface Built { lot: Lot; short: boolean; /** Makes the building envelope, once the lot is final. */ envelope: () => Polygon | null; /** Failed a shape rule (landlocked, neck, spike, wedge) rather than a size standard. */ shapeBad: boolean; strip: Strip; slot: Slot; u0: number; u1: number; corner: boolean; /** Area before any leftover was folded in (m²). */ base?: number; /** Took in a hairline tail, so keeps its vertices (see straighten). */ tail?: boolean }
+interface EnvelopeResult { envelope: Polygon | null; lines: LotLine[]; keptClear: boolean; extra: Record<string, Requirement> }
+
+interface Built { lot: Lot; short: boolean; /** Makes the building envelope, once the lot is final. */ envelope: (overrides?: readonly LotLineOverride[]) => EnvelopeResult; /** Failed a shape rule (landlocked, neck, spike, wedge) rather than a size standard. */ shapeBad: boolean; strip: Strip; slot: Slot; u0: number; u1: number; corner: boolean; /** Area before any leftover was folded in (m²). */ base?: number; /** Took in a hairline tail, so keeps its vertices (see straighten). */ tail?: boolean }
 
 interface Design {
   /** Depth the band stops at when the block is deep (m). */
@@ -265,7 +289,8 @@ const BACK_SLACK = 2;
 
 export function generateLots(input: LotInput): LotResult {
   const { rules, mode, typologies } = input;
-  const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row };
+  const keepClear = (input.buildingKeepClear ?? []).filter((p) => p.outer.length >= 3);
+  const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row, ...(keepClear.length ? { keepClear: polygonIndex(keepClear) } : {}) };
   const openSpace: OpenSpaceParams = { ...DEFAULT_OPEN_SPACE_PARAMS, ...input.openSpace };
   const notes: string[] = [];
   const rowUnion = union(input.row);
@@ -289,8 +314,10 @@ export function generateLots(input: LotInput): LotResult {
 
   // Blocks, less any pinned lots.
   const pieces: { block: number; poly: Polygon }[] = [];
+  const exclusions = (input.exclusions ?? []).filter((p) => p.outer.length >= 3);
   input.blocks.forEach((b, bi) => {
-    const usable = input.pinned?.length ? difference([b], input.pinned) : [b];
+    const open = exclusions.length ? subtractNear([b], exclusions) : [b];
+    const usable = input.pinned?.length ? difference(open, input.pinned) : open;
     for (const poly of usable) if (polygonArea(poly) >= 1e-6) pieces.push({ block: bi + 1, poly });
   });
 
@@ -546,6 +573,19 @@ export function generateLots(input: LotInput): LotResult {
     k = -1;
   }
 
+  // Park access (SPEC 22.1): a park block is reached from a public street, by its own frontage (openSpaceUse) or
+  // through a public walkway block that fronts one. A block wide enough for a park with neither stays a block.
+  for (const r of remnants) {
+    if (r.kind !== 'block' || r.use || usableShare(r.polygon, openSpace.parkMinWidth) < openSpace.minUsableShare) continue;
+    const viaWalkway = remnants.some((w) => w.use === 'walkway' && sharedLength(r.polygon, w.polygon) >= openSpace.accessWidth);
+    if (viaWalkway) {
+      r.use = 'park';
+      r.reason = `Park block: at least ${openSpace.parkMinWidth} m wide, reached from a street through a public walkway block. Lay out as a park or open space.`;
+    } else if (r.reason === BACK_LAND) {
+      r.reason = `${NO_PUBLIC_ACCESS} Use as a future development block, or add a street or a public walkway to it.`;
+    }
+  }
+
   // Each side lot line as one edge: drop straight-through vertices, moving the same point in every neighbour so edges stay shared.
   straighten([...built.flatMap((list) => list.map((b) => b.lot)), ...remnants], pieces.map((pc) => pc.poly), true, new Set(built.flat().filter((b) => b.tail).map((b) => b.lot)));
   // A lot whose corner moved onto a neighbour's straightened line is measured again as drawn.
@@ -556,7 +596,21 @@ export function generateLots(input: LotInput): LotResult {
     list[k] = { ...b, lot: again.lot };
   }));
 
-  for (const list of built) for (const b of list) b.lot.envelope = b.envelope();
+  // Lot numbers first, so the person's lot line roles (keyed by lot) reach the right envelope.
+  {
+    let n = input.startNumber ?? 1;
+    const byLot = new Map<string, LotLineOverride[]>();
+    for (const o of input.lotLineOverrides ?? []) byLot.set(o.lot, [...(byLot.get(o.lot) ?? []), o]);
+    pieces.forEach((_, i) => {
+      for (const b of built[i]!) {
+        const r = b.envelope(byLot.get(`L${n++}`));
+        b.lot.envelope = r.envelope;
+        b.lot.lines = r.lines;
+        if (r.keptClear) b.lot.keptClear = true;
+        Object.assign(b.lot.requirements, r.extra);
+      }
+    });
+  }
 
   // Number lots in block order, then along each block.
   const lots: Lot[] = [];
@@ -1419,6 +1473,8 @@ const COLLINEAR = 2e-6;
 /** Lattice steps searched either way for the point nearest a block outline (see outlineSnap). A drawing tolerance. */
 const SNAP_REACH = 2;
 const BACK_LAND = 'Back land: no usable street frontage. Use as a park, walkway or future development block.';
+/** The reason a block wide enough for a park is not one (SPEC 22.1). */
+export const NO_PUBLIC_ACCESS = 'Block: wide enough for a park, but no public access (no frontage on a public street and no public walkway block to one).';
 /** A leftover piece smaller than this (m²) that a lot takes in does not make it a merged lot: a sliver of the cutting, not land. A drawing tolerance. */
 const SLIVER_AREA = 1;
 /** Leftover pieces smaller than this (m²) are crumbs of the boolean cutting, not land: a square centimetre. A drawing tolerance. */
@@ -1708,20 +1764,36 @@ function buildLot(
 
   // Envelope: take away a band along each front, rear and open side lot line.
   // The envelope is drawn only for lots that are kept, so it is made once the layout is settled (see Built.envelope).
-  const makeEnvelope = (): Polygon | null => {
+  const makeEnvelope = (overrides: readonly LotLineOverride[] = []): EnvelopeResult => {
     let envelope: Polygon | null = null;
-    if (!poly.outer.length) return null;
+    const extra: Record<string, Requirement> = {};
+    if (!poly.outer.length) return { envelope: null, lines: [], keptClear: false, extra };
     const ring = poly.outer;
     const bands: Polygon[] = [];
     const frontEdges: Pt[][] = [];
+    // A line the person made an exterior side on a lot that is not a corner lot still takes the flanking street setback.
+    let flank = sideStreet;
+    const flankSetback = () => {
+      if (!flank && has('lot.setback.sideStreet.min')) {
+        flank = resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, frontageRequired: fr, adjacentLotFrontsSideStreet: false }, ruleOnly);
+        if (flank) extra.sideStreet = flank;
+      }
+      return flank;
+    };
     const setbackFor: Record<LotLineRole, (open: boolean) => number> = {
       front: () => frontSet, secondFront: () => frontSet, rear: () => rearSet,
       interiorSide: (open) => (open ? sideSet : 0),
-      exteriorSide: (open) => (sideStreet ? sideStreet.value : open ? sideSet : 0),
+      // An exterior side abuts a street, so it is never a shared wall: it takes the flanking setback, else the side yard.
+      exteriorSide: () => { const f = flankSetback(); return f ? f.value : sideSet; },
     };
-    for (const { a, b, role, open } of lotLineRoles(ring, { front: strip.front, dir, start: a0, end: a1, corner, openStart: sl.openStart, openEnd: sl.openEnd })) {
-      if (role === 'front') frontEdges.push([a, b]);
+    const lines: LotLine[] = [];
+    for (const { a, b, role: auto, open } of lotLineRoles(ring, { front: strip.front, dir, start: a0, end: a1, corner, openStart: sl.openStart, openEnd: sl.openEnd })) {
+      const mid = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+      const o = overrides.find((x) => Math.hypot(x.at.x - mid.x, x.at.y - mid.y) <= OVERRIDE_MATCH);
+      const role = o?.role ?? auto;
+      if (role === 'front' || role === 'secondFront') frontEdges.push([a, b]);
       const d = setbackFor[role](open);
+      lines.push({ a, b, role, auto, setback: d, open });
       if (d > 0) bands.push(...bufferLine(extendSeg(a, b, d), d));
     }
     let env = bands.length ? difference([poly], bands) : [poly];
@@ -1729,15 +1801,23 @@ function buildLot(
     if (Number.isFinite(limit) && frontEdges.length) {
       env = intersection(env, frontEdges.flatMap(([a, b]) => bufferLine(extendSeg(a!, b!, FAR / 10), frontSet + limit)));
     }
+    // Easements and kept rights-of-way constrain the building, not the lot (SPEC 21.13).
+    let keptClear = false;
+    const near = opts.keepClear?.nearPolygon(poly) ?? [];
+    if (near.length && env.length) {
+      const before = totalArea(env);
+      env = difference(env, near);
+      keptClear = before - totalArea(env) > 1e-6;
+    }
     envelope = env.sort((p, q) => polygonArea(q) - polygonArea(p))[0] ?? null;
     if (envelope && polygonArea(envelope) < 1e-6) envelope = null;
-    return envelope;
+    return { envelope, lines, keptClear, extra };
   };
   return {
     short, shapeBad, strip, slot: sl, u0, u1, corner, envelope: makeEnvelope,
     lot: {
       id: '', number: 0, block: strip.block, typology: t.id, kind: t.kind, zone: t.zone,
-      polygon: raw, envelope: null, frontage, depth, area, corner, units: 1, merged: sl.merged,
+      polygon: raw, envelope: null, lines: [], frontage, depth, area, corner, units: 1, merged: sl.merged,
       status: violations.length ? 'relief' : 'pass', requirements: req, violations,
     },
   };

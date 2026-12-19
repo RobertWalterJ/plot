@@ -5,6 +5,7 @@
  * codes with line connectivity, or letter codes such as TC and EP) or
  * structures (CB, MH, FFE), which are kept out of the terrain.
  */
+import { pointCodeMeaning } from '../survey/patterns.ts';
 import { finalizeSurvey, type RawSurvey } from './surveyChecks.ts';
 import type { Survey, SurveyBreakline, SurveyOptions, SurveyPoint, SurveyStructure, TerrainWarning } from './types.ts';
 
@@ -76,12 +77,14 @@ export function readPnezdCsv(text: string, opts: CsvSurveyOptions = {}): Survey 
     const upper = code.toUpperCase();
     const letter = /^[A-Z]+/.exec(upper)?.[0] ?? '';
     const numeric = /^(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec(code);
+    // HP and LP on a topographic survey are poles (features), not high and low points of a grading plan.
+    const pole = pointCodeMeaning(letter, 'topo');
     const role = opts.legend?.[numeric ? numeric[1]! : upper] ?? opts.legend?.[letter]
-      ?? (STRUCTURE_CODES.has(letter) ? 'structure' : LETTER_BREAKLINE[letter] ? 'breakline' : 'point');
+      ?? (pole || STRUCTURE_CODES.has(letter) ? 'structure' : LETTER_BREAKLINE[letter] ? 'breakline' : 'point');
     if (role === 'ignore') continue;
     if (role === 'structure') {
       flush();
-      structures.push({ id: no || `S${structures.length + 1}`, kind: letter || 'structure', x, y, rim: z, code });
+      structures.push({ id: no || `S${structures.length + 1}`, kind: pole?.meaning ?? (letter || 'structure'), x, y, rim: z, code });
       continue;
     }
     points.push({ x, y, z, id: no || undefined, code: code || undefined, source: 'csv', confidence: 'high' });

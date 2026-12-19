@@ -1,0 +1,125 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "survey-constraint/type-defaults",
+  "name": "Survey constraint types: default treatments and limits (kind survey-constraint)",
+  "jurisdiction": "None: maintainer's description, no municipal source yet",
+  "document": "Plot SPEC.md section 21.12, Check status, treatment and evidence (defaults by type as the maintainer described them)",
+  "sourceVersion": "SPEC.md section 21.12, December 2026. No published standard has been attached to any item; see rulesets/OPEN_QUESTIONS.md items T1, T7 and T8.",
+  "review": "Every limit is an open question: shown as 'no standard loaded' and never given a number. The default treatments are design choices the person changes per constraint; they are not by-law requirements.",
+  "options": [
+    {
+      "id": "treatment_rightOfWay",
+      "title": "Default treatment of an existing right-of-way",
+      "description": "What the layout does with a right-of-way the survey shows, until the person picks another treatment.",
+      "choices": [
+        { "value": "keep-road", "label": "Keep as road or driveway", "citation": { "document": "Plot SPEC.md section 21.12", "clause": "Treatment table, Right-of-way", "text": "Right-of-way: keep as road or driveway; keep as paved through-way; release or relocate by agreement; ignore" } },
+        { "value": "keep-through-way", "label": "Keep as paved through-way" },
+        { "value": "release", "label": "Release or relocate by agreement" },
+        { "value": "ignore", "label": "Ignore" }
+      ],
+      "default": "keep-road"
+    },
+    {
+      "id": "treatment_easementServicing",
+      "title": "Default treatment of a servicing easement",
+      "choices": [
+        { "value": "keep-soft", "label": "Keep as open soft landscaping", "citation": { "document": "Plot SPEC.md section 21.13", "clause": "Municipal servicing easements", "text": "Municipal servicing easements may host trails or landscaping: the treatment \"keep as open soft landscaping\" is allowed and not blocking." } },
+        { "value": "count-landscaped", "label": "Count in landscaped area" },
+        { "value": "ignore", "label": "Ignore" }
+      ],
+      "default": "keep-soft"
+    },
+    {
+      "id": "treatment_easementUtility",
+      "title": "Default treatment of a hydro or utility corridor easement",
+      "choices": [
+        { "value": "keep-soft", "label": "Keep as open soft landscaping", "citation": { "document": "Plot SPEC.md section 21.12", "clause": "Default limits by type, Hydro or utility corridor easement", "text": "Hydro or utility corridor easement: no building; low planting only" } },
+        { "value": "count-landscaped", "label": "Count in landscaped area" },
+        { "value": "ignore", "label": "Ignore" }
+      ],
+      "default": "keep-soft"
+    },
+    {
+      "id": "treatment_easementAccess",
+      "title": "Default treatment of an access easement",
+      "choices": [
+        { "value": "keep-soft", "label": "Keep as open soft landscaping" },
+        { "value": "count-landscaped", "label": "Count in landscaped area", "citation": { "document": "Plot SPEC.md section 21.12", "clause": "Default limits by type, Access easement or right-of-way", "text": "Access easement or right-of-way: passable and connected (a through-way that stays open and joins the street network)" } },
+        { "value": "ignore", "label": "Ignore" }
+      ],
+      "default": "count-landscaped"
+    },
+    {
+      "id": "treatment_easementOther",
+      "title": "Default treatment of another easement",
+      "choices": [
+        { "value": "keep-soft", "label": "Keep as open soft landscaping", "citation": { "document": "Plot SPEC.md section 21.12", "clause": "Treatment table, Easement", "text": "Easement: keep as open soft landscaping; count in landscaped area (soft, hard, parking and driveway allowed, no building); ignore" } },
+        { "value": "count-landscaped", "label": "Count in landscaped area" },
+        { "value": "ignore", "label": "Ignore" }
+      ],
+      "default": "keep-soft"
+    }
+  ],
+  "rules": [
+    {
+      "id": "survey.limit.servicing.noBuilding",
+      "title": "Servicing easement: no building",
+      "unit": "none",
+      "comparator": "max",
+      "citation": { "document": "Plot SPEC.md section 21.12", "clause": "Default limits by type, Servicing easement", "text": "Servicing easement: no building; no trees over the pipe" },
+      "status": "open-question",
+      "value": 0,
+      "notes": "1 means a building may stand on the easement, 0 means none may. The maintainer's description, not a published standard (OPEN_QUESTIONS T1)."
+    },
+    {
+      "id": "survey.limit.servicing.noTreesOverPipe",
+      "title": "Servicing easement: no trees over the pipe",
+      "unit": "none",
+      "comparator": "max",
+      "citation": { "document": "Plot SPEC.md section 21.12", "clause": "Default limits by type, Servicing easement", "text": "Servicing easement: no building; no trees over the pipe" },
+      "status": "open-question",
+      "value": 0,
+      "notes": "No clearance distance from a pipe is assumed (OPEN_QUESTIONS T1). Plot places no trees yet, so this is shown, not checked."
+    },
+    {
+      "id": "survey.limit.utility.noBuilding",
+      "title": "Hydro or utility corridor easement: no building",
+      "unit": "none",
+      "comparator": "max",
+      "citation": { "document": "Plot SPEC.md section 21.12", "clause": "Default limits by type, Hydro or utility corridor easement", "text": "Hydro or utility corridor easement: no building; low planting only" },
+      "status": "open-question",
+      "value": 0,
+      "notes": "The maintainer's description, not a published standard (OPEN_QUESTIONS T1)."
+    },
+    {
+      "id": "survey.limit.utility.lowPlantingOnly",
+      "title": "Hydro or utility corridor easement: low planting only",
+      "unit": "none",
+      "comparator": "max",
+      "citation": { "document": "Plot SPEC.md section 21.12", "clause": "Default limits by type, Hydro or utility corridor easement", "text": "Hydro or utility corridor easement: no building; low planting only" },
+      "status": "open-question",
+      "value": 0,
+      "notes": "No planting height is assumed (OPEN_QUESTIONS T1). Shown, not checked."
+    },
+    {
+      "id": "survey.limit.access.passableConnected",
+      "title": "Access easement or right-of-way: passable and connected",
+      "unit": "none",
+      "comparator": "min",
+      "citation": { "document": "Plot SPEC.md section 21.12", "clause": "Default limits by type, Access easement or right-of-way", "text": "Access easement or right-of-way: passable and connected (a through-way that stays open and joins the street network)" },
+      "status": "open-question",
+      "value": 1,
+      "notes": "1 means the through-way must stay open and joined to the street network. No minimum clear width is assumed (OPEN_QUESTIONS T1, T8)."
+    },
+    {
+      "id": "survey.limit.other.noBuilding",
+      "title": "Easement: no building",
+      "unit": "none",
+      "comparator": "max",
+      "citation": { "document": "Plot SPEC.md section 21.13", "clause": "Easements constrain buildings, not lots", "text": "An easement overlapping a building envelope, building, apartment footprint or (by its type's default limits) a tree over a pipe is a violation of the type's limit." },
+      "status": "open-question",
+      "value": 0,
+      "notes": "The maintainer's description, not a published standard."
+    }
+  ]
+}

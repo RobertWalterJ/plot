@@ -9,6 +9,8 @@ import { chooseBasemap, drawBasemap, onTileLoaded, visibleTiles } from './basema
 import { isGeoreferenced } from '../geo/crs.ts';
 import { drawCandidates, drawReference } from './drawSurvey.ts';
 import { drawConstraints } from './drawConstraints.ts';
+import { drawAccessPoints, drawLotLineRoles } from './drawAccess.ts';
+import { suggestAccess } from './access.ts';
 import { effectiveChoice } from '../survey/state.ts';
 import { drawDrawing } from './drawDrawing.ts';
 import { useFormalSheet } from './useSheet.ts';
@@ -49,6 +51,7 @@ export function Canvas() {
   const streetVia = useStore((s) => s.streetVia);
   const streetCurve = useStore((s) => s.streetCurve);
   const placingStation = useStore((s) => s.placingStation);
+  const placingAccess = useStore((s) => s.placingAccess);
   const terrain = useStore((s) => s.terrain);
   const grade = useStore((s) => s.grade);
   const terrainView = useUi((s) => s.terrainView);
@@ -96,6 +99,10 @@ export function Canvas() {
   const terrainOverlay = terrainView.on && !!terrain.result && !sheetDrawing;
   const KC = colours();
   const RED = KC.red, INK = KC.ink, BG = KC.bg;
+  // Suggestions are drawn only while the Access points section is open (SPEC 4.4).
+  const accessOpen = useUi((s) => !!s.more.access);
+  const accessSuggestions = useMemo(() => (accessOpen ? suggestAccess(doc.boundary, doc.reference, doc.survey, doc.accessPoints) : []), [accessOpen, doc.boundary, doc.reference, doc.survey, doc.accessPoints]);
+  const selectedLot = subMode && selection.lot ? sub.fabric?.lots.find((l) => l.id === selection.lot) : undefined;
   const ring = live ?? doc.boundary;
   const layout = subMode ? null : gen.result?.options[optionIndex] ?? null;
   const blocks = doc.zones.children.filter((c) => c.kind === 'block');
@@ -220,6 +227,8 @@ export function Canvas() {
     const w = screenToWorld(pointer(e), view);
     if (st.placingStation) {
       st.placeStation(w);
+    } else if (st.placingAccess) {
+      st.placeAccess(w);
     } else if (st.streetDraft) {
       if (e.evt.detail >= 2) { setHover(null); st.finishStreet(); return; }
       const draft = st.streetDraft;
@@ -275,7 +284,7 @@ export function Canvas() {
           onMouseUp={onMouseUp}
           onMouseLeave={() => { pan.current = null; setHover(null); setHoverEdge(null); setHoverBlock(undefined); }}
           onWheel={onWheel}
-          style={{ cursor: drawing || streetDraft || placingStation || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
+          style={{ cursor: drawing || streetDraft || placingStation || placingAccess || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
         >
           <Layer listening={false}>
             <Shape
@@ -328,6 +337,8 @@ export function Canvas() {
                   selectedStall: selection.stall,
                 });
                 if (showReference && !gis) drawReference(g, doc.reference, view);
+                if (!gis && !drawing && (doc.accessPoints.length || accessSuggestions.length)) drawAccessPoints(g, doc.accessPoints, accessSuggestions, view, { ink: INK, accent: RED, bg: BG });
+                if (subMode && selectedLot?.lines.length) drawLotLineRoles(g, selectedLot.lines, view, { ink: INK, bg: BG });
                 if (doc.survey && !gis && (surveyShow || surveyFocus)) {
                   const sv = doc.survey;
                   drawConstraints(g, sv.constraints, (c) => effectiveChoice(sv, c).status, view, { all: surveyShow, focus: surveyFocus });
@@ -351,7 +362,13 @@ export function Canvas() {
                   strokeWidth={sel ? 4 : 1}
                   hitStrokeWidth={12}
                   onMouseDown={(e) => { e.cancelBubble = true; }}
-                  onClick={(e) => { e.cancelBubble = true; useStore.getState().select({ edge: i }); }}
+                  onClick={(e) => {
+                    e.cancelBubble = true;
+                    const st = useStore.getState();
+                    // Placing an access point: a click on the boundary itself places it there.
+                    if (st.placingAccess) st.placeAccess(screenToWorld(pointer(e), view));
+                    else st.select({ edge: i });
+                  }}
                   onDblClick={(e) => {
                     e.cancelBubble = true;
                     const w = screenToWorld(pointer(e), view);
@@ -498,6 +515,7 @@ export function Canvas() {
         <span>{barLen >= 1000 ? `${barLen / 1000} km` : `${barLen} m`}</span>
       </div>}
       {placingStation && <div className="hint">Click the canvas to place the station. Esc cancels.</div>}
+      {placingAccess && <div className="hint">Click on the site boundary to place an access point. Esc cancels.</div>}
       {streetDraft && <div className="hint">{streetVia ? 'Click the end of the curve.' : streetCurve ? 'Curve on: click a point the curve passes through, then its end.' : 'Click to add street nodes. Hold Alt for a curve.'} Double-click or press Enter to finish. Esc cancels.</div>}
       {drawing && <div className="hint">Click to add nodes. Click the first node or press Enter to close. Esc cancels. Hold Shift for 15{'\u00b0'} steps.</div>}
     </div>

@@ -1,5 +1,10 @@
 import { polygonArea } from '../../geometry/index.ts';
+import type { LotLineRole } from '../../generators/lots/index.ts';
+import { LINE_ROLE_LABEL, LINE_ROLE_SHORT } from '../drawAccess.ts';
 import { useStore } from '../store.ts';
+import { More } from './More.tsx';
+
+const ROLES = Object.keys(LINE_ROLE_LABEL) as LotLineRole[];
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, ''));
 const UNIT: Record<string, string> = { m: 'm', m2: 'm\u00b2', percent: '%', degrees: '\u00b0' };
@@ -34,6 +39,36 @@ export function LotDetail() {
         {lot.merged && <><dt>Merged</dt><dd data-testid="lot-merged">Merged with a short neighbour</dd></>}
         <dt>Status</dt><dd>{lot.status === 'pass' ? 'Passes' : 'Relief needed'}</dd>
       </dl>
+      {lot.lines.length > 0 && (
+        <p className="small" data-testid="lot-lines-summary">
+          Lot lines: {lot.lines.map((l, i) => <span key={i} title={LINE_ROLE_LABEL[l.role]}>{i ? ', ' : ''}{LINE_ROLE_SHORT[l.role]}{l.role !== l.auto ? '*' : ''} {fmt(Math.round(l.setback * 100) / 100)} m</span>)}
+          {lot.lines.some((l) => l.role !== l.auto) && <span className="muted"> (* set by you)</span>}
+          {lot.keptClear && <span className="muted" data-testid="lot-kept-clear"> Envelope kept off an easement or right-of-way.</span>}
+        </p>
+      )}
+      {lot.lines.length > 0 && (
+        <More id="lot-lines" label="Lot line roles">
+          <table className="req" data-testid="lot-lines">
+            <thead><tr><th>Line</th><th>Role</th><th>Setback</th></tr></thead>
+            <tbody>
+              {lot.lines.map((l, i) => {
+                const at = { x: (l.a.x + l.b.x) / 2, y: (l.a.y + l.b.y) / 2 };
+                return (
+                  <tr key={i}>
+                    <td>{i + 1} <span className="muted small">{fmt(Math.round(Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y) * 100) / 100)} m</span></td>
+                    <td>
+                      <select value={l.role} aria-label={`Lot line ${i + 1} role`} data-testid="lot-line-role" onChange={(e) => useStore.getState().setLotLineRole(lot.id, at, e.target.value as LotLineRole)}>
+                        {ROLES.map((r) => <option key={r} value={r}>{LINE_ROLE_LABEL[r]}{r === l.auto ? ' (auto)' : ''}</option>)}
+                      </select>
+                    </td>
+                    <td className="mono" data-testid="lot-line-setback">{fmt(Math.round(l.setback * 100) / 100)} m</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </More>
+      )}
       <table className="req">
         <thead><tr><th>Requirement</th><th>Value</th><th>Clause</th></tr></thead>
         <tbody>
