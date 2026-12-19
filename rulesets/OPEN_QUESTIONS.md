@@ -289,6 +289,28 @@ G19. **Site alteration by-law. OPEN.** No general Toronto site alteration or fil
 
 G20. **Conceptual Grading Plan spot interval (note, 2026-12-19).** The City's Conceptual Grading Plan Terms of Reference (zoning by-law amendment applications, effective 2 January 2025) ask for "existing/proposed elevations at 6 metre intervals along property lines, driveways, sidewalks, walkways and other paved areas". That differs from the 15 m `grading.spot.*` values, which come from the DC for subdivision and site plan grading (pp. 181 and 182: also "a minimum of three spot elevations along each property line or lot line greater than 10 metres in length"). Plot should expose 6 m as a separate setting for a conceptual plan rather than replace the 15 m value. Read in the earlier verification of the Terms of Reference page; not re-read in this pass.
 
+G21. **Default (non-Toronto) grading and drainage conventions. OPEN.** A review of 45 public Ontario engineering sheets (`research/engineering-drawing-conventions.md`) shows municipal conventions that differ from Toronto's. Which conventions should the default non-Toronto ruleset use, and who supplies the citations for each municipality (the municipalities in `research/standards-backlog.md` section 3, Ottawa, Guelph, Oakville and rural townships)? Until a source is read Plot adds no value and reports "not checked".
+
+G22. **Maximum slope at property lines and the wall threshold. OPEN.** A note "grades will be met within 3:1 at property lines" and a note that structural design of a wall over 0.60 m on a property line is shown and approved appear on sampled sheets from one municipality. Is 3:1 at property lines general or specific to it? Is the 0.60 m wall threshold a requirement or a plan note?
+
+G23. **Private road and condominium driveway grades. OPEN.** Private roads were drawn at 0.50 to 0.72 percent (minimum 0.50) and condominium driveways at 2.00 percent in the sample. Is there a rule for a private road minimum grade or a condominium driveway grade?
+
+G24. **Runoff coefficient from imperviousness. OPEN.** One plan derived C as 0.70 I + 0.20. Whose formula is it, for which return period, and may a Toronto plan use it? Until answered, `runoffCoefficientMethod` `imperviousness` takes user-supplied parameters only.
+
+G25. **Infiltration trench storage credit. OPEN.** The sampled plans show 0.9 m of clear stone at a 40 percent void ratio with groundwater at least 1 m below the trench. How should the storage credit be computed (void ratio, depth, water table clearance)? Plot uses only depths the user supplies.
+
+G26. **Rooftop ponding. OPEN.** Ottawa-area sheets show a 0.15 m ponding depth and 1.89 L/s per drain. Treat as user inputs; confirm no rule applies.
+
+G27. **Persons per unit for sanitary catchments. OPEN.** One regional table gave 4.2 persons per single-family unit. Should Plot output unit counts only, with population from section 18?
+
+G28. **Block-level grading limits. OPEN.** Acceptable block slopes (1.1 percent was common on one large plan; 2.5 to 3.6 percent on steeper blocks) and when a retaining wall is implied between blocks.
+
+G29. **First floor above the street outside Toronto. OPEN.** A condominium row showed FFE about 1.0 m above top of curb; Toronto uses road centreline less 1.7 m for the basement floor (G11). Which default for non-Toronto lots?
+
+G30. **Sections as an output. OPEN.** Should sections (H 1:250, V 1:100, where a site meets a valley) be an output at all, before an elevation profile tool exists?
+
+G31. **Conservation authority data licences. OPEN.** Regulated area and hazard mapping from conservation authorities (for example TRCA) would feed the survey and constraint layers, but each authority publishes under its own terms. Confirm the licence of each dataset before it becomes a layer or a fixture (SPEC section 17).
+
 ## Survey datum (recorded 2026-12-19)
 
 S1. **Toronto survey datum.** Recorded from the earlier verification of the City's survey documents (not re-read in this pass).
@@ -296,3 +318,163 @@ S1. **Toronto survey datum.** Recorded from the earlier verification of the City
 - Ontario GO-ITS 544TES v1.0 (approved 2024-02-29): CGVD2013 is the official provincial vertical datum. CGVD28 stays accepted for legacy projects and becomes historical (not accepted) five years after the standard became official, about February 2029; legacy data is transformed with the HTv2.0 method. The standard binds Ontario public service ministries and parties submitting data to them; municipalities need not comply individually unless they submit data to those ministries (2.5.2). NAD83 (CSRS) is the Ontario horizontal datum (GO-ITS 541TES).
 - `research/topographic-surveys.md` assumed NAD83 (CSRS) for Toronto from a web snippet; it is corrected there.
 - Open: the Plot default for a Toronto survey. Suggested: read and store the datum per file, default Toronto to CGVD28 (pre-1978) and MTM 10 (NAD27), warn that newer surveys may be NAD83 (CSRS) and CGVD2013, and never convert CGVD28 to CGVD2013 with a constant (only a published HT2 grid or a user offset). SPEC.md 308 still says "default NAD83 / UTM 17N for Toronto" and needs the maintainer's decision.
+
+S2. **Ground to grid scale factor. OPEN.** Sampled surveys and plans state ground distances and a combined scale factor of the form 0.9999xx. Where should Plot apply it (import, on request, on sheets), and should the sheet label distances "ground" or "grid" by default? No factor is assumed.
+
+S3. **MTM zone 9 and zone 10 and UTM zone 17 presets. OPEN.** The CRS picker gains these presets. Please confirm the parameters and the realization for each (NAD83 original, NAD83 (CSRS) with its epoch, NAD27 for Toronto engineering surveys) and which is the default for Ottawa, the GTA and Toronto surveys. Related to S1.
+
+S4. **Vertical datum reading. OPEN.** Every sampled topographic survey that names a vertical datum names CGVD28 (several with the 1978 adjustment); none named CGVD2013. Confirm the warning wording when a project and a survey differ, and that no constant conversion is offered.
+
+## Site plan (open)
+
+Raised while specifying site plan mode (SPEC.md section 20, 2026-12-19). No values are proposed here: each item says what is missing. Until an item is answered, the generator reports the rule as "not checked: no standard loaded".
+
+P1. **OBC fire access route values. OPEN.** OBC Division B 3.2.5.5 (location of access routes, entrance and hydrant distances) and 3.2.5.6 (route width, centreline radius, overhead clearance, change of gradient, dead end turnaround, surface and loads) are summarised in `research/engineering-standards.md` section 3 but are not in a ruleset. Please confirm the edition in force on the application date, whether Toronto applies the same figures, and give the verbatim text and page for each so `ontario-building-code/fire-access.json` can be transcribed. Gradient and hydrant distance checks also need a proposed surface and hydrant points.
+
+P2. **Toronto Fire Services apparatus and route minimums. OPEN.** Municipal Code Ch. 880 leaves minimums to what Fire Services vehicles need, and the fire route designation form carries no geometry. The Toronto Aerial Fire Truck dimensions (Curb Radii Guideline 6.0, p. 7; tables on pp. 23 to 25 are images) are not published in reachable text. Until answered the fire apparatus is a user-entered design vehicle, marked unverified. Please obtain the apparatus drawing and turning radii from Fire Services.
+
+P3. **Waste collection requirements revision. PARTLY ANSWERED.** The Solid Waste Management Services requirements were read at the May 2023 revision (pp. 20 to 32, 47 to 50). The web page says later revisions exist, and the multi-residential curbside section (pp. 23 to 27) was not captured. Please confirm the current revision and read pp. 23 to 27 before the waste ruleset is relied on. Bin room sizing for multi-residential buildings is not captured at all.
+
+P4. **Parking Zone and Bicycle Zone boundaries. OPEN.** Table 200.5.10.1 depends on Parking Zone A, B or other, and Chapter 230 on Bicycle Zone 1 or 2 (Zone 1 is described as bounded by the Humber River, Lawrence Ave., Victoria Park Ave. and Lake Ontario in the backlog). Plot has no zone polygons. Default: the user picks the zone on the Rules step. Please say whether to ship the schedule maps as data and where the authoritative boundaries are published.
+
+P5. **Which guideline governs a building, and its status. OPEN.** The Mid-Rise Building Design Guidelines (2024) cover still reads DRAFT; no Council adoption date was found. No source read says by height or type which of the mid-rise, tall building or townhouse and low-rise documents applies to a given building. Plot shows each guideline row with its document and status, and lets the user choose the document. Please confirm the 2024 status and any applicability thresholds.
+
+P6. **Angular plane origins. OPEN.** The 2024 mid-rise guidelines contain no angular planes; the 2010 Performance Standards 4A and 5A to 5B do, and 5B was not adopted by Council in 2010 (2024 guidelines p. 4). The origin of the front plane (0.8 times the right-of-way width) comes from a rationale paragraph, not the standard heading. Please confirm whether the 2010 planes are still applied and which origin is used for each.
+
+P7. **Soft landscaping rules in Chapter 10. OPEN.** A text search of Chapter 200 finds no surface parking landscaping rule, and 10.5.50.10 was not read in the zoning verification. Soft landscape shares and buffers are therefore "not checked". Please read 10.5.50.10 and the landscaping provisions for the RA, RT and commercial residential zones and transcribe them.
+
+P8. **Zones beyond RD, RS, RT and RA. OPEN.** RAC (15.20, said to match RA) and the Commercial Residential and other mixed-use zones are not transcribed, and mixed-use sites need them. Please say which zones to support first.
+
+P9. **Gross floor area and lot coverage definitions. OPEN.** The massing placer sums whole floor plates for GFA and measures coverage on the first storey plate. The Chapter 800 definitions of "gross floor area" (exclusions for mechanical, parking, amenity and so on) and "lot coverage" were not read. FSI and coverage rows are labelled estimates until they are.
+
+P10. **Accessible exterior paths of travel. OPEN (source not read).** O. Reg. 191/11 Part IV.1 returned 403. Search summaries give a 1,500 mm clear width, 1:20 running slope and 1:15 ramps, with section numbers that disagree (80.21 to 80.27), so none is encoded. Please save the text as PDF and confirm widths, slopes, curb ramps and rest areas.
+
+P11. **Private streets and common element roads. OPEN.** DIPS 4.2 (mews: pavement, length, unit cap, sidewalk, trees, hammerhead per DIPS-6) is read but its diagrams are scans, and the hammerhead geometry is not captured. Whether a POTL or condominium road is held to the same standard is not stated. Please confirm.
+
+P12. **Underground parking structure. OPEN.** Plot carries a quantity and extent only. Requirements for ramp grade, headroom, ramp width and the structure itself (OBC and the zoning text) are not transcribed. 10.5.80.10(2) says at least 50 percent of apartment parking, other than required visitor parking, must be "in a building or underground structure"; whether a podium garage above grade counts as "in a building" for the layout generator needs confirming.
+
+P13. **Driveway spacing, sight triangles, snow storage, lay-by and drop-off. OPEN.** Municipal Code 743-43A leaves sight distances to the General Manager with no number; no Toronto driveway spacing, snow storage allowance or lay-by dimension was found. These stay advisory or "not checked". Please say whether Toronto Transportation Services publishes them.
+
+P14. **Toronto Green Standard status for site plan rows. PARTLY ANSWERED.** The TGS page says Version 4 applies to applications received on or after 2022-05-01, with Interim Version 4 checklists and some measures voluntary from 2026-06-02 (Bill 98). The `site-features.json` ruleset needs the tier and mandatory or voluntary flag per measure, and EC 1.3 Specifications 9 and 10 (tree spacing and distance) were taken from the draft guideline transcription. Please confirm each against the current checklists.
+
+P15. **Landscaped area definition. OPEN.** Sampled site plans count walkways, retaining walls and berms as landscaped, soft surface only, or report both. The ruleset must name its definition; statistics show soft, hard and total. Related to P7 and T7.
+
+P16. **Amenity rate and user override. OPEN.** Observed per unit: 4.0 to 6.2 m2 (apartments), 30 m2 for common-element townhouses, 5 percent of area for back-to-back townhouses, 2.5 m2 per bedroom for a tot lot. Which does the ruleset use, and how is a user override validated?
+
+P17. **Visitor parking and on-street credit. OPEN.** Required rates differ (0.25 per unit, 0.1 per unit after 12 units) and provided is often lower than required. Does the check allow an on-street credit as visitor parking (one guideline credits it)?
+
+P18. **Snow storage rate. OPEN.** No standard found (see P13). Sampled sites draw 0.6 to 2.7 m2 per unit and one 184-unit site trucks snow off. Keep as an optional quantity with a user-entered rate?
+
+P19. **Fire route geometry as drawn. OPEN.** Sampled sheets label 6.0 m width, 12 m centreline radius and 6 to 9 m curb radii; the code values are not confirmed. See P1.
+
+P20. **Facing block separation geometry. OPEN.** Guideline separations (15 m between facing townhouse blocks across a lane or open space; 6.0, 4.5 and 3.0 m along walkways) apply to different geometries. Which geometry does each test?
+
+P21. **Condominium and freehold statistics. OPEN.** Many sites mix common-element and freehold lots and print separate tables. Section 20 plans one parcel at a time: how should freehold lots inside a condominium site be reported (form C)?
+
+P22. **Tower separation to neighbouring buildings. OPEN.** Sheets dimension separation to an existing neighbouring building, not only the site's own towers. Include neighbouring buildings in the check?
+
+P23. **Background imagery. OPEN.** Some sheets overlay the site plan on aerial photos with grading percentages. Is an aerial layer an export option, and under what licence?
+
+P24. **Phase and severance lines. OPEN.** Multi-parcel sites show severance boundaries and retained buildings on the severed lots; the generator plans one parcel.
+
+P25. **Variance threshold defaults for relief flags. OPEN.** In form B some "provided" cells exceed the control (a height of 28 m against 14.5 m in one sample). Confirm the minor variance threshold defaults.
+
+P26. **Automatic scale. OPEN.** Sampled site plans use 1:75 to 1:750 because sites vary 100 times in area. Should the scale be chosen automatically per sheet size?
+
+P27. **Guideline values from the best-practice study. OPEN.** The values listed in `research/site-plan-best-practice.md` section 3 (guideline values, soil volume by tree size, canopy spreads, spacing) come from public guideline extracts. Each must go through the verification step and be given a status before it becomes a `guideline` row.
+
+## Plans and drafted sheets (open)
+
+Raised while specifying the drafted sheet changes and the access point and lot line inputs (SPEC.md sections 4.4, 4.5 and 11.5 to 11.6, from `research/plan-conventions.md`). Observed values are observations from published plans, not standards. No value is proposed here.
+
+D1. **Sheet sizes and scale series. OPEN.** Which sheet sizes and scales do municipalities require for draft plans (the sample used ARCH D on 21 of 30, ARCH E, tabloid, and 1:250 to 1:2500)? Is an automatic "largest scale that fits" acceptable as the default?
+
+D2. **Sight triangle and corner treatment by road class pair. OPEN.** Sampled notes give 3.5, 7.5, 9 and 15 m for different class pairs and curb returns of 5 to 9 m, in municipal wording that differs. A source is needed for each pair before it becomes a ruleset item (`road.sightTriangle.*`).
+
+D3. **Example ruleset road class defaults. OPEN.** Observed ROW widths (lane 7.5, local 17 to 20, minor collector 19 to 22, collector 22 to 24 m) could seed `rulesets/example/road-classes.json`. They are design defaults, not standards. Confirm that seeding is wanted and how they are labelled.
+
+D4. **Single detached equivalent factors. OPEN.** Factors (detached 1.00, street townhouse 0.76 to 0.81, back-to-back 0.49) were seen on sheets from one regional municipality. Who publishes them, and are they by-law, policy or development charge values?
+
+D5. **Wording of the s. 51(17) lettered block and the approval block. OPEN.** The lettered list a) to l) and the optional approval block differ by municipality. Confirm the item wording to use and that Plot leaves every certificate and approval box empty.
+
+D6. **Reserve, residential reserve and widening blocks. OPEN.** When is a 0.3 m reserve required, how wide is a widening on each road class, and when is a residential reserve block used? The sample shows widenings of 2 to 6 m and reserves at street ends and arterial frontages. Municipal conditions are needed.
+
+D7. **Default numbering convention. OPEN.** Convention (1), lots then blocks continuing, was about two thirds of the sample. Is that the right default, and does any municipality require another?
+
+D8. **Street names on drafts. OPEN.** Lettered placeholder names ("Street A") were the norm. Confirm the placeholder scheme and whether names are user entries.
+
+D9. **Reference plan sheet content. OPEN.** Which statements and boxes must a draft reference plan show, and which Plot must always leave empty (deposit statement, registrar's box, certificate)? The sampled sheets carry a deposit statement and a certificate quoting the Surveys Act and the Land Titles Act.
+
+D10. **Control point table and accuracy wording. OPEN.** Sampled registered plans print a control point table, a "to urban accuracy" note citing a regulation and a coordinates caution. Confirm the wording and regulation reference Plot may print, and that Plot never claims a coordinate accuracy.
+
+D11. **Access point rules. OPEN.** Is there a municipal or fire access rule that a single access point triggers (units served, length, emergency access)? Which minimum spacings to the next access and to intersections apply, by road class? No threshold is assumed.
+
+D12. **Lot line role definitions. OPEN.** The by-law definitions of front, exterior side, interior side and rear lot lines for corner, through and irregular lots (Toronto Chapter 800 and other municipalities) are not transcribed. Which line is the front of a corner lot, and which setbacks apply to a second front? Until then Plot applies the plain geometric reading and says so.
+
+D13. **User-supplied plans and copyright. OPEN.** A real plan is read in the browser and not uploaded. Confirm that embedding a user's PDF in a saved project is the user's choice, and whether the project file should warn before it is shared.
+
+## Park system (open)
+
+Raised while specifying the park system (SPEC.md section 22, from `research/site-plan-best-practice.md`). Observed values are observations, not standards.
+
+K1. **Parkland creditability. OPEN.** Whether retained tree groups, trails and plazas under a minimum count toward parkland varies by municipality (one plan excluded 3.3 ha of tree groups from 23.0 ha of parks). Each toggle needs a default and a citation.
+
+K2. **School and park pairing. OPEN.** All neighbourhood parks in one plan sat next to schools. Should Plot treat a school block as a required neighbour in the greenway style, or only a preference?
+
+K3. **Population basis for per-1,000 and per-unit overrides. OPEN.** Which persons per unit and which unit count (net or gross) apply when a target is expressed per 1,000 people or per unit? Related to Y2 and Y7.
+
+K4. **Hierarchy classes and walking distance. OPEN.** Size classes (community, neighbourhood, parkette, square) and the walking distance (about 400 m observed) vary by municipal parks plan. Sources are needed before they are rules.
+
+K5. **Minimum size and frontage for plazas and squares. OPEN.** One secondary plan requires 0.3 ha and two public frontages for an urban plaza to count. Confirm, and say how it relates to item 8 (park block frontage) and the Ottawa manual.
+
+K6. **Definition of total public greenspace. OPEN.** Which parcels (natural features, major open space, stormwater, pathways, school fields) belong in the greenspace share and the per-1,000 figure?
+
+K7. **Stormwater blocks beside parks. OPEN.** Ponds sit beside parks so the space reads as one (4 of 7 in the sample) yet do not count as parkland. Confirm that a shared edge never changes the ledger.
+
+K8. **Private common open space in cluster plans. OPEN.** Do condominium common elements count toward parkland or only toward a landscaped open space share?
+
+## Title layer and constraint treatments (open)
+
+Raised while specifying the title layer and treatments (SPEC.md sections 21.11 to 21.15, from `research/title-and-survey-reading.md`). Statute and regulation references in that note are tagged to verify. No value is proposed.
+
+T1. **Default limits by easement type. OPEN.** Servicing easement (no building, no trees over the pipe), hydro or utility corridor (no building, low planting), access (passable and connected): who publishes each limit, and what are the numeric values (planting height, clearance from a pipe, minimum clear width)? Until sourced they are `open-question` and "no standard loaded".
+
+T2. **Register PDFs or paste only. OPEN.** Should Plot read register PDFs (text grouped by columns) or accept pasted text only?
+
+T3. **Easements through proposed streets. OPEN.** Streets and parking over easements are open consent items. Is that right for every holder class, and what does a municipality accept?
+
+T4. **Holder classes needing stronger treatment. OPEN.** Pipelines, high-voltage corridors and gas mains may block streets and parking, not only buildings. Which holder classes, and on what authority?
+
+T5. **Building-only keep-clear regions in the generators. OPEN.** How does the lot placer take a region that constrains buildings but not lots (hole, overlay on the envelope, or a post-check)?
+
+T6. **Showing a burdened lot on the draft plan. OPEN.** The wording and symbol for "subject to easement" on a lot, and whether the part and instrument are printed.
+
+T7. **Landscaped area credit over an easement. OPEN.** The treatment "count in landscaped area" depends on the landscaped area definition (P15). Which municipal rule allows soft, hard, parking and driveway over an easement, if any?
+
+T8. **Right-of-way treatments. OPEN.** What standard applies to "keep as road or driveway" and "keep as paved through-way" (private street width, connection)? Related to P11.
+
+T9. **Plan number forms. OPEN.** Treating `99R00001`, `99R-00001` and older registered plans without a division prefix as one plan when the digits match: confirm with a practitioner.
+
+T10. **Direction and capacity codes on a register. OPEN.** The rule that the owner in "parties from" is burdened and in "parties to" benefits, and the meaning of capacity codes such as BENO, are practice, not read from a source.
+
+T11. **Qualifier effects. OPEN.** Whether a Land Titles conversion qualified parcel needs the qualifier dealt with before a plan of subdivision.
+
+T12. **Conditions of draft approval and site plan agreements. OPEN.** The Planning Act s. 51(25), s. 51.1 and s. 41 items in the research note were read from descriptions, not the statute text. Verify before they appear as prompts.
+
+T13. **Release or relocation supersession. OPEN.** Does a subdivision agreement usually supersede older obligations on title, and what evidence does Plot ask for before dropping a released item from the checks?
+
+T14. **Register age. OPEN.** Whether any age of a register print is a standard. Plot shows the print date and survey date side by side and no number of years.
+
+T15. **Airport zoning and similar notices. OPEN.** A notice names a regulation but carries no geometry. How should a height limit surface be entered and shown?
+
+## Subdivision layout parameters (open)
+
+These are generator parameters (design judgement), not by-law values. Each should either become a cited standard or stay a design default.
+
+Y1. **Park block minimum width. OPEN.** Leftover land counts as a deliberate park block when at least 85% of it lies within a 20 m wide usable shape and it opens onto a street for at least 6 m (`OpenSpaceParams.parkMinWidth`, `minUsableShare`, `accessWidth` in src/generators/lots/index.ts). Is there a municipal parkland standard for the least width or frontage of a dedicated park block (for example a parkland dedication by-law or parks design guideline)?
+
+Y2. **Walkway block minimum width. OPEN.** A leftover strip joining two streets counts as a walkway block at 6 m wide or more (`OpenSpaceParams.walkwayMinWidth`). Which standard sets the width of a mid-block pedestrian connection block, and does it depend on length?
+
+Y3. **Intersection angle tolerance. OPEN.** The curvilinear proposer lets a side street meet the collector up to `SEARCH.maxTurn` off square (src/principles/curvilinear.ts), a search setting. No intersection angle standard is loaded for Toronto local streets; what minimum angle (or maximum skew) applies, and should the proposer read it from the engineering ruleset?
+
+Y4. **Offset junctions. OPEN.** Courts on either side of the collector are placed independently, so their junctions can be offset by a few metres (about 7 m on the Sample suburb). Is there a minimum offset between junctions on opposite sides of a local or collector street (or should they line up as a four-way intersection)?

@@ -1,3 +1,4 @@
+// Uses geotiff (geotiff.js, MIT, EOX IT Services GmbH). Credited in NOTICE.
 /**
  * Read a window of a GeoTIFF digital elevation model (geotiff.js, MIT) into
  * a Grid. A DEM from lidar or open data is planning-level: the result is

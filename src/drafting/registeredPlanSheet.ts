@@ -98,6 +98,8 @@ export interface RegisteredPlanSheetInput {
   lroDivision?: number | string;
   crs?: { label: string; gridScaleFactor?: number };
   title?: { firm?: string; date?: string };
+  /** Lines for the notes block: survey and title constraints the person chose to ignore (SPEC section 21). */
+  surveyNotes?: string[];
   areaLabels?: 'inline' | 'table' | 'none';
   toronto?: boolean;
   scale?: number;
@@ -435,6 +437,7 @@ function registeredNotes(input: RegisteredPlanSheetInput): string[] {
     'STREET NAMES ARE PLACEHOLDERS. LOTS AND BLOCKS ARE NUMBERED CONSECUTIVELY, BLOCKS CONTINUING THE LOT NUMBERS.',
     'LOT, BLOCK AND PART NUMBERING AS PRODUCED BY THE DRAFT PLAN. EXACT SURVEYED BOUNDARIES, DIMENSIONS AND NUMBERING MUST COME FROM THE SURVEYOR\'S DATA, NOT FROM THIS SHEET.',
     'MONUMENTS ARE TO BE SET BY AN ONTARIO LAND SURVEYOR.',
+    ...(input.surveyNotes ?? []),
     METRIC_NOTE,
   ];
 }

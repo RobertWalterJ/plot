@@ -1,3 +1,4 @@
+// Uses delaunator (ISC, Mapbox) and robust-predicates (Unlicense). Credited in NOTICE.
 /**
  * Constrained triangulated irregular network (TIN) for existing and proposed
  * ground. Delaunator builds the triangulation, Constrainautor forces

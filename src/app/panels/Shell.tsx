@@ -25,6 +25,7 @@ import { LedgerPanel } from './LedgerPanel.tsx';
 import { MapToggle } from './GisPanels.tsx';
 import { GradingCheck, GradingOptions } from './GradingPanels.tsx';
 import { TerrainControls } from './TopoPanel.tsx';
+import { SurveyCheckPanel } from './SurveyPanels.tsx';
 import { YieldTabs } from './YieldPanels.tsx';
 
 /** True at phone width, where the step card is a bottom sheet. */
@@ -267,6 +268,7 @@ function CheckBody() {
     return (
       <>
         <LedgerPanel />
+        <SurveyCheckPanel />
         <StatsPanel />
         <details className="quiet"><summary data-testid="all-figures">Why these figures</summary><FigureRows /></details>
       </>
@@ -275,6 +277,7 @@ function CheckBody() {
   return (
     <>
       <LedgerPanel />
+      <SurveyCheckPanel />
       <MixGap />
       <ReliefPanel />
       <details className="quiet" data-testid="all-figures-details">

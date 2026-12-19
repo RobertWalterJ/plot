@@ -1,0 +1,44 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 439 >>
+stream
+0.5 w 60 60 475 700 re S
+BT /F1 9 Tf
+60 790 Td (SYNTHETIC FIXTURE. NOT A REAL SURVEY.) Tj
+0 -30 Td (PLAN OF SURVEY OF A MADE-UP LOT) Tj
+240 -120 Td (EASEMENT INST. NO. TEST-0001) Tj
+0 -15 Td (PART 2 ON PLAN 66R-00001) Tj
+0 -225 Td (0.3 m RESERVE) Tj
+-220 -100 Td (ROAD WIDENING PART 1 ON PLAN 66R-00001) Tj
+0 220 Td (FENCE 0.4 m N OF LINE) Tj
+340 40 Td (TOP OF BANK) Tj
+-340 -380 Td (OVERHEAD HYDRO LINE) Tj
+370 -120 Td (SCALE 1:500) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000731 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+801
+%%EOF

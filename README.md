@@ -202,7 +202,15 @@ Import checks datum, units, assumed benchmarks, unlinked elevation labels, spike
 
 ## Credits
 
-Interface type is self-hosted from the `@fontsource` packages: Space Grotesk, Space Mono and Doto, each licensed under the SIL Open Font License 1.1.
+Created and designed by Robert Walter-Joseph. Plot is built on open source
+work by others, credited in full, with licences and copyright holders, in
+[NOTICE](NOTICE). The main building blocks are Clipper2 (offsets and
+booleans), PDF.js (PDF reading), proj4js (coordinate systems), sql.js and
+SQLite (GeoPackage), geotiff.js (elevation rasters), Delaunator and
+Constrainautor (terrain), Konva and React (the editor). Map tiles are
+(c) OpenStreetMap contributors under the ODbL. Interface type is Space
+Grotesk, Space Mono and Doto under the SIL Open Font License 1.1.
+`npm run check:notice` keeps NOTICE complete.
 
 ## Layout
 

@@ -134,6 +134,8 @@ export interface DraftPlanSheetInput {
   cornerRoundings?: Polygon[];
   /** Toronto-style draft approval certificate placeholder. */
   toronto?: boolean;
+  /** Lines for the notes block: survey and title constraints the person chose to ignore (SPEC section 21). */
+  surveyNotes?: string[];
   scale?: number;
   /** Force one of the sheet names; otherwise the smallest that fits. */
   sheet?: 'A1' | 'ARCH-D' | 'A0';
@@ -648,6 +650,7 @@ function notesLines(input: DraftPlanSheetInput, curves: CurveRecord[], refBearin
   } else out.push('COORDINATE REFERENCE: [USER INPUT]. PRESETS: MTM ZONE 9 NAD83 (OTTAWA), UTM ZONE 17 NAD83 (BRAMPTON).');
   if (curves.length) out.push('CURVE DATA IS COMPUTED FROM THE DRAWING GEOMETRY.');
   out.push('THIS SHEET CARRIES NO SEAL. AN ONTARIO LAND SURVEYOR ISSUES THE EMBOSSED ORIGINAL OF A PLAN OF SUBDIVISION.');
+  if (input.surveyNotes?.length) out.push(...input.surveyNotes);
   const msgs = advisories.flatMap((a) => a.messages);
   if (msgs.length) out.push('PARK BLOCK ADVISORIES (NON-BLOCKING, FOR REVIEW ONLY):', ...msgs);
   out.push(METRIC_NOTE);

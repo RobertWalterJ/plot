@@ -1,3 +1,4 @@
+// Uses fflate (MIT, Arjun Barrett). Credited in NOTICE.
 /**
  * Esri Shapefile writer: .shp, .shx, .dbf, .prj, .cpg and a QGIS .qml sidecar
  * per layer, zipped with fflate (MIT). Polygon layers are written as Polygon

@@ -106,7 +106,7 @@ Relief mode outputs a **relief schedule**: a table of every deviation, grouped a
 
 1. **DXF** (survey line work, layers selectable). Must-have.
 2. **GeoJSON / Shapefile** (parcel fabric, e.g. Toronto open data property boundaries).
-3. **PDF or image underlay** with two-point scale and optional georeferencing, for tracing.
+3. **Vector PDF import, and PDF or image underlay.** A vector PDF is read as line work, weights, text and layer names (section 4.6); a scan stays an underlay with two-point scale and optional georeferencing, for tracing. Build step 2 (section 14, Phase 8).
 4. **Coordinate list / bearings and distances** entry (metes and bounds).
 5. **DWG**: later phase; convert via ODA File Converter or LibreDWG server-side.
 
@@ -123,6 +123,42 @@ Relief mode outputs a **relief schedule**: a table of every deviation, grouped a
 - Numeric entry for any edge (length and bearing).
 - Split tool (cut a polygon with a line), offset tool, boolean union/subtract.
 - Lock, pin and hide per node.
+
+### 4.4 Access points
+
+An **access point** is an input, stored on the site boundary or on a frontage edge, that tells the generators where traffic and servicing may enter.
+
+- **Fields:** location on the boundary (a distance along the edge, or a point snapped to it), the external road it meets (street id and road class), the movement type (full, right-in right-out, emergency only, pedestrian only, servicing only) and an optional spacing (the least distance to the next access, from a ruleset or the user, never a literal in code).
+- **Suggested, then confirmed.** Plot proposes access points where the boundary abuts an existing street (from the context streets and their classes), one per abutting street to start with. The user confirms, moves, adds or removes them; a suggestion never reaches a generator until it is confirmed. A single suggested point stays a suggestion until the user accepts it.
+- **Single-access flag.** If the site has only one confirmed access point, the result carries a "single access" flag, shown once on the Check step and in the exports, because a single point of access is a layout constraint some municipalities and fire access rules treat specially. No threshold or rule is applied until a ruleset supplies one (`rulesets/OPEN_QUESTIONS.md`, D11).
+- **Feeds** the road network (section 6.1 connection points), the site plan entrance placement (section 20.5 step 3) and the sight triangle checks. Build step 1.
+
+### 4.5 Lot line roles
+
+Every lot line of a lot or block carries a **role**: front, exterior side (flankage), interior side, rear, or second front (a lot with frontage on two streets, as on a dual-frontage or through lot).
+
+- **Auto-assigned** from the geometry and the by-law's definitions of front, rear, side and flankage lot lines, which are ruleset items with citations (Toronto 569-2013 Chapter 800 definitions where the ruleset has them). Where a ruleset gives no definition, Plot applies the plain geometric reading (the street frontage is front, the opposite line is rear, a second street frontage is exterior side) and says so, as a user-visible assumption.
+- **User override.** Any line can be reassigned from the inspector; an override is pinned like any other hand edit.
+- **Everything downstream recalculates** from the roles: yards and setbacks, building envelopes, coverage, frontage and depth measurement, sight triangles, driveway placement, garage and entrance sides, drainage direction and the labels on the draft plan.
+- Build step 1, with the access points above and the constraint treatments of section 21.12. Open question D12 covers the by-law definitions.
+
+### 4.6 Vector PDF import
+
+A vector PDF (a draft plan, a topographic survey, a reference plan, an engineering sheet) is flattened to what the page draws, so a planner can reuse a consultant's drawing as input instead of tracing it. Research: `research/plan-conventions.md` section 7 and `research/engineering-drawing-conventions.md` section 6. Build step 2.
+
+- **What is read:** polylines and arcs with their stroke weight, colour and dash state; filled shapes; text runs with position, rotation and size; PDF layer names (optional content) where the file keeps them (about 60 percent of sampled plans did); page size and rotation. Dashes that arrive as many short strokes are grouped back into one line by an assisted tool, never silently.
+- **Layer map.** A table lists each PDF layer (or, with no layers, each weight, colour and dash class) with a guessed Plot role (boundary, lot lines, right-of-way, existing context, contours, spot heights, easements, text, ignore). The user changes the guess. Name matching is a hint, not a rule: a built-in map from common planner and survey layer names to Plot's layer keys seeds the guesses and is extended from real examples in the maintainer's practice.
+- **No coordinate system.** A PDF carries no CRS and its viewports carry no scale. The user places it: two known points (a corner with coordinates, or a street on the base map) and a rotation, or the printed ratio and bar scale on a known paper size. Plot shows the residual and never claims a georeference it did not check. A north arrow is read for orientation.
+- **Reading the content.** Closed polylines of the heaviest non-boundary weight become lot and block candidates, matched to the text inside them by point in polygon; the heaviest closed dash-dot line is the site boundary candidate; schedule rows, datum and benchmark notes, and title block fields come from text search; topographic spot heights come from value text near a small symbol. Every result carries a confidence and a "confirm" state; nothing is imported silently.
+- **Not read:** text drawn as outlines (no text layer; the user enters it or uses an image mode), percent labels drawn as outlines, hatches as fills, pipe grades and inverts. A page with no text and no vectors is a scan.
+- **Scans** (registered plans and reference plans are often 150 to 200 ppi images with no text) are underlays only: two-point scale, optional georeference, no geometry, no OCR in this version. Lot dimensions are keyed in by the user.
+- **Privacy.** A real plan is read in the browser, is not uploaded, and is not stored in a project that will be shared unless the user chooses to embed it. Repository fixtures are synthetic redraws.
+
+### 4.7 Topographic datum, benchmark and CRS presets
+
+- **Datum and benchmark note.** On a topographic import (DXF, and PDF text), Plot reads the vertical datum text (CGVD28 with its adjustment year, or CGVD2013), the benchmark note (temporary benchmark, site benchmark, numbered municipal benchmark with its elevation), the contour interval note ("interval 1 m, 0.5 m interpolated") and the horizontal datum and zone, and stores them on the survey metadata. Every sampled topographic survey that names a vertical datum names CGVD28; none named CGVD2013. Plot warns when the project uses another datum and never converts between them with a fixed number (section 19.1; `rulesets/OPEN_QUESTIONS.md` S1).
+- **CRS presets.** MTM zone 9 NAD83 (original), MTM zone 10, and UTM zone 17 NAD83 (CSRS) join the CRS picker next to the existing options. A survey keeps its own CRS on import.
+- **Ground to grid.** Surveys state ground distances and a combined scale factor to convert to grid. The importer reads the factor from the notes and the user can enter one; Plot applies it only when asked, labels distances "ground" or "grid" on the sheet, and prints the factor note on registered and reference plan sheets (section 11.1). The factor is a survey fact, not a constant in code.
 
 ---
 
@@ -163,6 +199,10 @@ Stall count by type, required versus provided table, landscape area and percenta
 ### 6.1 Inputs
 
 - Road classes with ROW width, pavement width, boulevard and sidewalk configuration (e.g. local 18 m, collector 23 m, laneway 8 m; all user-defined).
+- **Street hierarchy.** The generated network follows a hierarchy of **through streets first, then crescents, then courts**. Through streets (collector and local streets that connect to the external road at two access points, section 4.4) are laid first. Crescents (a local street leaving and rejoining a through street, or two court legs joined) serve land between through streets. Courts (a short stem ending in a turning circle) fill what is left. Each tier is placed only where the next tier up leaves land that is not served within a lot depth of a street (the existing `servedShare` measure in 6.3). The order and the share each tier may take are settings; the pattern count in the sample (grid or modified grid 5, loop or crescent with a spine 3, courts and cul-de-sacs 4, private lane loop 1 of 14 plans) is context, not a target. **Status (December 2026):** not built. The curvilinear proposer places the collector between access points and fills with courts and crescents (section 6.3); the three-tier hierarchy, the grid and cluster styles and their setting are Phase 7a (section 14).
+- **Grid and cluster settings.** Two search-setting groups. *Grid:* block depth (observed 55 to 75 m between street centrelines, median 70), block length (observed 55 to 250 m, median 120), the largest block length before a mid-block connection (the maximum block length input already above), and orientation (a preference for alignment within 15 degrees of east-west for solar orientation, an observation from one guideline). *Cluster:* the share of land held as common open space, the central green size per unit, and the mews width (section 22.5). All are design defaults; the maximum block length and any orientation rule are ruleset items when a municipality sets them.
+- **Observed ROW and turning circle defaults** (seed values for `rulesets/example/road-classes.json` and `patterns/presets.json`, labelled "observation, not a standard"): lane 7.5 m (6 m seen); local 17 to 20 m (median 18; 19 to 20 with townhouses and parking); minor collector or avenue 19 to 22 m; collector 22 to 24 m; strip widening of an existing street 2 to 6 m. Court bulb street-line radius 15.25 to 21.8 m (5 plans), tail street ROW 18 to 20 m, 6 to 10 lots on a bulb. Curb returns 5 to 9 m. Road area share of gross: 8.8 to 31 percent (median 18), by pattern 23.7 percent (cul-de-sacs) to 36.0 percent (square grid) in one published comparison; these are shown as outputs to compare, not targets.
+- **Sight triangles by road class pair.** The corner treatment (sight triangle leg length, or daylight triangle block) is a table by **road class pair** (local to local, local to collector, collector to collector, and with an arterial) from the ruleset, with the curb return radius range alongside. The sampled sheets list 3.5, 7.5, 9 and 15 m for different pairs, in differing municipal wording; no value is shipped (open question D2). The triangle is drawn on the sheet as a chamfer and, where the municipality requires conveyance, generated as a numbered block (section 11.5).
 - Connection points to existing streets (user-placed), intersection spacing minimums, intersection angle tolerance, corner rounding / daylight triangles, curve radii by class.
 - Maximum block length (drives mid-block connections, see Section 9), cul-de-sac permitted yes/no and maximum length.
 - Target pattern: grid, modified grid, loop-and-lollipop, curvilinear, user sketch.
@@ -182,8 +222,11 @@ Stall count by type, required versus provided table, landscape area and percenta
 - Where streets meet, and where a stem meets its turning circle, the right-of-way edge is rounded by the curb return radius (design choice held to `road.curbReturn.radius.min` and `.max` where a ruleset has them). A street that ends on another stops at that street's centreline.
 - Minimum centreline radius, tangent between reverse curves, intersection angle and spacing, and maximum cul-de-sac length are checked only where a ruleset supplies them; otherwise the result lists them as "not checked: no standard loaded".
 - Curvilinear, crescent and court patterns are in `src/principles/curvilinear.ts`; their lot depth, spacing, sway and tightest curve are design defaults in `patterns/presets.json`, not standards.
-- The curvilinear proposer (`proposeCurvilinear`) works to serve the land, not to fill a template: (1) it places the collector's bends (within twice the sway of the long axis) so the land each side is either one lot deep or deep enough for a court, avoiding depths in between; (2) on each side it runs side streets parallel, square to the long axis, a court spacing apart (two lot depths plus the local right-of-way), each leaving the collector square for a corner lot's depth and then turning on a gentle curve (1.5 times the tightest local curve) to run parallel; (3) each runs on until the lots round its turning circle back onto the site edge, and neighbouring legs may be joined into a crescent where that serves more, which also fits where a turning circle would not; (4) the position along the collector, court or crescent, and collector alignment are chosen by a score: land more than a lot depth (plus 10%) from any street, plus half a lot depth of land per metre of street, plus a cost for side streets that turn and for short jogs across the collector; (5) leftover land then gets streets one at a time (a court aimed at it, a court off a court, or two courts joined into a crescent) while each serves at least half a lot depth of land per metre. All of these are search settings, not standards. `servedShare` reports the share of block land within a lot depth of a street.
+- The curvilinear proposer (`proposeCurvilinear`) works to serve the land, not to fill a template: (1) it places the collector's bends (within twice the sway of the long axis) so the land each side is either one lot deep or deep enough for a court, avoiding depths in between; (2) on each side it runs side streets straight and parallel, square to the long axis, a court spacing apart (two lot depths plus the local right-of-way), so the land between two of them is exactly two lot depths and their lots share one rear line; where the collector swings, a side street meets it a little off square (at most `maxTurn`, a search setting, since no intersection angle standard is loaded) rather than bending back into line, and the skew is scored like a turn; (3) each runs on until the lots round its turning circle back onto the site edge, and neighbouring legs may be joined into a crescent where that serves more, which also fits where a turning circle would not; (4) the position along the collector, court or crescent, and collector alignment are chosen by a score: land more than a lot depth (plus 10%) from any street, plus half a lot depth of land per metre of street, plus a cost for side streets that turn and for short jogs across the collector; (5) leftover land then gets streets one at a time (a court aimed at it, a court off a court, or two courts joined into a crescent) while each serves at least half a lot depth of land per metre. All of these are search settings, not standards. `servedShare` reports the share of block land within a lot depth of a street.
+- **Access points.** `accessPoints` (optional) lists where the user says the site meets the external road network: `{ at, externalClass, movement: 'full' | 'right-in-right-out', minSpacing?, id? }`. Each point snaps to the nearest point on the site boundary. The collector runs between the two full-movement points farthest apart (its axis and sway line follow them, its ends are pinned to them), or from the one there is. Right-in/right-out points and `minSpacing` are carried for the street hierarchy (through streets from the access points, then crescents, then courts; see section 9) but not yet routed to. With none given the proposer infers the layout from the site's long axis as before.
 - Frontage on curved lots under Toronto 569-2013 is the chord at the front yard setback (800.50(445)); see `src/generators/lots/frontage.ts`.
+- A street that ends at a boundary or at land held for a later phase finishes with a **0.3 m reserve block across the end and a temporary lane or turning area** (seen on 3 plans; section 11.5), not a bare dead end. A permanent court takes the turning circle already described.
+- The curvilinear and crescent rules keep the bulb range above as a search bound, not a standard.
 
 ## 7. Lot fabric generator (`lot_fabric`)
 
@@ -203,8 +246,12 @@ This is the heart of the subdivision side.
 | Low-rise apartment block | Envelope, height, angular plane, amenity, parking |
 | Mid-rise block | As above plus stepbacks |
 | High-rise block | Podium/tower, tower separation, floor plate max |
+| **Dual-frontage townhouse** | Unit width (observed 6.0 m), frontage on a public street and on a private road or mews; garage faces the private road side; perimeter blocks of a condominium site (4 of 8 sampled sites); front yard on both; amenity rate for dual-frontage units differs in one sampled site |
+| **Live-work townhouse** | Unit width (observed 6.1 m), depth (observed 27.4 m), ground-floor non-residential use fronting a collector or arterial, separate entrance, parking per use from the ruleset; appears as its own row in the land use schedule |
 
 Users can create custom typologies.
+
+Also extend the observed widths for the existing rows as design defaults: street townhouse 5.5 to 7.3 m (median 6.1; depth 27.4 to 28), rear-lane townhouse 6.05 to 6.5 m (depth 24 to 28), back-to-back townhouse 5.6 to 6.5 m (block depth 14 to 17 m), semi-detached 7.6 to 9.5 m per unit. Townhouse blocks of 3 to 14 units (median 6) with a length of 18 to 90 m. Stacked and back-to-back blocks around a mews: block depth 12.3 m and length 26 to 29 m (one site), mews 10 to 11 m. The land use schedule reports by frontage category and townhouse subtype (section 11.5).
 
 ### 7.2 Mix control
 
@@ -212,6 +259,7 @@ Users can create custom typologies.
 - Optional **size mix** within a typology (e.g. detached: 30% 11 m, 50% 12.2 m, 20% 15 m lots).
 - Placement rules: e.g. "townhouses front collectors", "larger lots on corners or abutting existing low-rise", "gradient: higher density toward the station", "no more than N identical lots in a row".
 - Solver reports achieved mix versus target with the reason for any gap.
+- An optional **SDE column** in the mix report when a ruleset supplies single detached equivalent factors (section 11.5).
 
 ### 7.3 Algorithm (v1)
 
@@ -222,19 +270,25 @@ Users can create custom typologies.
 5. Resolve irregular remnants: merge into neighbours, assign as walkway / landscape block, or flag.
 6. Place building envelope from setbacks; check coverage, landscape, driveway width and soft landscaping rules per lot.
 7. Number lots and blocks.
+8. **Numbered small blocks.** Residual pieces too small or the wrong shape for a lot become named, numbered blocks with areas, not unlabelled remnants: 0.3 m reserve, residential reserve (held for a future connection or lot addition; observed 0.003 to 0.07 ha), walkway (observed 3 to 6 m wide, 0.02 to 0.06 ha), road widening, daylight or sight triangle where conveyed, future development, access, and "walkway and servicing". The sample had about 5 residual blocks under 0.1 ha per plan on plans of 40 lots or more. They take their number from the numbering convention setting (section 11.5) and appear in the land use schedule. A lot is never created from a piece under the ruleset's minimum area.
+9. **Pie lots on bulbs and courts.** Frontage on the arc or chord at the street line (the draft plan labels the arc length at the street line) widening toward the rear (observed 15 m at the arc widening to 19 to 30 m); the by-law frontage keeps its own measure (800.50(445) for Toronto). Lots on a bulb: observed 6 to 10.
+10. **Lot line roles** (section 4.5) are assigned to every lot before the yards and envelopes of step 6 are placed; a corner lot's flankage and a second front come from the roles.
 
 How v1 does steps 1 to 5 (design decisions; none of these numbers is a by-law value):
 
 - **Frontage chains.** Each block's street frontage is split into chains at street corners: a single bend of 60 degrees or more, or a curve tighter than half a lot depth. Gentler curves (a court's bulb, a crescent) stay in one chain, so pie lots run continuously from the stem round the bulb.
-- **Bands and depth.** Each chain owns the land its frontage normals reach, longest chain first. A normal stops at the medial line, the locus equidistant from frontage facing it across the block, so a block shallower than two lot depths is split down its middle. Where the facing street is further than two maximum depths away, the rear tapers back to the target depth (`lotDepth`, a design default) and the interior is left as one labelled block. Where nothing faces the frontage but the site boundary is within the maximum depth, the lots run back to the boundary instead of stopping at the target depth, so no strip of back land is left along the edge. Bands shallower on average than half the target depth (a sliver between two court stems) get no lots.
+- **Bands and depth.** Each chain owns the land its frontage normals reach, the chain with the longest nearly straight run first (so a long court stem takes its junction corner and a short stem that opens straight into its bulb leaves the corner to the street it meets). A normal stops at the medial line, the locus equidistant from frontage facing it across the block, so a block shallower than two lot depths is split down its middle. Where the facing street is further than two maximum depths away, the rear tapers back to the target depth (`lotDepth`, a design default) and the interior is left as one labelled block. Where nothing faces the frontage but the site boundary is within the maximum depth, the lots run back to the boundary instead of stopping at the target depth, so no strip of back land is left along the edge. Bands shallower on average than half the target depth (a sliver between two court stems) get no lots. On a block with curved frontage the normals are also taken every 4 m of arc length along straight runs (a fixed lattice, so a band and the lots cut from it share rear points), so the rear follows the medial line where a turning circle bulges into the block; between straight streets the lattice would add only vertices, whose rounding leaves crumbs. Edges under 0.1 mm are dropped before chains are found, so the micro-edge where a stem meets its bulb does not split a chain, and a corner whose net turn over half a lot depth either side is under 60 degrees (a stem opening into its bulb) is not a corner.
 - **Corners.** The first chain at a corner takes it: its corner lot is widened by the flanking street setback less the interior side yard (from the ruleset, where it has one), and the chain across the corner starts where its normals clear that lot.
-- **Side lot lines** run along the frontage normal (radial on arcs). Lots are spaced along the setback line and the remainder spread evenly. A lot that misses a minimum (frontage is the chord at the setback, 800.50(445)) or a shape rule (street frontage, width along the depth, smallest angle, compactness) is first reshaped: widened by taking width from the lots along the whole run, nearest first, as long as none of them then fails; given the free land between its own side lines carried on past its rear; or cut back by a straight rear line square to its centreline. Only if all of that fails is it merged with a neighbour, and a lot that would still fail when merged is left out (its land joins the leftover) rather than spoiling its neighbour. Shape is read twice, with the rear as the boundary between the side lot lines and as the boundary farthest from the front lot line, and the worse reading counts, so a lot that flares and then tapers to a point fails. A lot deeper than `maxDepthRatio` times its width (a design default) is widened the same way where its neighbours can spare it.
-- **Drawing.** Each side lot line is drawn as one edge: straight-through vertices left by the boolean operations are dropped, and the same point moves in every neighbour so edges stay shared. Corners on the block outline go to the micron lattice point nearest it. A lot that took in a hairline left between lots backing onto each other keeps its vertices, since they are its neighbours' corners. Crumbs of the boolean cutting under a square centimetre that no lot can take are dropped rather than labelled. Lots whose outline moved are measured again as drawn.
-- **Leftovers.** Pieces with enough frontage get a second pass. Pieces below the minimum lot area fold into a touching lot (a corner lot first) if it still complies, gains no second street, stays within the maximum depth and grows by no more than half; the rest are labelled: a *block* (park, walkway or future development) or a small *remnant*.
+- **Side lot lines** run along the frontage normal (radial on arcs). Lots are spaced along the setback line and the remainder spread evenly. A lot that misses a minimum (frontage is the chord at the setback, 800.50(445)) or a shape rule (street frontage, width along the depth, smallest angle, compactness) is first reshaped: widened by taking width from the lots along the whole run, nearest first, as long as none of them then fails; given the free land between its own side lines carried on past its rear; or cut back by a straight rear line square to its centreline. Only if all of that fails is it merged with a neighbour, and a lot that would still fail when merged is left out (its land joins the leftover) rather than spoiling its neighbour. Shape is read twice, with the rear as the boundary between the side lot lines and as the boundary farthest from the front lot line, and the worse reading counts, so a lot that flares and then tapers to a point fails. A lot deeper than `maxDepthRatio` times its width (a design default) is widened the same way where its neighbours can spare it. Before a short lot is merged in a run of more than three, one lot is taken out of the run and its width spread over the rest, kept only if fewer lots then fall short. The frontage a lot reports never exceeds the 800.50(445) reading of the lot as drawn (each run of its boundary on the right-of-way as a front lot line, the far side as rear, the chord at the setback), and where that reading sets the frontage the shape rules are read on those lot lines too. Lot line roles (front, second front, exterior side, interior side, rear) are assigned by one function, `lotLineRoles`, which the envelope uses, so a user override can replace it later.
+- **Drawing.** Each side lot line is drawn as one edge: straight-through vertices left by the boolean operations are dropped, and the same point moves in every neighbour so edges stay shared. Corners on the block outline go to the micron lattice point nearest it. A lot that took in a hairline left between lots backing onto each other keeps its vertices, since they are its neighbours' corners. Crumbs of the boolean cutting under a square centimetre that no lot can take are dropped rather than labelled; a fold that the union loses (its outline runs straight over a crumb a lattice step wide) does not count as a fold. Lots whose outline moved are measured again as drawn.
+- **Leftovers.** Pieces with enough frontage get a second pass. Land left behind a row of lots within the maximum depth is then spread over the lots it lies behind: each takes what lies between its own side lines carried on, if it still complies and keeps its depth ratio, and is not marked merged; a share that would cut a sliver off the land left behind is not taken. Pieces below the minimum lot area fold into a touching lot (a corner lot first, then one that takes the piece without a hairline tail) if it still complies, gains no second street, stays within the maximum depth and grows by no more than half; a piece of real size that would hang a hairline tail off the lot is not taken. A piece over 1 m² that no lot can take within its growth limit may still join one that keeps every rule. Taking in a sliver under 1 m² is not a merge. The rest are labelled: a *park block* (open to a street for `accessWidth`, and at least 85% of it within `parkMinWidth`), a *walkway block* (joining two street frontages, at least `walkwayMinWidth` wide), other *blocks* (back land or future development), or a small *remnant*; a remnant that touches a block joins it. `OpenSpaceParams` holds these widths (defaults 20 m, 6 m and 6 m; design parameters logged in rulesets/OPEN_QUESTIONS.md).
+- **Plan metrics** (test/app/plan-metrics.test.ts): lots per site, share of merged lots, back land (blocks and remnants that are not a park or walkway) as a share of the site, red remnants over 1 m², and lots over 1.6 times the median area for their typology (bulb pie lots aside). Targets for the Sample suburb: at least 167 lots (175 ideally), under 5% merged, under 2% back land; the test holds today's results so a change that makes the plan worse fails.
 
 ### 7.4 Per-lot checks
 
 Frontage, area, depth, every yard, coverage, landscaped open space, driveway width, parking per unit, corner sight triangle. Each lot gets a pass / flex / relief status, colour-coded.
+
+Each lot reports the role of each line and the setback applied to it, so a user override of a role (section 4.5) is visible in the check.
 
 ---
 
@@ -266,6 +320,8 @@ Principles are implemented as **constraints or scored objectives** that generato
 
 Network metrics use a proper graph (pedestrian network built from sidewalks, paths and crossings), not straight-line distance.
 
+**Street hierarchy (planned).** The automatic layout builds out in order of preference: connected through streets that structure the site (from the access points, section 6.3, and to each other), then crescents to reach land left unserved, then cul-de-sac courts only to fill what remains; grid is a separate style. Every street keeps the band rule (two lot depths between parallel street lines, one lot depth against the site edge). A later step reserves park and open space land: the proposer will take a list of reserved polygons, or a target area, and route around and front onto them. Today the proposer lays a collector (between the access points where given) with courts and crescents off it.
+
 ---
 
 ## 10. Stage 1: the coloured mock-up
@@ -288,9 +344,10 @@ Target the information a draft plan must show under **Planning Act s. 51(17)** (
 
 - Lots and blocks with frontage, depth and area labels; lot/block numbering.
 - Street ROWs with widths, names (placeholders), centreline curve data (radius, arc length, chord).
-- Daylight triangles, reserves (0.3 m reserves as an option), easements.
-- Land use schedule table (lots, blocks, units, area, %).
-- Title block, north arrow, scale bar, owner's and surveyor's certificate placeholders.
+- Daylight triangles, 0.3 m reserves, residential reserves and road widenings as **numbered blocks with areas** (section 11.5), and easements.
+- Land use schedule table (lots, blocks, units, area, %), with the rows of section 11.5.
+- Title block, north arrow, scale bar, owner's and surveyor's certificate placeholders, in the panel order of section 11.5.
+- Sheet sizes, scale series, numbering conventions and colour option: section 11.5. Reference plan sheet and the registered plan control point table: section 11.6.
 
 ### 11.2 Site plan level output (parking and blocks)
 
@@ -309,6 +366,26 @@ Target the information a draft plan must show under **Planning Act s. 51(17)** (
 - Internal geometry in metres, double precision, in a projected CRS (default NAD83 / UTM 17N; user-selectable. Toronto engineering surveys use NAD27 MTM zone 10 with CGVD28, so survey imports keep the survey's own CRS and datum: see rulesets/OPEN_QUESTIONS.md S1).
 - Closure checks on every lot (area by coordinates must match label to 0.01 m²).
 - Dimensions rounded only at labelling, never in stored geometry.
+
+### 11.5 Draft plan sheet conventions
+
+From the sample of 30 public draft plans (`research/plan-conventions.md`). The numbers below are observations used as defaults and options, not standards; municipal requirements go in rulesets. Build: Phase 10.
+
+- **Sheet sizes.** ARCH D (24 x 36 in, 21 of 30), ARCH E (36 x 48 in), tabloid (11 x 17 in, for sites of about 0.2 to 14 ha) and **portrait** orientation, chosen from the site's aspect ratio (long narrow sites run portrait).
+- **Scale series.** 1:250, 1:300, 1:400, 1:500, 1:750, 1:1000, 1:1250, 1:1500, 1:2000, 1:2500 (and 5000 for the registered sheet). The largest scale that fits is chosen; the ratio and a metric bar are always printed. Observed by site size: under 1 ha 1:250 to 1:500; 1 to 10 ha 1:750 to 1:2000; 10 to 40 ha 1:1500 to 1:2000; over 100 ha 1:2500.
+- **Right-hand title column, top to bottom:** title and file number slot; legal description; owner's authorization (placeholder, never filled); surveyor's certificate placeholder; key plan; the Planning Act s. 51(17) information as a **lettered list a) to l)** with a short answer per item (the existing three-column checklist stays as the full form; the lettered list is the compact option); land use schedule; optional unit table; legend and notes; revision table and firm block. An optional municipal approval block (signature line, no text filled in) is offered for rural and mid-size city submissions. The seal and certificate boxes stay empty.
+- **Land use schedule rows.** By use, with lot or block numbers, units, area in hectares to 2 or 3 decimals and an optional percent column: single detached **by frontage category**, semi-detached, street townhouse, rear-lane townhouse, back-to-back townhouse, live-work, apartment or mixed use, school, park, parkette or square, stormwater, natural heritage, walkway, road widening, residential reserve, 0.3 m reserve, future development, and **roads by ROW width with total length** ("17 m ROW (2,737 m)" and its area). A total row closes the table and checks against the sum of block areas.
+- **Optional unit table (SDE).** Units by type with single detached equivalent factors when the ruleset provides them (observed on regional municipality sheets: detached 1.00, street townhouse 0.76 to 0.81, back-to-back 0.49). With no factors loaded the column is absent and says so.
+- **Four numbering conventions** (a setting, replacing the boolean `blocksContinueLots`): (1) lots 1 to N and blocks continue the sequence (default, about two thirds of the sample); (2) lots 1 to N and blocks restart at 1; (3) lots numbered and blocks lettered; (4) blocks only, no lots (townhouse-only and large district plans). Blocks carry their use ("Block 45 Village Square 0.30 ha"), lots carry the number only, and townhouse blocks show the unit count in place of lot dimensions.
+- **Numbered reserve, widening and daylight blocks.** Reserves (0.3 m and residential), road widenings, walkways and daylight triangles are real numbered blocks with an area, generated at street ends and along existing streets, and counted in the schedule, not only drawn strips. Their widths and sizes come from the ruleset or the user (section 21 gives how conveyed land is treated against lots).
+- **Line types.** A **heavy dash-dot site boundary**, 0.7 to 1.0 mm (the observed norm; the draft style drew it continuous), lot lines 0.25 to 0.35, ROW 0.35 to 0.5, existing context 0.12 to 0.18 grey, contours 0.09 to 0.12; dashed for future ROW edges, easements, phase lines and setbacks (a dashed setback-from-limit line with a label).
+- **Colour.** Monochrome print stays the default. A **coloured-by-use option** fills by use (low-density residential yellow, townhouses orange or tan, medium density pink or red, open space green, stormwater blue, natural heritage dark green, road grey) with a swatch legend.
+- **Corner treatment table.** A note or table of sight triangle size and curb return by road class pair (values from the ruleset; section 6.3).
+
+### 11.6 Reference plan sheet and the registered plan control table
+
+- **Reference plan sheet type** (new, alongside the draft and registered plan sheets; Phase 10): a long-strip sheet with a **parts table** (Part, Lot or block, Concession or plan, PIN, area in hectares and, where wanted, acres, with a PIN cell merged across parts that share it), boxed part labels with area, a notes block (metric note, datum, combined scale factor note, bearing note), a monument legend, an optional detail inset at a larger scale, and empty deposit and surveyor certificate boxes. It describes conveyed blocks, widenings and easements so that the layout's proposed items (section 21.12) can be drawn as Parts. Plot never fills a certificate or registrar's box and the output is a planning-level draft, not a deposited plan.
+- **Control point table on the registered plan sheet:** a table of control points with northing and easting (the user's entries or those read from a survey), the coordinate list of lettered plan points, the "to urban accuracy" and "coordinates cannot in themselves be used to re-establish corners" cautions as notes, and the combined scale factor note (section 4.7). Curve data as boxed call-outs as well as the table; block areas to 4 decimals of a hectare; lot areas not printed on the registered plan.
 
 ---
 
@@ -448,6 +525,46 @@ Each phase ends with something usable. Do not start a phase until the previous o
 - DWG import via conversion; optional Python solver service.
 - **Status (December 2026): built, except the optional solver service.** A ruleset editor creates a new municipality from the template, a copy of any preset or a CSV table, edits rules, inputs, cases and citations with live validation (an invalid edit stays a draft and the last valid version stays in use), resolves any rule from a "Try it" box, and imports and exports JSON and CSV. Rulesets compiled from a zoning-as-code source come in as CSV tables (`npm run import:table`, format in `src/rules/table.ts`). DWG is converted to DXF outside Plot with an external converter. The Python solver service is not built.
 
+### Phase 6a: Survey constraint review (first version)
+- Read a plan of survey or topographic survey for easements, rights-of-way, reserves, road widenings, encroachments, limit lines and possible unregistered constraints; a status for each and a global ignore switch; overlaps reported on the Check step and ignored constraints noted on exported sheets; vector PDF surveys reviewed as a checklist. Section 21.
+- **Accept when:** the synthetic plan of survey fixture yields its seven constraints with the right kinds, instrument and part numbers and confidences; statuses and the global switch change the check and the sheet notes; a scanned PDF says no text was found.
+- **Status (December 2026): built.** The generators do not yet take the respected areas as exclusions (section 21.5), so the layout is checked and reported, not changed. Phases 7 and 8 extend it.
+
+The order of Phases 7 to 12 is the one approved after the four studies of public Ontario planning documents (December 2026; notes in `research/plan-conventions.md`, `research/engineering-drawing-conventions.md`, `research/site-plan-best-practice.md` and `research/title-and-survey-reading.md`). Each phase starts by writing its tests against fixtures, and none starts before the previous one's acceptance criteria pass. Each phase adds only the libraries listed against it in section 17, and ends with a clutter and focus pass on the interface it touched (control counts and screenshots at phone and desktop widths, with `@axe-core/playwright` checks once added).
+
+### Phase 7: Constraint treatments, access points and lot line roles
+- Sections 4.4, 4.5 and 21.12 to 21.14. Constraint treatment per type (keep, convey, release, ignore), the three separate fields (check status, treatment, computed evidence), type defaults from a ruleset, access point input with the single-access flag, lot line roles, and the generators taking respected regions as exclusions (they feed the road, lot and parking generators). The survey pattern fixes listed in section 21.12 land here, in code.
+- **Accept when:** a layout with a kept easement through a block keeps buildings off it and leaves lots intact; a conveyed widening is removed from lot areas; changing a lot line role from interior side to exterior side changes its setback, envelope and label with no other edit; a confirmed access point is where the street solver connects; a single access point sets the flag.
+- **Dependencies:** `flatbush` or `rbush` (section 17).
+
+### Phase 7a: Street hierarchy, grid and cluster styles
+- Section 6.1 and 6.3: through streets between the access points first, then crescents on the parallel-band grid where land within a lot depth of a street is unserved, then courts; reserved park polygons (section 22) cut out before streets and their edges treated as frontage; the grid style (streets two lot depths apart one way, block length from the typology the other) and the cluster style as separate settings; lot depth taken from the lot typology, not the preset. Also lifts the lot fabric toward the Sample suburb targets in 7.3 (under 5% merged lots, under 2% back land, no red remnants over 1 m²).
+- **Accept when:** the three styles give visibly different networks on the Sample suburb and the 10 ha fixture; plan metrics meet the 7.3 targets on the Sample suburb with no lot-count regression on the curvilinear, L-shaped and narrow fixtures; partition property tests pass.
+- **Dependencies:** none new.
+
+### Phase 8: Vector PDF import and the title layer
+- Sections 4.6 and 4.7 (vector PDF import, layer map, placement, datum and benchmark reading, MTM and UTM presets) and sections 21.6, 21.11 and 21.15 (the title layer, joined to drawing constraints by instrument number, PIN and Part).
+- **Accept when:** a synthetic vector PDF redraw of a draft plan yields its lots, blocks, boundary and schedule rows with confidences after two-point placement; the layer map changes what is imported; a scanned PDF becomes an underlay only; the invented register and survey fixture pair gives each of the four evidence states, and the conflict and title-only items are flagged.
+- **Dependencies:** `tesseract.js`, loaded on demand, for scanned surveys and registers; OpenCV.js deferred (section 17).
+
+### Phase 9: Park system
+- Section 22: parkland requirement with user override, creditable ledger, four reported numbers, three styles, reservation before streets and lots.
+- **Accept when:** switching the requirement from the ruleset to a per-1,000 rate changes the target and shows the delta; a pond block is excluded from the ledger by default; the three styles produce different reserved areas on the 10 ha fixture before streets are placed; the four numbers update.
+- **Dependencies:** `graphology` and `graphology-shortest-path`; `highs` for parkland allocation and dwelling mix (section 17).
+
+### Phase 10: Drafted sheet changes
+- Section 11: sheet sizes and scales, title column order and the lettered s. 51(17) block, land use schedule rows, optional unit table, numbering conventions, numbered reserve, widening and daylight blocks, heavy dash-dot boundary, coloured option, reference plan sheet type and the control point table.
+- **Accept when:** an exported DXF still opens cleanly with correct layers and label areas to 0.01 m2; each numbering convention numbers the 10 ha fixture as specified; reserve and widening blocks appear with areas that sum into the schedule total; a reference plan sheet lists its parts.
+- **Dependencies:** `polylabel` (section 17).
+
+### Phase 11: Grading changes
+- Section 19: drainage arrows with percent, runoff coefficient method switch, block grading, overland flow route output, LID placeholder objects, new labels, servicing placeholders, municipal ruleset split.
+- **Accept when:** the default display shows arrows with percent and no code letters outside the Toronto ruleset; each runoff coefficient method reports an area and C table; a block gets corner spots and one arrow; an overland route is drawn at a sag with an outlet.
+
+### Phase 12: Site plan mode
+- Stages S1 to S5 (entry and "Plan this block"; buildings, envelope and statistics; circulation, truck paths, loading and waste; parking, bicycle, amenity and landscape; sheet set) in section 20.9, with the layout rules and statistics forms added to section 20 after the best-practice study. Not started.
+- **Dependencies:** `three` and `earcut`, loaded on demand; `suncalc` for shadow studies; turning paths built from a ruleset (section 17).
+
 ---
 
 ## 15. Starter `CLAUDE.md` for the repo
@@ -494,19 +611,65 @@ A site and subdivision layout tool. Read SPEC.md before any work. This is a publ
 
 ## 17. Open source building blocks
 
-Check every licence before adding a dependency. Prefer MIT, BSD, Apache 2.0 or BSL-1.0. Keep anything GPL or AGPL out of the core.
+Check every licence before adding a dependency, and confirm it again on the package page at install time. Prefer MIT, ISC, BSD, Apache 2.0 or BSL-1.0. MPL-2.0 is acceptable for development tools only. Keep anything GPL, LGPL or AGPL out of the core. Add a library in the phase that needs it, not before, and load heavy ones (pdf.js, OCR, 3D) only when the feature that uses them is opened, so the app stays light and works offline.
+
+**Credit and attribution**
+Credit lives in the code and the repository, not in the interface. The one place in the app that shows it is the About panel.
+- Every package the built app ships is credited in `NOTICE`: name, licence, copyright holder as the licence states it, and what Plot uses it for. A package that brings its own NOTICE file (some Apache 2.0 packages) has that text carried into Plot's NOTICE. The credit lands in the same change that adds the package; `npm run check:notice` fails when a runtime dependency has no entry, and runs with the other checks before every push.
+- The module that wraps or first imports a third-party package opens with a one-line comment naming the package, its licence and "see NOTICE". Packages bundled inside a dependency (for example geotiff's decoders) are credited under that dependency. Development-only tools are listed once, together.
+- Methods taken from published work are credited in a comment at the function that implements them and in `NOTICE`, with the reference, and say whether the code was written from the paper or adapted from a named implementation (only permissively licensed code may be adapted).
+- Ruleset values keep their citation in the ruleset file; open data keeps its source and licence in the fixture notes and in GIS export metadata.
+- **About panel:** the creator credit, the licence, the once-only planning disclaimer, and a list of credited packages, fonts and data sources generated from `NOTICE` at build time so the two cannot drift. No separate credits page, banner or per-screen credit. Built in Phase 7.
+- **Exception required by a licence:** OpenStreetMap's ODbL and the tile usage policy require visible attribution wherever the map is shown, so the small map attribution stays on the canvas while the basemap is on, and on any sheet or image export that includes the basemap. Any other source that requires on-map attribution is treated the same way, and only those.
+
+**In use**
 
 | Need | Library | Licence | Notes |
 |---|---|---|---|
-| Offsets, booleans, triangulation | `clipper2-ts` (TypeScript port of Clipper2) or `clipper2-wasm` | BSL-1.0 | Setbacks, landscape strips, clipping bays to the site. Core dependency |
-| Straight skeleton / medial lines | `straight-skeleton` (CGAL via Wasm) or `@matthewjacobson/str8` | Wrapper MIT; confirm the bundled CGAL package licence before shipping | Splitting blocks into lot depths, curved frontages |
-| General spatial ops | Turf.js | MIT | Areas, buffers, nearest points, GeoJSON handling |
-| Node pen / Bezier editing | Paper.js (path editing) or Konva (canvas performance) | MIT | Paper.js is closest to Illustrator-style node editing |
-| DXF read | `dxf-parser` (most 2D entities, layers; no block inserts) or `dxf` (denormalises blocks) | MIT | Use `dxf` when surveys use blocks |
-| DXF write | `@tarikjabiri/dxf` | MIT | Tested in AutoCAD and LibreCAD |
-| DWG | ODA File Converter (freeware, CLI) as an external step; LibreDWG is GPLv3 | Freeware / GPL | Call as a separate process, never link |
-| Optimisation | Google OR-Tools | Apache 2.0 | Housing mix allocation as integer programming (Phase 3+) |
-| Pedestrian network metrics | cityseer (Python), OSMnx, momepy | AGPL / MIT / BSD (check) | Reference methods for walkshed and centrality; reimplement simple metrics in TypeScript rather than bundling |
+| Offsets, booleans | `clipper2-ts` | BSL-1.0 | Setbacks, landscape strips, clipping bays to the site |
+| Robust orientation tests | `robust-predicates` | Unlicense | Geometry kernel |
+| Triangulation, breaklines | `delaunator`, `@kninnug/constrainautor` | ISC | Terrain TIN (section 19) |
+| Projections | `proj4` | MIT | CRS presets (section 4.7) |
+| DXF read | `dxf-parser` | MIT | DXF write is Plot's own `src/io/dxfWrite.ts` |
+| GeoTIFF read | `geotiff` | MIT | DEM import |
+| GeoPackage read and write | `sql.js` | MIT | With Plot's own WKB and QML writers |
+| Zip (Shapefile sets) | `fflate` | MIT | |
+| PDF read | `pdfjs-dist` | Apache 2.0 | Loaded on demand; survey review and vector PDF import (sections 4.6, 21.6). PDF write is Plot's own `src/io/pdfWrite.ts` |
+| Ruleset validation | `ajv` | MIT | `npm run validate:rulesets` |
+| Canvas, UI, state | `konva`, `react-konva`, `react`, `zustand` | MIT | Undo, workers and sheet output are Plot's own code |
+| Property tests, end-to-end tests | `fast-check`, Playwright | MIT, Apache 2.0 | |
+
+**Planned, by phase (not yet installed)**
+
+| Phase | Need | Library | Licence | Notes |
+|---|---|---|---|---|
+| 7 | Spatial index for constraint, overlap and snapping queries | `flatbush` (static) or `rbush` (dynamic) | ISC / MIT | Lot, envelope and aisle against easements, widenings and reserves; keeps checks fast as lot counts and survey entities grow |
+| 8 | OCR of scanned surveys and registers | `tesseract.js` with English trained data | Apache 2.0 | Loaded on demand (several MB). Text found by OCR enters the review at lower confidence than a text layer; a scan still never becomes geometry on its own |
+| 8, later | Line detection on scans for tracing and georeferencing aids | OpenCV.js | Apache 2.0 | Only if OCR proves useful; large download |
+| 9 | Street and trail network graph | `graphology` with `graphology-shortest-path` | MIT | Walking distance to parks, greenway continuity, block permeability (section 22) |
+| 9 | Integer and linear programming | `highs` (HiGHS compiled to WebAssembly) | MIT | Parkland allocation and dwelling mix; replaces OR-Tools, which has no maintained browser build |
+| 10 | Label points inside irregular lots, parks and blocks | `polylabel` | ISC | Pole of inaccessibility; sheets and the mock-up |
+| 12 | 3D massing preview | `three` with `earcut` | MIT / ISC | Loaded on demand from the site plan mode |
+| 12 | Sun position for shadow studies | `suncalc` | BSD-2-Clause | Shadow study dates and times come from a ruleset with a citation |
+| Any | Accessibility checks in the end-to-end tests | `@axe-core/playwright` | MPL-2.0 | Development dependency only; used by each clutter and focus pass |
+| Later | Basemap as one static file | `pmtiles` (Protomaps) | BSD-3-Clause (code), ODbL (OSM data) | Served from the app's own host; removes reliance on OSM's public tile servers, whose usage policy does not allow apps to lean on them |
+| Later | Address search outside open address data | Photon, self-hosted | Apache 2.0 (code), ODbL (data) | Only if search must reach beyond the municipal address points below |
+
+**No library exists; build from a ruleset**
+- Vehicle turning paths (site plan mode, section 20): built from design vehicle dimensions held in a ruleset with a citation.
+
+**Open data (each fixture or layer records its source and licence)**
+- City of Toronto Open Data (Open Government Licence, Toronto): Zoning By-law 569-2013 GIS layer, property boundaries, address points (address search with no outside service or key), topographic contours, parks.
+- Ontario GeoHub (Open Government Licence, Ontario): Ontario Road Network, elevation models, wetlands.
+- Natural Resources Canada HRDEM (Open Government Licence, Canada): high-resolution elevation.
+- Conservation authority regulated areas: confirm each authority's data licence before use (open question G31).
+- OpenStreetMap (ODbL): attribution always; share-alike applies to any database derived from it that Plot distributes, which matters for GIS exports that mix OSM features with the layout.
+
+**Keep out of the core**
+- GPL or AGPL: `glpk.js`, LibreDWG, `cityseer`, CGAL builds under the GPL. A straight skeleton, if needed, is written in TypeScript on `clipper2-ts` and `robust-predicates`, not taken from CGAL.
+- `gdal3.js`: licence and download size to be confirmed before any use; `geotiff` and `proj4` cover the current need.
+- DWG: converted to DXF outside Plot with an external converter, never linked.
+- Reference methods only, reimplemented in TypeScript: OSMnx, momepy (BSD/MIT) for street network and morphology metrics.
 
 **Prior art to study (not dependencies)**
 - Vanegas et al., "Procedural Generation of Parcels in Urban Modeling" (Eurographics 2012): the standard skeleton and OBB lot subdivision methods. `stavguo/obb-parcelling` is a small readable implementation.
@@ -562,7 +725,7 @@ Preliminary lot grading, drainage checks and stormwater estimates on an existing
 ### 19.3 Pipeline: `gradeSite(input)`
 1. **Existing ground (stage 0).** `readDxfSurvey`, `readPnezdCsv` or `readGeoTiffDem`, then `surveyToTin` (spot heights and breaklines; contours only when there are no spot heights, or on request) and `tinToGrid`. Grid analysis: `slopeAspect`, `tinContours`, `analyseDrainage` (Priority-Flood with epsilon after Barnes, Lehman and Mulla 2014, written from the paper; D8 steepest descent; flow accumulation; depressions with area, depth, volume and spill level; catchments; `flowPath`).
 2. **Road profiles (stage 1).** Existing ground at stations, smoothed, held to `road.grade.max` and `road.grade.min` where a ruleset has them. Without them the profile only follows smoothed ground and the checks are "not checked". Streets that cross share a station and one level there (the mean of the two, eased out over three station intervals). Each street is then moved up or down as a whole (grades unchanged) by an iterative trial: a full lot design and surface per trial, cut and fill tallied in the ground nearest each street, each street shifted by its mean excess fill depth until net earthwork is within 3 percent of cut plus fill (at most 8 trials, shift limited to 1.5 m, pinned streets fixed). `GradeSiteResult.balance` reports the before and after volumes and the shifts. These are modelling controls (`GradingParams`), not standards.
-3. **Lot grading (stage 1).** Lot drainage type (F, FS, BS, WO; R accepted as an override, graded as FS) from the fall of the existing ground and ruleset slopes. A lot free to drain front-and-side or back-and-side takes the design that stands closer to the existing ground (compared after removing one common offset, and averaged with the lots that share a side lot line); back-and-side puts the ridge at the front wall and drains the rear yard to a rear catch basin. First-floor and pad level from the street line, the driveway rule, the side swale reaching the street at its minimum slope with its full depth, and the basement rule (road centreline less 1.7 m when the HGL is unknown, HGL plus freeboard when it is). Pad and swales follow existing ground where the rules allow, which limits earthwork. Output: lot corners, house corners, swale high points, swale inverts with banks, rear catch basin locations.
+3. **Lot grading (stage 1).** Lot drainage type (F, FS, BS, WO; R accepted as an override, graded as FS; a derived attribute whose letter codes are displayed only under the Toronto ruleset, section 19.7) from the fall of the existing ground and ruleset slopes. A lot free to drain front-and-side or back-and-side takes the design that stands closer to the existing ground (compared after removing one common offset, and averaged with the lots that share a side lot line); back-and-side puts the ridge at the front wall and drains the rear yard to a rear catch basin. First-floor and pad level from the street line, the driveway rule, the side swale reaching the street at its minimum slope with its full depth, and the basement rule (road centreline less 1.7 m when the HGL is unknown, HGL plus freeboard when it is). Pad and swales follow existing ground where the rules allow, which limits earthwork. Output: lot corners, house corners, swale high points, swale inverts with banks, rear catch basin locations.
 4. **Proposed TIN.** Constrained triangulation of the designed lines, the road profile and existing ground outside the graded area (survey points, or a coarse sample).
 5. **Grid analysis (stage 2).** Proposed surface sampled to a grid, swale inverts and road centrelines burned in, inlets (rear catch basins at rear swale low points, road sags, user inlets) treated as drains. Depressions not at an inlet are ponding.
 6. **Checks (stage 2).** Lot and rear yard slopes, vertical transitions, swale slope, depth, side slope, alignment change, rear swale length and catchment, driveway slope and reverse grade, grade away from the house, basement floor, retaining walls implied by level changes (at the site boundary the change of level is first taken up by a slope no steeper than the swale side slope rule, 3:1, across the room between the boundary and the house; a wall is flagged only for the height left over), ponding, road grades.
@@ -581,9 +744,520 @@ Preliminary lot grading, drainage checks and stormwater estimates on an existing
 | Inlet flows, storage volume, release rate | Estimate (Rational Method; minimum inlet time unless the user gives a time of concentration) |
 | Water balance, 5 mm retention | Estimate, labelled so; LID and pervious credits use only depths the user supplies |
 | Basement floor, HGL freeboard | Check if the user gives the basement height; otherwise reported only |
+| Major overland route (19.7) | Check: a flow path only, with no depth or velocity |
+| Block grade (19.7) | Rule-based proposal that the designer edits and pins |
+| LID storage (19.7) | Estimate from user-supplied dimensions |
 
 ### 19.5 The UI
 Built, except where noted. **Site step:** Import topo (DXF, CSV PNEZD, GeoTIFF), a layer role table (spot heights, contours, breaklines, ignore) with automatic guesses, datum, vertical offset, file units and horizontal shift fields, findings listed worst first (blocking ones stop grading), and a disabled "Use open elevation data" item (import a DEM file instead). The ground is stored in the project (`doc.ground`, migrated) as the file read it; roles, units, offset and shift are applied when the surface is built. **Terrain view** (off by default; `T`): hillshade or slope bands (a lightness ramp tested for colour-vision safety), contours with labels, flow paths and ponding spots. **Grading view** (registered in `views.ts`, offered once there is ground): lot drainage type arrows, first-floor levels, swales with their fall, spot elevations, and a cut and fill or catchment shading; click a lot or a spot to pin its level (scrubbable, saved in `doc.grading.pins`). **Check step:** violations and advisories grouped by rule with citations, rules with no standard loaded listed quietly, stormwater (peak flows, storage, release), earthwork (cut, fill, net, import, export, excess soil note) and water balance, each number with a Why card. `gradeSite` runs in `gen.worker.ts` (`terrain` and `grading` requests, `src/app/gradeRun.ts`), debounced, with a quiet status line. Every grading screen carries "Preliminary. A licensed engineer designs and seals the final grading plan." The GeoPackage, Shapefile and GeoJSON exports add `contours` and `swales` line layers; spot elevations are not exported (the writers have no point layers yet). A grading sheet for Draft and LID entries for the water balance are not built.
 
 ### 19.6 Not covered
 Whole-site optimization (stage 3 and 4 of the research plan: HiGHS), SWMM export, quality storage (MOE Table 3.2), annual water balance, overland flow depth and velocity, sewer design, sag overflow level, daylighting and cross-section corridors, TIN-native flow, road profile K values, and curved or irregular swale alignments beyond straight lot lines.
+
+### 19.7 Changes from the engineering drawing study (Phase 11)
+
+From a review of 45 public Ontario grading, drainage area and servicing plans (`research/engineering-drawing-conventions.md`). The values observed there are municipal or consultant conventions, not rules; a jurisdiction value goes in a ruleset with a citation or in `rulesets/OPEN_QUESTIONS.md` (G21 onward), and Plot adds none until a source is read.
+
+- **Drainage display.** The default lot and block drainage display is a **pattern arrow with the percent** (one arrow per lot or block). The Toronto letter codes (F, FS, BS, WO, R) are shown only when the Toronto ruleset is bound; none of 15 sampled grading sheets from five other municipalities used them. The lot drainage type stays a derived attribute either way.
+- **Jurisdiction settings.** Values such as the swale minimum (2 percent on urban lots, lower on commercial and rural swales in the sample), the maximum slope at property lines, the retaining wall engineering threshold, the driveway grade advisory, the private road minimum grade and the percent decimals are jurisdiction values read from the bound municipal ruleset. Driveway advisories are shown quietly.
+- **Municipal ruleset split.** Municipal grading rulesets are separate files per municipality (Toronto, Mississauga, Ottawa, Guelph, Oakville, a rural township, and the others in `research/standards-backlog.md` section 3), not one Ontario set. A non-Toronto project with no grading ruleset reports each grading rule "not checked: no standard loaded".
+- **Runoff coefficient method switch** (`runoffCoefficientMethod`): `landUse` (today's Toronto Table 21), `surface` (building, driveway, road, sidewalk, landscaped, external, with a composite per catchment), or `imperviousness` (user-supplied formula parameters, such as C = 0.70 I + 0.20 read in one sampled plan; whose formula Plot uses is an open question). Every catchment reports an area and C table (area, impervious and pervious, C, controlled or uncontrolled, release rate, storage) and a pre and post summary.
+- **Block grading type.** The layout input gains `block` (polygon, kind: multi-unit, park, SWM, employment, private road) with a pad, **one drainage arrow with a slope, corner spot elevations** and walls (length and maximum height). This is how very large draft plans are graded in the sample. Condominium private roads and townhouse rows use it, with the private road at a minimum grade from the ruleset and the first floor level stepping with the ground along a row.
+- **Overland flow route output.** A polyline per sag or block with a downstream outlet, as a plain flow path (no depth, no velocity), drawn as a large hollow arrow separate from the minor-flow arrows. It uses the ponding and flow path analysis already computed in stage 2.
+- **LID placeholder objects**, each with user-supplied dimensions and credit only from depths the user supplies, as today: infiltration trench (length, width, depth and void ratio give storage in m3), soakaway pit, underground tank (volume), rooftop storage (roof area, ponding depth, release per drain), green roof area. Plot sizes none of them; the sheet says "final sizing at detailed design".
+- **New labels** (section 19.5 Grading view): high point (HP) and low point (LP) words, driveway and yard percentages, "m @ %" for length and grade on a line, top and bottom of curb (TC, BC), wall top and bottom elevations and a length and height callout, 3:1 slope hatch, the infiltration trench symbol, and existing spot elevations in grey with the suffix "EX." beside proposed ones in bold.
+- **Servicing placeholders only.** Named street-corridor lines for sanitary, storm and water along each right-of-way with an overridable default diameter and one outlet point per system; units and population per catchment (from section 18); a hydrant coverage overlay. No pipe sizing, inverts, grades or connection detail.
+- **Grading sheet** (after the Draft sheet exists): title block, notes block, legend, key plan, benchmark note, and empty seal and certification boxes. Plot never fills a lot grading certification.
+- **Still not covered:** overland depth and velocity, pipe sizing, hydrant layout, foundation drain and sump pump layout, existing and proposed section sheets, driveway culverts.
+
+### 19.8 Open questions
+
+G1 to G30 in `rulesets/OPEN_QUESTIONS.md`; G21 to G30 come from the engineering drawing study.
+
+---
+
+## 20. Site plan mode
+
+Beyond subdivisions and parking, once a parcel exists (a development block inside a subdivision, or a piece of urban land) Plot plans the site: buildings, private driveways and fire routes, loading and waste, parking and bicycle supply, amenity, landscape, and the statistics a site plan sheet carries. It is a third entry to the same engine, not a separate app: same zone tree, rulesets, compliance modes, workers, violation shape and 6-step rail. Research and sources: `research/site-plan-standards.md`, `research/subdivision-and-site-circulation.md`, `research/parking-and-lid.md`, `research/urban-design-guidelines.md` and `research/standards-backlog.md`. Code goes in `src/generators/site/` (pure functions, no UI imports, runnable in `gen.worker.ts`). Status: spec only, nothing built.
+
+### 20.1 Principles
+
+- **Law and guidance stay apart.** By-laws and regulations are rules with `status` and enforce through the three compliance modes. Design guidelines (Toronto mid-rise, tall building, townhouse and low-rise) are a separate ruleset kind, `guideline`. Their results are always `severity: 'advisory'`, labelled "Guidance, not law", listed in their own group, never counted in a pass or fail verdict and never in the relief schedule. A guideline can trim a layout only when the user turns "Apply guidance" on (flex mode); relief mode never applies it.
+- **Every standard from a ruleset with a citation.** Code holds design choices only (floor-to-floor height, efficiency, average unit area, stalls per underground level, search steps), named as parameters. A missing rule is listed under "not checked: no standard loaded"; the pipeline never substitutes a number.
+- **Reuse before writing.** Envelope: `placeMassing` (`src/generators/massing/index.ts`). Surface parking: `generateParking` on the land left over. Sheet and statistics: `sitePlanSheet` and `siteStatistics` in `src/drafting/sitePlanSheet.ts`. Pedestrian graph: section 9. Grading and water balance: section 19. Yield: section 18.
+- **Quantities before layouts.** Where v1 cannot lay a thing out (underground parking, indoor bicycle rooms, indoor amenity), it carries the quantity, its citation and a location, and says so on the sheet.
+- Every violation has ruleId, citation, required, provided, delta and geometryRef. Nothing is rounded until display or CSV export. A preliminary-design notice and an empty seal box appear on every sheet, as in section 19.
+
+### 20.2 Entry
+
+The first screen of the Site step asks **What are you laying out?** with three cards:
+
+| Card | Opens | Notes |
+|---|---|---|
+| Subdivision | Today's subdivision mode | Unchanged |
+| Site plan | Site plan mode, boundary drawn or imported | New. `EditorMode` gains `'site'` |
+| Parking only | Today's parking mode | Kept as a first-class card. Internally a site plan whose program set is `surface_parking` only, so exports and statistics match section 11.2 exactly |
+
+Saved projects open as before; a migration maps old `mode` values to the same cards and adds no new required fields.
+
+**Plan this block.** In a subdivision, a block whose program is `apartment_block`, `lot_fabric` or `manual` offers one action in its inspector, "Plan this block". It creates a new project (a scenario copy of the block, not a live link) in site plan mode with:
+
+- **Boundary** equal to the block polygon, to the micron.
+- **Street frontages kept.** The edges that face a right-of-way are stored as `frontage` edges with the street id and class; the adjoining right-of-way polygons, sidewalks and existing streets come across as read-only context. This feeds `frontingEdges` in the massing placer, so front, rear and side yards are decided exactly as they are in the subdivision.
+- **Zone and overrides kept.** The block's effective ruleset binding (`effectiveBinding`), compliance mode and overrides, plus the zone label values and overlay values (HT, ST, d, u, au, coverage) already entered.
+- **Lot lines kept.** Where the block already has lot lines (townhouse or POTL lots), they come across as locked internal lines that buildings and drive aisles do not cross unless the user merges the parcels. v1 plans one parcel at a time.
+- A quiet banner "From block B12 of Subdivision A, copy" names the origin. Changes do not flow back; "Open source plan" returns to the subdivision.
+
+### 20.3 Domain model additions
+
+The zone tree gains program `site_plan` (generator: the site planner) for a parcel node. `apartment_block` stays as the envelope-only program inside a subdivision. Elements under a parcel (all polygons or points in metres, each with `id`, `source: 'generated' | 'hand' | 'pinned'` and the usual pin behaviour of section 3.1):
+
+| Element | Fields | Notes |
+|---|---|---|
+| `Building` | `footprint` (one polygon per tier, from the envelope), `type` (apartment, mixed use, podium and tower, stacked townhouse, townhouse block, point block), `storeys`, `height`, `podium` (storeys, footprint), `towers[]` (footprint, storeys, floor plate), `gfa` by use (residential, retail, office, other), `units` by type | Units are `bachelor` (split at 45 m2), `oneBed`, `twoBed`, `threePlus`, each with an average area. Table 200.5.10.1 needs these classes, so the unit mix carries them from the start |
+| `Driveway` | `centreline`, `width`, `kind` (driveway, fire route, private street, lane), `oneWay`, `entrance` point | Fire routes and driveways may share a polygon; the kind decides which rules apply |
+| `LoadingSpace` | rectangle, `type` (A, B, C, G), `building`, `approach` path | Required count and type by use and size |
+| `WastePad` | `kind` (staging pad, bin room, curbside point), rectangle, `truck` design vehicle, `approach` path | A Type G space and its staging pad are one unit in the model |
+| `Amenity` | `kind` (indoor, outdoor), `area`, `polygon` (outdoor) or `building` ref (indoor), `level` (grade, podium, roof) | Indoor amenity is a quantity with a location, not a room layout |
+| `SoftArea` | polygon, `soilDepth`, `kind` (planting, lawn, bioretention, green roof) | Soft landscape share is area-weighted |
+| `Tree` | point, `soilVolume`, `sharedGroup` | Soil volume is checked per tree and per shared group |
+| `BicycleParking` | `term` (long, short), `count`, `form` (horizontal, vertical, stacked), `oversized`, `location` (building ref or point) | Long term is a quantity in a building; short term is placed as small racks |
+| `UndergroundParking` | `levels`, `spaces` by kind (standard, accessible, visitor, EV), `extent` polygon, `ramp` point | A quantity and a footprint only. No aisles, columns or ramps drawn in v1 |
+| `DesignVehicle` | length, width, wheelbase, front overhang, inside and outside turning radius, height, `source` | Data in a ruleset, never constants in code |
+
+The elements and frontage roles added by the best-practice study are in section 20.12. `Parcel` extends the zone node with `frontage` edges, `context` (right-of-way, sidewalks, adjacent buildings in a 5 m band), `unitMix` target and `program` choices. Everything round-trips through `.plot.json` and the GeoJSON export.
+
+### 20.4 Rulesets needed
+
+Present means a file is in `rulesets/` today. To transcribe means the clause and value are in the research notes or the verification reports but no ruleset exists yet; each is transcribed with verbatim clause text and checked by a maintainer before a generator relies on it. Unknowns go to `rulesets/OPEN_QUESTIONS.md`, heading "Site plan (open)", ids P1 to P14.
+
+| Ruleset (new files in italics) | Content and clauses | State |
+|---|---|---|
+| `toronto-569-2013/apartment-zones.json` | RA zone 15.10: lot frontage and area, coverage, FSI, units, height, storeys, setbacks by height 15.10.40.70, building separation 15.10.40.80(2), amenity 15.10.40.50(1) and (1)(B) | Present, verified |
+| `toronto-569-2013/chapter-200-parking.json` | Stalls, aisles 200.5.1(3), accessible 200.15.1, Table 200.15.10.5, EV 200.5.1.10(14) | Present, verified |
+| `toronto-569-2013/residential-zones.json` | RD, RS, RT (Chapter 10) for townhouse parcels | Present, verified |
+| `ontario-191-11/accessible-parking.json` | 80.34, 80.35(2), 80.36(1) | Present |
+| `toronto-green-standard/water-balance.json` | WQ 1.1 | Present |
+| `toronto-design-criteria-sewers-watermains/grading.json` | Parking and driveway grading, spot elevations (DC p. 182) | Present |
+| *`toronto-569-2013/chapter-200-rates.json`* | Table 200.5.10.1 resident and visitor rates by Parking Zone, 200.5.10.1(12), rounding 200.5.1.10(9), tandem 200.5.1.10(5) and (6), vehicle entrance and exit widths 200.5.1.10(12), apartment parking location 10.5.80.10(2) and 10.5.80.30(1), apartment driveway 10.5.100.1(4) | To transcribe (standards-backlog section 1) |
+| *`toronto-569-2013/chapter-220-loading.json`* | Required spaces by use and size 220.5.10.1, Type A, B, C, G dimensions 220.5.1.10(8), approach and clearance 220.5.20.1(1)(B), PA1 clearance 220.5.1.10(7) | To transcribe (read in the circulation research; the verification report confirms the residential rows) |
+| *`toronto-569-2013/chapter-230-bicycle.json`* | Rates 230.5.10.1(5), rounding 230.5.1.10(2) and (11), space and aisle sizes 230.5.1.10(4), (5), (14), mix and location 230.5.1.10(13), (15), short-term distance 230.20.1.20(2) | To transcribe. Bicycle Zone map is an input (P4) |
+| *`toronto-569-2013/apartment-zones.json` additions* | 15.10.40.80(3) (15.0 m from RD and RS lots), 15.10.40.50(1)(A) and (C) (indoor amenity, green roof cap), RAC 15.20 | To transcribe |
+| *`toronto-guidelines/urban-design.json`* | Draft of about 70 rules in `research/guidelines-draft/toronto-guidelines.json`: tall building (3.1.1, 3.2.1 to 3.2.3), mid-rise 2024 and 2010 Performance Standards (angular planes), townhouse and low-rise (4.1(g), 4.2), green streets soil volume, TGS parking trees | To move into `rulesets/` as kind `guideline` after review; schema and loader get the new kind |
+| *`toronto-waste/collection-requirements.json`* | Solid Waste Management Services requirements, May 2023 revision: Type G space, staging pad area, access driveway widths and radii, grade, loads, no collection in a fire route (pp. 20 to 32); design vehicles (App. B, pp. 47 to 50) | To transcribe. Latest revision and the multi-residential section unread (P3) |
+| *`toronto-municipal-code/driveways-and-fire-routes.json`* | Ch. 743-43 (driveway and loading limits), Ch. 880 (fire route designation) | To transcribe. 880 gives no geometry (P2) |
+| *`ontario-building-code/fire-access.json`* | OBC Division B 3.2.5.5 and 3.2.5.6: route width, centreline radius, overhead clearance, change of gradient, dead end turnaround, entrance distance, path and hydrant distances | To transcribe from the OBC text in force; edition and values to be confirmed (P1) |
+| *`toronto-green-standard/site-features.json`* | TGS v4 EC 1.1 (soil volume), EC 1.3 (parking trees), EC 2.1 (heat island), AQ 1.2 (EV), AQ 2.1 to 2.6 (bicycle), each with tier and a mandatory or voluntary flag and the version date | To transcribe |
+| *`toronto-dips/private-streets.json`* | DIPS 4.2 private streets (mews): pavement, length, units, sidewalk, trees, hammerhead | To transcribe; diagrams are scans |
+| *`ontario-191-11/exterior-paths.json`* | Part IV.1 exterior paths of travel, curb ramps, ramps | Blocked, text not read (P10) |
+
+Other municipalities come in as custom rulesets or presets later; the generators take whatever the bound ruleset provides.
+
+### 20.5 Generators
+
+All are pure functions `(parcel, rules, params, pinned) => { geometry, metrics, violations, notes }`, orchestrated by `planSite(input)` in this order. Each stage can be run, pinned and hand-edited alone.
+
+1. **`placeBuildings`**. Builds the zoning envelope by calling `placeMassing` (setbacks that grow with height, height and storey caps, FSI, coverage, unit caps). Then packs building forms inside it. Forms: street-wall bar along the frontage with a depth parameter, L or U (courtyard), point tower on a podium, townhouse rows along a private street. Footprints are clipped to each tier. Buildings keep the zoning separation (`apartment.separation.min`, 15.10.40.80(2)), which the placer does not check today and which this stage adds, and 15.0 m from RD and RS lots (15.10.40.80(3)) once transcribed. Units by type come from the target mix, average areas and efficiency (design parameters). GFA is the sum of floor plates, with the by-law's exclusions applied only once the definition is transcribed (P9).
+2. **`checkTowerAndPlanes`** (guidance). For each tower: floor plate at or below `guideline.tower.floorplate.max` (3.2.1), step back from the base at least `guideline.tower.stepback.min` (3.2.2(b)), base height within `guideline.tower.base.height.min` to `.max` (3.1.1(b)), tower to tower distance at least `guideline.tower.separation.min` (3.2.3), tower to lot line at least `guideline.tower.setback.lot-line.min` (3.2.3). Separation is the least distance between tower footprints above the base, not centre to centre. **Angular planes** are a half-space test: a plane rises at the rule's angle from an origin line (front: the lot line or 0.8 times the right-of-way width up, per the 2010 Standard 4A rationale; rear: Standards 5A and 5B; tall building and low-rise 45 degrees, `guideline.tower.angular-plane.angle.max`, `guideline.lowrise.angular-plane.angle.max`). Because the plane is linear, the closest footprint vertex to the origin line governs, so each tier is tested exactly at its corners and the excess height is reported. Which document applies is set by the building type and the zone, and is shown on the row (P5, P6).
+3. **`planCirculation`**. In this order: the site entrances (on frontage edges, kept out of the corner radii of two streets, 743-43F, and not backing loading onto arterials, 743-43D and E); the driveway to parking and loading (two-way and one-way minimum widths and the 6.0 m street setback from 200.5.1.10(12); apartment driveway 10.5.100.1(4)); the fire route (width, centreline radius, overhead clearance, change of gradient, dead end turnaround, 3 to 15 m from the principal entrance, 45 m path and 90 m hydrant limits, each from the OBC ruleset, with gradient and hydrant checks reported "not checked" until a surface or hydrant points exist); private streets and lanes (DIPS 4.2, Chapter 743); walkways from public sidewalk and transit stop to every entrance on the section 9 pedestrian graph with a penalty for crossing a drive aisle. The fire route and the waste and loading route are kept apart: a Type G space or staging pad may not lie in a designated fire route (waste requirements, p. 32).
+4. **`sweptPaths`**. A truck path is a centreline of tangents and arcs (the section 6.3 alignment type). The design vehicle (from the ruleset) is stepped along it with a kinematic single-track model; the vehicle outline at each step is unioned into a swept envelope, which is tested against buildings, curbs, islands, the parcel boundary and trees. Two results: (a) a **radius check** against the published inside and outside radii (9.5 m and 14 m for Toronto waste trucks) and the 6 m entrance and 4.5 m interior widths; (b) an **envelope conflict list**. A closed-form screening version (rear axle radius, inside track, outside front corner) is available for fast feedback and is cross-checked against the stepped result. Forward entry and exit is the default; a reversing move is flagged unless the vehicle type allows it. **Labelled a screening estimate on screen and on every sheet.** Toronto submissions need a certified vehicle tracking drawing, one per truck type, to scale; Plot does not claim that (the SWMS asks for it, p. 31). The fire apparatus is a user-entered design vehicle until its dimensions are known (P2).
+5. **`planLoadingAndWaste`**. Required loading spaces by use and size (220.5.10.1: residential 0 to 30 units none, 31 to 399 one Type G, 400 and over one G and one C; non-residential tables by floor area), placed against the building near the driveway and away from the principal entrance and main pedestrian spine, with the approach clearance. The Type G space, the 2 m buffer, the staging pad (area by unit count, minimum in front of the space from 100 units) and the truck approach come from the waste ruleset. Bin rooms and curbside points for townhouses (100 m maximum walk, lane and private road widths) are quantities with a location. A `waste` metric reports pad area required and provided.
+6. **`supplyParkingAndBicycle`**. Required resident and visitor spaces from Table 200.5.10.1 for the unit mix and Parking Zone (minimums or maximums as the ruleset gives them), rounded per 200.5.1.10(9); accessible count the greater of the municipal and provincial counts (existing `allocateAccessible`); EV share. Surface stalls go to `generateParking` on the **residual polygon** (parcel minus buildings, setbacks, driveways, loading, waste, walkways, a clear strip from main walls per 10.5.80.30(1)). The balance goes underground, subject to at least half of apartment parking being in a building or underground (10.5.80.10(2)): the generator reports spaces, levels (extent divided by a design parameter for gross area per stall, labelled as an estimate), the extent polygon and a ramp point. Bicycle: long-term and short-term counts by Bicycle Zone, rounded up; long-term as an area quantity (space plus aisle dimensions from 230.5.1.10(4), (5), (14), at least 5 percent oversized, at least 40 percent not stacked once 8 or more are required) in a named level; short-term racks placed as small polygons nearest entrances, within the distance 230.20.1.20(2) gives, on a direct route not across soft landscaping.
+7. **`planAmenity`**. Required indoor and outdoor amenity from 15.10.40.50(1) and (1)(B) (and (A) and (C) once transcribed). Outdoor amenity is placed as a contiguous polygon, preferring the sunniest side of the site (a design score, not a rule), clear of driveways and the 15.0 m-to-RD/RS zone; indoor is a quantity assigned to the podium or ground floor.
+8. **`planLandscape`**. Soft area is the parcel minus every building, hardscape and underground-extent surface left at grade; it is partitioned exactly (property test: buildings, hardscape and soft area tile the parcel with no gaps or overlaps above 1e-6 m2). Trees: one per five surface stalls (`guideline.tgs.parking.trees.min`), none more than 30 m from a stall (`.tree-distance.max`), spacing from `.tree-spacing.min`, soil volume per tree from `guideline.tgs.tree.soil-volume.min`, with shared volumes tracked per group. Soft landscape rules from Chapter 10 (10.5.50.10) are not transcribed (P7), so a required percentage is "not checked" until they are; the share provided is always shown.
+9. **`siteStatistics`** (extends the existing function) and **`checkSite`**, section 20.6.
+
+Compliance modes apply exactly as in section 3.4. As-of-right holds every zoning value; flex lets the user move within the ruleset; relief logs each deviation into the relief schedule, now with site plan clauses (setbacks, height, FSI, parking, loading, amenity), and proposes minor variance or site-specific by-law candidates by the user's thresholds.
+
+### 20.6 Site statistics and checks
+
+Each row is a `Metric` with a source (ruleset rule with citation and status, user input, measured, assumption), in the section 18 shape, so Why cards work. Rows, grouped for the Analyse step and the sheet (output forms A, B and C in section 20.12):
+
+| Group | Rows |
+|---|---|
+| Site | Parcel area, widening or dedication (input), net site area, frontage |
+| Density | GFA by use, FSI against `apartment.fsi.max`, coverage, height and storeys against the maxima, units by type, units per hectare, persons and jobs using section 18 |
+| Parking | Resident and visitor required (minimum or maximum) against provided, surface and underground, accessible by Type A and B, EV |
+| Bicycle | Long-term and short-term required against provided, oversized and non-stacked shares |
+| Loading and waste | Spaces required and provided by type, staging pad area, truck path radii and clearance results (screening) |
+| Amenity | Indoor and outdoor required against provided |
+| Landscape | Soft area and share, hardscape share, trees required and provided, soil volume against required, TGS rows |
+| Circulation | Fire route width, radius, dead end length, entrance distances, driveway widths |
+| Variances | Every violation in relief mode with clause, required, provided and delta (the relief schedule) |
+| Guidance | Tower separation, floor plate, stepbacks, angular planes, as advisory rows with their document and clause |
+
+Checks produce `Violation` objects with `severity: 'violation' | 'advisory'`. Rows whose rule is missing are listed once, quietly, as not checked. A "Site plan" CSV carries every row with its source.
+
+### 20.7 UI journey
+
+The existing 6-step rail stays: Site, Rules, Layout, Check, Analyse, Export. One primary action per screen, secondary controls disclosed on demand. **Overlays are off by default**; the canvas starts with buildings, drive aisles, stalls and soft areas only. Every added view registers in `views.ts` and appears in the one "Show on plan" menu, unchecked.
+
+1. **Site.** "What are you laying out?" cards (20.2). Then draw, import or arrive from "Plan this block" with the boundary and frontages set. Primary action: confirm the site. Frontage edges are marked quietly and can be reassigned.
+2. **Rules.** Zone and by-law preset, overlay and label values, Parking Zone and Bicycle Zone, compliance mode. "Quick zoning" (section 18.3) works unchanged. "Guidance" (the guideline rulesets) is a collapsed row, off by default, with "Show only" or "Apply" once opened. Primary action: continue.
+3. **Layout.** One card: building type, storeys or height, unit mix (a few sliders), parking approach (surface, underground, mixed). Primary action: **Generate site plan**, giving one option, with "More options" beside it for the next best two. Under the card, collapsed sections Buildings, Circulation, Parking and bicycle, Amenity, Landscape, each with at most three controls and a "More" link. Hand edits: drag a footprint (re-clipped to the envelope), drag route nodes, pin anything. Regeneration is debounced and stale results dim.
+4. **Check.** Violations grouped by rule with citations and "Why" cards; "Guidance" in its own collapsed group; not-checked rules listed quietly. Primary action: next unresolved item. Truck path and fire route diagnostics select the conflicting geometry; the swept envelope overlay turns on only when a row is opened.
+5. **Analyse.** The statistics table (20.6), yield and population (section 18), the grading view and water balance (section 19), parking and bicycle supply, amenity and landscape totals. Primary action: choose what to export. Compare scenarios works as in section 10, with the site rows in the delta table.
+6. **Export.** Sheet set, scale and sheet size, formats (20.8).
+
+Narrow screens (400 px) get the same steps; the Layout card and sections stack, and nothing needs the overlays menu to be usable.
+
+### 20.8 Outputs
+
+The existing site plan sheet (`sitePlanSheet`, section 11.2) is extended, not replaced, so the parking-only output does not change. Sheet set, each carrying the disclaimer, seal box and "Swept paths are a screening estimate" where relevant:
+
+| Sheet | Content |
+|---|---|
+| SP-1 Site plan | Boundary and setbacks, buildings with storeys and height, entrances, driveways and fire route, loading and waste spaces, parking with accessible stalls, bicycle racks, walkways, amenity, landscape areas, dimension strings, key plan |
+| SP-2 Statistics | The statistics table (20.6) in the chosen preset (default, Ottawa, Hamilton, Brampton), TGS rows, relief schedule where used, notes |
+| SP-3 Landscape | Soft areas with soil depth, trees with soil volumes and shared groups, hardscape, amenity, green roof areas. Planting schedules and species are out of v1 |
+| SP-4 Grading | Reuse of section 19: spot elevations on paved areas and property lines, drainage arrows, ponding and swales. Depends on the section 19 grading sheet, which is not built yet |
+| SP-5 Vehicle movements (optional) | One diagram per design vehicle, with dimensions, entry, exit and radii, as the waste requirements ask |
+
+Formats: DXF on the existing NCS-style layer standard with new layers for buildings, fire route, loading, waste, bicycle, amenity, trees and soft area (closed polylines; areas recomputed from the file match labels to 0.01 m2); PDF at standard sheets and scales; GeoJSON by layer with element properties and source; CSV of statistics and violations.
+
+### 20.9 Phases
+
+Each stage ends with something usable, runs behind the entry cards, and starts by writing its tests against fixtures (synthetic or open data; each fixture notes its source). Do not begin a stage until the previous one's acceptance criteria pass. Section 14 lists these as Phase 12.
+
+**S1. Entry and "Plan this block".**
+- Build: `EditorMode 'site'`, the three entry cards, `blockToSite`, frontage edge storage, migration of saved projects.
+- Fixtures: `fixtures/subdivision-10ha.json` (existing) with an apartment block; a rectangular block with two street edges; a lotted townhouse block.
+- Tests first: boundary equals the block polygon within 1e-6 m2; frontage edges equal those `frontingEdges` finds on the same block; the effective binding and overrides match; lot lines count preserved and locked; old saved projects open; each card routes to the right mode (Playwright).
+- Accept when: a block opened as a site gives the same setbacks and envelope that `placeMassing` gave in the subdivision.
+
+**S2. Buildings, envelope and statistics.**
+- Build: `placeBuildings` (bar, L or U, podium and tower, townhouse rows), separation checks, unit mix, `checkTowerAndPlanes` with the guideline kind in the schema and loader, statistics rows and the Check group "Guidance".
+- Fixtures: `fixtures/site-ra-block.json` (about 1.2 ha, RA zone with overlay values); `fixtures/site-podium-tower.json`; analytic cases for angular planes.
+- Tests first: every footprint lies inside its envelope tier (property test over random convex lots); building gaps meet `apartment.separation.min` read through `npm run query`, with one case just under and one at the value; units by type sum to total; FSI never above the maximum as-of-right; tower separation and floor plate flagged at the limit and one step either side; a 10 m wall from the origin line under a 45 degree plane has an allowed height of origin plus 10 m; guidance rows never change the pass or fail verdict; no standard appears as a literal in code.
+- Accept when: the RA fixture yields buildings, units by type and a statistics table with citations, and the tower fixture reports separation and angular plane results as guidance.
+
+**S3. Circulation, truck paths, loading and waste.**
+- Build: `planCirculation`, `sweptPaths`, `planLoadingAndWaste`, the `chapter-220`, waste, driveway and OBC fire access rulesets, the design vehicle ruleset.
+- Fixtures: `fixtures/site-apartment-loading.json` (a 150-unit block with one entrance), `fixtures/site-townhouse-private-street.json`, the Toronto front-end truck from the waste requirements, App. B.
+- Tests first: loading counts at 30, 31, 399 and 400 units; staging pad area at 50, 100 and 500 units; the closed-form rear axle and inside radius for the front-end truck match the published 9.5 m within the tolerance the research gives (0.2 m) and the stepped envelope agrees with the closed form; a path with a tighter arc than the outside radius is flagged with required, provided and delta; a reversing exit is flagged; the Type G space never lies in the fire route; fire route width, radius and dead end length flagged at the ruleset values; "not checked" appears for gradient and hydrant limits when there is no surface or hydrant.
+- Accept when: the loading fixture shows a compliant Type G space, pad, route and swept envelope, and the same site with a narrowed driveway shows each conflict with its citation.
+
+**S4. Parking, bicycle, amenity and landscape.**
+- Build: `supplyParkingAndBicycle` on the residual polygon, underground quantity, `planAmenity`, `planLandscape`, the rates, bicycle and TGS rulesets.
+- Fixtures: `fixtures/site-ra-block.json` with three unit mixes; `fixtures/parking-site-1ha.geojson` (existing) as a parking-only regression.
+- Tests first: required spaces for each mix by Parking Zone with the rounding rule; visitor formula; accessible count is the greater of municipal and provincial; bicycle counts rounded up in each zone; short-term racks within the ruleset distance of an entrance (property test); amenity totals against the by-law per unit; one tree per five surface stalls and soil volume at least the per-tree minimum; buildings, hardscape and soft area tile the parcel (no gaps or overlaps above 1e-6 m2); parking-only output identical to today's.
+- Accept when: the RA fixture reports required against provided for parking, bicycle, amenity and landscape with every row sourced.
+
+**S5. Sheet set and exports.**
+- Build: SP-1 to SP-3 and SP-5 on the existing sheet engine, SP-4 once the section 19 grading sheet exists, new DXF layers, GeoJSON and CSV, UI polish (overlays off by default, one primary action per step).
+- Tests first: DXF round trip (closed polylines, label areas to 0.01 m2, layer names), an independent DXF audit with no errors, PDF page count and sheet sizes, GeoJSON layer list, statistics CSV equal to the on-screen table, parking-only sheet unchanged, Playwright at 1440 and 400 px in light and dark that the first view has no overlays on and each step shows one primary button.
+- Accept when: the RA fixture exports a sheet set that opens cleanly in AutoCAD and QGIS.
+
+### 20.10 Not covered in v1
+
+Architectural floor plans, unit layouts and building code analysis beyond fire access (spatial separation, exits, sprinklers); underground parking layout (aisles, columns, ramps, structure) beyond a quantity and extent; indoor amenity and bicycle room layouts; certified vehicle tracking, fire apparatus dimensions and turntables; hydrant placement; sun, shadow and wind studies; lighting photometrics; exterior path and ramp checks under O. Reg. 191/11 until the text is read; planting species, tree inventory and protection plans; snow storage and lay-by or drop-off rules (no Toronto number found); drive-through facilities and fuel stations; servicing and utilities; traffic and transportation studies; POPS, heritage and phasing; condominium and POTL legal descriptions; development charges and pro formas; non-Toronto waste, loading, bicycle and fire rules until their rulesets are transcribed; planning more than one parcel at a time; changes flowing back from a site plan to its subdivision.
+
+### 20.11 Open questions
+
+Items P1 to P14 in `rulesets/OPEN_QUESTIONS.md` under "Site plan (open)", and P15 onward from the best-practice study. They cover the OBC fire access edition, Toronto Fire Services apparatus, the waste requirements revision, parking and bicycle zone maps, guideline status and which document applies, angular plane origins, soft landscape rules, other zones, the coverage and gross floor area definitions, accessible exterior paths, private streets, underground parking, driveway spacing and sight triangles, snow storage and drop-off (no standard found), and Toronto Green Standard status.
+
+### 20.12 Layout rules, statistics forms and elements from best practice
+
+From a review of 40 public Ontario planning documents (17 site plan sheets, guideline extracts, community plans; `research/site-plan-best-practice.md`). Every value is an observation of what published examples show. Law and guidance stay apart as in 20.1: a rule below that has a number becomes a ruleset item (kind `rule` or `guideline`) with a citation and a maintainer check before a generator uses it; until then the generator uses the parameter the user enters, or the layout rule without a number. Build: Phase 12.
+
+**Layout rules** (the generators in 20.5 follow them; each is a design preference unless a ruleset says otherwise):
+
+1. **Servicing on the flanking street or an internal driveway.** Underground ramp, loading, waste and transformer go on the flanking street or an internal private driveway, never the principal frontage (7 of 8 sites with structured parking). A lot with one street only gets the smallest entrance the parking approach allows, with no ramp where a car elevator is chosen.
+2. **No surface parking between a building and the principal street** (0 of 17 sheets show it). Buildings face every public frontage (13 of 17); parking goes behind, under or at the ends of blocks. A small block may take parking on one side.
+3. **Entrance and racks on the principal street.** The principal entrance, lobby, retail door and short-term bicycle racks occupy the street face.
+4. **Mews for townhouse blocks.** Stacked and back-to-back blocks sit in pairs around a landscaped pedestrian mews (observed 10 to 11 m) with parking on the outside; bars on a mid-rise site may be paired around a planted court (observed 8 to 13 m). A **frontage class** (principal, flanking, rear lane, servicing) decides what may face each street, and dual-frontage townhouses on a perimeter put garages on the private road side.
+5. **Fire route** touches every entrance and the street frontage, and stays apart from waste and loading (20.5 step 3).
+6. **Vehicle access** at the corner away from the busiest street, with a throat before the first conflict (a ruleset value; observed 25 to 30 m), shared mid-block driveways where possible.
+7. **Visitor parking** clustered at block ends and corners, not along block fronts; **waste pad** at a block end or the loop entrance, clear of the fire route; **snow storage** after waste placement as a quantity and area (no standard found); **drop-off** as a lay-by or a courtyard loop, side or rear where guidance asks.
+8. **Amenity.** One contiguous outdoor area of at least half the total, central, with direct access from indoor amenity; a children's area as a named subset; podium terrace and roof area as quantities.
+9. **Constraint buffers** (top of slope, drip line, wetland, floodplain, conveyance line) are hard no-build bands read through an `importConstraints` pre-step (section 21 gives the constraint). The setback distance is a ruleset item, never a literal.
+
+**New elements** (added to the table in 20.3; each with `id`, `source` and the usual pin behaviour): `Mews` (polygon, width, between block faces); `DropOff` (lay-by or loop); `SnowStorage` (rectangle and area); `SightTriangle`; `ServiceStructure` (transformer with clearance box, gas meter, Siamese connection, hydrant, community mailbox); `Easement` (polygon and width); `NaturalFeatureBuffer` (kind: top of slope, woodland drip line, wetland, floodplain, creek; distance from a ruleset or the user); `Phase` or severance boundary; `RetainedBuilding` (heritage); `ParkingStructureExtent` (already in the model as the underground extent); `Frontage.role` (principal, flanking, rear lane, servicing). `Building.type` gains `stacked_townhouse`, `back_to_back_townhouse`, `dual_frontage_townhouse` and `live_work`. Common area and amenity blocks (private) have their own block purpose and legend entries ("common area", "amenity area", "snow storage").
+
+**Entry presets** (20.2): apartment (tower on podium), mid-rise, stacked and back-to-back townhouse community, street townhouse infill, mixed use with ground commercial, planned unit development. "Plan this block" gains a townhouse variant that carries the frontage edges and lot lines.
+
+**Statistics, three output forms.** The row order of 20.6 follows the sampled sheets (site, zoning, height, floor area, coverage, landscape, units, density, parking, bicycle, amenity, setbacks, notes). `siteStatistics` renders three forms:
+
+| Form | Layout | Use |
+|---|---|---|
+| **A** | A single-column list of rows, in the order above | Default; metric, with an m2 and ft2 toggle |
+| **B** | Three columns, **requirement, required, provided**, with the clause reference in the first column and a delta column | Relief mode: each row carries the citation and delta of the violation shape, and a provided value beyond the control is a relief flag (the variance threshold defaults are open) |
+| **C** | One column per lot or unit: lot area, frontage, unit width, front, rear and side yards, height, landscaped area percent, encroachments, parking, driveway width | Freehold townhouse and stacked-town sites |
+
+Rows added: unit mix with average areas, density three ways (units per hectare net and gross, and FSI), parking required and provided with the printed ratio and a visitor row, bicycle long and short term, amenity by level (indoor, grade, podium, roof) with a per-unit figure and the communal share at grade, soft, hard and building shares (the ruleset names the landscaped area definition), snow storage area, waste pad area, hydrant and Siamese distances, and the list of tower separations.
+
+**Sheet conventions** (20.8): general notes (waste, tree protection, fire route, site notes) at the left; a full-height right title block with revision table, empty seal box and key plan; statistics in form B; a landscape sheet with plant schedule, soil volume table and canopy calculation box; a scale series chosen by site area (observed 1:75 to 1:750); a legend of the observed symbols and hatches; the observed line types as the DXF layer standard (property line heavy dash-dot, setback thin dash, fire route red long-dash, underground extent red short-dash, severance or phase line magenta dash, easement dash-dot with its width, existing trees dotted); an optional aerial background layer.
+
+**Not covered:** several parcels at a time, condominium and freehold lots inside one site reported together (open), phasing, and snow storage rates.
+
+---
+
+## 21. Survey and title constraint review
+
+When a plan of survey or a topographic survey is imported, Plot reads it for the constraints it carries (easements, rights-of-way, reserves, road widenings, encroachments, limit lines and things that look like unregistered constraints), shows them as a short review on Step 1, lets the person decide what to do with each, and flags overlaps through the Check step and the exported sheets. Research: `research/topographic-surveys.md` (what a topo shows, layer and abbreviation habits), `research/ontario-plans-of-subdivision-and-survey.md` and `research/title-and-survey-reading.md` (parcel registers, how constraints appear on drawings, what planning does with them). Code: `src/survey/` (pure, no UI imports) and `src/app/` for the wiring. Status: first version built (December 2026); the title layer, constraint treatments, evidence states and generator exclusions of sections 21.11 to 21.15 are specified and not built (Phases 7 and 8 of section 14).
+
+### 21.1 Principles
+
+- **Survey facts, not standards.** A constraint is something the survey or title says exists. Nothing in this section sets a width, a distance or a setback that a by-law would, so no ruleset is involved. The only numbers in code are recognition heuristics (how far a label can sit from its line, the fallback width of a reserve drawn as a line), each named and commented in `src/survey/patterns.ts`.
+- **Guesses are shown as guesses.** Every constraint carries a confidence (high, medium, low) and its source (layer, label text, instrument, part, plan). The person confirms or overrides each one.
+- **The person decides.** Each constraint has one of three statuses, and a single global switch can set them all aside.
+- **Nothing silent.** A label that matched but could not be tied to geometry is kept as a constraint with no geometry and low confidence, and an instrument label that belongs to nothing is listed as unplaced. Ignored constraints are noted on exported sheets.
+- **Survey facts and title facts, kept apart.** A constraint's evidence lists which documents mention it (a survey, a reference plan, a draft plan, an engineering sheet, a pasted parcel register). The review never claims completeness: it shows what the supplied documents say.
+- **Privacy.** Fixtures use invented values only (instrument `TEST-0001`, plan `66R-00001`). No real survey, name, address, firm, PIN or instrument number appears in code, fixtures or docs.
+
+### 21.2 Detection
+
+`reviewSurvey({ entities })` takes parsed DXF entities (polylines open or closed with their layer, and TEXT or MTEXT with position) in metres and returns `SurveyConstraint[]`, plus unplaced labels and counts. `readSurveyEntities(dxfText)` reads them with `dxf-parser`, applying `$INSUNITS` as the survey import does, so constraints land where their layers do.
+
+Kinds and how they are recognised (all patterns in `src/survey/patterns.ts`, matched upper case after MTEXT codes are removed):
+
+| Kind | Layer name | Label text |
+|---|---|---|
+| `easement` | EASE, ESMT, EASMT | EASEMENT, ESMT, EASMT, with INST. NO. / INSTRUMENT and PART n ON PLAN 66R-, 4R-, 43R- |
+| `right-of-way` | ROW, R.O.W., RIGHT-OF-WAY (existing); PRIVATE ROAD or ROW; UNOPENED or ROAD ALLOWANCE | R.O.W., RIGHT OF WAY; PRIVATE R.O.W.; UNOPENED ROAD ALLOWANCE |
+| `reserve` | RESERVE | 0.3 m RESERVE, RESERVE |
+| `road-widening` | WIDEN | WIDENING, ROAD WIDENING, with part and plan |
+| `encroachment` | FENCE, HEDGE, WALL, BLDG (association only; a layer alone is not an encroachment) | FENCE 0.4 m N OF LINE, BLDG 0.2 m OVER, ENCROACHMENT |
+| `limit-line` | TOB, TOP-OF-BANK; FLOOD, REGUL, HAZARD; DRIPLINE | TOP OF BANK; FLOODPLAIN, REGULATION LIMIT; DRIPLINE, TREE PROTECTION ZONE |
+| `possible-unregistered` | HYDRO line or corridor, utility corridor, pipeline, transmission; WATERCOURSE, CREEK, STREAM, DITCH | OVERHEAD HYDRO LINE, UTILITY CORRIDOR, PIPELINE, WATERCOURSE |
+
+Right-of-way has sub-kinds (`existing-road`, `private-road`, `unopened-road-allowance`); limit lines have `top-of-bank`, `floodplain`, `dripline`; possible unregistered constraints have `utility-corridor`, `watercourse`; encroachments have `fence`, `structure` and record the subject, distance and direction the label states.
+
+**Association.** A layer that says what it is makes a constraint out of every polyline on it. A label is then tied to (1) the nearest shape of its own kind within the association radius, else (2) the nearest shape that is not annotation, topography or the property boundary (a label inside a closed strip counts as distance zero, but only for strips under a quarter of the drawing's area, so lots and sites never swallow labels), else (3) a shape of its own kind on a matching layer up to three times that radius away. A label with an instrument number, part or plan reference and no kind word attaches to the nearest registered constraint (easement, right-of-way, reserve, widening) and is otherwise reported as unplaced. A line with no stated width has none; a reserve drawn as a line takes its stated width, or the usual 0.3 m.
+
+**Possible unregistered constraints.** A hydro, pipeline or watercourse shape that lies within a metre of a registered constraint is taken to be that constraint and dropped. One that does not is kept at low confidence: the survey shows something there, and no easement label explains it.
+
+**Confidence and default status.** High: the layer and a label agree. Medium: a layer alone, or a label whose shape is very close. Low: a label tied to a distant shape, a label with no shape, and any unlabelled possible unregistered constraint. Default status is `respect` for registered kinds and limit lines at high or medium confidence, and `needsDocumentation` for encroachments, possible unregistered constraints and anything at low confidence.
+
+### 21.3 The constraint
+
+```
+SurveyConstraint {
+  id               stable within one review ("sc-1")
+  kind, subKind
+  label            short plain text for lists
+  geometry         polygon, or line with an optional width (m), or null
+  source           { layer, text, texts[], instrument?, part?, plan? }
+  confidence       high | medium | low
+  defaultStatus    respect | needsDocumentation | ignore
+  encroachment?    { subject, distance, direction }
+}
+```
+
+Section 21.11 extends it with the title fields (`role`, `lifecycle`, `holderClass`, `inGross`, `statedWidth`, `statedPurpose`, `pin`, `evidence[]`, `match`) and section 21.12 with the treatment.
+
+A line with a width covers a strip of that width centred on it. A line with no width covers no area and is checked by the length of it inside an element.
+
+### 21.4 Status and project state
+
+Each constraint has three separate fields (section 21.12): a **check status** that the person sets, a **treatment** that the person sets per type, and an **evidence** state that Plot computes. The check status is `respect`, `needsDocumentation` or `ignore` (with an optional reason). The project stores `doc.survey`, which is saved with the project, its scenarios and undo history under the existing `plot:` storage prefix:
+
+```
+doc.survey = { fileName, source: 'dxf' | 'pdf', constraints[], choices{ id -> { status, reason? } },
+               ignoreAll, checklist[], note? }
+```
+
+`choices` holds only what the person changed; a change back to the default leaves no trace. The global switch `ignoreAll` ("Ignore all survey and title constraints") makes every constraint ignored for the checks and the sheet notes without losing the individual choices. Constraint geometry is kept in project local metres: on import it is reprojected and shifted exactly like the boundary and reference layers (or by the ground's shift for a topo). Saved projects without `survey` open with none. A malformed saved review is cleaned, never trusted.
+
+A topographic survey DXF is reviewed too, when the project has no review yet; an existing review is never replaced.
+
+### 21.5 Checks
+
+`checkSurvey(survey, elements)` is pure. Elements are lots, apartment envelopes, parking (stalls and aisles) and streets (right-of-way polygons).
+
+- **Respected** constraints with geometry produce a violation for each element that overlaps them: `ruleId` `survey.<kind>`, `citation` the survey (file, layer) with the instrument, part and plan where the plan names them, `comparator` max, `required` 0, `provided` the overlap (m2 for an area, m for a line), `delta` provided minus required, `geometryRef` the element id. Overlaps at or under the repository geometry tolerance (1e-6) are not overlaps.
+- A street is not checked against a right-of-way or a road widening: a street is meant to meet them.
+- **Needs documentation** items are listed as open items, not violations. A respected constraint with no geometry is an open item too ("no line on the survey to check").
+- **Ignored** constraints are listed with their reasons. With the global switch on, nothing is a violation or an open item.
+- `respectedRegions(survey)` returns the respected areas as keep-clear polygons. **No generator takes exclusions yet** (the road, lot and parking generators take a boundary and rules only), so today the layout is checked and reported, not changed. Feeding `respectedRegions` to the generators is Phase 7 and needs its own tests; the semantics it must follow, which also change the checks above, are in section 21.13 (an easement constrains building envelopes, not lot polygons).
+
+### 21.6 PDF surveys
+
+A PDF is read in the browser with pdf.js (`pdfjs-dist`, Apache 2.0), loaded only when a PDF is opened. `src/survey/pdfReview.ts` runs the same text patterns over the text runs, grouped into lines, with each hit attaching an instrument, part or plan found on the same line or just below. The result is a checklist, not geometry: kind, the text found, the page, an approximate place on it ("upper centre") and the instrument, part and plan where present. The person traces the item on the plan with the drawing tools or confirms it, or dismisses it; open items appear on the Check step. A PDF with no text (a scan or an image) is reported as such, with no OCR in this version. Phase 8 reads a PDF's layer names (optional content) into the same layer rules as DXF layers, reads rotated text and leader lines, and reads a parcel register PDF as text grouped by columns (a register scan with no text is reported as such); the vector import of section 4.6 gives a PDF geometry once the user has placed it.
+
+### 21.7 The UI
+
+- **Step 1.** After a survey import, "Survey review: N constraints found" with a list: label, kind, layer, confidence, label text, a status selector (and a reason box for ignored ones), a Show button that frames the constraint, the global switch, and a "Show constraints on the plan" switch. The overlay is on only while reviewing: it turns on after import and goes away when the person leaves Step 1. Hovering an item emphasises it on the plan even with the overlay off. There is no primary button in the panel; the step's one primary action stays Next.
+- **Step 4, Check.** "Survey and title constraints": one verdict line (overlapped, open, ignored), overlaps by constraint with the citation and a Show button, open items, and a line naming what was ignored. It says the generators do not yet keep clear of constraints.
+- **Palette.** "Survey constraints: show or hide on the plan" and "ignore all or respect them".
+- **Colours.** Respected: red, light fill. Needs documentation: dashed orange. Ignored: faint dotted line.
+- **Title section (Phase 8).** A second section beside the constraint list: the pasted register summary, the instrument list with each instrument's layout effect, a "Not matched on any drawing" list, and the evidence state on each constraint. The once-only statement of section 21.15 appears at its top.
+
+### 21.8 Exports
+
+Exported sheets (the draft plan, registered plan and site plan sheets, and the basic site and subdivision plans) add a note listing every ignored constraint with its layer and reason, in the sheet's capitals; with the global switch on, the note says all constraints read from the survey were ignored. Nothing is added when nothing is ignored.
+
+### 21.9 Fixtures and tests
+
+`scripts/make-survey-fixture.ts` writes `fixtures/survey-constraints-synthetic.dxf` (a made-up 120 m by 80 m lot with an easement carrying instrument `TEST-0001` and part 2 on plan `66R-00001`, a 0.3 m reserve, a road widening part 1, an existing right-of-way, a fence 0.4 m off the line, a top of bank line, an unlabelled hydro corridor and topographic noise), `fixtures/survey-constraints-synthetic.pdf` (the same labels as a vector PDF) and `fixtures/survey-scanned-synthetic.pdf` (one image, no text). All are synthetic and say so. Tests (`test/survey/`, `test/app/survey-review.test.ts`, and the Playwright run) cover detection on the fixture, label association, every pattern, the statuses and the global switch, saving and cleaning, the checks, the sheet notes, the PDF text review and the scanned PDF, and a property test that constraint geometry stays within the survey extent (a widened line within its half width).
+
+### 21.10 Not covered
+
+Layer names and labels in real surveys vary by firm, region and decade: the pattern lists are guesses to be extended against real, anonymised files from the maintainer's practice. Not read: DWG (convert to DXF), blocks and ATTRIBs as labels, arcs and bulges in polylines, text rotated along a line, leader lines, dimension text, hatches, imperial lengths in labels, non-English labels. A PDF review has no geometry, scans are not read, and a PDF's page is not tied to a coordinate system. A survey is not tied to a legal description except through the title layer of section 21.11: instrument numbers, PINs and Parts are copied as written and matched to drawing labels, never looked up or verified. Setback and buffer distances from limit lines (for example from a top of bank) are standards and belong in rulesets; this review only reports the line. Generators do not yet avoid constraints (Phase 7). A topo import does not replace an existing review, and constraints from two files are not merged.
+
+### 21.11 The title layer
+
+An optional second input. The person pastes (or opens as a PDF with a text layer) one or more parcel registers; Plot parses them locally into `TitleParcel` records and **joins them to the drawing constraints** by instrument number, PIN and Part. Nothing is looked up or fetched. Basis: `research/title-and-survey-reading.md`.
+
+```
+TitleParcel {
+  pin, suffix, registryOffice?, estate, qualifier,
+  description, descriptionParsed { lotConcession, blockPlan, parts[], excepted[], subjectTo[], togetherWith[] },
+  lineage [{ kind, fromPin }], printedOn, noDealingsIndicator, pagesSeen, pagesTotal,
+  instruments: TitleInstrument[]
+}
+TitleInstrument {
+  number, date, type, instrumentClass, partiesFrom[], partiesTo[], remarks, deleted,
+  roleForThisPin: burden | benefit | neutral | unknown,
+  layoutEffect: geometry | possible | process | none,
+  partRefs [{ parts[], plan }], linkedConstraintIds[]
+}
+```
+
+- **Parsing.** Header and PIN, the description block, qualifier text (shown, never interpreted), lineage, instrument rows (columns split on runs of spaces), deleted markers (history, never constraining), the no dealings flag and the page count against the pages supplied. The description's `SAVE AND EXCEPT`, `SUBJECT TO` and `TOGETHER WITH` clauses give parts, excepted parts, burdens and benefits. Direction comes from the parties: the owner in "parties from" is burdened, in "parties to" benefits (a practice, tagged to verify in the research note). Party names are kept only as the user pasted them, in memory, and are left out of exports, saved fixtures and logs.
+- **Instrument classes** (`instrumentClass`): easement, right of way, expropriation, covenant, agreement, notice, by-law, airport zoning notice, restriction, order, plan reference, declaration or certificate, lease, charge, charge-related, transfer, housekeeping, unknown. Each class has a `layoutEffect`; charges and leases have no geometry but are process items.
+- **Extended constraint fields.** `role` (burden, benefit, adjoining burden, conveyed adjoining, unknown), `lifecycle` (existing, proposed, to release, to relocate, removed per drawing), `inGross`, `holderClass` (a class: municipality, region, utility, transit, conservation, neighbour, crown, unknown; never a name), `statedWidth`, `statedPurpose`, `pin`, `evidence[]` (source, document, label text, lifecycle word) and the computed `match`.
+- **Kinds added or sharpened:** easement sub-kinds (utility, municipal service, access, drainage, right to enter, in gross, maintenance, overland flow, support); reserve (0.3 m, block); road widening (widening, daylight triangle, corner rounding, sight triangle; conveyed and proposed kept apart); covenant or agreement and height or use limit (airport zoning), both with no geometry unless an instrument or plan gives it; lease and charge (process only).
+- **Title-only items** (an instrument of a layout-relevant class with no matching label) and **plan references on title that no drawing cites** are listed with their documentation prompts. A register that names no encumbrances at all reports "no encumbrance information was supplied", not "no constraints".
+- **Project prompts:** no register supplied ("constraints on title are unknown; only what the survey shows has been read"); register print date beside survey date (flagged as older, without a number of years, which would be a standard); the qualifier; a page count mismatch; a topographic survey is not a boundary or encumbrance source; a PIN or Part on the survey that matches no supplied instrument.
+- **Documentation prompts** per constraint (needed, have, not applicable): the registered instrument; the reference plan showing the Part; the holder and whether in gross; consent for a relocation; a registered release for a release; a crossing or encroachment agreement for a build-over; a surveyor to plot a sketch-only easement; for a covenant or agreement, who benefits and whether the proposal conflicts. Plot lists what a document would be needed; it never says an easement can be built over, relocated or released.
+
+### 21.12 Check status, treatment and evidence
+
+Three fields, set by different people for different reasons, never merged.
+
+1. **Check status** (the person sets it; drives the geometry checks): `respect`, `needsDocumentation`, `ignore`, as in 21.4. The global switch stays and, when on, its exported note says title items were set aside too.
+2. **Treatment** (the person sets it; says what the proposal does with the item). It is offered per **type**:
+
+| Type | Treatments offered |
+|---|---|
+| Right-of-way | keep as road or driveway; keep as paved through-way; release or relocate by agreement; ignore |
+| Easement | keep as open soft landscaping; count in landscaped area (soft, hard, parking and driveway allowed, no building); ignore |
+| Reserve, road widening, daylight triangle | convey (the land leaves the lots and blocks) |
+| Limit line (top of bank, floodplain, dripline) | keep outside, with a setback (the distance is a ruleset item with a citation or a user entry, never a label or a literal) |
+
+   A proposed new easement or conveyance created by the layout carries lifecycle `proposed` and appears in the "to grant or convey" list; it is not tested against itself.
+
+3. **Evidence** (computed and shown, never set by the person): `title and drawing` (the same instrument number, PIN or Part appears on a drawing and in the register supplied), `drawing only`, `title only`, `conflict` (two drawings give different lifecycle words, or a drawing and the register disagree). Plot shows "same instrument number appears on the drawing and in the register supplied", never "title confirmed".
+
+**The person confirms the type.** Plot proposes a type (servicing, hydro or other utility, access, and the rest) from the label, purpose words and instrument class; a type stays a suggestion until the person confirms it. The type then sets the default treatment and the default limits.
+
+**Default limits by type** come from a ruleset (kind `survey-constraint`; `rulesets/` file to be created), each with a source or an entry in `rulesets/OPEN_QUESTIONS.md`; none is invented in code:
+
+| Type | Default limits (as the person has described them) |
+|---|---|
+| Servicing easement | no building; no trees over the pipe |
+| Hydro or utility corridor easement | no building; low planting only |
+| Access easement or right-of-way | passable and connected (a through-way that stays open and joins the street network) |
+
+Until a maintainer has attached a source to a limit its status is `open-question`, it is shown as "no standard loaded", and no numeric height, depth or distance is assumed.
+
+**Release and relocation.** A treatment of release or relocation keeps the old geometry **respected** until the person records that the document exists ("release registered", with a reference). Only then is the old geometry dropped from the checks, and it stays on the exports as "to be released" because the plan must still show it until it is registered. Conflicts between drawings and title-only items are flagged in the list and on the Check step, with the prompt asking which is current and for the registered release if an item is shown removed. Plot never picks one drawing over another.
+
+### 21.13 Violation semantics
+
+These replace the single keep-clear rule of 21.5 once Phase 7 is built.
+
+- **Easements constrain buildings, not lots.** An easement overlapping a building envelope, building, apartment footprint or (by its type's default limits) a tree over a pipe is a violation of the type's limit. A **lot or block overlapping an easement is information**, "lot is burdened", and the draft plan shows it as "subject to easement".
+- **Conveyed land is not lot land.** A widening, daylight triangle, corner rounding or reserve that is conveyed (or already conveyed and outside the parcel) overlapping a lot or block is a **violation**; lot and block areas exclude it.
+- **Streets and parking over easements** are not violations. They are open consent items, "crossing or encroachment agreement needed", naming the holder class. Pipelines, high-voltage corridors and gas mains may need stronger handling (to verify, `rulesets/OPEN_QUESTIONS.md`).
+- **Municipal servicing easements** may host trails or landscaping: the treatment "keep as open soft landscaping" is allowed and not blocking.
+- **Access easements and rights-of-way** are checked for the treatment chosen (kept passable and connected, or released by agreement).
+- **Generators.** `respectedRegions` becomes three kinds of input: holes in blocks (conveyed land and limit-line setbacks), building-only keep-clear regions (easements), and connected-through-way regions (access). How the lot placer takes the building-only regions without cutting the lots is an open question.
+
+### 21.14 Survey pattern fixes (documentation only; fixed in code in Phase 7)
+
+The sampled documents show these gaps in `src/survey/patterns.ts` today. They are recorded here so Phase 7 fixes them with tests. Nothing in this section has been changed in code.
+
+1. **Reserve matches tract names.** `\bRESERVES?\b` reads "... INDIAN RESERVE" as a 0.3 m reserve, and the layer pattern `RESERVE` matches any layer containing the word. Fix: reject tract names, accept "0.3 m RESERVE", "(0.30M RESERVE)" and "ONE FOOT RESERVE", and exclude "RESERVE FUND".
+2. **Instrument numbers only after the word INST.** Real labels also use "AS IN AB000001" and "TOGETHER WITH 000004" with no word INST. Fix: accept a bare instrument after `AS IN` and `T/W` only, never as a free-standing match, so lot and drawing numbers are not read as instruments. Do not validate the prefix letters.
+3. **No PIN pattern.** Fix: read "PIN 00000-0001 (LT)" with variable spacing and dashes, and the suffix (LT, R, LTC).
+4. **Plan numbers need a hyphen.** `PLAN_PATTERN` requires "66R-00001". Fix: also read "66R00001" and "9R 1234", registered plans (`M-001`, `99M-001`, "PLAN 645"), keeping the written form and treating digits-equal forms as one plan.
+5. **Part numbers can swallow plan digits.** `PART_PATTERN` can read the digits of "PART 1, 99R-00001" as a second part. Fix: look ahead so a plan number is never a part.
+6. **Missing kinds and phrases.** Closed road ("CLOSED BY BY-LAW ... AS IN INST."), public highway by by-law ("ESTABLISHED" or "DEDICATED AS PUBLIC HIGHWAY BY BY-LAW"), right to enter (an easement-family item), easement in gross (sets `inGross`), "PROPOSED WIDENING" in a box, daylight and sight triangles and corner roundings, original road allowance as its own sub-kind (today grouped with unopened), spaced PIN digits.
+7. **Base information creates a widening.** "DEDICATED BY REGISTERED PLAN", "WIDENING BY DEPOSITED PLAN" and "AS IN INST." widening wording describes land already conveyed. Fix: read it as conveyed-adjoining base information, not a new widening to respect.
+8. **No direction.** "SUBJECT TO" and "S/T" mark a burden, "TOGETHER WITH" and "T/W" a benefit. Fix: set `role`.
+9. **Width and purpose.** `WIDE_PATTERN` reads the width only. Fix: also read the purpose words in "6.0 M WIDE GRANULAR SERVICE EASEMENT" (storm, sanitary, watermain, service, hydro, utility, telecom, drainage, access, maintenance, pedestrian, walkway, trail, overland flow, support).
+10. **Lifecycle words.** Read EX., EXISTING, PROPOSED, FUTURE, REMOVED, RETAINED and TO BE RELEASED, ABANDONED, DISCHARGED, CONVEYED, GRANTED, REGISTERED, RELOCATED, DELETED.
+11. **False positives to test:** easement in notes that say what is not shown, "PART OF LOT" read as a plan Part, plan-shaped numbers in addresses and title blocks, instrument-shaped drawing numbers.
+12. **PDF reading.** Layer names (optional content) are not fed to the layer rules, and rotated text and leader lines are not followed (21.6).
+
+### 21.15 Exports and required statements
+
+- **Exports.** The draft plan and site plan sheets add: a shaded polygon for each retained easement labelled "PART n PLAN xxRxxxxx SUBJECT TO EASEMENT AS IN INST. xxxxxx" when the person has supplied the part and the instrument; proposed easements labelled by purpose and width; an "easements, conveyances and reserves" table; the "to be released" note of 21.12; the note of ignored constraints of 21.8; and the Planning Act s. 51(17)(l) line (restrictions affecting the land, including restrictive covenants or easements), filled from the review, saying "as shown" only when every known item is drawn.
+- **The statement, once.** One-time wording in the review panel (a banner the person dismisses), repeated on exports and in the docs: Plot is a planning tool and gives no title opinion. It does not search title or interpret instruments. Instrument, part and plan numbers are copied as written and never verified. A constraint list shows what the supplied documents say and is incomplete by nature; "no constraints detected" means none were found in the files read. A topographic survey is not a boundary or encumbrance survey, and a register is a snapshot as of its print date. Confirm locations, parts and boundaries with an Ontario land surveyor and title, easements, covenants, releases and registration with a lawyer.
+- **Words Plot output avoids:** "approved", "cleared", "title confirmed", "free of easements", "registrable", "certified". It never turns an old right to enter or a sketch-only easement into a precise polygon without a surveyor's Part.
+- **Fixtures (Phase 8).** An invented parcel register fixture, and an invented register and survey pair with deliberate mismatches: an instrument on title missing from the survey, an easement on the survey missing from title, a part number mismatch and a conflict between two drawings; tests for each new pattern, including tract-name false positives. Invented identifiers only.
+
+### 21.16 Open questions
+
+Which layer naming standards to add first (Toronto CADD, municipal and conservation authority conventions). Whether limit lines should take a user-entered buffer, with its citation, as a ruleset item. How generators should take exclusions (as holes in a block, as a keep-clear input to the lot placer, or both; building-only regions for easements). Whether PDF items should be traceable with a dedicated tool. Whether to read register PDFs or paste only. How to treat easements through proposed streets. Which holder classes need stronger treatment. How to show a lot burdened by an easement on the draft plan. The source for each default limit by type (21.12). Items T1 onward and D1 onward in `rulesets/OPEN_QUESTIONS.md`.
+
+---
+
+## 22. Park system
+
+Plans the open space of a subdivision before its streets and lots: how much parkland is needed, which parcels count toward it, what the park system reports, and how its parks, trails and greens are arranged. Research: `research/site-plan-best-practice.md` section 4 and `research/plan-conventions.md` section 6. Code goes in `src/generators/parks/` (pure functions, no UI imports, runnable in `gen.worker.ts`); the land budget and parkland calculation stay in `src/yield/` (section 18). Status: spec only, nothing built (Phase 9 of section 14).
+
+### 22.1 Principles
+
+- **Every standard comes from a ruleset with a citation.** Observed defaults in this section (parkette and park sizes, walking distance, trail width, cluster values) are design defaults taken from published examples. They are labelled "Observation from published examples, not a standard", live in `patterns/presets.json` as pattern values and not in `rulesets/`, and are never shown as a requirement.
+- **The user decides.** The requirement can be overridden, and every override is labelled "User input" with the ruleset result beside it.
+- **Reserve first.** Parks and trail corridors are reserved before the streets and lots are generated (22.6), so the road and lot solvers work on what is left, not the other way round.
+- **Nothing silent.** A parcel excluded from the ledger says why. A style that cannot be placed on the site says why.
+
+### 22.2 Parkland requirement
+
+The requirement comes from `computeParkland` (section 18: Planning Act s. 42 and s. 51.1, with any municipal policy such as Toronto Chapter 415) and is shown as before, with its citation and status. The user may override it with one of:
+
+| Override | Input | Example use |
+|---|---|---|
+| Fixed area | hectares | A negotiated dedication |
+| Percent of gross | percent of gross site area | A secondary plan target |
+| Per 1,000 people | hectares per 1,000 population, using persons per unit from section 18 | A municipal target expressed per capita |
+| Per unit | square metres or hectares per dwelling unit | A rate applied to the unit count |
+
+The override is always labelled "User input"; the ruleset result stays visible beside it with the delta. No default rate is shipped in code. (A published example target of 4.0 ha per 1,000 population appears in the research note as an observation only.)
+
+### 22.3 Parcels-that-count ledger
+
+Every park, open space and related parcel carries a flag **counts toward parkland** or not, with a reason, in one ledger table beside the land budget.
+
+- **Defaults counted:** parks, parkettes and urban squares or plazas that meet the ruleset's minimum size and frontage where it has one.
+- **Defaults not counted:** stormwater ponds and infiltration areas, utility access and installations, mid-block connections, natural hazard lands.
+- **Toggles, each with a default and a citation or an open question:** retained tree groups inside parks, trails, plazas under the minimum. The defaults come from the municipal policy in force, not from the examples; where the ruleset is silent the toggle is off and an open question is listed (`rulesets/OPEN_QUESTIONS.md`, K heading).
+- The user can flip any flag; the ledger records "User input" for the change.
+
+### 22.4 Four reported numbers
+
+Reported side by side, each a `Metric` with a source (section 18):
+
+1. Park share of **gross** area (counted parcels over gross).
+2. Park share of **net developable** area (after takeouts in the land budget).
+3. **Total public greenspace** share of gross (adds natural features, stormwater, pathways and other open space to the counted parks).
+4. **Greenspace per 1,000 people** (total public greenspace over population, persons per unit from section 18).
+
+Example ranges from published plans, shown as observations and never as targets: park share 5 to 18 percent of gross; total greenspace about 29 percent on one greenfield community. Also reported: counted parkland by class (community, neighbourhood, parkette, square) against the style's hierarchy, percent of lots within the walking distance of a park by network distance (section 9), trail length per hectare, greenway continuity (fraction of loop closed), and parks adjacent to schools (count and percent).
+
+### 22.5 Three styles
+
+Each style is a pattern preset with editable parameters. The values below are defaults drawn from the published examples read for the research note and are **observations, not standards**.
+
+| Style | Parameters | Observed defaults (observations) |
+|---|---|---|
+| **Interspersed parks and parkettes** on a fine grid | Hierarchy counts or per-hectare rates (community, neighbourhood, parkette, square), sizes, walking distance, block-sized parkettes on the grid | Parkette 0.3 to 0.9 ha (median 0.47); neighbourhood park 2.0 to 2.6 ha; community park 5 to 10 ha; walking distance about 400 m on the network; roughly one parkette per 20 ha and one neighbourhood park per 65 ha in one plan |
+| **Connected greenway with trails** | Trail width, loop closure, node types (school, pond, park, trailhead), on-road and off-road split, minimum connectivity | 3.0 m off-road multi-use path; 1.5 m sidewalks; park next to a school (4 of 4 neighbourhood parks in one plan); pond as a node; greenway along a watercourse or utility corridor |
+| **Cluster subdivision** | Common open space share, central green size per unit, mews width, natural edge retention | Children's area 5 to 6 m2 per unit; mews 10 to 11 m between block pairs; landscape share 31 to 41 percent; net density 46 to 68 units per hectare (townhouse-only clusters) |
+
+Common to all styles (observations): a park block fronts a street on at least one side (8 of 8 in one sample); ponds often sit beside a park so the open space reads as one; walkway blocks of 3 to 6 m link cul-de-sac ends, parks and ponds; a natural heritage block is bounded by a trail or buffer line.
+
+### 22.6 Reservation before streets and lots
+
+1. The land budget (section 18) removes natural heritage, hazard and stormwater takeouts first.
+2. The park system generator reserves parcels for the chosen style and requirement: it places park, parkette, square and trail corridor parcels on the remaining land, preferring street frontage on at least one side, tree groups and natural edges to keep, and school blocks as neighbours where the user has placed them. The result is a set of reserved polygons with a program (`open_space`) and ledger flags.
+3. The road network and lot generators (sections 6 and 7) take the reserved parcels as fixed blocks, so streets are laid around and to the parks, and block length and mid-block connections (section 9) count the trail corridors.
+4. The user can drag, resize or pin any reserved parcel; the four numbers update. A reservation never changes a user-pinned street or lot.
+
+### 22.7 Not covered
+
+Park programming and design (play equipment, sports fields, planting), trail grading and structures, cost, cash-in-lieu valuation beyond section 18, credits for earlier conveyances, and any park requirement outside a ruleset or user entry.

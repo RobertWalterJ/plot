@@ -6,7 +6,11 @@ import { newId, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ComplianceMode } from '../rules/index.ts';
 import { arcThrough } from './arc.ts';
 import { reprojectSource, suggestTargetCrs, type GisImportResult, type GisSource } from '../io/gisImport.ts';
-import { localGeoref, type ProjectGeoref } from '../geo/crs.ts';
+import { localGeoref, transformPoint, type ProjectGeoref } from '../geo/crs.ts';
+import { readSurveyEntities } from '../survey/dxfEntities.ts';
+import { reviewSurvey } from '../survey/review.ts';
+import { newSurveyState, setChecklistState, setChoice, setIgnoreAll, transformConstraints } from '../survey/state.ts';
+import type { ConstraintStatus, PdfItemState, PdfReviewResult, SurveyReviewResult, SurveyReviewState } from '../survey/types.ts';
 import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referenceFromImport, rotateGeorefAbout, shiftPolygon, surveyOrigin, type SurveyPreview } from './georefTools.ts';
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
 import { applyPattern, curvedStreets, gridStreets } from './pattern.ts';
@@ -53,6 +57,8 @@ export interface GisFlow {
   error: string;
   /** Candidate under the pointer in the list, highlighted on the canvas. */
   hover: string | null;
+  /** The survey and title constraint review of a DXF, in the file's own coordinates (metres). */
+  review: SurveyReviewResult | null;
 }
 
 /** Placing a local sketch on the map: the draft placement, before it is kept. */
@@ -249,12 +255,19 @@ interface Store {
   setCompare: (ids: string[]) => void;
   setGeoref: (g: ProjectGeoref) => void;
   /** Start an import: read result in, with the file's own system if it names one. */
-  gisStart: (fileName: string, source: GisSource) => void;
+  gisStart: (fileName: string, source: GisSource, review?: SurveyReviewResult | null) => void;
   gisSetSourceCrs: (id: string) => void;
   gisSetTargetCrs: (id: string) => void;
   gisHover: (id: string | null) => void;
   gisUse: (candidateId: string) => void;
   gisCancel: () => void;
+  /** Keep a survey review in the project as it is (a local sketch import, or a PDF review). */
+  setSurvey: (survey: SurveyReviewState | null) => void;
+  /** Keep a PDF review: a checklist, no geometry. */
+  setPdfReview: (fileName: string, r: PdfReviewResult) => void;
+  setConstraintStatus: (id: string, status: ConstraintStatus, reason?: string) => void;
+  setSurveyIgnoreAll: (on: boolean) => void;
+  setChecklistItem: (id: string, to: PdfItemState) => void;
   startPlace: (crs: string, lon: number, lat: number) => void;
   placeMove: (dLocal: Pt) => void;
   placeRotate: (deg: number) => void;
@@ -442,7 +455,7 @@ export const useStore = create<Store>((set, get) => ({
 
   loadBoundary: (ring, others = []) => {
     set({ drawing: null, selection: {}, live: null });
-    get().run('Load site', { boundary: ring, others, georef: localGeoref(), reference: [] }, `load:${Date.now()}`);
+    get().run('Load site', { boundary: ring, others, georef: localGeoref(), reference: [], survey: null }, `load:${Date.now()}`);
     get().fit();
   },
   reset: () => {
@@ -538,8 +551,8 @@ export const useStore = create<Store>((set, get) => ({
   setCompare: (ids) => set({ compareIds: ids }),
   setGeoref: (g) => get().run('Coordinate system', { georef: g }, 'georef'),
 
-  gisStart: (fileName, source) => {
-    const flow = gisCompute({ fileName, source, sourceCrs: '', targetCrs: '', result: null, preview: null, error: '', hover: null });
+  gisStart: (fileName, source, review = null) => {
+    const flow = gisCompute({ fileName, source, sourceCrs: '', targetCrs: '', result: null, preview: null, error: '', hover: null, review });
     set({ gis: flow });
     if (flow.preview) get().frameTo(flow.preview.candidates[0]?.polygon.outer ?? flow.preview.reference.flatMap((l) => l.polygons.flatMap((p) => p.outer)));
   },
@@ -553,6 +566,14 @@ export const useStore = create<Store>((set, get) => ({
   gisSetTargetCrs: (id) => { const f = get().gis; if (f) set({ gis: gisCompute({ ...f, targetCrs: id }) }); },
   gisHover: (id) => { const f = get().gis; if (f) set({ gis: { ...f, hover: id } }); },
   gisCancel: () => set({ gis: null }),
+  setSurvey: (survey) => { get().run('Survey review', { survey }, `survey:${newId('k')}`); useUi.getState().setSurveyShow(survey !== null && survey.constraints.length > 0); },
+  setPdfReview: (fileName, r) => {
+    const survey = newSurveyState(fileName, 'pdf', [], r.items, r.status === 'no-text' || r.items.length === 0 ? r.message : undefined);
+    get().run('Survey review', { survey }, `survey:${newId('k')}`);
+  },
+  setConstraintStatus: (id, status, reason) => { const s = get().doc.survey; if (s) get().run('Constraint status', { survey: setChoice(s, id, status, reason) }, `survey-status:${id}`); },
+  setSurveyIgnoreAll: (on) => { const s = get().doc.survey; if (s) get().run(on ? 'Ignore survey constraints' : 'Respect survey constraints', { survey: setIgnoreAll(s, on) }, 'survey-ignore-all'); },
+  setChecklistItem: (id, to) => { const s = get().doc.survey; if (s) get().run('Survey checklist', { survey: setChecklistState(s, id, to) }, `survey-check:${id}`); },
   gisUse: (candidateId) => {
     const f = get().gis;
     const cand = f?.result?.candidates.find((c) => c.feature.id === candidateId);
@@ -563,10 +584,18 @@ export const useStore = create<Store>((set, get) => ({
     const others = f.result.candidates.filter((c) => c !== cand).slice(0, 8).map((c) => ({ label: `${c.feature.layer} polygon`, ring: shiftPolygon(c.polygon, origin).outer }));
     set({ drawing: null, streetDraft: null, selection: {}, live: null, liveStreets: null, gis: null });
     const doc = get().doc;
+    const from = f.result.sourceCrs, to = f.result.targetCrs;
+    const survey = f.review && f.review.constraints.length
+      ? newSurveyState(f.fileName, 'dxf', transformConstraints(f.review.constraints, (p) => {
+        const q = from && from !== to ? transformPoint(from, to, p) : p;
+        return { x: q.x - origin.x, y: q.y - origin.y };
+      }))
+      : null;
     get().run('Import survey', {
       boundary, others, streets: [], zones: makeRoot(boundary, doc.mode),
-      georef: georefFromOrigin(f.result.targetCrs, origin), reference: ref.layers,
+      georef: georefFromOrigin(f.result.targetCrs, origin), reference: ref.layers, survey,
     }, `survey:${newId('k')}`);
+    useUi.getState().setSurveyShow(survey !== null);
     get().fit();
     if (ref.dropped) set({ message: `${ref.dropped} survey features were left out of the reference layer to keep the project light.` });
   },
@@ -643,7 +672,15 @@ export const useStore = create<Store>((set, get) => ({
     set({ groundFlow: { busy: true, error: '' } });
     try {
       const ground = await importGround(fileName, bytes, get().doc.boundary);
-      get().run('Import topo', { ground }, `topo:${newId('k')}`);
+      // A topographic survey can carry easements, tops of bank and the like too. Review it unless the project already has a review;
+      // the constraints move by the same shift that places the ground on the site.
+      let survey: SurveyReviewState | null = null;
+      if (ground.format === 'dxf' && !get().doc.survey?.constraints.length) {
+        const review = reviewSurvey({ entities: readSurveyEntities(new TextDecoder().decode(bytes)).entities });
+        if (review.constraints.length) survey = newSurveyState(fileName, 'dxf', transformConstraints(review.constraints, (p) => ({ x: p.x + ground.shift.x, y: p.y + ground.shift.y })));
+      }
+      get().run('Import topo', survey ? { ground, survey } : { ground }, `topo:${newId('k')}`);
+      if (survey) useUi.getState().setSurveyShow(true);
       set({ groundFlow: { busy: false, error: '' } });
     } catch (e) {
       set({ groundFlow: { busy: false, error: e instanceof Error ? e.message : 'This file could not be read.' } });
@@ -691,6 +728,7 @@ export const useStore = create<Store>((set, get) => ({
       others: [],
       georef: localGeoref(),
       reference: [],
+      survey: null,
       engineeringId: 'toronto-dips/local-streets',
       streets: SAMPLE_SUBURB_STREETS.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })),
       zones: makeRoot(SAMPLE_SUBURB_SITE, 'subdivision'),
@@ -705,6 +743,7 @@ export const useStore = create<Store>((set, get) => ({
       others: [],
       georef: localGeoref(),
       reference: [],
+      survey: null,
       streets: SAMPLE_SUBDIVISION_STREETS.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })),
       zones: makeRoot(SAMPLE_SUBDIVISION_SITE, 'subdivision'),
     }, `sample:${Date.now()}`);

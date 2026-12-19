@@ -8,6 +8,8 @@ import { drawScene, screenToWorld, worldToScreen } from './draw.ts';
 import { chooseBasemap, drawBasemap, onTileLoaded, visibleTiles } from './basemap.ts';
 import { isGeoreferenced } from '../geo/crs.ts';
 import { drawCandidates, drawReference } from './drawSurvey.ts';
+import { drawConstraints } from './drawConstraints.ts';
+import { effectiveChoice } from '../survey/state.ts';
 import { drawDrawing } from './drawDrawing.ts';
 import { useFormalSheet } from './useSheet.ts';
 import { drawSubdivision, type SubScene } from './drawSub.ts';
@@ -85,6 +87,8 @@ export function Canvas() {
   const placeMap = useStore((s) => s.placeMap);
   const basemap = useUi((s) => s.basemap);
   const showReference = useUi((s) => s.showReference);
+  const surveyShow = useUi((s) => s.surveyShow);
+  const surveyFocus = useUi((s) => s.surveyFocus);
   const [, setTileTick] = useState(0);
   useEffect(() => { onTileLoaded(() => setTileTick((n) => n + 1)); return () => onTileLoaded(null); }, []);
 
@@ -324,6 +328,10 @@ export function Canvas() {
                   selectedStall: selection.stall,
                 });
                 if (showReference && !gis) drawReference(g, doc.reference, view);
+                if (doc.survey && !gis && (surveyShow || surveyFocus)) {
+                  const sv = doc.survey;
+                  drawConstraints(g, sv.constraints, (c) => effectiveChoice(sv, c).status, view, { all: surveyShow, focus: surveyFocus });
+                }
                 if (gis?.preview) {
                   drawReference(g, gis.preview.reference, view, 0.7);
                   drawCandidates(g, gis.preview.candidates, gis.hover, view);

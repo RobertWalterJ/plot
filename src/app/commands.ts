@@ -103,6 +103,8 @@ export function buildCommands(): Command[] {
   add('Site', 'Map source: OpenStreetMap', () => useUi.getState().setBasemap({ provider: 'osm' }), { keywords: 'basemap tiles' });
   add('Site', 'Map source: custom XYZ tiles', () => reveal({ step: 1, more: 'site', focus: 'basemap-provider' }), { keywords: 'basemap tiles url attribution' });
   add('Site', 'Survey reference layers: show or hide', () => useUi.getState().setShowReference(!useUi.getState().showReference), { keywords: 'buildings lines imported' });
+  add('Site', 'Survey constraints: show or hide on the plan', () => { reveal({ step: 1 }); useUi.getState().setSurveyShow(!useUi.getState().surveyShow); }, { keywords: 'survey title easement reserve widening review overlay' });
+  add('Site', 'Survey constraints: ignore all or respect them', () => { const s = useStore.getState(); if (s.doc.survey) s.setSurveyIgnoreAll(!s.doc.survey.ignoreAll); else useUi.getState().showToast('No survey review in this project'); }, { keywords: 'survey title easement ignore' });
   add('Site', 'Clear the site', () => { st().run('Clear site', { boundary: [], others: [] }, `clear:${Date.now()}`); st().select({}); });
   add('Site', 'Toggle snap to grid', () => st().setGridOn(!st().gridOn));
 

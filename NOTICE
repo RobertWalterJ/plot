@@ -10,13 +10,56 @@ by-laws, with citations, for planning analysis. The by-laws themselves are
 public law; consult the official consolidation before relying on any value.
 Outputs of this software are planning-level drafts, not legal surveys.
 
-Fonts: Space Grotesk, Space Mono and Doto (SIL Open Font License 1.1), served from the @fontsource npm packages.
+Third-party software
+====================
 
-Terrain and grading dependencies (licences read from each installed package's LICENSE file):
-- geotiff (geotiff.js), MIT, Copyright (c) 2015 EOX IT Services GmbH: GeoTIFF DEM reading and the synthetic fixture writer.
-- delaunator, ISC, Copyright (c) 2026 Mapbox: Delaunay triangulation for the TIN.
+The built app bundles the packages below. Each is used under its own licence,
+read from the installed package's LICENSE file and package.json; the full
+licence texts ship in node_modules and must accompany any redistribution of
+the built app. Copyright holders are named here because their licences require
+the notice to be kept.
+
+Runtime dependencies
+- clipper2-ts, BSL-1.0, Clipper2 by Angus Johnson, TypeScript port by Jeremy Tribby: offsets and polygon booleans (setbacks, strips, clipping).
+- robust-predicates, Unlicense (public domain): exact orientation tests.
+- delaunator, ISC, Copyright (c) 2026 Mapbox: Delaunay triangulation for the terrain TIN.
 - @kninnug/constrainautor, ISC, Copyright 2020 Marco Gunnink: constrained edges (breaklines) in the TIN.
-- robust-predicates, Unlicense (public domain): exact orientation tests, also used by Delaunator and Constrainautor.
+- proj4 (proj4js), MIT, Copyright (c) 2014 Mike Adair, Richard Greenwood, Didier Richard, Stephen Irons, Olivier Terral and Calvin Metcalf: coordinate system transformations.
+- dxf-parser, MIT, Copyright (c) 2015 GDS Storefront Estimating: DXF reading.
+- geotiff (geotiff.js), MIT, Copyright (c) 2015 EOX IT Services GmbH: GeoTIFF DEM reading and the synthetic fixture writer.
+- sql.js, MIT, Copyright (c) 2017 sql.js authors; includes SQLite (public domain): GeoPackage reading and writing.
+- fflate, MIT, Copyright (c) 2026 Arjun Barrett: zip archives for Shapefile sets.
+- pdfjs-dist (PDF.js), Apache License 2.0, Copyright 2024 Mozilla Foundation: PDF reading for survey review, loaded on demand.
+- ajv, MIT, Copyright (c) 2015-2021 Evgeny Poberezkin: ruleset schema validation.
+- konva, MIT, original work Copyright (C) 2011-2013 Eric Rowell (KineticJS), modified work Copyright (C) 2014-present Anton Lavrenov: canvas drawing.
+- react-konva, MIT, Copyright (c) 2017 Anton Lavrenov: React bindings for Konva.
+- react and react-dom, MIT, Copyright (c) Meta Platforms, Inc. and affiliates: user interface.
+- zustand, MIT, Copyright (c) 2019 Paul Henschel: app state.
+
+Bundled through geotiff
+- pako, MIT and Zlib, Copyright (C) 2014-2017 Vitaly Puzrin and Andrei Tuputcyn: deflate decoding.
+- lerc, Apache License 2.0, Esri: LERC raster decoding.
+- zstddec, MIT and BSD-3-Clause, Copyright (c) 2020 Don McCurdy: Zstandard decoding.
+- web-worker, Apache License 2.0, Copyright 2020 Google LLC.
+- quick-lru, MIT, Copyright (c) Sindre Sorhus.
+- parse-headers, MIT, David Bjorklund.
+- @petamoriken/float16, MIT, Kenta Moriuchi.
+- xml-utils, CC0-1.0 (public domain dedication).
+
+Fonts
+- Space Grotesk, Space Mono and Doto, SIL Open Font License 1.1, self-hosted from the @fontsource npm packages.
+
+Development tools (not shipped in the built app): TypeScript, Vite and @vitejs/plugin-react, Vitest, fast-check, Playwright, tsx and @xmldom/xmldom, each under its own MIT or Apache 2.0 licence.
+
+Data and services
+=================
+
+- Map tiles, when the user switches the map on: (c) OpenStreetMap contributors, data under the Open Database License (ODbL). Attribution is always shown on the map and on any sheet or export that includes the basemap. A user-supplied tile template carries the attribution the user enters.
+- Rulesets transcribe public municipal and provincial documents with a citation on every value; see the source field of each ruleset file.
+- Fixtures are synthetic unless fixtures/README.md names an open data source and its licence.
+
+Methods
+=======
 
 The depression filling in src/terrain/hydrology.ts follows the Priority-Flood algorithm described in Barnes, Lehman and Mulla (2014), Computers & Geosciences 62, 117-127. It was written from the paper; no code from the authors' implementations or from RichDEM (GPL-3.0) is used.
 

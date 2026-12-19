@@ -36,7 +36,7 @@
  * Pure function.
  */
 import {
-  bufferLine, chordLength, difference, intersection, pointInPolygon, polygonArea, pt, totalArea, union, bounds, offset, TOL,
+  bufferLine, chordLength, closestOnSegment, difference, intersection, pointInPolygon, polygonArea, pt, totalArea, union, bounds, offset, TOL,
   type Polygon, type Pt,
 } from '../../geometry/index.ts';
 import {
@@ -95,6 +95,8 @@ export interface LotInput {
   maxDepthRatio?: number;
   /** Design choice: lot shape tolerances (necks, spikes, wedges). Not by-law standards; see DEFAULT_SHAPE_PARAMS. */
   shape?: Partial<ShapeParams>;
+  /** Design choice: when leftover land is a usable park or walkway block. Not by-law standards; see DEFAULT_OPEN_SPACE_PARAMS. */
+  openSpace?: Partial<OpenSpaceParams>;
 }
 
 export interface Lot {
@@ -129,8 +131,29 @@ export interface MixRow {
   frontage: number;
 }
 
-/** Land in a block that is not a lot: a labelled block for open space, a walkway or later development, or a small remnant. */
-export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant' }
+/**
+ * Land in a block that is not a lot: a labelled block for open space, a walkway or later development, or a small remnant.
+ * `use` marks a block laid out on purpose: a park block wide enough to use and open to a street, or a walkway
+ * joining two streets (see OpenSpaceParams). A block without one is back land.
+ */
+export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' }
+
+/**
+ * When a leftover block counts as a deliberate park or walkway block. Generator parameters (design judgement),
+ * not by-law standards: see rulesets/OPEN_QUESTIONS.md.
+ */
+export interface OpenSpaceParams {
+  /** A park block is at least this wide wherever it is used, and opens onto a street for at least `accessWidth` (m). */
+  parkMinWidth: number;
+  /** A walkway block joins two separate street frontages and is at least this wide (m). */
+  walkwayMinWidth: number;
+  /** Street frontage a park block needs for access (m). */
+  accessWidth: number;
+  /** Share of the block's area that must lie within the usable width (the rest is ragged edge). */
+  minUsableShare: number;
+}
+
+export const DEFAULT_OPEN_SPACE_PARAMS: OpenSpaceParams = { parkMinWidth: 20, walkwayMinWidth: 6, accessWidth: 6, minUsableShare: 0.85 };
 
 export interface LotResult {
   lots: Lot[];
@@ -163,6 +186,8 @@ interface Strip {
   poly: Polygon[];
   /** The real frontage chain, in ring direction (interior on the left). */
   front: Pt[];
+  /** The block has curved frontage (a turning circle, a curved street), so the medial line bends along straight runs too. */
+  curved: boolean;
   ext: Path;
   /** Inward normal of each segment of `ext`, and the signed turn at each vertex (left, convex, is positive). */
   normals: Pt[];
@@ -212,6 +237,8 @@ const FOLD_GROWTH = 1.5;
 /** Bands shallower on average than this share of the target depth get no lots: their land is folded into neighbours or labelled. A layout choice, not a standard. */
 const SHALLOW = 0.5;
 const PROBE = 0.05;                  // how far inside a frontage edge to test which band owns it (m)
+/** A run of more lots than this loses one lot, its width spread over the rest, before a short lot is merged; a shorter run would leave its lots oversized. A layout choice, not a standard. */
+const RESPREAD_MIN = 3;
 /** Margin on the width moved into a short lot from its neighbours, so one nudge usually clears it. */
 const NUDGE = 1.1;
 /** Mitred offsets on a curve differ from true distance by millimetres (m). */
@@ -223,6 +250,14 @@ const FACING = 0.3;
 const SIZE_TRIES = 3;
 const SHAPE_TRIES = 2;
 const SHAPE_NUDGE = 0.15;
+/** A run of frontage counts as straight while it turns less than this (radians): a drawing tolerance. */
+const STRAIGHT_TURN = Math.PI / 18;
+/** Block outline edges shorter than this (m) are dropped when finding frontage chains: a drawing tolerance. */
+const MICRO_EDGE = 1e-4;
+/** Rays along a straight run of frontage at most this far apart (m), so the rear follows the medial line: a drawing tolerance. */
+const RAY_STEP = 4;
+/** Consecutive frontage edges turning less than this (radians, and more than nothing) are a sampled curve: a turning circle or a curved street. */
+const CURVE_TURN = Math.PI / 6;
 /** Reflex corners are filled with rays at most this far apart (radians): a drawing tolerance. */
 const FAN_STEP = Math.PI / 18;
 /** How far past the end of a back edge a ray may pass and still count as reaching it (m): a drawing tolerance. */
@@ -231,6 +266,7 @@ const BACK_SLACK = 2;
 export function generateLots(input: LotInput): LotResult {
   const { rules, mode, typologies } = input;
   const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row };
+  const openSpace: OpenSpaceParams = { ...DEFAULT_OPEN_SPACE_PARAMS, ...input.openSpace };
   const notes: string[] = [];
   const rowUnion = union(input.row);
   const active = typologies.filter((t) => t.share > 0);
@@ -356,6 +392,19 @@ export function generateLots(input: LotInput): LotResult {
           for (let k = 0; k < p.slots.length; k++) { p.slots[k]!.s0 = before[k]![0]; p.slots[k]!.s1 = before[k]![1]; }
         }
         if (p.slots.length < 2) break;
+        // Rather than double one lot, take one lot out of the run and spread its width evenly over the rest,
+        // so the run stays a row of like lots; kept only if fewer lots then fall short.
+        if (p.slots.length > RESPREAD_MIN) {
+          const before = p.slots.map((x) => ({ ...x }));
+          const lo = p.slots[0]!.s0, hi = p.slots[p.slots.length - 1]!.s1;
+          p.slots.splice(bad, 1);
+          const wsum = p.slots.reduce((a, x) => a + (x.s1 - x.s0), 0);
+          let x0 = lo;
+          for (const sl of p.slots) { const w = ((sl.s1 - sl.s0) * (hi - lo)) / wsum; sl.s0 = x0; sl.s1 = x0 + w; x0 += w; }
+          const next = recut();
+          if (next.filter((x) => x.short).length < cut.filter((x) => x.short).length) { cut = next; continue; }
+          p.slots.splice(0, p.slots.length, ...before);
+        }
         // Merge with the neighbour it shares the longest edge with.
         const prev = bad > 0 ? sharedLength(b.lot.polygon, cut[bad - 1]!.lot.polygon) : -1;
         const next = bad + 1 < p.slots.length ? sharedLength(b.lot.polygon, cut[bad + 1]!.lot.polygon) : -1;
@@ -436,11 +485,20 @@ export function generateLots(input: LotInput): LotResult {
   const reach = Number.isFinite(design.max) ? offset(rowUnion, design.max + REACH_TOLERANCE) : null;
   const withinReach = (part: Polygon) => !reach || totalArea(difference([part], reach)) < 1e-3;
   const remnants: Remnant[] = [];
+  // Land left behind the lots within the maximum depth deepens the lots it lies behind, each taking what lies
+  // between its own side lot lines carried on, so a strip of back land becomes a little more depth for a row
+  // of lots rather than a merged lot or a sliver.
+  pieces.forEach((_, i) => {
+    for (const part of leftover(i)) if (polygonArea(part) >= SLIVER_AREA) spreadInto(part, built[i]!, rowUnion, design, rules, mode, opts);
+  });
   pieces.forEach((pc, i) => {
     const parts = leftover(i).sort((a, b) => polygonArea(a) - polygonArea(b));
     for (const part of parts) {
       const area = polygonArea(part);
       if (area < minLotArea && withinReach(part) && foldInto(part, built[i]!, rowUnion, design, rules, mode, opts)) continue;
+      // A small piece that no lot can take within its growth limit may still join one that keeps every rule.
+      // Beyond the reach of the street line but within a lot's maximum depth along its centreline (behind a pie lot), likewise.
+      if (area < minLotArea && area >= SLIVER_AREA && foldInto(part, built[i]!, rowUnion, design, rules, mode, opts, Infinity)) continue;
       // A crumb of the boolean cutting that no lot can take (it touches none, or only at a point) is not land to label.
       if (area < CRUMB) continue;
       // Frontage too short for any lot counts as none: the piece is back land.
@@ -449,17 +507,44 @@ export function generateLots(input: LotInput): LotResult {
         return sum + (fronts(a, b, rowUnion, true) ? Math.hypot(b.x - a.x, b.y - a.y) : 0);
       }, 0) >= minFrontage;
       if (area >= minLotArea) {
+        const use = openSpaceUse(part, rowUnion, openSpace);
+        if (use) {
+          remnants.push({
+            polygon: part, kind: 'block', use,
+            reason: use === 'park'
+              ? `Park block: at least ${openSpace.parkMinWidth} m wide and open to a street. Lay out as a park or open space.`
+              : `Walkway block: joins two streets and is at least ${openSpace.walkwayMinWidth} m wide.`,
+          });
+          continue;
+        }
         remnants.push({
           polygon: part, kind: 'block',
           reason: fronting
             ? 'Block: frontage too short or irregular for a lot. Use as a park, walkway or future development block.'
-            : 'Back land: no usable street frontage. Use as a park, walkway or future development block.',
+            : BACK_LAND,
         });
       } else {
         remnants.push({ polygon: part, kind: 'remnant', reason: 'Remnant: below the minimum lot area and cannot join a lot without breaking a standard. Use as walkway or landscape, or merge by hand.' });
       }
     }
   });
+
+  // A remnant that no lot can take joins a block it touches, so no sliver is left on its own.
+  for (let k = 0; k < remnants.length; k++) {
+    const r = remnants[k]!;
+    if (r.kind === 'block' || polygonArea(r.polygon) < SLIVER_AREA) continue;
+    const grown = offset([r.polygon], 0.05);
+    const j = remnants.findIndex((o, m) => m !== k && o.kind === 'block' && totalArea(intersection(grown, [o.polygon])) > 1e-3);
+    if (j < 0) continue;
+    const joined = union([remnants[j]!.polygon], [r.polygon]);
+    if (joined.length !== 1) continue;
+    const block = remnants[j]!;
+    // The joined block keeps its label only while it still qualifies as a park or walkway.
+    const use = block.use && openSpaceUse(joined[0]!, rowUnion, openSpace) === block.use;
+    remnants[j] = use ? { ...block, polygon: joined[0]! } : { polygon: joined[0]!, kind: 'block', reason: block.use ? BACK_LAND : block.reason };
+    remnants.splice(k, 1);
+    k = -1;
+  }
 
   // Each side lot line as one edge: drop straight-through vertices, moving the same point in every neighbour so edges stay shared.
   straighten([...built.flatMap((list) => list.map((b) => b.lot)), ...remnants], pieces.map((pc) => pc.poly), true, new Set(built.flat().filter((b) => b.tail).map((b) => b.lot)));
@@ -497,7 +582,9 @@ export function generateLots(input: LotInput): LotResult {
   }));
   const maxMixGap = Math.max(0, ...mix.map((r) => Math.abs(r.achieved - r.target)));
   if (maxMixGap > 5) notes.push(`The mix is ${maxMixGap.toFixed(1)} points from target: frontage runs are too short to balance typologies with these module sizes.`);
-  const blocksLeft = remnants.filter((r) => r.kind === 'block').length, small = remnants.length - blocksLeft;
+  const blocksLeft = remnants.filter((r) => r.kind === 'block' && !r.use).length, small = remnants.filter((r) => r.kind !== 'block').length;
+  const open = remnants.filter((r) => r.use).length;
+  if (open) notes.push(`${open} park or walkway block(s) laid out on leftover land.`);
   if (blocksLeft) notes.push(`${blocksLeft} block(s) without lots: assign them as park, walkway or a future development block.`);
   if (small) notes.push(`${small} remnant piece(s) too small for a lot: use as walkway or landscape, or merge by hand.`);
   const merged = lots.filter((l) => l.merged).length;
@@ -571,6 +658,26 @@ function frontChains(r: Pt[], row: Polygon[], cornerRadius: number): Chain[] {
     }
     if (total >= sharp) for (const w of members) if (turn(w) > 0 && (len((w - 1 + n) % n) + len(w)) / 2 / turn(w) < cornerRadius) { corner[w] = true; curve[w] = true; }
   }
+  // A street corner keeps turning the same way; where a court's stem opens into its turning circle the
+  // outline turns and then bends straight back round the circle. Over a lot's half depth either side the
+  // net turn there is small, so it is no corner: one chain runs on from the stem round the bulb.
+  const net = (v: number) => {
+    let total = turn(v);
+    for (const step of [1, -1]) {
+      let acc = 0, k = v;
+      for (let guard = 0; guard < n; guard++) {
+        const e = step === 1 ? k : (k - 1 + n) % n;
+        if (!isFront[e]) break;
+        acc += len(e);
+        if (acc > cornerRadius) break;
+        k = (k + step + n) % n;
+        if (k === v) break;
+        total += turn(k);
+      }
+    }
+    return total;
+  };
+  for (let v = 0; v < n; v++) if (corner[v] && net(v) < sharp) { corner[v] = false; curve[v] = false; }
   // A chain edge: fronting, and not part of a rounded corner (both of its ends on the curve).
   const inChain = r.map((_, i) => isFront[i] && !(curve[i] && curve[(i + 1) % n]));
   const breakAt = (v: number) => corner[v] || !inChain[(v - 1 + n) % n];
@@ -664,7 +771,18 @@ function stripsOf(block: Polygon, row: Polygon[], blockNo: number, piece: number
       segs.push({ a, b, m: r === ring ? leftOf(t) : pt(t.y, -t.x), chain: r === ring ? chainOf.get(key(a) + '|' + key(b)) ?? -1 : -1 });
     }
   }
-  const order = chains.map((c, k) => ({ c, k, len: pathOf(c.pts).length })).sort((a, b) => b.len - a.len);
+  // The chain with the longest straight run settles first: a long court stem takes its junction corner, while
+  // a short stem that opens straight into its turning circle leaves the corner to the street it meets, whose
+  // lots then run square to it and the court keeps its pie lots.
+  const order = chains.map((c, k) => ({ c, k, len: straightRun(c.pts) })).sort((a, b) => b.len - a.len);
+  // Curved frontage anywhere on the block: a vertex between two frontage edges that turns a little, as a sampled arc does.
+  const curved = ring.some((v, i) => {
+    const p = (i - 1 + n) % n;
+    if (!frontEdges[p] || !frontEdges[i]) return false;
+    const a = ring[p]!, b = ring[(i + 1) % n]!;
+    const d = Math.atan2(b.y - v.y, b.x - v.x) - Math.atan2(v.y - a.y, v.x - a.x), t = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+    return t > 1e-3 && t < CURVE_TURN;
+  });
   const placed = new Set<number>();
   let taken: Polygon[] = [];
   const out: Strip[] = [];
@@ -708,7 +826,7 @@ function stripsOf(block: Polygon, row: Polygon[], blockNo: number, piece: number
     if (subEnd) sHi = clearFrom(path, normals, rear, taken, realHi, realLo, -1);
     placed.add(k);
     if (sHi - sLo <= 1e-6) continue;
-    const band = intersection(union(quads(path, normals, turns, rear, 0, path.length)), [block]);
+    const band = intersection(union(quads(path, normals, turns, rear, 0, path.length, curved)), [block]);
     // Only land that reaches this chain's own frontage: the end extensions can sweep across a court's
     // right-of-way into land on its far side, which belongs to that side's own frontage.
     const probes = c.pts.slice(1).map((q, i) => {
@@ -727,10 +845,28 @@ function stripsOf(block: Polygon, row: Polygon[], blockNo: number, piece: number
     if (uHi - uLo <= 1e-6) continue;
     out.push({
       block: blockNo, piece, poly, front: c.pts, ext: path, normals, turns, sLo, sHi, measure, uLo, uHi, rear,
-      cornerStart: c.startCorner && !subStart, cornerEnd: c.endCorner && !subEnd, setback: design.setback,
+      cornerStart: c.startCorner && !subStart, cornerEnd: c.endCorner && !subEnd, setback: design.setback, curved,
     });
   }
   return out;
+}
+
+/** Length of the longest nearly straight run of a polyline (turning less than STRAIGHT_TURN over its length). */
+function straightRun(pts: Pt[]): number {
+  let best = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const h0 = Math.atan2(pts[i + 1]!.y - pts[i]!.y, pts[i + 1]!.x - pts[i]!.x);
+    let run = 0;
+    for (let k = i; k + 1 < pts.length; k++) {
+      let d = Math.atan2(pts[k + 1]!.y - pts[k]!.y, pts[k + 1]!.x - pts[k]!.x) - h0;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      if (Math.abs(d) > STRAIGHT_TURN) break;
+      run += Math.hypot(pts[k + 1]!.x - pts[k]!.x, pts[k + 1]!.y - pts[k]!.y);
+    }
+    best = Math.max(best, run);
+  }
+  return best;
 }
 
 /**
@@ -739,7 +875,8 @@ function stripsOf(block: Polygon, row: Polygon[], blockNo: number, piece: number
  * directions follow the real block outline.
  */
 function cleanRing(r: Pt[]): Pt[] {
-  let pts = r.filter((p, i) => Math.hypot(p.x - r[(i + 1) % r.length]!.x, p.y - r[(i + 1) % r.length]!.y) > 1e-6);
+  // Edges under a millimetre (the boolean operations leave them where curves meet) would split a frontage chain.
+  let pts = r.filter((p, i) => Math.hypot(p.x - r[(i + 1) % r.length]!.x, p.y - r[(i + 1) % r.length]!.y) > MICRO_EDGE);
   for (let changed = true; changed && pts.length >= 3;) {
     changed = false;
     for (let i = 0; i < pts.length && pts.length >= 3; i++) {
@@ -896,11 +1033,29 @@ function clearFrom(path: Path, normals: Pt[], rear: (r: Ray) => number, taken: P
  * ends, each vertex between (both normals), and a fan at reflex vertices so
  * the band has no gap where the frontage bends away.
  */
-function raysBetween(path: Path, normals: Pt[], turns: number[], sa: number, sb: number): Ray[] {
+function raysBetween(path: Path, normals: Pt[], turns: number[], sa: number, sb: number, lattice: boolean): Ray[] {
   const out: Ray[] = [rayAt(path, normals, sa)];
-  for (let i = 1; i < path.pts.length - 1; i++) {
+  // Rays along a straight run as well, on a fixed lattice of arc length so a band and the lots cut from it
+  // share their rear points: the rear between two rays is a straight line, and the medial line it follows can
+  // bend between the ends of a long run (where a turning circle bulges into the block, say). Only on a block with
+  // curved frontage: between straight streets the lattice adds only vertices, whose rounding leaves crumbs.
+  const along = (i: number) => {
+    if (!lattice) return;
+    const s0 = path.cum[i]!, s1 = path.cum[i + 1]!;
+    for (let k = Math.floor(Math.max(s0, sa) / RAY_STEP) + 1; k * RAY_STEP < Math.min(s1, sb) - 1e-6; k++) {
+      const s = k * RAY_STEP;
+      if (s <= s0 + 1e-6 || s <= sa + 1e-6) continue;
+      const a = path.pts[i]!, b = path.pts[i + 1]!, f = (s - s0) / (s1 - s0 || 1);
+      out.push({ p: pt(a.x + f * (b.x - a.x), a.y + f * (b.y - a.y)), n: normals[i]! });
+    }
+  };
+  let seg = 0;
+  while (seg < path.pts.length - 2 && path.cum[seg + 1]! <= sa) seg++;
+  along(seg);
+  for (let i = seg + 1; i < path.pts.length - 1; i++) {
     const s = path.cum[i]!;
-    if (s <= sa + 1e-6 || s >= sb - 1e-6) continue;
+    if (s >= sb - 1e-6) break;
+    if (s <= sa + 1e-6) { along(i); continue; }
     const p = path.pts[i]!, a = normals[i - 1]!, b = normals[i]!;
     out.push({ p, n: a });
     const t = turns[i]!;
@@ -910,14 +1065,15 @@ function raysBetween(path: Path, normals: Pt[], turns: number[], sa: number, sb:
       for (let k = 1; k < steps; k++) { const ang = a0 + (t * k) / steps; out.push({ p, n: pt(Math.cos(ang), Math.sin(ang)) }); }
     }
     out.push({ p, n: b });
+    along(i);
   }
   out.push(rayAt(path, normals, sb));
   return out;
 }
 
 /** Quads between consecutive rays, each ray cut at its rear depth; where two rays cross first, a triangle to the crossing. */
-function quads(path: Path, normals: Pt[], turns: number[], rear: (r: Ray) => number, sa: number, sb: number): Polygon[] {
-  const rays = raysBetween(path, normals, turns, sa, sb);
+function quads(path: Path, normals: Pt[], turns: number[], rear: (r: Ray) => number, sa: number, sb: number, lattice = false): Polygon[] {
+  const rays = raysBetween(path, normals, turns, sa, sb, lattice);
   const out: Polygon[] = [];
   for (let k = 0; k + 1 < rays.length; k++) {
     const r0 = rays[k]!, r1 = rays[k + 1]!;
@@ -1153,7 +1309,7 @@ function cutStrip(strip: Strip, slots: Slot[], rules: LoadedRuleset, mode: Compl
       if (hit.lot.polygon.outer.length) done.push(hit.lot.polygon);
       return { ...hit, slot: sl };
     }
-    let parts = intersection(union(quads(strip.ext, strip.normals, strip.turns, strip.rear, sa, sb)), strip.poly);
+    let parts = intersection(union(quads(strip.ext, strip.normals, strip.turns, strip.rear, sa, sb, strip.curved)), strip.poly);
     if (done.length) parts = difference(parts, done);
     const poly = tidy(parts.sort((p, q) => polygonArea(q) - polygonArea(p))[0]);
     if (poly.outer.length) done.push(poly);
@@ -1262,8 +1418,13 @@ function unspurred(poly: Polygon): Polygon {
 const COLLINEAR = 2e-6;
 /** Lattice steps searched either way for the point nearest a block outline (see outlineSnap). A drawing tolerance. */
 const SNAP_REACH = 2;
+const BACK_LAND = 'Back land: no usable street frontage. Use as a park, walkway or future development block.';
+/** A leftover piece smaller than this (m²) that a lot takes in does not make it a merged lot: a sliver of the cutting, not land. A drawing tolerance. */
+const SLIVER_AREA = 1;
 /** Leftover pieces smaller than this (m²) are crumbs of the boolean cutting, not land: a square centimetre. A drawing tolerance. */
 const CRUMB = 1e-4;
+/** An edge whose direction is within this cosine of the lot's depth direction runs with the depth: a side lot line. A drawing tolerance. */
+const SIDE_ALONG = 0.7;
 /** Distance tolerance (m) for vertices that tie as farthest from the front lot line: a millimetre, well clear of the micron moves made by straighten, so a reading does not flip when a lot is measured again. */
 const FARTHEST = 1e-3;
 
@@ -1311,6 +1472,26 @@ function straighten(items: { polygon: Polygon }[], blocks: Polygon[], snapToOutl
       drop[idx]!.add(i);
     });
   });
+  // Copies of a dropped vertex a lattice step away in another piece move with it, so no sliver opens between them.
+  if (moved.size) {
+    const cell = (x: number) => Math.round(x / (10 * DOUBLED));
+    const near = new Map<string, Pt[]>();
+    for (const [k, to] of moved) {
+      const [x, y] = k.split(',').map(Number) as [number, number];
+      const c = `${cell(x)},${cell(y)}`;
+      (near.get(c) ?? near.set(c, []).get(c)!).push(pt(x, y), to);
+    }
+    for (const it of items) for (const v of [...it.polygon.outer, ...it.polygon.holes.flat()]) {
+      const k = key(v);
+      if (moved.has(k)) continue;
+      let to: Pt | null = null;
+      for (let dx = -1; dx <= 1 && !to; dx++) for (let dy = -1; dy <= 1 && !to; dy++) {
+        const list = near.get(`${cell(v.x) + dx},${cell(v.y) + dy}`) ?? [];
+        for (let m = 0; m < list.length; m += 2) if (Math.hypot(list[m]!.x - v.x, list[m]!.y - v.y) < DOUBLED) { to = list[m + 1]!; break; }
+      }
+      if (to) moved.set(k, to);
+    }
+  }
   // Vertices on the block outline (between its corners) go to the lattice point nearest the outline, so the
   // lots along it leave as little sliver against the block as the lattice allows.
   // A vertex stays where an edge running from it carries another piece's vertex part way along: moving it would
@@ -1454,10 +1635,16 @@ function buildLot(
     const a = front[0]!, z = front[front.length - 1]!, l = Math.hypot(z.x - a.x, z.y - a.y) || 1;
     return Math.abs((z.x - a.x) * (q.y - a.y) - (z.y - a.y) * (q.x - a.x)) / l < 1e-6;
   });
-  const frontage = !poly.outer.length ? 0
+  const measured = !poly.outer.length ? 0
     : front.length < 2 ? 0
     : strip.setback > 0 ? lotFrontageAtSetback(poly, front, ringRear.length >= 2 ? ringRear : [r0, r1], strip.setback).frontage
     : chordLength(poly, m.p, straight ? unit(pt(front[front.length - 1]!.x - front[0]!.x, front[front.length - 1]!.y - front[0]!.y)) : pt(-dir.y, dir.x));
+  // Never more than the by-law reading of the lot as drawn: its front lot line is a whole run of its boundary on
+  // the street (800.50(445)), which can differ from the frontage chain it was cut from where the lot runs on
+  // round a turning circle or a lot took in land beside it. Read on the outline as drawn, vertices and all.
+  const ownSetback = strip.setback > 0 ? resolve(rules, 'lot.setback.front.min', { zone: t.zone, neighbourAverage: 0 }, { settings: opts.settings }).value : 0;
+  const byLaw = ownSetback > 0 && measured > 0 ? definitionFrontages(raw, opts.row, ownSetback) : [];
+  const frontage = byLaw.length ? Math.min(measured, Math.max(...byLaw.map((x) => x.frontage))) : measured;
   const depth = poly.outer.length ? chordLength(poly, m.p, dir) : 0;
 
   const ctx = inputsFor(t);
@@ -1482,6 +1669,11 @@ function buildLot(
     if (!sh.landlocked && far.length >= 2) {
       const alt = measureShape(poly, front, far, strip.setback, area, opts.shape);
       sh = { ...sh, minWidth: Math.min(sh.minWidth, alt.minWidth), compactness: Math.min(sh.compactness, alt.compactness) };
+    }
+    // Where the by-law reading sets the frontage (the lot's front runs on past its chain), on those lot lines too.
+    if (!sh.landlocked && frontage < measured) for (const d of byLaw.filter((x) => x.frontage === frontage)) {
+      const alt = measureShape(raw, d.front, d.rear, ownSetback, area, opts.shape);
+      if (!alt.landlocked) sh = { ...sh, minWidth: Math.min(sh.minWidth, alt.minWidth), compactness: Math.min(sh.compactness, alt.compactness) };
     }
     if (sh.landlocked) shapeViolations.push(shapeRef('lot.shape.streetFrontage', 'Street frontage', 'm', fr, 0));
     else {
@@ -1519,22 +1711,17 @@ function buildLot(
   const makeEnvelope = (): Polygon | null => {
     let envelope: Polygon | null = null;
     if (!poly.outer.length) return null;
-    const ring = poly.outer, n = ring.length;
+    const ring = poly.outer;
     const bands: Polygon[] = [];
     const frontEdges: Pt[][] = [];
-    const onLine = (p: Pt, L: Ray) => Math.abs((p.x - L.p.x) * -L.n.y + (p.y - L.p.y) * L.n.x) < 1e-6;
-    for (let i = 0; i < n; i++) {
-      const a = ring[i]!, b = ring[(i + 1) % n]!;
-      const len = Math.hypot(b.x - a.x, b.y - a.y);
-      if (len < 1e-9) continue;
-      const along = Math.abs(((b.x - a.x) * dir.x + (b.y - a.y) * dir.y) / len); // 1 = side, 0 = front or rear
-      const onStart = onLine(a, a0) && onLine(b, a0), onEnd = onLine(a, a1) && onLine(b, a1);
-      let d: number;
-      if (isFrontEdge(a, b, strip.front)) { d = frontSet; frontEdges.push([a, b]); }
-      else if (onStart) d = sl.openStart ? sideSet : 0;
-      else if (onEnd) d = sl.openEnd ? sideSet : 0;
-      else if (along > 0.7) d = sideStreet && corner ? sideStreet.value : (sl.openStart || sl.openEnd ? sideSet : 0);
-      else d = rearSet;
+    const setbackFor: Record<LotLineRole, (open: boolean) => number> = {
+      front: () => frontSet, secondFront: () => frontSet, rear: () => rearSet,
+      interiorSide: (open) => (open ? sideSet : 0),
+      exteriorSide: (open) => (sideStreet ? sideStreet.value : open ? sideSet : 0),
+    };
+    for (const { a, b, role, open } of lotLineRoles(ring, { front: strip.front, dir, start: a0, end: a1, corner, openStart: sl.openStart, openEnd: sl.openEnd })) {
+      if (role === 'front') frontEdges.push([a, b]);
+      const d = setbackFor[role](open);
       if (d > 0) bands.push(...bufferLine(extendSeg(a, b, d), d));
     }
     let env = bands.length ? difference([poly], bands) : [poly];
@@ -1556,6 +1743,58 @@ function buildLot(
   };
 }
 
+/** A stub at the end of a street run shorter than this (m) that turns more than STUB_TURN is a street end beside a side lot line, not front lot line: a drawing tolerance. */
+/** How near a lot line has to lie to the right-of-way boundary to count as on it (m): a drafting tolerance. */
+const ON_ROW = 0.03;
+const STUB = 3;
+const STUB_TURN = Math.PI / 4;
+
+/** The right-of-way's boundary edges with their bounding boxes, worked out once per right-of-way. */
+const ROW_EDGES = new WeakMap<Polygon[], { a: Pt; b: Pt; x0: number; x1: number; y0: number; y1: number }[]>();
+function rowEdges(row: Polygon[]) {
+  let e = ROW_EDGES.get(row);
+  if (!e) {
+    e = row.flatMap((p) => [p.outer, ...p.holes].flatMap((r) => r.map((a, i) => {
+      const b = r[(i + 1) % r.length]!;
+      return { a, b, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: Math.min(a.y, b.y), y1: Math.max(a.y, b.y) };
+    })));
+    ROW_EDGES.set(row, e);
+  }
+  return e;
+}
+
+/**
+ * Frontage of a lot as drawn, read straight from the by-law (800.50(445)): one
+ * value per run of its boundary on a right-of-way, each taken as the front lot
+ * line with the rest of the boundary between the side lot lines as the rear.
+ */
+function definitionFrontages(poly: Polygon, row: Polygon[], setback: number): { frontage: number; front: Pt[]; rear: Pt[] }[] {
+  const ring = poly.outer, n = ring.length;
+  // An edge lies on the right-of-way where both ends and its middle are on the right-of-way's boundary.
+  const lb = bounds(ring), pad = ON_ROW;
+  const edges = rowEdges(row).filter((e) => e.x1 >= lb.minX - pad && e.x0 <= lb.maxX + pad && e.y1 >= lb.minY - pad && e.y0 <= lb.maxY + pad);
+  const onRow = (p: Pt) => edges.some((e) => closestOnSegment(p, e.a, e.b).dist < ON_ROW);
+  const on = ring.map((a, i) => { const b = ring[(i + 1) % n]!; return onRow(a) && onRow(b) && onRow(pt((a.x + b.x) / 2, (a.y + b.y) / 2)); });
+  const out: { frontage: number; front: Pt[]; rear: Pt[] }[] = [];
+  const turnAt = (a: Pt, b: Pt, c: Pt) => { const d = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); };
+  const seg = (a: Pt, b: Pt) => Math.hypot(b.x - a.x, b.y - a.y);
+  for (let i = 0; i < n; i++) {
+    if (!on[i] || on[(i - 1 + n) % n]) continue;
+    const run = [ring[i]!];
+    let k = i;
+    for (; on[k % n] && run.length <= n; k++) run.push(ring[(k + 1) % n]!);
+    const front = dropSpurs(run);
+    let popped = 0, shifted = 0;
+    while (front.length > 2 && seg(front[front.length - 2]!, front[front.length - 1]!) < STUB && turnAt(front[front.length - 3]!, front[front.length - 2]!, front[front.length - 1]!) > STUB_TURN) { front.pop(); popped++; }
+    while (front.length > 2 && seg(front[0]!, front[1]!) < STUB && turnAt(front[0]!, front[1]!, front[2]!) > STUB_TURN) { front.shift(); shifted++; }
+    if (pathOf(front).length < 1) continue;
+    const first = (k + 1 - popped + n) % n, count = (i - 1 + shifted - first + 2 * n) % n + 1;
+    const rear = dropSpurs(Array.from({ length: count }, (_, j) => ring[(first + j) % n]!));
+    if (front.length >= 2 && rear.length >= 2) out.push({ frontage: lotFrontageAtSetback(poly, front, rear, setback).frontage, front, rear });
+  }
+  return out;
+}
+
 /** Separate runs of street frontage on a lot's boundary: a through lot has two. */
 function frontageRuns(poly: Polygon, row: Polygon[]): number {
   const r = poly.outer;
@@ -1566,38 +1805,160 @@ function frontageRuns(poly: Polygon, row: Polygon[]): number {
 }
 
 /**
+ * Whether joining land to a lot loses a corner it shares with another lot. The union drops it where the join carries
+ * a side lot line straight on, and the neighbour's corner, a lattice step off that line, would then leave a sliver.
+ */
+function dropsSharedCorner(was: Polygon, joined: Polygon, list: Built[], own: number): boolean {
+  const kept = new Set(joined.outer.map((q) => `${q.x},${q.y}`));
+  const lost = was.outer.filter((q) => !kept.has(`${q.x},${q.y}`)).map((q) => `${q.x},${q.y}`);
+  if (!lost.length) return false;
+  const shared = new Set(list.flatMap((o, k) => (k === own ? [] : o.lot.polygon.outer.map((q) => `${q.x},${q.y}`))));
+  return lost.some((k) => shared.has(k));
+}
+
+/** The role of a lot line, which sets its setback. One function assigns them, so a user override can replace it later. */
+export type LotLineRole = 'front' | 'secondFront' | 'exteriorSide' | 'interiorSide' | 'rear';
+
+/**
+ * Each edge of a lot with its role: the front lot line on its frontage chain; side lot lines on the lot's own side
+ * rays (open where no attached neighbour shares the wall); an edge running with the lot's depth elsewhere is a
+ * side lot line, exterior (flankage) on a corner lot; the rest is rear. No edge is a second front yet: a through lot
+ * keeps the chain it was cut from as its front.
+ */
+export function lotLineRoles(ring: readonly Pt[], ctx: { front: readonly Pt[]; dir: Pt; start: Ray; end: Ray; corner: boolean; openStart: boolean; openEnd: boolean }): { a: Pt; b: Pt; role: LotLineRole; open: boolean }[] {
+  const onLine = (p: Pt, L: Ray) => Math.abs((p.x - L.p.x) * -L.n.y + (p.y - L.p.y) * L.n.x) < 1e-6;
+  const out: { a: Pt; b: Pt; role: LotLineRole; open: boolean }[] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+    const l = Math.hypot(b.x - a.x, b.y - a.y);
+    if (l < 1e-9) continue;
+    const along = Math.abs(((b.x - a.x) * ctx.dir.x + (b.y - a.y) * ctx.dir.y) / l); // 1 = side, 0 = front or rear
+    const onStart = onLine(a, ctx.start) && onLine(b, ctx.start), onEnd = onLine(a, ctx.end) && onLine(b, ctx.end);
+    if (isFrontEdge(a, b, [...ctx.front])) out.push({ a, b, role: 'front', open: true });
+    else if (onStart) out.push({ a, b, role: 'interiorSide', open: ctx.openStart });
+    else if (onEnd) out.push({ a, b, role: 'interiorSide', open: ctx.openEnd });
+    else if (along > SIDE_ALONG) out.push({ a, b, role: ctx.corner ? 'exteriorSide' : 'interiorSide', open: ctx.openStart || ctx.openEnd });
+    else out.push({ a, b, role: 'rear', open: true });
+  }
+  return out;
+}
+
+/**
  * Fold a leftover piece into a touching lot, trying a corner lot first and
  * then the lot it shares most boundary with. The merge holds only if the lot
  * still meets every standard it met before, stays within the depth ratio and
  * gains no second street frontage.
  */
-function foldInto(part: Polygon, list: Built[], row: Polygon[], design: Design, rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts): boolean {
+function foldInto(part: Polygon, list: Built[], row: Polygon[], design: Design, rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts, growth = FOLD_GROWTH): boolean {
   const grown = offset([part], 0.05);
   const touching = list
     .map((b, i) => ({ b, i, shared: totalArea(intersection(grown, [b.lot.polygon])) }))
     .filter((x) => x.shared > 1e-6)
     .sort((x, y) => Number(y.b.corner) - Number(x.b.corner) || y.shared - x.shared);
   const crumb = polygonArea(part) < CRUMB;
-  for (const { b, i } of touching) {
+  // A lot that takes the piece without a hairline tail is tried first: the piece then fills a gap rather than hangs off a lot.
+  for (const clean of [true, false]) for (const { b, i } of touching) {
     // A lot takes in at most half its own area again, so folding cannot swell one lot into a block.
     const base = b.base ?? b.lot.area;
-    if (b.lot.area + polygonArea(part) > FOLD_GROWTH * base) continue;
+    if (b.lot.area + polygonArea(part) > growth * base) continue;
     // A crumb-sized hole closed off by the join (a hairline between the lot and the piece) is filled.
-    const joined = union([b.lot.polygon], [part]).sort((p, q) => polygonArea(q) - polygonArea(p)).map(unspurred)
+    const join = (piece: Polygon[]) => union([b.lot.polygon], piece).sort((p, q) => polygonArea(q) - polygonArea(p)).map(unspurred)
       .map((p) => ({ outer: p.outer, holes: p.holes.filter((h) => polygonArea({ outer: h, holes: [] }) >= CRUMB) }));
-    if (joined.length !== 1) continue;
-    const next = buildLot(b.strip, { ...b.slot, merged: true }, joined[0]!, b.u0, b.u1, b.corner, rules, mode, opts);
+    // The union can lose a crumb a lattice step wide (its outline runs straight over it): that is no fold.
+    const keeps = (j: Polygon[]) => j.length === 1 && polygonArea(j[0]!) >= polygonArea(b.lot.polygon) + polygonArea(part) / 2 - HAIRLINE_AREA;
+    const joined = join([part]);
+    if (joined.length !== 1 || !keeps(joined) || dropsSharedCorner(b.lot.polygon, joined[0]!, list, i)) continue;
+    // Taking in a sliver of the boolean cutting is not a merge: the lot is the one laid out.
+    const next = buildLot(b.strip, { ...b.slot, merged: b.lot.merged || polygonArea(part) >= SLIVER_AREA }, joined[0]!, b.u0, b.u1, b.corner, rules, mode, opts);
     if (next.lot.violations.length > b.lot.violations.length) continue;
+    if (next.lot.depth > Math.max(design.max + REACH_TOLERANCE, b.lot.depth)) continue;
     if (next.lot.depth / Math.max(1e-9, next.lot.frontage) > design.ratio && next.lot.depth > b.lot.depth + 1e-6) continue;
     // A crumb on the street line is not a second frontage.
     if (!crumb && frontageRuns(joined[0]!, row) > Math.max(1, frontageRuns(b.lot.polygon, row))) continue;
     // A hairline tail (a sliver left along the lots this one backs onto) keeps its vertices when the lots are
     // straightened: they are the corners of the lots along it.
-    const tail = b.tail || polygonArea(joined[0]!) - polygonArea(tidy(joined[0]!)) > HAIRLINE_AREA;
+    const hair = polygonArea(joined[0]!) - polygonArea(tidy(joined[0]!)) > HAIRLINE_AREA;
+    if (clean && hair) continue;
+    // A piece of real size that would hang a hairline tail off the lot is not taken: the lot would carry a spike.
+    if (hair && polygonArea(part) >= SLIVER_AREA) continue;
+    const tail = b.tail || hair;
     list[i] = { ...next, base, tail };
     return true;
   }
   return false;
+}
+
+/** Share of a polygon within reach of a disc of width w rolled inside it (its opening by w). */
+function usableShare(p: Polygon, w: number): number {
+  const a = polygonArea(p);
+  if (a <= 0) return 0;
+  const core = offset([p], -w / 2);
+  if (!core.length) return 0;
+  return totalArea(intersection(offset(core, w / 2), [p])) / a;
+}
+
+/**
+ * Is a leftover block a deliberate park or walkway? A park is wide enough to
+ * use over most of its area and opens onto a street; a walkway joins two
+ * separate street frontages at a usable width. Otherwise null: back land.
+ */
+function openSpaceUse(p: Polygon, row: Polygon[], o: OpenSpaceParams): 'park' | 'walkway' | null {
+  const r = p.outer, n = r.length;
+  const on = r.map((a, i) => fronts(a, r[(i + 1) % n]!, row, true));
+  const frontage = r.reduce((sum, a, i) => sum + (on[i] ? Math.hypot(r[(i + 1) % n]!.x - a.x, r[(i + 1) % n]!.y - a.y) : 0), 0);
+  if (frontage >= o.accessWidth && usableShare(p, o.parkMinWidth) >= o.minUsableShare) return 'park';
+  let runs = 0, run = 0;
+  const lens: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const i = (k + Math.max(0, on.indexOf(false))) % n;
+    if (on[i]) run += Math.hypot(r[(i + 1) % n]!.x - r[i]!.x, r[(i + 1) % n]!.y - r[i]!.y);
+    else if (run > 0) { lens.push(run); run = 0; }
+  }
+  if (run > 0) lens.push(run);
+  runs = lens.filter((x) => x >= o.walkwayMinWidth).length;
+  if (runs >= 2 && usableShare(p, o.walkwayMinWidth) >= o.minUsableShare) return 'walkway';
+  return null;
+}
+
+/**
+ * Deepen the lots a leftover piece lies behind: each touching lot takes the
+ * part of the piece between its own side lot lines carried on, out to the
+ * maximum lot depth, where it then still passes every rule, gains no second
+ * street frontage and keeps within the maximum depth. The lot keeps its
+ * frontage, so it is not a merged lot. Returns true if any lot took land.
+ */
+function spreadInto(part: Polygon, list: Built[], row: Polygon[], design: Design, rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts): boolean {
+  if (!Number.isFinite(design.max)) return false;
+  const grown = offset([part], 0.05);
+  let rest: Polygon[] = [part];
+  let any = false;
+  list.forEach((b, i) => {
+    if (!rest.length || totalArea(intersection(grown, [b.lot.polygon])) < 1e-3) return;
+    const { strip } = b;
+    const sa = b.u0 <= strip.uLo + 1e-6 ? strip.sLo : sOf(strip.ext, strip.measure, b.u0);
+    const sb = b.u1 >= strip.uHi - 1e-6 ? strip.sHi : sOf(strip.ext, strip.measure, b.u1);
+    if (sb - sa <= 1e-6) return;
+    const own = union(quads(strip.ext, strip.normals, strip.turns, () => design.max, sa, sb));
+    const extra = intersection(rest, own).filter((q) => polygonArea(q) >= SLIVER_AREA);
+    if (!extra.length) return;
+    // A share that would cut a sliver off the land left behind is not taken: the sliver could join no lot.
+    const left = difference(rest, extra).filter((q) => polygonArea(q) > 1e-9);
+    const slivers = (ps: Polygon[]) => ps.filter((q) => polygonArea(q) < SLIVER_AREA).length;
+    if (slivers(left) > slivers(rest)) return;
+    const joined = union([b.lot.polygon], extra).map(unspurred)
+      .map((q) => ({ outer: q.outer, holes: q.holes.filter((h) => polygonArea({ outer: h, holes: [] }) >= CRUMB) }));
+    if (joined.length !== 1) return;
+    if (dropsSharedCorner(b.lot.polygon, joined[0]!, list, i)) return;
+    const next = buildLot(strip, b.slot, joined[0]!, b.u0, b.u1, b.corner, rules, mode, opts);
+    if (next.short || next.lot.violations.length > b.lot.violations.length) return;
+    if (next.lot.depth > design.max + REACH_TOLERANCE) return;
+    if (next.lot.depth / Math.max(1e-9, next.lot.frontage) > design.ratio && next.lot.depth > b.lot.depth + 1e-6) return;
+    if (frontageRuns(joined[0]!, row) > Math.max(1, frontageRuns(b.lot.polygon, row))) return;
+    list[i] = { ...next, base: b.base ?? b.lot.area, tail: b.tail || polygonArea(joined[0]!) - polygonArea(tidy(joined[0]!)) > HAIRLINE_AREA };
+    rest = left;
+    any = true;
+  });
+  return any;
 }
 
 /**

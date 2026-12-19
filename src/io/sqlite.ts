@@ -1,3 +1,4 @@
+// Uses sql.js (MIT) with SQLite (public domain). Credited in NOTICE.
 /**
  * Lazy loader for sql.js (SQLite compiled to WebAssembly, MIT). The module and
  * its wasm file are fetched only when a GeoPackage is read or written, so

@@ -1,3 +1,4 @@
+// Uses ajv (MIT). Credited in NOTICE.
 import Ajv from 'ajv';
 import schema from '../../schema/ruleset.schema.json' with { type: 'json' };
 import { compile, type Compiled } from './expr.ts';

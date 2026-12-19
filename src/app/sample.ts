@@ -39,20 +39,23 @@ export const SAMPLE_SUBURB_SITE: Ring = [
 ].map(([x, y]) => ({ x: x!, y: y! }));
 
 /**
- * Sketched streets for the suburb sample on the Toronto road classes: a
- * collector through the long axis, one crescent and five courts. Corners are
- * rounded by the default radius unless a street sets its own.
+ * Streets for the suburb sample on the Toronto road classes, as the
+ * curvilinear proposer lays them out for this site (fixtures/curvilinear-site.json):
+ * a collector through the long axis and straight, parallel courts a court
+ * spacing apart (two lot depths plus the local right-of-way), so the lots
+ * between them back onto one shared rear line. Corners are rounded by the
+ * default radius unless a street sets its own.
  */
 export const SAMPLE_SUBURB_STREETS: { id: string; roadClass: string; points: Pt[]; corner?: number; culDeSac?: boolean }[] = [
-  { id: 'C1', roadClass: 'major-local', points: line([-11, 113.5], [144.9, 99.3], [302.8, 115.9], [446.6, 191.1]), corner: 70 },
-  { id: 'K1', roadClass: 'minor-local', points: line([69, 106.2], [72.7, 148], [66.5, 206.9]), corner: 60, culDeSac: true },
-  { id: 'K2', roadClass: 'minor-local', points: line([158.6, 100.7], [141.9, 261.3]), culDeSac: true },
-  { id: 'K3', roadClass: 'minor-local', points: line([238.7, 109.1], [221.9, 268.7]), culDeSac: true },
-  { id: 'K4', roadClass: 'minor-local', points: line([332.8, 131.6], [313.4, 168.8], [302.3, 274.5]), corner: 60, culDeSac: true },
-  { id: 'K5', roadClass: 'minor-local', points: line([409.6, 171.8], [390.1, 209], [388.3, 226.1]), corner: 60, culDeSac: true },
-  { id: 'K6', roadClass: 'minor-local', points: line([85.5, 104.7], [80.8, 52.4]), culDeSac: true },
-  { id: 'K7', roadClass: 'minor-local', points: line([158.7, 100.7], [165.6, 34.6]), culDeSac: true },
-  { id: 'K8', roadClass: 'minor-local', points: line([238.7, 109.1], [245.6, 44]), culDeSac: true },
-  { id: 'K9', roadClass: 'minor-local', points: line([307.6, 118.9], [322.8, 79.7], [325, 58.6]), corner: 60, culDeSac: true },
-  { id: 'K10', roadClass: 'minor-local', points: line([380.1, 156.3], [406.3, 106.2]), culDeSac: true },
+  { id: 'C1', roadClass: 'major-local', points: line([-11.02, 113.5], [144.87, 99.26], [302.83, 115.87], [446.57, 191.12]), corner: 70 },
+  { id: 'K1', roadClass: 'minor-local', points: line([77.22, 105.44], [66.5, 207.38]), culDeSac: true },
+  { id: 'K2', roadClass: 'minor-local', points: line([158.66, 100.71], [141.78, 261.33]), culDeSac: true },
+  { id: 'K3', roadClass: 'minor-local', points: line([238.72, 109.13], [221.94, 268.75]), culDeSac: true },
+  { id: 'K4', roadClass: 'minor-local', points: line([318.11, 123.87], [302.38, 273.54]), culDeSac: true },
+  { id: 'K5', roadClass: 'minor-local', points: line([394.83, 164.03], [388.3, 226.19]), culDeSac: true },
+  { id: 'K6', roadClass: 'minor-local', points: line([70.41, 106.06], [75.79, 54.84]), culDeSac: true },
+  { id: 'K7', roadClass: 'minor-local', points: line([151.99, 100.01], [158.94, 33.88]), culDeSac: true },
+  { id: 'K8', roadClass: 'minor-local', points: line([232.05, 108.43], [238.89, 43.29]), culDeSac: true },
+  { id: 'K9', roadClass: 'minor-local', points: line([311.71, 120.65], [318.66, 54.52]), culDeSac: true },
+  { id: 'K10', roadClass: 'minor-local', points: line([388.44, 160.69], [394.66, 101.51]), culDeSac: true },
 ];

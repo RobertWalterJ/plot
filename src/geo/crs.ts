@@ -1,3 +1,4 @@
+// Uses proj4 (proj4js, MIT). Credited in NOTICE.
 /**
  * Coordinate reference systems.
  *

@@ -11,6 +11,11 @@ import { readGisFile } from '../../io/gisImport.ts';
 import { CoordinatePanel, ImportFlow } from './GisPanels.tsx';
 import { More } from './More.tsx';
 import { TopoPanel } from './TopoPanel.tsx';
+import { SurveyReviewPanel } from './SurveyPanels.tsx';
+import { readSurveyEntities } from '../../survey/dxfEntities.ts';
+import { reviewSurvey } from '../../survey/review.ts';
+import { newSurveyState } from '../../survey/state.ts';
+import { reviewPdfBytes } from '../pdfSurvey.ts';
 
 const ha = (m2: number) => `${(m2 / 10000).toFixed(2)} ha (${Math.round(m2).toLocaleString('en-CA')} m\u00b2)`;
 const areaOf = (r: Ring) => polygonArea(polygon(r));
@@ -57,6 +62,9 @@ export function SitePanel() {
         const r = importDxf(l.text);
         if (r.layers.length > 1) setPending({ text: l.text, layers: r.layers, chosen: '' }); else setPending(null);
         adopt(r.polygons, r.polygons.map((_, i) => `${r.polygonLayers[i]} polygon ${i + 1}`), r.warnings);
+        // A local sketch keeps the file's coordinates as they are, so the constraints do too.
+        const review = reviewSurvey({ entities: readSurveyEntities(l.text).entities });
+        if (review.constraints.length) st().setSurvey(newSurveyState(l.name, 'dxf', review.constraints));
       } else {
         setPending(null);
         const r = importGeoJson(l.text);
@@ -72,11 +80,22 @@ export function SitePanel() {
   const onFile = async (f: File) => {
     try {
       const bytes = new Uint8Array(await f.arrayBuffer());
+      if (/\.pdf$/i.test(f.name) || (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46)) {
+        // A PDF survey: no linework to read, only text to list for the person to trace or confirm.
+        setNotes([]);
+        setPending(null);
+        const r = await reviewPdfBytes(bytes);
+        st().setPdfReview(f.name, r);
+        useUi.getState().showToast(r.status === 'no-text' ? 'No text found in this PDF' : `${r.items.length} possible constraints found in the PDF`);
+        return;
+      }
       const src = await readGisFile(f.name, bytes);
       legacy.current = /\.(dxf|json|geojson)$/i.test(f.name) ? { name: f.name, text: new TextDecoder().decode(bytes) } : null;
       setNotes([]);
       setPending(null);
-      st().gisStart(f.name, src);
+      // A DXF is also read for survey and title constraints, in the file's own coordinates; they move with the boundary choice.
+      const review = src.format === 'dxf' ? reviewSurvey({ entities: readSurveyEntities(legacy.current!.text).entities }) : null;
+      st().gisStart(f.name, src, review);
     } catch (err) {
       setNotes([err instanceof Error ? err.message : 'Could not read this file.']);
     }
@@ -98,7 +117,7 @@ export function SitePanel() {
   };
 
   const input = (
-    <input ref={file} type="file" accept=".dxf,.geojson,.json,.zip,.gpkg" hidden data-testid="file-input"
+    <input ref={file} type="file" accept=".dxf,.geojson,.json,.zip,.gpkg,.pdf" hidden data-testid="file-input"
       onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ''; }} />
   );
   const loadSub = () => { st().setMode('subdivision'); st().loadSampleSubdivision(); setNotes([]); useUi.getState().setStep(3); };
@@ -157,6 +176,8 @@ export function SitePanel() {
       {selection.node !== undefined && hasSite && (
         <p className="muted small">Node {selection.node + 1} selected. Press Delete to remove it.</p>
       )}
+
+      {doc.survey && <SurveyReviewPanel />}
 
       {doc.others.length > 0 && (
         <div>

@@ -393,3 +393,10 @@ details.quiet.group > summary { cursor: pointer; font-family: var(--font-mono); 
   .menu.pop { right: 0; }
 }
 @media (min-width: 701px) { .card.sheet .handle { display: none; } }
+
+/* Survey review: each constraint is a short stack (text, then status and Show) so the text keeps the card's width. */
+.survey-list { max-height: 340px; overflow-y: auto; }
+.survey-list li { flex-direction: column; align-items: stretch; gap: 4px; }
+.survey-list .acts { display: flex; gap: 6px; align-items: center; }
+.survey-list .acts select { flex: 1; min-width: 0; }
+.survey-list input[type='text'] { width: 100%; margin-top: 4px; }

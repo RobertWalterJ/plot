@@ -118,3 +118,32 @@ export function throughLots(r: Layout) {
   const meet = (a: typeof roads[number], b: typeof roads[number]) => totalArea(intersection(offset(a.row, 0.05), b.row)) > 0.01;
   return touching.filter((ts) => ts.some((a, i) => ts.slice(i + 1).some((b) => !meet(a, b))));
 }
+
+/** Is the lot a pie lot round a turning circle: two or more of its corners on the circle's street line? */
+function bulbPie(r: Layout, l: Layout['fab']['lots'][number]): boolean {
+  return r.roads.bulbs.some((b) => l.polygon.outer.filter((q) => Math.abs(Math.hypot(q.x - b.centre.x, q.y - b.centre.y) - b.fittedStreetLineRadius) < 0.2).length >= 2);
+}
+
+/**
+ * What a subdivision planner checks on a plan: merged lots, back land (blocks
+ * that are not a deliberate park or walkway, plus remnants) as a share of the
+ * site, remnants over a square metre, and lots far larger than the median for
+ * their typology that are not pie lots round a turning circle.
+ */
+export function planMetrics(r: Layout, bigFactor = 1.6) {
+  const site = Math.abs(r.doc.boundary.reduce((s, p, i) => { const q = r.doc.boundary[(i + 1) % r.doc.boundary.length]!; return s + p.x * q.y - q.x * p.y; }, 0) / 2);
+  const back = totalArea(r.fab.remnants.filter((x) => !(x as { use?: string }).use).map((x) => x.polygon));
+  const open = totalArea(r.fab.remnants.filter((x) => (x as { use?: string }).use).map((x) => x.polygon));
+  const byType = new Map<string, number[]>();
+  for (const l of r.fab.lots) byType.set(l.typology, [...(byType.get(l.typology) ?? []), l.area]);
+  const median = new Map([...byType].map(([k, v]) => { const s = [...v].sort((a, b) => a - b); return [k, s[Math.floor(s.length / 2)]!] as const; }));
+  return {
+    lots: r.fab.lots.length,
+    merged: r.fab.lots.filter((l) => l.merged).length,
+    mergedShare: r.fab.lots.filter((l) => l.merged).length / Math.max(1, r.fab.lots.length),
+    backLandShare: back / site,
+    openSpaceShare: open / site,
+    redRemnants: r.fab.remnants.filter((x) => x.kind !== 'block' && totalArea([x.polygon]) > 1).length,
+    oversized: r.fab.lots.filter((l) => l.area > bigFactor * median.get(l.typology)! && !bulbPie(r, l)).map((l) => l.number),
+  };
+}

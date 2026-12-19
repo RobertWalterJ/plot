@@ -17,6 +17,14 @@ survey, parcel or client. Coordinates and names are invented.
 - `survey-utm17-shp.zip`: the same lot and building as zipped Shapefiles with `.prj`, `.cpg` and `.qml`, written by `src/io/shpWrite.ts`.
 - `survey-utm17.gpkg`: the same lot and building as a GeoPackage with QGIS styles, written by `src/io/gpkgWrite.ts`.
 
+## Survey review fixtures
+
+Made by `npx tsx scripts/make-survey-fixture.ts`. Every identifier in them is invented and obviously so (instrument "TEST-0001", reference plan "66R-00001"); they describe no real parcel, title or survey.
+
+- `survey-constraints-synthetic.dxf`: a plan-of-survey style drawing with a boundary, an easement with an instrument number, a 0.3 m reserve, a road widening part, a fence off the line, a top of bank line, an existing right-of-way and an unlabelled corridor, with the label text a surveyor would write, used by the survey review tests.
+- `survey-constraints-synthetic.pdf`: the same labels as a vector PDF with selectable text.
+- `survey-scanned-synthetic.pdf`: an image-only PDF with no text layer, used to check that the review says it cannot read a scan rather than reporting no constraints.
+
 ## Terrain fixtures
 
 Made by `npx tsx scripts/make-topo-fixtures.ts` from the invented surface in `scripts/synthetic-terrain.ts`: a 400 m by 300 m (12 ha) site with made-up MTM zone 10 style coordinates, sloping gently south, with a swale, a closed depression and a low hill. They describe no real place and come from no survey.

@@ -1,3 +1,4 @@
+// Uses react and react-dom (MIT, Meta Platforms), konva and react-konva (MIT), zustand (MIT). Credited in NOTICE.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/space-grotesk/latin-400.css';

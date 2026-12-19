@@ -16,6 +16,8 @@ import { currentPresetId, defaultPresetId, findPreset } from './rulesets.ts';
 import { sanitiseGround, type Ground } from './ground.ts';
 import { defaultGrading, mergeGrading, type GradingSettings } from './gradingModel.ts';
 import { defaultYield, mergeYield, type YieldSettings } from './yieldModel.ts';
+import { sanitiseSurveyState } from '../survey/state.ts';
+import type { SurveyReviewState } from '../survey/types.ts';
 
 export type EditorMode = 'parking' | 'subdivision';
 
@@ -137,6 +139,8 @@ export interface Doc {
   georef: ProjectGeoref;
   /** Survey layers imported for reference. */
   reference: RefLayer[];
+  /** The survey and title constraint review (SPEC section 21), or null when no survey was reviewed. */
+  survey: SurveyReviewState | null;
   /** Existing ground from a topographic survey or DEM, or null. */
   ground: Ground | null;
   /** Grading pins and the standards loaded for it. */
@@ -182,6 +186,7 @@ export const freshDoc = (): Doc => ({
   principles: defaultPrinciples(),
   georef: localGeoref(),
   reference: [],
+  survey: null,
   ground: null,
   grading: defaultGrading(),
   yield: defaultYield(),
@@ -213,6 +218,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.principles = mergePrinciples(r.principles);
   merged.georef = sanitiseGeoref(r.georef);
   merged.reference = Array.isArray(r.reference) ? r.reference.filter((l) => l && Array.isArray(l.polygons) && Array.isArray(l.lines) && Array.isArray(l.points)) : [];
+  merged.survey = sanitiseSurveyState(r.survey);
   merged.ground = sanitiseGround(r.ground);
   merged.grading = mergeGrading(r.grading);
   merged.yield = mergeYield(r.yield);

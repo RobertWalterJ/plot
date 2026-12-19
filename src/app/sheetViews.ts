@@ -30,20 +30,20 @@ function make(viewId: ViewId, src: ExportSource, s: ExportSettings, o: SheetOpti
     if (viewId === 'draft-plan') {
       const r = buildDraftPlanSheet({
         site: src.site, roads: src.roads, lots, walkways: src.fabric.walkways, openSpace: src.fabric.openSpace,
-        title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet }, typologyLabels: src.typologyLabels, lotTable: o.lotTable,
+        title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet }, typologyLabels: src.typologyLabels, lotTable: o.lotTable, surveyNotes: src.surveyNotes,
       });
       return { drawing: r.drawing, viewId, summary: `${r.info.sheet}, ${mm(r.info.sheetMm.w)} by ${mm(r.info.sheetMm.h)} mm at 1:${r.info.scale}` };
     }
     if (viewId === 'registered-plan') {
       const r = buildRegisteredPlanSheet({
         site: src.site, roads: src.roads, lots, walkways: src.fabric.walkways, openSpace: src.fabric.openSpace,
-        lroDivision: o.lroDivision || undefined, purposeLabels: o.purposeLabels, title: { date: t.date },
+        lroDivision: o.lroDivision || undefined, purposeLabels: o.purposeLabels, title: { date: t.date }, surveyNotes: src.surveyNotes,
       });
       return { drawing: r.drawing, viewId, summary: `${mm(r.info.sheetMm.w)} by ${mm(r.info.sheetMm.h)} mm at 1:${r.info.scale}${r.info.withinLimits ? '' : ', outside the size limits'}` };
     }
   } else if (viewId === 'site-plan') {
     const r = buildSitePlanSheet({
-      boundary: src.boundary, parking: src.layout, statsPreset: o.statsPreset, notePack: o.hamiltonNotes ? 'hamilton' : undefined,
+      boundary: src.boundary, parking: src.layout, statsPreset: o.statsPreset, notePack: o.hamiltonNotes ? 'hamilton' : undefined, surveyNotes: src.surveyNotes,
       title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet },
     });
     return { drawing: r.drawing, viewId, summary: `${r.info.sheet}, ${mm(r.info.sheetMm.w)} by ${mm(r.info.sheetMm.h)} mm at 1:${r.info.scale}` };
@@ -58,7 +58,7 @@ export function formalSheet(viewId: ViewId, src: ExportSource | null, s: ExportS
   if (viewId === 'mockup' || !src) return null;
   // The site polygon and label map are rebuilt on every call, so key on the results derived from them.
   const parts = src.mode === 'subdivision' ? [src.roads, src.fabric, JSON.stringify(src.typologyLabels)] : [src.layout];
-  const key = [viewId, s, o, ...parts];
+  const key = [viewId, s, o, JSON.stringify(src.surveyNotes ?? []), ...parts];
   if (last && last.key.length === key.length && last.key.every((k, i) => k === key[i])) return last.value;
   let value: FormalSheet | FormalSheetError;
   try { value = make(viewId, src, s, o); } catch (e) { value = { error: e instanceof Error ? e.message : String(e) }; }

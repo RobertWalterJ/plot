@@ -129,6 +129,10 @@ interface Ui extends Saved {
   toast: string;
   /** Show the imported survey layers under the plan. */
   showReference: boolean;
+  /** Draw every survey constraint on the plan. Off until a survey is reviewed; the person turns it off when done (SPEC 21.7). */
+  surveyShow: boolean;
+  /** One constraint to emphasise on the plan (hovered or picked in a list), drawn even when the overlay is off. */
+  surveyFocus: string | null;
   /** Ids to mark with the selection outline (the places of a ledger row). */
   highlight: string[];
   why: WhyTarget | null;
@@ -168,6 +172,8 @@ interface Ui extends Saved {
   setShow: (patch: Partial<PlanShow>) => void;
   setBasemap: (patch: Partial<BasemapSettings>) => void;
   setShowReference: (on: boolean) => void;
+  setSurveyShow: (on: boolean) => void;
+  setSurveyFocus: (id: string | null) => void;
   showToast: (m: string) => void;
   /** Go to a step, open a More section and focus a control. */
   reveal: (r: Reveal) => void;
@@ -202,6 +208,8 @@ export const useUi = create<Ui>((set, get) => ({
   menuOpen: false,
   sheetOpen: false,
   showReference: true,
+  surveyShow: false,
+  surveyFocus: null,
   setStep: (step) => set({ step, cardOpen: true, sheetOpen: true, menuOpen: false, checkTab: 'check' }),
   setCardOpen: (cardOpen) => set({ cardOpen, sheetOpen: cardOpen }),
   setCheckTab: (checkTab) => set({ checkTab }),
@@ -242,6 +250,8 @@ export const useUi = create<Ui>((set, get) => ({
     set({ basemap });
   },
   setShowReference: (showReference) => set({ showReference }),
+  setSurveyShow: (surveyShow) => set({ surveyShow, ...(surveyShow ? {} : { surveyFocus: null }) }),
+  setSurveyFocus: (surveyFocus) => set({ surveyFocus }),
   setShow: (patch) => {
     const s = { ...get(), ...patch };
     persistUi(pick(s));

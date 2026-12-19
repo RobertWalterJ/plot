@@ -91,8 +91,8 @@ function chords(ring: readonly Pt[], u: number): [number, number][] {
  * long axis, in quarter steps, and the collector turns no more sharply than
  * the sway allows. Returns a few good options, best first.
  */
-export function collectorOffsets(input: Pick<CurvilinearInput, 'site' | 'collector' | 'local' | 'lotDepth' | 'bulbRadius' | 'sway'> & { bendSpacing: number }, count: number): number[][] {
-  const { local: ring, bb, n, xs, cy } = collectorFrame(input.site, input.bendSpacing);
+export function collectorOffsets(input: Pick<CurvilinearInput, 'site' | 'collector' | 'local' | 'lotDepth' | 'bulbRadius' | 'sway' | 'accessPoints'> & { bendSpacing: number }, count: number): number[][] {
+  const { local: ring, bb, n, xs, cy } = collectorFrame(input.site, input.bendSpacing, input.accessPoints);
   const swing = input.sway * input.bendSpacing;
   const levels = SEARCH.bendLevels;
   const step = swing / (levels / 2);
@@ -141,14 +141,57 @@ export function collectorOffsets(input: Pick<CurvilinearInput, 'site' | 'collect
 }
 
 /** Number of bends of a collector along the site's long axis, and the long-axis frame. */
-function collectorFrame(site: Polygon, bendSpacing: number) {
+function collectorFrame(site: Polygon, bendSpacing: number, accessPoints?: readonly AccessPoint[]) {
   const ring = site.outer;
-  const a = longAxis(ring);
+  const acc = accessFrame(site, accessPoints);
+  const a = acc?.axis ?? longAxis(ring);
   const local = ring.map((p) => rotatePt(p, -a));
   const bb = bounds(local);
   const n = Math.max(2, Math.round((bb.maxX - bb.minX) / bendSpacing));
   const xs = Array.from({ length: n + 1 }, (_, i) => bb.minX - 5 + ((bb.maxX - bb.minX + 10) * i) / n);
-  return { ring, a, local, bb, n, xs, cy: (bb.minY + bb.maxY) / 2 };
+  // Between two access points the collector sways about the line joining them; otherwise about the middle of the site.
+  const ends = acc?.ends ?? [];
+  const cy = ends.length === 2 ? (rotatePt(ends[0]!, -a).y + rotatePt(ends[1]!, -a).y) / 2 : (bb.minY + bb.maxY) / 2;
+  return { ring, a, local, bb, n, xs, cy, ends };
+}
+
+/**
+ * Where the site meets the external road network, as the user sets it. The proposer starts its through street
+ * from these: the collector runs between the two full-movement points farthest apart (or from the one there is).
+ * Right-in/right-out points and minimum spacing are carried for the street hierarchy to come; this pass does not
+ * route to them.
+ */
+export interface AccessPoint {
+  /** Where the access meets the site boundary (m, projected); snapped to the nearest point on the boundary. */
+  at: Pt;
+  /** Road class of the external road it connects to (a road class id in the engineering ruleset). */
+  externalClass: string;
+  /** Turning movements allowed at the access. */
+  movement: 'full' | 'right-in-right-out';
+  /** Least distance to the next access or intersection along the external road (m), when the user sets one. */
+  minSpacing?: number;
+  id?: string;
+}
+
+/** The collector's axis and pinned ends from the full-movement access points, or null to infer them from the site. */
+function accessFrame(site: Polygon, accessPoints?: readonly AccessPoint[]): { axis: number | null; ends: Pt[] } | null {
+  const full = (accessPoints ?? []).filter((x) => x.movement === 'full').map((x) => nearestOnRing(x.at, site.outer));
+  if (!full.length) return null;
+  if (full.length === 1) return { axis: null, ends: full };
+  let best: [Pt, Pt] = [full[0]!, full[1]!];
+  for (let i = 0; i < full.length; i++) for (let j = i + 1; j < full.length; j++) if (len(sub(full[i]!, full[j]!)) > len(sub(best[0], best[1]))) best = [full[i]!, full[j]!];
+  return { axis: Math.atan2(best[1].y - best[0].y, best[1].x - best[0].x), ends: best };
+}
+
+function nearestOnRing(p: Pt, ring: readonly Pt[]): Pt {
+  let best = ring[0]!, d = Infinity;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+    const q = pt(a.x + t * dx, a.y + t * dy), e = len(sub(p, q));
+    if (e < d) { d = e; best = q; }
+  });
+  return best;
 }
 
 /**
@@ -158,8 +201,8 @@ function collectorFrame(site: Polygon, bendSpacing: number) {
  * `offsets`, when given, sets each bend's distance from the long axis instead
  * (one per bend, ends included; see collectorOffsets).
  */
-export function proposeCollector(input: { site: Polygon; collector: ClassSpec; bendSpacing: number; sway: number; id?: string; offsets?: readonly number[] }): Proposal {
-  const { ring, a, n, xs, cy } = collectorFrame(input.site, input.bendSpacing);
+export function proposeCollector(input: { site: Polygon; collector: ClassSpec; bendSpacing: number; sway: number; id?: string; offsets?: readonly number[]; accessPoints?: readonly AccessPoint[] }): Proposal {
+  const { ring, a, n, xs, cy, ends } = collectorFrame(input.site, input.bendSpacing, input.accessPoints);
   const waypoints: Pt[] = [];
   for (let i = 0; i <= n; i++) {
     const y = cy + (input.offsets?.[i] ?? (i % 2 ? 1 : -1) * (i === 0 || i === n ? 0 : 1) * input.sway * input.bendSpacing);
@@ -175,6 +218,11 @@ export function proposeCollector(input: { site: Polygon; collector: ClassSpec; b
   if (head) path.unshift(head);
   if (tail) path.push(tail);
   if (path.length < 2) return { centrelines: [], notes: ['The collector did not fit inside the site.'] };
+  // The collector's ends at the access points: each replaces the end nearer it.
+  for (const e of ends) {
+    const k = len(sub(e, path[0]!)) <= len(sub(e, path[path.length - 1]!)) ? 0 : path.length - 1;
+    path[k] = e;
+  }
   return { centrelines: [{ id: input.id ?? 'C1', points: path, roadClass: input.collector.roadClass, corner: input.collector.minRadius }], notes };
 }
 
@@ -268,6 +316,8 @@ export interface CurvilinearInput {
   /** Turning circle street line radius from the ruleset (m), or 0 when none is loaded. */
   bulbRadius: number;
   sway: number;
+  /** Where the site meets the external road network, set by the user. None: the collector follows the site's long axis edge to edge. */
+  accessPoints?: readonly AccessPoint[];
 }
 
 /**
@@ -306,12 +356,8 @@ const SEARCH = {
   sample: 2,
   /** Cost of a side street turning after it leaves the collector, in square lot depths per radian: lots beside the turn are less regular. */
   turnCost: 2,
-  /** A court turns to run parallel with its neighbours on a curve this many times the tightest local curve: a gentler turn keeps the lots beside it regular. */
-  bendRadius: 1.5,
-  /** A side street that would have to turn more than this (radians) to run parallel with its neighbours runs straight on, square to the collector. */
+  /** A side street meets the collector at most this far off square (radians); where the collector swings more, none is placed. A search setting: no intersection angle standard is loaded (see OPEN_QUESTIONS). */
   maxTurn: Math.PI / 6,
-  /** A court that would turn less than this (radians) after leaving the collector is drawn straight. */
-  straightTurn: Math.PI / 60,
 } as const;
 
 interface Placed {
@@ -535,7 +581,7 @@ export function proposeCurvilinear(input: CurvilinearInput): Proposal {
     if (!best || score < best.score - 1e-6) best = { layout: r.layout, score, notes: r.notes };
   }
   if (!best) {
-    const col = proposeCollector({ site: input.site, collector: input.collector, bendSpacing: bendSpacing(input), sway: input.sway });
+    const col = proposeCollector({ site: input.site, collector: input.collector, bendSpacing: bendSpacing(input), sway: input.sway, accessPoints: input.accessPoints });
     return { centrelines: col.centrelines, notes: col.notes };
   }
   const centrelines = best.layout.placed.map((p) => p.line);
@@ -567,55 +613,39 @@ export function servedShare(input: Pick<CurvilinearInput, 'site' | 'lotDepth' | 
 }
 
 function layoutWithCollector(input: CurvilinearInput, offsets: readonly number[]): { layout: Layout; notes: string[] } | null {
-  const col = proposeCollector({ site: input.site, collector: input.collector, bendSpacing: bendSpacing(input), sway: input.sway, offsets });
+  const col = proposeCollector({ site: input.site, collector: input.collector, bendSpacing: bendSpacing(input), sway: input.sway, offsets, accessPoints: input.accessPoints });
   const spine = col.centrelines[0];
   if (!spine) return null;
   const L = new Layout(input);
   const spineShape = filletPolyline(spine.points, spine.corner ?? 0);
   L.push({ line: spine, shape: spineShape, width: input.collector.width, bulb: null, parent: -1, side: 0 });
-  const a = longAxis(input.site.outer);
+  const a = collectorFrame(input.site, bendSpacing(input), input.accessPoints).a;
   const spineLocal = spineShape.map((p) => rotatePt(p, -a));
   const bb = bounds(input.site.outer.map((p) => rotatePt(p, -a)));
   const S = L.gap;
   const maxLen = 2 * input.courtLength;
   const local = input.local;
 
-  // Side streets each side, square to the long axis, at the phase that serves most for its length. Each
-  // leaves the collector square to it, for a corner lot's depth, then turns to run parallel with its
-  // neighbours, a court's width of land apart. Neighbours may be joined at their far ends into a crescent.
-  const lead = input.collector.width / 2 + input.lotDepth;
-  const bendR = SEARCH.bendRadius * local.minRadius;
+  // Side streets each side, straight and parallel, square to the long axis, at the phase that serves most
+  // for its length. Parallel straight streets a court spacing apart leave exactly two lot depths of land
+  // between their street lines, so the lots back onto each other along one rear line. Where the collector
+  // swings, a side street meets it a little off square rather than bending to come back into line: a bend
+  // would open a wedge between it and its straight neighbour. Neighbours may be joined at their far ends into a crescent.
   interface Leg { prefix: Pt[]; dir: Pt; turn: number; court: Placed | null; leg: { points: Pt[]; length: number } | null }
   const legsFor = (side: 1 | -1, phase: number): Leg[] => {
     const n = rotatePt(pt(0, side), a);
-    // Where along the collector a street starts so that its parallel run sits at x = u (long-axis frame).
-    const starts = spineShape.map((p, i) => {
-      const dir = unit(sub(spineShape[Math.min(i + 1, spineShape.length - 1)]!, spineShape[Math.max(i - 1, 0)]!));
-      const m = pt(-dir.y * side, dir.x * side);
-      return { p, m, u: rotatePt(add(p, m, lead), -a).x };
-    });
     const out: Leg[] = [];
     for (let u = bb.minX + phase; u < bb.maxX; u += S) {
-      let hit: { at: Pt; m: Pt } | null = null;
-      for (let i = 0; i + 1 < starts.length && !hit; i++) {
-        const s0 = starts[i]!, s1 = starts[i + 1]!;
-        if ((s0.u - u) * (s1.u - u) > 0 || s0.u === s1.u) continue;
-        const t = (u - s0.u) / (s1.u - s0.u);
-        hit = { at: lerp(s0.p, s1.p, t), m: unit(lerp(s0.m, s1.m, t)) };
-      }
-      if (!hit) { out.push({ prefix: [], dir: n, turn: 0, court: null, leg: null }); continue; }
-      const turn = Math.acos(Math.max(-1, Math.min(1, hit.m.x * n.x + hit.m.y * n.y)));
-      const bent = turn > SEARCH.straightTurn && turn <= SEARCH.maxTurn;
-      const prefix = bent ? [hit.at, add(hit.at, hit.m, lead)] : [hit.at];
-      const dir = bent ? n : hit.m;
-      let court: Placed | null = null;
-      let fit = L.fitCourt(prefix, dir, input.collector.width, maxLen);
-      if (fit) {
-        court = { line: { id: 'K', points: fit.points, roadClass: local.roadClass, culDeSac: true, ...(bent ? { corner: bendR } : {}) }, shape: bent ? filletPolyline(fit.points, bendR) : fit.points, width: local.width, bulb: fit.bulb, parent: 0, side, turn: bent ? turn : 0 };
-      } else if (bent && (fit = L.fitCourt([hit.at], hit.m, input.collector.width, maxLen))) {
-        court = { line: { id: 'K', points: fit.points, roadClass: local.roadClass, culDeSac: true }, shape: fit.points, width: local.width, bulb: fit.bulb, parent: 0, side };
-      }
-      out.push({ prefix, dir, turn: bent ? turn : 0, court, leg: L.fitLeg(prefix, dir, input.collector.width, maxLen) });
+      const hit = crossAt(spineLocal, spineShape, u);
+      const m = hit ? pt(-hit.dir.y * side, hit.dir.x * side) : null;
+      // How far off square it meets the collector: the lots at the junction are less regular, so it costs like a turn.
+      const skew = m ? Math.acos(Math.max(-1, Math.min(1, m.x * n.x + m.y * n.y))) : Infinity;
+      // Off square by more than the junction allows: no side street here.
+      if (!hit || skew > SEARCH.maxTurn) { out.push({ prefix: [], dir: n, turn: 0, court: null, leg: null }); continue; }
+      const prefix = [hit.at];
+      const fit = L.fitCourt(prefix, n, input.collector.width, maxLen);
+      const court: Placed | null = fit ? { line: { id: 'K', points: fit.points, roadClass: local.roadClass, culDeSac: true }, shape: fit.points, width: local.width, bulb: fit.bulb, parent: 0, side, turn: skew } : null;
+      out.push({ prefix, dir: n, turn: skew, court, leg: L.fitLeg(prefix, n, input.collector.width, maxLen) });
     }
     return out;
   };
@@ -718,7 +748,11 @@ function repair(L: Layout, spineShape: readonly Pt[], maxLen: number) {
     for (let i = 1; i < L.placed.length; i++) for (let j = i + 1; j < L.placed.length; j++) {
       const p = L.placed[i]!, q = L.placed[j]!;
       if (!p.bulb || !q.bulb || p.parent !== q.parent) continue;
-      if (len(sub(p.shape[0]!, q.shape[0]!)) > 2 * L.gap) continue;
+      // Courts on opposite sides of their street (a four-way crossing) cannot be joined.
+      const apart = len(sub(p.shape[0]!, q.shape[0]!));
+      if (apart > 2 * L.gap || apart < local.width) continue;
+      const cp = sub(p.shape[1]!, p.shape[0]!), cq = sub(q.shape[1]!, q.shape[0]!);
+      if (cp.x * cq.x + cp.y * cq.y <= 0) continue;
       const radius = Math.max(local.minRadius, len(sub(p.shape[0]!, q.shape[0]!)) / 2);
       const pts = [p.shape[0]!, p.shape[1]!, q.shape[1]!, q.shape[0]!];
       const shape = filletPolyline(pts, radius);

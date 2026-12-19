@@ -22,6 +22,6 @@ A site and subdivision layout tool. Read SPEC.md before any work. This is a publ
 - When a by-law value is uncertain, add it to /rulesets/OPEN_QUESTIONS.md for maintainer review; do not guess.
 
 ## Commands
-- npm test (Vitest), npm run lint (type check), npm run validate:rulesets
+- npm test (Vitest), npm run lint (type check), npm run validate:rulesets, npm run check:notice (every runtime dependency credited in NOTICE)
 - npm run query -- <ruleset.json> <rule id> [name=value ...]
 - Later phases add npm run dev and npm run test:e2e

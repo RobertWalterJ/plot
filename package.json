@@ -14,7 +14,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:e2e": "node scripts/e2e.mjs",
-    "import:table": "tsx scripts/import-table.ts"
+    "import:table": "tsx scripts/import-table.ts",
+    "check:notice": "tsx scripts/check-notice.ts"
   },
   "engines": {
     "node": ">=20"
@@ -44,6 +45,7 @@
     "fflate": "^0.8.4",
     "geotiff": "^3.0.5",
     "konva": "^10.14.0",
+    "pdfjs-dist": "^6.5.438",
     "proj4": "^2.23.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

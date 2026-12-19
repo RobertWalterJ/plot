@@ -1,3 +1,4 @@
+// Uses @kninnug/constrainautor (ISC, Marco Gunnink). Credited in NOTICE.
 /**
  * Typed entry for @kninnug/constrainautor (ISC). The package ships its
  * TypeScript source as its type entry, which does not compile under this

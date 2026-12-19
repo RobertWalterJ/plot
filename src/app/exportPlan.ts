@@ -109,8 +109,8 @@ export function pickScale(
 }
 
 export type ExportSource =
-  | { mode: 'subdivision'; site: Polygon; roads: RoadResult; fabric: FabricResult; typologyLabels: Record<string, string> }
-  | { mode: 'parking'; boundary: Polygon; layout: ParkingLayout };
+  | { mode: 'subdivision'; site: Polygon; roads: RoadResult; fabric: FabricResult; typologyLabels: Record<string, string>; surveyNotes?: string[] }
+  | { mode: 'parking'; boundary: Polygon; layout: ParkingLayout; surveyNotes?: string[] };
 
 export interface ExportPlan {
   drawing: Drawing;
@@ -131,10 +131,10 @@ export const lotResultOf = (f: FabricResult): LotResult => ({
 export function buildExport(src: ExportSource, s: ExportSettings): ExportPlan {
   const title = titleFields(s.title);
   const make = (scale: number): { drawing: Drawing; schedule?: LandUseSchedule } => {
-    if (src.mode === 'parking') return { drawing: buildSitePlan({ boundary: src.boundary, layout: src.layout, title, scale }) };
+    if (src.mode === 'parking') return { drawing: buildSitePlan({ boundary: src.boundary, layout: src.layout, title, scale, surveyNotes: src.surveyNotes }) };
     const p = subdivisionPlan({
       site: src.site, roads: src.roads, lots: lotResultOf(src.fabric), walkways: src.fabric.walkways, openSpace: src.fabric.openSpace,
-      massings: src.fabric.massings, title, scale, typologyLabels: src.typologyLabels,
+      massings: src.fabric.massings, title, scale, typologyLabels: src.typologyLabels, surveyNotes: src.surveyNotes,
     });
     return { drawing: p.drawing, schedule: p.schedule };
   };

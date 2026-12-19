@@ -1,3 +1,4 @@
+// Uses clipper2-ts (BSL-1.0; Clipper2 by Angus Johnson, TypeScript port by Jeremy Tribby). Credited in NOTICE.
 /**
  * Geometry primitives. All coordinates are metres in a projected CRS, double
  * precision. Nothing here rounds; rounding happens only at display time.

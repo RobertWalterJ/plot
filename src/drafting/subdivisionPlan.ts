@@ -9,6 +9,7 @@ import { resolveLayers, type LayerOverrides } from './layers.ts';
 import {
   Sheet, TEXT_MM, addCertificates, addNorthArrow, addScaleBar, addTable, addTitleBlock, type TitleFields,
 } from './sheet.ts';
+import { paragraphs } from './sheetKit.ts';
 
 /** Drawing tolerance: a lot edge this close to a right-of-way edge is on the street (m). */
 export const FRONT_EDGE_TOL = 0.01;
@@ -38,6 +39,8 @@ export interface SubdivisionPlanInput {
   showEnvelopes?: boolean;
   /** Draw a frontage dimension string on each lot (default true). */
   lotDimensions?: boolean;
+  /** Lines printed in the side panel: survey and title constraints the person chose to ignore (SPEC section 21). */
+  surveyNotes?: string[];
 }
 
 export interface LandUseRow {
@@ -260,6 +263,7 @@ export function subdivisionPlan(input: SubdivisionPlanInput): SubdivisionPlan {
     y -= addTable(s, { x: x0, y }, cc, crow, { headerRows: 1, title: 'CURVE DATA' }) + gap;
   }
 
+  if (input.surveyNotes?.length) y -= paragraphs(s, 'tables', { x: x0, y }, 130, input.surveyNotes, s.mm(TEXT_MM.small)) + gap;
   y -= addCertificates(s, { x: x0, y }, 130) + gap;
   addTitleBlock(s, { x: x0, y }, 130, { drawing: 'DRAFT PLAN OF SUBDIVISION', ...input.title });
   return { drawing: s.drawing, schedule, curves };

@@ -1104,6 +1104,131 @@ try {
     await ctx.close();
   }
 
+  // Survey and title constraint review: import a synthetic plan of survey, review, change statuses, check, ignore, export; then PDFs.
+  {
+    const SHOTS = process.env.E2E_SHOT_DIR ?? '/tmp/plot-shots';
+    mkdirSync(SHOTS, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', deviceScaleFactor: 2, acceptDownloads: true });
+    const pg = await ctx.newPage();
+    await guardNetwork(pg, {});
+    const errs = [];
+    pg.on('pageerror', (e) => errs.push(String(e)));
+    pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    await pg.goto(url);
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const canvasShot = () => pg.locator('[data-testid="canvas"]').screenshot({ animations: 'disabled' });
+    const rows = () => pg.locator('[data-testid="constraint-row"]');
+
+    check((await pg.getByTestId('survey-review').count()) === 0, 'no survey review shows before a survey is imported');
+    await pg.getByTestId('file-input').setInputFiles('fixtures/survey-constraints-synthetic.dxf');
+    await pg.waitForSelector('[data-testid="import-flow"]');
+    await pg.getByTestId('import-source-crs').selectOption('EPSG:26917');
+    await pg.waitForSelector('[data-testid="candidate"]');
+    check((await pg.getByTestId('candidate').first().getAttribute('data-layer')) === 'PROP-BOUNDARY', 'the survey fixture offers its boundary layer first');
+    await pg.getByTestId('candidate-use').first().click();
+    await pg.waitForSelector('[data-testid="survey-review"]');
+    check((await pg.getByTestId('survey-review-title').textContent()) === 'Survey review: 7 constraints found', `the review says how many constraints it found (${await pg.getByTestId('survey-review-title').textContent()})`);
+    const kinds = await rows().evaluateAll((els) => els.map((e) => e.getAttribute('data-kind')));
+    check(kinds.join(',') === 'easement,right-of-way,reserve,road-widening,encroachment,limit-line,possible-unregistered', `each constraint is listed with its kind (${kinds.join(', ')})`);
+    check((await rows().first().innerText()).includes('TEST-0001'), 'the easement shows its instrument number');
+    check((await pg.locator('[data-testid="constraint-row"][data-kind="possible-unregistered"]').getAttribute('data-confidence')) === 'low', 'the unlabelled hydro corridor is low confidence');
+    check((await pg.locator('[data-testid="constraint-row"][data-kind="encroachment"]').getAttribute('data-status')) === 'needsDocumentation', 'the fence starts as needs documentation');
+    check((await pg.getByTestId('survey-show').isChecked()) === true, 'the overlay is on while reviewing');
+    check((await pg.getByTestId('survey-ignore-all').isChecked()) === false, 'the global ignore switch starts off');
+    check((await pg.getByTestId('card-1').getByRole('button').filter({ hasText: /^Next/ }).count()) === 1 && (await pg.locator('[data-testid="card-1"] button.primary').count()) === 1, 'Step 1 still has one primary action');
+
+    // The overlay changes the plan; the focus on one item changes it again.
+    await pg.mouse.move(1400, 880);
+    const withOverlay = await canvasShot();
+    await pg.getByTestId('survey-show').uncheck();
+    await pg.mouse.move(1400, 880);
+    const without = await canvasShot();
+    check(!withOverlay.equals(without), 'turning the overlay off changes the plan (constraints are drawn only while it is on)');
+    await rows().first().hover();
+    await pg.waitForTimeout(150);
+    const focused = await canvasShot();
+    check(!focused.equals(without), 'hovering an item highlights it on the plan even with the overlay off');
+    await pg.mouse.move(1400, 880);
+    await pg.getByTestId('survey-show').check();
+
+    // Statuses: ignore one with a reason, which the check and the sheets then note.
+    const easement = pg.locator('[data-testid="constraint-row"][data-kind="easement"]');
+    await easement.getByTestId('constraint-status').selectOption('ignore');
+    check((await easement.getAttribute('data-status')) === 'ignore', 'a constraint can be set to ignore');
+    await easement.getByTestId('constraint-reason').fill('released by the owner');
+    await easement.getByTestId('constraint-reason').press('Enter');
+    await easement.getByTestId('constraint-status').selectOption('respect');
+    check((await easement.getAttribute('data-status')) === 'respect', 'and back to respect');
+    check((await pg.locator('[data-testid="constraint-row"][data-kind="reserve"]').getByTestId('constraint-status').inputValue()) === 'respect', 'the reserve starts as respect');
+    await pg.screenshot({ path: `${SHOTS}/survey-review.png` });
+    if (process.env.E2E_SHOT_SURVEY) { mkdirSync(dirname(process.env.E2E_SHOT_SURVEY), { recursive: true }); await rows().first().hover(); await pg.waitForTimeout(200); await pg.screenshot({ path: process.env.E2E_SHOT_SURVEY }); console.log('screenshot: ' + process.env.E2E_SHOT_SURVEY); await pg.mouse.move(1400, 880); }
+
+    // The overlay is for reviewing: moving on puts it away.
+    await go4(pg);
+    await go1(pg);
+    check((await pg.getByTestId('survey-show').isChecked()) === false, 'the overlay is off again after leaving Step 1');
+    await pg.getByTestId('survey-show').check();
+
+    // The Check step: overlaps with respected constraints, open items.
+    await go4(pg);
+    await pg.waitForSelector('[data-testid="survey-check"]');
+    await pg.waitForFunction(() => document.querySelector('[data-testid="stall-count"]') !== null || document.querySelector('[data-testid="gen-status"]') === null, null, { timeout: 30000 });
+    await pg.waitForSelector('[data-testid="survey-violation"]', { timeout: 30000 });
+    check((await pg.getByTestId('survey-violation').count()) >= 1, `the Check step lists layouts over respected constraints (${await pg.getByTestId('survey-verdict').innerText()})`);
+    check((await pg.getByTestId('survey-violation').first().innerText()).includes('survey-constraints-synthetic.dxf'), 'an overlap cites the survey file');
+    check((await pg.getByTestId('survey-open-item').count()) === 2, 'the two needs-documentation constraints are open items');
+    await pg.getByTestId('survey-violation-show').first().click();
+    await pg.waitForTimeout(200);
+    check((await pg.getByTestId('survey-violation').count()) >= 1, 'Show on an overlap keeps the check on screen');
+
+    // The global switch.
+    await go1(pg);
+    await pg.getByTestId('survey-ignore-all').check();
+    check((await pg.getByTestId('constraint-status').first().isDisabled()) === true, 'with the global switch on, the individual selectors are disabled');
+    await go4(pg);
+    check((await pg.getByTestId('survey-verdict').innerText()).includes('ALL 7 IGNORED'), 'the Check step says every constraint is ignored');
+    check((await pg.getByTestId('survey-violation').count()) === 0 && (await pg.getByTestId('survey-open-item').count()) === 0, 'and reports no overlaps or open items');
+
+    // Sheets note the ignored constraints.
+    await go1(pg);
+    await pg.getByTestId('survey-ignore-all').uncheck();
+    await pg.locator('[data-testid="constraint-row"][data-kind="easement"]').getByTestId('constraint-status').selectOption('ignore');
+    await go6(pg);
+    await pg.getByTestId('export-menu').click();
+    const [dxfDownload] = await Promise.all([pg.waitForEvent('download'), pg.getByTestId('export-dxf').click()]);
+    const dxfText = readFileSync(await dxfDownload.path(), 'utf8');
+    check(/IGNORED IN THIS LAYOUT/.test(dxfText) && /TEST-0001/.test(dxfText), 'the exported DXF lists the ignored easement with its instrument number');
+
+    // Palette and storage.
+    await pg.keyboard.press('Control+k');
+    await pg.getByTestId('palette-input').fill('survey constraints');
+    check((await pg.locator('[data-testid="palette-item"]').count()) >= 2, 'the palette finds the survey constraint commands');
+    await pg.keyboard.press('Escape');
+    check((await pg.evaluate(() => Object.keys(localStorage))).every((k) => k.startsWith('plot:')), 'the survey review keeps to the plot: storage prefix');
+    await pg.waitForTimeout(800);
+    const savedHas = await pg.evaluate(() => (localStorage.getItem('plot:project') ?? '').includes('"ignoreAll"'));
+    check(savedHas, 'the review is saved with the project');
+
+    // A vector PDF: a checklist with no geometry. A scanned PDF: no text.
+    await pg.reload();
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+    await pg.getByTestId('clear-site').click();
+    await pg.getByTestId('survey-remove').click();
+    await pg.getByTestId('file-input').setInputFiles('fixtures/survey-constraints-synthetic.pdf');
+    await pg.waitForSelector('[data-testid="checklist-row"]', { timeout: 30000 });
+    check((await pg.getByTestId('survey-review-title').textContent()) === 'Survey review: 6 items to trace or confirm', `a vector PDF gives a checklist (${await pg.getByTestId('survey-review-title').textContent()})`);
+    const first = pg.getByTestId('checklist-row').first();
+    check(/Page 1, /.test(await first.innerText()), 'each item gives its page and place');
+    await first.getByTestId('checklist-confirm').click();
+    check((await first.getAttribute('data-state')) === 'confirmed', 'an item can be confirmed');
+    await pg.getByTestId('survey-remove').click();
+    await pg.getByTestId('file-input').setInputFiles('fixtures/survey-scanned-synthetic.pdf');
+    await pg.waitForSelector('[data-testid="survey-pdf-note"]', { timeout: 30000 });
+    check(/No text found/.test(await pg.getByTestId('survey-pdf-note').innerText()), 'a scanned PDF says no text was found');
+    check(errs.length === 0, `no console errors in the survey review ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+
   const stored = await page.evaluate(() => Object.keys(localStorage));
   check(stored.every((k) => k.startsWith('plot:')), `storage keys are prefixed (${stored.join(', ')})`);
   check(errors.length === 0, `no console errors ${errors.join(' | ')}`);

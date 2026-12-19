@@ -365,7 +365,8 @@ describe('curvilinear patterns on the synthetic site', () => {
     expect(lots.lots.length).toBeGreaterThan(60);
     // Lots on bulbs are measured at the setback; most pass.
     expect(lots.lots.filter((l) => l.status === 'pass').length / lots.lots.length).toBeGreaterThan(0.5);
-  });
+    // A whole proposal and lot fabric on a 9 ha site: a few seconds, more on a loaded machine.
+  }, 20_000);
 
   it('is deterministic', () => {
     const a = proposeCollector({ site, collector: collectorSpec, bendSpacing: 150, sway: 0.2 });

@@ -3,6 +3,7 @@ import type { ParkingLayout } from '../generators/parking/index.ts';
 import { coordArea, ringCentroidLocal, type Drawing } from './drawing.ts';
 import { resolveLayers, type LayerOverrides } from './layers.ts';
 import { Sheet, TEXT_MM, addNorthArrow, addScaleBar, addTable, addTitleBlock, type TitleFields } from './sheet.ts';
+import { paragraphs } from './sheetKit.ts';
 
 /** Default plot scale denominator for a site plan. */
 export const DEFAULT_SITE_SCALE = 250;
@@ -18,6 +19,8 @@ export interface SitePlanInput {
   /** Plot scale denominator, default 250. */
   scale?: number;
   layerMap?: LayerOverrides;
+  /** Lines printed under the statistics: survey and title constraints the person chose to ignore (SPEC section 21). */
+  surveyNotes?: string[];
 }
 
 
@@ -97,6 +100,8 @@ export function buildSitePlan(input: SitePlanInput): Drawing {
   const notes: Pt = { x: x0, y: top - s.mm(34) - used - s.mm(8) };
   const notesH = layout.violations.length === 0 ? 'NO RULE VIOLATIONS REPORTED' : `${layout.violations.length} RULE VIOLATION(S) REPORTED`;
   s.text('tables', notes, notesH, s.mm(TEXT_MM.small));
-  addTitleBlock(s, { x: x0, y: notes.y - s.mm(10) }, 130, { drawing: 'SITE PLAN', ...input.title });
+  let ty = notes.y - s.mm(10);
+  if (input.surveyNotes?.length) ty -= paragraphs(s, 'tables', { x: x0, y: notes.y - s.mm(4) }, 130, input.surveyNotes, s.mm(TEXT_MM.small)) + s.mm(8);
+  addTitleBlock(s, { x: x0, y: ty }, 130, { drawing: 'SITE PLAN', ...input.title });
   return s.drawing;
 }

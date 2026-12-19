@@ -1,3 +1,4 @@
+// Uses fflate (MIT, Arjun Barrett). Credited in NOTICE.
 /**
  * Minimal Shapefile reader: a zip (or loose buffers) holding .shp, .dbf, and
  * optionally .prj and .cpg. Reads Point, MultiPoint, PolyLine and Polygon

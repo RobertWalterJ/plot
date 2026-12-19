@@ -1,3 +1,4 @@
+// Uses dxf-parser (MIT). Credited in NOTICE.
 import DxfParser from 'dxf-parser';
 import { polygon, type Polygon, type Pt } from '../geometry/index.ts';
 import type { RawLayer } from './rawLayers.ts';

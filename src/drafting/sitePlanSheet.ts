@@ -109,6 +109,8 @@ export interface SitePlanSheetInput {
   tgs?: boolean | TgsRow[];
   keyPlan?: KeyPlanInput;
   survey?: { by?: string; date?: string };
+  /** Lines for the general notes: survey and title constraints the person chose to ignore (SPEC section 21). */
+  surveyNotes?: string[];
   /** Statistics layout: Required/Provided (default, Ottawa), Hamilton's nine rows, or Brampton's list. */
   statsPreset?: 'default' | 'ottawa' | 'hamilton' | 'brampton';
   /** Jurisdiction note pack printed on the sheet (Hamilton: the ten site plan notes, widening notation and an empty undertaking form). */
@@ -446,6 +448,7 @@ function layout(input: SitePlanSheetInput, scale: number): { drawing: Drawing; i
     input.crs ? `COORDINATES: ${input.crs.label.toUpperCase()}${input.crs.gridScaleFactor ? `, SCALE FACTOR ${input.crs.gridScaleFactor}` : ''}.` : 'COORDINATE SYSTEM: [USER INPUT]. NORTH IS DRAWING NORTH.',
     'REQUIRED VALUES COME FROM THE CITED RULESET CLAUSES OR ARE USER INPUT. THIS SHEET DOES NOT STATE COMPLIANCE.',
     'LEGEND LISTS EVERY SYMBOL AND HATCH USED ON THIS SHEET.',
+    ...(input.surveyNotes ?? []),
   ], { layer: 'notes' });
   const titleBlock = (s: Sheet, at: Pt) => {
     const t = input.title ?? {};

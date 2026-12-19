@@ -7,20 +7,23 @@ import { gisFile, type GisKind } from './exportGis.ts';
 import { buildExport, exportFile, type ExportKind, type ExportSource } from './exportPlan.ts';
 import { formalSheet, sheetFile } from './sheetViews.ts';
 import { useStore } from './store.ts';
+import { ignoredSheetNotes } from '../survey/checks.ts';
 import { useUi } from './uiStore.ts';
 import type { FabricResult } from './subdivide.ts';
 
 /** What can be exported from the current result, or null while there is nothing to draft. */
 export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric: FabricResult | undefined, layout: ParkingLayout | null): ExportSource | null {
   if (doc.boundary.length < 3) return null;
+  const notes = ignoredSheetNotes(doc.survey);
+  const surveyNotes = notes.length ? { surveyNotes: notes } : {};
   if (doc.mode === 'subdivision') {
     if (!roads || !fabric) return null;
     return {
       mode: 'subdivision', site: polygon(doc.boundary), roads, fabric,
-      typologyLabels: Object.fromEntries(doc.lotMix.typologies.map((t) => [t.id, t.label ?? t.id])),
+      typologyLabels: Object.fromEntries(doc.lotMix.typologies.map((t) => [t.id, t.label ?? t.id])), ...surveyNotes,
     };
   }
-  return layout ? { mode: 'parking', boundary: polygon(doc.boundary), layout } : null;
+  return layout ? { mode: 'parking', boundary: polygon(doc.boundary), layout, ...surveyNotes } : null;
 }
 
 /** Build and download one export from the current state (used by the command palette). Returns a short message. */
