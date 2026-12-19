@@ -1,0 +1,199 @@
+/**
+ * Lot fabric quality on the sample suburb (curved streets, courts, a crescent)
+ * and on the straight grid, run through the same pipeline the app uses.
+ * These are layout checks a planner would make by eye: side lines square to
+ * the street, no deep slivers, no lot spanning two streets, little unassigned
+ * land, and every square metre accounted for.
+ */
+import { describe, expect, it } from 'vitest';
+import * as fc from 'fast-check';
+import { closestOnSegment, difference, intersection, offset, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../../src/geometry/index.ts';
+import { freshDoc, makeRoot, bindingFor, centrelinesOf } from '../../src/app/docmodel.ts';
+import { applyPattern } from '../../src/app/pattern.ts';
+import { findPattern } from '../../src/principles/presets.ts';
+import { computeRoads, computeFabric, buildPrinciples } from '../../src/app/subdivide.ts';
+import { toParkingParams } from '../../src/app/params.ts';
+import { DEFAULTS } from '../../src/app/defaults.ts';
+import { SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS } from '../../src/app/sample.ts';
+
+function run(which: 'suburb' | 'grid') {
+  let doc = freshDoc();
+  if (which === 'suburb') {
+    doc = { ...doc, mode: 'subdivision', boundary: SAMPLE_SUBURB_SITE, engineeringId: 'toronto-dips/local-streets', streets: SAMPLE_SUBURB_STREETS.map((x) => ({ ...x })), zones: makeRoot(SAMPLE_SUBURB_SITE, 'subdivision') };
+    doc = { ...doc, ...applyPattern(doc, findPattern('curvilinear')!) };
+  } else {
+    doc = { ...doc, mode: 'subdivision', boundary: SAMPLE_SUBDIVISION_SITE, streets: SAMPLE_SUBDIVISION_STREETS.map((x) => ({ ...x })), zones: makeRoot(SAMPLE_SUBDIVISION_SITE, 'subdivision') };
+  }
+  const binding = bindingFor(doc, doc.zones.id);
+  const roads = computeRoads({ site: polygon(doc.boundary), streets: centrelinesOf(doc.streets), binding, minBlockArea: DEFAULTS.minBlockArea });
+  const jobs = roads.blocks.map((p, i) => ({ id: `b${i}`, name: `B${i + 1}`, polygon: p, program: 'lot_fabric' as const, binding }));
+  const fab = computeFabric({
+    blocks: jobs, row: roads.row, typologies: doc.lotMix.typologies, mixBasis: doc.lotMix.mixBasis, parkingParams: toParkingParams(doc.params),
+    maxLotDepth: doc.maxLotDepth ?? undefined, lotDepth: DEFAULTS.lotDepth, maxDepthRatio: DEFAULTS.maxDepthRatio, principles: buildPrinciples(doc, roads),
+  });
+  return { doc, roads, fab };
+}
+
+const suburb = run('suburb');
+const grid = run('grid');
+
+/** Edges of a ring that lie along a right-of-way edge. */
+function onStreet(a: Pt, b: Pt, rings: Pt[][], site: Pt[]): { dir: Pt } | null {
+  const m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+  const onSite = (p: Pt) => site.some((s, k) => closestOnSegment(p, s, site[(k + 1) % site.length]!).dist < 0.02);
+  for (const r of rings) for (let i = 0; i < r.length; i++) {
+    const p = r[i]!, q = r[(i + 1) % r.length]!;
+    // A right-of-way edge along the site boundary (where a street is cut off at the edge) is not frontage.
+    if (onSite(p) && onSite(q)) continue;
+    if (closestOnSegment(m, p, q).dist < 0.02 && closestOnSegment(a, p, q).dist < 0.02 && closestOnSegment(b, p, q).dist < 0.02) {
+      const l = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+      return { dir: pt((q.x - p.x) / l, (q.y - p.y) / l) };
+    }
+  }
+  return null;
+}
+
+/**
+ * Angle (degrees) between each shared side lot line and the street normal
+ * where it leaves the street. The street direction is read from the lot's own
+ * front edges beside that point.
+ */
+function sideLineAngles(r: ReturnType<typeof run>): { lot: number; corner: boolean; angle: number }[] {
+  const rings = r.roads.row.flatMap((p) => [p.outer, ...p.holes]);
+  const lots = r.fab.lots;
+  const out: { lot: number; corner: boolean; angle: number }[] = [];
+  for (const l of lots) {
+    const ring = l.polygon.outer, n = ring.length;
+    const street = ring.map((a, i) => onStreet(a, ring[(i + 1) % n]!, rings, r.doc.boundary));
+    for (let i = 0; i < n; i++) {
+      // A side line starts where a run of street frontage ends.
+      const prev = street[(i - 1 + n) % n], here = street[i];
+      if (!(prev && !here) && !(!prev && here)) continue;
+      const front = (prev ?? here)!.dir;
+      const a = ring[i]!;
+      // Follow the side line inward over its straight first stretch.
+      const step = prev ? 1 : -1;
+      const b = ring[(i + step + n) % n]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      if (len < 2) continue;
+      // Shared with a neighbour: a lot on the other side of its midpoint.
+      const mid = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+      const nx = -(b.y - a.y) / len, ny = (b.x - a.x) / len;
+      const probes = [pt(mid.x + nx * 0.05, mid.y + ny * 0.05), pt(mid.x - nx * 0.05, mid.y - ny * 0.05)];
+      const owners = lots.filter((o) => o !== l && probes.some((p) => totalArea(intersection([o.polygon], [polygon([pt(p.x - 0.01, p.y - 0.01), pt(p.x + 0.01, p.y - 0.01), pt(p.x + 0.01, p.y + 0.01), pt(p.x - 0.01, p.y + 0.01)])])) > 0)).length;
+      if (!owners) continue;
+      const cos = Math.abs(((b.x - a.x) * front.x + (b.y - a.y) * front.y) / len);
+      out.push({ lot: l.number, corner: l.corner, angle: (Math.asin(Math.min(1, cos)) * 180) / Math.PI });
+    }
+  }
+  return out;
+}
+
+const unassignedShare = (r: ReturnType<typeof run>) =>
+  totalArea(r.fab.remnants.filter((x) => x.kind !== 'block').map((x) => x.polygon)) / totalArea(r.roads.blocks);
+
+describe('lot fabric on the sample suburb (curvilinear pattern)', () => {
+  it('reaches a suburban net density (one unit a lot, over block area)', () => {
+    const net = suburb.fab.lots.length / (totalArea(suburb.roads.blocks) / 1e4);
+    // Before this rework: 81 lots, 8.7 units/ha. The rest of the blocks are labelled back land.
+    expect(suburb.fab.lots.length).toBeGreaterThanOrEqual(120);
+    expect(net).toBeGreaterThan(13);
+  });
+
+  it('runs interior side lot lines within 5 degrees of the street normal', () => {
+    const interior = sideLineAngles(suburb).filter((s) => !s.corner);
+    expect(interior.length).toBeGreaterThan(150);
+    const off = interior.filter((s) => s.angle > 5);
+    // A few lots meet a court stem where it opens into its bulb, or the inside of the crescent.
+    expect(off.length / interior.length, JSON.stringify(off)).toBeLessThan(0.03);
+  });
+
+  it('meets every standard as of right, with almost no lot deeper than five times its width', () => {
+    expect(suburb.fab.lots.every((l) => l.status === 'pass')).toBe(true);
+    const narrow = suburb.fab.lots.filter((l) => l.depth / l.frontage > DEFAULTS.maxDepthRatio);
+    expect(narrow.length).toBeLessThanOrEqual(3);
+    expect(Math.max(...suburb.fab.lots.map((l) => l.depth / l.frontage))).toBeLessThan(1.1 * DEFAULTS.maxDepthRatio);
+  });
+
+  it('keeps each lot on one street, or two that meet at its corner', () => {
+    const roads = suburb.roads.roads;
+    const touching = suburb.fab.lots.map((l) => roads.filter((rd) => totalArea(intersection(offset([l.polygon], 0.05), rd.row)) > 0.01));
+    const meet = (a: typeof roads[number], b: typeof roads[number]) => totalArea(intersection(offset(a.row, 0.05), b.row)) > 0.01;
+    const bad = touching.filter((ts) => ts.some((a, i) => ts.slice(i + 1).some((b) => !meet(a, b))));
+    expect(bad.length).toBe(0);
+  });
+
+  it('leaves under 8% of the blocks unassigned; the rest of the non-lot land is labelled', () => {
+    expect(unassignedShare(suburb)).toBeLessThan(0.08);
+    for (const x of suburb.fab.remnants) expect(x.reason.length).toBeGreaterThan(0);
+  });
+
+  it('tiles the site: right-of-way, lots, remnants and walkways, with no gaps or overlaps', () => {
+    const site = polygon(suburb.doc.boundary);
+    const pieces: Polygon[] = [...suburb.roads.row, ...suburb.roads.remnants, ...suburb.fab.lots.map((l) => l.polygon), ...suburb.fab.remnants.map((r) => r.polygon), ...suburb.fab.walkways.flatMap((w) => w.polygon), ...suburb.fab.openSpace];
+    const sum = pieces.reduce((s, p) => s + polygonArea(p), 0);
+    // Arcs put new vertices on Clipper's micron lattice: the tolerance is that of the curved road tests.
+    expect(Math.abs(sum - polygonArea(site))).toBeLessThan(0.05);
+    expect(totalArea(difference([site], pieces))).toBeLessThan(0.05);
+  });
+});
+
+describe('lot fabric on the straight grid', () => {
+  it('keeps the grid layout: lots square to the street, nothing left over', () => {
+    // 254 lots before the rework: 6 m town lots 33.5 m deep sit within six times their width, so none are widened.
+    expect(grid.fab.lots.length).toBeGreaterThanOrEqual(249);
+    expect(sideLineAngles(grid).every((s) => s.angle < 1e-3)).toBe(true);
+    expect(grid.fab.remnants.length).toBe(0);
+    expect(grid.fab.lots.every((l) => l.status === 'pass')).toBe(true);
+  });
+});
+
+/**
+ * Clipper keeps coordinates on a 1e-6 m lattice, and each lot is cut from its band by its own boolean
+ * operations, so edges shared by neighbours can each move by a micron: the same tolerance as the curved
+ * road tests (a 100 mm by 1 mm sliver over a whole block).
+ */
+const LATTICE = 1e-4;
+
+describe('lot fabric partitions any block it is given', () => {
+  const lotsFor = (block: Polygon, row: Polygon[]) => {
+    const binding = bindingFor(grid.doc, grid.doc.zones.id);
+    return computeFabric({
+      blocks: [{ id: 'b0', name: 'B1', polygon: block, program: 'lot_fabric', binding }], row, typologies: grid.doc.lotMix.typologies, mixBasis: grid.doc.lotMix.mixBasis,
+      parkingParams: toParkingParams(grid.doc.params), maxLotDepth: 45, lotDepth: DEFAULTS.lotDepth, maxDepthRatio: DEFAULTS.maxDepthRatio,
+    });
+  };
+
+  it('lots and remnants fill a skewed block between two streets exactly (property)', () => {
+    fc.assert(fc.property(
+      fc.integer({ min: 50, max: 90 }), fc.integer({ min: 120, max: 260 }), fc.integer({ min: -25, max: 25 }), fc.integer({ min: -15, max: 15 }),
+      (depth, length, skew, tilt) => {
+        const a = pt(0, 0), b = pt(length, tilt), c = pt(length + skew, depth + tilt), d = pt(skew, depth);
+        const block = polygon([a, b, c, d]);
+        const row = [polygon([pt(-40, -20), pt(length + 40, tilt - 20), b, a]), polygon([d, c, pt(length + skew + 40, depth + tilt + 20), pt(skew - 40, depth + 20)])];
+        const f = lotsFor(block, row);
+        const pieces = [...f.lots.map((l) => l.polygon), ...f.remnants.map((r) => r.polygon)];
+        const gap = totalArea(difference([block], pieces));
+        let overlap = 0;
+        for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) overlap += totalArea(intersection([pieces[i]!], [pieces[j]!]));
+        return gap < LATTICE && overlap < LATTICE && totalArea(difference(pieces, [block])) < LATTICE && f.lots.length > 0;
+      },
+    ), { numRuns: 25, seed: 7 });
+  });
+
+  it('lots and remnants fill a block wrapped round a curve exactly (property)', () => {
+    fc.assert(fc.property(fc.integer({ min: 40, max: 120 }), fc.integer({ min: 60, max: 150 }), (radius, sweep) => {
+      // An annular sector: street on the inside arc, back land beyond.
+      const arc = (r: number) => Array.from({ length: 25 }, (_, k) => { const t = (k / 24) * (sweep * Math.PI / 180); return pt(r * Math.cos(t), r * Math.sin(t)); });
+      const inner = arc(radius), outer = arc(radius + 60).reverse();
+      const block = polygon([...inner, ...outer]);
+      const row = [polygon([...arc(radius - 16.5), ...[...inner].reverse()])];
+      const f = lotsFor(block, row);
+      const pieces = [...f.lots.map((l) => l.polygon), ...f.remnants.map((r) => r.polygon)];
+      const gap = totalArea(difference([block], pieces));
+      let overlap = 0;
+      for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) overlap += totalArea(intersection([pieces[i]!], [pieces[j]!]));
+      return gap < LATTICE && overlap < LATTICE && totalArea(difference(pieces, [block])) < LATTICE;
+    }), { numRuns: 20, seed: 11 });
+  });
+});

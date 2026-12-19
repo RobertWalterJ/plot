@@ -84,6 +84,8 @@ export function useSubdivision() {
         mixBasis: d.lotMix.mixBasis,
         parkingParams: toParkingParams(d.params),
         maxLotDepth: d.maxLotDepth ?? undefined,
+        lotDepth: DEFAULTS.lotDepth,
+        maxDepthRatio: DEFAULTS.maxDepthRatio,
         principles: buildPrinciples(d, roads),
       }, (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined }),
       (error) => useStore.getState().setSub({ fabricStatus: 'error', error }));

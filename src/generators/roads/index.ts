@@ -202,7 +202,9 @@ export function generateRoads(input: RoadInput): RoadResult {
       const nb = k === 0 ? line.points[1]! : line.points[line.points.length - 2]!;
       const left = dir.x * (nb.y - at.y) - dir.y * (nb.x - at.x) > 0;
       const far = pt(at.x + dir.x, at.y + dir.y);
-      body = intersection(body, [left ? halfPlane(at, far) : halfPlane(far, at)]);
+      // Only near this end: a half-plane reaching across the site would also cut the far arm of a street that loops back (a crescent).
+      const beyond = intersection([left ? halfPlane(far, at) : halfPlane(at, far)], [circlePolygon(at, 2 * width)]);
+      body = difference(body, beyond);
     });
     const row = intersection(union(body, extra), [site]);
     if (extra.length) bulbRow.set(line.id, extra);

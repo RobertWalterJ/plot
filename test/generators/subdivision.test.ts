@@ -90,7 +90,8 @@ describe('lot fabric generator', () => {
     const relief = generateLots({ blocks: roads.blocks, row: roads.row, typologies: reduced, mixBasis: 'units', rules, mode: 'relief' });
     const detached = relief.lots.filter((l) => l.kind === 'detached');
     expect(detached.length).toBeGreaterThan(0);
-    expect(detached.every((l) => l.status === 'relief' && l.violations.some((v) => v.ruleId === 'lot.frontage.min'))).toBe(true);
+    // Corner lots are widened by the flanking street setback, so the reduced interior width can still meet the minimum there.
+    expect(detached.filter((l) => !l.corner).every((l) => l.status === 'relief' && l.violations.some((v) => v.ruleId === 'lot.frontage.min'))).toBe(true);
     expect(relief.metrics.units).toBeGreaterThan(res.metrics.units);
     // The same request is ignored as-of-right.
     const asOfRight = generateLots({ blocks: roads.blocks, row: roads.row, typologies: reduced, mixBasis: 'units', rules, mode: 'as-of-right' });

@@ -222,6 +222,14 @@ Users can create custom typologies.
 6. Place building envelope from setbacks; check coverage, landscape, driveway width and soft landscaping rules per lot.
 7. Number lots and blocks.
 
+How v1 does steps 1 to 5 (design decisions; none of these numbers is a by-law value):
+
+- **Frontage chains.** Each block's street frontage is split into chains at street corners: a single bend of 60 degrees or more, or a curve tighter than half a lot depth. Gentler curves (a court's bulb, a crescent) stay in one chain, so pie lots run continuously from the stem round the bulb.
+- **Bands and depth.** Each chain owns the land its frontage normals reach, longest chain first. A normal stops at the medial line, the locus equidistant from frontage facing it across the block, so a block shallower than two lot depths is split down its middle. Where the facing street is further than two maximum depths away, the rear tapers back to the target depth (`lotDepth`, a design default) and the interior is left as one labelled block. Bands shallower on average than half the target depth (a sliver between two court stems) get no lots.
+- **Corners.** The first chain at a corner takes it: its corner lot is widened by the flanking street setback less the interior side yard (from the ruleset, where it has one), and the chain across the corner starts where its normals clear that lot.
+- **Side lot lines** run along the frontage normal (radial on arcs). Lots are spaced along the setback line and the remainder spread evenly. A lot that misses a minimum (frontage is the chord at the setback, 800.50(445)) is first widened into its neighbours' slack, and only merged with a neighbour if that fails. A lot deeper than `maxDepthRatio` times its width (a design default) is widened the same way where its neighbours can spare it.
+- **Leftovers.** Pieces with enough frontage get a second pass. Pieces below the minimum lot area fold into a touching lot (a corner lot first) if it still complies, gains no second street, stays within the maximum depth and grows by no more than half; the rest are labelled: a *block* (park, walkway or future development) or a small *remnant*.
+
 ### 7.4 Per-lot checks
 
 Frontage, area, depth, every yard, coverage, landscaped open space, driveway width, parking per unit, corner sight triangle. Each lot gets a pass / flex / relief status, colour-coded.

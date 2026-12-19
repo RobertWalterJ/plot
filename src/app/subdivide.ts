@@ -81,6 +81,9 @@ export interface FabricRequest {
   parkingParams: ParkingParams;
   /** Design choice: deepest lot from a street (m); omit for no limit. */
   maxLotDepth?: number;
+  /** Design choices: lot depth to aim for where a typology gives none (m), and the deepest a lot may be for its frontage. */
+  lotDepth?: number;
+  maxDepthRatio?: number;
   principles?: PrinciplesRequest;
 }
 
@@ -112,7 +115,7 @@ export interface BlockParking {
 
 export interface FabricResult {
   lots: PlacedLot[];
-  remnants: { polygon: Polygon; reason: string }[];
+  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant' }[];
   mix: MixRow[];
   maxMixGap: number;
   metrics: { lots: number; units: number; lotBlockArea: number; lotArea: number; unitsPerHa: number; relief: number };
@@ -205,7 +208,7 @@ export function computeFabric(q: FabricRequest): FabricResult {
     if (!todOn) {
       const res: LotResult = generateLots({
         blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules, mode: b.mode,
-        resolveOptions, startNumber: lots.length + 1, maxLotDepth: q.maxLotDepth,
+        resolveOptions, startNumber: lots.length + 1, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio,
       });
       for (const l of res.lots) lots.push({ ...l, blockId: jobs[l.block - 1]!.id });
       remnants.push(...res.remnants);
@@ -217,7 +220,7 @@ export function computeFabric(q: FabricRequest): FabricResult {
     const t = pr!.tod!;
     const layout = patternLayout({
       blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules, mode: b.mode,
-      resolveOptions, maxLotDepth: q.maxLotDepth, network,
+      resolveOptions, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, network,
       tod: { station: pr!.station!, coreDistance: t.coreDistance, edgeDistance: t.edgeDistance, apartmentDistance: t.apartmentDistance, coreMix: t.coreMix, edgeMix: t.edgeMix },
       massing: pr!.massing,
     });
@@ -351,6 +354,8 @@ export function computeScenario(doc: Doc): Measures {
     mixBasis: doc.lotMix.mixBasis,
     parkingParams: toParkingParams(doc.params),
     maxLotDepth: doc.maxLotDepth ?? undefined,
+    lotDepth: DEFAULTS.lotDepth,
+    maxDepthRatio: DEFAULTS.maxDepthRatio,
     principles: buildPrinciples(doc, roads),
   });
   return {

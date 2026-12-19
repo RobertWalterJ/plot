@@ -191,7 +191,10 @@ export interface CurvilinearInput {
   sway: number;
 }
 
-/** A collector with crescents and courts off it, alternating along its length. */
+/** Step used when running a court on toward the site edge (m): a search increment, not a standard. */
+const COURT_STEP = 1;
+
+/** A collector with crescents and courts off it, alternating along its length; courts run on until their lots back onto the site edge. */
 export function proposeCurvilinear(input: CurvilinearInput): Proposal {
   const col = proposeCollector({ site: input.site, collector: input.collector, bendSpacing: Math.max(input.spacing * 1.5, 2 * input.collector.minRadius), sway: input.sway });
   const notes = [...col.notes];
@@ -213,7 +216,15 @@ export function proposeCurvilinear(input: CurvilinearInput): Proposal {
     for (const side of sides) {
       // A court shares a station with a crescent only on the side the crescent did not take.
       if (candidates[0] && candidates[0].points[1] && sideOf(spineLine, s, candidates[0].points[1]) === side) continue;
-      const court = proposeCourt({ site: input.site, parent: spineLine, at: s, side, length: input.courtLength, lotDepth: input.lotDepth, local: input.local, bulbRadius: input.bulbRadius, id: `K${++c}` });
+      const base = { site: input.site, parent: spineLine, at: s, side, lotDepth: input.lotDepth, local: input.local, bulbRadius: input.bulbRadius, id: `K${++c}` };
+      let court = proposeCourt({ ...base, length: input.courtLength });
+      // Run the court on toward the site edge until its lots back onto it, so no strip of back land is left
+      // between the bulb lots and the boundary (up to twice the preset length).
+      for (let l = input.courtLength + COURT_STEP; court && l <= 2 * input.courtLength; l += COURT_STEP) {
+        const longer = proposeCourt({ ...base, length: l });
+        if (!longer) break;
+        court = longer;
+      }
       if (court) candidates.push(court);
     }
     for (const cand of candidates) {
