@@ -124,6 +124,10 @@ export function measureShape(poly: Polygon, front: readonly Pt[], rear: readonly
     // Stop half a metre short of the rear lot line, where the chord runs along the boundary.
     const s = Math.min(s0 + (k * (total - s0)) / steps, total - 0.5);
     const w = widthThrough(clean, at(s), n);
+    // Past the point where the rear lot line is nearer than half the width, the chord is cut by the rear lot line,
+    // not the side lot lines: on a rear that turns a corner (a lot on a site corner) it would read the corner as a
+    // neck. A lot tapering to a point still reads narrow, since its sides close in faster than the rear comes near.
+    if (k > 0 && distanceToLine(at(s), rear) < w / 2) break;
     if (w < minWidth) { minWidth = w; minAt = s; }
     if (w > widest) widest = w;
   }

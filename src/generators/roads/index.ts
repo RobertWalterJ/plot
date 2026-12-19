@@ -280,6 +280,8 @@ export function generateRoads(input: RoadInput): RoadResult {
       violations.push({ ruleId: req.ruleId, title: req.title, citation: req.citation, comparator: 'min', unit: 'degrees', required: req.value, provided: j.angle, delta: j.angle - req.value, geometryRef: j.ids.join('+') });
     }
   }
+  // Every four-way intersection is flagged for a traffic control review; no warrant threshold is applied (SPEC 6.3, OPEN_QUESTIONS Y4).
+  violations.push(...trafficControlChecks(lines, junctions));
   // Standards that only some rulesets carry. Where none is loaded the result says so, rather than passing.
   const unchecked: UncheckedStandard[] = OPTIONAL_STANDARDS.filter((o) => !has(o.ruleId)).map((o) => ({ ...o, reason: 'not checked: no standard loaded' }));
   for (const r of roads) {
@@ -329,6 +331,43 @@ function stationOf(points: readonly Pt[], p: Pt): number {
 function angleBetween(u: Pt, v: Pt): number {
   const a = Math.abs(Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y)) * (180 / Math.PI);
   return Math.min(a, 180 - a);
+}
+
+export const TRAFFIC_CONTROL_CITATION = {
+  document: 'Plot SPEC.md',
+  clause: '6.3; OPEN_QUESTIONS Y4',
+  text: 'Each four-way intersection is flagged for review of traffic control (all-way stop or signal warrant). No warrant threshold is applied.',
+};
+export const TRAFFIC_CONTROL_MESSAGE = 'Four-way intersection: traffic control to be reviewed (all-way stop or signal warrant)';
+/** Junctions closer than this are one intersection (m): a drawing tolerance, not a standard. */
+const SAME_JUNCTION = 1e-3;
+
+/** Street legs that meet at a point: two for a line passing through it, one for a line ending on it. */
+function legsAt(p: Pt, lines: readonly { points: Pt[] }[]): number {
+  let n = 0;
+  for (const l of lines) {
+    const a = l.points[0]!, b = l.points[l.points.length - 1]!;
+    if (Math.hypot(a.x - p.x, a.y - p.y) < SAME_JUNCTION || Math.hypot(b.x - p.x, b.y - p.y) < SAME_JUNCTION) { n += 1; continue; }
+    for (let i = 0; i + 1 < l.points.length; i++) if (closestOnSegment(p, l.points[i]!, l.points[i + 1]!).dist < SAME_JUNCTION) { n += 2; break; }
+  }
+  return n;
+}
+
+/** The advisory `design.junction.trafficControl` on each intersection where four or more legs meet. */
+export function trafficControlChecks(lines: readonly { id: string; points: Pt[] }[], junctions: readonly Junction[]): Violation[] {
+  const seen: Pt[] = [], out: Violation[] = [];
+  for (const j of junctions) {
+    if (seen.some((q) => Math.hypot(q.x - j.at.x, q.y - j.at.y) < SAME_JUNCTION)) continue;
+    seen.push(j.at);
+    const legs = legsAt(j.at, lines);
+    if (legs < 4) continue;
+    const ids = lines.filter((l) => legsAt(j.at, [l]) > 0).map((l) => l.id);
+    out.push({
+      ruleId: 'design.junction.trafficControl', title: TRAFFIC_CONTROL_MESSAGE, citation: TRAFFIC_CONTROL_CITATION,
+      comparator: 'max', unit: 'count', required: 3, provided: legs, delta: legs - 3, geometryRef: ids.join('+'),
+    });
+  }
+  return out;
 }
 
 function crossings(a: Pt[], b: Pt[]): { at: Pt; angle: number }[] {

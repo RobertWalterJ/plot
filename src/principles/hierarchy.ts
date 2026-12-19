@@ -7,8 +7,8 @@
  *   still unserved, then courts for what is left.
  * - `grid`: streets two lot depths apart one way and a block length apart the other,
  *   aligned to an orientation preference.
- * - `cluster`: the hierarchy around central greens and a landscape edge, so a larger
- *   share of the site is common open space; every green fronts a public street.
+ * - `cluster`: a conservation subdivision: compact development nodes served from the
+ *   access points, the rest of the site kept as conservation blocks (conservation.ts).
  *
  * Reserved park polygons (22.6), when given, are cut out of the site before the first
  * street is placed, and their edges count as frontage: a street is run along each park
@@ -26,6 +26,7 @@ import {
   type AccessPoint, type CurvilinearInput, type Placed, type Proposal,
 } from './curvilinear.ts';
 import { accessGate, isEntry, NETWORK } from './boundary.ts';
+import { proposeConservation } from './conservation.ts';
 
 export type LayoutStyle = 'hierarchy' | 'grid' | 'cluster';
 
@@ -39,14 +40,12 @@ export interface GridStyle {
   tolerance: number;
 }
 
-/** Cluster style settings (SPEC 22.5). Design defaults, not standards. */
+/** Cluster (conservation subdivision) settings (SPEC 6.3, 22.5). Design defaults, not standards. */
 export interface ClusterStyle {
-  /** Share of the site held as common open space, greens and landscape edge together (0 to 1). */
+  /** Share of the land, less natural features, kept as conservation blocks (0 to 1); the development nodes hold the rest. */
   openSpaceShare: number;
-  /** Share of that open space given to central greens; the rest is a landscape edge along the site boundary. */
-  greenShare: number;
-  /** Depth of a central green from the street it fronts, as a multiple of the lot depth. */
-  greenDepth: number;
+  /** How far development nodes keep off natural features, in lot depths. */
+  featureSetback: number;
 }
 
 export interface StreetLayoutInput extends CurvilinearInput {
@@ -57,11 +56,15 @@ export interface StreetLayoutInput extends CurvilinearInput {
   junctionSpacing: number;
   grid?: GridStyle;
   cluster?: ClusterStyle;
+  /** Natural features kept whole (the survey's respected regions); the cluster style keeps its nodes off them. */
+  features?: readonly Polygon[];
+  /** Design default: frontage or walkway width a conservation block needs for access (m; OpenSpaceParams.conservationAccessWidth). */
+  conservationAccessWidth?: number;
 }
 
 export interface StreetLayout extends Proposal {
-  /** Open space the layout reserved (the input's reserved parks, plus greens and landscape edge in the cluster style). */
-  openSpace: { polygon: Polygon; use: 'park' | 'landscape' }[];
+  /** Open space the layout reserved (the input's reserved parks, plus conservation blocks in the cluster style). */
+  openSpace: { polygon: Polygon; use: 'park' | 'landscape' | 'conservation' }[];
   /** How many streets of each tier were placed. */
   tiers: { through: number; crescents: number; courts: number };
 }
@@ -197,7 +200,7 @@ export function proposeStreetLayout(input: StreetLayoutInput): StreetLayout {
   const gate = accessGate(input.accessPoints);
   if (gate) return { centrelines: [], notes: [gate], openSpace: (input.reserved ?? []).map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 } };
   if (input.style === 'grid') return proposeGridStyle(input);
-  if (input.style === 'cluster') return proposeCluster(input);
+  if (input.style === 'cluster') return input.cluster ? proposeConservation(input) : proposeHierarchy(input);
   return proposeHierarchy(input);
 }
 
@@ -508,7 +511,7 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
 /** The grid's bearing (radians) for the orientation setting. */
 export function gridBearing(site: Polygon, g: GridStyle, access?: readonly AccessPoint[]): number {
   if (typeof g.orientation === 'number') return (g.orientation * Math.PI) / 180;
-  const full = (access ?? []).filter((a) => a.movement === 'full');
+  const all = access ?? [], full = all.some((a) => a.movement === 'full') ? all.filter((a) => a.movement === 'full') : all.filter(isEntry);
   const axis = full.length >= 2 ? Math.atan2(full[1]!.at.y - full[0]!.at.y, full[1]!.at.x - full[0]!.at.x) : longAxis(site.outer);
   if (g.orientation === 'site') return axis;
   // East-west: the long streets run within the tolerance of east-west; take the site's axis if it is already that close.
@@ -519,13 +522,12 @@ export function gridBearing(site: Polygon, g: GridStyle, access?: readonly Acces
 }
 
 /**
- * The grid style: long streets two lot depths (plus the right-of-way) apart, cross
- * streets a block length apart, both clipped to the site less any reserved parks.
- * Each direction is phased through an access point on an edge that crosses it, or so
- * the edge rows are one lot deep. The grid stays inside the site (SPEC 4.4): a street
- * runs on to the boundary only at an access point; elsewhere it stops at the last
- * street it crosses, or, where the land beyond is deeper than one row of lots, runs on
- * and ends in a court (made by the binding step).
+ * The grid style: a perimeter street one lot depth (plus half its right-of-way) in from the site boundary, so the edge
+ * land is one row of lots backing onto the boundary; inside it, long streets two lot depths (plus the right-of-way)
+ * apart and cross streets a block length apart, each spacing stretched or shrunk to a whole number of blocks between
+ * the perimeter's sides, every grid street ending on the perimeter. A reserved park takes a loop street half a
+ * right-of-way out from its edge, so it keeps its frontage, and the grid ends on that loop. The network stays inside
+ * the site (SPEC 4.4): the binding step joins each access point to the nearest street.
  */
 export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const g = input.grid;
@@ -533,98 +535,54 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const site = developable(input.site, reserved);
   const openSpace = reserved.map((p) => ({ polygon: p, use: 'park' as const }));
   if (!g || !(g.blockLength > 0)) return { centrelines: [], notes: ['No block length is set for the grid.'], openSpace, tiers: { through: 0, crescents: 0, courts: 0 } };
-  const a = gridBearing(site, g, input.accessPoints);
-  const local = site.outer.map((p) => rotatePt(p, -a));
-  const holes = site.holes.map((h) => h.map((p) => rotatePt(p, -a)));
-  const bb = bounds(local);
   const d = input.lotDepth, w = input.local.width;
-  const across = 2 * d + w;
-  let along = g.blockLength;
-  const localSite = polygon(local, holes);
-  // Entry points in the grid frame, and the direction each one's boundary edge runs: a point on an edge running
-  // along the long streets phases the cross streets, and one on an edge running across them the long streets.
-  const acc = (input.accessPoints ?? []).filter(isEntry).sort((p, q) => Number(q.movement === 'full') - Number(p.movement === 'full')).map((x) => {
-    const at = rotatePt(x.at, -a);
-    let best = { d: Infinity, dir: pt(1, 0) };
-    for (let i = 0; i < local.length; i++) {
-      const p = local[i]!, q = local[(i + 1) % local.length]!, e = sub(q, p), l2 = e.x * e.x + e.y * e.y;
-      const t = l2 ? Math.max(0, Math.min(1, ((at.x - p.x) * e.x + (at.y - p.y) * e.y) / l2)) : 0;
-      const dd = len(sub(pt(p.x + e.x * t, p.y + e.y * t), at));
-      if (dd < best.d) best = { d: dd, dir: unit(e) };
-    }
-    return { at, alongLong: Math.abs(best.dir.x) >= Math.SQRT1_2 };
-  });
-  const accY = acc.find((x) => !x.alongLong)?.at.y, accX = acc.find((x) => x.alongLong)?.at.x;
-  const phase = (lo: number, hi: number, spacing: number, at: number | undefined) => {
-    if (at !== undefined) return ((at - lo) % spacing + spacing) % spacing;
-    const first = w / 2 + d;
-    const span = hi - lo - 2 * first;
-    if (span <= 0) return (hi - lo) / 2;
-    const n = Math.floor(span / spacing + 1e-9);
-    return first + (span - n * spacing) / 2;
+  const max = Math.max(d, input.maxLotDepth ?? d);
+  const a = gridBearing(site, g, input.accessPoints);
+  // The perimeter: the outer ring of the site, a lot depth and half a street in; each park, half a street out.
+  const outerOnly = polygon(site.outer);
+  const ring = offset([outerOnly], -(d + w / 2)).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
+  if (!ring || polygonArea(ring) < (2 * d + w) * (2 * d + w)) return { centrelines: [], notes: ['No grid fits this site at this lot depth: the site is too small for a perimeter street with lots on both sides.'], openSpace, tiers: { through: 0, crescents: 0, courts: 0 } };
+  const loops = [simplify(ring.outer, HIERARCHY.simplify), ...site.holes.map((h) => offset([polygon(h)], w / 2)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => simplify(h, HIERARCHY.simplify))];
+  const insideLoops = difference([polygon(loops[0]!)], loops.slice(1).map((h) => polygon(h)));
+  const inner = insideLoops.sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? polygon(loops[0]!);
+  const local = inner.outer.map((p) => rotatePt(p, -a));
+  const localInner = polygon(local, inner.holes.map((h) => h.map((p) => rotatePt(p, -a))));
+  const bb = bounds(local);
+  // Spacings stretched or shrunk to a whole number of blocks between the perimeter's sides: across, within two squeezed
+  // lot depths and two maximum depths (plus a street); along, the block length.
+  const fit = (span: number, want: number, lo: number, hi: number) => {
+    const n = Math.max(1, Math.round(span / want));
+    for (const k of [n, n + 1, n - 1, n + 2]) if (k >= 1 && span / k >= lo && span / k <= hi) return span / k;
+    return span / n;
   };
-  const py = phase(bb.minY, bb.maxY, across, accY);
-  // Where no access point phases the cross streets, the block length stretches or shrinks (to the nearest whole number
-  // of blocks) so the outer cross streets sit one row of lots in from the ends: the grid stops at them (SPEC 4.4), and
-  // a deeper end strip would be back land.
-  const first = w / 2 + d, spanX = bb.maxX - bb.minX - 2 * first;
-  if (accX === undefined && spanX > 0) along = spanX / Math.max(1, Math.round(spanX / along));
-  const px = accX === undefined && spanX > 0 ? first : phase(bb.minX, bb.maxX, along, accX);
-  // Pieces of each grid line inside the site, as [low, high] along the line, with the line's fixed coordinate.
-  interface Piece { kind: 'long' | 'cross'; at: number; lo: number; hi: number; open: [boolean, boolean] }
-  let pieces: Piece[] = [];
-  const atAccess = (p: Pt) => acc.some((x) => len(sub(x.at, p)) < NETWORK.atAccess);
-  const addPieces = (kind: Piece['kind'], p0: Pt, p1: Pt, at: number) => {
-    for (const [u, v] of clipToPolygon(localSite, p0, p1)) {
-      // A piece shorter than a lot depth plus the street, or hugging the edge (no row of lots each side), is left out.
-      if (len(sub(v, u)) < d + w) continue;
-      const mid = pt((u.x + v.x) / 2, (u.y + v.y) / 2);
-      if (edgeDist(localSite, mid) < w / 2 + d * (1 - SEARCH.squeeze)) continue;
-      const [lo, hi] = kind === 'long' ? [u.x, v.x] : [u.y, v.y];
-      pieces.push({ kind, at, lo: Math.min(lo, hi), hi: Math.max(lo, hi), open: [atAccess(lo <= hi ? u : v), atAccess(lo <= hi ? v : u)] });
-    }
-  };
-  for (let y = bb.minY + py; y < bb.maxY; y += across) addPieces('long', pt(bb.minX - 1, y), pt(bb.maxX + 1, y), y);
-  for (let x = bb.minX + px; x < bb.maxX; x += along) addPieces('cross', pt(x, bb.minY - 1), pt(x, bb.maxY + 1), x);
-  // Trim each piece back from the boundary to the last street it crosses, unless it meets an access point there or the
-  // land beyond is deeper than one row of lots (then it runs on, and the binding step ends it in a court). Repeat, since
-  // a trimmed or dropped piece changes what the others cross.
-  // A stretch beyond the last crossing runs on only where it holds a court: its turning circle a lot depth in from the
-  // boundary and its stem clear of the street it crosses.
-  const R = input.bulbRadius;
-  const holdsCourt = (k: Piece['kind']) => R + d + (k === 'long' ? w : input.collector.width) / 2 + Math.max(2 * R, w);
-  for (let round = 0; round < 8; round++) {
-    let changed = false;
-    const next: Piece[] = [];
-    for (const p of pieces) {
-      const ts = pieces.filter((o) => o.kind !== p.kind && o.at >= p.lo - 1e-6 && o.at <= p.hi + 1e-6 && p.at >= o.lo - 1e-6 && p.at <= o.hi + 1e-6).map((o) => o.at).sort((x, y) => x - y);
-      let lo = p.lo, hi = p.hi;
-      if (!ts.length) {
-        if (!p.open[0] && !p.open[1]) { changed = true; continue; }
-      } else {
-        if (!p.open[0] && ts[0]! - p.lo < holdsCourt(p.kind)) lo = ts[0]!;
-        if (!p.open[1] && p.hi - ts[ts.length - 1]! < holdsCourt(p.kind)) hi = ts[ts.length - 1]!;
-      }
-      if (hi - lo < 1e-6) { changed = true; continue; }
-      if (lo !== p.lo || hi !== p.hi) changed = true;
-      next.push({ ...p, lo, hi });
-    }
-    pieces = next;
-    if (!changed) break;
+  const across = fit(bb.maxY - bb.minY, 2 * d + w, 2 * d * (1 - SEARCH.squeeze) + w, 2 * max + w);
+  const along = fit(bb.maxX - bb.minX, g.blockLength, g.blockLength * (1 - SEARCH.squeeze), g.blockLength * (1 + SEARCH.squeeze));
+  const out: Centreline[] = [];
+  const lines: { kind: 'long' | 'cross'; at: number; u: Pt; v: Pt }[] = [];
+  for (let y = bb.minY + across; y < bb.maxY - across / 2; y += across) for (const [u, v] of clipToPolygon(localInner, pt(bb.minX - 1, y), pt(bb.maxX + 1, y))) if (len(sub(v, u)) >= d + w) lines.push({ kind: 'long', at: y, u, v });
+  for (let x = bb.minX + along; x < bb.maxX - along / 2; x += along) for (const [u, v] of clipToPolygon(localInner, pt(x, bb.minY - 1), pt(x, bb.maxY + 1))) if (len(sub(v, u)) >= d + w) lines.push({ kind: 'cross', at: x, u, v });
+  // The long line nearest the first entry point is the grid's through street (the collector class).
+  const entry = (input.accessPoints ?? []).filter(isEntry).sort((p, q) => Number(q.movement === 'full') - Number(p.movement === 'full'))[0];
+  const ey = entry ? rotatePt(entry.at, -a).y : (bb.minY + bb.maxY) / 2;
+  const longs = lines.filter((l) => l.kind === 'long');
+  const through = longs.length ? longs.reduce((x, y) => (Math.abs(y.at - ey) < Math.abs(x.at - ey) ? y : x)).at : null;
+  for (const l of lines) out.push({ id: 'G', points: [rotatePt(l.u, a), rotatePt(l.v, a)], roadClass: l.kind === 'long' && l.at === through ? input.collector.roadClass : input.local.roadClass });
+  // Each loop as two pieces meeting end to end, its corners rounded.
+  // Each loop as two pieces, each running on half an edge past the other's start so its end lies on the other's
+  // straight run (a clean junction rather than two square ends meeting). Corners take the curb return.
+  for (const loop of loops) {
+    const n = loop.length, half = Math.floor(n / 2);
+    const mid = (i: number) => pt((loop[i % n]!.x + loop[(i + 1) % n]!.x) / 2, (loop[i % n]!.y + loop[(i + 1) % n]!.y) / 2);
+    out.push({ id: 'G', points: [...loop.slice(0, half + 1), mid(half)], roadClass: input.local.roadClass, corner: 0 });
+    out.push({ id: 'G', points: [...loop.slice(half), loop[0]!, mid(0)], roadClass: input.local.roadClass, corner: 0 });
   }
-  const through = longThroughAt(pieces, accY);
-  const out: Centreline[] = pieces.map((p) => {
-    const [u, v] = p.kind === 'long' ? [pt(p.lo, p.at), pt(p.hi, p.at)] : [pt(p.at, p.lo), pt(p.at, p.hi)];
-    return { id: 'G', points: [rotatePt(u, a), rotatePt(v, a)], roadClass: p.kind === 'long' && p.at === through ? input.collector.roadClass : input.local.roadClass };
-  });
   const bound = bindAll(out, input);
   const centrelines = bound.centrelines.map((c, i) => ({ ...c, id: c.futureConnection ? `F${i + 1}` : `G${i + 1}` }));
-  const longs = centrelines.filter((c) => c.roadClass === input.collector.roadClass).length;
   return {
     centrelines,
-    notes: centrelines.length ? bound.notes : ['No grid fits this site at this lot depth and block length.', ...bound.notes],
+    notes: bound.notes,
     openSpace,
-    tiers: { through: longs, crescents: 0, courts: centrelines.filter((c) => c.culDeSac).length },
+    tiers: { through: centrelines.filter((c) => c.roadClass === input.collector.roadClass).length, crescents: loops.length, courts: centrelines.filter((c) => c.culDeSac).length },
   };
 }
 
@@ -660,104 +618,5 @@ function clipToPolygon(poly: Polygon, p0: Pt, p1: Pt): [Pt, Pt][] {
 
 /* --------------------------------------------------------------- cluster style */
 
-/**
- * The cluster style: a landscape edge along the site boundary and central greens on
- * the through street are reserved first, then the hierarchy fills the rest. Each
- * green fronts the through street (public access, SPEC 22.1) and a crescent runs
- * round its other sides, so the lots across it face the green.
- */
-export function proposeCluster(input: StreetLayoutInput): StreetLayout {
-  const c = input.cluster;
-  if (!c) return proposeHierarchy(input);
-  const siteArea = polygonArea(input.site);
-  const target = Math.max(0, c.openSpaceShare) * siteArea;
-  const greenArea = target * Math.max(0, Math.min(1, c.greenShare));
-  const edgeArea = target - greenArea;
-  // The landscape edge: a strip along the boundary of the width that gives its share of the site.
-  const edge = edgeArea > 0 ? edgeStrip(input.site, edgeArea) : { strip: [] as Polygon[], width: 0 };
-  const inner = edge.strip.length ? difference([input.site], edge.strip).sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? input.site : input.site;
-  // The hierarchy is laid inside the strip, with each access point carried in to the inner edge; the streets that end
-  // there are then carried back out across the strip to the access point itself, and nowhere else (SPEC 4.4).
-  const carried = (input.accessPoints ?? []).map((a) => ({ outer: a, inner: { ...a, at: nearestOnRing(inner.outer, a.at) } }));
-  const res = proposeHierarchy({ ...input, site: inner, accessPoints: carried.map((c) => c.inner) }, (L) => (greenArea > 0 ? greensOn(L, greenArea, c.greenDepth * input.lotDepth) : []));
-  const links: Pt[][] = [];
-  const centrelines = res.centrelines.map((cl) => {
-    const pts = [...cl.points];
-    const out = (p: Pt) => carried.find((k) => len(sub(k.inner.at, p)) < NETWORK.atAccess && len(sub(k.inner.at, k.outer.at)) > 1e-6);
-    const head = out(pts[0]!), tail = out(pts[pts.length - 1]!);
-    if (head) { pts.unshift(head.outer.at); links.push([head.outer.at, head.inner.at]); }
-    if (tail) { pts.push(tail.outer.at); links.push([tail.inner.at, tail.outer.at]); }
-    return head || tail ? { ...cl, points: pts } : cl;
-  });
-  const widest = Math.max(input.collector.width, input.local.width);
-  const strips = edge.strip.length ? difference(edge.strip, union(links.flatMap((l) => bufferOf(l, widest / 2)))) : [];
-  return {
-    ...res,
-    centrelines,
-    openSpace: [...res.openSpace, ...strips.flatMap(withoutHoles).filter((p) => polygonArea(p) > 1).map((p) => ({ polygon: p, use: 'landscape' as const }))],
-  };
-}
-
-const bufferOf = (points: readonly Pt[], half: number) => {
-  const out: Polygon[] = [];
-  for (let i = 0; i + 1 < points.length; i++) {
-    const a = points[i]!, b = points[i + 1]!, u = unit(sub(b, a)), n = pt(-u.y * half, u.x * half);
-    out.push(polygon([pt(a.x + n.x, a.y + n.y), pt(b.x + n.x, b.y + n.y), pt(b.x - n.x, b.y - n.y), pt(a.x - n.x, a.y - n.y)]));
-  }
-  return union(out);
-};
-
-/** A polygon with holes cut into pieces without (each piece is stored as one ring): split across each hole. */
-function withoutHoles(p: Polygon): Polygon[] {
-  if (!p.holes.length) return [p];
-  const h = p.holes[0]!;
-  const bb = bounds(p.outer);
-  const cx = h.reduce((s, q) => s + q.x, 0) / h.length;
-  const left = polygon([pt(bb.minX - 1, bb.minY - 1), pt(cx, bb.minY - 1), pt(cx, bb.maxY + 1), pt(bb.minX - 1, bb.maxY + 1)]);
-  const right = polygon([pt(cx, bb.minY - 1), pt(bb.maxX + 1, bb.minY - 1), pt(bb.maxX + 1, bb.maxY + 1), pt(cx, bb.maxY + 1)]);
-  return [...intersection([p], [left]), ...intersection([p], [right])].flatMap(withoutHoles);
-}
-
-/** A strip of the given area along the inside of the boundary. */
-function edgeStrip(site: Polygon, area: number): { strip: Polygon[]; width: number } {
-  let lo = 0, hi = Math.sqrt(polygonArea(site)) / 4;
-  for (let k = 0; k < 30; k++) {
-    const m = (lo + hi) / 2;
-    const a = polygonArea(site) - totalArea(offset([site], -m));
-    if (a < area) lo = m; else hi = m;
-  }
-  return { strip: difference([site], offset([site], -hi)), width: hi };
-}
-
-/**
- * Central greens beside the through street: one rectangle of `area` (two if the street
- * is long enough to want one on each side), its long side on the street line at the
- * street's middle, `depth` deep, on the side with more land.
- */
-function greensOn(L: Layout, area: number, depth: number): Polygon[] {
-  const spine = L.placed[0]!;
-  const total = lineLength(spine.shape);
-  const length = Math.min(total / 2, area / depth);
-  const mid = total / 2;
-  const half = spine.width / 2;
-  const best: { side: 1 | -1; room: number }[] = ([1, -1] as const).map((side) => {
-    const { at, dir } = alongLine(spine.shape, mid);
-    const n = pt(-dir.y * side, dir.x * side);
-    let room = 0;
-    for (let t = half; t < half + 4 * depth; t += 2) { if (!inside(L.input.site, add(at, n, t), 0)) break; room = t; }
-    return { side, room };
-  }).sort((x, y) => y.room - x.room);
-  const side = best[0]!.side;
-  const pts: Pt[] = [];
-  const steps = Math.max(2, Math.ceil(length / HIERARCHY.bandStep));
-  for (let k = 0; k <= steps; k++) {
-    const { at, dir } = alongLine(spine.shape, mid - length / 2 + (length * k) / steps);
-    pts.push(add(at, pt(-dir.y * side, dir.x * side), half));
-  }
-  const far = [...pts].reverse().map((p, k) => {
-    const { dir } = alongLine(spine.shape, mid + length / 2 - (length * k) / steps);
-    return add(p, pt(-dir.y * side, dir.x * side), Math.min(depth, Math.max(0, best[0]!.room - half - L.input.lotDepth - L.input.local.width)));
-  });
-  const g = intersection([polygon([...pts, ...far])], [L.input.site]);
-  return g.filter((p) => polygonArea(p) > 1);
-}
+/** The cluster style is a conservation subdivision: see conservation.ts. */
+export { proposeConservation as proposeCluster };

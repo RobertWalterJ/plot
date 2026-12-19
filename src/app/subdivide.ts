@@ -3,9 +3,12 @@
  * Runs inside the worker; kept free of browser APIs so tests can call it.
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
-import { centroid, difference, intersection, polygon, polygonArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { centroid, difference, intersection, offset, polygon, polygonArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, generateLots, type Lot, type LotLineOverride, type LotResult, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
-import { checkParkAccess, type ParkParcel } from '../generators/parks/access.ts';
+import { FUTURE_BLOCK } from '../generators/lots/index.ts';
+import { DEFAULT_VALIDITY_PARAMS, lotLineTurns, validityFaults, type ValidityFault } from '../generators/lots/validity.ts';
+import { checkConservationAccess, checkParkAccess, type ParkParcel } from '../generators/parks/access.ts';
+import { checkRiroOnly, type SiteAccess } from './access.ts';
 import { constraintInputs } from '../survey/checks.ts';
 import type { SurveyReviewState } from '../survey/types.ts';
 import type { MassingContext, MassingDesign, MassingResult } from '../generators/massing/index.ts';
@@ -92,7 +95,7 @@ export interface PrinciplesRequest {
   midblock: { maxBlockLength: number; walkwayWidth: number } | null;
   cluster: { share: number } | null;
   /** Open space reserved before streets and lots (SPEC 22.6): lots keep off it and it is labelled a park or landscape block. */
-  reserved?: { polygon: Polygon; use: 'park' | 'landscape' }[];
+  reserved?: { polygon: Polygon; use: 'park' | 'landscape' | 'conservation' }[];
   tod: { coreDistance: number; edgeDistance: number; apartmentDistance?: number; coreMix: Mix; edgeMix: Mix } | null;
   /** Placed by the user; used for TOD and for the walkshed and directness metrics. */
   station: Pt | null;
@@ -121,6 +124,8 @@ export interface FabricRequest {
   parkingExclusions?: Polygon[];
   /** The person's lot line roles (SPEC 4.5). */
   lotLineOverrides?: LotLineOverride[];
+  /** Confirmed access points, for the right-in, right-out only check (SPEC 4.4). */
+  access?: SiteAccess[];
 }
 
 export type PlacedMassing = MassingResult & { block: number; blockId: string; polygon: Polygon };
@@ -151,10 +156,12 @@ export interface BlockParking {
 
 export interface FabricResult {
   lots: PlacedLot[];
-  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' | 'landscape' }[];
+  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' | 'landscape' | 'conservation' }[];
   mix: MixRow[];
   maxMixGap: number;
   metrics: { lots: number; units: number; lotBlockArea: number; lotArea: number; unitsPerHa: number; relief: number };
+  /** Faults against the validity gate (SPEC 7.3); empty when the layout passes, as every layout should. */
+  validity: ValidityFault[];
   parking: BlockParking[];
   stalls: number;
   violations: Violation[];
@@ -198,6 +205,14 @@ function parentOf(p: Polygon, jobs: readonly BlockJob[]): BlockJob {
   return best;
 }
 
+/** Block land cut off by reserved open space that is smaller than this (m2), or narrower than twice the hairline width (m), joins the reserved block: drawing tolerances, not standards. */
+const RESERVED_SPECK = 1;
+const RESERVED_HAIRLINE = 0.05;
+/** The widest lattice gap bridged when such a piece joins its block (m): a drawing tolerance. */
+const RESERVED_BRIDGE = 1e-3;
+/** Area a join may leave apart as lattice dust (m2): a drawing tolerance, a tenth of the partition tolerance. */
+const RESERVED_LOSS = 1e-7;
+
 export function computeFabric(q: FabricRequest): FabricResult {
   const notes: string[] = [];
   const lots: PlacedLot[] = [];
@@ -233,11 +248,27 @@ export function computeFabric(q: FabricRequest): FabricResult {
         reservedArea += polygonArea(part);
         remnants.push({
           polygon: part, kind: 'block', use: r.use,
-          reason: r.use === 'park' ? 'Park block reserved before the streets and lots (SPEC 22.6).' : 'Landscape block: common open space reserved by the cluster style.',
+          reason: r.use === 'park' ? 'Park block reserved before the streets and lots (SPEC 22.6).' : r.use === 'conservation' ? 'Conservation block: land the cluster style keeps as open space or natural heritage (SPEC 6.3).' : 'Landscape block reserved before the streets and lots (SPEC 22.6).',
         });
       }
     }
-    lotJobs = from.flatMap((j) => difference([j.polygon], all).filter((p) => polygonArea(p) > 1e-6).map((poly) => ({ ...j, polygon: poly })));
+    // Hairlines and specks of block land the reserved outlines cut off join the reserved block beside them, so the
+    // partition stays exact and no piece is left without frontage (SPEC 7.3).
+    const reservedBlocks = remnants.filter((r) => r.use && r.kind === 'block' && res.some((x) => x.use === r.use));
+    // Opened by the hairline width: the hair a reserved outline leaves along a block edge is cut off for its block too.
+    const opened = (p: Polygon) => {
+      const core = intersection(offset(offset([p], -RESERVED_HAIRLINE), RESERVED_HAIRLINE), [p]);
+      return core.length ? [...core, ...difference([p], core)] : [p];
+    };
+    lotJobs = from.flatMap((j) => difference([j.polygon], all).flatMap(opened).filter((p) => {
+      if (polygonArea(p) >= RESERVED_SPECK && offset([p], -RESERVED_HAIRLINE).length) return true;
+      const grown = offset([p], RESERVED_HAIRLINE);
+      const home = reservedBlocks.map((r) => ({ r, touch: totalArea(intersection(grown, [r.polygon])) })).sort((a, b) => b.touch - a.touch)[0];
+      const u = home && home.touch > 0 ? union([home.r.polygon], [p]) : [];
+      if (u.length !== 1) return polygonArea(p) > 0;
+      home!.r.polygon = u[0]!;
+      return false;
+    }).map((poly) => ({ ...j, polygon: poly })));
   }
   let openSpace: Polygon[] = [];
   if (pr?.cluster && lotJobs.length && pr.cluster.share * pr.siteArea > reservedArea) {
@@ -317,6 +348,35 @@ export function computeFabric(q: FabricRequest): FabricResult {
     }
   }
 
+  // A hairline or speck the lot fabric left against reserved open space joins that block, or the lot beside it,
+  // across a lattice gap if need be, so no piece is left without frontage (SPEC 7.3). A hairline changes no
+  // frontage, depth or shape rule.
+  for (const r of [...remnants]) {
+    if (r.use || r.reason === FUTURE_BLOCK) continue;
+    if (polygonArea(r.polygon) >= RESERVED_SPECK && offset([r.polygon], -RESERVED_HAIRLINE).length) continue;
+    const grown = offset([r.polygon], RESERVED_HAIRLINE);
+    const homes: { poly: Polygon; lot?: boolean; set: (p: Polygon) => void; touch: number }[] = [
+      ...remnants.filter((x) => x !== r && x.use && x.kind === 'block').map((x) => ({ poly: x.polygon, set: (p: Polygon) => { x.polygon = p; } })),
+      ...lots.map((l) => ({ poly: l.polygon, lot: true, set: (p: Polygon) => { l.polygon = p; l.area = polygonArea(p); } })),
+    ].map((h) => ({ ...h, touch: totalArea(intersection(grown, [h.poly])) })).filter((h) => h.touch > 0).sort((x, y) => y.touch - x.touch);
+    for (const home of homes) {
+      let u = union([home.poly], [r.polygon]);
+      if (u.length !== 1) {
+        const taken = [...lots.map((l) => l.polygon), ...remnants.filter((x) => x !== r).map((x) => x.polygon), ...q.row].filter((p) => p !== home.poly);
+        const bridge = difference(intersection(intersection(offset([r.polygon], RESERVED_BRIDGE), offset([home.poly], RESERVED_BRIDGE)), q.blocks.map((b) => b.polygon)), taken);
+        u = union([home.poly, r.polygon, ...bridge]);
+      }
+      // Pieces of lattice size the join leaves apart (touching at a point) are dropped: well inside the partition tolerance.
+      u = [...u].sort((x, y) => polygonArea(y) - polygonArea(x));
+      if (!u.length || totalArea(u.slice(1)) > RESERVED_LOSS || u[0]!.holes.length > home.poly.holes.length) continue;
+      // A lot keeps within the validity gate: no more turns along its side and rear lot lines than allowed.
+      if (home.lot && lotLineTurns(u[0]!.outer, q.row) > Math.max(DEFAULT_VALIDITY_PARAMS.maxTurns, lotLineTurns(home.poly.outer, q.row))) continue;
+      home.set(u[0]!);
+      remnants.splice(remnants.indexOf(r), 1);
+      break;
+    }
+  }
+
   // Every park needs public access (SPEC 22.1): park blocks the lot fabric made, cluster open space and open space blocks.
   const publicWalkways = [...walkways.flatMap((w) => w.polygon), ...remnants.filter((r) => r.use === 'walkway').map((r) => r.polygon)];
   const parks: ParkParcel[] = [
@@ -324,6 +384,9 @@ export function computeFabric(q: FabricRequest): FabricResult {
     ...openSpace.map((p, i) => ({ id: `open-${i + 1}`, polygon: p, label: `Open space ${i + 1}` })),
     ...q.blocks.filter((b) => b.program === 'open_space').map((b) => ({ id: b.id, polygon: b.polygon, label: b.name })),
   ];
+  // Conservation blocks need public access too (SPEC 22.1), at the conservation access width.
+  const conservation = remnants.filter((r) => r.use === 'conservation').map((r, i) => ({ id: `conservation-${i + 1}`, polygon: r.polygon, label: `Conservation block ${i + 1}` }));
+  if (conservation.length) violations.push(...checkConservationAccess({ blocks: conservation, publicRow: q.row, walkways: publicWalkways, accessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth }));
   if (parks.length) {
     const rules = loadCombined((q.blocks[0] ?? lotJobs[0])?.binding.presetIds ?? []);
     violations.push(...checkParkAccess({ parks, publicRow: q.row, walkways: publicWalkways, accessWidth: DEFAULT_OPEN_SPACE_PARAMS.accessWidth, rules }));
@@ -333,6 +396,8 @@ export function computeFabric(q: FabricRequest): FabricResult {
   const apartmentUnits = massings.reduce((s, m) => s + m.units, 0);
   const units = lots.reduce((s, l) => s + l.units, 0) + apartmentUnits;
   const stalls = parking.reduce((s, p) => s + (p.layout?.metrics.stalls ?? 0), 0);
+  // Right-in, right-out only access is flagged in subdivision mode, never refused (SPEC 4.4).
+  if (q.access?.length) violations.push(...checkRiroOnly(q.access, units, loadCombined((q.blocks[0] ?? lotJobs[0])?.binding.presetIds ?? [])));
   return {
     lots, remnants, mix, maxMixGap,
     metrics: {
@@ -342,6 +407,8 @@ export function computeFabric(q: FabricRequest): FabricResult {
     },
     parking, stalls,
     violations, notes,
+    // A lot in relief is a deliberate request (SPEC 7.3): the gate then holds it to the shape rules only.
+    validity: validityFaults({ lots, remnants, row: q.row, relief: lots.some((l) => l.status === 'relief'), futureConnections: (q.access ?? []).filter((a) => a.movement === 'future-connection').map((a) => a.at) }),
     massings, walkways, openSpace,
     gradient: todOn ? gradient : null,
     principles: pr ? principleMetrics(q, pr, { lots, massings, lotJobs, openSpace, network, stalls, units, apartmentUnits }) : null,
@@ -434,6 +501,7 @@ export function computeScenario(doc: Doc): Measures {
     maxDepthRatio: DEFAULTS.maxDepthRatio,
     principles: buildPrinciples(doc, roads),
     exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions, lotLineOverrides: doc.lotLineRoles,
+    access: doc.accessPoints,
   });
   const y = yieldFromLayout(doc, roads, fabric);
   const yv = (key: string, label: string): Measures => { const v = y?.byKey[key]?.value; return v === null || v === undefined || !Number.isFinite(v) ? {} : { [label]: v }; };

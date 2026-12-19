@@ -92,6 +92,7 @@ export function useSubdivision() {
         principles: buildPrinciples(d, roads),
         ...(() => { const sv = surveyGeneratorInputs(d.survey, fixedStreetClass(d)); return { exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions }; })(),
         lotLineOverrides: d.lotLineRoles,
+        access: d.accessPoints,
       }, (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined }),
       (error) => useStore.getState().setSub({ fabricStatus: 'error', error }));
     }, DEFAULTS.regenerateDelayMs);

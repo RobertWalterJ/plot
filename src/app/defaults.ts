@@ -63,7 +63,7 @@ export const DEFAULTS = {
   lotDepth: 32,
   /** Design default: the deepest a lot may be for its frontage (depth over frontage); narrower lots are widened. Not a by-law value. */
   maxDepthRatio: 6,
-  /** Starting limits for minor variance candidates. The user's judgement, not by-law values. */
+  /** Starting relief limits. The user's judgement, not by-law values. */
   reliefThresholds: { percent: 10, absolute: 0.5 },
   /** Curved streets are cut into straight pieces about this long (m). */
   arcSpacing: 2,

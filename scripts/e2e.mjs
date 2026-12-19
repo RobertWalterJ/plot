@@ -921,6 +921,9 @@ try {
       await settledStyle();
       check((await pg.getByTestId(`layout-style-${style}`).getAttribute('aria-pressed')) === 'true', `the ${style} button is pressed after choosing it`);
       nets.push(await streetsNow());
+      // The validity gate (SPEC 7.3): no orphan pieces, no failing or jagged lots, in every style.
+      const faults = await pg.getByTestId('results-strip').getAttribute('data-gate-faults');
+      check(faults === '0', `the Sample suburb ${style} layout passes the validity gate (${faults} faults)`);
       await pg.mouse.move(1150, 740);
       await pg.screenshot({ path: `${SHOTS}/p7c-${style}.png` });
       if (style === 'hierarchy') {

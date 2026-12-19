@@ -79,7 +79,7 @@ export function ReliefPanel() {
   return (
     <section className="panel" aria-label="Relief schedule" data-testid="relief-panel">
       <h2>Relief schedule</h2>
-      <p className="muted small">A deviation is a minor variance candidate when it is within either limit. These limits are your judgement, not by-law values.</p>
+      <p className="muted small">A deviation is within your limits when it is within either one. These limits are your judgement, not by-law values; Plot shows how far each deviation goes and does not judge whether it is minor.</p>
       <div className="grid2">
         <Th label="Percent of required value" value={doc.relief.default.percent} onChange={(v) => setRelief('Relief threshold', setReliefDefault(doc.relief, 'percent', v), 'rel:p')} testid="relief-percent" />
         <Th label="Absolute (rule unit)" value={doc.relief.default.absolute} onChange={(v) => setRelief('Relief threshold', setReliefDefault(doc.relief, 'absolute', v), 'rel:a')} testid="relief-absolute" />
@@ -106,8 +106,8 @@ export function ReliefPanel() {
               ))}
             </tbody>
           </table>
-          {list('Minor variance candidates', schedule.minorVariance, 'relief-minor')}
-          {list('Site-specific by-law or rezoning', schedule.rezoning, 'relief-rezoning')}
+          {list('Within your limits', schedule.withinLimits, 'relief-within')}
+          {list('Beyond your limits', schedule.beyondLimits, 'relief-beyond')}
           <div className="row"><button onClick={download} data-testid="relief-csv">Download CSV</button></div>
         </>
       )}

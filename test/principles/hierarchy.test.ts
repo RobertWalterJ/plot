@@ -11,7 +11,7 @@ import { filletPolyline } from '../../src/geometry/alignment.ts';
 import { generateRoads } from '../../src/generators/roads/index.ts';
 import { designLotDepth } from '../../src/generators/lots/index.ts';
 import { loadRuleset } from '../../src/rules/index.ts';
-import { distToLine, edgeDist } from '../../src/principles/curvilinear.ts';
+import { distToLine, edgeDist, SEARCH } from '../../src/principles/curvilinear.ts';
 import { gridBearing, proposeStreetLayout, type LayoutStyle, type StreetLayoutInput } from '../../src/principles/hierarchy.ts';
 import { findPattern, LAYOUT_DEFAULTS } from '../../src/principles/presets.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
@@ -102,23 +102,38 @@ describe('grid style (SPEC 6.1)', () => {
     expect(gridBlockLength(L.grid.blockLength, [], 16.5)).toBe(L.grid.blockLength);
   });
 
-  it('spaces long streets two lot depths plus the right-of-way apart and cross streets about a block length apart', () => {
+  it('runs a perimeter street a lot depth in, then spaces long streets about two lot depths apart and cross streets about a block length apart', () => {
     const r = proposeStreetLayout(inputFor(tenHa, 'grid', { grid: { ...L.grid, blockLength } }));
     const a = gridBearing(tenHa, L.grid);
     const u = pt(Math.cos(a), Math.sin(a)), n = pt(-u.y, u.x);
-    const offsets = (dir: Pt, normal: Pt) => [...new Set(r.centrelines.filter((x) => {
-      const p0 = x.points[0]!, p1 = x.points[1]!, l = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-      return Math.abs(((p1.x - p0.x) * dir.x + (p1.y - p0.y) * dir.y) / l) > 1 - 1e-9;
-    }).map((x) => (x.points[0]!.x * normal.x + x.points[0]!.y * normal.y).toFixed(6)))].map(Number).sort((p, q) => p - q);
+    // Every straight run of the network, by the direction it runs: its offset along the normal.
+    const offsets = (dir: Pt, normal: Pt) => [...new Set(r.centrelines.flatMap((x) => x.points.slice(1).flatMap((p1, i) => {
+      const p0 = x.points[i]!, l = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+      if (l < DEFAULTS.lotDepth || Math.abs(((p1.x - p0.x) * dir.x + (p1.y - p0.y) * dir.y) / l) < 1 - 1e-9) return [];
+      return [(p0.x * normal.x + p0.y * normal.y).toFixed(4)];
+    })))].map(Number).sort((p, q) => p - q);
     const longs = offsets(u, n), cross = offsets(n, u);
-    expect(longs.length).toBeGreaterThanOrEqual(2);
-    expect(cross.length).toBeGreaterThanOrEqual(2);
-    const across = 2 * DEFAULTS.lotDepth + 16.5;
-    for (let i = 1; i < longs.length; i++) { const k = (longs[i]! - longs[i - 1]!) / across; expect(k).toBeCloseTo(Math.round(k), 6); }
-    // Cross streets: evenly spaced, the block length stretched or shrunk to a whole number of blocks so the grid ends one row of lots in from each end (SPEC 4.4, 6.3).
-    const gap = Math.min(...cross.slice(1).map((x, i) => x - cross[i]!));
-    for (let i = 1; i < cross.length; i++) { const k = (cross[i]! - cross[i - 1]!) / gap; expect(k).toBeCloseTo(Math.round(k), 6); }
-    expect(Math.abs(gap - blockLength)).toBeLessThanOrEqual(blockLength / 2);
+    expect(longs.length).toBeGreaterThanOrEqual(3);
+    expect(cross.length).toBeGreaterThanOrEqual(3);
+    const d = DEFAULTS.lotDepth, w = 16.5;
+    // The perimeter street: one lot depth and half a right-of-way in from the boundary on each side.
+    const site = tenHa.outer.map((p) => p.x * n.x + p.y * n.y);
+    expect(longs[0]! - Math.min(...site)).toBeCloseTo(d + w / 2, 3);
+    expect(Math.max(...site) - longs[longs.length - 1]!).toBeCloseTo(d + w / 2, 3);
+    // Between the perimeter's sides the long streets are evenly spaced, two lot depths plus a street, squeezed or
+    // stretched within the search settings so the blocks come out whole.
+    const across = longs.slice(1).map((x, i) => x - longs[i]!);
+    for (const g of across) {
+      expect(g).toBeCloseTo(across[0]!, 3);
+      expect(g).toBeGreaterThanOrEqual(2 * d * (1 - SEARCH.squeeze) + w - 1e-6);
+      expect(g).toBeLessThanOrEqual(2 * d + w + 2 * d * SEARCH.squeeze + 1e-6);
+    }
+    // Cross streets: evenly spaced, the block length stretched or shrunk to a whole number of blocks (SPEC 6.3).
+    const along = cross.slice(1).map((x, i) => x - cross[i]!);
+    for (const g of along) {
+      expect(g).toBeCloseTo(along[0]!, 3);
+      expect(Math.abs(g - blockLength)).toBeLessThanOrEqual(blockLength * SEARCH.squeeze + 1e-6);
+    }
   });
 
   it('turns the long streets to within the tolerance of east-west when asked', () => {
@@ -129,23 +144,38 @@ describe('grid style (SPEC 6.1)', () => {
   });
 });
 
-describe('cluster style (SPEC 6.1, 22.1)', () => {
-  it('reserves much more open space than the hierarchy', () => {
+describe('cluster style: a conservation subdivision (SPEC 6.3, 22.1, 22.5)', () => {
+  it('keeps much of the site as conservation blocks, with compact nodes of courts served from the access points', () => {
     for (const site of [suburb, tenHa]) {
       const cl = proposeStreetLayout(inputFor(site, 'cluster'));
       const h = proposeStreetLayout(inputFor(site, 'hierarchy'));
-      const share = (x: typeof cl) => totalArea(x.openSpace.map((o) => o.polygon)) / polygonArea(site);
-      expect(share(cl)).toBeGreaterThanOrEqual(L.cluster.openSpaceShare * 0.8);
-      expect(share(cl)).toBeGreaterThan(share(h) + 0.1);
-      expect(cl.openSpace.some((o) => o.use === 'park')).toBe(true);
-      expect(cl.openSpace.some((o) => o.use === 'landscape')).toBe(true);
+      const share = (x: typeof cl, use?: string) => totalArea(x.openSpace.filter((o) => !use || o.use === use).map((o) => o.polygon)) / polygonArea(site);
+      expect(share(cl, 'conservation')).toBeGreaterThanOrEqual(L.cluster.openSpaceShare * 0.8);
+      expect(share(cl)).toBeGreaterThan(share(h) + 0.3);
+      expect(cl.openSpace.every((o) => o.use === 'park' || o.use === 'conservation')).toBe(true);
+      expect(cl.tiers.courts).toBeGreaterThan(0);
+      expect(cl.centrelines.filter((c) => c.culDeSac).length).toBeGreaterThanOrEqual(cl.tiers.courts);
     }
   });
 
-  it('gives every park public access in the lot fabric', () => {
-    const r = runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'cluster', SAMPLE_SUBDIVISION_ACCESS);
-    expect(r.fab.violations.filter((v) => /park/.test(v.ruleId))).toEqual([]);
-    expect(planMetrics(r).lots).toBeGreaterThan(0);
+  it('keeps its nodes off natural features, which stay whole', () => {
+    const feature = rect(150, 150, 250, 250);
+    const cl = proposeStreetLayout(inputFor(tenHa, 'cluster', { features: [feature] }));
+    const keep = L.cluster.featureSetback * DEFAULTS.lotDepth;
+    for (const c of cl.centrelines.filter((x) => x.culDeSac)) for (const q of c.points) {
+      const dx = Math.max(150 - q.x, 0, q.x - 250), dy = Math.max(150 - q.y, 0, q.y - 250);
+      expect(Math.hypot(dx, dy)).toBeGreaterThan(keep);
+    }
+    expect(totalArea(intersection(cl.openSpace.map((o) => o.polygon), [feature]))).toBeLessThan(1e-6);
+  });
+
+  it('gives every park and conservation block public access in the lot fabric', () => {
+    for (const [site, access] of [[SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_ACCESS], [SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_ACCESS]] as const) {
+      const r = runLayout([...site], 'propose', 'curvilinear', 'cluster', access);
+      expect(r.fab.violations.filter((v) => /park|conservation/.test(v.ruleId))).toEqual([]);
+      expect(r.fab.remnants.some((x) => x.use === 'conservation')).toBe(true);
+      expect(planMetrics(r).lots).toBeGreaterThan(0);
+    }
   }, 120000);
 });
 

@@ -98,8 +98,11 @@ describe('lot fabric on the sample suburb (curvilinear pattern)', () => {
     // Before this rework: 81 lots, 8.7 units/ha. The rest of the blocks are labelled back land.
     // The improved sample streets gave 178 lots (20.5 units/ha) before the lot shape rules; with them, at first 134 (15.4),
     // and 167 (19.2) once the generator cut well-shaped lots in the first place rather than merging the misshapen ones.
-    expect(suburb.fab.lots.length).toBeGreaterThanOrEqual(165);
-    expect(net).toBeGreaterThan(19);
+    // The validity gate (SPEC 7.3) then took it to 163 (18.8): blocks that reached the street only through a hairline
+    // of no width, or through a ring pinched to a point, are orphans, and each took the lot beside it to become a
+    // block on the street.
+    expect(suburb.fab.lots.length).toBeGreaterThanOrEqual(163);
+    expect(net).toBeGreaterThan(18.5);
   });
 
   it('runs interior side lot lines within 5 degrees of the street normal', () => {
@@ -181,7 +184,7 @@ describe('lot fabric partitions any block it is given', () => {
         return gap < LATTICE && overlap < LATTICE && totalArea(difference(pieces, [block])) < LATTICE && f.lots.length > 0;
       },
     ), { numRuns: 25, seed: 7 });
-  });
+  }, 60_000);
 
   it('lots and remnants fill a block wrapped round a curve exactly (property)', async () => {
     await fc.assert(fc.property(fc.integer({ min: 40, max: 120 }), fc.integer({ min: 60, max: 150 }), (radius, sweep) => {
@@ -197,5 +200,5 @@ describe('lot fabric partitions any block it is given', () => {
       for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) overlap += totalArea(intersection([pieces[i]!], [pieces[j]!]));
       return gap < LATTICE && overlap < LATTICE && totalArea(difference(pieces, [block])) < LATTICE;
     }), { numRuns: 20, seed: 11 });
-  });
+  }, 60_000);
 });

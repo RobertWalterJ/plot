@@ -46,6 +46,7 @@ import {
 import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/spatial.ts';
 import { lotFrontageAtSetback } from './frontage.ts';
 import { DEFAULT_SHAPE_PARAMS, measureShape, type ShapeParams } from './shape.ts';
+import { DEFAULT_VALIDITY_PARAMS, lotFailsGate, lotLineTurns } from './validity.ts';
 
 export { DEFAULT_SHAPE_PARAMS, type ShapeParams } from './shape.ts';
 
@@ -137,6 +138,11 @@ export interface Lot {
   units: number;
   /** Merged with a neighbour that fell below a minimum, or took in a leftover piece. */
   merged: boolean;
+  /**
+   * Took in leftover land over a sliver but under FOLD_MERGE_SHARE of its own area, so it is not counted as merged.
+   * Kept so the earlier counting (merged or folded) can still be reported.
+   */
+  folded?: boolean;
   status: 'pass' | 'relief';
   requirements: Record<string, Requirement>;
   violations: Violation[];
@@ -156,7 +162,7 @@ export interface MixRow {
  * `use` marks a block laid out on purpose: a park block wide enough to use and open to a street, or a walkway
  * joining two streets (see OpenSpaceParams). A block without one is back land.
  */
-export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' | 'landscape' }
+export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' | 'landscape' | 'conservation' }
 
 /**
  * When a leftover block counts as a deliberate park or walkway block. Generator parameters (design judgement),
@@ -171,9 +177,11 @@ export interface OpenSpaceParams {
   accessWidth: number;
   /** Share of the block's area that must lie within the usable width (the rest is ragged edge). */
   minUsableShare: number;
+  /** Street frontage, or public walkway width to a street, a conservation or natural heritage block needs for access (m; maintainer-suggested design default, OPEN_QUESTIONS). */
+  conservationAccessWidth: number;
 }
 
-export const DEFAULT_OPEN_SPACE_PARAMS: OpenSpaceParams = { parkMinWidth: 20, walkwayMinWidth: 6, accessWidth: 6, minUsableShare: 0.85 };
+export const DEFAULT_OPEN_SPACE_PARAMS: OpenSpaceParams = { parkMinWidth: 20, walkwayMinWidth: 6, accessWidth: 6, minUsableShare: 0.85, conservationAccessWidth: 10 };
 
 export interface LotResult {
   lots: Lot[];
@@ -231,7 +239,7 @@ interface Strip {
 
 interface Sizing { typology: Typology; width: number; module: number }
 
-interface Slot { s0: number; s1: number; t: Typology; openStart: boolean; openEnd: boolean; merged: boolean; /** No lot: the land joins the leftover. */ void?: boolean }
+interface Slot { s0: number; s1: number; t: Typology; openStart: boolean; openEnd: boolean; merged: boolean; /** Took in a little leftover land, not counted as merged (see Lot.folded). */ folded?: boolean; /** No lot: the land joins the leftover. */ void?: boolean }
 
 /** What a built lot needs to be measured again after it takes in a leftover piece. */
 /** Options carried through lot building: the ruleset resolve options and the shape tolerances. */
@@ -563,15 +571,16 @@ export function generateLots(input: LotInput): LotResult {
     for (const part of leftover(i)) if (polygonArea(part) >= SLIVER_AREA) spreadInto(part, built[i]!, rowUnion, design, rules, mode, opts);
   });
   pieces.forEach((pc, i) => {
+    const local: Remnant[] = [];
     const parts = leftover(i).sort((a, b) => polygonArea(a) - polygonArea(b));
     for (const part of parts) {
       const area = polygonArea(part);
-      if (area < minLotArea && withinReach(part) && foldInto(part, built[i]!, rowUnion, design, rules, mode, opts)) continue;
+      if (area < minLotArea && !thin(part) && withinReach(part) && foldInto(part, built[i]!, rowUnion, design, rules, mode, opts)) continue;
       // A small piece that no lot can take within its growth limit may still join one that keeps every rule.
       // Beyond the reach of the street line but within a lot's maximum depth along its centreline (behind a pie lot), likewise.
-      if (area < minLotArea && area >= SLIVER_AREA && foldInto(part, built[i]!, rowUnion, design, rules, mode, opts, Infinity)) continue;
-      // A crumb of the boolean cutting that no lot can take (it touches none, or only at a point) is not land to label.
-      if (area < CRUMB) continue;
+      if (area < minLotArea && area >= SLIVER_AREA && !thin(part) && foldInto(part, built[i]!, rowUnion, design, rules, mode, opts, Infinity)) continue;
+      // A crumb of the boolean cutting goes to settle as dust, which joins it to whatever it touches.
+      if (area < CRUMB) { local.push({ polygon: part, kind: 'remnant', reason: REMNANT }); continue; }
       // Frontage too short for any lot counts as none: the piece is back land.
       const fronting = part.outer.reduce((sum, a, k) => {
         const b = part.outer[(k + 1) % part.outer.length]!;
@@ -580,7 +589,7 @@ export function generateLots(input: LotInput): LotResult {
       if (area >= minLotArea) {
         const use = openSpaceUse(part, rowUnion, openSpace);
         if (use) {
-          remnants.push({
+          local.push({
             polygon: part, kind: 'block', use,
             reason: use === 'park'
               ? `Park block: at least ${openSpace.parkMinWidth} m wide and open to a street. Lay out as a park or open space.`
@@ -588,34 +597,34 @@ export function generateLots(input: LotInput): LotResult {
           });
           continue;
         }
-        remnants.push({
+        local.push({
           polygon: part, kind: 'block',
           reason: fronting
             ? 'Block: frontage too short or irregular for a lot. Use as a park, walkway or future development block.'
             : BACK_LAND,
         });
       } else {
-        remnants.push({ polygon: part, kind: 'remnant', reason: REMNANT });
+        local.push({ polygon: part, kind: 'remnant', reason: REMNANT });
       }
     }
+    // Nothing is left without frontage or a public purpose (SPEC 7.3 item 5): leftovers go to lots or blocks.
+    remnants.push(...settle(local, built[i]!, lotsBefore[i]!, rowUnion, openSpace, design, rules, mode, opts, minLotArea, pc.poly));
   });
 
-  // A remnant that no lot can take joins a block it touches, so no sliver is left on its own.
-  for (let k = 0; k < remnants.length; k++) {
-    const r = remnants[k]!;
-    if (r.kind === 'block' || polygonArea(r.polygon) < SLIVER_AREA) continue;
-    const grown = offset([r.polygon], 0.05);
-    const j = remnants.findIndex((o, m) => m !== k && o.kind === 'block' && totalArea(intersection(grown, [o.polygon])) > 1e-3);
-    if (j < 0) continue;
-    const joined = union([remnants[j]!.polygon], [r.polygon]);
-    if (joined.length !== 1) continue;
-    const block = remnants[j]!;
-    // The joined block keeps its label only while it still qualifies as a park or walkway.
-    const use = block.use && openSpaceUse(joined[0]!, rowUnion, openSpace) === block.use;
-    remnants[j] = use ? { ...block, polygon: joined[0]! } : { polygon: joined[0]!, kind: 'block', reason: block.use ? BACK_LAND : block.reason };
-    remnants.splice(k, 1);
-    k = -1;
-  }
+  // The validity gate (SPEC 7.3): a lot that still fails a frontage, area or shape rule, or has a jagged side or rear
+  // lot line, gives its land to its neighbours (each taking it only within every rule) or, failing that, the land is
+  // held as a block on the street. One lot fewer, never an invalid lot.
+  const gate = () => pieces.forEach((_, i) => {
+    for (let guard = 0; guard < 4 * built[i]!.length + 4; guard++) {
+      const bad = built[i]!.findIndex((b) => lotFailsGate(b.lot, input.row, {}, mode === 'relief'));
+      if (bad < 0) break;
+      const freed = built[i]![bad]!.lot.polygon;
+      built[i]!.splice(bad, 1);
+      lotsBefore[i]!.splice(bad, 1);
+      remnants.push(...settle([{ polygon: freed, kind: 'remnant', reason: REMNANT }], built[i]!, lotsBefore[i]!, rowUnion, openSpace, design, rules, mode, opts, minLotArea, pieces[i]!.poly));
+    }
+  });
+  gate();
 
   // Park access (SPEC 22.1): a park block is reached from a public street, by its own frontage (openSpaceUse) or
   // through a public walkway block that fronts one. A block wide enough for a park with neither stays a block.
@@ -639,7 +648,184 @@ export function generateLots(input: LotInput): LotResult {
     const again = buildLot(b.strip, { ...b.slot, merged: b.lot.merged }, b.lot.polygon, b.u0, b.u1, b.corner, rules, mode, opts);
     list[k] = { ...b, lot: again.lot };
   }));
+  // Measured as drawn, a lot can fail where it passed before straightening: the gate holds again.
+  gate();
+  const despikeAll = (blocks: boolean) => {
+    for (const list of built) for (let k = 0; k < list.length; k++) {
+      const ring = despike(list[k]!.lot.polygon.outer);
+      if (ring.length !== list[k]!.lot.polygon.outer.length) list[k] = { ...list[k]!, lot: { ...list[k]!.lot, polygon: { outer: ring, holes: list[k]!.lot.polygon.holes } } };
+    }
+    if (blocks) for (const r of remnants) { const ring = despike(r.polygon.outer); if (ring.length !== r.polygon.outer.length) r.polygon = { outer: ring, holes: r.polygon.holes }; }
+  };
+  // Outlines are cleaned before the last pass, so a block cannot pass for fronting through a spike of no width.
+  // Polygons as measured, so lots the last passes reshape (by a lattice step or a joined crumb) are measured again.
+  const measured = new WeakMap<object, Polygon>();
+  for (const b of built.flat()) measured.set(b.slot, b.lot.polygon);
+  despikeAll(true);
+  // Each lot stays inside its block: the lattice wobble of a straightened edge past the block line is cut off.
+  pieces.forEach((pc, i) => {
+    const list = built[i]!;
+    for (let k = 0; k < list.length; k++) {
+      const p = list[k]!.lot.polygon;
+      const cut = intersection([p], [pc.poly]).sort((x, y) => polygonArea(y) - polygonArea(x));
+      if (cut.length < 1 || polygonArea(p) - polygonArea(cut[0]!) > CRUMB || polygonArea(p) - polygonArea(cut[0]!) <= 0) continue;
+      list[k] = { ...list[k]!, lot: { ...list[k]!.lot, polygon: { outer: despike(cut[0]!.outer), holes: cut[0]!.holes } } };
+    }
+  });
+  // Neighbours that each cut a shared line on Clipper's lattice can overlap by a lattice sliver: the later one gives
+  // it up, so the partition has no overlaps.
+  pieces.forEach((pc, i) => {
+    const list = built[i]!;
+    const mine = remnants.filter((r) => totalArea(intersection([r.polygon], [pc.poly])) > polygonArea(r.polygon) / 2);
+    const items: { get: () => Polygon; set: (p: Polygon) => void }[] = [
+      ...list.map((_, k) => ({ get: () => list[k]!.lot.polygon, set: (p: Polygon) => { list[k] = { ...list[k]!, lot: { ...list[k]!.lot, polygon: p } }; } })),
+      ...mine.map((r) => ({ get: () => r.polygon, set: (p: Polygon) => { r.polygon = p; } })),
+    ];
+    const box = items.map((it) => bounds(it.get().outer));
+    for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++) {
+      const A = box[a]!, B = box[b]!;
+      if (A.maxX < B.minX || B.maxX < A.minX || A.maxY < B.minY || B.maxY < A.minY) continue;
+      const pb = items[b]!.get(), ov = totalArea(intersection([items[a]!.get()], [pb]));
+      if (ov <= 0 || ov > CRUMB) continue;
+      const cut = difference([pb], [items[a]!.get()]).sort((x, y) => polygonArea(y) - polygonArea(x));
+      if (!cut.length || polygonArea(pb) - polygonArea(cut[0]!) > CRUMB) continue;
+      items[b]!.set({ outer: despike(cut[0]!.outer), holes: cut[0]!.holes });
+    }
+    // The lattice gaps these cuts open, and any left before, join the lot or block beside them.
+    const gaps = difference([pc.poly], [...list.map((x) => x.lot.polygon), ...mine.map((r) => r.polygon)]).filter((q) => polygonArea(q) > 0 && polygonArea(q) < CRUMB);
+    if (gaps.length) {
+      const homes = [...mine];
+      absorbDust(gaps, list, homes, pc.poly);
+      mine.forEach((r, k) => { r.polygon = homes[k]!.polygon; });
+    }
+  });
+  // The partition is exact (SPEC 7.3): every lot and block stays inside its block, and the lattice crumbs the boolean
+  // operations leave between them join their neighbours.
+  // Each piece of leftover land belongs to the block piece that holds most of it, so none is passed over.
+  const ownerOf = (r: Remnant) => {
+    let best = -1, most = 0;
+    pieces.forEach((pc, j) => { const a = totalArea(intersection([r.polygon], [pc.poly])); if (a > most) { most = a; best = j; } });
+    // Land outside every piece (a corner the pieces were cut without) goes with the piece it touches most.
+    if (best < 0) pieces.forEach((pc, j) => { const a = totalArea(intersection(offset([r.polygon], LATTICE_BRIDGE), [pc.poly])); if (a > most) { most = a; best = j; } });
+    if (best < 0) built.forEach((list, j) => { if (list.some((b) => touches(r.polygon, b.lot.polygon))) best = j; });
+    return best;
+  };
+  // A ring that pinches to a point is two pieces of land: each is settled on its own.
+  const normalise = () => {
+    for (let k = remnants.length - 1; k >= 0; k--) {
+      const r = remnants[k]!, parts = union([r.polygon]).filter((q) => polygonArea(q) > 0);
+      if (parts.length < 2) continue;
+      // Crumbs and hairlines among the parts join the lots beside them; the rest are pieces of land.
+      const land = parts.filter((q) => polygonArea(q) >= SLIVER_AREA && !thin(q));
+      const crumbs = parts.filter((q) => !land.includes(q));
+      remnants.splice(k, 1, ...land.map((q) => ({ ...r, polygon: q })));
+      for (const q of crumbs) {
+        const j = ownerOf({ ...r, polygon: q });
+        if (j < 0) continue;
+        const left = absorbDust([q], built[j]!, [], pieces[j]!.poly);
+        for (const x of left) if (polygonArea(x) >= CRUMB) remnants.push({ ...r, polygon: x });
+      }
+    }
+  };
+  const reconcile = () => { normalise(); reconcileEach(); };
+  const reconcileEach = () => pieces.forEach((pc, i) => {
+    const owners = new Map<Polygon, number>();
+    const inPiece = (r: Remnant) => { if (!owners.has(r.polygon)) owners.set(r.polygon, ownerOf(r)); return owners.get(r.polygon) === i; };
+    // A sliver labelled as a block (no neighbour could take it whole) is dust here too.
+    const specks = remnants.filter((r) => !r.use && polygonArea(r.polygon) < SLIVER_AREA && inPiece(r));
+    for (const r of specks) remnants.splice(remnants.indexOf(r), 1);
+    const at = remnants.map((r, k) => (inPiece(r) ? k : -1)).filter((k) => k >= 0);
+    const mine = at.map((k) => remnants[k]!);
+    const crumbs = difference([pc.poly], [...built[i]!.map((b) => b.lot.polygon), ...remnants.map((r) => r.polygon)]).filter((q) => polygonArea(q) > 0 && (polygonArea(q) < CRUMB || thin(q) || polygonArea(q) < SLIVER_AREA));
+    const kept = absorbDust([...crumbs, ...specks.map((r) => r.polygon)], built[i]!, mine, pc.poly);
+    at.forEach((k, m) => { remnants[k] = mine[m]!; });
+    for (const q of kept) if (polygonArea(q) >= CRUMB) remnants.push({ polygon: q, kind: 'block', reason: BACK_LAND });
+    // A piece left without frontage joins a touching park, walkway or fronting block (settled in another pass), across
+    // a lattice gap if need be; failing that, the lot beside it gives up its land and the two become a block on the
+    // street (one lot fewer, never an orphan).
+    const fronting = (r: Remnant) => !!r.use || (r.kind === 'block' && blockFrontage(r.polygon, rowUnion) >= openSpace.accessWidth);
+    // A hairline block is no block, whatever it fronts or is labelled: it goes the same way.
+    for (const r of remnants.filter((x) => inPiece(x) && (!fronting(x) || thin(x.polygon)))) {
+      const homes = remnants.filter((x) => x !== r && fronting(x));
+      // A hairline or speck may also join a lot beside it: it changes no frontage, depth or shape rule.
+      const dusty = thin(r.polygon) || polygonArea(r.polygon) < SLIVER_AREA;
+      // A hairline on the line between two pieces may sit against the lots of the next piece instead.
+      const absorbed = !absorbDust([r.polygon], dusty ? built[i]! : [], homes, pc.poly).length
+        || (dusty && built.some((list, j) => j !== i && list.some((b) => touches(r.polygon, b.lot.polygon)) && !absorbDust([r.polygon], list, [], union([pieces[j]!.poly], [r.polygon])[0] ?? pieces[j]!.poly).length));
+      if (absorbed) {
+        remnants.splice(remnants.indexOf(r), 1);
+        // absorbDust replaced entries of `homes`; carry them back by position.
+        let h = 0;
+        for (let k = 0; k < remnants.length; k++) if (remnants[k] !== r && fronting(remnants[k]!)) remnants[k] = homes[h++] ?? remnants[k]!;
+        continue;
+      }
+      const taken = () => [...built.flat().map((b) => b.lot.polygon), ...remnants.filter((x) => x !== r).map((x) => x.polygon), ...rowUnion];
+      // Whole, it joins a fronting block beside it (a block held for future development first, then a park or walkway).
+      const host = remnants.filter((x) => x !== r && fronting(x) && touches(r.polygon, x.polygon)).sort((x, y) => Number(!!x.use) - Number(!!y.use))
+        .map((x) => ({ x, j: bridgedUnion(x.polygon, r.polygon, taken().filter((q) => q !== x.polygon), pc.poly) })).find((h) => h.j);
+      if (host) {
+        host.x.polygon = host.j!.poly;
+        remnants.splice(remnants.indexOf(r), 1);
+        if (host.j!.rest.length) { const home = [host.x]; absorbDust(host.j!.rest, built[i]!, home, pc.poly); host.x.polygon = home[0]!.polygon; }
+        continue;
+      }
+      // The lot beside it gives up its land and the two become a block on the street, joined across a lattice gap
+      // if need be (one lot fewer, never an orphan).
+      // A lot beside it, in this block piece or the next, takes it in whole where it keeps every rule.
+      const order = [i, ...pieces.map((_, j) => j).filter((j) => j !== i)];
+      if (order.some((j) => built[j]!.some((b) => touches(r.polygon, b.lot.polygon)) && foldInto(r.polygon, built[j]!, rowUnion, design, rules, mode, opts, Infinity, true))) {
+        remnants.splice(remnants.indexOf(r), 1);
+        continue;
+      }
+      let u: { poly: Polygon; rest: Polygon[] } | null = null, lot = -1, at = i;
+      for (const j of order) {
+        const within = j === i ? pc.poly : union([pieces[j]!.poly], [r.polygon])[0] ?? pieces[j]!.poly;
+        for (const k of built[j]!.map((b, k) => k).filter((k) => touches(r.polygon, built[j]![k]!.lot.polygon))) {
+          const got = bridgedUnion(built[j]![k]!.lot.polygon, r.polygon, taken().filter((q) => q !== built[j]![k]!.lot.polygon), within);
+          // Measured as the gate measures it: the run of its outline along the right-of-way.
+          if (got && skinFrontage(got.poly, rowUnion) >= openSpace.accessWidth) { u = got; lot = k; at = j; break; }
+        }
+        if (u) break;
+      }
+      if (!u) {
+        // Last: the lot beside it takes it in all the same, and the gate (run again below) judges the lot as drawn.
+        for (const j of order) {
+          const k = built[j]!.findIndex((b) => touches(r.polygon, b.lot.polygon) && bridgedUnion(b.lot.polygon, r.polygon, taken().filter((q) => q !== b.lot.polygon), union([pieces[j]!.poly], [r.polygon])[0] ?? pieces[j]!.poly) !== null);
+          if (k < 0) continue;
+          const b = built[j]![k]!, got = bridgedUnion(b.lot.polygon, r.polygon, taken().filter((q) => q !== b.lot.polygon), union([pieces[j]!.poly], [r.polygon])[0] ?? pieces[j]!.poly)!;
+          built[j]![k] = { ...b, lot: { ...b.lot, polygon: got.poly } };
+          remnants.splice(remnants.indexOf(r), 1);
+          if (got.rest.length) absorbDust(got.rest, built[j]!, [], pieces[j]!.poly);
+          break;
+        }
+        continue;
+      }
+      built[at]!.splice(lot, 1);
+      lotsBefore[at]?.splice(lot, 1);
+      const block: Remnant = { polygon: u.poly, kind: 'block', reason: FUTURE_BLOCK };
+      remnants.splice(remnants.indexOf(r), 1, block);
+      // Crumbs the join left apart go to the lots or the new block beside them.
+      if (u.rest.length) { const home = [block]; absorbDust(u.rest, built[at]!, home, pieces[at]!.poly); block.polygon = home[0]!.polygon; }
+    }
+  });
 
+  reconcile();
+  // Joins can leave a ring with doubled points or a spike that runs out and back on itself: both carry no area and
+  // are dropped from the lots, so every lot outline is clean. Lots reshaped since they were measured are measured
+  // again; one that now fails a rule goes through the gate, and the land it frees is settled once more.
+  for (let round = 0; round < 3; round++) {
+    despikeAll(false);
+    built.forEach((list) => list.forEach((b, k) => {
+      if (measured.get(b.slot) === b.lot.polygon) return;
+      const again = buildLot(b.strip, { ...b.slot, merged: b.lot.merged }, b.lot.polygon, b.u0, b.u1, b.corner, rules, mode, opts);
+      list[k] = { ...b, lot: again.lot };
+      measured.set(b.slot, again.lot.polygon);
+    }));
+    const orphaned = remnants.some((r) => thin(r.polygon) || (!r.use && blockFrontage(r.polygon, rowUnion) < openSpace.accessWidth));
+    if (!orphaned && !built.some((list) => list.some((b) => lotFailsGate(b.lot, input.row, {}, mode === 'relief')))) break;
+    gate();
+    reconcile();
+  }
   // Lot numbers first, so the person's lot line roles (keyed by lot) reach the right envelope.
   {
     let n = input.startNumber ?? 1;
@@ -931,12 +1117,13 @@ function stripsOf(block: Polygon, row: Polygon[], blockNo: number, piece: number
       const key = `${r.p.x.toFixed(6)},${r.p.y.toFixed(6)},${r.n.x.toFixed(6)},${r.n.y.toFixed(6)}`;
       let v = cache.get(key);
       if (v === undefined) {
-        v = cap(medial(r, facing, Infinity, true));
+        v = cap(squareMedial(r, facing, cornerRadius));
         // A lot that backs onto the edge of the block (the site boundary) runs to it, up to the maximum depth,
         // rather than leaving a strip of back land behind the target depth.
-        if (v < design.max) {
+        // Past the maximum depth too, by up to the orphan grace, where the land left behind would have no frontage.
+        if (v < graceDepth(design)) {
           const b = backEdge(r, ring, frontEdges, block.holes, row);
-          if (b !== null && b > v && b <= design.max) v = b + REACH_TOLERANCE;
+          if (b !== null && b > v && b <= graceDepth(design)) v = b + REACH_TOLERANCE;
         }
         cache.set(key, v);
       }
@@ -1169,6 +1356,36 @@ function medial(r: Ray, segs: Seg[], cap: number, facingOnly: boolean): number {
     if (t > 1e-6 && t < best) best = t;
   }
   return best;
+}
+
+/**
+ * The medial line as `medial` reads it, except where it bends only toward a rounded block corner across the way: near
+ * the end of a double-loaded block the rear then runs on straight, midway to the facing frontage carried on past its
+ * end by up to `reach`, so the two rows meet on one straight rear lot line rather than a wavy one.
+ */
+function squareMedial(r: Ray, segs: Seg[], reach: number): number {
+  const m = medial(r, segs, Infinity, true);
+  const winner = segs.find((g) => {
+    const nm = r.n.x * g.m.x + r.n.y * g.m.y;
+    return nm <= -FACING && nm < 1 - 1e-12 && Math.abs(meet(r.p, r.n, g, nm) - m) <= 1e-9 * (1 + m);
+  });
+  if (!winner || winner.chain !== -1) return m;
+  let best = Infinity;
+  for (const g of segs) {
+    if (g.chain === -1) continue;
+    const nm = r.n.x * g.m.x + r.n.y * g.m.y;
+    if (nm > -FACING || nm >= 1 - 1e-12) continue;
+    const d0 = (r.p.x - g.a.x) * g.m.x + (r.p.y - g.a.y) * g.m.y;
+    if (d0 <= 0) continue;
+    const t = d0 / (1 - nm);
+    const q = pt(r.p.x + r.n.x * t, r.p.y + r.n.y * t);
+    const dx = g.b.x - g.a.x, dy = g.b.y - g.a.y, L = Math.hypot(dx, dy);
+    if (L < 1e-9) continue;
+    const u = ((q.x - g.a.x) * dx + (q.y - g.a.y) * dy) / L;
+    if (u < -reach || u > L + reach) continue;
+    if (t < best) best = t;
+  }
+  return Number.isFinite(best) && best > m && best - m <= reach ? best : m;
 }
 
 function meet(p: Pt, n: Pt, s: Seg, nm: number): number {
@@ -1592,13 +1809,18 @@ const DOUBLED = 1e-5;
 function unspurred(poly: Polygon): Polygon {
   const fix = (ring: Pt[]) => {
     const out = [...ring];
+    let a2 = 0;
+    for (let k = 0; k < ring.length; k++) a2 += ring[k]!.x * ring[(k + 1) % ring.length]!.y - ring[(k + 1) % ring.length]!.x * ring[k]!.y;
+    const orient = a2 >= 0 ? 1 : -1;
     for (let i = 0; out.length > 3 && i < out.length;) {
       // The previous vertex, passing over doubled vertices, which would hide the turn.
       let back = 1;
       while (back < out.length - 2 && Math.hypot(out[i]!.x - out[(i - back + out.length) % out.length]!.x, out[i]!.y - out[(i - back + out.length) % out.length]!.y) < DOUBLED) back++;
       const a = out[(i - back + out.length) % out.length]!, b = out[i]!, c = out[(i + 1) % out.length]!;
       const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y, l = Math.hypot(ux, uy) * Math.hypot(vx, vy);
-      if (l > 0 && ux * vx + uy * vy < 0 && Math.abs(ux * vy - uy * vx) / l < SPUR) {
+      // Only a spur that sticks out: dropping a notch's tip would push the outline into the neighbour beside it.
+      const out_ = orient * ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) <= 0;
+      if (l > 0 && ux * vx + uy * vy < 0 && Math.abs(ux * vy - uy * vx) / l < SPUR && out_) {
         // Remove the spur tip and its doubles.
         const gone = Array.from({ length: Math.min(back, out.length - 3) }, (_, k) => (i - k + out.length) % out.length).sort((x, y) => y - x);
         for (const j of gone) out.splice(j, 1);
@@ -1619,6 +1841,13 @@ const BACK_LAND = 'Back land: no usable street frontage. Use as a park, walkway 
 export const NO_PUBLIC_ACCESS = 'Block: wide enough for a park, but no public access (no frontage on a public street and no public walkway block to one).';
 /** A leftover piece smaller than this (m²) that a lot takes in does not make it a merged lot: a sliver of the cutting, not land. A drawing tolerance. */
 const SLIVER_AREA = 1;
+/**
+ * A lot may run past the maximum lot depth by this share of the target depth, and no further, where that takes in land
+ * that would otherwise have no frontage (SPEC 7.3: an orphan is never left). A design default (rulesets/OPEN_QUESTIONS.md).
+ */
+export const ORPHAN_DEPTH_GRACE = 0.5;
+/** The deepest a lot may run to take in land that would otherwise be orphaned (m). */
+const graceDepth = (d: Design) => (Number.isFinite(d.max) ? d.max + ORPHAN_DEPTH_GRACE * (Number.isFinite(d.target) ? d.target : 0) : d.max);
 /** A lot that has taken in leftover land of at least this share of its own area counts as merged; less is a little more depth at its rear. A reporting setting, not a standard. */
 const FOLD_MERGE_SHARE = 0.1;
 const REMNANT = 'Remnant: below the minimum lot area and cannot join a lot without breaking a standard. Use as walkway or landscape, or merge by hand.';
@@ -1963,7 +2192,7 @@ function buildLot(
     short, shapeBad, strip, slot: sl, u0, u1, corner, envelope: makeEnvelope,
     lot: {
       id: '', number: 0, block: strip.block, typology: t.id, kind: t.kind, zone: t.zone,
-      polygon: raw, envelope: null, lines: [], frontage, depth, area, corner, units: 1, merged: sl.merged,
+      polygon: raw, envelope: null, lines: [], frontage, depth, area, corner, units: 1, merged: sl.merged, ...(sl.folded && !sl.merged ? { folded: true } : {}),
       status: violations.length ? 'relief' : 'pass', requirements: req, violations,
     },
   };
@@ -2075,7 +2304,7 @@ export function lotLineRoles(ring: readonly Pt[], ctx: { front: readonly Pt[]; d
  * still meets every standard it met before, stays within the depth ratio and
  * gains no second street frontage.
  */
-function foldInto(part: Polygon, list: Built[], row: Polygon[], design: Design, rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts, growth = FOLD_GROWTH): boolean {
+function foldInto(part: Polygon, list: Built[], row: Polygon[], design: Design, rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts, growth = FOLD_GROWTH, anyDepth = false): boolean {
   const grown = offset([part], 0.05);
   const touching = list
     .map((b, i) => ({ b, i, shared: totalArea(intersection(grown, [b.lot.polygon])) }))
@@ -2093,27 +2322,336 @@ function foldInto(part: Polygon, list: Built[], row: Polygon[], design: Design, 
     // The union can lose a crumb a lattice step wide (its outline runs straight over it): that is no fold.
     const keeps = (j: Polygon[]) => j.length === 1 && polygonArea(j[0]!) >= polygonArea(b.lot.polygon) + polygonArea(part) / 2 - HAIRLINE_AREA;
     const joined = join([part]);
-    if (joined.length !== 1 || !keeps(joined) || dropsSharedCorner(b.lot.polygon, joined[0]!, list, i)) continue;
+    if (joined.length !== 1 || !keeps(joined)) { continue; }
+    if (dropsSharedCorner(b.lot.polygon, joined[0]!, list, i)) { continue; }
     // Taking in a sliver of the cutting, or a little land behind the lot, is not a merge: the lot is the one laid out.
     const grew = b.lot.area + polygonArea(part) - base;
     const merges = polygonArea(part) >= SLIVER_AREA && grew >= FOLD_MERGE_SHARE * base;
-    const next = buildLot(b.strip, { ...b.slot, merged: b.lot.merged || merges }, joined[0]!, b.u0, b.u1, b.corner, rules, mode, opts);
-    if (next.lot.violations.length > b.lot.violations.length) continue;
-    if (next.lot.depth > Math.max(design.max + REACH_TOLERANCE, b.lot.depth)) continue;
-    if (next.lot.depth / Math.max(1e-9, next.lot.frontage) > design.ratio && next.lot.depth > b.lot.depth + 1e-6) continue;
+    const next = buildLot(b.strip, { ...b.slot, merged: b.lot.merged || merges, folded: b.slot.folded || polygonArea(part) >= SLIVER_AREA }, joined[0]!, b.u0, b.u1, b.corner, rules, mode, opts);
+    if (jaggier(next.lot.polygon, [b.lot.polygon], opts)) { continue; }
+    if (next.short || next.lot.violations.length > b.lot.violations.length) { continue; }
+    if (next.lot.depth > Math.max((anyDepth ? graceDepth(design) : design.max) + REACH_TOLERANCE, b.lot.depth)) continue;
+    if (!anyDepth && next.lot.depth / Math.max(1e-9, next.lot.frontage) > design.ratio && next.lot.depth > b.lot.depth + 1e-6) continue;
     // A crumb on the street line is not a second frontage.
-    if (!crumb && frontageRuns(joined[0]!, row) > Math.max(1, frontageRuns(b.lot.polygon, row))) continue;
+    if (!crumb && frontageRuns(joined[0]!, row) > Math.max(1, frontageRuns(b.lot.polygon, row))) { continue; }
     // A hairline tail (a sliver left along the lots this one backs onto) keeps its vertices when the lots are
     // straightened: they are the corners of the lots along it.
     const hair = polygonArea(joined[0]!) - polygonArea(tidy(joined[0]!)) > HAIRLINE_AREA;
     if (clean && hair) continue;
     // A piece of real size that would hang a hairline tail off the lot is not taken: the lot would carry a spike.
-    if (hair && polygonArea(part) >= SLIVER_AREA) continue;
+    if (hair && polygonArea(part) >= SLIVER_AREA) { continue; }
     const tail = b.tail || hair;
+    spillFrom([b.lot.polygon, part], joined[0]!);
     list[i] = { ...next, base, tail };
     return true;
   }
   return false;
+}
+
+/** Length of a piece's boundary that fronts a street (m). */
+function frontLength(p: Polygon, row: Polygon[]): number {
+  return p.outer.reduce((sum, a, k) => {
+    const b = p.outer[(k + 1) % p.outer.length]!;
+    return sum + (fronts(a, b, row, true) ? Math.hypot(b.x - a.x, b.y - a.y) : 0);
+  }, 0);
+}
+
+/** Street frontage of a block, read two ways (edges along the street, and the boundary within a skin of the right-of-way), keeping the lesser: a block held for future development must front the street on any reading. */
+/** Length of a polygon's outline within a skin of the right-of-way (m): the validity gate's frontage. */
+function skinFrontage(p: Polygon, row: Polygon[]): number {
+  const skin = 0.05;
+  return totalArea(intersection(offset([p], skin), row)) / skin;
+}
+
+function blockFrontage(p: Polygon, row: Polygon[]): number {
+  const skin = 0.05;
+  return Math.min(frontLength(p, row), totalArea(intersection(offset([p], skin), row)) / skin);
+}
+
+/** Mean width under which a leftover piece is a hairline strip of the cutting rather than land (m): a drawing tolerance. */
+const THIN_WIDTH = 0.1;
+/** How far a crumb of the boolean cutting is grown to meet the lot beside it across Clipper's lattice (m): a drawing tolerance. */
+const LATTICE_BRIDGE = 1e-3;
+/** Is a piece a hairline strip: mean width (twice the area over the perimeter) under THIN_WIDTH? */
+function thin(p: Polygon): boolean {
+  const r = p.outer;
+  const per = r.reduce((s, a, i) => s + Math.hypot(r[(i + 1) % r.length]!.x - a.x, r[(i + 1) % r.length]!.y - a.y), 0);
+  return per > 0 && (2 * polygonArea(p)) / per < THIN_WIDTH;
+}
+
+/** Would a lot grown to `next` have a jagged side or rear lot line (validity gate) that none of the lots it came from had? */
+function jaggier(next: Polygon, from: Polygon[], opts: BuildOpts): boolean {
+  const row = opts.row ?? [];
+  const t = lotLineTurns(next.outer, row);
+  return t > DEFAULT_VALIDITY_PARAMS.maxTurns && t > Math.max(...from.map((f) => lotLineTurns(f.outer, row)));
+}
+
+/**
+ * Dust (crumbs and hairlines on Clipper's lattice) is no land: each lot and block takes the dust along its own outline,
+ * grain by grain, where the grain joins it as one simple polygon (a grain running on round a neighbour stays for that
+ * one). A grain a lattice step away from every neighbour is grown by LATTICE_BRIDGE into free land of the block first,
+ * so it bridges the gap. Nothing is lost, and nothing leaves the block.
+ */
+function absorbDust(dust: Polygon[], list: Built[], out: Remnant[], within: Polygon): Polygon[] {
+  if (!dust.length) return [];
+  const others = () => [...list.map((b) => b.lot.polygon), ...out.map((r) => r.polygon)];
+  let left = difference(union(dust), others());
+  const homes = (): { poly: Polygon; set: (p: Polygon) => void }[] => [
+    ...list.map((b, k) => ({ poly: b.lot.polygon, set: (p: Polygon) => { list[k] = { ...list[k]!, lot: { ...list[k]!.lot, polygon: p } }; } })),
+    ...out.map((r, k) => ({ poly: r.polygon, set: (p: Polygon) => { out[k] = { ...out[k]!, polygon: p }; } })),
+  ];
+  const pass = () => {
+    for (const h of homes()) {
+      if (!left.length) break;
+      let poly = h.poly;
+      for (const grain of intersection(left, offset([h.poly], THIN_WIDTH))) {
+        if (polygonArea(grain) <= 0) continue;
+        // A lattice hole the join closes off is filled: it is a gap, not land of anyone else.
+        const u = union([poly], [grain]).map((q) => ({ outer: q.outer, holes: q.holes.filter((h) => polygonArea({ outer: h, holes: [] }) >= CRUMB) }));
+        if (u.length !== 1 || u[0]!.holes.length > poly.holes.length || revisits(u[0]!.outer) > revisits(poly.outer)) continue;
+        poly = u[0]!;
+        left = difference(left, [grain]);
+      }
+      if (poly !== h.poly) h.set(poly);
+    }
+  };
+  pass();
+  // A grain a little way from every neighbour: grown into the free land of the block round it (all of it gap, since
+  // the rest is taken), first by a lattice step and then by the hairline width, it bridges the gap.
+  for (const reach of [LATTICE_BRIDGE, THIN_WIDTH]) {
+    if (!left.length) break;
+    left = union([...left, ...difference(intersection(offset(left, reach), [within]), others())]);
+    pass();
+  }
+  return left.filter((q) => polygonArea(q) > 0);
+}
+
+/** Land a join trimmed off as a spur (see unspurred), kept so settle can hand it on as dust: the partition stays exact. */
+const SPILL: Polygon[] = [];
+function spillFrom(parts: Polygon[], joined: Polygon): void {
+  for (const q of difference(parts, [joined])) if (polygonArea(q) > 0) SPILL.push(q);
+}
+
+/** Two touching polygons as one, bridged across a lattice gap of free land (not in `taken`) if need be, with any crumbs left apart; null if they stay apart. */
+function bridgedUnion(a: Polygon, b: Polygon, taken: readonly Polygon[], within: Polygon): { poly: Polygon; rest: Polygon[] } | null {
+  let u = union([a], [b]);
+  if (u.length !== 1) {
+    const bridge = difference(intersection(intersection(offset([a], LATTICE_BRIDGE), offset([b], LATTICE_BRIDGE)), [within]), [...taken]);
+    u = union([a, b, ...bridge]);
+  }
+  u = [...u].sort((x, y) => polygonArea(y) - polygonArea(x));
+  if (!u.length || totalArea(u.slice(1)) > CRUMB) return null;
+  return { poly: { outer: despike(u[0]!.outer), holes: u[0]!.holes }, rest: u.slice(1) };
+}
+
+/** A ring without doubled points and without spikes (a vertex where the ring turns straight back on itself). */
+export function despike(ring: readonly Pt[]): Pt[] {
+  let r = [...ring];
+  for (let changed = true; changed && r.length > 3;) {
+    changed = false;
+    for (let i = 0; i < r.length && r.length > 3; i++) {
+      const a = r[(i - 1 + r.length) % r.length]!, b = r[i]!, c = r[(i + 1) % r.length]!;
+      const ux = b.x - a.x, uy = b.y - a.y, vx = c.x - b.x, vy = c.y - b.y;
+      const lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+      const same = lu < SPIKE_TOL || lv < SPIKE_TOL;
+      const back = !same && Math.abs(ux * vy - uy * vx) <= SPIKE_SIN * lu * lv && ux * vx + uy * vy < 0;
+      if (same || back) { r.splice(i, 1); changed = true; i--; }
+    }
+  }
+  return r;
+}
+/** Distance below which two ring points are one, or a turn back counts as a spike (m): a drawing tolerance, well under
+ * Clipper's micron lattice, so only exact doubles and spikes that come straight back are dropped. */
+const SPIKE_TOL = 1e-9;
+/** A turn back within this sine of straight back is a spike: the lattice's own wobble on a line of a few metres. */
+const SPIKE_SIN = 1e-6;
+
+/** How many times a ring comes back to a vertex it has already visited, apart from doubled neighbours. A union that runs on round a neighbour through slits revisits its corners. */
+function revisits(ring: readonly Pt[]): number {
+  const seen = new Set<string>();
+  let n = 0, last = '';
+  for (const q of ring) {
+    const k = `${Math.round(q.x * 1e6)},${Math.round(q.y * 1e6)}`;
+    if (k !== last && seen.has(k)) n++;
+    seen.add(k);
+    last = k;
+  }
+  return n;
+}
+
+
+/** Does a piece touch a polygon along more than a point? */
+const touches = (p: Polygon, q: Polygon) => totalArea(intersection(offset([p], 0.05), [q])) > 1e-3;
+
+export const FUTURE_BLOCK = 'Block held for future development: fronts a public street but is too short or irregular for a lot.';
+
+/**
+ * Settle a block's leftover land so that nothing is left without frontage or a public purpose (SPEC 7.3 items 5 and 8).
+ * A piece that is not a park or walkway block, and not a block fronting a street for at least the access width, goes,
+ * in this order: into a touching lot that still meets every rule; split between the lots it lies behind along their
+ * side lot lines carried on, each share kept only where that lot still meets every rule; into a touching park,
+ * walkway or fronting block; and failing all of that, the lot that stands between it and the street gives up its
+ * land, so the two together become a block that fronts the street (one lot fewer, never an orphan). Every move is a
+ * boolean union into the receiving polygon, so the partition stays exact.
+ */
+function settle(local: Remnant[], list: Built[], before: Polygon[], row: Polygon[], o: OpenSpaceParams, design: Design, rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts, minLotArea: number, within: Polygon): Remnant[] {
+  const keeps = (r: Remnant) => !!r.use || (r.kind === 'block' && blockFrontage(r.polygon, row) >= o.accessWidth);
+  // Only park blocks stand as they are; any other leftover, a walkway-shaped one included, goes to the lots first and
+  // becomes a block (a walkway, or one fronting a street) only when no lot can take it.
+  const out = local.filter((r) => r.use === 'park');
+  const split = new Set<Polygon>();
+  const dust: Polygon[] = [];
+  // Touching leftovers are one piece of land: a crumb beside a larger piece goes with it.
+  const queue = union(local.filter((r) => r.use !== 'park').map((r) => r.polygon)).filter((q) => polygonArea(q) > 1e-9).sort((a, b) => polygonArea(a) - polygonArea(b));
+  const label = (q: Polygon): Remnant => {
+    const use = openSpaceUse(q, row, o);
+    if (use) return { polygon: q, kind: 'block', use, reason: use === 'park' ? `Park block: at least ${o.parkMinWidth} m wide and open to a street. Lay out as a park or open space.` : `Walkway block: joins two streets and is at least ${o.walkwayMinWidth} m wide.` };
+    return { polygon: q, kind: 'block', reason: blockFrontage(q, row) >= o.accessWidth ? FUTURE_BLOCK : BACK_LAND };
+  };
+  const join = (q: Polygon, ok: (r: Remnant) => boolean) => {
+    for (let j = 0; j < out.length; j++) {
+      const r = out[j]!;
+      if (!ok(r) || !touches(q, r.polygon)) continue;
+      const u = union([r.polygon], [q]);
+      if (u.length !== 1) continue;
+      out[j] = { ...r, polygon: u[0]! };
+      return true;
+    }
+    return false;
+  };
+  for (let guard = 0; queue.length && guard < 400; guard++) {
+    const part = queue.shift()!;
+    if (polygonArea(part) < CRUMB) { dust.push(part); continue; }
+    // A lot may run past the maximum depth by the orphan grace to take it: a deeper lot beats a piece with no frontage.
+    // A hairline strip is no lot's land to fold in whole: it goes to the lots along it (below).
+    if (!thin(part) && (foldInto(part, list, row, design, rules, mode, opts, Infinity) || foldInto(part, list, row, design, rules, mode, opts, Infinity, true))) continue;
+    if (polygonArea(part) < SLIVER_AREA && !thin(part) && sliverInto(part, list, row, rules, mode, opts)) continue;
+    if (thin(part) && !split.has(part)) {
+      // A hairline strip (along the site edge, between lots) goes to the lots beside it, each taking its own stretch;
+      // what is left goes through the steps below once.
+      const left = splitAmong(part, list, row, design, rules, mode, opts, true).filter((q) => (polygonArea(q) >= CRUMB || !dust.push(q)) && (thin(q) || !sliverInto(q, list, row, rules, mode, opts)));
+      // A hairline left over (a trimmed spur of a share) is no land to lay out: it joins what it touches, as dust does.
+      for (const q of left) { if (thin(q)) dust.push(q); else { split.add(q); queue.push(q); } }
+      continue;
+    }
+    let rest = splitAmong(part, list, row, design, rules, mode, opts);
+    rest = rest.filter((q) => (polygonArea(q) >= CRUMB || !dust.push(q)) && !foldInto(q, list, row, design, rules, mode, opts, Infinity));
+    rest = rest.filter((q) => !join(q, (r) => !!r.use) && !join(q, keeps));
+    rest = rest.filter((q) => !pairInto(q, list, before, row, rules, mode, opts));
+    // A sliver of the cutting is not worth a lot: it joins what it touches, as dust does, and only what is left of it
+    // goes on to the last resort.
+    rest = rest.flatMap((q) => (polygonArea(q) < SLIVER_AREA ? absorbDust([q], list, out, within) : [q]));
+    for (const q of rest) {
+      // Land that fronts a street for the access width is a block held for future development.
+      if (blockFrontage(q, row) >= o.accessWidth) { out.push(label(q)); continue; }
+      // Last resort: the touching lot with the most street frontage gives up its land to the piece.
+      const lots = list.map((b, i) => ({ b, i })).filter(({ b }) => touches(q, b.lot.polygon)).sort((x, y) => frontLength(y.b.lot.polygon, row) - frontLength(x.b.lot.polygon, row));
+      const pick = lots.find(({ b }) => union([b.lot.polygon], [q]).length === 1);
+      if (!pick || frontLength(pick.b.lot.polygon, row) < 1e-6) { out.push(label(q)); continue; }
+      const u = union([pick.b.lot.polygon], [q])[0]!;
+      list.splice(pick.i, 1);
+      before.splice(pick.i, 1);
+      // The freed land may still go to a neighbour; otherwise it is a block on the street.
+      if (!foldInto(u, list, row, design, rules, mode, opts, Infinity)) out.push(label(u));
+    }
+  }
+  for (const q of queue) out.push(label(q));
+  dust.push(...SPILL.splice(0));
+  // Dust no neighbour can take stays as land, labelled (the gate reports it if it has no frontage), never lost.
+  for (const q of absorbDust(dust, list, out, within)) if (polygonArea(q) >= CRUMB) out.push(label(q));
+  dust.length = 0;
+  return out;
+}
+
+/**
+ * A piece no single lot can take joins a touching lot together with that lot's neighbour on the same frontage run, as
+ * one wider merged lot, where the union is one polygon and the merged lot passes every rule both passed. One lot fewer
+ * than before, but no orphan and no block between lots.
+ */
+function pairInto(part: Polygon, list: Built[], before: Polygon[], row: Polygon[], rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts): boolean {
+  const order = list.map((b, i) => ({ b, i })).filter(({ b }) => touches(part, b.lot.polygon)).sort((x, y) => sharedLength(part, y.b.lot.polygon) - sharedLength(part, x.b.lot.polygon));
+  for (const { b: a, i } of order) {
+    const pals = list.map((b, j) => ({ b, j })).filter(({ b, j }) => j !== i && b.strip === a.strip && (Math.abs(b.u0 - a.u1) < 1e-6 || Math.abs(b.u1 - a.u0) < 1e-6));
+    for (const { b, j } of pals) {
+      const u = union([a.lot.polygon, b.lot.polygon], [part]).map(unspurred);
+      if (u.length !== 1 || polygonArea(u[0]!) - polygonArea(tidy(u[0]!)) > HAIRLINE_AREA) continue;
+      const [lo, hi] = a.u0 < b.u0 ? [a, b] : [b, a];
+      const slot: Slot = { ...lo.slot, s0: lo.slot.s0, s1: hi.slot.s1, openEnd: hi.slot.openEnd, merged: true };
+      const next = buildLot(a.strip, slot, u[0]!, lo.u0, hi.u1, a.corner || b.corner, rules, mode, opts);
+      if (next.short || next.lot.violations.length > Math.max(a.lot.violations.length, b.lot.violations.length) || jaggier(next.lot.polygon, [a.lot.polygon, b.lot.polygon], opts)) continue;
+      if (frontageRuns(u[0]!, row) > Math.max(1, frontageRuns(a.lot.polygon, row), frontageRuns(b.lot.polygon, row))) continue;
+      spillFrom([a.lot.polygon, b.lot.polygon, part], u[0]!);
+      list[i] = { ...next, base: (a.base ?? a.lot.area) + (b.base ?? b.lot.area) };
+      list.splice(j, 1);
+      before.splice(j, 1);
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * A sliver of the cutting (under SLIVER_AREA) joins the touching lot it shares most boundary with, as long as the union
+ * is one polygon, the lot keeps a single street frontage and passes every rule it passed. Its own shape is too small
+ * to read, so the hairline and shared-corner checks of foldInto do not apply. Not a merge.
+ */
+function sliverInto(part: Polygon, list: Built[], row: Polygon[], rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts): boolean {
+  const order = list.map((b, i) => ({ b, i, shared: sharedLength(part, b.lot.polygon) })).filter((x) => x.shared > 1e-6 || touches(part, x.b.lot.polygon)).sort((x, y) => y.shared - x.shared);
+  for (const { b, i } of order) {
+    const u = union([b.lot.polygon], [part]).map(unspurred);
+    if (u.length !== 1 || polygonArea(u[0]!) < polygonArea(b.lot.polygon) + polygonArea(part) / 2) continue;
+    if (frontageRuns(u[0]!, row) > Math.max(1, frontageRuns(b.lot.polygon, row))) continue;
+    const next = buildLot(b.strip, b.slot, u[0]!, b.u0, b.u1, b.corner, rules, mode, opts);
+    if (next.short || next.lot.violations.length > b.lot.violations.length || jaggier(next.lot.polygon, [b.lot.polygon], opts)) continue;
+    spillFrom([b.lot.polygon, part], u[0]!);
+    list[i] = { ...next, base: b.base ?? b.lot.area, tail: true };
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Split a piece between the lots it touches along each lot's side lot lines carried on, out as far as the piece goes.
+ * Each share joins its lot only where the lot then still meets every rule it met, keeps one street frontage and stays
+ * within the maximum depth and depth ratio. Returns what no lot took.
+ */
+function splitAmong(part: Polygon, list: Built[], row: Polygon[], design: Design, rules: LoadedRuleset, mode: ComplianceMode, opts: BuildOpts, hairline = false): Polygon[] {
+  const bb = bounds(part.outer);
+  const span = Math.hypot(bb.maxX - bb.minX, bb.maxY - bb.minY);
+  const far = span + (Number.isFinite(design.target) ? design.target : span);
+  let rest: Polygon[] = [part];
+  list.forEach((b, i) => {
+    if (!rest.length || !rest.some((q) => touches(q, b.lot.polygon))) return;
+    const { strip } = b;
+    const sa = b.u0 <= strip.uLo + 1e-6 ? strip.sLo : sOf(strip.ext, strip.measure, b.u0);
+    const sb = b.u1 >= strip.uHi - 1e-6 ? strip.sHi : sOf(strip.ext, strip.measure, b.u1);
+    if (sb - sa <= 1e-6) return;
+    // The first and last lots of a run also reach past its ends along the extended frontage, to the band's own rear
+    // (the medial line), so land at a block end beyond the run is shared between the rows that meet there.
+    const ends = [
+      ...(b.u0 <= strip.uLo + 1e-6 && sa > 1e-6 ? quads(strip.ext, strip.normals, strip.turns, strip.rear, 0, sa) : []),
+      ...(b.u1 >= strip.uHi - 1e-6 && sb < strip.ext.length - 1e-6 ? quads(strip.ext, strip.normals, strip.turns, strip.rear, sb, strip.ext.length) : []),
+    ];
+    const own = union([...quads(strip.ext, strip.normals, strip.turns, () => far, sa, sb), ...ends]);
+    const extra = intersection(rest, own).filter((q) => polygonArea(q) >= CRUMB && touches(q, b.lot.polygon));
+    if (!extra.length) return;
+    const joined = union([b.lot.polygon], extra).map(unspurred)
+      .map((q) => ({ outer: q.outer, holes: q.holes.filter((h) => polygonArea({ outer: h, holes: [] }) >= CRUMB) }));
+    if (joined.length !== 1 || dropsSharedCorner(b.lot.polygon, joined[0]!, list, i)) return;
+    const base = b.base ?? b.lot.area;
+    const grew = polygonArea(joined[0]!) - base;
+    const merges = !hairline && grew >= FOLD_MERGE_SHARE * base && totalArea(extra) >= SLIVER_AREA;
+    const next = buildLot(strip, { ...b.slot, merged: b.slot.merged || merges, folded: b.slot.folded || (!hairline && totalArea(extra) >= SLIVER_AREA) }, joined[0]!, b.u0, b.u1, b.corner, rules, mode, opts);
+    if (next.short || next.lot.violations.length > b.lot.violations.length || jaggier(next.lot.polygon, [b.lot.polygon], opts)) return;
+    if (!hairline && next.lot.depth > Math.max(design.max + REACH_TOLERANCE, b.lot.depth)) return;
+    if (!hairline && next.lot.depth / Math.max(1e-9, next.lot.frontage) > design.ratio && next.lot.depth > b.lot.depth + 1e-6) return;
+    if (frontageRuns(joined[0]!, row) > Math.max(1, frontageRuns(b.lot.polygon, row))) return;
+    if (!hairline && polygonArea(joined[0]!) - polygonArea(tidy(joined[0]!)) > HAIRLINE_AREA) return;
+    list[i] = { ...next, base, tail: b.tail || hairline };
+    // What the lot took as drawn: a spur of the share trimmed off its outline stays in the piece, so no land is lost.
+    rest = difference(rest, intersection(extra, joined)).filter((q) => polygonArea(q) > 1e-12);
+  });
+  return rest;
 }
 
 /** Share of a polygon within reach of a disc of width w rolled inside it (its opening by w). */
@@ -2178,7 +2716,7 @@ function spreadInto(part: Polygon, list: Built[], row: Polygon[], design: Design
     if (joined.length !== 1) return;
     if (dropsSharedCorner(b.lot.polygon, joined[0]!, list, i)) return;
     const next = buildLot(strip, b.slot, joined[0]!, b.u0, b.u1, b.corner, rules, mode, opts);
-    if (next.short || next.lot.violations.length > b.lot.violations.length) return;
+    if (next.short || next.lot.violations.length > b.lot.violations.length || jaggier(next.lot.polygon, [b.lot.polygon], opts)) return;
     if (next.lot.depth > design.max + REACH_TOLERANCE) return;
     if (next.lot.depth / Math.max(1e-9, next.lot.frontage) > design.ratio && next.lot.depth > b.lot.depth + 1e-6) return;
     if (frontageRuns(joined[0]!, row) > Math.max(1, frontageRuns(b.lot.polygon, row))) return;

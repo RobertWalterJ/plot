@@ -59,17 +59,17 @@ describe('relief schedule', () => {
     check(maxWidth, 3.3, 'space-7')!, // 3.1% over
   ];
 
-  it('splits minor variance candidates from rezoning by user thresholds', () => {
+  it('splits deviations within and beyond the user limits', () => {
     const s = buildReliefSchedule(violations, { default: { percent: 10 } });
-    expect(s.minorVariance.map((e) => e.geometryRef)).toEqual(['aisle-1', 'space-7']);
-    expect(s.rezoning.map((e) => e.geometryRef)).toEqual(['aisle-2']);
-    expect(s.rezoning[0]!.deltaPercent).toBeCloseTo(18.18, 2);
+    expect(s.withinLimits.map((e) => e.geometryRef)).toEqual(['aisle-1', 'space-7']);
+    expect(s.beyondLimits.map((e) => e.geometryRef)).toEqual(['aisle-2']);
+    expect(s.beyondLimits[0]!.deltaPercent).toBeCloseTo(18.18, 2);
   });
 
   it('honours per-rule and absolute thresholds', () => {
     const s = buildReliefSchedule(violations, { default: { percent: 1 }, byRule: { 'parking.driveAisle.width': { absolute: 1.0 } } });
-    expect(s.minorVariance.map((e) => e.geometryRef)).toEqual(['aisle-1', 'aisle-2']);
-    expect(s.rezoning.map((e) => e.geometryRef)).toEqual(['space-7']);
+    expect(s.withinLimits.map((e) => e.geometryRef)).toEqual(['aisle-1', 'aisle-2']);
+    expect(s.beyondLimits.map((e) => e.geometryRef)).toEqual(['space-7']);
   });
 
   it('summarises by rule with the worst delta', () => {
@@ -85,6 +85,6 @@ describe('relief schedule', () => {
     const lines = csv.trim().split('\n');
     expect(lines).toHaveLength(4);
     expect(lines[0]).toMatch(/^category,geometry,rule,clause/);
-    expect(lines[1]).toMatch(/^minor-variance,aisle-1,parking.driveAisle.width,200.5.1\(3\)\(B\)/);
+    expect(lines[1]).toMatch(/^within-limits,aisle-1,parking.driveAisle.width,200.5.1\(3\)\(B\)/);
   });
 });

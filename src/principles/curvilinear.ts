@@ -12,7 +12,7 @@ import { bounds, bufferLine, difference, intersection, labelPoint, lineLength, p
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import { circlePolygon, distanceToRing } from '../generators/roads/ends.ts';
-import { accessGate, bindToAccess, courtBack } from './boundary.ts';
+import { accessGate, bindToAccess, courtBack, isEntry } from './boundary.ts';
 
 export interface ClassSpec {
   roadClass: string;
@@ -205,7 +205,10 @@ export interface AccessPoint {
  * ends (`SEARCH.pairClear`): two points on one edge would put the street along the boundary.
  */
 function accessFrame(site: Polygon, accessPoints?: readonly AccessPoint[]): { axis: number | null; ends: Pt[] } | null {
-  const full = (accessPoints ?? []).filter((x) => x.movement === 'full').map((x) => nearestOnRing(x.at, site.outer));
+  const list = accessPoints ?? [];
+  // Full-movement points frame the collector; with none (a right-in, right-out site, SPEC 4.4) the entry points do.
+  const pick = list.some((x) => x.movement === 'full') ? list.filter((x) => x.movement === 'full') : list.filter(isEntry);
+  const full = pick.map((x) => nearestOnRing(x.at, site.outer));
   if (!full.length) return null;
   let best: [Pt, Pt] | null = null;
   for (let i = 0; i < full.length; i++) for (let j = i + 1; j < full.length; j++) {

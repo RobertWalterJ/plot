@@ -28,7 +28,7 @@ import { MapToggle } from './GisPanels.tsx';
 import { GradingCheck, GradingOptions } from './GradingPanels.tsx';
 import { TerrainControls } from './TopoPanel.tsx';
 import { SurveyCheckPanel } from './SurveyPanels.tsx';
-import { SINGLE_ACCESS_NOTE, singleAccess } from '../access.ts';
+import { RIRO_ONLY_NOTE, riroOnly, SINGLE_ACCESS_NOTE, singleAccess } from '../access.ts';
 import { YieldTabs } from './YieldPanels.tsx';
 
 /** True at phone width, where the step card is a bottom sheet. */
@@ -266,10 +266,16 @@ function FigureRows() {
   );
 }
 
-/** The single-access flag (SPEC 4.4), shown once on the Check step. */
+/** The single-access flag and, for a subdivision, the right-in, right-out only flag (SPEC 4.4), shown once on the Check step. */
 function SingleAccessNote() {
   const one = useStore((s) => singleAccess(s.doc.accessPoints));
-  return one ? <p className="note" data-testid="single-access-flag">{SINGLE_ACCESS_NOTE}</p> : null;
+  const riro = useStore((s) => s.doc.mode === 'subdivision' && riroOnly(s.doc.accessPoints));
+  return (
+    <>
+      {one && <p className="note" data-testid="single-access-flag">{SINGLE_ACCESS_NOTE}</p>}
+      {riro && <p className="note" data-testid="riro-only-flag">{RIRO_ONLY_NOTE}</p>}
+    </>
+  );
 }
 
 function CheckBody() {
@@ -419,7 +425,7 @@ export function ResultsStrip({ inline = false }: { inline?: boolean }) {
     if (!fabric) return null;
     const m = fabric.metrics;
     return (
-      <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale ? '1' : '0'}>
+      <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale ? '1' : '0'} data-gate-faults={fabric.validity?.length ?? 0}>
         {cell('Lots', m.lots, 'strip-lots')}
         {cell('Units', m.units, 'strip-units')}
         {cell('Units/ha', m.unitsPerHa.toFixed(1), 'strip-density')}

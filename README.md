@@ -37,8 +37,8 @@ welcome.
   semi-detached and townhouse lots to your mix target, each lot checked
   against Toronto's residential zone rules, with its building envelope.
 - Curved streets, corner lots and remnants. Flex and relief modes with a
-  frontage slider per typology; relief mode builds a relief schedule (minor
-  variance or rezoning, by thresholds you set) that exports as CSV.
+  frontage slider per typology; relief mode builds a relief schedule (within
+  or beyond the limits you set) that exports as CSV.
 - Scenarios: save, duplicate and compare layouts side by side with a delta
   table.
 - Pattern presets (conventional, compact, cluster, TOD), a proposed street
@@ -69,8 +69,8 @@ welcome.
 - Options where a by-law can be read more than one way, each with a default,
   and overrides at project, zone or single-element level.
 - An evaluator and compliance engine with three modes (as-of-right, flex,
-  relief) and a relief schedule that sorts deviations into minor variance
-  candidates and rezoning.
+  relief) and a relief schedule that sorts deviations into within and
+  beyond the limits the user sets.
 
 The full design and phase plan are in [SPEC.md](SPEC.md).
 

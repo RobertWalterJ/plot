@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import { difference, intersection, polygon, polygonArea, pt, totalArea, type Polygon } from '../../src/geometry/index.ts';
 import { generateRoads, type Centreline } from '../../src/generators/roads/index.ts';
-import { generateLots, NO_PUBLIC_ACCESS, type Typology } from '../../src/generators/lots/index.ts';
+import { DEFAULT_OPEN_SPACE_PARAMS, generateLots, NO_PUBLIC_ACCESS, type Typology } from '../../src/generators/lots/index.ts';
 import { generateParking } from '../../src/generators/parking/index.ts';
-import { checkParkAccess, parkAccess } from '../../src/generators/parks/access.ts';
+import { checkConservationAccess, checkParkAccess, CONSERVATION_ACCESS_CITATION, parkAccess } from '../../src/generators/parks/access.ts';
 import { combineRulesets, loadRuleset } from '../../src/rules/index.ts';
 import { readJson, toronto } from '../helpers.ts';
 
@@ -129,5 +129,33 @@ describe('park access (SPEC 22.1)', () => {
     const all = [...plain.remnants];
     for (const r of all) if (r.use === 'park') expect(parkAccess(r.polygon, roads.row, all.filter((x) => x.use === 'walkway').map((x) => x.polygon), 20).via).not.toBe('none');
     expect(NO_PUBLIC_ACCESS).toMatch(/no public access/);
+  });
+});
+
+describe('conservation block access (SPEC 22.1)', () => {
+  const street = [rect(0, 0, 200, 18)];
+  const need = DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth;
+  it('takes the access width from the open space design defaults', () => {
+    expect(need).toBe(10);
+  });
+  it('accepts a block with the frontage, or a public walkway of that width to a street', () => {
+    expect(checkConservationAccess({ blocks: [{ id: 'c1', polygon: rect(0, 18, need, 60), label: 'C1' }], publicRow: street, walkways: [], accessWidth: need })).toEqual([]);
+    const walk = rect(50, 18, 50 + need, 60);
+    expect(checkConservationAccess({ blocks: [{ id: 'c2', polygon: rect(40, 60, 80, 100), label: 'C2' }], publicRow: street, walkways: [walk], accessWidth: need })).toEqual([]);
+  });
+  it('flags a block with less frontage, or none, with the standard fields', () => {
+    const v = checkConservationAccess({ blocks: [
+      { id: 'c3', polygon: rect(0, 18, need / 2, 60), label: 'C3' },
+      { id: 'c4', polygon: rect(0, 60, 40, 100), label: 'C4' },
+    ], publicRow: street, walkways: [], accessWidth: need });
+    expect(v.map((x) => x.geometryRef)).toEqual(['c3', 'c4']);
+    for (const x of v) {
+      expect(x.ruleId).toBe('design.conservation.access');
+      expect(x.citation).toEqual(CONSERVATION_ACCESS_CITATION);
+      expect(x.required).toBe(need);
+      expect(x.delta).toBeCloseTo(x.provided - need, 9);
+      expect(x.delta).toBeLessThan(0);
+    }
+    expect(Math.abs(v[0]!.provided - need / 2)).toBeLessThan(0.5);
   });
 });

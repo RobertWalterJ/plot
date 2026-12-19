@@ -3,7 +3,8 @@
  * through the same pipeline the app uses, and measure what a planner checks
  * by eye (side lines square to the street, lots on one street, back land).
  */
-import { closestOnSegment, intersection, lineLength, offset, polygon, pt, totalArea, type Pt } from '../src/geometry/index.ts';
+import { closestOnSegment, intersection, lineLength, offset, polygon, pt, totalArea, type Polygon, type Pt } from '../src/geometry/index.ts';
+import { DEFAULT_OPEN_SPACE_PARAMS } from '../src/generators/lots/index.ts';
 import { freshDoc, makeRoot, bindingFor, centrelinesOf, defaultPresetIds, type Doc, type Street } from '../src/app/docmodel.ts';
 import { applyPattern, curvedStreets } from '../src/app/pattern.ts';
 import { findPattern } from '../src/principles/presets.ts';
@@ -126,8 +127,29 @@ function bulbPie(r: Layout, l: Layout['fab']['lots'][number]): boolean {
   return r.roads.bulbs.some((b) => l.polygon.outer.filter((q) => Math.abs(Math.hypot(q.x - b.centre.x, q.y - b.centre.y) - b.fittedStreetLineRadius) < 0.2).length >= 2);
 }
 
+/** Length of a piece's boundary along the right-of-way (m), read as the area of a thin skin over it. */
+export function frontageOn(piece: Polygon, row: readonly Polygon[]): number {
+  const skin = 0.05;
+  return totalArea(intersection(offset([piece], skin), [...row])) / skin;
+}
+
 /**
- * What a subdivision planner checks on a plan: merged lots, back land (blocks
+ * Pieces of land a plan of subdivision could not create (SPEC 7.3 item 5): anything that is not a lot, the right-of-way,
+ * or a public block (park, walkway, landscape, conservation), unless it is a block that fronts a public street for at
+ * least the access width or touches a future-connection access point. Every labelled remnant is one, whatever its size.
+ */
+export function orphans(r: Layout): Polygon[] {
+  const future = r.doc.accessPoints.filter((a) => a.movement === 'future-connection').map((a) => a.at);
+  const touchesFuture = (p: Polygon) => future.some((f) => totalArea(intersection([p], [polygon([pt(f.x - 1, f.y - 1), pt(f.x + 1, f.y - 1), pt(f.x + 1, f.y + 1), pt(f.x - 1, f.y + 1)])])) > 0);
+  return r.fab.remnants.filter((x) => {
+    if ((x as { use?: string }).use) return false;
+    if (x.kind !== 'block') return true;
+    return frontageOn(x.polygon, r.roads.row) < DEFAULT_OPEN_SPACE_PARAMS.accessWidth && !touchesFuture(x.polygon);
+  }).map((x) => x.polygon);
+}
+
+/**
+ * What a subdivision planner checks on a plan: merged lots (counted both ways, see mergedOld), back land (blocks
  * that are not a deliberate park or walkway, plus remnants) as a share of the
  * site, remnants over a square metre, and lots far larger than the median for
  * their typology that are not pie lots round a turning circle.
@@ -143,9 +165,14 @@ export function planMetrics(r: Layout, bigFactor = 1.6) {
     lots: r.fab.lots.length,
     merged: r.fab.lots.filter((l) => l.merged).length,
     mergedShare: r.fab.lots.filter((l) => l.merged).length / Math.max(1, r.fab.lots.length),
+    // The counting before Phase 7c: a lot that took in any leftover piece over a sliver counts as merged, however small
+    // the piece next to the lot (SPEC 7.3, FOLD_MERGE_SHARE).
+    mergedOld: r.fab.lots.filter((l) => l.merged || l.folded).length,
+    mergedOldShare: r.fab.lots.filter((l) => l.merged || l.folded).length / Math.max(1, r.fab.lots.length),
     backLandShare: back / site,
     openSpaceShare: open / site,
     redRemnants: r.fab.remnants.filter((x) => x.kind !== 'block' && totalArea([x.polygon]) > 1).length,
+    orphans: orphans(r).length,
     oversized: r.fab.lots.filter((l) => l.area > bigFactor * median.get(l.typology)! && !bulbPie(r, l)).map((l) => l.number),
   };
 }

@@ -10,6 +10,7 @@ import { constraintRegion } from '../survey/geom.ts';
 import { effectiveChoice } from '../survey/state.ts';
 import type { SurveyReviewState } from '../survey/types.ts';
 import type { RefLayer } from './docmodel.ts';
+import { resolveIfApplicable, type LoadedRuleset, type Violation } from '../rules/index.ts';
 
 export type AccessMovement = AccessPoint['movement'];
 
@@ -75,6 +76,48 @@ export function singleAccess(points: readonly SiteAccess[]): boolean {
 
 export const SINGLE_ACCESS_SHEET_NOTE = 'SINGLE ACCESS: THE SITE HAS ONE CONFIRMED ACCESS POINT.';
 export const SINGLE_ACCESS_NOTE = 'Single access: the site has one confirmed access point. Some municipalities and fire access rules treat this specially; no rule is applied until a ruleset supplies one.';
+
+/**
+ * The right-in, right-out only flag (SPEC 4.4), subdivision mode only: no confirmed full-movement point, but at least
+ * one right-in, right-out point. The network is still proposed. In site plan mode a single right-in, right-out access
+ * is allowed and only the single-access note applies.
+ */
+export function riroOnly(points: readonly SiteAccess[]): boolean {
+  return !points.some((p) => p.movement === 'full') && points.some((p) => p.movement === 'right-in-right-out');
+}
+
+export const RIRO_ONLY_SHEET_NOTE = 'RIGHT-IN, RIGHT-OUT ONLY: THE SITE HAS NO FULL-MOVEMENT ACCESS POINT.';
+export const RIRO_ONLY_NOTE = 'Right-in, right-out only: the site has no full-movement access point. The street network is proposed; whether this is acceptable for a subdivision is for review. No threshold is applied until a ruleset supplies one.';
+
+export const RIRO_ONLY_CITATION = {
+  document: 'Plot SPEC.md',
+  clause: '4.4',
+  text: 'In subdivision mode, where the only access, or the only full-movement access, is right-in, right-out, the network is still proposed and the condition is flagged for review. A threshold applies only where a ruleset supplies one (OPEN_QUESTIONS D11, Y10).',
+};
+
+/** Ruleset id for a unit count above which a right-in, right-out only subdivision is flagged; no shipped ruleset has one. */
+export const RIRO_ONLY_RULE = 'access.riroOnly.units.max';
+
+/**
+ * The `design.access.riroOnly` check for a subdivision: one advisory per right-in, right-out point when no point is
+ * full movement. With a ruleset threshold (RIRO_ONLY_RULE) it is raised only above that many units, with its citation.
+ */
+export function checkRiroOnly(points: readonly SiteAccess[], units: number, rules?: LoadedRuleset): Violation[] {
+  if (!riroOnly(points)) return [];
+  const rule = rules?.rules.has(RIRO_ONLY_RULE) ? resolveIfApplicable(rules, RIRO_ONLY_RULE, {}) : null;
+  if (rule && units <= rule.value) return [];
+  return points.filter((p) => p.movement === 'right-in-right-out').map((p) => ({
+    ruleId: rule?.ruleId ?? 'design.access.riroOnly',
+    title: rule ? `Right-in, right-out only access for ${units} units` : 'Right-in, right-out only: no full-movement access point (advisory)',
+    citation: rule?.citation ?? RIRO_ONLY_CITATION,
+    comparator: rule ? 'max' as const : 'min' as const,
+    unit: 'count' as const,
+    required: rule ? rule.value : 1,
+    provided: rule ? units : 0,
+    delta: rule ? units - rule.value : -1,
+    geometryRef: p.id,
+  }));
+}
 
 /** Middle of the stretch of boundary that runs within ABUT of the given lines, or null. */
 function abutment(ring: readonly Pt[], lines: readonly Pt[][]): Pt | null {

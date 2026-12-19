@@ -1,5 +1,5 @@
 {
-  "description": "Pattern presets (SPEC section 8). One click sets a starting layout: street pattern, block length, housing mix and principles. Every number here is a design default for the user to change, not a by-law or engineering standard; standards always come from the rulesets. Mix shares are percentages keyed by typology id (detached, semi, town, apartment). Distances are walking distances over the pedestrian network, in metres. The curved patterns carry a 'curve' block of design defaults (lot depth, spacing, court length, sway, tightest curve drawn); these are inputs to the street proposal, not minimum-radius or length standards, which come from rulesets when a standard exists. The 'layout' block holds the street layout style settings (SPEC 6.1, 22.5): the style ('hierarchy': through streets, then crescents, then courts; 'grid'; 'cluster'), the junction spacing, the grid block length (observed median 120 m between cross streets, rounded to whole lots of the typology), orientation ('site', 'east-west' within a tolerance in degrees, or a bearing) and the cluster open space share, the share of it held as central greens and the green depth in lot depths. All observations or design defaults, not standards.",
+  "description": "Pattern presets (SPEC section 8). One click sets a starting layout: street pattern, block length, housing mix and principles. Every number here is a design default for the user to change, not a by-law or engineering standard; standards always come from the rulesets. Mix shares are percentages keyed by typology id (detached, semi, town, apartment). Distances are walking distances over the pedestrian network, in metres. The curved patterns carry a 'curve' block of design defaults (lot depth, spacing, court length, sway, tightest curve drawn); these are inputs to the street proposal, not minimum-radius or length standards, which come from rulesets when a standard exists. The 'layout' block holds the street layout style settings (SPEC 6.1, 22.5): the style ('hierarchy': through streets, then crescents, then courts; 'grid'; 'cluster'), the junction spacing, the grid block length (observed median 120 m between cross streets, rounded to whole lots of the typology), orientation ('site', 'east-west' within a tolerance in degrees, or a bearing) and the cluster (conservation subdivision) settings: the share of the land, less natural features, kept as conservation blocks and how far development nodes keep off natural features, in lot depths. All observations or design defaults, not standards.",
   "presets": [
     {
       "id": "conventional",
@@ -228,9 +228,8 @@
       "tolerance": 15
     },
     "cluster": {
-      "openSpaceShare": 0.3,
-      "greenShare": 0.4,
-      "greenDepth": 1.5
+      "openSpaceShare": 0.5,
+      "featureSetback": 1
     }
   }
 }

@@ -76,3 +76,24 @@ export function checkParkAccess(input: ParkAccessInput): Violation[] {
   }
   return out;
 }
+
+export const CONSERVATION_ACCESS_CITATION = {
+  document: 'Plot SPEC.md',
+  clause: '22.1',
+  text: 'Every conservation, natural heritage or environmental protection block needs public access: street frontage of at least the conservation access width, or a public walkway block of that width to a public street. The width is a design default (OpenSpaceParams.conservationAccessWidth), not a standard; no other frontage, width or shape rule applies unless a ruleset supplies one.',
+};
+
+/** The `design.conservation.access` check: a violation for each conservation block with neither the frontage nor a walkway. */
+export function checkConservationAccess(input: { blocks: readonly ParkParcel[]; publicRow: readonly Polygon[]; walkways: readonly Polygon[]; accessWidth: number }): Violation[] {
+  const need = input.accessWidth;
+  return input.blocks.flatMap((b) => {
+    const a = parkAccess(b.polygon, input.publicRow, input.walkways, need);
+    if (a.via !== 'none') return [];
+    return [{
+      ruleId: 'design.conservation.access',
+      title: `${b.label}: no public access (less than the access width of street frontage, and no public walkway to a street)`,
+      citation: CONSERVATION_ACCESS_CITATION,
+      comparator: 'min' as const, unit: 'm' as const, required: need, provided: a.width, delta: a.width - need, geometryRef: b.id,
+    }];
+  });
+}

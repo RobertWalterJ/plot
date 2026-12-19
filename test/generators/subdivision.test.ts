@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import { convexInside, difference, intersection, polygon, polygonArea, pt, totalArea, type Polygon } from '../../src/geometry/index.ts';
-import { generateRoads, type Centreline } from '../../src/generators/roads/index.ts';
+import { generateRoads, TRAFFIC_CONTROL_CITATION, TRAFFIC_CONTROL_MESSAGE, type Centreline } from '../../src/generators/roads/index.ts';
 import { generateLots, type Typology } from '../../src/generators/lots/index.ts';
 import { combineRulesets, loadRuleset } from '../../src/rules/index.ts';
 import { readJson } from '../helpers.ts';
@@ -13,6 +13,20 @@ const rules = combineRulesets(
 const fx = readJson('fixtures/subdivision-10ha.json') as { site: number[][]; centrelines: { id: string; roadClass: string; points: number[][] }[] };
 const site = polygon(fx.site.map(([x, y]) => pt(x!, y!)));
 const centrelines: Centreline[] = fx.centrelines.map((c) => ({ ...c, points: c.points.map(([x, y]) => pt(x!, y!)) }));
+/** Four or more street legs meet at p: a through line counts two, a line ending there one. */
+function fourLegs(p: { x: number; y: number }, lines: Centreline[]): boolean {
+  let n = 0;
+  for (const l of lines) {
+    const ends = [l.points[0]!, l.points[l.points.length - 1]!];
+    if (ends.some((e) => Math.hypot(e.x - p.x, e.y - p.y) < 2)) n += 1;
+    else if (l.points.some((q, i) => i > 0 && segDist(p, l.points[i - 1]!, q) < 1e-3)) n += 2;
+  }
+  return n >= 4;
+}
+function segDist(p: { x: number; y: number }, a: { x: number; y: number }, b: { x: number; y: number }): number {
+  const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
 const mix: Typology[] = [
   { id: 'detached', kind: 'detached', zone: 'RD', share: 40 },
   { id: 'semi', kind: 'semi-detached', zone: 'RS', share: 30 },
@@ -37,6 +51,26 @@ describe('road network generator', () => {
   it('finds the four-way junctions and reports their angles', () => {
     expect(r.junctions).toHaveLength(3);
     expect(r.junctions.every((j) => Math.abs(j.angle - 90) < 1e-9)).toBe(true);
+  });
+
+  it('flags each four-way intersection for a traffic control review, with no threshold (SPEC 6.3, OPEN_QUESTIONS Y4)', () => {
+    const v = r.violations.filter((x) => x.ruleId === 'design.junction.trafficControl');
+    const fourWay = r.junctions.filter((j) => fourLegs(j.at, centrelines));
+    expect(fourWay.length).toBeGreaterThan(0);
+    expect(v).toHaveLength(fourWay.length);
+    for (const x of v) {
+      expect(x.title).toBe(TRAFFIC_CONTROL_MESSAGE);
+      expect(x.citation).toEqual(TRAFFIC_CONTROL_CITATION);
+      expect(x.provided).toBeGreaterThanOrEqual(4);
+      expect(x.delta).toBe(x.provided - x.required);
+      expect(x.geometryRef.split('+').length).toBeGreaterThanOrEqual(2);
+    }
+    // A T-junction alone is not flagged.
+    const t = generateRoads({ site, rules, centrelines: [
+      { id: 'A', roadClass: centrelines[0]!.roadClass, points: [pt(0, 150), pt(400, 150)] },
+      { id: 'B', roadClass: centrelines[0]!.roadClass, points: [pt(200, 150), pt(200, 0)] },
+    ] });
+    expect(t.violations.filter((x) => x.ruleId === 'design.junction.trafficControl')).toEqual([]);
   });
 });
 

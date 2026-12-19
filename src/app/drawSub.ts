@@ -26,7 +26,7 @@ export interface SubScene {
   h: number;
   blocks: { id: string; polygon: Polygon; program?: ProgramKind; name: string }[];
   lots: PlacedLot[];
-  remnants: { polygon: Polygon; use?: 'park' | 'walkway' | 'landscape' }[];
+  remnants: { polygon: Polygon; use?: 'park' | 'walkway' | 'landscape' | 'conservation' }[];
   parking: BlockParking[];
   row: Polygon[];
   streets: Street[];
@@ -131,7 +131,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.beginPath();
     ringPath(g, r.polygon.outer, v);
     // Parks and landscape blocks read as open space, walkways as walkways; the rest as leftover land.
-    g.fillStyle = r.use === 'park' || r.use === 'landscape' ? C.open : r.use === 'walkway' ? C.walkway : C.remnant;
+    g.fillStyle = r.use === 'park' || r.use === 'landscape' || r.use === 'conservation' ? C.open : r.use === 'walkway' ? C.walkway : C.remnant;
     g.fill();
     g.setLineDash([4, 3]);
     g.lineWidth = 1;

@@ -3,7 +3,8 @@
  * the site boundary only at a confirmed access point; everywhere else the network is internal:
  * streets loop back to other streets or end in a court with its turning circle inside the site.
  *
- * `accessGate` says whether a proposal may start at all (it needs a confirmed full-movement point),
+ * `accessGate` says whether a proposal may start at all (it needs a confirmed point that carries traffic today;
+ * a right-in, right-out point alone is allowed and flagged by the app, SPEC 4.4),
  * and `bindToAccess` is the last step of every layout style: it pulls any street end that reaches
  * the boundary away from it (into a court, or off the network), connects every confirmed access
  * point, adds the user's future connections as stubs, keeps junctions out of a throat where a
@@ -32,8 +33,8 @@ export const NETWORK = {
 
 /** The plain line the app shows when no street can be proposed for want of an access point. */
 export const NO_ACCESS_NOTE = 'Set an access point first (Step 1, Access points): streets meet the site boundary only where you say traffic enters.';
-/** The line shown when every confirmed point is right-in, right-out or a future connection. */
-export const NO_FULL_ACCESS_NOTE = 'Set a full-movement access point: a right-in, right-out access or a future connection cannot be the only way in.';
+/** The line shown when every confirmed point is a future connection: nothing carries traffic in today. */
+export const NO_FULL_ACCESS_NOTE = 'Set an access point that carries traffic today: a future connection cannot be the only way in.';
 
 /** Points that carry traffic in and out today (full movement and right-in, right-out). */
 export const isEntry = (a: AccessPoint) => a.movement === 'full' || a.movement === 'right-in-right-out';
@@ -42,7 +43,7 @@ export const isEntry = (a: AccessPoint) => a.movement === 'full' || a.movement =
 export function accessGate(points: readonly AccessPoint[] | undefined): string | null {
   const list = points ?? [];
   if (!list.length) return NO_ACCESS_NOTE;
-  if (!list.some((a) => a.movement === 'full')) return NO_FULL_ACCESS_NOTE;
+  if (!list.some(isEntry)) return NO_FULL_ACCESS_NOTE;
   return null;
 }
 

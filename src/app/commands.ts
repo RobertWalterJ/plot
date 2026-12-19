@@ -58,7 +58,7 @@ export const SETTINGS: { label: string; keywords?: string; reveal: Reveal }[] = 
   { label: 'Required stalls (minimum, maximum)', reveal: { step: 3, more: 'parking', focus: 'param-req-min' } },
   { label: 'Accessibility standard', reveal: { step: 2, more: 'rules', focus: 'access-select' } },
   { label: 'Road standards', keywords: 'engineering right of way', reveal: { step: 2, more: 'rules', focus: 'engineering-select' } },
-  { label: 'Relief thresholds: minor variance limits', keywords: 'percent absolute schedule', reveal: { step: 4, tab: 'check', focus: 'relief-percent' } },
+  { label: 'Relief thresholds: your limits', keywords: 'percent absolute schedule variance', reveal: { step: 4, tab: 'check', focus: 'relief-percent' } },
   { label: 'Scenario name', keywords: 'save compare', reveal: { step: 4, tab: 'yield', focus: 'scenario-name', yieldTab: 'scenarios' } },
   { label: 'Snap to grid', reveal: { step: 1, more: 'site', focus: 'snap-grid' } },
   { label: 'Topo datum and vertical offset', keywords: 'existing ground survey cgvd elevation convert', reveal: { step: 1, more: 'topo', focus: 'topo-datum' } },
@@ -139,7 +139,7 @@ export function buildCommands(): Command[] {
   add('Check', 'Show the results tables', () => ui().setStep(4), { keywords: 'stats compliance metrics' });
   add('Check', 'Compare scenarios', () => reveal({ step: 4, tab: 'yield', yieldTab: 'scenarios', focus: 'scenario-name' }));
   add('Check', 'Save the project as a scenario', () => reveal({ step: 4, tab: 'yield', yieldTab: 'scenarios', focus: 'scenario-name' }));
-  add('Check', 'Relief schedule', () => ui().setStep(4), { keywords: 'minor variance csv' });
+  add('Check', 'Relief schedule', () => ui().setStep(4), { keywords: 'variance deviation csv' });
 
   for (const v of VIEWS) add('View', `View: ${v.label}${v.ready ? '' : ' (coming later)'}`, () => {
     if (!v.ready) { ui().showToast(`${v.label} is coming later`); return; }

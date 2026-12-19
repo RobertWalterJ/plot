@@ -126,8 +126,10 @@ describe('curvilinear proposer on the sample suburb', () => {
 });
 
 describe('curvilinear proposer on other irregular sites', () => {
-  // Lots: the L-shaped site had 127 before the lot shape rules, 107 with them at first, 129 now; the narrow site 117 throughout.
-  for (const [name, fx, file, served, minLots] of [['L-shaped 8 ha', lFx, 'fixtures/curvilinear-l-site.json', 0.85, 120], ['long narrow 6 ha', narrowFx, 'fixtures/curvilinear-narrow-site.json', 0.9, 115]] as const) {
+  // Lots: the L-shaped site had 127 before the lot shape rules, 107 with them at first, 129 later; the narrow site 117.
+  // The validity gate (SPEC 7.3) took them to 117 and 114: lots that failed a rule or had jagged lot lines gave their
+  // land to their neighbours, and blocks that reached a street only through a hairline took a lot to become fronting.
+  for (const [name, fx, file, served, minLots] of [['L-shaped 8 ha', lFx, 'fixtures/curvilinear-l-site.json', 0.85, 117], ['long narrow 6 ha', narrowFx, 'fixtures/curvilinear-narrow-site.json', 0.9, 114]] as const) {
     it(`${name}: lots on most of the land, every lot passing`, () => {
       const site = ring(fx);
       const access = fixtureAccess(file);
@@ -136,7 +138,9 @@ describe('curvilinear proposer on other irregular sites', () => {
       const s = servedShare(inputFor(site, access), proposeCurvilinear(inputFor(site, access)).centrelines);
       console.log(`${report(name, r)}; ${(100 * s.served).toFixed(1)}% of block land within a lot depth of a street`);
       expect(s.served).toBeGreaterThan(served);
-      expect(m.backShare).toBeLessThan(0.15);
+      // Blocks of every kind (parks and walkways too) over block land. 0.15 before the validity gate: pieces that were
+      // orphans or red remnants are now blocks on a street, which took the L-shaped site to 15.8%.
+      expect(m.backShare).toBeLessThan(0.16);
       expect(m.net).toBeGreaterThan(15);
       expect(m.lots).toBeGreaterThanOrEqual(minLots);
       expect(r.fab.lots.every((l) => l.status === 'pass')).toBe(true);

@@ -60,12 +60,24 @@ describe('no confirmed access point, no streets (SPEC 4.4)', () => {
     expect(r.notes).toEqual([NO_ACCESS_NOTE]);
   });
 
-  it('a right-in, right-out point is never the only access, nor is a future connection', () => {
-    for (const movement of ['right-in-right-out', 'future-connection'] as const) {
-      const r = proposeStreetLayout(inputFor(tenHa, 'hierarchy', [{ at: pt(0, 125), externalClass: 'major-local', movement }]));
-      expect(r.centrelines).toEqual([]);
-      expect(r.notes).toEqual([NO_FULL_ACCESS_NOTE]);
+  it('a future connection is never the only access', () => {
+    const r = proposeStreetLayout(inputFor(tenHa, 'hierarchy', [{ at: pt(0, 125), externalClass: 'major-local', movement: 'future-connection' }]));
+    expect(r.centrelines).toEqual([]);
+    expect(r.notes).toEqual([NO_FULL_ACCESS_NOTE]);
+  });
+
+  it('a right-in, right-out only site still gets a network, bound to that point (the app flags it, SPEC 4.4)', () => {
+    const riro: AccessPoint = { at: pt(0, 125), externalClass: 'major-local', movement: 'right-in-right-out' };
+    for (const style of STYLES) {
+      const r = proposeStreetLayout(inputFor(tenHa, style, [riro]));
+      expect(r.centrelines.length, style).toBeGreaterThan(0);
+      expect(r.notes, style).not.toContain(NO_FULL_ACCESS_NOTE);
+      expect(strayEnds(r.centrelines, tenHa, [riro]), style).toEqual([]);
+      expect(connected(r.centrelines, riro), style).toBe(true);
     }
+    // With a full-movement point as well, the right-in, right-out point is not the only access and no flag applies.
+    const both = proposeStreetLayout(inputFor(tenHa, 'hierarchy', [riro, ...tenHaAccess.filter((a) => a.movement === 'full')]));
+    expect(both.centrelines.length).toBeGreaterThan(0);
   });
 });
 

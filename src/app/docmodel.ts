@@ -41,7 +41,7 @@ export interface Street {
 export const centrelinesOf = (streets: readonly Street[]) =>
   streets.map((s) => ({ id: s.id, roadClass: s.roadClass, points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, culDeSac: s.culDeSac ?? false, ...(s.futureConnection ? { futureConnection: true } : {}) }));
 
-/** Where a deviation stops being a minor variance candidate (the user's thresholds). */
+/** Where a deviation stops being within the user's limits (the user's thresholds). */
 export interface ReliefSettings {
   default: ReliefThresholds;
   byRule: Record<string, ReliefThresholds>;
@@ -167,11 +167,11 @@ export interface Doc {
 
 export const SITE_ID = 'site';
 
-/** A reserved open space parcel: a park or green (public access required, SPEC 22.1) or a landscape block. */
+/** A reserved open space parcel: a park or green (public access required, SPEC 22.1), a landscape block, or a conservation block (cluster style; public access required, SPEC 22.1). */
 export interface ReservedOpenSpace {
   id: string;
   ring: Ring;
-  use: 'park' | 'landscape';
+  use: 'park' | 'landscape' | 'conservation';
   /** 'user': placed by the person, kept when streets are proposed again and cut out before them; 'style': made by the cluster style, replaced. */
   source: 'user' | 'style';
 }
@@ -182,7 +182,7 @@ export function sanitiseOpenSpace(raw: unknown): ReservedOpenSpace[] {
   return raw.flatMap((x): ReservedOpenSpace[] => {
     const o = x as Partial<ReservedOpenSpace> | null;
     if (!o || typeof o.id !== 'string' || !Array.isArray(o.ring) || o.ring.length < 3 || !o.ring.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))) return [];
-    return [{ id: o.id, ring: o.ring.map((p) => ({ x: p.x, y: p.y })), use: o.use === 'landscape' ? 'landscape' : 'park', source: o.source === 'style' ? 'style' : 'user' }];
+    return [{ id: o.id, ring: o.ring.map((p) => ({ x: p.x, y: p.y })), use: o.use === 'landscape' || o.use === 'conservation' ? o.use : 'park', source: o.source === 'style' ? 'style' : 'user' }];
   });
 }
 

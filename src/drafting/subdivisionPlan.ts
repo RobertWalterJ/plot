@@ -86,7 +86,9 @@ export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'road
   }
   const open = input.openSpace ?? [];
   const walk = (input.walkways ?? []).flatMap((w) => w.polygon);
-  const remn = [...input.lots.remnants.map((r) => r.polygon), ...input.roads.remnants];
+  // Conservation blocks (cluster style) are their own category; the other numbered blocks stay together.
+  const cons = input.lots.remnants.filter((r) => r.use === 'conservation').map((r) => r.polygon);
+  const remn = [...input.lots.remnants.filter((r) => r.use !== 'conservation').map((r) => r.polygon), ...input.roads.remnants];
   const streets = sumArea(input.roads.row);
   const add = (key: string, label: string, count: number | null, polys: readonly Polygon[]) => {
     const area = sumArea(polys);
@@ -95,6 +97,7 @@ export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'road
   rows.push({ key: 'streets', label: 'Streets', count: null, units: null, area: streets, percent: pct(streets) });
   if (open.length) add('open', 'Open space blocks', open.length, open);
   if (walk.length) add('walkways', 'Walkway blocks', input.walkways!.length, walk);
+  if (cons.length) add('conservation', 'Conservation blocks', cons.length, cons);
   if (remn.length) add('remnants', 'Remnant blocks', remn.length, remn);
   const used = rows.reduce((s, r) => s + r.area, 0);
   const gap = siteArea - used;

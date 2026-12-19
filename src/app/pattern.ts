@@ -2,7 +2,8 @@ import { proposeGrid } from '../principles/streets.ts';
 import { solverAccess } from './access.ts';
 import { proposeCrescents, type ClassSpec } from '../principles/curvilinear.ts';
 import { proposeStreetLayout } from '../principles/hierarchy.ts';
-import { designLotDepth } from '../generators/lots/index.ts';
+import { DEFAULT_OPEN_SPACE_PARAMS, designLotDepth } from '../generators/lots/index.ts';
+import { constraintInputs } from '../survey/checks.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import { lineLength } from '../geometry/index.ts';
 import { resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
@@ -74,11 +75,11 @@ export function gridBlockLength(setting: number, typologies: LotMix['typologies'
   return n * f + crossWidth;
 }
 
-type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace'>>;
+type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey'>>;
 
 /**
  * Street proposals for a pattern preset: the layout style setting's network (through streets,
- * crescents and courts; a grid; or a cluster with greens and a landscape edge) for 'curvilinear',
+ * crescents and courts; a grid; or a cluster: development nodes in conservation land) for 'curvilinear',
  * or crescents along an existing street ('crescent'). Widths and the turning circle radius come
  * from the ruleset; lot depth from the lot typology (designLotDepth); the rest are design defaults.
  * Returns streets with fresh ids, the open space the style reserves, and notes saying why none fit.
@@ -111,6 +112,8 @@ export function curvedStreets(
   const layout = doc.principles?.layout ?? LAYOUT_DEFAULTS;
   const kept = (doc.openSpace ?? []).filter((o) => o.source === 'user');
   const reserved = kept.filter((o) => o.use === 'park').map((o) => polygon([...o.ring]));
+  // Natural features the cluster style keeps whole: the person's other open space and the survey's respected regions.
+  const features = [...kept.filter((o) => o.use !== 'park').map((o) => polygon([...o.ring])), ...(doc.survey ? constraintInputs(doc.survey).holes : [])];
   const r = proposeStreetLayout({
     site, collector, local, lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway,
     ...(accessPoints.length ? { accessPoints } : {}),
@@ -118,6 +121,8 @@ export function curvedStreets(
     style: layout.style, junctionSpacing: layout.junctionSpacing, reserved,
     grid: { ...layout.grid, blockLength: gridBlockLength(layout.grid.blockLength, doc.lotMix?.typologies ?? [], local.width) },
     cluster: { ...layout.cluster },
+    ...(features.length ? { features } : {}),
+    conservationAccessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth,
   });
   const made: ReservedOpenSpace[] = r.openSpace.slice(reserved.length).map((o) => ({ id: newId('o'), ring: o.polygon.outer, use: o.use, source: 'style' }));
   const notes = bulb || layout.style === 'grid' ? r.notes : [...r.notes, 'No turning circle standard is loaded, so court ends stay square.'];

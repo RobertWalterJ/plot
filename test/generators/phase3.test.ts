@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { difference, intersection, offset, polygon, pt, totalArea } from '../../src/geometry/index.ts';
 import { generateRoads, type Centreline } from '../../src/generators/roads/index.ts';
-import { generateLots, type Typology } from '../../src/generators/lots/index.ts';
+import { DEFAULT_OPEN_SPACE_PARAMS, generateLots, ORPHAN_DEPTH_GRACE, type Typology } from '../../src/generators/lots/index.ts';
+import { frontageOn } from '../fabricChecks.ts';
 import { compare, lotMeasures } from '../../src/core/index.ts';
 import { buildReliefSchedule, combineRulesets, loadRuleset, reliefScheduleCsv } from '../../src/rules/index.ts';
 import { readJson } from '../helpers.ts';
@@ -49,11 +50,12 @@ describe('irregular sites', () => {
     expect(overlap).toBeLessThan(1e-3);
   });
 
-  it('caps lot depth and leaves the rest as back land', () => {
-    // Every part of every lot is within the 40 m limit of a street.
-    const reach = offset(roads.row, 40 + 0.05); // mitred buffers on a curve differ by millimetres
+  it('caps lot depth, running past it only by the orphan grace, and leaves no piece without frontage (SPEC 7.3)', () => {
+    // Every part of every lot is within the 40 m limit of a street, or the grace past it that takes land which would
+    // otherwise have no frontage (ORPHAN_DEPTH_GRACE, a share of the target depth, at most the maximum).
+    const reach = offset(roads.row, 40 * (1 + ORPHAN_DEPTH_GRACE) + 0.05); // mitred buffers on a curve differ by millimetres
     expect(res.lots.every((l) => totalArea(difference([l.polygon], reach)) < 1e-3)).toBe(true);
-    expect(res.remnants.some((r) => r.reason.startsWith('Back land'))).toBe(true);
+    for (const r of res.remnants) expect(r.use !== undefined || (r.kind === 'block' && frontageOn(r.polygon, roads.row) >= DEFAULT_OPEN_SPACE_PARAMS.accessWidth)).toBe(true);
   });
 
   it('merges short lots at irregular block ends rather than leaving them below the minimum', () => {
@@ -112,12 +114,12 @@ describe('Phase 3 acceptance: as-of-right versus reduced frontage', () => {
 
   it('lists every affected lot in the relief schedule, with the clause and delta', () => {
     const schedule = buildReliefSchedule(reduced.violations, { default: { percent: 20 } });
-    const frontage = [...schedule.minorVariance, ...schedule.rezoning].filter((e) => e.ruleId === 'lot.frontage.min');
+    const frontage = [...schedule.withinLimits, ...schedule.beyondLimits].filter((e) => e.ruleId === 'lot.frontage.min');
     expect(new Set(frontage.map((e) => e.geometryRef))).toEqual(new Set(reduced.lots.map((l) => l.id)));
     expect(frontage.every((e) => e.citation.clause === '10.20.30.20(1)(B)' && Math.abs(e.delta + 2) < 1e-6)).toBe(true);
-    // 2.0 m short of 12.0 m is 16.7 percent: a minor variance candidate at a 20 percent threshold.
+    // 2.0 m short of 12.0 m is 16.7 percent: within the limits at a 20 percent threshold.
     expect(schedule.summary.find((s) => s.ruleId === 'lot.frontage.min')!.count).toBe(36);
-    expect(frontage.every((e) => e.category === 'minor-variance')).toBe(true);
+    expect(frontage.every((e) => e.category === 'within-limits')).toBe(true);
     const csv = reliefScheduleCsv(schedule);
     expect(csv.split('\n')[1]).toContain('10.20.30.20(1)(B)');
   });

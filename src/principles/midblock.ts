@@ -6,7 +6,7 @@
  * The maximum block length and walkway width are the user's design inputs
  * (or a pattern preset's). Pure function.
  */
-import { difference, intersection, bufferLine, polygonArea, pt, type Polygon, type Pt } from '../geometry/index.ts';
+import { difference, intersection, bufferLine, polygonArea, pt, union, type Polygon, type Pt } from '../geometry/index.ts';
 import type { NetLine } from './network.ts';
 
 export interface MidblockInput {
@@ -90,12 +90,16 @@ export function insertMidblockConnections(input: MidblockInput): MidblockResult 
     const reach = depth + w;
     const centre = [pt(at.x - nrm.x * w, at.y - nrm.y * w), pt(at.x + nrm.x * reach, at.y + nrm.y * reach)];
     const strip = intersection([block], bufferLine(centre, w / 2));
-    const rest = difference([block], strip);
+    const cut = difference([block], strip).filter((p) => polygonArea(p) > 1e-6);
+    // A scrap the walkway cuts off a block corner (smaller than a square of the walkway width) is part of the
+    // walkway block, not a block of its own: it could hold no lot and would have no frontage (SPEC 7.3).
+    const scraps = cut.filter((p) => polygonArea(p) < w * w);
+    const rest = cut.filter((p) => polygonArea(p) >= w * w);
     if (!strip.length || rest.length < 2) break; // the cut did not split the block: stop rather than loop
     const id = `W${walkways.length + 1}`;
     const exit = pt(at.x + nrm.x * depth, at.y + nrm.y * depth);
-    walkways.push({ id, centreline: [at, exit], polygon: strip });
-    blocks = [...blocks.slice(0, b), ...rest.filter((p) => polygonArea(p) > 1e-6), ...blocks.slice(b + 1)];
+    walkways.push({ id, centreline: [at, exit], polygon: scraps.length ? union(strip, scraps) : strip });
+    blocks = [...blocks.slice(0, b), ...rest, ...blocks.slice(b + 1)];
   }
 
   const faces = blocks.flatMap((b) => blockFaces(b, turnTol).map(len));
