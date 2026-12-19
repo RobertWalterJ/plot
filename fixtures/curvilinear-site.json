@@ -1,0 +1,5 @@
+{
+  "description": "Synthetic irregular site of about 12 ha for curvilinear suburban street tests. Made up for tests; metres in a local projected frame. Source: invented outline, no real parcel, survey or open data.",
+  "source": "Synthetic. Not derived from any real parcel.",
+  "site": [[0, 40], [150, 0], [330, 22], [450, 95], [445, 235], [310, 310], [125, 292], [25, 220], [-12, 120]]
+}

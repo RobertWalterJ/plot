@@ -108,6 +108,7 @@ export function buildCommands(): Command[] {
   add('Layout', 'Subdivision mode', () => { st().setMode('subdivision'); ui().setStep(3); }, { keywords: 'streets lots blocks' });
   add('Layout', 'Draw a street', () => { st().setMode('subdivision'); ui().setStep(3); st().startStreet(); }, { keywords: 'centreline road' });
   add('Layout', 'Curve mode for streets: toggle', () => st().setStreetCurve(!st().streetCurve), { keywords: 'arc alt' });
+  add('Site', 'Load the sample suburb (curved streets)', () => { st().setMode('subdivision'); st().loadSampleSuburb(); ui().setStep(3); }, { keywords: 'curvilinear crescent cul-de-sac example' });
   for (const p of PATTERN_PRESETS) add('Layout', `Pattern: ${p.label}`, () => { st().setMode('subdivision'); st().applyPatternPreset(p.id); ui().setStep(3); }, { keywords: `preset ${p.id} ${p.description}` });
   add('Layout', 'Propose a street grid (replace streets)', () => { const c = st().doc.streets[0]?.roadClass ?? 'local'; st().proposeStreetGrid('replace', c); }, { keywords: 'assisted' });
   add('Layout', 'Add a proposed street grid', () => { const c = st().doc.streets[0]?.roadClass ?? 'local'; st().proposeStreetGrid('add', c); });

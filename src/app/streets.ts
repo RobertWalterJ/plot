@@ -39,3 +39,13 @@ export function pickZone(p: Pt, lots: readonly PlacedLot[], blocks: readonly Zon
   if (ri >= 0) return { remnant: ri, block: blocks.find((b) => b.kind === 'block' && pointInPolygon(p, b.geometry)) };
   return { block: blocks.find((b) => b.kind === 'block' && pointInPolygon(p, b.geometry)) };
 }
+
+/** Does the street have an end that is not joined to another street or the site edge? Needs the generated roads. */
+export function freeEnds(street: Pick<Street, 'id' | 'points'>, roads: { junctions: { at: Pt }[]; roads: { id: string; centreline: Pt[] }[] } | undefined, boundary: Ring): boolean {
+  const road = roads?.roads.find((r) => r.id === street.id);
+  const pts = road?.centreline ?? street.points;
+  const ends = [pts[0], pts[pts.length - 1]].filter((p): p is Pt => !!p);
+  const joined = (p: Pt) => (roads?.junctions ?? []).some((j) => Math.hypot(j.at.x - p.x, j.at.y - p.y) < 1e-6)
+    || boundary.some((a, i) => closestOnSegment(p, a, boundary[(i + 1) % boundary.length]!).dist < 1e-6);
+  return ends.some((p) => !joined(p));
+}

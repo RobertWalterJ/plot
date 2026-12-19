@@ -10,7 +10,7 @@ import { MixBar } from './MixBar.tsx';
 import { MixPanel } from './MixPanel.tsx';
 import { More } from './More.tsx';
 import { ParamsPanel } from './ParamsPanel.tsx';
-import { PatternChips, PatternGrid } from './PatternPanel.tsx';
+import { PatternChips, PatternCurves, PatternGrid } from './PatternPanel.tsx';
 import { PrinciplesPanel } from './PrinciplesPanel.tsx';
 import { ReliefPanel } from './ReliefPanel.tsx';
 import { ScenarioPanel } from './ScenarioPanel.tsx';
@@ -127,7 +127,7 @@ export function LayoutCard() {
       {mode === 'parking' ? <ParamsPanel /> : (
         <>
           <StreetsPanel />
-          <section className="panel" aria-label="Pattern"><h2>Pattern</h2><PatternChips /></section>
+          <section className="panel" aria-label="Pattern"><h2>Pattern</h2><PatternChips /><PatternCurves /></section>
           <section className="panel" aria-label="Mix"><h2>Housing mix</h2><MixBar /></section>
           <More id="layout" label="More">
             <section className="panel"><h2>Mix details</h2><MixPanel /></section>
@@ -294,6 +294,7 @@ export function EmptyState() {
       <header><span>Start</span></header>
       <div className="body">
         <button className="primary" onClick={() => { st().setMode('subdivision'); st().loadSampleSubdivision(); useUi.getState().setStep(3); }} data-testid="empty-sample">Try a sample site</button>
+        <button onClick={() => { st().setMode('subdivision'); st().loadSampleSuburb(); useUi.getState().setStep(3); }} data-testid="empty-suburb">Sample suburb</button>
         <button onClick={() => st().startDrawing()} data-testid="empty-draw">Draw a boundary</button>
         <button onClick={() => { useUi.getState().reveal({ step: 1 }); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="import-file"]')?.click(), 60); }} data-testid="empty-import">Import DXF or GeoJSON</button>
         <p className="muted small">Ctrl+K opens every command.</p>

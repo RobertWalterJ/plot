@@ -3,7 +3,9 @@ import { lineLength } from '../../geometry/index.ts';
 import type { ProgramKind } from '../../core/zones.ts';
 import { defaultPresetIds } from '../docmodel.ts';
 import { worldToScreen } from '../draw.ts';
-import { roadClasses } from '../rulesets.ts';
+import { DEFAULTS } from '../defaults.ts';
+import { loadCombined, roadClasses } from '../rulesets.ts';
+import { freeEnds } from '../streets.ts';
 import { useStore } from '../store.ts';
 import { useUi } from '../uiStore.ts';
 import { LotDetail } from './LotDetail.tsx';
@@ -130,13 +132,24 @@ function StreetBody({ id }: { id: string }) {
   const street = doc.streets.find((x) => x.id === id);
   if (!street) return null;
   const classes = roadClasses(defaultPresetIds(doc));
-  const width = roads?.roads.find((r) => r.id === id)?.width;
+  const road = roads?.roads.find((r) => r.id === id);
+  const width = road?.width;
+  const corner = street.corner ?? DEFAULTS.cornerRadius;
+  const canBulb = (() => { try { return loadCombined(defaultPresetIds(doc)).rules.has('road.culdesac.radius.streetline'); } catch { return false; } })();
+  const free = freeEnds(street, roads, doc.boundary);
   return (
     <>
       <dl className="facts">
-        <dt>Length</dt><dd>{Math.round(lineLength(street.points))} m</dd>
+        <dt>Length</dt><dd>{Math.round(road?.length ?? lineLength(street.points))} m</dd>
         <dt>ROW</dt><dd>{width === undefined ? '' : `${fmt(width)} m`}</dd>
       </dl>
+      <label className="field"><span>Corner radius (m)</span>
+        <input type="number" min={0} max={500} step={1} value={corner} onChange={(e) => st().setStreetProps(street.id, { corner: Math.max(0, Number(e.target.value) || 0) })} data-testid="card-street-radius" />
+      </label>
+      <label className="check" title={canBulb ? 'A turning circle sized by the road standards' : 'The selected road standards have no turning circle size'}>
+        <input type="checkbox" checked={!!street.culDeSac} disabled={!canBulb || (!free && !street.culDeSac)} onChange={(e) => st().setStreetProps(street.id, { culDeSac: e.target.checked })} data-testid="card-street-culdesac" /> Cul-de-sac end
+      </label>
+      {!canBulb && <p className="muted small">Choose road standards with a turning circle (such as Toronto DIPS) to use a cul-de-sac end.</p>}
       <label className="field"><span>Class</span>
         <select value={street.roadClass} onChange={(e) => st().setStreetClass(e.target.value)} data-testid="card-street-class">
           {classes.map((c) => <option key={c} value={c}>{c}</option>)}

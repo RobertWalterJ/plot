@@ -9,7 +9,20 @@ export interface PatternPreset {
   id: string;
   label: string;
   description: string;
-  streets: { spacing: [number, number]; roadClass: string; angle?: number };
+  streets: { spacing: [number, number]; roadClass: string; angle?: number; kind?: 'grid' | 'curvilinear' | 'crescent' };
+  /** Design defaults for the curved patterns. None of these is a standard. */
+  curve?: {
+    lotDepth: number;
+    /** Distance along the collector between side streets, or between crescents (m). */
+    spacing: number;
+    courtLength: number;
+    /** Sideways swing of the collector as a fraction of the distance between its bends. */
+    sway: number;
+    /** The tightest curve the proposal draws, per role (m). */
+    minRadius: { collector: number; local: number };
+    /** Road class names to try for each role, in order, matched against the engineering ruleset. */
+    roadClasses: { collector: string[]; local: string[] };
+  };
   maxBlockLength: number;
   walkwayWidth: number;
   mix: Mix;

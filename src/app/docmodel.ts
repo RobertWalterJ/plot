@@ -17,7 +17,20 @@ import { currentPresetId, defaultPresetId, findPreset } from './rulesets.ts';
 export type EditorMode = 'parking' | 'subdivision';
 
 /** A street centreline as the user sketched it. */
-export interface Street { id: string; points: Pt[]; roadClass: string }
+export interface Street {
+  id: string;
+  /** The sketch: vertices the street passes through before its corners are rounded. */
+  points: Pt[];
+  roadClass: string;
+  /** Corner radius in metres; absent means the default, 0 keeps sharp corners. */
+  corner?: number;
+  /** Give the dead end a turning circle. */
+  culDeSac?: boolean;
+}
+
+/** The streets as the road generator takes them: absent corner radii take the design default. */
+export const centrelinesOf = (streets: readonly Street[]) =>
+  streets.map((s) => ({ id: s.id, roadClass: s.roadClass, points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, culDeSac: s.culDeSac ?? false }));
 
 /** Where a deviation stops being a minor variance candidate (the user's thresholds). */
 export interface ReliefSettings {
@@ -175,7 +188,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   const merged: Doc = { ...base, ...r, params: { ...base.params, ...(r.params ?? {}) } };
   merged.mode = r.mode === 'subdivision' ? 'subdivision' : 'parking';
   merged.streets = Array.isArray(r.streets)
-    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points }))
+    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points, ...(typeof s.corner === 'number' && s.corner >= 0 ? { corner: s.corner } : {}), ...(s.culDeSac ? { culDeSac: true } : {}) }))
     : [];
   merged.lotMix = r.lotMix && Array.isArray(r.lotMix.typologies) && r.lotMix.typologies.every(isTypology)
     ? { typologies: r.lotMix.typologies, mixBasis: r.lotMix.mixBasis ?? 'units' }

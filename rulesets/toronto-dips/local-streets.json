@@ -1,0 +1,173 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "toronto-dips/local-streets",
+  "name": "Toronto local residential streets: DIPS cross-sections, turning circles and curb returns",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "City of Toronto, Development Infrastructure Policy & Standards, Appendix A: Policy and Standards for Public Local Residential Streets and Private Streets (November 2005)",
+  "sourceVersion": "November 2005 (posted March 2018); curb radii guideline May 2018; sewer and watermain design criteria July 2026",
+  "sourceUrl": "https://www.toronto.ca/wp-content/uploads/2018/03/8d98-ecs-misc-dips.pdf",
+  "review": "Transcribed 2026-12-19 from the documents' own text. Not yet verified by a reviewer. DIPS diagrams DIPS-1 to DIPS-6 are scanned images and were not read. Toronto publishes no minimum centreline radius, tangent between reverse curves, intersection angle or spacing, or maximum cul-de-sac length for local streets in any free document found: see rulesets/OPEN_QUESTIONS.md. Those checks report 'not checked: no standard loaded'.",
+  "rules": [
+    {
+      "id": "road.row.width",
+      "title": "Right-of-way width by road class",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "DIPS street type. Options A and B differ in sidewalk position only, not in widths."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, Appendix A: Policy and Standards for Public Local Residential Streets and Private Streets (November 2005)",
+        "clause": "3.1, Table 1",
+        "text": "Table 1 – Standards for New Public Local Residential Streets/Rear Lanes: Major Local Street – Option A 20.0m ROW, 8.5m pavement, sidewalk both sides, adjacent to curb; Major Local Street – Option B 20.0m, 8.5m, both sides, away from curb; Intermediate Local Street – Option A 18.5m, 8.5m; Intermediate Local Street – Option B 18.5m, 8.5m; Minor Local Street – Option A 16.5m, 8.0m, both sides, adjacent to curb; Minor Local Street – Option B 16.5m, 8.0m, one side, adjacent to curb; Rear Lane 6.0m, 6.0m, no sidewalk.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/8d98-ecs-misc-dips.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 20.0
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 18.5
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 16.5
+        },
+        {
+          "when": "roadClass == 'rear-lane'",
+          "value": 6.0
+        }
+      ],
+      "notes": "Replaces the example widths when this ruleset is the engineering standard. DIPS has no collector class."
+    },
+    {
+      "id": "road.pavement.width",
+      "title": "Pavement width by road class",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "DIPS street type. Options A and B differ in sidewalk position only, not in widths."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, Appendix A: Policy and Standards for Public Local Residential Streets and Private Streets (November 2005)",
+        "clause": "3.1, Table 1",
+        "text": "Table 1 – Standards for New Public Local Residential Streets/Rear Lanes: Major Local Street – Option A 20.0m ROW, 8.5m pavement, sidewalk both sides, adjacent to curb; Major Local Street – Option B 20.0m, 8.5m, both sides, away from curb; Intermediate Local Street – Option A 18.5m, 8.5m; Intermediate Local Street – Option B 18.5m, 8.5m; Minor Local Street – Option A 16.5m, 8.0m, both sides, adjacent to curb; Minor Local Street – Option B 16.5m, 8.0m, one side, adjacent to curb; Rear Lane 6.0m, 6.0m, no sidewalk.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/8d98-ecs-misc-dips.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 8.5
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 8.5
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 8.0
+        },
+        {
+          "when": "roadClass == 'rear-lane'",
+          "value": 6.0
+        }
+      ]
+    },
+    {
+      "id": "road.culdesac.radius.curb",
+      "title": "Turning circle radius to the curb, dead-end public local street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, Appendix A: Policy and Standards for Public Local Residential Streets and Private Streets (November 2005)",
+        "clause": "3.5",
+        "text": "Standard turning circles for dead-end public local residential streets will have a minimum radius of 12.5m to the curb and the boulevard will be a minimum of 2.75m wide, see Drawing No. DIPS-5. No sidewalks will be provided within a turning circle.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/8d98-ecs-misc-dips.pdf"
+      },
+      "status": "transcribed",
+      "value": 12.5
+    },
+    {
+      "id": "road.culdesac.boulevard.width",
+      "title": "Turning circle boulevard width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, Appendix A: Policy and Standards for Public Local Residential Streets and Private Streets (November 2005)",
+        "clause": "3.5",
+        "text": "Standard turning circles for dead-end public local residential streets will have a minimum radius of 12.5m to the curb and the boulevard will be a minimum of 2.75m wide, see Drawing No. DIPS-5.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/8d98-ecs-misc-dips.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.75
+    },
+    {
+      "id": "road.culdesac.radius.streetline",
+      "title": "Turning circle radius to the street line, road not to be extended",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Design Criteria for Sewers and Watermains, 3rd edition (July 2026), Cul-de-sacs",
+        "clause": "Cul-de-sacs, second bullet",
+        "text": "Where a road is not to be extended in the future, the radius of the street line equals 15.25 metres as shown on drawing DIPS-5. The curb radius equals 12.5 metres.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2026/07/8eaa-ecs-specs-dcm-design-criteria-sewers-watermains-July2026compressed.pdf"
+      },
+      "status": "transcribed",
+      "value": 15.25,
+      "notes": "'Equals' is read as a minimum. 15.25 m is also 12.5 m + 2.75 m from DIPS 3.5. A temporary turning circle (road to continue) uses a 15 m street line radius and is not modelled."
+    },
+    {
+      "id": "road.curbReturn.radius.min",
+      "title": "Curb return radius, typical minimum (no right turn restriction)",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, 6.0 Curb Radii, Version 1.1.1 (May 2018)",
+        "clause": "6.4.1, Minimum Radius",
+        "text": "A typical intersection curb radius without right turn restrictions should not be less than 4.0m. Smaller radii may only be used at constrained corners if there are right of way limitations, pedestrian clearway limitations or obstructions preventing the implementation of a 4.0m radius.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "status": "transcribed",
+      "value": 4.0,
+      "notes": "A typical value in a guideline, not a hard limit. Plot rounds the right-of-way edge at each junction with this radius by default; the pavement and boulevard are not drawn separately."
+    },
+    {
+      "id": "road.curbReturn.radius.max",
+      "title": "Curb return radius, typical maximum",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, 6.0 Curb Radii, Version 1.1.1 (May 2018)",
+        "clause": "6.4.1, Maximum Radius",
+        "text": "A typical intersection curb radius should not exceed 15.0m. If following the design methodology outlined in this guide results in a recommended radius exceeding 15.0m, the truck turn type should be downgraded by one level.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "status": "transcribed",
+      "value": 15.0
+    }
+  ]
+}

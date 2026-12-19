@@ -1,4 +1,4 @@
-import { centroid, type Polygon } from '../geometry/index.ts';
+import { centroid, labelPoint, type Polygon } from '../geometry/index.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import { drawLayout, fillAlpha, fillPolys, hatchPattern, labelBox, mixHex, monoFont, ringPath, worldToScreen } from './draw.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -30,6 +30,10 @@ export interface SubScene {
   parking: BlockParking[];
   row: Polygon[];
   streets: Street[];
+  /** The streets as generated (corners rounded), by street id; drawn in place of the sketch where present. */
+  smooth?: Map<string, { x: number; y: number }[]>;
+  /** Turning circles, drawn at the curb radius. */
+  bulbs?: { centre: { x: number; y: number }; curbRadius: number }[];
   typologyIndex: Map<string, number>;
   colourBy: LotColour;
   selectedLot?: string;
@@ -191,16 +195,25 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   g.strokeStyle = C.faint;
   for (const st of s.streets) {
     g.beginPath();
-    st.points.forEach((p, i) => { const q = worldToScreen(p, v); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
+    (s.smooth?.get(st.id) ?? st.points).forEach((p, i) => { const q = worldToScreen(p, v); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
     g.stroke();
   }
   g.setLineDash([]);
+  // Pavement edge of each turning circle.
+  g.lineWidth = 1;
+  g.strokeStyle = C.faint;
+  for (const b of s.bulbs ?? []) {
+    const q = worldToScreen(b.centre, v);
+    g.beginPath();
+    g.arc(q.x, q.y, b.curbRadius * v.scale, 0, Math.PI * 2);
+    g.stroke();
+  }
   const street = s.streets.find((x) => x.id === s.selectedStreet);
   if (street) {
     g.lineWidth = 3;
     g.strokeStyle = SEL;
     g.beginPath();
-    street.points.forEach((p, i) => { const q = worldToScreen(p, v); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
+    (s.smooth?.get(street.id) ?? street.points).forEach((p, i) => { const q = worldToScreen(p, v); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
     g.stroke();
   }
 
@@ -261,7 +274,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   }
   g.font = monoFont(11, 700);
   if (!s.isolate) for (const b of s.blocks) {
-    const c = worldToScreen(centroid(b.polygon.outer), v);
+    const c = worldToScreen(labelPoint(b.polygon), v);
     if (v.scale >= DEFAULTS.lotLabelScale && s.lots.some((l) => l.blockId === b.id)) continue;
     const dists = s.gradient?.filter((x) => x.blockId === b.id && Number.isFinite(x.distance)) ?? [];
     const walk = dists.length ? ` ${Math.round(dists.reduce((a, x) => a + x.distance, 0) / dists.length)} M` : '';

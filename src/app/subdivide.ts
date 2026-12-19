@@ -12,7 +12,7 @@ import { generateRoads, type RoadResult } from '../generators/roads/index.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import type { ComplianceMode, OverrideLayer, Violation } from '../rules/index.ts';
 import { DEFAULTS } from './defaults.ts';
-import { bindingFor, siteGeometry, syncBlocks, type Doc } from './docmodel.ts';
+import { bindingFor, centrelinesOf, siteGeometry, syncBlocks, type Doc } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { patternLayout } from '../principles/layout.ts';
 import { blockFaces, insertMidblockConnections } from '../principles/midblock.ts';
@@ -32,7 +32,7 @@ export interface Binding {
 
 export interface RoadsRequest {
   site: Polygon;
-  streets: { id: string; roadClass: string; points: { x: number; y: number }[] }[];
+  streets: { id: string; roadClass: string; points: { x: number; y: number }[]; corner?: number; culDeSac?: boolean }[];
   binding: Binding;
   minBlockArea: number;
 }
@@ -335,7 +335,7 @@ export function computeScenario(doc: Doc): Measures {
   if (doc.boundary.length < 3) return {};
   const roads = computeRoads({
     site: siteGeometry(doc.boundary),
-    streets: doc.streets,
+    streets: centrelinesOf(doc.streets),
     binding: bindingFor(doc, doc.zones.id),
     minBlockArea: DEFAULTS.minBlockArea,
   });

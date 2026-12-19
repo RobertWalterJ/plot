@@ -125,7 +125,7 @@ describe('assisted street grid', () => {
 
 describe('pattern presets', () => {
   it('load with the fields the layout needs', () => {
-    expect(PATTERN_PRESETS.map((p) => p.id)).toEqual(['conventional', 'compact', 'cluster', 'tod']);
+    expect(PATTERN_PRESETS.map((p) => p.id)).toEqual(['conventional', 'compact', 'cluster', 'tod', 'curvilinear', 'crescent']);
     for (const p of PATTERN_PRESETS) expect(Object.values(p.mix).reduce((s, v) => s + v, 0)).toBe(100);
     expect(findPattern('tod')!.tod!.coreDistance).toBeLessThan(findPattern('tod')!.tod!.edgeDistance);
   });

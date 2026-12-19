@@ -212,7 +212,7 @@ export function generateLots(input: LotInput): LotResult {
       built = cutStrip(p.strip, p.slots, p.measure, rules, mode, opts);
     }
     for (const b of built) {
-      if (b.short && mode !== 'relief') { remnants.push({ polygon: b.lot.polygon, reason: 'Below minimum frontage or area after merging: use as walkway or landscape, or merge by hand' }); continue; }
+      if (b.short && mode !== 'relief') { if (b.lot.polygon.outer.length < 3) continue; remnants.push({ polygon: b.lot.polygon, reason: 'Below minimum frontage or area after merging: use as walkway or landscape, or merge by hand' }); continue; }
       lots.push({ ...b.lot, id: `L${number}`, number, violations: b.lot.violations.map((v) => ({ ...v, geometryRef: `L${number}` })) });
       number++;
     }

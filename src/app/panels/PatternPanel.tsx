@@ -5,7 +5,7 @@ import { patchPrinciples } from '../pattern.ts';
 import { roadClasses } from '../rulesets.ts';
 import { useStore } from '../store.ts';
 
-const SHORT: Record<string, string> = { conventional: 'Conventional', compact: 'Compact', cluster: 'Cluster', tod: 'TOD' };
+const SHORT: Record<string, string> = { conventional: 'Conventional', compact: 'Compact', cluster: 'Cluster', tod: 'TOD', curvilinear: 'Curvilinear', crescent: 'Crescent' };
 
 /** Pattern presets as chips: one click sets the mix, block length, open space and transit settings. */
 export function PatternChips() {
@@ -22,6 +22,23 @@ export function PatternChips() {
         ))}
       </div>
       {preset ? <p className="muted small">{preset.description} Values are design defaults, all editable.</p> : <p className="muted small">Pick a pattern to set the mix, block length and principles in one step.</p>}
+    </div>
+  );
+}
+
+/** Curved patterns propose a collector with crescents and courts, or crescent loops off a street. */
+export function PatternCurves() {
+  const doc = useStore((s) => s.doc);
+  const message = useStore((s) => s.message);
+  const st = useStore.getState;
+  const preset = doc.principles.pattern ? findPattern(doc.principles.pattern) : undefined;
+  if (!preset?.curve) return null;
+  const crescent = preset.streets.kind === 'crescent';
+  return (
+    <div className="row" data-testid="pattern-curves">
+      <button disabled={doc.boundary.length < 3} onClick={() => st().proposeCurvedStreets(preset.id, 'replace')} data-testid="curves-propose">{crescent ? 'Add crescents' : 'Propose streets'}</button>
+      {!crescent && doc.streets.length > 0 && <button onClick={() => st().proposeCurvedStreets(preset.id, 'add')} data-testid="curves-add">Add to streets</button>}
+      {message && <span className="muted small">{message}</span>}
     </div>
   );
 }

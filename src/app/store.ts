@@ -9,9 +9,10 @@ import { reprojectSource, suggestTargetCrs, type GisImportResult, type GisSource
 import { localGeoref, type ProjectGeoref } from '../geo/crs.ts';
 import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referenceFromImport, rotateGeorefAbout, shiftPolygon, surveyOrigin, type SurveyPreview } from './georefTools.ts';
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
-import { applyPattern, gridStreets } from './pattern.ts';
+import { applyPattern, curvedStreets, gridStreets } from './pattern.ts';
 import { findPattern } from '../principles/presets.ts';
 import { DEFAULTS } from './defaults.ts';
+import { defaultPresetIds } from './docmodel.ts';
 import {
   addStreet, freshDoc, migrateDoc, moveStreetNode, programForMode, removeStreet, removeStreetNode, replaceStreet, setAllBlocks, setOverride,
   setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Principles, type Street,
@@ -19,9 +20,9 @@ import {
 import { insertNode, removeNode, setEdge } from './edges.ts';
 import { useUi } from './uiStore.ts';
 import { loadCustoms, persistCustoms, type CustomEntry } from './customRulesets.ts';
-import { setCustomEntries } from './rulesets.ts';
+import { loadCombined, roadClasses, setCustomEntries } from './rulesets.ts';
 import { addScenario, deleteScenario, duplicateScenario, loadScenarios, persistScenarios, renameScenario, type SavedScenario } from './scenarios.ts';
-import { SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS } from './sample.ts';
+import { SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from './sample.ts';
 import type { FabricResult } from './subdivide.ts';
 
 export type { Doc, EditorMode, Street };
@@ -138,6 +139,8 @@ interface Store {
   streetCurve: boolean;
   /** The through point of an arc waiting for its end point. */
   streetVia: Pt | null;
+  /** The street being drawn includes an arc, which is already smooth: it keeps corner radius 0. */
+  streetHasArc: boolean;
   /** The Place station tool is waiting for a click on the canvas. */
   placingStation: boolean;
   /** Custom rulesets, and a counter that changes when one in use changes (so generators rerun). */
@@ -197,6 +200,8 @@ interface Store {
   setZoneOverride: (id: string, ruleId: string, value: number | null) => void;
   setLotMix: (label: string, mix: LotMix, key?: string) => void;
   loadSampleSubdivision: () => void;
+  /** The curvilinear sample: an irregular site with a collector, a crescent and courts, on the Toronto road standards. */
+  loadSampleSuburb: () => void;
   setStreetCurve: (b: boolean) => void;
   /** Place a street point: a normal node, or (curve mode or Alt) the through point and then the end of an arc. */
   placeStreetPoint: (p: Pt, curve: boolean) => void;
@@ -229,6 +234,10 @@ interface Store {
   applyPatternPreset: (id: string) => void;
   /** Propose a street grid from the principles' spacing and angle; 'replace' swaps the streets, 'add' keeps them. */
   proposeStreetGrid: (how: 'replace' | 'add', roadClass: string) => void;
+  /** Propose curved streets for a pattern preset ('curvilinear' or 'crescent'). */
+  proposeCurvedStreets: (presetId: string, how: 'replace' | 'add') => void;
+  /** Change the corner radius or cul-de-sac end of a street. */
+  setStreetProps: (id: string, patch: { corner?: number; culDeSac?: boolean }) => void;
   startPlacingStation: () => void;
   placeStation: (p: Pt | null) => void;
 }
@@ -300,6 +309,7 @@ export const useStore = create<Store>((set, get) => ({
   lotColour: 'status',
   streetCurve: false,
   streetVia: null,
+  streetHasArc: false,
   placingStation: false,
   customs: loadCustoms(),
   rulesetRev: 0,
@@ -414,7 +424,7 @@ export const useStore = create<Store>((set, get) => ({
     });
   },
 
-  startStreet: () => set({ streetDraft: [], streetVia: null, drawing: null, selection: {}, liveStreets: null }),
+  startStreet: () => set({ streetDraft: [], streetVia: null, streetHasArc: false, drawing: null, selection: {}, liveStreets: null }),
   addStreetPoint: (p) => set((s) => ({ streetDraft: [...(s.streetDraft ?? []), p] })),
   finishStreet: () => {
     const { streetDraft, doc, streetClass } = get();
@@ -425,7 +435,8 @@ export const useStore = create<Store>((set, get) => ({
     set({ streetDraft: null });
     if (pts.length < 2) return;
     const r = addStreet(doc.streets, pts, streetClass);
-    get().run('Add street', { streets: r.streets }, `street:${r.id}`);
+    const withArc = get().streetHasArc;
+    get().run('Add street', { streets: withArc ? r.streets.map((x) => (x.id === r.id ? { ...x, corner: 0 } : x)) : r.streets }, `street:${r.id}`);
     set({ selection: { street: r.id } });
   },
   cancelStreet: () => set({ streetDraft: null, streetVia: null }),
@@ -464,7 +475,7 @@ export const useStore = create<Store>((set, get) => ({
     if (!last || !(curve || get().streetCurve || streetVia)) { set({ streetDraft: [...streetDraft, p] }); return; }
     if (!streetVia) { set({ streetVia: p }); return; }
     const arc = arcThrough(last, streetVia, p, DEFAULTS.arcSpacing);
-    set({ streetDraft: [...streetDraft, ...arc.slice(1)], streetVia: null });
+    set({ streetDraft: [...streetDraft, ...arc.slice(1)], streetVia: null, streetHasArc: true });
   },
   setMaxLotDepth: (d) => get().run('Lot depth limit', { maxLotDepth: d }, 'maxdepth'),
   setRelief: (label, relief, key = label) => get().run(label, { relief }, key),
@@ -561,6 +572,19 @@ export const useStore = create<Store>((set, get) => ({
     set({ message: '', selection: {}, streetDraft: null, liveStreets: null });
     get().run(how === 'replace' ? 'Propose street grid' : 'Add street grid', { streets: how === 'replace' ? fresh : [...doc.streets, ...fresh] }, `grid:${newId('k')}`);
   },
+  proposeCurvedStreets: (presetId, how) => {
+    const { doc, selection } = get();
+    const preset = findPattern(presetId);
+    if (!preset) return;
+    const rules = loadCombined(defaultPresetIds(doc));
+    const r = curvedStreets(doc, preset, rules, roadClasses(defaultPresetIds(doc)), selection.street);
+    if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); return; }
+    set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
+    // Crescents are added to the street they loop off; the collector pattern may replace.
+    const replace = how === 'replace' && preset.streets.kind !== 'crescent';
+    get().run(replace ? 'Propose curved streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets] }, `curved:${newId('k')}`);
+  },
+  setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => ({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
   startPlacingStation: () => set({ placingStation: true, streetDraft: null, drawing: null, selection: {} }),
   placeStation: (p) => {
     const { doc } = get();
@@ -598,6 +622,20 @@ export const useStore = create<Store>((set, get) => ({
   assignZoneMode: (id, mode) => get().editZones('Compliance mode', (z) => setZoneMode(z, id, mode), `zmode:${id}`),
   setZoneOverride: (id, ruleId, value) => get().editZones('Rule override', (z) => setOverride(z, id, ruleId, value), `ovr:${id}:${ruleId}`),
   setLotMix: (label, mix, key = label) => get().run(label, { lotMix: mix }, key),
+
+  loadSampleSuburb: () => {
+    set({ drawing: null, streetDraft: null, selection: {}, live: null, liveStreets: null });
+    get().run('Load sample suburb', {
+      boundary: SAMPLE_SUBURB_SITE,
+      others: [],
+      georef: localGeoref(),
+      reference: [],
+      engineeringId: 'toronto-dips/local-streets',
+      streets: SAMPLE_SUBURB_STREETS.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })),
+      zones: makeRoot(SAMPLE_SUBURB_SITE, 'subdivision'),
+    }, `sample:${Date.now()}`);
+    get().fit();
+  },
 
   loadSampleSubdivision: () => {
     set({ drawing: null, streetDraft: null, selection: {}, live: null, liveStreets: null });

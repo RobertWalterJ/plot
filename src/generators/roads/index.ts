@@ -7,16 +7,47 @@
  * Pure function. The snap distance is a drawing tolerance, not a standard.
  */
 import {
-  bufferLine, closestOnSegment, difference, intersection, lineLength, offset, polygonArea, pt, totalArea, union,
+  bufferLine, closestOnSegment, difference, halfPlane, intersection, lineLength, offset, polygonArea, pt, totalArea, union,
   type Polygon, type Pt,
 } from '../../geometry/index.ts';
-import { resolve, resolveIfApplicable, type LoadedRuleset, type Requirement, type ResolveOptions, type Violation } from '../../rules/index.ts';
+import { check, resolve, resolveIfApplicable, type LoadedRuleset, type Requirement, type ResolveOptions, type Violation } from '../../rules/index.ts';
+import { fillet, minCurveRadius, reverseCurveTangents, sampleAlignment, type Alignment } from '../../geometry/alignment.ts';
+import { backFromEnd, circlePolygon, cornerPieces, distanceToRing } from './ends.ts';
 
 export interface Centreline {
   id: string;
   points: Pt[];
   roadClass: string;
+  /** Round the corners of `points` with circular curves of this radius (m). Absent or 0 keeps the polyline as drawn. */
+  corner?: number;
+  /** Give each free (unjoined, off-boundary) end a turning circle sized by the ruleset. */
+  culDeSac?: boolean;
 }
+
+/** A turning circle at a dead end. */
+export interface Bulb {
+  roadId: string;
+  end: 'start' | 'end';
+  centre: Pt;
+  /** Radii as drawn, before any clipping by the site edge. */
+  streetLineRadius: number;
+  curbRadius: number;
+  /** Radius to the street line that actually fits inside the site. */
+  fittedStreetLineRadius: number;
+}
+
+/** Standards the generator can check where a ruleset has them. Absent from every ruleset today for Toronto: reported, never passed. */
+export const OPTIONAL_STANDARDS: { ruleId: string; title: string }[] = [
+  { ruleId: 'road.centreline.radius.min', title: 'Minimum centreline radius' },
+  { ruleId: 'road.reverseCurve.tangent.min', title: 'Minimum tangent between reverse curves' },
+  { ruleId: 'road.intersection.angle.min', title: 'Minimum intersection angle' },
+  { ruleId: 'road.intersection.spacing.min', title: 'Minimum intersection spacing' },
+  { ruleId: 'road.culdesac.length.max', title: 'Maximum cul-de-sac length' },
+  { ruleId: 'road.culdesac.radius.curb', title: 'Cul-de-sac radius to curb' },
+  { ruleId: 'road.curbReturn.radius.min', title: 'Curb return radius' },
+];
+
+export interface UncheckedStandard { ruleId: string; title: string; reason: string }
 
 export interface RoadInput {
   site: Polygon;
@@ -29,6 +60,8 @@ export interface RoadInput {
   minBlockArea?: number;
   /** Drawing tolerance: block necks narrower than this split off as remnant slivers (m). */
   sliverWidth?: number;
+  /** Design choice for the right-of-way corner radius at junctions (m); defaults to the ruleset's curb return minimum. */
+  curbReturnRadius?: number;
 }
 
 export interface RoadSegment {
@@ -36,7 +69,12 @@ export interface RoadSegment {
   roadClass: string;
   width: number;
   requirement: Requirement;
+  /** The centreline as a polyline, with any corner curves sampled. */
   centreline: Pt[];
+  /** Tangents and curves, when the street has corner curves. */
+  alignment?: Alignment;
+  /** Smallest curve radius, or null for a straight or unrounded street. */
+  minRadius: number | null;
   length: number;
   row: Polygon[];
 }
@@ -55,6 +93,11 @@ export interface RoadResult {
   blocks: Polygon[];
   remnants: Polygon[];
   junctions: Junction[];
+  bulbs: Bulb[];
+  /** Radius used to round the right-of-way at junctions, or null when none was (no standard loaded). */
+  cornerRadius: number | null;
+  /** Standards no loaded ruleset has: "not checked", never "passed". */
+  unchecked: UncheckedStandard[];
   metrics: { siteArea: number; roadArea: number; roadPercent: number; blockArea: number; blocks: number; roadLength: number };
   violations: Violation[];
   notes: string[];
@@ -67,8 +110,18 @@ export function generateRoads(input: RoadInput): RoadResult {
   const notes: string[] = [];
   const violations: Violation[] = [];
 
-  const lines = input.centrelines.filter((c) => c.points.length >= 2).map((c) => ({ ...c, points: c.points.map((p) => pt(p.x, p.y)) }));
+  const alignments = new Map<string, Alignment>();
+  const lines = input.centrelines.filter((c) => c.points.length >= 2).map((c) => {
+    let points = c.points.map((p) => pt(p.x, p.y));
+    if ((c.corner ?? 0) > 0 && points.length >= 3) {
+      const al = fillet(points, c.corner!).alignment;
+      alignments.set(c.id, al);
+      points = sampleAlignment(al);
+    }
+    return { ...c, points, free: [true, true] as [boolean, boolean], trim: [null, null] as [Pt | null, Pt | null] };
+  });
   const junctions: Junction[] = [];
+  const entries: Pt[] = [];
 
   // Snap each end: to another centreline first, then to the site boundary.
   for (const line of lines) {
@@ -85,8 +138,11 @@ export function generateRoads(input: RoadInput): RoadResult {
       }
       if (best) {
         line.points[end] = best.pt;
+        line.free[end === 0 ? 0 : 1] = false;
+        line.trim[end === 0 ? 0 : 1] = best.dir;
         const nb = line.points[end === 0 ? 1 : end - 1]!;
         junctions.push({ at: best.pt, ids: [line.id, best.id], angle: angleBetween(pt(nb.x - best.pt.x, nb.y - best.pt.y), best.dir) });
+        entries.push(best.pt);
         continue;
       }
       const ring = site.outer;
@@ -95,7 +151,7 @@ export function generateRoads(input: RoadInput): RoadResult {
         const c = closestOnSegment(p, ring[i]!, ring[(i + 1) % ring.length]!);
         if (c.dist <= snap && (!edge || c.dist < edge.dist)) edge = c;
       }
-      if (edge) line.points[end] = edge.pt;
+      if (edge) { line.points[end] = edge.pt; line.free[end === 0 ? 0 : 1] = false; entries.push(edge.pt); }
     }
   }
 
@@ -106,16 +162,69 @@ export function generateRoads(input: RoadInput): RoadResult {
     }
   }
 
+  // Turning circles at free ends.
+  const bulbs: Bulb[] = [];
+  const bulbRow = new Map<string, Polygon[]>();
+  const has = (id: string) => rules.rules.has(id);
+  const wantsBulb = lines.some((l) => l.culDeSac);
+  const bulbRules = has('road.culdesac.radius.streetline') && has('road.culdesac.radius.curb') && has('road.culdesac.boulevard.width');
+  if (wantsBulb && !bulbRules) notes.push('Cul-de-sac ends need a turning circle standard (street line radius, curb radius, boulevard); none is loaded, so those ends are left square. Pick road standards that include one, such as Toronto DIPS.');
+
   const roads: RoadSegment[] = lines.map((line) => {
     const requirement = resolve(rules, 'road.row.width', { roadClass: line.roadClass }, opts);
     const width = requirement.value;
+    let pts = line.points;
+    const extra: Polygon[] = [];
+    if (line.culDeSac && bulbRules) {
+      const R = resolve(rules, 'road.culdesac.radius.streetline', { roadClass: line.roadClass }, opts);
+      const C = resolve(rules, 'road.culdesac.radius.curb', { roadClass: line.roadClass }, opts);
+      const B = resolve(rules, 'road.culdesac.boulevard.width', { roadClass: line.roadClass }, opts);
+      (['start', 'end'] as const).forEach((which, k) => {
+        if (!line.free[k]) return;
+        const cut = backFromEnd(pts, R.value, which);
+        const fitted = Math.min(R.value, distanceToRing(cut.at, site.outer));
+        bulbs.push({ roadId: line.id, end: which, centre: cut.at, streetLineRadius: R.value, curbRadius: C.value, fittedStreetLineRadius: fitted });
+        extra.push(...intersection([circlePolygon(cut.at, R.value)], [site]));
+        pts = cut.kept.length >= 2 ? cut.kept : pts;
+        const fit = fitted - 0; // street line radius that fits
+        const vS = check(R, fit, `${line.id}:${which}`); if (vS) violations.push(vS);
+        const vC = check(C, fit - B.value, `${line.id}:${which}`); if (vC) violations.push(vC);
+      });
+    }
     // Extend ends that sit on the site boundary so the square-cut end clears an oblique edge.
-    const pts = extendBoundaryEnds(line.points, site, width);
-    const row = intersection(bufferLine(pts, width / 2), [site]);
-    return { id: line.id, roadClass: line.roadClass, width, requirement, centreline: line.points, length: lineLength(line.points), row };
+    pts = extendBoundaryEnds(pts, site, width);
+    let body = bufferLine(pts, width / 2);
+    // A street that ends on another street stops at that street's centreline, so a skewed end cannot poke out of the far side.
+    ([0, 1] as const).forEach((k) => {
+      const dir = line.trim[k];
+      if (!dir) return;
+      const at = k === 0 ? line.points[0]! : line.points[line.points.length - 1]!;
+      const nb = k === 0 ? line.points[1]! : line.points[line.points.length - 2]!;
+      const left = dir.x * (nb.y - at.y) - dir.y * (nb.x - at.x) > 0;
+      const far = pt(at.x + dir.x, at.y + dir.y);
+      body = intersection(body, [left ? halfPlane(at, far) : halfPlane(far, at)]);
+    });
+    const row = intersection(union(body, extra), [site]);
+    if (extra.length) bulbRow.set(line.id, extra);
+    const al = alignments.get(line.id);
+    return { id: line.id, roadClass: line.roadClass, width, requirement, centreline: line.points, alignment: al, minRadius: al ? minCurveRadius(al) : null, length: lineLength(line.points), row };
   });
 
-  const rowUnion = union(roads.flatMap((r) => r.row));
+  let rowUnion = union(roads.flatMap((r) => r.row));
+
+  // Round the right-of-way at junctions with the curb return radius (design choice held within the ruleset's range).
+  let cornerRadius: number | null = null;
+  if (has('road.curbReturn.radius.min')) {
+    const minReq = resolve(rules, 'road.curbReturn.radius.min', {}, opts);
+    const maxReq = has('road.curbReturn.radius.max') ? resolve(rules, 'road.curbReturn.radius.max', {}, opts) : null;
+    cornerRadius = input.curbReturnRadius ?? minReq.value;
+    const vMin = check(minReq, cornerRadius, 'junctions'); if (vMin) violations.push(vMin);
+    const vMax = maxReq ? check(maxReq, cornerRadius, 'junctions') : null; if (vMax) violations.push(vMax);
+    const widest = Math.max(0, ...roads.map((r) => r.width));
+    // The notches where a stem meets its turning circle are rounded the same way.
+    const pieces = cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries, ...bulbs.map((b) => b.centre)], cornerRadius, widest + 2 * cornerRadius + Math.max(0, ...bulbs.map((b) => b.streetLineRadius)));
+    if (pieces.length) rowUnion = union(rowUnion, pieces);
+  }
   // Open the blocks (shrink, then grow back) so slivers narrower than the
   // drawing tolerance, where a street meets the boundary at a glancing angle,
   // split off as remnants instead of joining blocks together.
@@ -123,7 +232,10 @@ export function generateRoads(input: RoadInput): RoadResult {
   const half = (input.sliverWidth ?? 0.5) / 2;
   const pieces = half > 0 ? intersection(offset(offset(raw, -half), half), raw) : raw;
   // Slivers are reported as remnants; specks under 0.01 m2 left by the mitred offsets are dropped.
-  const slivers = half > 0 ? difference(raw, pieces).filter((p) => polygonArea(p) >= 0.01) : [];
+  const cut = half > 0 ? difference(raw, pieces) : [];
+  const slivers = cut.filter((p) => polygonArea(p) >= 0.01);
+  // The right-of-way is then taken as what blocks and remnants leave of the site, so the three tile it exactly (specks included).
+  rowUnion = difference([site], [...pieces, ...slivers]);
   const minBlock = input.minBlockArea ?? 0;
   const blocks = pieces.filter((p) => polygonArea(p) >= minBlock);
   const remnants = [...pieces.filter((p) => polygonArea(p) < minBlock), ...slivers];
@@ -135,15 +247,50 @@ export function generateRoads(input: RoadInput): RoadResult {
       violations.push({ ruleId: req.ruleId, title: req.title, citation: req.citation, comparator: 'min', unit: 'degrees', required: req.value, provided: j.angle, delta: j.angle - req.value, geometryRef: j.ids.join('+') });
     }
   }
-  if (!rules.rules.has('road.intersection.angle.min')) notes.push('No intersection angle standard in the selected rulesets; junction angles are reported, not checked.');
+  // Standards that only some rulesets carry. Where none is loaded the result says so, rather than passing.
+  const unchecked: UncheckedStandard[] = OPTIONAL_STANDARDS.filter((o) => !has(o.ruleId)).map((o) => ({ ...o, reason: 'not checked: no standard loaded' }));
+  for (const r of roads) {
+    if (has('road.centreline.radius.min') && r.minRadius !== null) {
+      const req = resolveIfApplicable(rules, 'road.centreline.radius.min', { roadClass: r.roadClass }, opts);
+      const v = req && check(req, r.minRadius, r.id); if (v) violations.push(v);
+    }
+    if (has('road.reverseCurve.tangent.min') && r.alignment) {
+      const req = resolveIfApplicable(rules, 'road.reverseCurve.tangent.min', { roadClass: r.roadClass }, opts);
+      for (const t of req ? reverseCurveTangents(r.alignment) : []) { const v = check(req!, t.length, r.id); if (v) violations.push(v); }
+    }
+    if (has('road.culdesac.length.max') && bulbs.some((b) => b.roadId === r.id) && junctions.some((j) => j.ids[0] === r.id)) {
+      const req = resolveIfApplicable(rules, 'road.culdesac.length.max', { roadClass: r.roadClass }, opts);
+      const v = req && check(req, r.length, r.id); if (v) violations.push(v);
+    }
+  }
+  if (has('road.intersection.spacing.min')) {
+    for (const r of roads) {
+      const req = resolveIfApplicable(rules, 'road.intersection.spacing.min', { roadClass: r.roadClass }, opts);
+      if (!req) continue;
+      const stations = junctions.filter((j) => j.ids.includes(r.id)).map((j) => stationOf(r.centreline, j.at)).sort((a, b) => a - b);
+      for (let i = 1; i < stations.length; i++) { const v = check(req, stations[i]! - stations[i - 1]!, r.id); if (v) violations.push(v); }
+    }
+  }
+  if (unchecked.length) notes.push(`Not checked, no standard loaded: ${unchecked.map((u) => u.title.toLowerCase()).join('; ')}.`);
   if (roads.some((r) => r.requirement.status !== 'verified')) notes.push('Right-of-way widths come from rules not yet verified against their source.');
 
   const siteArea = polygonArea(site), roadArea = totalArea(rowUnion), blockArea = totalArea(blocks);
   return {
-    roads, row: rowUnion, blocks, remnants, junctions,
+    roads, row: rowUnion, blocks, remnants, junctions, bulbs, cornerRadius, unchecked,
     metrics: { siteArea, roadArea, roadPercent: (roadArea / siteArea) * 100, blockArea, blocks: blocks.length, roadLength: roads.reduce((s, r) => s + r.length, 0) },
     violations, notes,
   };
+}
+
+/** Distance along a polyline to the point nearest `p`. */
+function stationOf(points: readonly Pt[], p: Pt): number {
+  let best = { d: Infinity, s: 0 }, run = 0;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = points[i]!, b = points[i + 1]!, c = closestOnSegment(p, a, b);
+    if (c.dist < best.d) best = { d: c.dist, s: run + Math.hypot(c.pt.x - a.x, c.pt.y - a.y) };
+    run += Math.hypot(b.x - a.x, b.y - a.y);
+  }
+  return best.s;
 }
 
 function angleBetween(u: Pt, v: Pt): number {

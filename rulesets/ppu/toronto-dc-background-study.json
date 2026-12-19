@@ -1,0 +1,112 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "ppu/toronto-dc-background-study",
+  "name": "Toronto persons per unit by unit type (development charge background study)",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "City of Toronto Development Charges Background Study, Hemson Consulting, consolidated report dated May 30, 2023",
+  "sourceVersion": "Consolidated report May 30, 2023 (adopted charges); forecast PPUs from the April 2022 draft",
+  "sourceUrl": "https://www.toronto.ca/wp-content/uploads/2023/06/983d-Toronto-DCBStudy-30May23.pdf",
+  "review": "Numbers read from the PDF text on 2026-12-19. The 3.69, 3.05, 1.53, 2.16, 1.41 and 1.00 factors reproduce the ratios between the unit-type charges in Chapter 415 Schedule A-3 (for example 113,271 / 137,040 x 3.69 = 3.05). Other GTA regions are not included: their studies could not be fetched (see rulesets/OPEN_QUESTIONS.md).",
+  "rules": [
+    {
+      "id": "ppu.persons",
+      "title": "Persons per unit used to calculate Toronto development charges, by unit type",
+      "unit": "none",
+      "comparator": "max",
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "category",
+          "type": "string",
+          "enum": [
+            "single-semi",
+            "multiple-2plus-bed",
+            "multiple-1bed-bach",
+            "apartment-2plus-bed",
+            "apartment-1bed-bach",
+            "dwelling-room"
+          ],
+          "description": "Unit type category. single-semi, multiple-2plus-bed, multiple-1bed-bach, apartment-2plus-bed, apartment-1bed-bach or dwelling-room."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Development Charges Background Study, Hemson Consulting, consolidated report dated May 30, 2023",
+        "clause": "Table 9 (Calculated City-wide Development Charges, Residential Development Charges by Unit Type), note (1); columns Singles & Semis, Multiples 2+, Multiples 1, Apartments 2+, Apartments 1, Dwelling Room",
+        "text": "(1) Based on Persons Per Unit Of: 3.69 3.05 1.53 2.16 1.41 1.00",
+        "url": "https://www.toronto.ca/wp-content/uploads/2023/06/983d-Toronto-DCBStudy-30May23.pdf"
+      },
+      "cases": [
+        {
+          "when": "category == 'single-semi'",
+          "value": 3.69,
+          "note": "Singles and semis"
+        },
+        {
+          "when": "category == 'multiple-2plus-bed'",
+          "value": 3.05,
+          "note": "Multiples, 2 or more bedrooms"
+        },
+        {
+          "when": "category == 'multiple-1bed-bach'",
+          "value": 1.53,
+          "note": "Multiples, 1 bedroom and bachelor"
+        },
+        {
+          "when": "category == 'apartment-2plus-bed'",
+          "value": 2.16,
+          "note": "Apartments, 2 or more bedrooms"
+        },
+        {
+          "when": "category == 'apartment-1bed-bach'",
+          "value": 1.41,
+          "note": "Apartments, 1 bedroom and bachelor"
+        },
+        {
+          "when": "category == 'dwelling-room'",
+          "value": 1.0,
+          "note": "Dwelling room"
+        }
+      ],
+      "notes": "Persons per unit are planning assumptions from the Toronto development charge background study (2016 Census basis), not a by-law standard. The by-law rates in Chapter 415 Schedule A-3 carry the same ratios between unit types. Not a Toronto-wide household size: use for a first estimate only."
+    },
+    {
+      "id": "ppu.persons.forecast",
+      "title": "Persons per unit used in the Toronto development charge population forecast, by unit type",
+      "unit": "none",
+      "comparator": "max",
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "category",
+          "type": "string",
+          "enum": [
+            "single-semi",
+            "row",
+            "apartment"
+          ]
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto Development Charges Background Study, Hemson Consulting, draft dated April 2022",
+        "clause": "Appendix A.1, section D (Person Per Unit Assumptions); Appendix A.1 residential forecast table, PPU Assumptions row",
+        "text": "The PPUs by unit type are as follows: Single and Semi: 3.69 Rows: 2.90 Apartments: 1.75",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/04/8e7e-DC-Background-Study-Draft-April-2022.pdf"
+      },
+      "cases": [
+        {
+          "when": "category == 'single-semi'",
+          "value": 3.69
+        },
+        {
+          "when": "category == 'row'",
+          "value": 2.9
+        },
+        {
+          "when": "category == 'apartment'",
+          "value": 1.75
+        }
+      ],
+      "notes": "Forecast basis for newly constructed units in the April 2022 draft study. Check against the final consolidated study before relying on it [VERIFY]."
+    }
+  ]
+}

@@ -42,8 +42,7 @@ Where a reading is a matter of judgement, the ruleset exposes it as an
    setbacks read the same as RA. The placer puts one building on each lot, so
    separation between buildings (15.10.40.80) is in the ruleset but not
    checked, and the 15.0 m separation from RD and RS lots (15.10.40.80(3))
-   is not transcribed yet. Lot frontage for the placer is the
-   length of the front lot lines, not the 800.50(445) measurement. Indoor
+   is not transcribed yet. Indoor
    amenity (2.0 m² per unit) and the 25 percent green roof cap are not
    checked.
 8. **Park block frontage, depth and slope limits.** The Ottawa Park
@@ -71,6 +70,75 @@ Where a reading is a matter of judgement, the ruleset exposes it as an
     the purpose for which land is intended to be used, except as an Act
     requires. Please decide which governs for a plan to be registered, and
     whether the default should be off, with labels only on the draft plan.
+
+### Development yield: parkland, persons per unit, density targets
+
+Items Y1 to Y8 come from the development yield work (`src/yield`).
+
+- **Y1. Toronto 20 per cent ceiling over 5 ha.** Chapter 415-23C and 415-24B(1)(c)
+  allow up to 20 per cent for sites over 5 ha, above the 15 per cent in Planning
+  Act s.42(3.3)(b). `computeParkland` applies the lesser, citing the Act, and
+  notes it. Please confirm Toronto's practice under s.42(3.4) (deemed amendment).
+- **Y2. Toronto counts "dwelling units proposed"; the Act counts net residential
+  units.** The calculation uses net units (proposed less existing less affordable
+  and attainable), because the Act's ceiling governs. Please confirm how Toronto
+  counts units on a redevelopment site.
+- **Y3. Cash-in-lieu rate under the alternative rate.** The Act values a payment
+  at 1 ha per 1,000 net units (42(6.0.1)); Toronto 415-24B sets only ceilings and a
+  5 per cent floor. The calculation takes the lesser of the by-law land rate, the
+  Act's 1 ha per 1,000 units and the ceilings, and returns a land equivalent.
+  Please confirm that reading.
+- **Y4. Mixed use.** Toronto 415-22C allocates the rates by floor space. For the
+  alternative rate the calculation applies it to the net residential units and
+  keeps the base rate on the non-residential share. No source found; please confirm.
+- **Y5. Non-residential rate.** All non-residential floor space is treated as
+  commercial or industrial (2 per cent). Institutional and other uses take the
+  higher rate under s.42(1). Please decide whether to split these.
+- **Y6. Attainable units.** Whether "attainable residential units" (Development
+  Charges Act, 1997, s.4.1(1)) are in force was not checked. The user enters the
+  count of units to exclude.
+- **Y7. Persons per unit outside Toronto.** No Peel, York, Halton or Durham
+  values are shipped: their background studies could not be read. A reviewer
+  should add `rulesets/ppu/<region>.json` from each study's PPU table. The
+  Toronto forecast PPUs (3.69, 2.90, 1.75) are from the April 2022 draft and
+  need checking against the final study.
+- **Y8. Growth Plan status and density basis.** The Provincial Planning
+  Statement, 2024 is understood to have replaced the Growth Plan; confirm before
+  presenting the Growth Plan targets as current. Also confirm whether the
+  default basis for people and jobs per hectare should be "gross less natural
+  heritage and hazard lands" (as Growth Plan 2.2.7.3 measures) or plain gross
+  (PPS 2.3.1.5).
+11. **Toronto local street geometry: no published values found.** DIPS (Nov
+    2005), the Curb Radii guideline and the Sewer and Watermain criteria give
+    cross-sections, the turning circle and the curb return range (now in
+    `toronto-dips/local-streets.json`), but none of the free Toronto documents
+    read gives: minimum centreline radius, minimum tangent between reverse
+    curves, minimum intersection angle, minimum intersection spacing, or a
+    maximum cul-de-sac length. Probably TAC, Geometric Design Guide for
+    Canadian Roads, or a Toronto Transportation Services direction. The road
+    generator checks `road.centreline.radius.min`,
+    `road.reverseCurve.tangent.min`, `road.intersection.angle.min`,
+    `road.intersection.spacing.min` and `road.culdesac.length.max` when a
+    ruleset supplies them, and reports "not checked: no standard loaded"
+    otherwise. No value is assumed. Please supply the source and values.
+12. **Curb return radius at the right-of-way edge.** The 4.0 m and 15.0 m
+    values (Road Engineering Design Guidelines, 6.4.1) are *typical* curb
+    radii for the pavement edge, not limits. Plot rounds the right-of-way edge
+    at junctions with the minimum (user-adjustable) as a drafting
+    simplification; the street line radius that follows from a curb radius
+    and a 5.75 m boulevard is zero. Please say whether the right-of-way corner
+    needs its own rule (a daylighting triangle or street line radius).
+13. **Cul-de-sac radius, "equals" read as a minimum.** The Sewer and Watermain
+    criteria say the street line radius "equals" 15.25 m and the curb radius
+    "equals" 12.5 m; DIPS 3.5 says "minimum radius of 12.5m". All three are
+    stored as minimums. A temporary turning circle (15 m street line, road to
+    be extended) is not modelled.
+14. **Lot centreline for frontage on curved lots (800.50(435), (445)).** The
+    lot generator measures frontage across the bisector of the two side lot
+    lines at the front yard setback; the by-law centreline joins the midpoints
+    of the front and rear lot lines. On pie-shaped lots the two agree within
+    about 2 to 3 percent (`lotFrontageAtSetback` implements the by-law line).
+    Please say whether the generator should switch to the by-law line.
 
 ## Decided (2026-12-18)
 

@@ -67,6 +67,7 @@ export function Canvas() {
   }, [fitKey, viewport.w, viewport.h]); // eslint-disable-line react-hooks/exhaustive-deps
   const subMode = doc.mode === 'subdivision';
   const streets = liveStreets ?? doc.streets;
+  const smooth = useMemo(() => new Map((sub.roads?.roads ?? []).map((r) => [r.id, r.centreline])), [sub.roads]);
   const [hover, setHover] = useState<SnapResult | null>(null);
   const pan = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; button: number; lx: number; ly: number } | null>(null);
   const gis = useStore((s) => s.gis);
@@ -243,6 +244,8 @@ export function Canvas() {
                   parking: sub.fabric?.parking ?? [],
                   row: sub.roads?.row ?? [],
                   streets,
+                  smooth,
+                  bulbs: sub.roads?.bulbs,
                   typologyIndex: new Map(doc.lotMix.typologies.map((t, i) => [t.id, i])),
                   colourBy: lotColour,
                   selectedLot: selection.lot,
@@ -347,7 +350,7 @@ export function Canvas() {
             })}
             {subMode && !drawing && !streetDraft && !placingStation && streets.map((st) => {
               const sel = selection.street === st.id;
-              const flat = st.points.flatMap((p) => { const q = worldToScreen(p, view); return [q.x, q.y]; });
+              const flat = (smooth.get(st.id) ?? st.points).flatMap((p) => { const q = worldToScreen(p, view); return [q.x, q.y]; });
               return (
                 <Line
                   key={`st${st.id}`}

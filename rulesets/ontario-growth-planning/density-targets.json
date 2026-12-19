@@ -1,0 +1,140 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "ontario-growth-planning/density-targets",
+  "name": "Ontario density targets: Growth Plan (GGH) and Provincial Planning Statement 2024",
+  "jurisdiction": "Province of Ontario",
+  "document": "Growth Plan for the Greater Golden Horseshoe and Provincial Planning Statement, 2024",
+  "sourceVersion": "Growth Plan office consolidation August 28, 2020; PPS 2024 (October 2024 PDF); checked 2026-12-19",
+  "sourceUrl": "https://www.ontario.ca/document/growth-plan-greater-golden-horseshoe/where-and-how-grow",
+  "review": "Text copied from the ontario.ca page and PDF on the date above. List markers (a, b, c) are dropped from the Growth Plan text by the web page. Not yet reviewed by a second person. Whether the Growth Plan is revoked in whole or part needs confirming.",
+  "rules": [
+    {
+      "id": "density.target.growthPlan.mtsa.peopleAndJobsPerHa",
+      "title": "Growth Plan minimum density target, major transit station areas (residents and jobs per hectare)",
+      "unit": "none",
+      "comparator": "min",
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "transit",
+          "type": "string",
+          "enum": [
+            "subway",
+            "lrt-brt",
+            "go-rail"
+          ]
+        }
+      ],
+      "citation": {
+        "document": "Growth Plan for the Greater Golden Horseshoe, 2019 (office consolidation August 28, 2020)",
+        "clause": "2.2.4.3",
+        "text": "Major transit station areas on priority transit corridors or subway lines will be planned for a minimum density target of: 200 residents and jobs combined per hectare for those that are served by subways; 160 residents and jobs combined per hectare for those that are served by light rail transit or bus rapid transit; or 150 residents and jobs combined per hectare for those that are served by the GO Transit rail network.",
+        "url": "https://www.ontario.ca/document/growth-plan-greater-golden-horseshoe/where-and-how-grow"
+      },
+      "cases": [
+        {
+          "when": "transit == 'subway'",
+          "value": 200
+        },
+        {
+          "when": "transit == 'lrt-brt'",
+          "value": 160
+        },
+        {
+          "when": "transit == 'go-rail'",
+          "value": 150
+        }
+      ],
+      "notes": "The Provincial Planning Statement, 2024 took effect October 20, 2024 and replaced the Growth Plan for policy purposes [VERIFY]; official plans may still carry these targets. Measured over the delineated station area, not a single lot."
+    },
+    {
+      "id": "density.target.growthPlan.designatedGreenfield.peopleAndJobsPerHa",
+      "title": "Growth Plan minimum density target, designated greenfield area (residents and jobs per hectare)",
+      "unit": "none",
+      "comparator": "min",
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "municipalityGroup",
+          "type": "string",
+          "enum": [
+            "regions-50",
+            "counties-40"
+          ],
+          "description": "regions-50: Barrie, Brantford, Guelph, Hamilton, Orillia, Peterborough, Durham, Halton, Niagara, Peel, Waterloo, York. counties-40: Kawartha Lakes, Brant, Dufferin, Haldimand, Northumberland, Peterborough County, Simcoe, Wellington."
+        }
+      ],
+      "citation": {
+        "document": "Growth Plan for the Greater Golden Horseshoe, 2019 (office consolidation August 28, 2020)",
+        "clause": "2.2.7.2",
+        "text": "The minimum density target applicable to the designated greenfield area of each upper- and single-tier municipality is as follows: The Cities of Barrie, Brantford, Guelph, Hamilton, Orillia and Peterborough and the Regions of Durham, Halton, Niagara, Peel, Waterloo and York will plan to achieve within the horizon of this Plan a minimum density target that is not less than 50 residents and jobs combined per hectare; and The City of Kawartha Lakes and the Counties of Brant, Dufferin, Haldimand, Northumberland, Peterborough, Simcoe and Wellington will plan to achieve within the horizon of this Plan a minimum density target that is not less than 40 residents and jobs combined per hectare.",
+        "url": "https://www.ontario.ca/document/growth-plan-greater-golden-horseshoe/where-and-how-grow"
+      },
+      "cases": [
+        {
+          "when": "municipalityGroup == 'regions-50'",
+          "value": 50
+        },
+        {
+          "when": "municipalityGroup == 'counties-40'",
+          "value": 40
+        }
+      ],
+      "notes": "The target is measured over the whole designated greenfield area of the upper- or single-tier municipality, excluding natural heritage features, floodplains and other areas listed in 2.2.7.3. It is not a lot-by-lot requirement; Plot reports it as a comparison."
+    },
+    {
+      "id": "density.target.pps2024.mtsa.peopleAndJobsPerHa",
+      "title": "PPS 2024 minimum density target, major transit station areas on higher order transit corridors (residents and jobs per hectare)",
+      "unit": "none",
+      "comparator": "min",
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "transit",
+          "type": "string",
+          "enum": [
+            "subway",
+            "lrt-brt",
+            "go-rail"
+          ]
+        }
+      ],
+      "citation": {
+        "document": "Provincial Planning Statement, 2024",
+        "clause": "2.4.2.2",
+        "text": "Within major transit station areas on higher order transit corridors, planning authorities shall plan for a minimum density target of: a) 200 residents and jobs combined per hectare for those that are served by subways; b) 160 residents and jobs combined per hectare for those that are served by light rail or bus rapid transit; or c) 150 residents and jobs combined per hectare for those that are served by commuter or regional rail.",
+        "url": "https://www.ontario.ca/files/2024-10/mmah-provincial-planning-statement-en-2024-10-23.pdf"
+      },
+      "cases": [
+        {
+          "when": "transit == 'subway'",
+          "value": 200
+        },
+        {
+          "when": "transit == 'lrt-brt'",
+          "value": 160
+        },
+        {
+          "when": "transit == 'go-rail'",
+          "value": 150
+        }
+      ],
+      "notes": "go-rail stands for commuter or regional rail in the PPS wording."
+    },
+    {
+      "id": "density.target.pps2024.designatedGrowthAreas.peopleAndJobsPerGrossHa",
+      "title": "PPS 2024 encouraged density target, designated growth areas (residents and jobs per gross hectare)",
+      "unit": "none",
+      "comparator": "min",
+      "status": "transcribed",
+      "citation": {
+        "document": "Provincial Planning Statement, 2024",
+        "clause": "2.3.1.5",
+        "text": "Planning authorities are encouraged to establish density targets for designated growth areas, based on local conditions. Large and fast-growing municipalities are encouraged to plan for a target of 50 residents and jobs per gross hectare in designated growth areas.",
+        "url": "https://www.ontario.ca/files/2024-10/mmah-provincial-planning-statement-en-2024-10-23.pdf"
+      },
+      "value": 50,
+      "notes": "Encouraged, not required, and only for large and fast-growing municipalities."
+    }
+  ]
+}

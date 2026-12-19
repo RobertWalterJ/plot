@@ -175,6 +175,15 @@ Stall count by type, required versus provided table, landscape area and percenta
 
 ---
 
+### 6.3 Curved streets, turning circles and corners
+
+- A centreline is a chain of tangents and circular curves (`src/geometry/alignment.ts`). A sketched street keeps its vertices; corners are rounded by a radius (a design default, editable per street, 0 for sharp) and sampled to a polyline for the generators.
+- A street end that is not joined to anything can take a turning circle. Its street line and curb radii, and the boulevard width, come from the engineering ruleset (`road.culdesac.*`); with no such rules the end stays square and a note says so.
+- Where streets meet, and where a stem meets its turning circle, the right-of-way edge is rounded by the curb return radius (design choice held to `road.curbReturn.radius.min` and `.max` where a ruleset has them). A street that ends on another stops at that street's centreline.
+- Minimum centreline radius, tangent between reverse curves, intersection angle and spacing, and maximum cul-de-sac length are checked only where a ruleset supplies them; otherwise the result lists them as "not checked: no standard loaded".
+- Curvilinear, crescent and court patterns are in `src/principles/curvilinear.ts`; their lot depth, spacing, sway and tightest curve are design defaults in `patterns/presets.json`, not standards.
+- Frontage on curved lots under Toronto 569-2013 is the chord at the front yard setback (800.50(445)); see `src/generators/lots/frontage.ts`.
+
 ## 7. Lot fabric generator (`lot_fabric`)
 
 This is the heart of the subdivision side.
@@ -494,3 +503,29 @@ Check every licence before adding a dependency. Prefer MIT, BSD, Apache 2.0 or B
 - Parking Solver (free Grasshopper plugin) and the McNeel forum parking generator script: bay-packing logic.
 - TestFit and Giraffe help pages: UI patterns for islands, open edges and per-edge handles.
 
+---
+
+## 18. Development yield and preliminary site analysis
+
+A planner can test a parcel quickly, with or without a layout. Code is `src/yield/` (pure functions, no UI imports); research and sources are in `research/development-yield.md`.
+
+### 18.1 Principles
+- Every number is a `Metric` with a `source`: a ruleset rule with its citation and status, user input, measured from layout, an assumption, or derived from named metrics.
+- Standards live in rulesets, never in code: Planning Act parkland (`rulesets/ontario-planning-act/parkland.json`), Toronto Chapter 415 (`rulesets/toronto-parkland/`), persons per unit (`rulesets/ppu/`), density targets (`rulesets/ontario-growth-planning/`). Uncertain values go to `rulesets/OPEN_QUESTIONS.md` (items Y1 to Y8). Development charge rates are never shipped; the user enters a table.
+- A broken limit is a `Violation` (ruleId, citation, required, provided, delta, geometryRef), the same shape the relief schedule reads.
+- Nothing is rounded until display or CSV export.
+
+### 18.2 API
+- `buildLandBudget({ gross, takeouts, nonResidentialBlocks?, residentialArea? })`: takeout kinds natural-heritage-hazard, buffer, row, stormwater, park, school, walkway, reserve, other. Lines (area, percent of gross, source) add up to gross; net developable and net residential follow. Over-allocation is reported, not hidden.
+- `computeYield(input)`: units by type, floor area (layout total or per-unit averages), FSI and coverage, density three ways (gross, net developable, net residential), population (persons per unit from a ruleset or a user table), jobs (entered or floor area per job), people and jobs per hectare against a ruleset target, parking required (ruleset rate rules; not available for Toronto until Table 200.5.10.1 is transcribed) and provided, amenity area, parkland (below), optional development charge estimate from a user table. Returns `metrics`, `byKey`, `land`, `parkland`, `violations`, `notes`.
+- `computeParkland(...)`: Planning Act s.42 or s.51.1 path, optional municipal policy on top (Toronto provided). Base rate, alternative rate (1 ha per 600 net units; cash at 1 ha per 1,000), ceilings of 10 and 15 per cent, affordable A/B ratio, exemptions, greater-of, land equivalent and an optional cash value from a user land value. The lesser of the by-law and the Act governs.
+- `quickYield({ parcelAreaM2, takeouts, mix, method, ... })`: no layout. Each assumption is a (min, likely, max) range; low takes the least productive value of each, so low <= likely <= high by construction. Methods: density, fsi, lots. Always labelled an estimate.
+- `compareScenarios([yieldA, yieldB, ...])`: rows with values, deltas and percent deltas against the first.
+- Export: `yieldReport` (plain object, sources spelled out), `yieldCsv`, `landBudgetCsv`, `comparisonCsv`.
+- `quickZoningRuleset(form)` and `quickZoningFromRuleset(rules)`: the dozen standards a yield test needs, as a form, converted to a valid ruleset with "User input" citations that the lot, massing and yield modules read unchanged.
+
+### 18.3 What the UI needs (not built yet)
+A land budget table; a yield panel grouped by topic, each value with a source tooltip (use `describeSource`); a quick yield form with range inputs; a scenario table with deltas; Quick zoning fields from `QUICK_ZONING_STANDARDS`; CSV download buttons. Show `notes` and `violations` beside the numbers they concern. Rulesets load through `src/yield/rulesets.ts`; they are not yet in `rulesets/index.json`.
+
+### 18.4 Not covered
+Development charge rates and indexing, parking rates for Toronto, persons per unit outside Toronto, school and open-space needs by population, and credits for earlier parkland conveyances (s.42(7)).

@@ -1,5 +1,5 @@
 {
-  "description": "Preset rulesets for the by-law picker. Each preset loads one or more ruleset files together. kind 'zoning' is a municipal by-law; 'accessibility' is a provincial or state standard used alongside one; 'engineering' holds road and servicing standards. 'aliases' are older preset ids, kept so saved projects still open. Users can also start a custom ruleset from any preset or from the template.",
+  "description": "Preset rulesets for the by-law picker. Each preset loads one or more ruleset files together. kind 'zoning' is a municipal by-law; 'accessibility' is a provincial or state standard used alongside one; 'engineering' holds road and servicing standards. 'aliases' are older preset ids, kept so saved projects still open. Users can also start a custom ruleset from any preset or from the template. 'pairsWith' on a zoning preset names the engineering preset to use with it.",
   "presets": [
     {
       "id": "toronto-569-2013",
@@ -14,7 +14,10 @@
       "aliases": [
         "toronto-569-2013/chapter-200-parking"
       ],
-      "default": true
+      "default": true,
+      "pairsWith": [
+        "toronto-dips/local-streets"
+      ]
     },
     {
       "id": "ontario-191-11/accessible-parking",
@@ -35,6 +38,15 @@
         "example/road-classes.json"
       ],
       "default": true
+    },
+    {
+      "id": "toronto-dips/local-streets",
+      "label": "Toronto: DIPS local residential streets (ROW, turning circle, curb return)",
+      "kind": "engineering",
+      "jurisdiction": "City of Toronto, Ontario",
+      "files": [
+        "toronto-dips/local-streets.json"
+      ]
     }
   ],
   "template": "template/template.json"

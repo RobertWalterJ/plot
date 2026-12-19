@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
 import { walk } from '../core/zones.ts';
 import { DEFAULTS } from './defaults.ts';
-import { bindingFor } from './docmodel.ts';
+import { bindingFor, centrelinesOf } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
@@ -38,7 +38,7 @@ export function useSubdivision() {
       const binding = bindingFor(useStore.getState().doc, doc.zones.id);
       r.run('roads', {
         site: polygon(ring),
-        streets: streets.map((s) => ({ id: s.id, roadClass: s.roadClass, points: s.points })),
+        streets: centrelinesOf(streets),
         binding,
         minBlockArea: DEFAULTS.minBlockArea,
       }, (res) => useStore.getState().applyRoads(res.result, res.wallMs),

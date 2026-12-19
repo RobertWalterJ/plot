@@ -786,6 +786,45 @@ try {
     check(!!rail && rail.y < 60, 'the step rail stays at the top on a narrow screen');
   });
 
+  // Curved streets: the sample suburb on the Toronto road standards, then the Curvilinear pattern.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', deviceScaleFactor: 2 });
+    const pg = await ctx.newPage();
+    await guardNetwork(pg, {});
+    const errs = [];
+    pg.on('pageerror', (e) => errs.push(String(e)));
+    pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    await pg.goto(url);
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+    await pg.getByTestId('empty-suburb').click();
+    const lotsOf = () => pg.evaluate(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent));
+    await pg.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 20, null, { timeout: 30000 });
+    await pg.getByTestId('pattern-chip-curvilinear').click();
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    const n = await lotsOf();
+    check(n > 20, `the sample suburb with the Curvilinear pattern has lots (${n})`);
+    check((await pg.getByTestId('pattern-chip-curvilinear').getAttribute('aria-pressed')) === 'true', 'the Curvilinear chip is pressed');
+    check((await pg.getByTestId('pattern-chip-crescent').count()) === 1, 'there is a Crescent chip');
+    await pg.mouse.move(1100, 700);
+    mkdirSync(dirname(process.env.E2E_SHOT_CURVES ?? '/tmp/plot-curves-light.png'), { recursive: true });
+    await pg.screenshot({ path: process.env.E2E_SHOT_CURVES ?? '/tmp/plot-curves-light.png' });
+    console.log('screenshot: curves light');
+    // Select a street: the card shows a radius and a cul-de-sac toggle.
+    const FIT = { l: 372, t: 64, r: 16, b: 80 };
+    const sc = Math.min((1280 - FIT.l - FIT.r - 96) / 462, (800 - FIT.t - FIT.b - 96) / 310);
+    const S = (wx, wy) => [FIT.l + (1280 - FIT.l - FIT.r) / 2 + (wx - 219) * sc, FIT.t + (800 - FIT.t - FIT.b) / 2 - (wy - 155) * sc];
+    // Close-up of the turning circle at the end of the court from (198, 159) to (219, 237).
+    const [zx, zy] = S(217, 224);
+    await pg.mouse.move(zx, zy);
+    for (let i = 0; i < 9; i++) { await pg.mouse.wheel(0, -240); await pg.waitForTimeout(40); }
+    await pg.mouse.move(1150, 740);
+    await pg.waitForTimeout(500);
+    await pg.screenshot({ path: process.env.E2E_SHOT_CULDESAC ?? '/tmp/plot-curves-culdesac.png' });
+    console.log('screenshot: cul-de-sac close-up');
+    check(errs.length === 0, `no console errors on the curved sample ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+
   const stored = await page.evaluate(() => Object.keys(localStorage));
   check(stored.every((k) => k.startsWith('plot:')), `storage keys are prefixed (${stored.join(', ')})`);
   check(errors.length === 0, `no console errors ${errors.join(' | ')}`);

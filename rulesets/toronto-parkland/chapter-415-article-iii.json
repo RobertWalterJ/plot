@@ -1,0 +1,332 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "toronto-parkland/chapter-415-article-iii",
+  "name": "Toronto Municipal Code Chapter 415, Article III: parkland dedication and cash-in-lieu",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+  "sourceVersion": "Chapter 415 as shown on toronto.ca, footer July 30, 2026 (checked 2026-12-19). Article III enacted by By-law 1144-2022.",
+  "sourceUrl": "https://www.toronto.ca/legdocs/municode/1184_415.pdf",
+  "review": "Clause text copied from the Municipal Code PDF on the date above. Not yet reviewed by a second person. Planning Act ceilings (ontario-planning-act/parkland) apply on top of this article.",
+  "rules": [
+    {
+      "id": "parkland.toronto.base.percent",
+      "title": "Parkland conveyance, base rate (Toronto)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+        "clause": "415-22A, 415-22B",
+        "text": "As a condition of development of land the owner of the land shall convey or cause to be conveyed to the City, land for park or other public recreational purposes in the following manner: A. For residential uses, land equal to 5 percent of the land to be developed. As a condition of development of land the owner of the land shall convey or cause to be conveyed to the City, land for park or other public recreational purposes in the following manner: B. For non–residential uses, land equal to 2 percent of the land to be developed.",
+        "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "enum": [
+            "residential",
+            "non-residential"
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "when": "use == 'residential'",
+          "value": 5,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-22A",
+            "text": "As a condition of development of land the owner of the land shall convey or cause to be conveyed to the City, land for park or other public recreational purposes in the following manner: A. For residential uses, land equal to 5 percent of the land to be developed.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        },
+        {
+          "when": "use == 'non-residential'",
+          "value": 2,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-22B",
+            "text": "As a condition of development of land the owner of the land shall convey or cause to be conveyed to the City, land for park or other public recreational purposes in the following manner: B. For non–residential uses, land equal to 2 percent of the land to be developed.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        }
+      ],
+      "notes": "415-22C allocates the two rates proportionally by floor space where one parcel has both uses. The article states these as the amount required, not as a ceiling; the comparator is max only because the statute caps what a by-law may require."
+    },
+    {
+      "id": "parkland.toronto.alt.hectares",
+      "title": "Alternative parkland rate: hectares per block of dwelling units (Toronto)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+        "clause": "415-23",
+        "text": "Despite § 415-22A, as a condition of development of land for residential use in a parkland acquisition priority area, the owner of the land shall convey or cause to be conveyed to the City, the greater of the amount set out in § 415-22A, or land at a rate of 0.4 hectares for each 300 dwelling units proposed provided that:",
+        "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.4,
+      "notes": "Applies in a parkland acquisition priority area. Read with parkland.toronto.alt.perUnits: 0.4 hectares for each 300 dwelling units proposed. Unit: hectares."
+    },
+    {
+      "id": "parkland.toronto.alt.perUnits",
+      "title": "Alternative parkland rate: dwelling units per block (Toronto)",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+        "clause": "415-23",
+        "text": "Despite § 415-22A, as a condition of development of land for residential use in a parkland acquisition priority area, the owner of the land shall convey or cause to be conveyed to the City, the greater of the amount set out in § 415-22A, or land at a rate of 0.4 hectares for each 300 dwelling units proposed provided that:",
+        "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+      },
+      "status": "transcribed",
+      "value": 300,
+      "notes": "See parkland.toronto.alt.hectares."
+    },
+    {
+      "id": "parkland.toronto.alt.cap.percent",
+      "title": "Ceiling on alternative-rate dedication, percent of development site net of road conveyances (Toronto)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+        "clause": "415-23",
+        "text": "Despite § 415-22A, as a condition of development of land for residential use in a parkland acquisition priority area, the owner of the land shall convey or cause to be conveyed to the City, the greater of the amount set out in § 415-22A, or land at a rate of 0.4 hectares for each 300 dwelling units proposed provided that:",
+        "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "siteAreaHa",
+          "type": "number",
+          "description": "Development site area net of conveyances for public road purposes, in hectares."
+        },
+        {
+          "name": "toc",
+          "type": "boolean",
+          "description": "True where the land is designated transit-oriented community land."
+        }
+      ],
+      "cases": [
+        {
+          "when": "toc && siteAreaHa <= 5",
+          "value": 10,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-23D",
+            "text": "D. Despite §§ 415-23A, 415-23B, and 415-23C, for sites five hectares or less in area located on land designated as transit-oriented community land, the parkland dedication will not be less than 5 percent or exceed 10 percent of the development site.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        },
+        {
+          "when": "toc && siteAreaHa > 5",
+          "value": 15,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-23E",
+            "text": "E. Despite §§ 415-23A, 415-23B, and 415-23C, for sites greater than five hectares in area located on land designated as transit-oriented community land, the parkland dedication will not be less than 5 percent or exceed 15 percent of the development site.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        },
+        {
+          "when": "siteAreaHa < 1",
+          "value": 10,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-23A",
+            "text": "A. For sites less than one hectare in size, the parkland dedication will not exceed 10 percent of the development site, net of any conveyances for public road purposes.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        },
+        {
+          "when": "siteAreaHa <= 5",
+          "value": 15,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-23B",
+            "text": "B. For sites one hectare to five hectares in size, the parkland dedication will not exceed 15 percent of the development site, net of any conveyances for public road purposes.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        },
+        {
+          "when": "siteAreaHa > 5",
+          "value": 20,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-23C",
+            "text": "C. For sites greater than five hectares in size, the parkland dedication will not exceed 20 percent of the development site, net of any conveyances for public road purposes.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        }
+      ],
+      "notes": "The 20 per cent ceiling for sites over five hectares is above the 15 per cent ceiling in Planning Act s.42(3.3)(b); the statute governs (s.42(3.4) deems the by-law amended). See OPEN_QUESTIONS.md."
+    },
+    {
+      "id": "parkland.toronto.cash.cap.percent",
+      "title": "Ceiling on cash-in-lieu where the alternative rate applies, percent of the value of the development site net of road conveyances (Toronto)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+        "clause": "415-24B(1)",
+        "text": "B. Despite § 415-23, where the size, shape or location of land proposed for parkland dedication in parkland acquisition priority area is deemed by Council to be unsuitable for parks or public recreation purposes, Council may require payment of cash-in-lieu of land, provided: (1) that the value of the cash-in-lieu does not exceed: (a) Ten percent of the value of the development site, net of any conveyances for public road purposes, for sites less than one hectare in size or, for land designated as transit-oriented community land, for sites five hectares or less in size. (b) Fifteen percent of the value of the development site, net of any conveyances for public road purposes, for sites one hectare to five hectares in size or, for land designated as transit-oriented community land, for sites greater than five hectares in size. (c) Twenty percent of the value of the development site, net of any conveyances for public road purposes, for sites over five hectares in size that are not on land designated transit-oriented community land. (2) In no case, will the residential parkland dedication, cash-in-lieu or combination thereof, be less than 5 percent of the development site or the value of the development site, net of any conveyances for public road purposes.",
+        "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "siteAreaHa",
+          "type": "number",
+          "description": "Development site area net of conveyances for public road purposes, in hectares."
+        },
+        {
+          "name": "toc",
+          "type": "boolean",
+          "description": "True where the land is designated transit-oriented community land."
+        }
+      ],
+      "cases": [
+        {
+          "when": "toc && siteAreaHa <= 5",
+          "value": 10,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-24B(1)(a)",
+            "text": "B. Despite § 415-23, where the size, shape or location of land proposed for parkland dedication in parkland acquisition priority area is deemed by Council to be unsuitable for parks or public recreation purposes, Council may require payment of cash-in-lieu of land, provided: (1) that the value of the cash-in-lieu does not exceed: (a) Ten percent of the value of the development site, net of any conveyances for public road purposes, for sites less than one hectare in size or, for land designated as transit-oriented community land, for sites five hectares or less in size. (b) Fifteen percent of the value of the development site, net of any conveyances for public road purposes, for sites one hectare to five hectares in size or, for land designated as transit-oriented community land, for sites greater than five hectares in size. (c) Twenty percent of the value of the development site, net of any conveyances for public road purposes, for sites over five hectares in size that are not on land designated transit-oriented community land. (2) In no case, will the residential parkland dedication, cash-in-lieu or combination thereof, be less than 5 percent of the development site or the value of the development site, net of any conveyances for public road purposes.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        },
+        {
+          "when": "toc && siteAreaHa > 5",
+          "value": 15,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-24B(1)(b)",
+            "text": "B. Despite § 415-23, where the size, shape or location of land proposed for parkland dedication in parkland acquisition priority area is deemed by Council to be unsuitable for parks or public recreation purposes, Council may require payment of cash-in-lieu of land, provided: (1) that the value of the cash-in-lieu does not exceed: (a) Ten percent of the value of the development site, net of any conveyances for public road purposes, for sites less than one hectare in size or, for land designated as transit-oriented community land, for sites five hectares or less in size. (b) Fifteen percent of the value of the development site, net of any conveyances for public road purposes, for sites one hectare to five hectares in size or, for land designated as transit-oriented community land, for sites greater than five hectares in size. (c) Twenty percent of the value of the development site, net of any conveyances for public road purposes, for sites over five hectares in size that are not on land designated transit-oriented community land. (2) In no case, will the residential parkland dedication, cash-in-lieu or combination thereof, be less than 5 percent of the development site or the value of the development site, net of any conveyances for public road purposes.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        },
+        {
+          "when": "siteAreaHa < 1",
+          "value": 10,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-24B(1)(a)",
+            "text": "B. Despite § 415-23, where the size, shape or location of land proposed for parkland dedication in parkland acquisition priority area is deemed by Council to be unsuitable for parks or public recreation purposes, Council may require payment of cash-in-lieu of land, provided: (1) that the value of the cash-in-lieu does not exceed: (a) Ten percent of the value of the development site, net of any conveyances for public road purposes, for sites less than one hectare in size or, for land designated as transit-oriented community land, for sites five hectares or less in size. (b) Fifteen percent of the value of the development site, net of any conveyances for public road purposes, for sites one hectare to five hectares in size or, for land designated as transit-oriented community land, for sites greater than five hectares in size. (c) Twenty percent of the value of the development site, net of any conveyances for public road purposes, for sites over five hectares in size that are not on land designated transit-oriented community land. (2) In no case, will the residential parkland dedication, cash-in-lieu or combination thereof, be less than 5 percent of the development site or the value of the development site, net of any conveyances for public road purposes.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        },
+        {
+          "when": "siteAreaHa <= 5",
+          "value": 15,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-24B(1)(b)",
+            "text": "B. Despite § 415-23, where the size, shape or location of land proposed for parkland dedication in parkland acquisition priority area is deemed by Council to be unsuitable for parks or public recreation purposes, Council may require payment of cash-in-lieu of land, provided: (1) that the value of the cash-in-lieu does not exceed: (a) Ten percent of the value of the development site, net of any conveyances for public road purposes, for sites less than one hectare in size or, for land designated as transit-oriented community land, for sites five hectares or less in size. (b) Fifteen percent of the value of the development site, net of any conveyances for public road purposes, for sites one hectare to five hectares in size or, for land designated as transit-oriented community land, for sites greater than five hectares in size. (c) Twenty percent of the value of the development site, net of any conveyances for public road purposes, for sites over five hectares in size that are not on land designated transit-oriented community land. (2) In no case, will the residential parkland dedication, cash-in-lieu or combination thereof, be less than 5 percent of the development site or the value of the development site, net of any conveyances for public road purposes.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        },
+        {
+          "when": "siteAreaHa > 5",
+          "value": 20,
+          "citation": {
+            "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+            "clause": "415-24B(1)(c)",
+            "text": "B. Despite § 415-23, where the size, shape or location of land proposed for parkland dedication in parkland acquisition priority area is deemed by Council to be unsuitable for parks or public recreation purposes, Council may require payment of cash-in-lieu of land, provided: (1) that the value of the cash-in-lieu does not exceed: (a) Ten percent of the value of the development site, net of any conveyances for public road purposes, for sites less than one hectare in size or, for land designated as transit-oriented community land, for sites five hectares or less in size. (b) Fifteen percent of the value of the development site, net of any conveyances for public road purposes, for sites one hectare to five hectares in size or, for land designated as transit-oriented community land, for sites greater than five hectares in size. (c) Twenty percent of the value of the development site, net of any conveyances for public road purposes, for sites over five hectares in size that are not on land designated transit-oriented community land. (2) In no case, will the residential parkland dedication, cash-in-lieu or combination thereof, be less than 5 percent of the development site or the value of the development site, net of any conveyances for public road purposes.",
+            "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "parkland.toronto.cash.floor.percent",
+      "title": "Floor on residential parkland dedication, cash-in-lieu or combination in a priority area (Toronto)",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+        "clause": "415-24B(2)",
+        "text": "B. Despite § 415-23, where the size, shape or location of land proposed for parkland dedication in parkland acquisition priority area is deemed by Council to be unsuitable for parks or public recreation purposes, Council may require payment of cash-in-lieu of land, provided: (1) that the value of the cash-in-lieu does not exceed: (a) Ten percent of the value of the development site, net of any conveyances for public road purposes, for sites less than one hectare in size or, for land designated as transit-oriented community land, for sites five hectares or less in size. (b) Fifteen percent of the value of the development site, net of any conveyances for public road purposes, for sites one hectare to five hectares in size or, for land designated as transit-oriented community land, for sites greater than five hectares in size. (c) Twenty percent of the value of the development site, net of any conveyances for public road purposes, for sites over five hectares in size that are not on land designated transit-oriented community land. (2) In no case, will the residential parkland dedication, cash-in-lieu or combination thereof, be less than 5 percent of the development site or the value of the development site, net of any conveyances for public road purposes.",
+        "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+      },
+      "status": "transcribed",
+      "value": 5
+    },
+    {
+      "id": "parkland.toronto.exemption.nonProfitHousing",
+      "title": "Exempt from the parkland article: nonProfitHousing (Toronto)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+        "clause": "415-30A(1)",
+        "text": "(1) Non-profit housing",
+        "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "The article does not apply, so the ceiling is zero. 415-30C puts the onus on the applicant to show entitlement."
+    },
+    {
+      "id": "parkland.toronto.exemption.industrialUses",
+      "title": "Exempt from the parkland article: industrialUses (Toronto)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+        "clause": "415-30A(8)",
+        "text": "(8) Industrial Uses",
+        "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "The article does not apply, so the ceiling is zero. 415-30C puts the onus on the applicant to show entitlement."
+    },
+    {
+      "id": "parkland.toronto.exemption.longTermCare",
+      "title": "Exempt from the parkland article: longTermCare (Toronto)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+        "clause": "415-30A(5)",
+        "text": "(5) Long Term Care homes",
+        "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "The article does not apply, so the ceiling is zero. 415-30C puts the onus on the applicant to show entitlement."
+    },
+    {
+      "id": "parkland.toronto.exemption.additionalResidentialUnits",
+      "title": "Exempt from the parkland article: additionalResidentialUnits (Toronto)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+        "clause": "415-30A(16)",
+        "text": "(16) Creation of a second, third, fourth, fifth or sixth residential dwelling unit constructed within the primary residential building or an ancillary building, provided that such exemption applies to developments of no more than six total residential dwelling units (or seven residential dwelling units where one or more of the residential dwelling units is a Garden or Laneway Suite) on a single residential parcel of land",
+        "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "The article does not apply, so the ceiling is zero. 415-30C puts the onus on the applicant to show entitlement."
+    },
+    {
+      "id": "parkland.toronto.environmentalLands.countsAsConveyance",
+      "title": "Environmental lands counted as parkland conveyance (Toronto)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Municipal Code, Chapter 415, Development of Land, Article III (Conveyance of Land for Park Purposes as a Condition of Development)",
+        "clause": "415-26E",
+        "text": "E. Environmental lands will not be considered a conveyance for parks or other recreational purposes for the purposes § 415-22 and § 415-23.",
+        "url": "https://www.toronto.ca/legdocs/municode/1184_415.pdf"
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "Environmental lands (valley land, natural heritage, stormwater management facilities and others, defined in 415-21) do not count toward the conveyance. Percent counted is 0."
+    }
+  ]
+}

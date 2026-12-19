@@ -61,6 +61,31 @@ export function centroid(r: Ring): Pt {
   return pt(cx / (3 * a), cy / (3 * a));
 }
 
+/**
+ * A point inside the polygon for a label: the centroid when it is inside,
+ * otherwise the grid point inside that is farthest from the edges (blocks
+ * that wrap around a turning circle have their centroid in the street).
+ */
+export function labelPoint(poly: Polygon): Pt {
+  const c = centroid(poly.outer);
+  if (pointInPolygon(c, poly)) return c;
+  const bb = bounds(poly.outer);
+  let best = { d: -1, p: poly.outer[0] ?? c };
+  const N = 40;
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    const p = pt(bb.minX + ((bb.maxX - bb.minX) * i) / N, bb.minY + ((bb.maxY - bb.minY) * j) / N);
+    if (!pointInPolygon(p, poly)) continue;
+    let d = Infinity;
+    for (const r of [poly.outer, ...poly.holes]) for (let k = 0; k < r.length; k++) {
+      const a = r[k]!, b = r[(k + 1) % r.length]!, dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+      d = Math.min(d, Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy));
+    }
+    if (d > best.d) best = { d, p };
+  }
+  return best.p;
+}
+
 export function rotatePt(p: Pt, angleRad: number, about: Pt = pt(0, 0)): Pt {
   const c = Math.cos(angleRad), s = Math.sin(angleRad);
   const dx = p.x - about.x, dy = p.y - about.y;
@@ -167,6 +192,12 @@ export const union = (a: readonly Polygon[], b: readonly Polygon[] = []) =>
 export function offset(ps: readonly Polygon[], delta: number): Polygon[] {
   if (delta === 0) return ps.map((p) => ({ outer: [...p.outer], holes: p.holes.map((h) => [...h]) }));
   return fromPaths(inflatePathsD(toPaths(ps), delta, JoinType.Miter, EndType.Polygon, 4, PRECISION));
+}
+
+/** Grow or shrink with round corners (arcs of the offset distance). Opening a shape (shrink, then grow) rounds its convex corners. */
+export function offsetRound(ps: readonly Polygon[], delta: number, arcTolerance = 0.01): Polygon[] {
+  if (delta === 0) return ps.map((p) => ({ outer: [...p.outer], holes: p.holes.map((h) => [...h]) }));
+  return fromPaths(inflatePathsD(toPaths(ps), delta, JoinType.Round, EndType.Polygon, 2, PRECISION, arcTolerance));
 }
 
 /**

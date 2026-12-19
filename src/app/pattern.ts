@@ -1,7 +1,12 @@
 import { proposeGrid } from '../principles/streets.ts';
+import { proposeCrescents, proposeCurvilinear, type ClassSpec } from '../principles/curvilinear.ts';
+import { filletPolyline } from '../geometry/alignment.ts';
+import { lineLength } from '../geometry/index.ts';
+import { resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
 import type { PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
 import { polygon, type Pt } from '../geometry/index.ts';
+import { DEFAULTS } from './defaults.ts';
 import type { Doc, LotMix, Principles, Street } from './docmodel.ts';
 
 /**
@@ -45,4 +50,42 @@ export function gridStreets(boundary: readonly Pt[], g: Principles['grid'], road
 /** Immutable section patch for the principles panel. */
 export function patchPrinciples<K extends Exclude<keyof Principles, 'pattern'>>(p: Principles, section: K, patch: Partial<Principles[K]>): Principles {
   return { ...p, [section]: { ...p[section], ...patch } };
+}
+
+const pickClass = (names: readonly string[], classes: readonly string[]) => names.find((n) => classes.includes(n)) ?? classes[0] ?? '';
+
+/** The ruleset's right-of-way width for a class, or null when the ruleset has none for it. */
+const rowWidth = (rules: LoadedRuleset, roadClass: string) => resolveIfApplicable(rules, 'road.row.width', { roadClass })?.value ?? null;
+
+/**
+ * Curved street proposals for a pattern preset: a collector with crescents and
+ * courts ('curvilinear'), or crescents along an existing street ('crescent').
+ * Widths and the turning circle radius come from the ruleset; the rest are the
+ * preset's design defaults. Returns streets with fresh ids, or notes saying why none fit.
+ */
+export function curvedStreets(
+  doc: Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'>, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string,
+): { streets: Street[]; notes: string[] } {
+  const c = p.curve;
+  if (!c || doc.boundary.length < 3) return { streets: [], notes: ['Load a site first.'] };
+  const collector: ClassSpec = { roadClass: pickClass(c.roadClasses.collector, classes), width: 0, minRadius: c.minRadius.collector };
+  const local: ClassSpec = { roadClass: pickClass(c.roadClasses.local, classes), width: 0, minRadius: c.minRadius.local };
+  const cw = rowWidth(rules, collector.roadClass), lw = rowWidth(rules, local.roadClass);
+  if (cw === null || lw === null) return { streets: [], notes: ['The road standards have no right-of-way width for these road classes.'] };
+  collector.width = cw; local.width = lw;
+  const lotDepth = Math.min(c.lotDepth, doc.maxLotDepth ?? Infinity);
+  const bulb = resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: local.roadClass });
+  const site = polygon([...doc.boundary]);
+  const toStreets = (cs: { points: Pt[]; roadClass: string; corner?: number; culDeSac?: boolean }[]): Street[] =>
+    cs.map((x) => ({ id: newId('s'), points: x.points, roadClass: x.roadClass, ...(x.corner ? { corner: x.corner } : {}), ...(x.culDeSac ? { culDeSac: true } : {}) }));
+  if (p.streets.kind === 'crescent') {
+    const parent = doc.streets.find((s) => s.id === parentId) ?? [...doc.streets].sort((a, b) => lineLength(b.points) - lineLength(a.points))[0];
+    if (!parent) return { streets: [], notes: ['Draw a street first; crescents loop off an existing street.'] };
+    const pw = rowWidth(rules, parent.roadClass) ?? cw;
+    const smooth = filletPolyline(parent.points, parent.corner ?? DEFAULTS.cornerRadius);
+    const r = proposeCrescents({ site, parent: smooth, parentWidth: pw, spacing: c.spacing, lotDepth, local, avoid: doc.streets.filter((s) => s.id !== parent.id).map((s) => s.points) });
+    return { streets: toStreets(r.centrelines), notes: r.notes };
+  }
+  const r = proposeCurvilinear({ site, collector, local, lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway });
+  return { streets: toStreets(r.centrelines), notes: bulb ? r.notes : [...r.notes, 'No turning circle standard is loaded, so court ends stay square.'] };
 }

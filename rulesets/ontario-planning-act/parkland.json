@@ -1,0 +1,389 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "ontario-planning-act/parkland",
+  "name": "Ontario Planning Act: parkland conveyance and payment in lieu (ss. 42 and 51.1)",
+  "jurisdiction": "Province of Ontario",
+  "document": "Planning Act, R.S.O. 1990, c. P.13",
+  "sourceVersion": "e-Laws consolidation period from November 30, 2026; last amendment 2026, c. 11, Sched. 7 (checked 2026-12-19)",
+  "sourceUrl": "https://www.ontario.ca/laws/statute/90p13",
+  "review": "Clause text copied from the e-Laws consolidation on the date above. Not yet reviewed by a second person, so every rule stays transcribed. The statute sets ceilings on what a municipal by-law may require; the municipal by-law governs the actual requirement.",
+  "rules": [
+    {
+      "id": "parkland.s42.base.percent",
+      "title": "Parkland conveyance, base rate, section 42 (site plan, rezoning or building permit)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "42(1)",
+        "text": "(1) Subject to subsection (1.1), as a condition of development or redevelopment of land, the council of a local municipality may, by by-law applicable to the whole municipality or to any defined area or areas thereof, require that land in an amount not exceeding, in the case of land proposed for development or redevelopment for commercial or industrial purposes, 2 per cent and in all other cases 5 per cent of the land be conveyed to the municipality for park or other public recreational purposes.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "enum": [
+            "residential",
+            "commercial-industrial"
+          ],
+          "description": "commercial-industrial for land proposed for commercial or industrial purposes; residential stands for all other cases."
+        }
+      ],
+      "cases": [
+        {
+          "when": "use == 'commercial-industrial'",
+          "value": 2
+        },
+        {
+          "when": "use != 'commercial-industrial'",
+          "value": 5
+        }
+      ],
+      "notes": "The statute sets a ceiling; the municipal by-law may require less. 2 per cent applies to commercial or industrial purposes, 5 per cent in all other cases."
+    },
+    {
+      "id": "parkland.s42.alt.land.netUnitsPerHectare",
+      "title": "Alternative parkland rate: net residential units per hectare of land, section 42 (site plan, rezoning or building permit)",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "42(3)",
+        "text": "(3) Subject to subsection (4), as an alternative to requiring the conveyance provided for in subsection (1), in the case of land proposed for development or redevelopment for residential purposes, the by-law may require that land be conveyed to the municipality for park or other public recreational purposes at a rate of one hectare for each 600 net residential units proposed or at such lesser rate as may be specified in the by-law.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 600,
+      "notes": "One hectare for each 600 net residential units, or a lesser rate set by the by-law. Available only where the municipality has a by-law and official plan policies providing for the alternative requirement."
+    },
+    {
+      "id": "parkland.s42.alt.cash.netUnitsPerHectare",
+      "title": "Alternative payment in lieu: net residential units per hectare of land value, section 42 (site plan, rezoning or building permit)",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "42(6.0.1)",
+        "text": "(6.0.1) If a rate authorized by subsection (3) applies, the council may require a payment in lieu, calculated by using a rate of one hectare for each 1,000 net residential units proposed or such lesser rate as may be specified in the by-law.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 1000,
+      "notes": "Payment in lieu is the value of one hectare for each 1,000 net residential units, or a lesser rate set by the by-law."
+    },
+    {
+      "id": "parkland.s42.alt.cap.percent",
+      "title": "Ceiling on alternative-rate conveyance or payment, section 42 (site plan, rezoning or building permit)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "42(3.3)",
+        "text": "(3.3) A by-law that provides for the alternative requirement authorized by subsection (3) shall not require a conveyance or payment in lieu that is greater than, (a) in the case of land proposed for development or redevelopment that is five hectares or less in area, 10 per cent of the land or the value of the land, as the case may be; and (b) in the case of land proposed for development or redevelopment that is greater than five hectares in area, 15 per cent of the land or the value of the land, as the case may be.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 12, Sched. 5"
+        ]
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "siteAreaHa",
+          "type": "number",
+          "description": "Area of the land proposed for development, redevelopment or included in the plan, in hectares."
+        }
+      ],
+      "cases": [
+        {
+          "when": "siteAreaHa <= 5",
+          "value": 10
+        },
+        {
+          "when": "siteAreaHa > 5",
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": "parkland.s42.affordable.percent",
+      "title": "Base-rate ceiling for developments with affordable or attainable units, section 42 (site plan, rezoning or building permit)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "42(1.1)",
+        "text": "(1.1) With respect to land proposed for development or redevelopment that will include affordable residential units or attainable residential units, as defined in subsection 4.1 (1) of the Development Charges Act, 1997 , or residential units described in subsection 4.3 (2) of that Act, the amount of land that may be required to be conveyed under subsection (1) shall not exceed 5 per cent of the land multiplied by the ratio of A to B where, “A” is the number of residential units that are part of the development or redevelopment but are not affordable residential units, attainable residential units or residential units described in subsection 4.3 (2) of the Development Charges Act, 1997 ; and “B” is the number of residential units that are part of the development or redevelopment.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 5,
+      "notes": "The ceiling is 5 per cent of the land multiplied by A/B, where A is the units that are not affordable, attainable or described in s.4.3(2) of the Development Charges Act, 1997, and B is all residential units."
+    },
+    {
+      "id": "parkland.s42.exemption.nonProfitHousing",
+      "title": "Non-profit housing development: maximum conveyance, section 42 (site plan, rezoning or building permit)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "42(1.2)",
+        "text": "(1.2) A by-law passed under this section does not apply to non-profit housing development defined in subsection 4.2 (1) of the Development Charges Act, 1997 .",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "The by-law (or condition) does not apply, so the ceiling is zero."
+    },
+    {
+      "id": "parkland.s42.netUnits.existingDeducted",
+      "title": "Net residential units: existing units deducted, section 42 (site plan, rezoning or building permit)",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "42(3.0.2)",
+        "text": "(3.0.2) For the purposes of subsections (3) and (6.0.1), the net residential units proposed shall be determined by subtracting the number of residential units on the land immediately before the proposed development or redevelopment from the number of residential units that will be on the land after the proposed development or redevelopment.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "Existing units on the land are deducted from the proposed units, so the number of existing units counted is 0. Kept as a rule so the citation travels with the output."
+    },
+    {
+      "id": "parkland.subdivision.base.percent",
+      "title": "Parkland conveyance, base rate, section 51.1 (plan of subdivision)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "51.1(1)",
+        "text": "(1) Subject to subsection (1.1), the approval authority may impose as a condition to the approval of a plan of subdivision that land in an amount not exceeding, in the case of a subdivision proposed for commercial or industrial purposes, 2 per cent and in all other cases 5 per cent of the land included in the plan shall be conveyed to the local municipality for park or other public recreational purposes or, if the land is not in a municipality, shall be dedicated for park or other public recreational purposes.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "enum": [
+            "residential",
+            "commercial-industrial"
+          ],
+          "description": "commercial-industrial for land proposed for commercial or industrial purposes; residential stands for all other cases."
+        }
+      ],
+      "cases": [
+        {
+          "when": "use == 'commercial-industrial'",
+          "value": 2
+        },
+        {
+          "when": "use != 'commercial-industrial'",
+          "value": 5
+        }
+      ],
+      "notes": "The statute sets a ceiling; the municipal by-law may require less. 2 per cent applies to commercial or industrial purposes, 5 per cent in all other cases."
+    },
+    {
+      "id": "parkland.subdivision.alt.land.netUnitsPerHectare",
+      "title": "Alternative parkland rate: net residential units per hectare of land, section 51.1 (plan of subdivision)",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "51.1(2)",
+        "text": "(2) If the approval authority has imposed a condition under subsection (1) requiring land to be conveyed to the municipality and if the municipality in which the land is located has a by-law in effect under section 42 that provides for the alternative requirement authorized by subsection 42 (3), the municipality, in the case of a subdivision proposed for residential purposes, may, in lieu of such conveyance, require that land included in the plan be conveyed to the municipality for park or other public recreational purposes at a rate of one hectare for each 600 net residential units proposed or at such lesser rate as may be determined by the municipality.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 600,
+      "notes": "One hectare for each 600 net residential units, or a lesser rate set by the by-law. Available only where the municipality has a by-law and official plan policies providing for the alternative requirement."
+    },
+    {
+      "id": "parkland.subdivision.alt.cash.netUnitsPerHectare",
+      "title": "Alternative payment in lieu: net residential units per hectare of land value, section 51.1 (plan of subdivision)",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "51.1(3.1)",
+        "text": "(3.1) If the approval authority has imposed a condition under subsection (1) requiring land to be conveyed to the municipality and subsection (2) applies, the municipality may require a payment in lieu, calculated by using a rate of one hectare for each 1,000 net residential units proposed or such lesser rate as may be determined by the municipality.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 1000,
+      "notes": "Payment in lieu is the value of one hectare for each 1,000 net residential units, or a lesser rate set by the by-law."
+    },
+    {
+      "id": "parkland.subdivision.alt.cap.percent",
+      "title": "Ceiling on alternative-rate conveyance or payment, section 51.1 (plan of subdivision)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "51.1(3.4)",
+        "text": "(3.4) The amount of land a municipality may require to be conveyed under subsection (2) or the amount of a payment in lieu a municipality may require under subsection (3.1) shall not exceed, (a) if the land included in the plan of subdivision is five hectares or less in area, 10 per cent of the land or the value of the land, as the case may be; or (b) if the land included in the plan of subdivision is greater than five hectares in area, 15 per cent of the land or the value of the land, as the case may be.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 12, Sched. 5"
+        ]
+      },
+      "status": "transcribed",
+      "inputs": [
+        {
+          "name": "siteAreaHa",
+          "type": "number",
+          "description": "Area of the land proposed for development, redevelopment or included in the plan, in hectares."
+        }
+      ],
+      "cases": [
+        {
+          "when": "siteAreaHa <= 5",
+          "value": 10
+        },
+        {
+          "when": "siteAreaHa > 5",
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": "parkland.subdivision.affordable.percent",
+      "title": "Base-rate ceiling for developments with affordable or attainable units, section 51.1 (plan of subdivision)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "51.1(1.1)",
+        "text": "(1.1) With respect to land proposed for a plan of subdivision that will include affordable residential units or attainable residential units, as defined in subsection 4.1 (1) of the Development Charges Act, 1997 , or residential units described in subsection 4.3 (2) of that Act, the amount of land that may be required to be conveyed under subsection (1) shall not exceed 5 per cent of the land multiplied by the ratio of A to B where, “A” is the number of residential units that are part of the development or redevelopment but are not affordable residential units, attainable residential units or residential units described in subsection 4.3 (2) of the Development Charges Act, 1997 ; and “B” is the number of residential units that are part of the development or redevelopment.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 5,
+      "notes": "The ceiling is 5 per cent of the land multiplied by A/B, where A is the units that are not affordable, attainable or described in s.4.3(2) of the Development Charges Act, 1997, and B is all residential units."
+    },
+    {
+      "id": "parkland.subdivision.exemption.nonProfitHousing",
+      "title": "Non-profit housing development: maximum conveyance, section 51.1 (plan of subdivision)",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "51.1(1.2)",
+        "text": "(1.2) A condition under subsection (1) may not be imposed in relation to a subdivision proposed for non-profit housing development defined in subsection 4.2 (1) of the Development Charges Act, 1997 .",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "The by-law (or condition) does not apply, so the ceiling is zero."
+    },
+    {
+      "id": "parkland.subdivision.netUnits.existingDeducted",
+      "title": "Net residential units: existing units deducted, section 51.1 (plan of subdivision)",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "51.1(3.0.1)",
+        "text": "(3.0.1) For the purposes of subsection (2) and (3.1), the net residential units proposed shall be determined by subtracting the number of residential units on the land immediately before the draft plan of subdivision is approved from the number of residential units that are proposed to be on the land proposed to be subdivided.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "Existing units on the land are deducted from the proposed units, so the number of existing units counted is 0. Kept as a rule so the citation travels with the output."
+    },
+    {
+      "id": "parkland.s42.exemption.additionalResidentialUnits",
+      "title": "Second, third and ancillary residential units: maximum conveyance",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "42(1.3)",
+        "text": "(1.3) A by-law passed under this section does not apply to the erection or location of, (a) a second residential unit in a detached house, semi-detached house or rowhouse on a parcel of land on which residential use, other than ancillary residential use, is permitted, if all buildings and structures ancillary to the detached house, semi-detached house or rowhouse cumulatively contain no more than one residential unit; (b) a third residential unit in a detached house, semi-detached house or rowhouse on a parcel of land on which residential use, other than ancillary residential use, is permitted, if no building or structure ancillary to the detached house, semi-detached house or rowhouse contains any residential units; or (c) one residential unit in a building or structure ancillary to a detached house, semi-detached house or rowhouse on a parcel of land, if the detached house, semi-detached house or rowhouse contains no more than two residential units and no other building or structure ancillary to the detached house, semi-detached house or rowhouse contains any residential units.",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9",
+          "2023, c. 10, Sched. 6"
+        ]
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "A by-law does not apply to the erection or location of the units described. The ceiling is zero."
+    },
+    {
+      "id": "parkland.s42.netUnits.affordableExcluded",
+      "title": "Affordable and attainable units excluded from net residential units (s.42)",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "42(3.0.3)",
+        "text": "(3.0.3) Affordable residential units and attainable residential units, as defined in subsection 4.1 (1) of the Development Charges Act, 1997 , and residential units described in subsection 4.3 (2) of that Act shall be excluded from the number of net residential units otherwise determined in accordance with subsection (3.0.2).",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "Documentation rule: affordable and attainable residential units, and units described in s.4.3(2) of the Development Charges Act, 1997, are subtracted from net residential units. The value 0 is the number counted for those units."
+    },
+    {
+      "id": "parkland.subdivision.netUnits.affordableExcluded",
+      "title": "Affordable and attainable units excluded from net residential units (s.51.1)",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Planning Act, R.S.O. 1990, c. P.13",
+        "clause": "51.1(3.0.2)",
+        "text": "(3.0.2) Affordable residential units and attainable residential units, as defined in subsection 4.1 (1) of the Development Charges Act, 1997 , and residential units described in subsection 4.3 (2) of that Act, shall be excluded from the number of net residential units otherwise determined in accordance with subsection (3.0.1).",
+        "url": "https://www.ontario.ca/laws/statute/90p13",
+        "amendedBy": [
+          "2022, c. 21, Sched. 9"
+        ]
+      },
+      "status": "transcribed",
+      "value": 0,
+      "notes": "Documentation rule: see parkland.s42.netUnits.affordableExcluded."
+    }
+  ]
+}

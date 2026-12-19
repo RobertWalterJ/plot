@@ -63,6 +63,8 @@ export const DEFAULTS = {
   reliefThresholds: { percent: 10, absolute: 0.5 },
   /** Curved streets are cut into straight pieces about this long (m). */
   arcSpacing: 2,
+  /** Design default: radius that rounds the corners of a sketched street (m). Not a minimum-radius standard: none is loaded for Toronto, see rulesets/OPEN_QUESTIONS.md. */
+  cornerRadius: 30,
   /** Massing design choices (not standards): the apartment blocks' storey height, efficiency and unit size. */
   massing: { floorToFloor: 3, efficiency: 0.8, averageUnitArea: 70 },
   /** Starting principle settings, all off. Distances in metres. */

@@ -174,6 +174,10 @@ Plot reads DXF and GeoJSON. Convert a DWG to DXF first with a converter you
 trust, such as LibreDWG's `dwg2dxf` or the ODA File Converter, then import the
 DXF. Plot does not bundle a DWG reader.
 
+## Development yield
+
+`src/yield/` tests a parcel quickly. Give it a land budget (gross area and takeouts), a unit mix and, optionally, a layout's measured areas, and it returns units, floor area, FSI, coverage, density, population, jobs, parking, amenity space and parkland dedication, each with its source and citation. With no layout, `quickYield` returns a low, likely and high estimate from ranges you enter. `compareScenarios` sets two or more yields side by side. Results export as a plain object or CSV. Parkland uses Planning Act s.42 and s.51.1 and Toronto Chapter 415, read from rulesets. Persons per unit come from the Toronto development charge study, or from a table you enter. Development charge rates are not shipped; enter your own. The Quick zoning helper turns a short form of limits into a ruleset. See SPEC.md section 18 and `research/development-yield.md`.
+
 ## Credits
 
 Interface type is self-hosted from the `@fontsource` packages: Space Grotesk, Space Mono and Doto, each licensed under the SIL Open Font License 1.1.
@@ -183,6 +187,7 @@ Interface type is self-hosted from the `@fontsource` packages: Space Grotesk, Sp
 ```
 schema/      ruleset JSON Schema
 rulesets/    by-law rulesets (data, with citations)
+src/yield/   land budget, yield, parkland, quick yield, scenario comparison
 src/rules/   expression language, loader, evaluator, compliance, relief schedule
 src/geo/     coordinate systems, tile maths, basemap list, symbology
 src/io/      DXF, GeoJSON, Shapefile and GeoPackage readers and writers, PDF, CSV
