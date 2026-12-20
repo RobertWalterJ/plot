@@ -29,6 +29,9 @@ import { GradingCheck, GradingOptions } from './GradingPanels.tsx';
 import { TerrainControls } from './TopoPanel.tsx';
 import { SurveyCheckPanel } from './SurveyPanels.tsx';
 import { RIRO_ONLY_NOTE, riroOnly, SINGLE_ACCESS_NOTE, singleAccess } from '../access.ts';
+
+/** Validity gate faults about lot shape (SPEC 7.3), counted apart from leftover land and lot rules. */
+const SHAPE_FAULTS: string[] = ['notched', 'jagged', 'narrow', 'pinched-frontage', 'vertices', 'no-envelope', 'sharp-angle', 'hull', 'topology'];
 import { YieldTabs } from './YieldPanels.tsx';
 
 /** True at phone width, where the step card is a bottom sheet. */
@@ -425,7 +428,7 @@ export function ResultsStrip({ inline = false }: { inline?: boolean }) {
     if (!fabric) return null;
     const m = fabric.metrics;
     return (
-      <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale ? '1' : '0'} data-gate-faults={fabric.validity?.length ?? 0}>
+      <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale ? '1' : '0'} data-gate-faults={fabric.validity?.length ?? 0} data-leftover-faults={fabric.validity?.filter((f) => !SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-shape-faults={fabric.validity?.filter((f) => SHAPE_FAULTS.includes(f.kind)).length ?? 0}>
         {cell('Lots', m.lots, 'strip-lots')}
         {cell('Units', m.units, 'strip-units')}
         {cell('Units/ha', m.unitsPerHa.toFixed(1), 'strip-density')}

@@ -1,3 +1,4 @@
+import { roomiest } from './lotKit.ts';
 import { bounds, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { Lot, LotResult } from '../generators/lots/index.ts';
@@ -222,10 +223,16 @@ export function subdivisionPlan(input: SubdivisionPlanInput): SubdivisionPlan {
   const blockLabel = (poly: Polygon, purpose: string) => {
     blockNo++;
     const c = ringCentroidLocal(poly.outer);
-    const at = pointInPolygon(c, poly) ? c : poly.outer[0]!;
-    s.text('lotLabels', { x: at.x, y: at.y + hN * 0.9 }, `BLOCK ${blockNo}`, hN, { align: 'center' });
-    s.text('lotLabels', { x: at.x, y: at.y - hS * 0.4 }, purpose, hS, { align: 'center' });
-    s.text('lotLabels', { x: at.x, y: at.y - hS * 1.9 }, `${coordArea(poly).toFixed(2)} m\u00b2`, hS, { align: 'center' });
+    // Labels inside the block: round its centroid where they fit, else at the roomiest point inside it.
+    const fits = (q: Pt) => [hN * 0.9, -hS * 0.4, -hS * 1.9].every((dy) => pointInPolygon({ x: q.x, y: q.y + dy }, poly));
+    const at = fits(c) ? c : roomiest(poly.outer, (q) => pointInPolygon(q, poly)) ?? (pointInPolygon(c, poly) ? c : poly.outer[0]!);
+    // A block too small to hold three lines carries one, set at its roomiest point, so no label falls in a lot.
+    if (!fits(at)) s.text('lotLabels', at, `BLOCK ${blockNo} ${purpose} ${coordArea(poly).toFixed(2)} m\u00b2`, hS, { align: 'center' });
+    else {
+      s.text('lotLabels', { x: at.x, y: at.y + hN * 0.9 }, `BLOCK ${blockNo}`, hN, { align: 'center' });
+      s.text('lotLabels', { x: at.x, y: at.y - hS * 0.4 }, purpose, hS, { align: 'center' });
+      s.text('lotLabels', { x: at.x, y: at.y - hS * 1.9 }, `${coordArea(poly).toFixed(2)} m\u00b2`, hS, { align: 'center' });
+    }
   };
   for (const p of input.openSpace ?? []) { s.polygon('openSpace', p); blockLabel(p, 'OPEN SPACE'); }
   for (const w of input.walkways ?? []) for (const p of w.polygon) { s.polygon('walkways', p); blockLabel(p, 'WALKWAY'); }
@@ -296,6 +303,8 @@ function drawLot(
   }
   const rad = (rot * Math.PI) / 180;
   const up = { x: -Math.sin(rad), y: Math.cos(rad) };
+  // A narrow or bent lot: the labels move to the roomiest point inside it, so none falls in the lot next door.
+  if (![o.hS * 0.8, -o.hS * 0.7, -o.hS * 2.2].every((b) => pointInPolygon({ x: c.x + up.x * b, y: c.y + up.y * b }, poly))) c = roomiest(ring, (q) => pointInPolygon(q, poly)) ?? c;
   const at = (b: number): Pt => ({ x: c.x + up.x * b, y: c.y + up.y * b });
   s.text('lotLabels', at(o.hS * 0.8), String(lot.number), o.hN, { rotation: rot, align: 'center' });
   s.text('lotLabels', at(-o.hS * 0.7), `${coordArea(poly).toFixed(2)} m\u00b2`, o.hS, { rotation: rot, align: 'center' });

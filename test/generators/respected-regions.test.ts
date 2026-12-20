@@ -47,8 +47,10 @@ describe('roads take exclusions (SPEC 21.13)', () => {
 });
 
 describe('lots take kept easements and conveyed land (SPEC 21.13 acceptance)', () => {
-  // A 3 m servicing easement along the rear lot lines of the block between streets A and B (west of D).
-  const easement = rect(0, 62, 191, 65);
+  // A 3 m servicing easement across the rear of the lots of the block between streets A and B (west of D). The Phase 8
+  // cutter puts the block's one shared rear line at its middle, y = 82.5; the easement runs 11.5 to 14.5 m in from it, so
+  // it reaches past the rear yard and the building depth limit into the building envelopes of the south row.
+  const easement = rect(0, 68, 191, 71);
 
   it('a kept easement through a block keeps buildings off it and leaves lots intact', () => {
     const kept = generateLots({ ...base, blocks: roads.blocks, buildingKeepClear: [easement] });

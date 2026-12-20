@@ -511,11 +511,58 @@ Y13. **Lot fabric settings (Phase 7c). OPEN.** A court's curb return is a pinch 
 
 Y14. **Collector pinned to one access point (tried, not kept).** Letting the collector pin to one access point at a time and connect the other was tried in Phase 7c: the unserved-land score picked layouts with fewer lots (113 on the Sample suburb, 115 on the narrow site), so the collector still joins the two farthest full-movement points where the line between them stays inside the site. A reviewer may want the score to weigh lots, not only served land.
 
-Y15. **Validity gate settings (Phase 7d). OPEN.** Every layout passes the validity gate (SPEC 7.3). A side or rear lot line is jagged when, after simplifying within 0.5 m (`jagTolerance`), it has more than 4 turns (`maxTurns`) of over 20 degrees (`jagTurnDeg`); a block narrower on average than 0.1 m (`thinWidth`) is a hairline (src/generators/lots/validity.ts). A lot may run past the maximum depth by half again (`ORPHAN_DEPTH_GRACE` 0.5) where that keeps a piece from being left without frontage. Design defaults, not standards. Drawing tolerances used by the clean-up (hairline width `THIN_WIDTH` 0.1 m, lattice bridge `LATTICE_BRIDGE` 1 mm, spike tolerance) are not planning values. Is there a municipal or practice rule for the number of bends in a lot line, or for how far a lot may run past a target depth?
+Y15. **Validity gate settings (Phase 7d). OPEN.** Every layout passes the validity gate (SPEC 7.3). A side or rear lot line is jagged when, after simplifying within 0.5 m (`jagTolerance`), it has more than 3 turns (`maxTurns`, Phase 7e; 4 while laying out, `WORKING_VALIDITY_PARAMS`) of over 20 degrees (`jagTurnDeg`); a reflex corner (a notch) of 10 degrees or more (`reflexTurnDeg`) away from the street fails the lot (not checked while laying out); a spike back on itself (a turn over 150 degrees, `HAIR_TURN`) enclosing under 0.01 m² (`HAIR_AREA`) is read as the line it sits on; a block narrower on average than 0.1 m (`thinWidth`) is a hairline (src/generators/lots/validity.ts). A lot may run past the maximum depth by half again (`ORPHAN_DEPTH_GRACE` 0.5) where that keeps a piece from being left without frontage. Design defaults, not standards. Drawing tolerances used by the clean-up (hairline width `THIN_WIDTH` 0.1 m, lattice bridge `LATTICE_BRIDGE` 1 mm, spike tolerance) are not planning values. Is there a municipal or practice rule for the number of bends in a lot line, or for how far a lot may run past a target depth?
 
 Y16. **Conservation block access width. OPEN (maintainer-suggested default).** A conservation, natural heritage or environmental protection block needs at least 10 m of street frontage, or a public walkway of that width to a street (`OpenSpaceParams.conservationAccessWidth`; check `design.conservation.access`, SPEC 22.1). Suggested by the maintainer as a design default; no other frontage, width or shape rule is applied. Does a municipality or conservation authority set an access width (for maintenance vehicles or trail access) for such blocks?
 
 Y17. **Four-way intersection traffic control. OPEN (see Y4).** Each four-way intersection carries the advisory `design.junction.trafficControl` ("traffic control to be reviewed (all-way stop or signal warrant)"). No warrant analysis or threshold is applied; which warrant (for example an all-way stop warrant or a signal warrant by volume) should a ruleset supply, if any?
+
+Y18. **Lot width floor, street contact and corner budget (Phase 7e). OPEN.** The validity gate (SPEC 7.3, src/generators/lots/validity.ts, `DEFAULT_VALIDITY_PARAMS`, cited as `VALIDITY_CITATION`) fails a lot with any part narrower than 0.75 of its zone's minimum lot frontage (`narrowWidthShare`: the lot eroded by half that width must stay one piece, and opening it may lose at most 10% of its area, `narrowLoss`, since corners always lose a little), a lot meeting the street along under 4.5 m (`minStreetContact`; pie lots on a turning circle meet the arc for about 5 m), and a lot with more than 6 corners (`maxVertices`), a corner turning under 3 degrees (`straightDeg`) not counted and an arc, along the street or a rear line, counted as one edge. The maintainer asked for the full minimum frontage as the floor across the buildable depth; read over the whole lot that fails about 35 lots on the test sites (pie lots narrow toward the rear yard), so the share is 0.75 until the gate reads the buildable depth only. Block labels too small for three lines are set on one line (`LABEL_GRID` 12, the label search grid, is a drafting setting). Design defaults, not standards; there is no design-defaults ruleset file yet, so these sit in code with a citation. The same gate fails a lot whose envelope (after the zone setbacks) cannot hold a 9 m by 12 m building rectangle square to its frontage (`buildWidth`, `buildDepth`; for narrower typologies the width is 0.75 of the zone minimum frontage, `buildWidthShare`, so a 6 m townhouse lot needs 4.5 m), an interior angle under 30 degrees but the rear apex (`minAngleDeg`), area under 0.9 of its convex hull (`minHullRatio`), and an edge under 1 m away from the street, a doubled point or a self-intersection (`minEdge`). The rectangle search steps (`RECT_STEP` 1.5 m, `RECT_SEARCH` 12 placements) are search settings, not planning values. Is there a municipal or practice rule for a minimum lot width along its depth, a minimum street contact for pie lots, the number of corners a lot may have, a minimum buildable rectangle per typology, or a minimum lot corner angle?
+
+Y18 (Phase 8 update). The gate's limits and the lot cutter's limits now sit in rulesets/plot-design-defaults/lot-layout.json, each cited "Plot design default, see OPEN_QUESTIONS Y18". The lot cutter adds these rules:
+- `design.lot.sideSkew` 15 degrees: a shared side lot line must be within this of square to the street. A through lot's side line needs to be square at one street end only.
+- `design.lot.depthToWidth` 6: the most depth per metre of frontage.
+- `design.lot.neighbourArea` 1.5: the largest area ratio between two lots of one typology beside each other. Corner and knuckle lots are exempt; lots of different typologies are not compared.
+- `design.lot.rearNeighbours` 3: the most lots behind one lot.
+- `design.lot.throughShare` 5%: the largest share of through lots.
+- `design.lot.drivewayFrontage` 4.5 m: the street length each lot keeps clear of the curb returns.
+- `design.lot.labelInset` 3 m: the depth inside a lot that must hold its label.
+- `design.lot.cornerExtra` 1.5 m: extra width for corner lots, added to the by-law's side-street yard difference.
+- `design.lot.maxWidthFactor` 2: a run is not cut into lots wider than twice their typology width. Such a run is left as an open space candidate instead.
+- `design.lot.cornerFrontAngle` 60 degrees: two street frontages of one lot must be either about parallel (within the side skew, a front and a back) or meet at this angle or more (a corner). Anything between is a wedge and fails.
+
+Settings in code that are not planning values:
+- `AREA_STEP` 1 m, `WIDEN_STEP` 1 m, `WIDEN_TRIES` 8, `ATTEMPT_BUDGET` 240, `SPLIT_LEVELS` 6 (search settings).
+- `PIVOT_EDGES` 2: a line between two cells too far off square is turned square this many shortest edges (`design.gate.minEdge`) past the corner.
+- `WALL_MATCH` 0.05 m and `SAME_POINT` 1e-3 m: how near two copies of one wall corner lie in two cells or two lots (lattice tolerances).
+- `LANDLOCKED_SHARE` 0.4: how far a lot may grow, as a share of the neighbour area allowance, when it takes in landlocked land behind it.
+- `LATTICE_CRUMB` 1e-4 m²: hairline crumbs of the boolean lattice this small that no piece can take are dropped, not kept as land.
+
+Open questions:
+- Is there a practice rule for these values?
+- Should a large knuckle lot at an inside bend be allowed (see Y19)?
+
+Y19. **Knuckle lots at an inside bend (Phase 8). OPEN.** Where a street bends round a block at a reflex corner (the perimeter block outside a ring street, for example), the block's corner land behind the bend can only reach the street through the lot that wraps the corner. Plot gives that land to the knuckle lot. The lot is exempt from the neighbour area ratio and the depth-to-width check, as corner lots are, so on a 32 m deep block it is about 4 times the area of its neighbours. The alternatives are worse: a 45 degree side line fails the side skew, and land left behind the lots is back land. Is a large knuckle lot acceptable, or should the street layout chamfer or round the inside bend so that the corner land is smaller? Pocket lots raise the same question: a lot that takes landlocked land at a site corner behind it is exempt from the neighbour area ratio up to 2.5 times the median lot of its typology (`design.quality.endLotArea`). Is that acceptable, or should such land become a numbered future block?
+
+Y20. **Quality targets from final plans (Phase 8). OPEN.** The per-site quality report (src/generators/lots/quality.ts, `design.quality.*`) compares a layout with targets taken from a study of registered final plans of subdivision. These targets are reported, not gate failures:
+- interior depth within 1.5 m of the block face depth for 95% of interior lots;
+- at most 3 widths per face, with frontage variation under 0.12 along a row of one typology;
+- side lines within 5 degrees of square, with 15 kept as the hard fail;
+- at least 80% of lots with 4 corners, at most 20% with 5 or more, and none over 7;
+- corner lots at most 3.5 m wider than the interior lots of their typology;
+- end lots at most 2.5 times the median area and at most 20% of lots;
+- 0.1 to 0.25 non-lot blocks per lot.
+
+These parts of the study are not implemented yet:
+- a 0.30 m reserve across every street stub at the site boundary;
+- a 3 m daylight chamfer on corner lots at right-angle intersections;
+- the court geometry: 16.5 m right-of-way, about 15.25 m bulb radius, 5 m entry flares;
+- the leftover width rule: under 6 m merged into the end lots, about 6 m a walkway block, 8 to 15 m an access block, and at least 15 m by one lot depth with no frontage a numbered future block;
+- frontage drawn from a short menu of widths in runs of 3 or more, rather than an equal share of the spare length.
+
+The corner width target can conflict with the by-law. Toronto's side-street yard adds its difference over the side yard to every corner lot, and the by-law wins. Are these targets right for Ontario practice, and which should become rules in an engineering-standards ruleset?
+
+Y21. **Block depth advisory and leftover frontage lots (Phase 9). OPEN.** The advisory `design.block.depth` (src/generators/lots/blockDepth.ts) reports a block face whose median depth is more than 3 m (`design.block.depthTolerance`) off two lot depths between streets or one lot depth to the site boundary, or deeper than the maximum lot depth, or whose depth runs off that band for more than 5% of its readings (`design.quality.depthShare`) over at least the narrowest lot the depth-to-width ratio allows. Is 3 m the right tolerance, and should a face against the boundary allow up to the depth grace rather than the maximum depth? The lot cutter now makes a lot of any street-fronting leftover piece with the smallest minimum frontage and area in the mix where a legal lot fits, and splits a lot with twice the minimum frontage and area of its typology. A strip takes runs of at least 3 lots of one typology (`design.quality.runMin`), and the site mix is held within 5 points (`design.quality.mixGap`, the Phase 2 acceptance test). Small park blocks the lot fabric lays out (some under 600 m²) now count as park land in the land budget: would a municipality accept such blocks as parkland conveyance, or should a minimum park block size apply before they count?
 
 ## Rear lanes (recorded 2026-12-19)
 

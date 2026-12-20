@@ -3,7 +3,7 @@
  * through the same pipeline the app uses, and measure what a planner checks
  * by eye (side lines square to the street, lots on one street, back land).
  */
-import { closestOnSegment, intersection, lineLength, offset, polygon, pt, totalArea, type Polygon, type Pt } from '../src/geometry/index.ts';
+import { closestOnSegment, intersection, lineLength, offset, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../src/geometry/index.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS } from '../src/generators/lots/index.ts';
 import { freshDoc, makeRoot, bindingFor, centrelinesOf, defaultPresetIds, type Doc, type Street } from '../src/app/docmodel.ts';
 import { applyPattern, curvedStreets } from '../src/app/pattern.ts';
@@ -175,4 +175,33 @@ export function planMetrics(r: Layout, bigFactor = 1.6) {
     orphans: orphans(r).length,
     oversized: r.fab.lots.filter((l) => l.area > bigFactor * median.get(l.typology)! && !bulbPie(r, l)).map((l) => l.number),
   };
+}
+
+/**
+ * Open land that could be a lot: a leftover block (not conservation land, not open space reserved before the streets)
+ * with street frontage of at least the smallest minimum lot frontage in the mix and at least the smallest minimum lot
+ * area. The cutter makes such land a lot, or joins it to a lot, where a legal lot fits (SPEC 7.3).
+ */
+export function lotSizedOpenLand(r: Layout): Polygon[] {
+  const lots = r.fab.lots;
+  const minF = Math.min(...lots.map((l) => l.requirements.frontage?.value ?? Infinity));
+  const minA = Math.min(...lots.map((l) => l.requirements.area?.value ?? Infinity));
+  return r.fab.remnants
+    .filter((x) => x.use !== 'conservation' && !x.reason.includes('reserved before'))
+    .filter((x) => frontageOn(x.polygon, r.roads.row) >= minF && polygonArea(x.polygon) >= minA)
+    .map((x) => x.polygon);
+}
+
+/**
+ * Lots with the frontage and area of two legal lots of their typology: twice the minimum frontage and twice the
+ * minimum area. A corner, knuckle or pocket lot within 2.5 times the median area of its typology is allowed.
+ */
+export function splittableLots(r: Layout): string[] {
+  const lots = r.fab.lots;
+  const median = (t: string) => { const a = lots.filter((l) => l.typology === t).map((l) => l.area).sort((x, y) => x - y); return a[a.length >> 1] ?? 0; };
+  return lots.filter((l) => {
+    const f = l.requirements.frontage?.value, a = l.requirements.area?.value;
+    if (f === undefined || a === undefined || l.frontage < 2 * f || l.area < 2 * a) return false;
+    return !((l.corner || l.knuckle || l.pocket) && l.area <= 2.5 * median(l.typology));
+  }).map((l) => l.id);
 }

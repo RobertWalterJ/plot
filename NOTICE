@@ -65,4 +65,6 @@ Methods
 
 The depression filling in src/terrain/hydrology.ts follows the Priority-Flood algorithm described in Barnes, Lehman and Mulla (2014), Computers & Geosciences 62, 117-127. It was written from the paper; no code from the authors' implementations or from RichDEM (GPL-3.0) is used.
 
+The lot cutter in src/generators/lots (cells.ts, cutter.ts, index.ts) follows the skeleton-based parcel subdivision described in Vanegas, Kelly, Weber, Halatsch, Aliaga and Mueller (2012), "Procedural Generation of Parcels in Urban Modeling", Computer Graphics Forum 31(2), Eurographics 2012: one strip per street frontage back to a shared spine, corner faces merged into a neighbouring strip, and strips divided along the street. It was written from the paper; no code from any implementation is used.
+
 Rulesets under rulesets/toronto-design-criteria-sewers-watermains, rulesets/toronto-green-standard and rulesets/ontario-406-19 transcribe City of Toronto and Ontario criteria for preliminary grading and stormwater analysis. Consult the source documents before relying on any value. A P.Eng. must design and seal the final grading plan.

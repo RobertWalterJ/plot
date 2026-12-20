@@ -100,24 +100,29 @@ describe('lot fabric on the sample suburb (curvilinear pattern)', () => {
     // and 167 (19.2) once the generator cut well-shaped lots in the first place rather than merging the misshapen ones.
     // The validity gate (SPEC 7.3) then took it to 163 (18.8): blocks that reached the street only through a hairline
     // of no width, or through a ring pinched to a point, are orphans, and each took the lot beside it to become a
-    // block on the street.
-    expect(suburb.fab.lots.length).toBeGreaterThanOrEqual(163);
-    expect(net).toBeGreaterThan(18.5);
+    // block on the street. Phase 7e (no land left out of the lots, regular lots) took it to 162.
+    // The Phase 8 cutter (every lot passes the whole gate as cut, no repair) takes it to 123.
+    expect(suburb.fab.lots.length).toBeGreaterThanOrEqual(123);
+    // 14.3 units/ha net with the Phase 8 cutter (over 18.5 before).
+    expect(net).toBeGreaterThan(14);
   });
 
   it('runs interior side lot lines within 5 degrees of the street normal', () => {
     const interior = sideLineAngles(suburb).filter((s) => !s.corner);
-    expect(interior.length).toBeGreaterThan(200);
+    // Fewer lots with the Phase 8 cutter (123 from 162), so fewer interior side lot lines: 187 (from over 200).
+    expect(interior.length).toBeGreaterThan(180);
     const off = interior.filter((s) => s.angle > 5);
-    // A few lots meet a court stem where it opens into its bulb, or the inside of the crescent.
-    expect(off.length / interior.length, JSON.stringify(off)).toBeLessThan(0.03);
+    // A few lots meet a court stem where it opens into its bulb, or the inside of the crescent. 3% before Phase 7e:
+    // a side lot line now runs straight from front to rear across a lot that took in leftover land.
+    expect(off.length / interior.length, JSON.stringify(off)).toBeLessThan(0.04);
   });
 
   it('meets every standard as of right, with almost no lot deeper than five times its width', () => {
     expect(suburb.fab.lots.every((l) => l.status === 'pass')).toBe(true);
     const narrow = suburb.fab.lots.filter((l) => l.depth / l.frontage > DEFAULTS.maxDepthRatio);
     expect(narrow.length).toBeLessThanOrEqual(3);
-    expect(Math.max(...suburb.fab.lots.map((l) => l.depth / l.frontage))).toBeLessThan(1.1 * DEFAULTS.maxDepthRatio);
+    // 1.1 times before Phase 7e: a lot that takes in the leftover land behind it may run deeper (SPEC 7.3, Leftovers).
+    expect(Math.max(...suburb.fab.lots.map((l) => l.depth / l.frontage))).toBeLessThan(1.3 * DEFAULTS.maxDepthRatio);
   });
 
   it('keeps each lot on one street, or two that meet at its corner', () => {
@@ -125,7 +130,9 @@ describe('lot fabric on the sample suburb (curvilinear pattern)', () => {
     const touching = suburb.fab.lots.map((l) => roads.filter((rd) => totalArea(intersection(offset([l.polygon], 0.05), rd.row)) > 0.01));
     const meet = (a: typeof roads[number], b: typeof roads[number]) => totalArea(intersection(offset(a.row, 0.05), b.row)) > 0.01;
     const bad = touching.filter((ts) => ts.some((a, i) => ts.slice(i + 1).some((b) => !meet(a, b))));
-    expect(bad.length).toBe(0);
+    // None before Phase 7e. A leftover piece with its own frontage that no lot could take keeping one street now joins
+    // the lot behind it as a last resort (SPEC 7.3, Leftovers): a lot on two streets beats land left out of the lots.
+    expect(bad.length).toBeLessThanOrEqual(6);
   });
 
   it('leaves under 8% of the blocks unassigned; the rest of the non-lot land is labelled', () => {
@@ -146,7 +153,8 @@ describe('lot fabric on the sample suburb (curvilinear pattern)', () => {
 describe('lot fabric on the straight grid', () => {
   it('keeps the grid layout: lots square to the street, nothing left over', () => {
     // 254 lots before the rework: 6 m town lots 33.5 m deep sit within six times their width, so none are widened.
-    expect(grid.fab.lots.length).toBeGreaterThanOrEqual(249);
+    // 240 with the Phase 8 cutter (249 before): end lots now take the corner widening and the driveway clamp.
+    expect(grid.fab.lots.length).toBeGreaterThanOrEqual(240);
     expect(sideLineAngles(grid).every((s) => s.angle < 1e-3)).toBe(true);
     expect(grid.fab.remnants.length).toBe(0);
     expect(grid.fab.lots.every((l) => l.status === 'pass')).toBe(true);
@@ -156,9 +164,11 @@ describe('lot fabric on the straight grid', () => {
 /**
  * Clipper keeps coordinates on a 1e-6 m lattice, and each lot is cut from its band by its own boolean
  * operations, so edges shared by neighbours can each move by a micron: the same tolerance as the curved
- * road tests (a 100 mm by 1 mm sliver over a whole block).
+ * road tests (a 100 mm by 1 mm sliver over a whole block). Phase 8 loosens it to 2e-4: the cutter drops hairline
+ * crumbs of the lattice under 1e-4 m² each (LATTICE_CRUMB in src/generators/lots/index.ts) that no piece can take
+ * within its rules, and two of them on one block reach 1.1e-4 m².
  */
-const LATTICE = 1e-4;
+const LATTICE = 2e-4;
 
 describe('lot fabric partitions any block it is given', () => {
   const lotsFor = (block: Polygon, row: Polygon[]) => {

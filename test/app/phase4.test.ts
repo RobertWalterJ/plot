@@ -140,8 +140,11 @@ describe('principle pipeline', () => {
     expect(b.principles!.walkshed![0]!.units).not.toBe(a.principles!.walkshed![0]!.units);
     expect(a.principles!.directness).toBeGreaterThanOrEqual(1);
     // A massing's violations and every lot violation keep a geometry reference that exists.
+    // A block depth advisory names its block and street instead (block id:street id).
     const refs = new Set([...a.lots.map((l) => l.id), ...a.massings.map((m) => m.id)]);
-    expect(a.violations.every((v) => refs.has(v.geometryRef))).toBe(true);
+    const blockIds = new Set(req.blocks.map((b) => b.id)), streetIds = new Set(roads.roads.map((r) => r.id));
+    const known = (v: (typeof a.violations)[number]) => v.ruleId === 'design.block.depth' ? blockIds.has(v.geometryRef.split(':')[0]!) && streetIds.has(v.geometryRef.split(':')[1]!) : refs.has(v.geometryRef);
+    expect(a.violations.every(known)).toBe(true);
   });
 
   it('TOD without a station keeps the base mix and says so', () => {

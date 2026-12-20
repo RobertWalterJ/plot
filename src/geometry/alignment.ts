@@ -82,8 +82,12 @@ export function fillet(points: readonly Pt[], radius: number | ((vertex: number)
   const elements: AlignmentElement[] = [];
   let cursor = P[0]!;
   for (let i = 1; i < n - 1; i++) {
-    if (t[i]! <= 1e-9) continue;
     const V = P[i]!;
+    // No arc (a radius of 0, or a straight-through vertex): the corner stays sharp, so the vertex is kept.
+    if (t[i]! <= 1e-9) {
+      if (Math.abs(defl[i]!) > 1e-9 && len(sub(V, cursor)) > 1e-9) { elements.push(line(cursor, V)); cursor = V; }
+      continue;
+    }
     const t1 = pt(V.x - u[i - 1]!.x * t[i]!, V.y - u[i - 1]!.y * t[i]!);
     const t2 = pt(V.x + u[i]!.x * t[i]!, V.y + u[i]!.y * t[i]!);
     const applied = t[i]! / Math.tan(Math.abs(defl[i]!) / 2);

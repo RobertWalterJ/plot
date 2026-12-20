@@ -1,0 +1,583 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/lot-layout",
+  "name": "Plot design defaults: lot layout and validity gate",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 7.3, Legal and logical before yield",
+  "sourceVersion": "SPEC.md section 7.3, December 2026 (Phase 8). See rulesets/OPEN_QUESTIONS.md item Y18.",
+  "review": "Every value is a design default for maintainer review, not a by-law standard. Change them here; the generator reads them from this file.",
+  "rules": [
+    {
+      "id": "design.gate.accessWidth",
+      "title": "Street frontage a block needs to be held for later development",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A block left out of the lots fronts a public street for at least this length, or it is an orphan."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.gate.jagTolerance",
+      "title": "Simplification tolerance for reading a lot line's turns",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A side or rear lot line is simplified within this distance before its turns are counted."
+      },
+      "status": "open-question",
+      "value": 0.5
+    },
+    {
+      "id": "design.gate.jagTurn",
+      "title": "Turn that counts as a bend in a lot line",
+      "unit": "degrees",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A turn of at least this angle along a side or rear lot line counts as a bend."
+      },
+      "status": "open-question",
+      "value": 20
+    },
+    {
+      "id": "design.gate.maxTurns",
+      "title": "Most bends along a lot's side and rear lot lines",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A rectangle turns at two points; three allows one bend in a rear line or a pie lot's two-edged rear."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.gate.thinWidth",
+      "title": "Mean width under which a block is a hairline strip",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A block narrower on average than this is a hairline strip."
+      },
+      "status": "open-question",
+      "value": 0.1
+    },
+    {
+      "id": "design.gate.reflexTurn",
+      "title": "Notch angle away from the street",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A reflex corner of at least this angle away from the street is a notch."
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.gate.straightTurn",
+      "title": "Corner read as straight",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A corner turning less than this is a straight line when corners are counted."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.gate.maxVertices",
+      "title": "Most corners of a lot",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A lot has at most this many corners; an arc along a street or rear line counts as one edge."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.gate.narrowWidthShare",
+      "title": "Width floor as a share of the zone minimum frontage",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "Every part of a lot is at least this share of its zone's minimum lot frontage wide."
+      },
+      "status": "open-question",
+      "value": 0.75
+    },
+    {
+      "id": "design.gate.narrowLoss",
+      "title": "Share of a lot allowed under the width floor",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "At most this share of a lot's area lies in parts narrower than the width floor (corners always lose a little)."
+      },
+      "status": "open-question",
+      "value": 0.1
+    },
+    {
+      "id": "design.gate.minStreetContact",
+      "title": "Least length a lot meets the street along",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "Every lot meets the street along at least this length, whatever its legal frontage at the setback."
+      },
+      "status": "open-question",
+      "value": 4.5
+    },
+    {
+      "id": "design.gate.buildWidth",
+      "title": "Least buildable rectangle: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A building rectangle this wide fits inside the setbacks."
+      },
+      "status": "open-question",
+      "value": 9
+    },
+    {
+      "id": "design.gate.buildDepth",
+      "title": "Least buildable rectangle: depth",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A building rectangle this deep fits inside the setbacks."
+      },
+      "status": "open-question",
+      "value": 12
+    },
+    {
+      "id": "design.gate.buildWidthShare",
+      "title": "Buildable width as a share of a narrow zone's minimum frontage",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "For a narrower typology, the rectangle's width is at most this share of the zone minimum frontage."
+      },
+      "status": "open-question",
+      "value": 0.75
+    },
+    {
+      "id": "design.gate.minAngle",
+      "title": "Sharpest interior angle of a lot",
+      "unit": "degrees",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "No interior angle sharper than this, but the rear apex of a pie lot."
+      },
+      "status": "open-question",
+      "value": 30
+    },
+    {
+      "id": "design.gate.minHullRatio",
+      "title": "Lot area over its convex hull's area",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A lot fills at least this share of its convex hull."
+      },
+      "status": "open-question",
+      "value": 0.9
+    },
+    {
+      "id": "design.gate.minEdge",
+      "title": "Shortest edge of a lot away from the street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "No edge shorter than this after near-straight corners are dropped."
+      },
+      "status": "open-question",
+      "value": 1
+    },
+    {
+      "id": "design.lot.sideSkew",
+      "title": "Side lot line off square to the street",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A side lot line two lots share runs within this angle of square (or radial) to the street at its front corner."
+      },
+      "status": "open-question",
+      "value": 15
+    },
+    {
+      "id": "design.lot.depthGrace",
+      "title": "Depth past the maximum lot depth a lot may run to reach the rear line or the site boundary",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A lot may run past the maximum lot depth by this share of the target depth where that keeps land from being left without frontage."
+      },
+      "status": "open-question",
+      "value": 0.5
+    },
+    {
+      "id": "design.lot.depthToWidth",
+      "title": "Deepest a lot may be for its frontage",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "Lot depth over frontage; corner lots are not held to it."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.lot.neighbourArea",
+      "title": "Largest area ratio between two neighbouring lots",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "Two lots sharing a side lot line differ in area by at most half again; corner lots and lots on the site boundary are exempt."
+      },
+      "status": "open-question",
+      "value": 1.5
+    },
+    {
+      "id": "design.lot.rearNeighbours",
+      "title": "Most lots behind one lot",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "No lot backs onto more than this many lots."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.lot.throughShare",
+      "title": "Largest share of lots that are through lots",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "Through lots (frontage on two streets, not at a corner) only where a block is one lot deep between two streets or backs onto the site edge."
+      },
+      "status": "open-question",
+      "value": 5
+    },
+    {
+      "id": "design.lot.drivewayFrontage",
+      "title": "Frontage clear of the curb return for a driveway",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "Every lot meets its street for at least this length outside the curb return at a corner (pie lots: along the turning circle)."
+      },
+      "status": "open-question",
+      "value": 4.5
+    },
+    {
+      "id": "design.lot.labelInset",
+      "title": "Room for a lot label",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A point at least this far inside the lot can carry its label."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.lot.cornerExtra",
+      "title": "Extra width of a corner lot",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A corner lot is wider than an interior lot by this, beyond any flanking street setback, for the daylight triangle and the flanking side yard."
+      },
+      "status": "open-question",
+      "value": 1.5
+    },
+    {
+      "id": "design.lot.maxWidthFactor",
+      "title": "Widest lot, as a multiple of its typology width",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A run is not cut into lots wider than this multiple of the typology's lot width (not counting corner widening). Where only fewer, wider lots would pass, the run is left as an open space candidate instead of one oversized lot."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.lot.cornerFrontAngle",
+      "title": "Least angle between a corner lot's two street frontages",
+      "unit": "degrees",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y18",
+        "text": "A corner lot whose two street frontages meet at less than this angle tapers to a point between the streets. Such a lot fails, and the land is left as an open space candidate. The same applies to a lot whose two longest frontages converge, front and back, by more than the side lot line skew."
+      },
+      "status": "open-question",
+      "value": 60
+    },
+    {
+      "id": "design.quality.depthBand",
+      "title": "Interior lot depth band about the block face depth",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "Interior lots on one block face keep about the same depth: within this many metres of the face's median depth. A quality target reported per site, not a hard fail."
+      },
+      "status": "open-question",
+      "value": 1.5
+    },
+    {
+      "id": "design.quality.depthShare",
+      "title": "Share of interior lots within the depth band",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "At least this share of interior lots fall within the depth band of their block face."
+      },
+      "status": "open-question",
+      "value": 95
+    },
+    {
+      "id": "design.quality.widthsPerFace",
+      "title": "Most distinct lot widths along one block face",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "Frontages along a block face come from a short menu of widths, no more than this many, rounded to the nearest 0.5 m."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.quality.frontageVariation",
+      "title": "Coefficient of variation of interior frontage along one block face",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "Interior frontages along one block face vary little: their standard deviation over their mean stays under this."
+      },
+      "status": "open-question",
+      "value": 0.12
+    },
+    {
+      "id": "design.quality.sideSkew",
+      "title": "Target angle of a shared side lot line off square or radial",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "Final plans hold side lot lines square to straight streets and radial on curves within about a degree. This is the target; design.lot.sideSkew stays the hard fail."
+      },
+      "status": "open-question",
+      "value": 5
+    },
+    {
+      "id": "design.quality.fourVertexShare",
+      "title": "Least share of lots with four corners",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "At least this share of lots have four corners as drawn (near-straight corners dropped, an arc frontage counted as one edge)."
+      },
+      "status": "open-question",
+      "value": 80
+    },
+    {
+      "id": "design.quality.fivePlusShare",
+      "title": "Largest share of lots with five or more corners",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "No more than this share of lots have five or more corners."
+      },
+      "status": "open-question",
+      "value": 20
+    },
+    {
+      "id": "design.quality.maxVertices",
+      "title": "Most corners on any lot",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "No lot has more corners than this."
+      },
+      "status": "open-question",
+      "value": 7
+    },
+    {
+      "id": "design.quality.cornerExtra",
+      "title": "Largest extra frontage of a corner lot over the interior lots of its face",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "A corner lot is wider than the interior lots of its block face by no more than this (2 to 3 m is typical)."
+      },
+      "status": "open-question",
+      "value": 3.5
+    },
+    {
+      "id": "design.quality.endLotArea",
+      "title": "Largest end or corner lot area as a multiple of the median lot area",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "End, corner and knuckle lots stay within this multiple of the median lot area of their typology."
+      },
+      "status": "open-question",
+      "value": 2.5
+    },
+    {
+      "id": "design.quality.endLotShare",
+      "title": "Largest share of lots that are end, corner or knuckle lots",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "No more than this share of lots are end, corner or knuckle lots."
+      },
+      "status": "open-question",
+      "value": 20
+    },
+    {
+      "id": "design.quality.blocksPerLotMin",
+      "title": "Fewest non-lot blocks per lot",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "Final plans carry about 0.1 to 0.25 non-lot blocks (walkways, access blocks, reserves, future blocks, parks) per lot. A low value can mean leftover land was forced into lots."
+      },
+      "status": "open-question",
+      "value": 0.1
+    },
+    {
+      "id": "design.quality.blocksPerLotMax",
+      "title": "Most non-lot blocks per lot",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y18",
+        "text": "More than this many non-lot blocks per lot suggests land is being left over rather than laid out."
+      },
+      "status": "open-question",
+      "value": 0.25
+    },
+    {
+      "id": "design.quality.mixGap",
+      "title": "Largest gap between achieved and target typology share",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, SPEC 14 Phase 2 acceptance test; see OPEN_QUESTIONS Y20",
+        "text": "The achieved share of each typology stays within this many percentage points of its target. A strip takes two typologies only where one alone would leave the mix past it, and a larger gap is noted."
+      },
+      "status": "open-question",
+      "value": 5
+    },
+    {
+      "id": "design.quality.runMin",
+      "title": "Fewest lots in a run of one width along a block face",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, from a study of final plans; see OPEN_QUESTIONS Y20",
+        "text": "Frontage is drawn from a short menu of widths in runs of this many lots or more: a block face takes one typology, or two in runs of at least this many lots each."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.block.depthTolerance",
+      "title": "Block depth tolerance about whole lot depths",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default; see OPEN_QUESTIONS Y21",
+        "text": "Land between two parallel streets should be two lot depths deep (double-loaded, one shared rear line), and land between a street and the site boundary one lot depth. A block face whose median depth falls short of that by more than this many metres, or runs past the maximum lot depth, forces shallow, through or oversized lots: the advisory design.block.depth reports it with the shift that would fix it."
+      },
+      "status": "open-question",
+      "value": 3
+    }
+  ]
+}

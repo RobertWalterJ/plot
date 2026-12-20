@@ -61,7 +61,9 @@ describe('yield of the current layout', () => {
     const csv = yieldCsv(y);
     expect(csv.split('\r\n')[0]).toBe('key,label,value,unit,source,note');
     expect(csv).toMatch(/units\.total/);
-    expect(y.byKey['density.grossUph']!.value).not.toBe(Math.round(y.byKey['density.grossUph']!.value!));
+    // Not rounded before export: some measure keeps its fraction. (Gross density alone can land on a whole number, as
+    // it does at 24 units per ha with the Phase 8 lot cutter.)
+    expect(Object.values(y.byKey).some((m) => typeof m.value === 'number' && m.value !== Math.round(m.value))).toBe(true);
   });
 
   it('feeds the scenario comparison with yield measures', () => {

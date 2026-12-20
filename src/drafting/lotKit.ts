@@ -37,10 +37,36 @@ export function lotLabelFrame(lot: Lot, row: readonly Seg[]): { c: Pt; rot: numb
 }
 
 /** Lot number, area and (optionally) frontage by depth, stacked across the lot. */
+/** Grid steps across a lot when its labels do not fit round the centroid: a search setting. */
+const LABEL_GRID = 12;
+
+/** The point inside the ring farthest from its edges, read on a coarse grid. */
+export function roomiest(ring: readonly Pt[], inside: (p: Pt) => boolean): Pt | null {
+  const xs = ring.map((p) => p.x), ys = ring.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const edge = (p: Pt) => Math.min(...ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l));
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  }));
+  let best: Pt | null = null, room = -1;
+  for (let i = 1; i < LABEL_GRID; i++) for (let j = 1; j < LABEL_GRID; j++) {
+    const p = { x: x0 + ((x1 - x0) * i) / LABEL_GRID, y: y0 + ((y1 - y0) * j) / LABEL_GRID };
+    if (!inside(p)) continue;
+    const r = edge(p);
+    if (r > room) { room = r; best = p; }
+  }
+  return best;
+}
+
 export function drawLotLabels(s: Sheet, lot: Lot, row: readonly Seg[], o: LotLabelOptions): void {
   const f = lotLabelFrame(lot, row);
-  const at = (b: number): Pt => ({ x: f.c.x + f.up.x * b, y: f.c.y + f.up.y * b });
   const d = o.detailH;
+  // A narrow or bent lot whose centroid sits near its edge: the labels move to the roomiest point inside it, so none
+  // falls in the lot next door.
+  const fits = (c: Pt) => [d * 0.8, -d * 0.7].every((b) => pointInPolygon({ x: c.x + f.up.x * b, y: c.y + f.up.y * b }, lot.polygon));
+  if (!fits(f.c)) { const r = roomiest(lot.polygon.outer, (p) => pointInPolygon(p, lot.polygon)); if (r) f.c = r; }
+  const at = (b: number): Pt => ({ x: f.c.x + f.up.x * b, y: f.c.y + f.up.y * b });
   s.text('lotLabels', at(d * 0.8), String(lot.number), o.numberH, { rotation: f.rot, align: 'center' });
   if (o.tag) s.text('lotLabels', at(d * 0.8 + o.numberH * 1.35), o.tag, d, { rotation: f.rot, align: 'center' });
   s.text('lotLabels', at(-d * 0.7), lotAreaText(lot), d, { rotation: f.rot, align: 'center' });
