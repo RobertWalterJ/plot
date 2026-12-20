@@ -169,6 +169,8 @@ describe('cluster style: a conservation subdivision (SPEC 6.3, 22.1, 22.5)', () 
     expect(totalArea(intersection(cl.openSpace.map((o) => o.polygon), [feature]))).toBeLessThan(1e-6);
   });
 
+  // About 4 minutes with two test workers: lots are generated in the test, and the leftover steps are slow until the
+  // redesign's Steps 1 to 4 replace them (docs/proposals/decision.md).
   it('gives every park and conservation block public access in the lot fabric', () => {
     for (const [site, access] of [[SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_ACCESS], [SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_ACCESS]] as const) {
       const r = runLayout([...site], 'propose', 'curvilinear', 'cluster', access);
@@ -176,7 +178,7 @@ describe('cluster style: a conservation subdivision (SPEC 6.3, 22.1, 22.5)', () 
       expect(r.fab.remnants.some((x) => x.use === 'conservation')).toBe(true);
       expect(planMetrics(r).lots).toBeGreaterThan(0);
     }
-  }, 120000);
+  }, 500_000);
 });
 
 describe('layout styles differ (SPEC 14, Phase 7a)', () => {

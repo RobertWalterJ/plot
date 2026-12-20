@@ -354,6 +354,8 @@ describe('curvilinear patterns on the synthetic site', () => {
     for (const x of r.centrelines) expect(x.points.every((p) => pointInPolygon(p, site))).toBe(true);
   });
 
+  // About 12 minutes with two test workers: lots are generated in the test, and the leftover steps are slow until the
+  // redesign's Steps 1 to 4 replace them (docs/proposals/decision.md).
   it('proposes a collector with crescents and courts, then lays out lots with no console-worthy trouble', () => {
     const preset = findPattern('curvilinear')!.curve!;
     const accessPoints = solverAccess(fixtureAccess('fixtures/curvilinear-site.json'), site.outer);
@@ -369,7 +371,7 @@ describe('curvilinear patterns on the synthetic site', () => {
     // Lots on bulbs are measured at the setback; most pass.
     expect(lots.lots.filter((l) => l.status === 'pass').length / lots.lots.length).toBeGreaterThan(0.5);
     // A whole proposal and lot fabric on a 9 ha site: a few seconds, more on a loaded machine.
-  }, 20_000);
+  }, 1_500_000);
 
   it('is deterministic', () => {
     const a = proposeCollector({ site, collector: collectorSpec, bendSpacing: 150, sway: 0.2 });

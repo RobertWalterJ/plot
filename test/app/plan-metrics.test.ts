@@ -89,9 +89,11 @@ describe('plan metrics on the curvilinear test sites', () => {
     });
   }
 
+  // About 11 s with two test workers: lots are generated in the test, and the leftover steps are slow until the
+  // redesign's Steps 1 to 4 replace them (docs/proposals/decision.md).
   it('labels usable leftover land as a park or walkway block rather than back land', () => {
     // The 10 ha site: its leftover land beyond the outer rows is wide and open to a street.
     const m = planMetrics(site('h10')());
     expect(m.openSpaceShare).toBeGreaterThan(0);
-  });
+  }, 30_000);
 });

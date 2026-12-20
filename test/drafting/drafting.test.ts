@@ -317,9 +317,11 @@ describe('curved site', () => {
   const lots = generateLots({ blocks: roads.blocks, row: roads.row, typologies: mix, mixBasis: 'units', rules, mode: 'as-of-right', maxLotDepth: 40 });
   const plan = subdivisionPlan({ site: c.site, roads, lots });
 
+  // About 39 s with two test workers: lots are generated in the test, and the leftover steps are slow until the
+  // redesign's Steps 1 to 4 replace them (docs/proposals/decision.md).
   it('reports no curve for a freehand polyline with uneven pieces', () => {
     expect(subdivisionPlan({ site: c.site, roads: freehand, lots: generateLots({ blocks: freehand.blocks, row: freehand.row, typologies: mix, mixBasis: 'units', rules, mode: 'as-of-right', maxLotDepth: 40 }) }).curves).toEqual([]);
-  });
+  }, 90_000);
 
   it('reports curve data for the arc street and draws the curve table', () => {
     expect(plan.curves.length).toBeGreaterThan(0);

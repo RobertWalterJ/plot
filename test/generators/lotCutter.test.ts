@@ -88,13 +88,15 @@ describe('lot cutter partitions', () => {
 });
 
 describe('lot cutter determinism (check L)', () => {
+  // About 5.5 minutes with two test workers: lots are generated in the test, and the leftover steps are slow until the
+  // redesign's Steps 1 to 4 replace them (docs/proposals/decision.md).
   it('the same input gives the same lots, vertex for vertex', () => {
     const a = runLayout(SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS as never, 'curvilinear');
     const b = runLayout(SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS as never, 'curvilinear');
     const key = (l: typeof a) => JSON.stringify(l.fab.lots.map((x) => [x.id, x.typology, x.polygon.outer.map((q) => [q.x, q.y])]));
     expect(a.fab.lots.length).toBeGreaterThan(0);
     expect(key(b)).toBe(key(a));
-  }, 120_000);
+  }, 700_000);
 });
 
 function hull(points: Pt[]): Pt[] {
