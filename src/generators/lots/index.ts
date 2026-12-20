@@ -32,7 +32,7 @@ import { lotFrontageAtSetback } from './frontage.ts';
 import { DEFAULT_SHAPE_PARAMS, measureShape, type ShapeParams } from './shape.ts';
 import { DEFAULT_VALIDITY_PARAMS, fabricFaults, lotFaults } from './validity.ts';
 import { blockStrips, cutStrip, setbackMeasure, type Strip } from './cutter.ts';
-import { cleanOutline, collapseShortEdges, frontageChains } from './cells.ts';
+import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
 import { designDefault } from './designDefaults.ts';
 
 export { DEFAULT_SHAPE_PARAMS, type ShapeParams } from './shape.ts';
@@ -1090,6 +1090,60 @@ export function generateLots(input: LotInput): LotResult {
     }
     return false;
   };
+  /**
+   * A piece round a street corner gets its corner lot first, as a designer lays one out: it spans the curb return (no lot
+   * line on the arc), bounded by a line square to each street, with the corner widening on its front. What is left along
+   * each street is then a straight run, cut again next round.
+   */
+  const cornerFirst = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
+    if (q.holes.length || (globalThis as any).__noCorner) return false;
+    const chains = frontageChains(cleanOutline(q.outer), input.row, settingsFor(q));
+    // The direction of a chain's straight part: its longest edge.
+    const dirOf = (c: Chain) => {
+      let best = pt(1, 0), bl = 0;
+      for (let k = 1; k < c.pts.length; k++) { const l = len(c.pts[k - 1]!, c.pts[k]!); if (l > bl) { bl = l; best = pt((c.pts[k]!.x - c.pts[k - 1]!.x) / l, (c.pts[k]!.y - c.pts[k - 1]!.y) / l); } }
+      return best;
+    };
+    const biggest = (ps: Polygon[]) => ps.filter((x) => polygonArea(x) > DUST).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
+    for (const A of chains) {
+      if (A.end.kind !== 'corner' || A.end.other < 0 || A.end.turn <= 0) continue;
+      const B = chains[A.end.other]!;
+      const dA = dirOf(A), dB = dirOf(B);
+      const cross = dA.x * dB.y - dA.y * dB.x;
+      if (Math.abs(cross) < Math.sin(CORNER_TURN)) continue;
+      // The corner of the two street lines.
+      const a0 = A.pts.at(-1)!, b0 = B.pts[0]!;
+      const t = ((b0.x - a0.x) * dB.y - (b0.y - a0.y) * dB.x) / cross;
+      const C = pt(a0.x + dA.x * t, a0.y + dA.y * t);
+      const nA = pt(-dA.y, dA.x), nB = pt(-dB.y, dB.x);
+      for (const ty of lone().filter((x) => mixOk([x.id]))) {
+        const k = active.indexOf(ty);
+        const w = (relief ? Math.min(frontages[k]!, ty.targetFrontage ?? frontages[k]!) : frontages[k]!) + cornerExtra;
+        for (const d of bandDepths()) for (const [sa, sb] of [[w, d], [d, w]] as const) {
+          const PA = pt(C.x - dA.x * sa, C.y - dA.y * sa), PB = pt(C.x + dB.x * sb, C.y + dB.y * sb);
+          const lotP = biggest(intersection(intersection([q], [halfPlane(pt(PA.x + nA.x, PA.y + nA.y), PA)]), [halfPlane(PB, pt(PB.x + nB.x, PB.y + nB.y))]));
+          if (!lotP || lotP.holes.length) continue;
+          const b = freeLot(lotP, ty, block);
+          if (!b || !settle(list, b) || fabricBad([...list, b], [b])) continue;
+          const trial = [...list, b];
+          const undo: (() => void)[] = [];
+          const pieces = difference([q], [lotP]).filter((x) => polygonArea(x) > DUST);
+          const again = pieces.filter((x) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9);
+          const open: Polygon[] = [];
+          const ok = pieces.filter((x) => !again.includes(x)).every((piece) => homePieces([piece], trial, opens, q, undo)
+            || (frontageOf(piece, rowUnion) < openSpace.accessWidth && !crumb(piece) && (usableShare(piece, openSpace.parkMinWidth) >= openSpace.minUsableShare || backsOntoEdge(piece)) && (open.push(piece), true)));
+          if (ok && !fabricBad(trial, trial.filter((x) => x === b || x.lot.merged))) {
+            list.push(b); tally(b, 1);
+            backOpen.push(...open, ...again);
+            (globalThis as any).__rc?.push(`corner ${Math.round(polygonArea(q))} lot ${Math.round(b.lot.area)} again=${again.length}`);
+            return true;
+          }
+          for (const z of undo.reverse()) z();
+        }
+      }
+    }
+    return false;
+  };
   const reclaim = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
     const loneTypes = lone().filter((t) => mixOk([t.id]));
     for (const t of loneTypes) {
@@ -1309,7 +1363,7 @@ export function generateLots(input: LotInput): LotResult {
     for (const r of [...rest]) {
       if (crumb(r.q) || frontageOf(r.q, rowUnion) < leastFrontage - 1e-9 || polygonArea(r.q) < leastArea - 1e-9) continue;
       backOpen.length = 0;
-      if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest)) {
+      if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest)) {
         const i = rest.indexOf(r); rest.splice(i, 1); homes.splice(i, 1);
         for (const q of backOpen) { const e = { q }; rest.push(e); homes.push({ poly: () => e.q, set: (x: Polygon) => { e.q = x; return true; } }); }
         more = true;
