@@ -29,7 +29,7 @@ import {
 } from '../../rules/index.ts';
 import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/spatial.ts';
 import { lotFrontageAtSetback } from './frontage.ts';
-import { DEFAULT_SHAPE_PARAMS, measureShape, type ShapeParams } from './shape.ts';
+import { cleanRing, DEFAULT_SHAPE_PARAMS, measureShape, minInteriorAngle, type ShapeParams } from './shape.ts';
 import { DEFAULT_VALIDITY_PARAMS, fabricFaults, lotFaults } from './validity.ts';
 import { blockStrips, cutStrip, setbackMeasure, type Strip } from './cutter.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
@@ -86,6 +86,12 @@ export interface LotInput {
   shape?: Partial<ShapeParams>;
   /** Design choice: when leftover land is a usable park or walkway block. Not by-law standards; see DEFAULT_OPEN_SPACE_PARAMS. */
   openSpace?: Partial<OpenSpaceParams>;
+  /**
+   * Open space blocks already laid out beside these blocks (park, conservation or landscape). Land the cutter leaves
+   * behind a rear line, along the block's edge, may stay only where it touches one: the caller joins it to that block.
+   * Anywhere else a cut that would leave land with no way in is refused.
+   */
+  openNeighbours?: Polygon[];
   /** Land that is not lot land (SPEC 21.13): conveyed widenings, reserves and daylight triangles, limit-line areas, through-ways. Taken out of the blocks before lots are cut, so lot areas exclude it. */
   exclusions?: Polygon[];
   /** Regions that constrain buildings, not lots (SPEC 21.13): easements and kept rights-of-way. Lots run over them; building envelopes keep off. */
@@ -711,6 +717,17 @@ export function generateLots(input: LotInput): LotResult {
     return 100 * Math.max(0, ...active.map((t) => Math.abs(count(t.id) / total - (target.get(t.id) ?? 0))));
   };
   /** Adding these lots keeps the mix within MIX_GAP, or no further from target than it is. */
+  /**
+   * A merge is refused if the grown lot fails the gate, or if it makes the lot's sharpest corner worse than the
+   * shape rule allows (buildLot's lot.shape.angle.min). The gate spares a lot's rear point; the shape rule does not,
+   * so without this a merge could leave a spike that breaks the rule with no violation recorded.
+   */
+  const mergeBad = (x: Built, polygon: Polygon, envelope: Polygon | null | undefined): boolean => {
+    if (lotFaults({ ...x.lot, polygon, envelope } as never, input.row, {}, relief).length) return true;
+    const after = minInteriorAngle(cleanRing(polygon.outer), opts.shape.minEdgeForAngle);
+    if (after >= opts.shape.minAngleDeg - 1e-9) return false;
+    return after < minInteriorAngle(cleanRing(x.lot.polygon.outer), opts.shape.minEdgeForAngle) - 1e-9;
+  };
   const mixOk = (add: readonly string[], remove: readonly string[] = []) => input.mixBasis !== 'units' || gapWith(add, remove) <= Math.max(MIX_GAP, gapWith([])) + 1e-9;
   /** The site mix gap is within MIX_GAP, or no worse than `before` (units basis only, as `mixOk`). */
   const mixHolds = (before: number) => input.mixBasis !== 'units' || gapWith([]) <= Math.max(MIX_GAP, before) + 1e-9;
@@ -856,7 +873,7 @@ export function generateLots(input: LotInput): LotResult {
     list.forEach((b, i) => {
       if (!ok || same(rings[i]!, after[i]!)) return;
       const polygon = { outer: after[i]!, holes: [] };
-      { const lf = lotFaults({ ...b.lot, polygon, envelope: b.envelope().envelope }, input.row, {}, relief); if (lf.length) { if (D) D.push({ tidyReject: lf.map((f) => f.kind + ' ' + f.detail).join('; ') }); ok = false; return; } }
+      { const lf = lotFaults({ ...b.lot, polygon, envelope: b.envelope().envelope }, input.row, {}, relief); if (lf.length || mergeBad(b, polygon, b.envelope().envelope)) { if (D) D.push({ tidyReject: lf.map((f) => f.kind + ' ' + f.detail).join('; ') }); ok = false; return; } }
       b.lot.polygon = polygon; b.lot.area = polygonArea(polygon);
     });
     const changed = list.filter((b, i) => b.lot.polygon !== was[i]!.polygon);
@@ -877,7 +894,7 @@ export function generateLots(input: LotInput): LotResult {
     return touching(piece, [...trial]).some((x) => {
       const u = union([x.lot.polygon], [piece]);
       if (u.length !== 1 || u[0]!.holes.length > x.lot.polygon.holes.length) return false;
-      if (lotFaults({ ...x.lot, polygon: u[0]!, envelope: x.envelope().envelope }, input.row, {}, relief).length) return false;
+      if (mergeBad(x, u[0]!, x.envelope().envelope)) return false;
       const was = { polygon: x.lot.polygon, area: x.lot.area, merged: x.lot.merged };
       undo.push(() => { x.lot.polygon = was.polygon; x.lot.area = was.area; x.lot.merged = was.merged; });
       x.lot.polygon = u[0]!; x.lot.area = polygonArea(u[0]!); x.lot.merged = true;
@@ -911,8 +928,15 @@ export function generateLots(input: LotInput): LotResult {
   let current: Polygon | null = null;
   /** Does a piece off the street lie along the block's outline away from the streets? Land behind lots there joins the
    *  open space block beside it (in the app), so a straight rear line need not follow a jagged edge. */
+  // The same test the caller joins by (subdivide.ts): the grown piece overlaps the block and the two unite as one piece.
+  const nextToOpen = (piece: Polygon) => {
+    if (!input.openNeighbours?.length) return false;
+    const grown = offsetPolys([piece], CRUMB_REACH);
+    return input.openNeighbours.some((o) => totalArea(intersection(grown, [o])) > 0 && union([o], [piece]).length === 1);
+  };
+  /** Land behind the lots along the block's edge, touching an open space block it can join (openNeighbours). */
   const backsOntoEdge = (piece: Polygon): boolean => {
-    if (!current || frontageOf(piece, rowUnion) >= openSpace.accessWidth) return false;
+    if (!current || frontageOf(piece, rowUnion) >= openSpace.accessWidth || !nextToOpen(piece)) return false;
     const out = current.outer, n = piece.outer.length;
     let along = 0;
     for (let i = 0; i < n; i++) {
@@ -933,6 +957,19 @@ export function generateLots(input: LotInput): LotResult {
   /** The site mix as it stands, and put back: a solve counts its lots in the mix as it finds them, kept or not. */
   const mixNow = () => new Map(achieved);
   const mixBack = (m: Map<string, number>) => { achieved.clear(); for (const [k, v] of m) achieved.set(k, v); };
+  /**
+   * Whether a cut may leave this piece behind the lots, off the street: only where it joins an open space block beside
+   * it. Anywhere else the cut is refused, so no land is left with no way in (no orphan, SPEC 7.3). Refusing can leave the
+   * whole piece unresolved on the street, shown red, where a cut would have made lots and an orphan behind them: the
+   * street layout is what clears it (docs/proposals/decision.md, Step 6).
+   */
+  const strandable = (piece: Polygon) => !crumb(piece) && backsOntoEdge(piece);
+  /**
+   * Land that is a usable park (openSpaceUse) whose only street frontage is too narrow for a lot and the park's
+   * access both. Being a park, it is at least parkMinWidth wide over most of its area, so behind that narrow
+   * frontage it widens: it is not a lot-shaped piece the cutter missed.
+   */
+  const parkAtNeck = (q: Polygon) => openSpaceUse(q, rowUnion, openSpace) === 'park' && frontageOf(q, rowUnion) < leastFrontage + openSpace.accessWidth - 1e-9;
   /** Recut, with the mix counting exactly the lots it keeps. */
   const recut = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[], need = 1): boolean => {
     const mix = mixNow(), had = [...list];
@@ -965,11 +1002,11 @@ export function generateLots(input: LotInput): LotResult {
           const undo: (() => void)[] = [];
           const pieces = (left.length > 1 ? union(left) : left).filter((x) => polygonArea(x) > DUST);
           // Land still on a street with room for a lot is cut again in the next round, as a block of its own; the rest
-          // joins open land or a lot, or (off the street and wide enough to use) stays open land behind the lots.
+          // joins open land or a lot. A cut that would leave land with no way in is refused.
           const again = pieces.filter((x) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9);
           const open: Polygon[] = [];
           const ok = pieces.filter((x) => !again.includes(x)).every((piece) => homePieces([piece], trial, opens, q, undo)
-            || (!(globalThis as any).__noOpen && frontageOf(piece, rowUnion) < openSpace.accessWidth && !crumb(piece) && (usableShare(piece, openSpace.parkMinWidth) >= openSpace.minUsableShare || backsOntoEdge(piece)) && (open.push(piece), true)));
+            || (strandable(piece) && (open.push(piece), true)));
           if (ok && !fabricBad(trial, trial.filter((x) => made.includes(x) || x.lot.merged))) {
             list.push(...made);
             for (const b of made) tally(b, 1);
@@ -1021,10 +1058,10 @@ export function generateLots(input: LotInput): LotResult {
       const again = pooled.filter((x) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9);
       const undo: (() => void)[] = [];
       const open: Polygon[] = [];
-      // Each piece joins open land or a lot as before; a piece no lot can take, off the street and wide enough to use,
-      // stays open land of its own; one still on a street with room for a lot is cut again next round.
+      // Each piece joins open land or a lot as before, or the cut is refused (no land is left with no way in); one
+      // still on a street with room for a lot is cut again next round.
       const ok = pooled.filter((x) => !again.includes(x)).every((piece) => homePieces([piece], trial, opens, q, undo)
-        || (!(globalThis as any).__noOpen && frontageOf(piece, rowUnion) < openSpace.accessWidth && !crumb(piece) && (usableShare(piece, openSpace.parkMinWidth) >= openSpace.minUsableShare || backsOntoEdge(piece)) && (open.push(piece), true)));
+            || (strandable(piece) && (open.push(piece), true)));
       if (ok && !fabricBad(trial, trial.filter((x) => made.includes(x) || x.lot.merged))) {
         list.push(...made);
         for (const b of made) tally(b, 1);
@@ -1144,7 +1181,7 @@ export function generateLots(input: LotInput): LotResult {
           const again = pieces.filter((x) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9);
           const open: Polygon[] = [];
           const ok = pieces.filter((x) => !again.includes(x)).every((piece) => homePieces([piece], trial, opens, q, undo)
-            || (!(globalThis as any).__noOpen && frontageOf(piece, rowUnion) < openSpace.accessWidth && !crumb(piece) && (usableShare(piece, openSpace.parkMinWidth) >= openSpace.minUsableShare || backsOntoEdge(piece)) && (open.push(piece), true)));
+            || (strandable(piece) && (open.push(piece), true)));
           if (ok && !fabricBad(trial, trial.filter((x) => x === b || x.lot.merged))) {
             list.push(b); tally(b, 1);
             backOpen.push(...open, ...again);
@@ -1236,7 +1273,7 @@ export function generateLots(input: LotInput): LotResult {
         if (!keep.length) continue;
         const u = union([b.lot.polygon], keep);
         if (u.length !== 1 || u[0]!.holes.length > b.lot.polygon.holes.length) continue;
-        if (lotFaults({ ...b.lot, polygon: u[0]!, envelope: b.envelope().envelope }, input.row, {}, relief).length) continue;
+        if (mergeBad(b, u[0]!, b.envelope().envelope)) continue;
         if (polygonArea(u[0]!) > END_LOT_AREA * medianArea(b.lot.typology) + 1e-9) continue;
         b.lot.polygon = u[0]!; b.lot.area = polygonArea(u[0]!); b.lot.merged = true;
         grown.push(b); took = true;
@@ -1248,12 +1285,12 @@ export function generateLots(input: LotInput): LotResult {
     RC?.push(`rear: least=${Math.round(leastArea)} grown=${grown.length} beyond=${beyond.map((x) => Math.round(polygonArea(x))).join(',')}`);
     if (grown.some((b) => !settle(list.filter((o) => o !== b), b)) || (grown.length && fabricBad(list, grown))) { RC?.push('rear: settle/fabric ' + grown.length); return undo(); }
     // Crumbs of the cut, and land past a rear line, join open land or a lot beside them; else land past a rear line
-    // stands as open land behind the lots where it is usable or backs onto the block's edge.
+    // must join open land or a lot: no land is left behind the lots with no way in.
     const open: Polygon[] = [];
     const homed: (() => void)[] = [];
     const loose = union([...left.filter((x) => !onStreet(x)), ...beyond]).filter((x) => polygonArea(x) >= LATTICE_CRUMB);
     const placed = loose.every((x) => homePieces([x], list, opens, q, homed)
-      || (!(globalThis as any).__noOpen && !crumb(x) && backsOntoEdge(x) && (open.push(x), true)));
+      || (strandable(x) && (open.push(x), true)));
     if (!placed) { for (const z of homed.reverse()) z(); const R = (x: Polygon) => x.outer.map((v) => v.x.toFixed(1) + ',' + v.y.toFixed(1)).join(' '); RC?.push('rear: unplaced ' + loose.map((x) => Math.round(polygonArea(x)) + ' use=' + usableShare(x, openSpace.parkMinWidth).toFixed(2) + ' edge=' + backsOntoEdge(x) + ' ' + R(x)).join(' / ') + '\n OPENS ' + opens.map((o) => Math.round(polygonArea(o.q)) + ':' + R(o.q)).join(' / ')); return undo(); }
     backOpen.push(...open);
     // Each street part is a lot (or a run of lots) now, else nothing changes.
@@ -1294,7 +1331,7 @@ export function generateLots(input: LotInput): LotResult {
         return touching(piece, trial).some((x) => {
           const u = union([x.lot.polygon], [piece]);
           if (u.length !== 1 || u[0]!.holes.length > x.lot.polygon.holes.length) return false;
-          if (lotFaults({ ...x.lot, polygon: u[0]!, envelope: x.envelope().envelope }, input.row, {}, relief).length) return false;
+          if (mergeBad(x, u[0]!, x.envelope().envelope)) return false;
           const was = { polygon: x.lot.polygon, area: x.lot.area, merged: x.lot.merged };
           undo.push(() => { x.lot.polygon = was.polygon; x.lot.area = was.area; x.lot.merged = was.merged; });
           x.lot.polygon = u[0]!; x.lot.area = polygonArea(u[0]!); x.lot.merged = true;
@@ -1328,7 +1365,7 @@ export function generateLots(input: LotInput): LotResult {
       const u = union([nb.lot.polygon], [q]);
       if (u.length !== 1 || u[0]!.holes.length > nb.lot.polygon.holes.length) continue;
       if (polygonArea(u[0]!) > END_LOT_AREA * medianArea(nb.lot.typology) + 1e-9) continue;
-      if (lotFaults({ ...nb.lot, polygon: u[0]!, envelope: nb.envelope().envelope }, input.row, {}, relief).length) continue;
+      if (mergeBad(nb, u[0]!, nb.envelope().envelope)) continue;
       const was = { polygon: nb.lot.polygon, area: nb.lot.area, merged: nb.lot.merged, pocket: nb.lot.pocket };
       nb.lot.polygon = u[0]!; nb.lot.area = polygonArea(u[0]!); nb.lot.merged = true; nb.lot.pocket = true;
       if (!fabricBad(list, [nb])) return true;
@@ -1386,7 +1423,7 @@ export function generateLots(input: LotInput): LotResult {
       ...rest.map((r) => ({ poly: () => r.q, set: (q: Polygon) => { r.q = q; return true; } })),
       ...built[pi]!.map((b) => ({ poly: () => b.lot.polygon, set: (q: Polygon) => {
         const env = b.envelope();
-        if (lotFaults({ ...b.lot, polygon: q, envelope: env.envelope }, input.row, {}, relief).length) return false;
+        if (mergeBad(b, q, env.envelope)) return false;
         // Not so much more land that it stands out from the lots beside it.
         if (polygonArea(q) > b.lot.area * growth) return false;
         b.lot.polygon = q; b.lot.area = polygonArea(q); if (growth > firstGrowth) b.lot.merged = true; return true;
@@ -1428,7 +1465,7 @@ export function generateLots(input: LotInput): LotResult {
         const u = union([b.lot.polygon], part);
         if (u.length !== 1 || u[0]!.holes.length > b.lot.polygon.holes.length) return false;
         const env = b.envelope();
-        if (lotFaults({ ...b.lot, polygon: u[0]!, envelope: env.envelope }, input.row, {}, relief).length) return false;
+        if (mergeBad(b, u[0]!, env.envelope)) return false;
         if (polygonArea(u[0]!) > b.lot.area * growth) return false;
         b.lot.polygon = u[0]!; b.lot.area = polygonArea(u[0]!); b.lot.merged = true; return true;
       });
@@ -1500,8 +1537,9 @@ export function generateLots(input: LotInput): LotResult {
     splitLarge(built[pi]!, block);
     for (const { q } of rest) {
       // Street land with room for a lot that no legal lot could be cut from is a failure of the layout, shown as one
-      // (SPEC 7.3): never passed off as a park. The person changes the street layout or cuts it by hand.
-      if (!crumb(q) && frontageOf(q, rowUnion) >= leastFrontage - 1e-9 && polygonArea(q) >= leastArea - 1e-9 && !((globalThis as any).__parkFirst && openSpaceUse(q, rowUnion, openSpace) === 'park' && frontageOf(q, rowUnion) < leastFrontage + openSpace.accessWidth - 1e-9)) {
+      // (SPEC 7.3): never passed off as a park. The person changes the street layout or cuts it by hand. The one
+      // exception is a park behind a neck (parkAtNeck): a lot cut at the neck would landlock the park.
+      if (!crumb(q) && frontageOf(q, rowUnion) >= leastFrontage - 1e-9 && polygonArea(q) >= leastArea - 1e-9 && !parkAtNeck(q)) {
         remnants.push({ polygon: q, kind: 'remnant', reason: UNRESOLVED });
         continue;
       }

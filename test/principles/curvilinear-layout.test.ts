@@ -76,7 +76,10 @@ describe('curvilinear proposer on the sample suburb', () => {
     expect(m.net).toBeGreaterThanOrEqual(14);
     // 123 lots with the Phase 8 cutter (165 or more before).
     expect(m.lots).toBeGreaterThanOrEqual(123);
-    expect(m.unassignedShare).toBeLessThan(0.02);
+    // 3.4% since Step 0 (docs/proposals/step0-review-process.md): street land the cutter cannot divide, and land a cut
+    // would have left with no way in, is shown red as unresolved rather than hidden or left as an orphan. Held here as
+    // a ratchet; 2% is still the target, cleared by the street layout (decision.md, Step 6).
+    expect(m.unassignedShare).toBeLessThan(0.035);
   });
 
   it('keeps the lot quality of the sketched sample', () => {
@@ -160,6 +163,8 @@ describe('curvilinear proposer on other irregular sites', () => {
       expect(throughLots(r).length).toBeLessThanOrEqual(1);
       expect(r.roads.violations).toEqual([]);
       expect(polygonArea(polygon(site))).toBeGreaterThan(5e4);
-    }, 30_000);
+    // About 30 s on the L site with the leftover steps (27 s alone, 32 s with other test runs beside it); the limit is
+    // set well above that until the redesign's Steps 1 to 4 replace those steps (docs/proposals/decision.md).
+    }, 90_000);
   }
 });
