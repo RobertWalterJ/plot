@@ -90,6 +90,27 @@ Nothing I found does frontage-wide optimal lot division with hard legal constrai
   - a pinned side lot line (a hand edit, SPEC Phase 13) is a fixed station: every path passes through it.
 - Accept: splittable lots 0 on every site; run-class pieces 0; lot count not below today's on any site; runtime at most 1.25 times today's per site; median cut rounds per face at most 3.
 - Abandon if: more than a quarter of faces hit the round cap after fault generalisation, or lot counts fall on three or more sites.
+- *Progress (first measurement).* The search is `src/generators/lots/runDP.ts` and `cutRun` in `index.ts`, behind `LotInput.runCutter` (off by default). It cuts block strips only; the leftover loop keeps the old cutter. Choices made while measuring:
+  - one typology per strip, the one furthest below its share, then the next;
+  - open land at least a lot wide unless it is the whole strip, and never at an end beside another strip's lots (an earlier version left 0.5 to 1.5 m slivers between lots);
+  - a failed lot also rules out lots of its kind with both ends within 1 m;
+  - edges held in flat arrays, and a new search starts at the first station a forbidden edge touches.
+- Census with it on, against the Step 0 census:
+
+  | Measure | Before | After |
+  |---|---|---|
+  | Lots | 1,359 | 1,394 |
+  | Splittable lots | 23 | 18 |
+  | Run pieces | 6 | 5 |
+  | Corner | 2 | 0 |
+  | Other | 7 | 4 |
+  | Depth | 12 | 19 |
+  | Census time | 878 s | 1,122 s (1.28×) |
+
+  Median search rounds per strip are 1. Lots fell on two sites (suburb 148 to 146, L 108 to 102) and rose on eight (narrow 114 to 130, h10 137 to 140, gS 192 to 198). No abandon test is met, and neither are the accept tests.
+- What holds it back:
+  - One typology per strip loses lots where the mix wants narrower lots. On a plain 100 m block with a 60/40 detached and semi mix it cuts 8 detached lots, where the old cutter cuts 9 mixed ones. The fix is every typology in one search, with a price per typology that moves the strip toward the mix (Step 5's mix, brought forward).
+  - Where no lot passes, the search leaves a lot-wide stretch of open land mid-run. The leftover loop then spends most of the extra time on it (trap 10 s to 90 s).
 
 **Step 2. Arithmetic tables and certificates.**
 - Replaces: the `UNRESOLVED` and `OPEN_SPACE_CANDIDATE` strings with full violations, and the `globalThis` debug hooks with returned data.

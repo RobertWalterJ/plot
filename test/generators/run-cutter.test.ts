@@ -1,0 +1,36 @@
+/**
+ * The whole-run cutter on real blocks (docs/proposals/decision.md, Step 1; runDP.ts): with `runCutter` set, the lots
+ * and the land left over still partition each block (no gap or overlap beyond the clipper lattice bound) and every lot
+ * passes the gate. Random four-sided blocks on one street.
+ */
+import { describe, expect, it } from 'vitest';
+import * as fc from 'fast-check';
+import { difference, polygon, polygonArea, pt, union, type Polygon } from '../../src/geometry/index.ts';
+import { generateLots, type Typology } from '../../src/generators/lots/index.ts';
+import { lotFaults } from '../../src/generators/lots/validity.ts';
+import { combineRulesets, loadRuleset } from '../../src/rules/index.ts';
+import { readJson } from '../helpers.ts';
+
+/**
+ * Gap and overlap tolerance (m²): the clipper lattice bound of test/generators/lotCutter.test.ts, for the reason given
+ * there. The split-at-the-middle cutter differs from the block by the same few 1e-6 m² on these blocks.
+ */
+const TOL = 1e-4;
+const area = (ps: Polygon[]) => ps.reduce((t, p) => t + polygonArea(p), 0);
+
+describe('property: the whole-run cutter partitions blocks into lots that pass', () => {
+  const rules = combineRulesets(loadRuleset(readJson('rulesets/toronto-569-2013/residential-zones.json')), loadRuleset(readJson('rulesets/toronto-dips/local-streets.json')));
+  const mix: Typology[] = [{ id: 'detached', kind: 'detached', zone: 'RD', share: 60 }, { id: 'semi', kind: 'semi-detached', zone: 'RS', share: 40 }];
+  it('lots and leftover partition the block; every lot passes the gate', async () => {
+    const skew = fc.integer({ min: -25, max: 25 });
+    await fc.assert(fc.property(fc.integer({ min: 40, max: 200 }), fc.integer({ min: 30, max: 50 }), skew, skew, (w, d, sw, se) => {
+      const block = polygon([pt(0, 0), pt(w, 0), pt(w + se, d), pt(sw, d)]);
+      const row = [polygon([pt(-50, -18), pt(w + 50, -18), pt(w + 50, 0), pt(-50, 0)])];
+      const res = generateLots({ blocks: [block], row, typologies: mix, mixBasis: 'units', rules, mode: 'as-of-right', runCutter: true });
+      const pieces = [...res.lots.map((l) => l.polygon), ...res.remnants.map((r) => r.polygon)];
+      expect(Math.abs(area(pieces) - polygonArea(block))).toBeLessThan(TOL);
+      expect(area(difference([block], union(pieces)))).toBeLessThan(TOL);
+      for (const l of res.lots) expect(lotFaults(l as never, row), l.id).toEqual([]);
+    }), { numRuns: 30, seed: 7 });
+  }, 300_000);
+});

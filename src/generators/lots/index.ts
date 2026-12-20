@@ -32,6 +32,7 @@ import { lotFrontageAtSetback } from './frontage.ts';
 import { cleanRing, DEFAULT_SHAPE_PARAMS, measureShape, minInteriorAngle, type ShapeParams } from './shape.ts';
 import { DEFAULT_VALIDITY_PARAMS, fabricFaults, lotFaults } from './validity.ts';
 import { blockStrips, cutStrip, setbackMeasure, type Strip } from './cutter.ts';
+import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
 import { designDefault } from './designDefaults.ts';
 
@@ -92,6 +93,11 @@ export interface LotInput {
    * Anywhere else a cut that would leave land with no way in is refused.
    */
   openNeighbours?: Polygon[];
+  /**
+   * Cut each block strip as one run with the whole-run cutter (runDP.ts; docs/proposals/decision.md, Step 1) before the
+   * split-at-the-middle cutter. Off by default until it meets the Step 1 acceptance measures.
+   */
+  runCutter?: boolean;
   /** Land that is not lot land (SPEC 21.13): conveyed widenings, reserves and daylight triangles, limit-line areas, through-ways. Taken out of the blocks before lots are cut, so lot areas exclude it. */
   exclusions?: Polygon[];
   /** Regions that constrain buildings, not lots (SPEC 21.13): easements and kept rights-of-way. Lots run over them; building envelopes keep off. */
@@ -266,6 +272,16 @@ const WIDEN_TRIES = 8;
 /** Divisions tried per strip before it is split, and how many times a strip may be halved (a part shorter than two lots is not): search settings. */
 const ATTEMPT_BUDGET = 240;
 const SPLIT_LEVELS = 6;
+/**
+ * The whole-run cutter (runDP.ts; docs/proposals/decision.md, Step 1). Search settings, not standards: station spacing
+ * along the setback line (m), the weight of one lot against evenness (so a lot more always wins), the most searches per
+ * strip, the cost of a change of lot width along a face, and how far a failed lot rules out its near copies.
+ */
+const RUN_STEP = 0.5;
+const RUN_COUNT = 1e6;
+const RUN_ROUNDS = 200;
+const RUN_SWITCH = 50;
+const RUN_FAIL_RADIUS = 1;
 /** How near a lot line has to lie to the right-of-way boundary to count as on it (m): a drafting tolerance. */
 const ON_ROW = 0.03;
 /** A stub at the end of a street run shorter than this (m) that turns more than STUB_TURN is a street end beside a side lot line, not front lot line: a drawing tolerance. */
@@ -380,7 +396,7 @@ function stripDepth(strip: Strip, fallback: number): number {
 }
 
 /** Area of a strip from its start to a side lot line at each station (m²), and its inverse. */
-interface AreaTable { total: number; at: (area: number) => number }
+interface AreaTable { total: number; at: (area: number) => number; /** Area from the strip's start to station `s` (m²). */ of: (s: number) => number }
 
 /** Spacing of the stations an area table samples (m): a search setting. */
 const AREA_STEP = 1;
@@ -400,6 +416,14 @@ function areaTable(strip: Strip, L: number): AreaTable {
   ss.push(L); as.push(total);
   return {
     total,
+    of: (s) => {
+      if (s <= 0) return 0;
+      if (s >= L) return total;
+      let lo = 0, hi = ss.length - 1;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ss[mid]! <= s) lo = mid; else hi = mid; }
+      const d = ss[hi]! - ss[lo]!;
+      return d > 0 ? as[lo]! + ((as[hi]! - as[lo]!) * (s - ss[lo]!)) / d : as[lo]!;
+    },
     at: (a) => {
       if (a <= 0) return 0;
       if (a >= total) return L;
@@ -567,9 +591,14 @@ export function generateLots(input: LotInput): LotResult {
 
   /**
    * A strip no division of which passes is split at the middle of its frontage, and each part tried on its own. A part
-   * that holds no lot is left as open land only at an end of the strip, never between lots along the street.
+   * that holds no lot is left as open land only at an end of the strip, never between lots along the street. A block
+   * strip (`whole`) goes to the whole-run cutter first where `runCutter` is set.
    */
-  const solveSplit = (strip: Strip, block: number, holes: Pt[][]): { lots: Built[]; rest: Pt[][] } => {
+  const solveSplit = (strip: Strip, block: number, holes: Pt[][], whole = false): { lots: Built[]; rest: Pt[][] } => {
+    if (whole && input.runCutter) { const got = cutRun(strip, block, holes); if (got) return got; }
+    return splitCut(strip, block, holes);
+  };
+  const splitCut = (strip: Strip, block: number, holes: Pt[][]): { lots: Built[]; rest: Pt[][] } => {
     const mix = new Map(achieved);
     const parts = splitParts(strip, block, holes, 0);
     // A part that holds no lots stays land on its street (an open space block, or leftover that joins a lot beside it).
@@ -684,6 +713,123 @@ export function generateLots(input: LotInput): LotResult {
       if (faults.length) { RCD('   gate: ' + faults.map((f) => f.kind + ' ' + (f.detail ?? '')).join('; ') + ' ring=' + b.lot.polygon.outer.map((p) => p.x.toFixed(3) + ',' + p.y.toFixed(3)).join(' ')); return { at: k, by: WIDEN_STEP }; }
     }
     return { lots: out, rest };
+  };
+
+  /**
+   * The whole-run cutter (docs/proposals/decision.md, Step 1): the division of a strip with the most lots that all pass
+   * the gate, found as a shortest path over stations along the setback line (runDP.ts). One typology per strip, the one
+   * furthest below its share of the mix that fits; then the next. Lots first, then even lot areas; open land only where
+   * no lot passes, so a frontage with room for a wider lot gets one rather than a lot and a leftover. Null where the search
+   * gives up (the old division is tried then).
+   */
+  const cutRun = (strip: Strip, block: number, holes: Pt[][]): { lots: Built[]; rest: Pt[][] } | null => {
+    const F = strip.front, cumF = cumulative(F), L = cumF[cumF.length - 1]!;
+    if (!active.length || L <= 1e-6) return { lots: [], rest: [] };
+    const meas = setbackMeasure(F, measureSetback), Lu = meas.length;
+    const ring: Polygon = { outer: strip.ring, holes: [] };
+    const depth = stripDepth(strip, polygonArea(ring) / L);
+    const areas = areaTable(strip, L);
+    const eS = strip.start === 'corner' ? cornerExtra : 0, eE = strip.end === 'corner' ? cornerExtra : 0;
+    const total = [...achieved.values()].reduce((a, v) => a + v, 0);
+    const deficit = (t: Typology) => (target.get(t.id) ?? 0) - (total ? (achieved.get(t.id) ?? 0) / total : 0);
+    const sizing = active.map((t) => size(t, depth, ratio, rules, mode, opts)).sort((x, y) => deficit(y.typology) - deficit(x.typology));
+    const sMemo = new Map<number, number>(), aMemo = new Map<number, number>();
+    const sAt = (u: number) => { let v = sMemo.get(u); if (v === undefined) { v = u <= 1e-9 ? 0 : u >= Lu - 1e-9 ? L : meas.toS(u); sMemo.set(u, v); } return v; };
+    const aAt = (u: number) => { let v = aMemo.get(u); if (v === undefined) { v = areas.of(sAt(u)); aMemo.set(u, v); } return v; };
+    for (const z of sizing) {
+      const t = z.typology;
+      const counts = t.kind === 'townhouse' ? Array.from({ length: Math.max(0, z.module - (t.unitsPerRow?.min ?? 3) + 1) }, (_, i) => (t.unitsPerRow?.min ?? 3) + i) : [z.module];
+      const kinds: RunKind[] = counts.filter((k) => k > 0).map((k) => ({ id: t.id, lots: k, minWidth: z.width, maxWidth: widest * z.width }));
+      if (!kinds.length) continue;
+      // Stations: a lattice from the start, and whole lot groups from each end (corner widening from the start), so an
+      // exact fit is always a candidate.
+      const st: number[] = [];
+      for (let u = RUN_STEP; u < Lu; u += RUN_STEP) st.push(u);
+      for (const k of kinds) for (let u = k.lots * k.minWidth, i = 0; u < Lu && i < 400; u += k.lots * k.minWidth, i++) st.push(u + eS, Lu - u - eE, u, Lu - u);
+      const ref = z.width * depth;
+      const gapPerM = RUN_COUNT / z.width;
+      const made = new Map<string, Built[]>();
+      const keyE = (a: number, b: number, k: RunKind) => `${a.toFixed(6)}|${b.toFixed(6)}|${k.lots}`;
+      const cost = (a: number, b: number, k: RunKind | null) => {
+        // Open land never ends a run beside another strip's lots (as in solve): it would be land with no way in. Each
+        // stretch of it is at least a lot wide, unless it is the whole strip, so no sliver is left between lots.
+        if (!k) {
+          if ((a <= 1e-9 && strip.start === 'side') || (b >= Lu - 1e-9 && strip.end === 'side')) return Infinity;
+          if (b - a < z.width - 1e-9 && !(a <= 1e-9 && b >= Lu - 1e-9)) return Infinity;
+          return gapPerM * (b - a);
+        }
+        const need = k.lots * k.minWidth + (a <= 1e-9 ? eS : 0) + (b >= Lu - 1e-9 ? eE : 0);
+        if (b - a < need - 1e-9) return Infinity;
+        const ar = aAt(b) - aAt(a);
+        return -RUN_COUNT * k.lots + k.lots * (ar / k.lots / (ref || 1)) ** 2;
+      };
+      const validate = (a: number, b: number, k: RunKind): boolean => {
+        const sa = sAt(a), sb = sAt(b);
+        // Sub-stations of a group: equal shares of its area.
+        const A0 = areas.of(sa), A1 = areas.of(sb);
+        const inner: number[] = [];
+        for (let i = 1; i < k.lots; i++) inner.push(areas.at(A0 + ((A1 - A0) * i) / k.lots));
+        const cuts = [...(sa > 1e-6 ? [sa] : []), ...inner, ...(sb < L - 1e-6 ? [sb] : [])];
+        if (cuts.some((x, i) => i && x <= cuts[i - 1]! + 1e-6)) return false;
+        const cut = cutStrip(strip, cuts, DEFAULT_VALIDITY_PARAMS.minEdge);
+        if (!cut) return false;
+        const off = sa > 1e-6 ? 1 : 0;
+        const bounds = [sa, ...inner, sb];
+        const out: Built[] = [];
+        for (let i = 0; i < k.lots; i++) {
+          const ia = off + i - 1, ib = off + i; // side line indices in cut.sides
+          const lsa = bounds[i]!, lsb = bounds[i + 1]!;
+          const front = [ia >= 0 ? cut.sides[ia]![0] : F[0]!, ...F.filter((_, j) => cumF[j]! > lsa + 1e-9 && cumF[j]! < lsb - 1e-9), ib < cut.sides.length ? cut.sides[ib]![0] : F[F.length - 1]!];
+          const corner = (lsa <= 1e-6 && strip.start === 'corner') || (lsb >= L - 1e-6 && strip.end === 'corner');
+          const clear = Math.min(lsb, L - strip.endBend) - Math.max(lsa, strip.startBend);
+          if (clear < driveway - 1e-9 && !relief) return false;
+          let poly: Polygon = { outer: cut.pieces[off + i]!, holes: [] };
+          if (holes.length) { const ch = difference([poly], holes.map((h) => ({ outer: h, holes: [] }))); if (ch.length !== 1) return false; poly = ch[0]!; }
+          const detached = t.kind === 'detached';
+          const slot: Slot = { t, width: z.width, group: 0, openStart: detached || i === 0, openEnd: detached || i === k.lots - 1 };
+          const b = buildLot(poly, slot, front, ia >= 0 ? cut.sides[ia]! : null, ib < cut.sides.length ? cut.sides[ib]! : null, corner, block, rules, mode, opts, measureSetback);
+          const knuckle = knuckles(strip).some((c) => c > lsa + 1e-6 && c < lsb - 1e-6);
+          if (knuckle) b.lot.knuckle = true;
+          if (b.lot.depth > graceDepth + 0.05) return false;
+          if (!corner && !knuckle && b.lot.frontage > 0 && b.lot.depth / b.lot.frontage > ratio + 1e-9 && !relief) return false;
+          if (lotFaults({ ...b.lot, envelope: b.envelope().envelope }, input.row, {}, relief).length) return false;
+          out.push(b);
+        }
+        made.set(keyE(a, b, k), out);
+        return true;
+      };
+      // Neighbours of one typology along the run stay within the design area ratio (corner and knuckle lots aside).
+      const check = (edges: readonly RunEdge[]): RunEdge[] => {
+        for (let i = 0; i + 1 < edges.length; i++) {
+          const e1 = edges[i]!, e2 = edges[i + 1]!;
+          if (!e1.kind || !e2.kind) continue;
+          const x = made.get(keyE(e1.a, e1.b, e1.kind))!.at(-1)!.lot, y = made.get(keyE(e2.a, e2.b, e2.kind))![0]!.lot;
+          if (x.corner || y.corner || x.knuckle || y.knuckle) continue;
+          if (Math.max(x.area, y.area) / (Math.min(x.area, y.area) || 1) > limitRatio + 1e-9) return [x.area < y.area ? e1 : e2];
+        }
+        return [];
+      };
+      const r = solveRun({ length: Lu, stations: st, kinds, cost, switchCost: RUN_SWITCH, validate, check, maxRounds: RUN_ROUNDS, failRadius: RUN_FAIL_RADIUS });
+      if (!r) return null;
+      const lotEdges = r.edges.filter((e) => e.kind);
+      if (!lotEdges.length) continue;
+      const lots = lotEdges.flatMap((e) => made.get(keyE(e.a, e.b, e.kind!))!);
+      // Open land: each run of open edges as one piece on the street.
+      const rest: Pt[][] = [];
+      for (let i = 0; i < r.edges.length; i++) {
+        if (r.edges[i]!.kind) continue;
+        let j = i;
+        while (j + 1 < r.edges.length && !r.edges[j + 1]!.kind) j++;
+        const sa = sAt(r.edges[i]!.a), sb = sAt(r.edges[j]!.b);
+        const cut = cutStrip(strip, [...(sa > 1e-6 ? [sa] : []), ...(sb < L - 1e-6 ? [sb] : [])], DEFAULT_VALIDITY_PARAMS.minEdge);
+        if (!cut) return null;
+        rest.push(cut.pieces[sa > 1e-6 ? 1 : 0]!);
+        i = j;
+      }
+      for (const b of lots) achieved.set(b.lot.typology, (achieved.get(b.lot.typology) ?? 0) + (input.mixBasis === 'frontage' ? b.lot.frontage : 1));
+      return { lots, rest };
+    }
+    return { lots: [], rest: [] };
   };
 
   const settingsFor = (poly: Polygon) => {
@@ -1410,7 +1556,7 @@ export function generateLots(input: LotInput): LotResult {
     const left: Polygon[] = [...bs.leftover];
     for (const k of order) {
       const strip = bs.strips[k]!;
-      const got = solveSplit(strip, block, poly.holes);
+      const got = solveSplit(strip, block, poly.holes, true);
       if (got.lots.length) { built[pi]!.push(...got.lots); left.push(...got.rest.map((r) => ({ outer: r, holes: [] }))); }
       else left.push({ outer: strip.ring, holes: [] });
     }
