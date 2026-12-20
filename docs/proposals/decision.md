@@ -87,6 +87,7 @@ Nothing I found does frontage-wide optimal lot division with hard legal constrai
   - group integrity for semis and townhouses;
   - the partition property at 1e-6 m²;
   - determinism, and translation and rotation invariance.
+  - a pinned side lot line (a hand edit, SPEC Phase 13) is a fixed station: every path passes through it.
 - Accept: splittable lots 0 on every site; run-class pieces 0; lot count not below today's on any site; runtime at most 1.25 times today's per site; median cut rounds per face at most 3.
 - Abandon if: more than a quarter of faces hit the round cap after fault generalisation, or lot counts fall on three or more sites.
 

@@ -645,6 +645,16 @@ The order of Phases 7 to 12 is the one approved after the four studies of public
 - Stages S1 to S5 (entry and "Plan this block"; buildings, envelope and statistics; circulation, truck paths, loading and waste; parking, bicycle, amenity and landscape; sheet set) in section 20.9, with the layout rules and statistics forms added to section 20 after the best-practice study. Not started.
 - **Dependencies:** `three` and `earcut`, loaded on demand; `suncalc` for shadow studies; turning paths built from a ruleset (section 17).
 
+
+### Phase 13: Hand edits to lots
+- **Why.** The generator shows what it cannot resolve in red (section 7.3) and never passes it off. The person then fixes it by hand, and Plot checks the fix against the same rules as a generated lot. Hand editing is a backstop for what the generator and the street layout leave, not a substitute for them.
+- **Edits.** On a lot block's fabric: select and drag a node that lots share (every lot meeting at the node moves with it); move a side lot line along the frontage; split a lot (by a line the person draws, or square to the street at a chosen point); combine two or more touching lots; delete a lot, its land going to the lots beside it, each taking what lies between its side lot lines carried on, or to the neighbour the person picks.
+- **Rules.** Every edit keeps the block an exact partition (no gap or overlap beyond 1e-6 m², checked as the edit is committed, not after). Each lot an edit touches is rebuilt and re-checked by the same gate and lot rules as a generated lot, and its violations show at once; an edit that breaks a rule is allowed but shown red with the full violation, never refused silently.
+- **Pinning.** An edited lot line or node is pinned (section 3.1). On regeneration the cutter treats a pinned side lot line as a fixed station on its run and a pinned lot as fixed land, and lays out the rest around them (the cutter redesign takes pinned stations as given from its Step 1, docs/proposals/decision.md).
+- **Red pieces as a to-do list.** Unresolved, landlocked and splittable pieces are listed with their cause (the failure census classes), and selecting one zooms to it with the edits that apply.
+- **Accept when:** on the measurement sites, every red piece can be resolved by hand edits alone into lots that pass the gate, the partition holds after every edit, and regenerating keeps every pinned line.
+- **Later acceptance, whole pipeline.** A full run from a survey (section 4) and from a parcel or assembly traced over imagery, through access, streets, lots and the gate to the draft plan sheet, on synthetic or open-data inputs. Real inputs bring site edges, easements and constraints the synthetic sites do not, so the measurement sites gain survey-derived and imagery-traced cases at that point.
+- Not started.
 ---
 
 ## 15. Starter `CLAUDE.md` for the repo
