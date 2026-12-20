@@ -233,6 +233,7 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
     repair(L, L.placed[0]!.shape, 2 * input.courtLength, input.junctionSpacing);
     const courts = L.placed.slice(k).filter((p) => p.bulb).length;
     const score = L.score();
+    (globalThis as any).__lay?.push(`OPT offsets=${offsets.map((o) => o.toFixed(0)).join(',')} score=${Math.round(score)} unserved=${Math.round(totalArea(L.unserved()))} streets=${L.placed.length}`);
     if (!best || score < best.score - 1e-6) best = { L, score, notes, tiers: { through, crescents: crescents + L.placed.slice(k).filter((p) => !p.bulb).length, courts }, open: more };
   }
   // Where nothing is cut out, the through street with courts and crescents square to the long axis
@@ -249,7 +250,8 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
       const score = L.score();
       if (!alt || score < alt.score - 1e-6) alt = { L, score, notes: r.notes };
     }
-    if (alt && (!best || worth(alt.L) > worth(best.L) + 1e-6)) {
+    (globalThis as any).__lay?.push(`ALT worth alt=${alt ? Math.round(worth(alt.L)) : '-'} best=${best ? Math.round(worth(best.L)) : '-'} unserved alt=${alt ? Math.round(totalArea(alt.L.unserved())) : '-'} best=${best ? Math.round(totalArea(best.L.unserved())) : '-'}`);
+    if (alt && !(globalThis as any).__noAlt && (!best || worth(alt.L) > worth(best.L) + 1e-6)) {
       const courts = alt.L.placed.filter((p) => p.bulb).length;
       best = { ...alt, tiers: { through: 1, crescents: alt.L.placed.length - 1 - courts, courts }, open: [] };
     }
@@ -385,7 +387,8 @@ const bands = new WeakMap<Placed, { line: Pt[]; side: 1 | -1 }>();
  */
 function crescentTiers(L: Layout, input: StreetLayoutInput) {
   const parents: { pi: number; line: Pt[]; sides: (1 | -1)[] }[] = [];
-  L.placed.forEach((p, pi) => { if (!p.bulb && pi === 0) parents.push({ pi, line: p.shape, sides: [1, -1] }); });
+  // The through street carries crescents both sides, even where it ends in a turning circle (a site with one entry).
+  L.placed.forEach((p, pi) => { if (pi === 0) parents.push({ pi, line: p.shape, sides: [1, -1] }); });
   for (let tier = 0; tier < 3 && parents.length; tier++) {
     const next: typeof parents = [];
     for (const par of parents) {
@@ -444,7 +447,9 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
         const back = last !== null && (band.x - last.x) * (frame[k]!.n.y * side) - (band.y - last.y) * (frame[k]!.n.x * side) < 0;
         last = band;
         // Good band: inside the site with a row of lots behind it, not folded back over its parent, and clear of other streets.
-        const good = !back && inside(input.site, band, behind) && distToLine(band, line) > B - 1 && L.placed.every((o, i) => i === pi || distToLine(band, o.shape) >= o.width / 2 + w / 2 + 2 * d * (1 - SEARCH.squeeze));
+        // Clear of the parent's own turning circle, as a court must be: two rows of lots (squeezed a little) between them.
+        const offBulb = !par.bulb || len(sub(band, par.bulb)) >= input.bulbRadius + w / 2 + 2 * d * (1 - SEARCH.bulbSqueeze);
+        const good = !back && offBulb && inside(input.site, band, behind) && distToLine(band, line) > B - 1 && L.placed.every((o, i) => i === pi || distToLine(band, o.shape) >= o.width / 2 + w / 2 + 2 * d * (1 - SEARCH.squeeze));
         return { at, band, good, B };
       });
       const legOk = (k: number) => {
@@ -454,6 +459,7 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
         if (crossesRing(st.at, st.band, input.site)) return false;
         return across.every((e) => { const g = len(sub(e, st.at)); return g < w / 2 || g >= input.junctionSpacing; });
       };
+      (globalThis as any).__lay?.push(`CR pi=${pi} side=${side} B=${Math.max(...Bs).toFixed(0)} good=${stations.filter((x) => x.good).length}/${stations.length} inside=${stations.filter((x) => inside(input.site, x.band, behind)).length} clearOthers=${stations.filter((x) => L.placed.every((o, i) => i === pi || distToLine(x.band, o.shape) >= o.width / 2 + w / 2 + 2 * d * (1 - SEARCH.squeeze))).length} placed=${L.placed.length}`);
       for (let i0 = 0; i0 < stations.length;) {
         if (!stations[i0]!.good) { i0++; continue; }
         let i1 = i0;
@@ -473,7 +479,7 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
         for (let a = 0; a <= HIERARCHY.legTries; a++) for (let b = 0; b <= HIERARCHY.legTries; b++) {
           const k0 = snapped(run[0] + a * step), k1 = snapped(run[1] - b * step);
           if (k0 < 0 || k1 < 0 || k1 <= k0 || (k1 - k0) * HIERARCHY.station < HIERARCHY.minRun * S) continue;
-          if (!legOk(k0) || !legOk(k1)) continue;
+          if (!legOk(k0) || !legOk(k1)) { ((globalThis as any).__cres ??= {}).leg = (((globalThis as any).__cres ??= {}).leg ?? 0) + 1; continue; }
           const every = Math.max(1, Math.round(HIERARCHY.bandStep / HIERARCHY.station));
           const bandPts: Pt[] = [];
           for (let k = k0; k < k1; k += every) bandPts.push(stations[k]!.band);
@@ -482,7 +488,8 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
           const shape = filletPolyline(points, input.local.minRadius);
           const c: Placed = { line: { id: 'X', points, roadClass: input.local.roadClass, corner: input.local.minRadius }, shape, width: w, bulb: null, parent: pi, side, ...(reach > L.reach ? { reach } : {}) };
           const half = Math.ceil(shape.length / 2);
-          if (!L.clear({ ...c, shape: shape.slice(0, half) }, pi, [pi]) || !L.clear({ ...c, shape: shape.slice(half - 1).reverse() }, pi, [pi])) continue;
+          if (!L.clear({ ...c, shape: shape.slice(0, half) }, pi, [pi]) || !L.clear({ ...c, shape: shape.slice(half - 1).reverse() }, pi, [pi])) { ((globalThis as any).__cres ??= {}).clear = (((globalThis as any).__cres ??= {}).clear ?? 0) + 1; continue; }
+          ((globalThis as any).__cres ??= {}).tried = (((globalThis as any).__cres ??= {}).tried ?? 0) + 1;
           // Quick bound first: the land it could serve at most, before the exact measure.
           const reachable = totalArea(intersection(L.unserved(), L.servedBy({ ...c, reach: max })));
           const length = lineLength(shape);
@@ -493,6 +500,7 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
           const net = gain - HIERARCHY.crescentWorth * d * length;
           // The band as drawn (rounded), where it runs at its full distance from the parent: crescents off it meet it on its centreline.
           const drawn = shape.filter((q) => distToLine(q, line) >= Math.min(...Bs.slice(k0, k1 + 1)) - 1);
+          ((globalThis as any).__cres ??= {})[net > 0 ? 'pos' : 'neg'] = (((globalThis as any).__cres ??= {})[net > 0 ? 'pos' : 'neg'] ?? 0) + 1;
           if (net > 0 && (!best || net > best.net + 1e-6)) best = { net, placed: c, band: drawn.length >= 2 ? drawn : bandPts };
         }
       }

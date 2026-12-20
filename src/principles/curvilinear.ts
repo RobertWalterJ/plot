@@ -126,6 +126,7 @@ export function collectorOffsets(input: Pick<CurvilinearInput, 'site' | 'collect
     return gap;
   };
   const bad = input.bands ? bandBad : courtBad;
+  (globalThis as any).__lay?.push(`CO bands=${JSON.stringify(input.bands)} d=${d} half=${half} w=${w} step=${step.toFixed(1)} span=${span} n=${n} cy=${cy.toFixed(1)} bb=${bb.minY.toFixed(0)},${bb.maxY.toFixed(0)} bad45=${bad(45).toFixed(1)} bad107=${bad(107).toFixed(1)} bad169=${bad(169).toFixed(1)}`);
   // Badness of the stretch between bend i and i+1 for offsets (ki, kj).
   const samples = xs.slice(0, -1).map((x0, i) => {
     const x1 = xs[i + 1]!, out: { t: number; c: [number, number][] }[] = [];
@@ -833,6 +834,7 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
   const worth = SEARCH.worth * d;
   for (let round = 0; round < SEARCH.maxRepairs; round++) {
     const unserved = L.unserved().filter((p) => polygonArea(p) >= SEARCH.minPiece * d * d);
+    (globalThis as any).__lay?.push(`round ${round} unserved ${unserved.map((p) => Math.round(polygonArea(p)) + '@' + Math.round(labelPoint(p).x) + ',' + Math.round(labelPoint(p).y)).join(' ')}`);
     if (!unserved.length) return;
     let best: { net: number; add: Placed[]; drop: number[] } | null = null;
     const consider = (add: Placed[], drop: number[]) => {
@@ -871,6 +873,7 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
             if (n.x * square.x + n.y * square.y < Math.cos(Math.PI / 6)) continue; // keep junctions near square
             if (jogs(pi, at, n)) continue;
             const fit = L.fitCourt([at], n, par.width, maxLen);
+            const G = (globalThis as any).__layc; if (G) G[fit ? (L.clear({ shape: fit.points, width: local.width, bulb: fit.bulb } as never, pi) ? 'ok' : 'clear') : 'nofit'] = (G[fit ? (L.clear({ shape: fit.points, width: local.width, bulb: fit.bulb } as never, pi) ? 'ok' : 'clear') : 'nofit'] ?? 0) + 1;
             if (!fit) continue;
             const c: Placed = { line: { id: 'K', points: fit.points, roadClass: local.roadClass, culDeSac: true }, shape: fit.points, width: local.width, bulb: fit.bulb, parent: pi, side: 0 };
             if (L.clear(c, pi)) consider([c], []);
