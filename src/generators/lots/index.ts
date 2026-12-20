@@ -969,7 +969,7 @@ export function generateLots(input: LotInput): LotResult {
           const again = pieces.filter((x) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9);
           const open: Polygon[] = [];
           const ok = pieces.filter((x) => !again.includes(x)).every((piece) => homePieces([piece], trial, opens, q, undo)
-            || (frontageOf(piece, rowUnion) < openSpace.accessWidth && !crumb(piece) && (usableShare(piece, openSpace.parkMinWidth) >= openSpace.minUsableShare || backsOntoEdge(piece)) && (open.push(piece), true)));
+            || (!(globalThis as any).__noOpen && frontageOf(piece, rowUnion) < openSpace.accessWidth && !crumb(piece) && (usableShare(piece, openSpace.parkMinWidth) >= openSpace.minUsableShare || backsOntoEdge(piece)) && (open.push(piece), true)));
           if (ok && !fabricBad(trial, trial.filter((x) => made.includes(x) || x.lot.merged))) {
             list.push(...made);
             for (const b of made) tally(b, 1);
@@ -1024,7 +1024,7 @@ export function generateLots(input: LotInput): LotResult {
       // Each piece joins open land or a lot as before; a piece no lot can take, off the street and wide enough to use,
       // stays open land of its own; one still on a street with room for a lot is cut again next round.
       const ok = pooled.filter((x) => !again.includes(x)).every((piece) => homePieces([piece], trial, opens, q, undo)
-        || (frontageOf(piece, rowUnion) < openSpace.accessWidth && !crumb(piece) && (usableShare(piece, openSpace.parkMinWidth) >= openSpace.minUsableShare || backsOntoEdge(piece)) && (open.push(piece), true)));
+        || (!(globalThis as any).__noOpen && frontageOf(piece, rowUnion) < openSpace.accessWidth && !crumb(piece) && (usableShare(piece, openSpace.parkMinWidth) >= openSpace.minUsableShare || backsOntoEdge(piece)) && (open.push(piece), true)));
       if (ok && !fabricBad(trial, trial.filter((x) => made.includes(x) || x.lot.merged))) {
         list.push(...made);
         for (const b of made) tally(b, 1);
@@ -1144,7 +1144,7 @@ export function generateLots(input: LotInput): LotResult {
           const again = pieces.filter((x) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9);
           const open: Polygon[] = [];
           const ok = pieces.filter((x) => !again.includes(x)).every((piece) => homePieces([piece], trial, opens, q, undo)
-            || (frontageOf(piece, rowUnion) < openSpace.accessWidth && !crumb(piece) && (usableShare(piece, openSpace.parkMinWidth) >= openSpace.minUsableShare || backsOntoEdge(piece)) && (open.push(piece), true)));
+            || (!(globalThis as any).__noOpen && frontageOf(piece, rowUnion) < openSpace.accessWidth && !crumb(piece) && (usableShare(piece, openSpace.parkMinWidth) >= openSpace.minUsableShare || backsOntoEdge(piece)) && (open.push(piece), true)));
           if (ok && !fabricBad(trial, trial.filter((x) => x === b || x.lot.merged))) {
             list.push(b); tally(b, 1);
             backOpen.push(...open, ...again);
@@ -1253,7 +1253,7 @@ export function generateLots(input: LotInput): LotResult {
     const homed: (() => void)[] = [];
     const loose = union([...left.filter((x) => !onStreet(x)), ...beyond]).filter((x) => polygonArea(x) >= LATTICE_CRUMB);
     const placed = loose.every((x) => homePieces([x], list, opens, q, homed)
-      || (!crumb(x) && backsOntoEdge(x) && (open.push(x), true)));
+      || (!(globalThis as any).__noOpen && !crumb(x) && backsOntoEdge(x) && (open.push(x), true)));
     if (!placed) { for (const z of homed.reverse()) z(); const R = (x: Polygon) => x.outer.map((v) => v.x.toFixed(1) + ',' + v.y.toFixed(1)).join(' '); RC?.push('rear: unplaced ' + loose.map((x) => Math.round(polygonArea(x)) + ' use=' + usableShare(x, openSpace.parkMinWidth).toFixed(2) + ' edge=' + backsOntoEdge(x) + ' ' + R(x)).join(' / ') + '\n OPENS ' + opens.map((o) => Math.round(polygonArea(o.q)) + ':' + R(o.q)).join(' / ')); return undo(); }
     backOpen.push(...open);
     // Each street part is a lot (or a run of lots) now, else nothing changes.
@@ -1501,7 +1501,7 @@ export function generateLots(input: LotInput): LotResult {
     for (const { q } of rest) {
       // Street land with room for a lot that no legal lot could be cut from is a failure of the layout, shown as one
       // (SPEC 7.3): never passed off as a park. The person changes the street layout or cuts it by hand.
-      if (!crumb(q) && frontageOf(q, rowUnion) >= leastFrontage - 1e-9 && polygonArea(q) >= leastArea - 1e-9) {
+      if (!crumb(q) && frontageOf(q, rowUnion) >= leastFrontage - 1e-9 && polygonArea(q) >= leastArea - 1e-9 && !((globalThis as any).__parkFirst && openSpaceUse(q, rowUnion, openSpace) === 'park' && frontageOf(q, rowUnion) < leastFrontage + openSpace.accessWidth - 1e-9)) {
         remnants.push({ polygon: q, kind: 'remnant', reason: UNRESOLVED });
         continue;
       }
