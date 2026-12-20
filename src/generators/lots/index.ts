@@ -949,7 +949,7 @@ export function generateLots(input: LotInput): LotResult {
       const left: Polygon[] = [...bs.leftover];
       for (const strip0 of bs.strips) {
         const strip = sideSmooth ? { ...strip0, smooth: sideSmooth } : strip0;
-        if ((globalThis as any).__rc) { (globalThis as any).__rcOn = polygonArea(q) > 1800; (globalThis as any).__rc.push(` strip front=${cumulative(strip.front).at(-1)!.toFixed(1)} nf=${strip.front.length} start=${strip.start} end=${strip.end} bends=${strip.startBend.toFixed(1)},${strip.endBend.toFixed(1)} chains=${bs.chains.length} dissolved=${bs.dissolved.length}`); }
+        if ((globalThis as any).__rc) { (globalThis as any).__rcOn = polygonArea(q) > 1800 || !!(globalThis as any).__rcAll; (globalThis as any).__rc.push(` strip front=${cumulative(strip.front).at(-1)!.toFixed(1)} nf=${strip.front.length} start=${strip.start} end=${strip.end} bends=${strip.startBend.toFixed(1)},${strip.endBend.toFixed(1)} chains=${bs.chains.length} dissolved=${bs.dissolved.length}`); }
         const got = solveSplit(strip, block, []);
         (globalThis as any).__rcOn = false;
         made.push(...got.lots);
@@ -1069,7 +1069,8 @@ export function generateLots(input: LotInput): LotResult {
     const sets: Built[][] = [];
     for (const a of near) sets.push([a]);
     for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) sets.push([near[i]!, near[j]!]);
-    for (const set of sets) {
+    // One lot more first; then as many lots, the piece taken in among them.
+    for (const extra of [1, 0]) for (const set of sets) {
       const u = union([q, ...set.map((b) => b.lot.polygon)]);
       if (u.length !== 1 || u[0]!.holes.length) continue;
       // Everything the fresh cut may change, so a cut with fewer lots than before leaves no trace.
@@ -1079,12 +1080,12 @@ export function generateLots(input: LotInput): LotResult {
       const backs = backOpen.length;
       const mix = mixNow();
       for (const b of set) { list.splice(list.indexOf(b), 1); tally(b, -1); }
-      const ok = recut(u[0]!, list, block, opens, set.length + ((globalThis as any).__needSame ? 0 : 1));
+      const ok = recut(u[0]!, list, block, opens, set.length + extra);
       const made = list.filter((b) => !lots.includes(b));
-      (globalThis as any).__rc?.push(`RS ${Math.round(polygonArea(q))} set${set.length} recut=${ok} made=${made.length}`);
+      (globalThis as any).__rc?.push(`RS ${Math.round(polygonArea(q))} set${set.length} extra=${extra} recut=${ok} made=${made.length} backs=${backOpen.slice(backs).map((x) => Math.round(polygonArea(x)) + '/' + frontageOf(x, rowUnion).toFixed(1)).join(',')}`);
       // A gain: one lot more, or as many lots with no land left on the street that could still take a lot.
       const leftOnStreet = backOpen.slice(backs).some((x) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9);
-      if (ok && (made.length > set.length || (!(globalThis as any).__strict && made.length === set.length && !leftOnStreet))) {
+      if (ok && (made.length > set.length || (made.length === set.length && !leftOnStreet))) {
         const ff = fabricFaults(list.map((b, i) => ({ ...b.lot, id: `k${i}` })), input.row).filter((f) => f.kind === 'skewed-side');
         (globalThis as any).__rc?.push(`RSOK ${Math.round(polygonArea(q))} skew=${ff.map((f) => f.ref).join(',')}`);
         return true;
@@ -1166,6 +1167,96 @@ export function generateLots(input: LotInput): LotResult {
       if (ok) { (globalThis as any).__rc?.push(`swing ${Math.round(polygonArea(q))} k=${k}`); return true; }
     }
     return false;
+  };
+  /**
+   * A street-fronting piece that also runs behind lots shallower than their block (an L of land round a lot's rear
+   * corner): the side lines those lots share are carried on through it, as for landlocked land, and each part off the
+   * street joins the lot whose side lines bound it; the part on the street is then cut as a lot of its own. Kept only
+   * where every street part becomes lots and every lot that grows still passes the whole gate and the fabric.
+   */
+  const rearShare = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
+    if (q.holes.length || (globalThis as any).__noRear) return false;
+    const onStreet = (x: Polygon) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9;
+    // Each lot the piece touches takes the part of it between its own two side lines carried on past its rear, where
+    // that part lies off the street; the lot whose side lines are met first keeps an overlap.
+    let left: Polygon[] = [q];
+    const shares: { b: Built; part: Polygon[]; a: Pt; c: Pt; nv: Pt }[] = [];
+    for (const b of touching(q, list)) {
+      let ring = b.lot.polygon.outer;
+      if (signedArea(ring) < 0) ring = [...ring].reverse();
+      const front = frontOf(ring);
+      if (!front) continue;
+      const n = ring.length, i0 = ring.indexOf(front[0]!), i1 = ring.indexOf(front[front.length - 1]!);
+      // Each side line runs from a front corner to the first corner behind it at least the least edge away.
+      const along = (i: number, step: number) => { for (let k = 1; k < n; k++) { const p = ring[(i + step * k + n * n) % n]!; if (len(p, ring[i]!) >= DEFAULT_VALIDITY_PARAMS.minEdge) return p; } return null; };
+      const pa = along(i0, -1), pb = along(i1, 1);
+      if (!pa || !pb) continue;
+      const wedge = intersection([halfPlane(pa, ring[i0]!)], [halfPlane(ring[i1]!, pb)]);
+      const grown = offsetPolys([b.lot.polygon], CRUMB_REACH);
+      // Never land on another street: the lot would become a through lot.
+      const part = intersection(left, wedge).filter((x) => polygonArea(x) > DUST && frontageOf(x, rowUnion) <= EDGE_TOUCH && totalArea(intersection(grown, [x])) > 0);
+      if (!part.length) continue;
+      const u = unit(pt(front[front.length - 1]!.x - front[0]!.x, front[front.length - 1]!.y - front[0]!.y));
+      shares.push({ b, part, a: front[0]!, c: front[front.length - 1]!, nv: pt(-u.y, u.x) });
+      left = difference(left, part).filter((x) => polygonArea(x) > DUST);
+    }
+    const RC = (globalThis as any).__rc; RC?.push(`rear? ${Math.round(polygonArea(q))} shares=${shares.map((x) => x.part.map((y) => Math.round(polygonArea(y)) + '/' + frontageOf(y, rowUnion).toFixed(1)).join('+')).join(' | ')} left=${left.map((y) => Math.round(polygonArea(y)) + '/' + frontageOf(y, rowUnion).toFixed(1)).join(',')}`);
+    // What is left must be street land, every piece of it with room for a lot (crumbs join a lot below, or the cut fails).
+    left = left.map((x) => (onStreet(x) ? despiked(x) : x));
+    const street = left.filter(onStreet);
+    if (!shares.length || !street.length || left.some((x) => !onStreet(x) && !crumb(x))) { RC?.push('rear: left ' + left.map((x) => x.outer.length + ':' + Math.round(polygonArea(x)) + ':' + frontageOf(x, rowUnion).toFixed(1) + ':' + crumb(x)).join(' ')); return false; }
+    const lots = [...list];
+    const shapes = lots.map((b) => ({ polygon: b.lot.polygon, area: b.lot.area, merged: b.lot.merged, pocket: b.lot.pocket }));
+    const openShapes = opens.map((o) => o.q);
+    const backs = backOpen.length;
+    const mix = mixNow();
+    const undo = () => {
+      mixBack(mix);
+      list.length = 0; list.push(...lots);
+      lots.forEach((b, i) => { Object.assign(b.lot, shapes[i]!); });
+      opens.forEach((o, i) => { o.q = openShapes[i]!; });
+      backOpen.length = backs;
+      return false;
+    };
+    const grown: Built[] = [];
+    // Land past the rear line a lot can take (a straight line square to its front, at the deepest depth that keeps the lot
+    // through the gate) stays open land behind the lots, as a designer leaves a ragged back edge.
+    const beyond: Polygon[] = [];
+    for (const { b, part, a, c, nv } of shares) {
+      let took = false;
+      const depths = [Infinity, ...bandDepths().filter((d) => d > b.lot.depth + DEFAULT_VALIDITY_PARAMS.minEdge).sort((x, y) => y - x)];
+      for (const d of depths) {
+        const keep = Number.isFinite(d) ? intersection(part, [halfPlane(pt(c.x + nv.x * d, c.y + nv.y * d), pt(a.x + nv.x * d, a.y + nv.y * d))]).filter((x) => polygonArea(x) > DUST) : part;
+        if (!keep.length) continue;
+        const u = union([b.lot.polygon], keep);
+        if (u.length !== 1 || u[0]!.holes.length > b.lot.polygon.holes.length) continue;
+        if (lotFaults({ ...b.lot, polygon: u[0]!, envelope: b.envelope().envelope }, input.row, {}, relief).length) continue;
+        if (polygonArea(u[0]!) > END_LOT_AREA * medianArea(b.lot.typology) + 1e-9) continue;
+        b.lot.polygon = u[0]!; b.lot.area = polygonArea(u[0]!); b.lot.merged = true;
+        grown.push(b); took = true;
+        beyond.push(...difference(part, keep).filter((x) => polygonArea(x) > DUST));
+        break;
+      }
+      if (!took) beyond.push(...part);
+    }
+    RC?.push(`rear: least=${Math.round(leastArea)} grown=${grown.length} beyond=${beyond.map((x) => Math.round(polygonArea(x))).join(',')}`);
+    if (grown.some((b) => !settle(list.filter((o) => o !== b), b)) || (grown.length && fabricBad(list, grown))) { RC?.push('rear: settle/fabric ' + grown.length); return undo(); }
+    // Crumbs of the cut, and land past a rear line, join open land or a lot beside them; else land past a rear line
+    // stands as open land behind the lots where it is usable or backs onto the block's edge.
+    const open: Polygon[] = [];
+    const homed: (() => void)[] = [];
+    const loose = union([...left.filter((x) => !onStreet(x)), ...beyond]).filter((x) => polygonArea(x) >= LATTICE_CRUMB);
+    const placed = loose.every((x) => homePieces([x], list, opens, q, homed)
+      || (!crumb(x) && backsOntoEdge(x) && (open.push(x), true)));
+    if (!placed) { for (const z of homed.reverse()) z(); const R = (x: Polygon) => x.outer.map((v) => v.x.toFixed(1) + ',' + v.y.toFixed(1)).join(' '); RC?.push('rear: unplaced ' + loose.map((x) => Math.round(polygonArea(x)) + ' use=' + usableShare(x, openSpace.parkMinWidth).toFixed(2) + ' edge=' + backsOntoEdge(x) + ' ' + R(x)).join(' / ') + '\n OPENS ' + opens.map((o) => Math.round(polygonArea(o.q)) + ':' + R(o.q)).join(' / ')); return undo(); }
+    backOpen.push(...open);
+    // Each street part is a lot (or a run of lots) now, else nothing changes.
+    for (const s of street) if (!reclaim(s, list, block, opens) && !recut(s, list, block, opens)) { RC?.push('rear: street part uncut'); return undo(); }
+    // No more land left open behind the lots than the street land it lets become lots: else a fresh cut would do better.
+    const made = totalArea(street);
+    if (totalArea(open) > made) { for (const z of homed.reverse()) z(); RC?.push(`rear: open ${Math.round(totalArea(open))} over made ${Math.round(made)}`); return undo(); }
+    (globalThis as any).__rc?.push(`rear ${Math.round(polygonArea(q))} grown=${grown.length} street=${street.length} newLots=${list.filter((b) => !lots.includes(b)).length}`);
+    return true;
   };
   const reclaim = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
     const loneTypes = lone().filter((t) => mixOk([t.id]));
@@ -1390,7 +1481,7 @@ export function generateLots(input: LotInput): LotResult {
       if (crumb(r.q) || frontageOf(r.q, rowUnion) < leastFrontage - 1e-9 || polygonArea(r.q) < leastArea - 1e-9) continue;
       backOpen.length = 0;
       (globalThis as any).__rc?.push(`LOOP ${Math.round(polygonArea(r.q))} holes=${r.q.holes.map((h) => Math.abs(signedArea(h)).toExponential(1)).join(",")} n=${r.q.outer.length} front=${frontageOf(r.q, rowUnion).toFixed(1)}`);
-      if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest) || swing(r.q, built[pi]!, block, rest)) {
+      if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || rearShare(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest) || swing(r.q, built[pi]!, block, rest)) {
         const i = rest.indexOf(r); rest.splice(i, 1); homes.splice(i, 1);
         for (const q of backOpen) { const e = { q }; rest.push(e); homes.push({ poly: () => e.q, set: (x: Polygon) => { e.q = x; return true; } }); }
         more = true;
@@ -1836,6 +1927,24 @@ function extendSeg(a: Pt, b: Pt, d: number): Pt[] {
 
 /** Share of a polygon within reach of a disc of width w rolled inside it (its opening by w). */
 /** A ring without doubled points or out-and-back spikes (a point whose two neighbours are the same point): they hold no area. */
+/** A piece with its zero-width spikes removed: a corner where its outline runs out along a line and straight back. */
+function despiked(q: Polygon): Polygon {
+  let r = [...q.outer];
+  for (let changed = true; changed && r.length > 3;) {
+    changed = false;
+    for (let i = 0; i < r.length; i++) {
+      const n = r.length, a = r[(i - 1 + n) % n]!, p = r[i]!, b = r[(i + 1) % n]!;
+      const cross = (p.x - a.x) * (b.y - p.y) - (p.y - a.y) * (b.x - p.x), dot = (p.x - a.x) * (b.x - p.x) + (p.y - a.y) * (b.y - p.y);
+      // Twice the area of the spike's triangle: a lattice tolerance.
+      if (dot >= 0 || Math.abs(cross) > 2 * DUST) continue;
+      r = r.filter((_, j) => j !== i);
+      changed = true;
+      break;
+    }
+  }
+  return { outer: r, holes: q.holes };
+}
+
 function unspiked(ring: readonly Pt[]): Pt[] {
   const same = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y) < DUST;
   let r = ring.filter((p, i) => !same(p, ring[(i + 1) % ring.length]!));
