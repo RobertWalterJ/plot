@@ -231,6 +231,8 @@ const BAND_STEP = 2;
 const RESHARE_NEIGHBOURS = 3;
 /** Half the width (m) of a tail opened off a band of lots before it is cut: well under any lot width, a search setting. */
 const BAND_OPEN = 2;
+/** A hole smaller than this (m²) inside a leftover piece is an artefact of the polygon booleans, not land of its own. */
+const LATTICE_HOLE = 1e-3;
 /** A piece edge within this (m) of the block outline lies along it: a lattice tolerance. */
 const EDGE_TOUCH = 1e-3;
 /** Change in a block's covered area (m²) allowed when its short edges close up: points a hair off the outline move onto it. A lattice setting. */
@@ -1361,8 +1363,12 @@ export function generateLots(input: LotInput): LotResult {
     // room for two legal lots is split in two, square to its street.
     for (let round = 0, more = true; more && round < RECUT_ROUNDS; round++) { more = false;
     for (const r of [...rest]) {
+      // A hole of the boolean lattice inside a piece (a millionth of a square metre) is filled: it is part of the piece,
+      // and a piece with a hole is never cut.
+      if (r.q.holes.some((h) => Math.abs(signedArea(h)) < LATTICE_HOLE)) r.q = { outer: r.q.outer, holes: r.q.holes.filter((h) => Math.abs(signedArea(h)) >= LATTICE_HOLE) };
       if (crumb(r.q) || frontageOf(r.q, rowUnion) < leastFrontage - 1e-9 || polygonArea(r.q) < leastArea - 1e-9) continue;
       backOpen.length = 0;
+      (globalThis as any).__rc?.push(`LOOP ${Math.round(polygonArea(r.q))} holes=${r.q.holes.map((h) => Math.abs(signedArea(h)).toExponential(1)).join(",")} n=${r.q.outer.length} front=${frontageOf(r.q, rowUnion).toFixed(1)}`);
       if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest)) {
         const i = rest.indexOf(r); rest.splice(i, 1); homes.splice(i, 1);
         for (const q of backOpen) { const e = { q }; rest.push(e); homes.push({ poly: () => e.q, set: (x: Polygon) => { e.q = x; return true; } }); }
