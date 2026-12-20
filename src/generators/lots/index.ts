@@ -233,6 +233,8 @@ const RESHARE_NEIGHBOURS = 3;
 const BAND_OPEN = 2;
 /** A hole smaller than this (m²) inside a leftover piece is an artefact of the polygon booleans, not land of its own. */
 const LATTICE_HOLE = 1e-3;
+/** Lengths (in least lot frontages) to average the street's normal over when swinging side lot lines round a turn: a search setting. */
+const SWING_WIDTHS = [1, 2] as const;
 /** A piece edge within this (m) of the block outline lies along it: a lattice tolerance. */
 const EDGE_TOUCH = 1e-3;
 /** Change in a block's covered area (m²) allowed when its short edges close up: points a hair off the outline move onto it. A lattice setting. */
@@ -901,6 +903,8 @@ export function generateLots(input: LotInput): LotResult {
    * that still passes the whole gate.
    */
   const backOpen: Polygon[] = [];
+  /** Length of front (m) side lot lines follow the averaged normal over in a re-cut; 0: square to the street. */
+  let sideSmooth = 0;
   /** The block being cut now (its outline is the site boundary or open space wherever it is not on a street). */
   let current: Polygon | null = null;
   /** Does a piece off the street lie along the block's outline away from the streets? Land behind lots there joins the
@@ -943,7 +947,8 @@ export function generateLots(input: LotInput): LotResult {
       const bs = blockStrips(q, input.row, settingsFor(q));
       const made: Built[] = [];
       const left: Polygon[] = [...bs.leftover];
-      for (const strip of bs.strips) {
+      for (const strip0 of bs.strips) {
+        const strip = sideSmooth ? { ...strip0, smooth: sideSmooth } : strip0;
         if ((globalThis as any).__rc) { (globalThis as any).__rcOn = polygonArea(q) > 1800; (globalThis as any).__rc.push(` strip front=${cumulative(strip.front).at(-1)!.toFixed(1)} nf=${strip.front.length} start=${strip.start} end=${strip.end} bends=${strip.startBend.toFixed(1)},${strip.endBend.toFixed(1)} chains=${bs.chains.length} dissolved=${bs.dissolved.length}`); }
         const got = solveSplit(strip, block, []);
         (globalThis as any).__rcOn = false;
@@ -997,7 +1002,7 @@ export function generateLots(input: LotInput): LotResult {
           if (signedArea(ring) < 0) ring = [...ring].reverse();
           const front = frontOf(ring);
           if (!front) continue;
-          got = solveSplit({ chain: -1, ring, front, start: 'side', end: 'side', startBend: 0, endBend: 0 }, block, []);
+          got = solveSplit({ chain: -1, ring, front, start: 'side', end: 'side', startBend: 0, endBend: 0, ...(sideSmooth ? { smooth: sideSmooth } : {}) }, block, []);
           if (got.lots.length) break;
         }
         if (!got.lots.length) continue;
@@ -1034,7 +1039,7 @@ export function generateLots(input: LotInput): LotResult {
       const front = frontOf(ring);
       if (!front) continue;
       if ((globalThis as any).__rc) (globalThis as any).__rcOn = bands.indexOf(band) < 2 && polygonArea(q) > 2000;
-      const got = solveSplit({ chain: -1, ring, front, start: 'side', end: 'side', startBend: 0, endBend: 0 }, block, []);
+      const got = solveSplit({ chain: -1, ring, front, start: 'side', end: 'side', startBend: 0, endBend: 0, ...(sideSmooth ? { smooth: sideSmooth } : {}) }, block, []);
       (globalThis as any).__rcOn = false;
       const D = (globalThis as any).__rc as string[] | undefined; const tag = `recut ${Math.round(polygonArea(q))} band${bands.indexOf(band)} lots=${got.lots.length} rest=${got.rest.length}`;
       if (got.lots.length < Math.max(2, need)) { D?.push(tag + ' few'); continue; }
@@ -1143,6 +1148,22 @@ export function generateLots(input: LotInput): LotResult {
           for (const z of undo.reverse()) z();
         }
       }
+    }
+    return false;
+  };
+  /**
+   * Where lots fanned round a turning circle meet lots square to its stem, the side lot lines turn all at once and leave
+   * a wedge between them. The wedge and the lots beside it are cut again with the side lot lines swung round over a few
+   * lots (the street's normal averaged over one, then two, lot widths), as a designer would draw them; each lot still
+   * passes the whole gate, its side lines within the skew limit included.
+   */
+  const swing = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
+    if ((globalThis as any).__noSwing) return false;
+    for (const k of SWING_WIDTHS) {
+      sideSmooth = k * minFrontage;
+      const ok = reshare(q, list, block, opens);
+      sideSmooth = 0;
+      if (ok) { (globalThis as any).__rc?.push(`swing ${Math.round(polygonArea(q))} k=${k}`); return true; }
     }
     return false;
   };
@@ -1369,7 +1390,7 @@ export function generateLots(input: LotInput): LotResult {
       if (crumb(r.q) || frontageOf(r.q, rowUnion) < leastFrontage - 1e-9 || polygonArea(r.q) < leastArea - 1e-9) continue;
       backOpen.length = 0;
       (globalThis as any).__rc?.push(`LOOP ${Math.round(polygonArea(r.q))} holes=${r.q.holes.map((h) => Math.abs(signedArea(h)).toExponential(1)).join(",")} n=${r.q.outer.length} front=${frontageOf(r.q, rowUnion).toFixed(1)}`);
-      if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest)) {
+      if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest) || swing(r.q, built[pi]!, block, rest)) {
         const i = rest.indexOf(r); rest.splice(i, 1); homes.splice(i, 1);
         for (const q of backOpen) { const e = { q }; rest.push(e); homes.push({ poly: () => e.q, set: (x: Polygon) => { e.q = x; return true; } }); }
         more = true;

@@ -24,6 +24,8 @@ import { cellsOf, cleanOutline, collapseShortEdges, frontageChains, straightenWa
 const LATTICE = 1e6;
 /** A ray hit this close to a strip vertex is taken as the vertex (m): a drawing tolerance. */
 const SNAP = 1e-3;
+/** Samples either side of a station when side lot lines follow a smoothed normal: a lattice setting. */
+const SMOOTH_SAMPLES = 8;
 /** Two cells' copies of one wall corner lie within this (m): the cell lattice. */
 const WALL_MATCH = 0.05;
 /** Spacing of the samples that measure a strip at its setback (m): a search setting. */
@@ -51,6 +53,12 @@ export interface Strip {
   /** Length of the front within a curb return at each end (m): no driveway there. */
   startBend: number;
   endBend: number;
+  /**
+   * Side lot lines follow the street's normal averaged over this length of front (m) either side of the station, so
+   * where the street turns (the neck of a bulb) they swing round over a few lots rather than all at one point. Unset:
+   * square to the street where they leave it.
+   */
+  smooth?: number;
 }
 
 export interface BlockStrips { chains: Chain[]; strips: Strip[]; leftover: Polygon[]; /** Chains that front no lots of their own. */ dissolved: number[] }
@@ -173,6 +181,12 @@ export function cutStrip(strip: Strip, stations: readonly number[], snapBack = S
   for (const s of stations) {
     if (s <= 1e-6 || s >= L - 1e-6) return null;
     const st = stationAt(F, cum, s);
+    if (strip.smooth) {
+      let nx = 0, ny = 0;
+      for (let k = -SMOOTH_SAMPLES; k <= SMOOTH_SAMPLES; k++) { const m = stationAt(F, cum, s + (strip.smooth * k) / SMOOTH_SAMPLES).n; nx += m.x; ny += m.y; }
+      const nl = Math.hypot(nx, ny);
+      if (nl > 1e-9) st.n = pt(nx / nl, ny / nl);
+    }
     // Nearest hit on the back.
     let best: { t: number; at: number; seg: number; q: Pt } | null = null;
     for (let i = 0; i + 1 < B.length; i++) {
