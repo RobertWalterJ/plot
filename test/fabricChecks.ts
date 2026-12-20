@@ -3,7 +3,8 @@
  * through the same pipeline the app uses, and measure what a planner checks
  * by eye (side lines square to the street, lots on one street, back land).
  */
-import { closestOnSegment, intersection, lineLength, offset, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../src/geometry/index.ts';
+import { closestOnSegment, intersection, labelPoint, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../src/geometry/index.ts';
+import { DEFAULT_VALIDITY_PARAMS } from '../src/generators/lots/validity.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS } from '../src/generators/lots/index.ts';
 import { freshDoc, makeRoot, bindingFor, centrelinesOf, defaultPresetIds, type Doc, type Street } from '../src/app/docmodel.ts';
 import { applyPattern, curvedStreets } from '../src/app/pattern.ts';
@@ -204,4 +205,127 @@ export function splittableLots(r: Layout): string[] {
     if (f === undefined || a === undefined || l.frontage < 2 * f || l.area < 2 * a) return false;
     return !((l.corner || l.knuckle || l.pocket) && l.area <= 2.5 * median(l.typology));
   }).map((l) => l.id);
+}
+
+/** Why a piece of land is not a legal lot, as Step 0 of the cutter redesign classes it (docs/proposals/decision.md). */
+export type FailureCause =
+  /** Open land with lot frontage and area, deep enough for a lot, along one street: the cutter failed to divide it. */
+  | 'run'
+  /** Open land with lot frontage and area but shallower than the least lot depth: the street layout's to fix. */
+  | 'depth'
+  /** Open land whose frontage turns a corner or a curve of CENSUS_CORNER_DEG or more (a corner or turning circle). */
+  | 'corner'
+  /** Open land with lot frontage and area that fits none of the above (deeper than the maximum lot depth, say). */
+  | 'other'
+  /** A piece with no frontage and no public use (an orphan). */
+  | 'landlocked'
+  /** A lot with room for two legal lots of its typology. */
+  | 'split';
+
+export interface FailureEntry {
+  cause: FailureCause;
+  /** A point inside the piece, rounded to 0.1 m, to find it again. */
+  at: [number, number];
+  area: number;
+  frontage: number;
+  /** Median depth along rays square to the street from the piece's frontage (m); 0 without frontage. */
+  depth: number;
+  /** The least depth that holds a lot on this site: front setback, the gate's building depth and rear setback (m). */
+  minDepth: number;
+  /** The lot's id, for a splittable lot. */
+  lot?: string;
+}
+
+/** A bend in a piece's frontage of this many degrees or more is a corner (SPEC 7.3 chains: a single bend of 60 degrees). A census setting. */
+const CENSUS_CORNER_DEG = 60;
+/** Spacing of the depth rays along a frontage (m), and the shortest frontage edge read for its heading. Census settings. */
+const CENSUS_RAY_STEP = 1;
+const CENSUS_MIN_EDGE = 1;
+
+/** The least lot depth on a layout: per typology, its front and rear setbacks (from the lots' lot lines) plus the gate's building depth. */
+function leastDepth(r: Layout): number {
+  const best = new Map<string, number>();
+  for (const l of r.fab.lots) {
+    const front = Math.max(0, ...l.lines.filter((x) => x.role === 'front').map((x) => x.setback));
+    const rear = Math.max(0, ...l.lines.filter((x) => x.role === 'rear').map((x) => x.setback));
+    if (!l.lines.some((x) => x.role === 'rear')) continue;
+    const d = front + DEFAULT_VALIDITY_PARAMS.buildDepth + rear;
+    best.set(l.typology, Math.min(best.get(l.typology) ?? Infinity, d));
+  }
+  return Math.min(...best.values());
+}
+
+/** Frontage edges of a piece (counter-clockwise ring): edges whose outside, just past the midpoint, is right-of-way. */
+function frontEdges(p: Polygon, row: readonly Polygon[]): [Pt, Pt][] {
+  let ring = p.outer;
+  if (ring.reduce((s, a, i) => { const b = ring[(i + 1) % ring.length]!; return s + a.x * b.y - b.x * a.y; }, 0) < 0) ring = [...ring].reverse();
+  const out: [Pt, Pt][] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!, l = Math.hypot(b.x - a.x, b.y - a.y);
+    if (l < 1e-6) continue;
+    const probe = pt((a.x + b.x) / 2 + ((b.y - a.y) / l) * 0.05, (a.y + b.y) / 2 - ((b.x - a.x) / l) * 0.05);
+    if (row.some((q) => pointInPolygon(probe, q))) out.push([a, b]);
+  }
+  return out;
+}
+
+/** Median length of rays square to the street, from points along a piece's frontage to where they leave it (m). */
+function rayDepth(p: Polygon, fronts: readonly [Pt, Pt][]): number {
+  const edges: [Pt, Pt][] = [p.outer, ...p.holes].flatMap((r) => r.map((a, i) => [a, r[(i + 1) % r.length]!] as [Pt, Pt]));
+  const ds: number[] = [];
+  for (const [a, b] of fronts) {
+    const l = Math.hypot(b.x - a.x, b.y - a.y), u = pt((b.x - a.x) / l, (b.y - a.y) / l), n = pt(-u.y, u.x);
+    for (let s = CENSUS_RAY_STEP / 2; s < l; s += CENSUS_RAY_STEP) {
+      const o = pt(a.x + u.x * s, a.y + u.y * s);
+      let best = Infinity;
+      for (const [c, d] of edges) {
+        const ex = d.x - c.x, ey = d.y - c.y, den = n.x * ey - n.y * ex;
+        if (Math.abs(den) < 1e-12) continue;
+        const t = ((c.x - o.x) * ey - (c.y - o.y) * ex) / den, v = ((c.x - o.x) * n.y - (c.y - o.y) * n.x) / den;
+        if (t > 1e-6 && v >= 0 && v <= 1) best = Math.min(best, t);
+      }
+      if (Number.isFinite(best)) ds.push(best);
+    }
+  }
+  ds.sort((x, y) => x - y);
+  return ds.length ? ds[ds.length >> 1]! : 0;
+}
+
+/** The largest change in heading between frontage edges of at least CENSUS_MIN_EDGE (degrees). */
+function frontageTurn(fronts: readonly [Pt, Pt][]): number {
+  const h = fronts.filter(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y) >= CENSUS_MIN_EDGE).map(([a, b]) => Math.atan2(b.y - a.y, b.x - a.x));
+  let worst = 0;
+  for (const x of h) for (const y of h) worst = Math.max(worst, Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y))));
+  return (worst * 180) / Math.PI;
+}
+
+/** The cause for a piece of open land with lot frontage and area, and its median depth square to the street (m). */
+export function classifyOpenPiece(p: Polygon, row: readonly Polygon[], minDepth: number, maxDepth: number): { cause: FailureCause; depth: number } {
+  const fronts = frontEdges(p, row);
+  const depth = rayDepth(p, fronts);
+  const cause: FailureCause = depth < minDepth ? 'depth' : frontageTurn(fronts) >= CENSUS_CORNER_DEG ? 'corner' : depth > maxDepth ? 'other' : 'run';
+  return { cause, depth };
+}
+
+/**
+ * Every place a layout falls short of "every piece a legal lot or a public block" (docs/proposals/decision.md, Step 0):
+ * lot-sized open land classed by cause, landlocked pieces, and lots with room for two. Pieces in ring order of the
+ * remnants list, then lots in number order, so the list is stable for a given layout.
+ */
+export function failureCensus(r: Layout): FailureEntry[] {
+  const minDepth = leastDepth(r);
+  const maxDepth = r.doc.maxLotDepth ?? Infinity;
+  const round = (p: Pt): [number, number] => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10];
+  const inside = (p: Polygon): Pt => labelPoint(p);
+  const out: FailureEntry[] = [];
+  const open = lotSizedOpenLand(r);
+  for (const p of open) {
+    const { cause, depth } = classifyOpenPiece(p, r.roads.row, minDepth, maxDepth);
+    out.push({ cause, at: round(inside(p)), area: Math.round(polygonArea(p)), frontage: Math.round(frontageOn(p, r.roads.row) * 10) / 10, depth: Math.round(depth * 10) / 10, minDepth: Math.round(minDepth * 10) / 10 });
+  }
+  // Street land left uncut is counted once, by its cause above, though the orphan count includes it too.
+  for (const p of orphans(r).filter((x) => !open.includes(x))) out.push({ cause: 'landlocked', at: round(inside(p)), area: Math.round(polygonArea(p)), frontage: Math.round(frontageOn(p, r.roads.row) * 10) / 10, depth: 0, minDepth: Math.round(minDepth * 10) / 10 });
+  const big = new Set(splittableLots(r));
+  for (const l of r.fab.lots) if (big.has(l.id)) out.push({ cause: 'split', at: round(inside(l.polygon)), area: Math.round(l.area), frontage: Math.round(l.frontage * 10) / 10, depth: Math.round(l.depth * 10) / 10, minDepth: Math.round(minDepth * 10) / 10, lot: l.id });
+  return out;
 }

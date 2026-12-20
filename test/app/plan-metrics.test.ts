@@ -3,19 +3,24 @@
  * how many lots, how many had to be merged, how much land is left as back land (blocks and remnants that are not
  * a deliberate park or walkway), orphan pieces, red remnants over 1 m², and lots far larger than the median for their typology.
  * The bounds hold today's results so a change that makes the plan worse shows up; SPEC.md 7.3 gives the targets.
- * Sites: the Sample suburb and the 10 ha site (src/app/sample.ts) and fixtures/curvilinear-*.json, all synthetic.
- * The style rows propose streets in the grid and cluster layout styles (SPEC 6.1); the others use the default hierarchy.
+ * Sites: the 11 measurement sites of test/measurementSites.ts, all synthetic. The style rows propose streets in the
+ * grid and cluster layout styles (SPEC 6.1); the others use the default hierarchy.
  */
 import { describe, expect, it } from 'vitest';
-import { pt, type Pt } from '../../src/geometry/index.ts';
-import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from '../../src/app/sample.ts';
-import { lotSizedOpenLand, planMetrics, runLayout, splittableLots, type Layout } from '../fabricChecks.ts';
+import { failureCensus, lotSizedOpenLand, planMetrics, splittableLots, type Layout } from '../fabricChecks.ts';
+import { MEASUREMENT_SITES } from '../measurementSites.ts';
 import { validityFaults } from '../../src/generators/lots/validity.ts';
-import { fixtureAccess, readJson } from '../helpers.ts';
+import { readJson } from '../helpers.ts';
 
-const ring = (f: string): Pt[] => (readJson(f) as { site: number[][] }).site.map(([x, y]) => pt(x!, y!));
+const CENSUS = readJson('fixtures/failure-census.json') as { sites: Record<string, { counts: Record<string, number> }> };
+const site = (key: string): (() => Layout) => MEASUREMENT_SITES.find((x) => x.key === key)!.make;
+
 
 /*
+ * Bounds after Step 0 of the cutter redesign (December 2026, docs/proposals/decision.md): every bound is today's value,
+ * read from the census in fixtures/failure-census.json. Lot-sized street land the cutter cannot divide is now shown
+ * red as unresolved, never passed off as a park, so orphans and back land are held at today's counts (target 0), and
+ * the census holds each shortfall by cause. Two sites join: a rectangle and a trapezoid, each with one access point.
  * Bounds after Phase 9 (December 2026): leftover frontage pieces become lots where a legal lot fits (as drawn, cut square
  * to the street, or sharing the side line with the lot beside), lots with room for two legal lots are split, and a
  * strip takes one typology, or runs of one, so a face keeps few widths. Lot counts on the hand-sketched Sample suburb,
@@ -36,30 +41,33 @@ const ring = (f: string): Pt[] => (readJson(f) as { site: number[][] }).site.map
  * FOLD_MERGE_SHARE of a lot's area does not mark it merged) and the counting before Phase 7c (any fold over a sliver
  * marks it), which now counts every lot that took leftover land. SPEC 7.3 has the table.
  */
-const sites: { name: string; make: () => Layout; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number }[] = [
-  { name: 'Sample suburb', make: () => runLayout(SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS as never, 'curvilinear'), minLots: 138, maxMerged: 0.069, maxMergedOld: 0.341, maxBackLand: 0, maxRed: 0, maxOversized: 5, maxIrregular: 220, maxOpenLotSized: 4, maxSplittable: 4 },
-  { name: 'curvilinear-site', make: () => runLayout(ring('fixtures/curvilinear-site.json'), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-site.json')), minLots: 143, maxMerged: 0.036, maxMergedOld: 0.263, maxBackLand: 0, maxRed: 0, maxOversized: 4, maxIrregular: 184, maxOpenLotSized: 3, maxSplittable: 7 },
-  { name: 'curvilinear-l-site', make: () => runLayout(ring('fixtures/curvilinear-l-site.json'), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-l-site.json')), minLots: 90, maxMerged: 0.062, maxMergedOld: 0.206, maxBackLand: 0, maxRed: 0, maxOversized: 6, maxIrregular: 146, maxOpenLotSized: 2, maxSplittable: 2 },
-  { name: 'curvilinear-narrow-site', make: () => runLayout(ring('fixtures/curvilinear-narrow-site.json'), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-narrow-site.json')), minLots: 114, maxMerged: 0.01, maxMergedOld: 0.027, maxBackLand: 0, maxRed: 0, maxOversized: 3, maxIrregular: 64, maxOpenLotSized: 0, maxSplittable: 0 },
-  { name: '10 ha site, hierarchy', make: () => runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'hierarchy', SAMPLE_SUBDIVISION_ACCESS), minLots: 127, maxMerged: 0.026, maxMergedOld: 0.128, maxBackLand: 0, maxRed: 0, maxOversized: 25, maxIrregular: 49, maxOpenLotSized: 3, maxSplittable: 2 },
-  { name: '10 ha site, grid', make: () => runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'grid', SAMPLE_SUBDIVISION_ACCESS), minLots: 182, maxMerged: 0.006, maxMergedOld: 0.037, maxBackLand: 0, maxRed: 0, maxOversized: 11, maxIrregular: 35, maxOpenLotSized: 1, maxSplittable: 2 },
-  { name: '10 ha site, cluster', make: () => runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'cluster', SAMPLE_SUBDIVISION_ACCESS), minLots: 67, maxMerged: 0.061, maxMergedOld: 0.194, maxBackLand: 0, maxRed: 0, maxOversized: 2, maxIrregular: 90, maxOpenLotSized: 8, maxSplittable: 0 },
-  { name: 'Sample suburb, grid', make: () => runLayout(SAMPLE_SUBURB_SITE, 'propose', 'curvilinear', 'grid', SAMPLE_SUBURB_ACCESS), minLots: 176, maxMerged: 0.016, maxMergedOld: 0.042, maxBackLand: 0.0062, maxRed: 0, maxOversized: 11, maxIrregular: 134, maxOpenLotSized: 5, maxSplittable: 2 },
-  { name: 'Sample suburb, cluster', make: () => runLayout(SAMPLE_SUBURB_SITE, 'propose', 'curvilinear', 'cluster', SAMPLE_SUBURB_ACCESS), minLots: 66, maxMerged: 0.022, maxMergedOld: 0.212, maxBackLand: 0, maxRed: 0, maxOversized: 4, maxIrregular: 123, maxOpenLotSized: 9, maxSplittable: 0 },
+const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number }[] = [
+  { key: 'suburb', minLots: 146, maxMerged: 0.021, maxMergedOld: 0.021, maxBackLand: 0.005, maxRed: 2, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 3, maxOrphans: 2 },
+  { key: 'curv', minLots: 148, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0248, maxRed: 3, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 7, maxOrphans: 3 },
+  { key: 'L', minLots: 107, maxMerged: 0.047, maxMergedOld: 0.047, maxBackLand: 0.0331, maxRed: 3, maxOversized: 6, maxIrregular: 4, maxOpenLotSized: 2, maxSplittable: 3, maxOrphans: 3 },
+  { key: 'narrow', minLots: 114, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0 },
+  { key: 'h10', minLots: 137, maxMerged: 0.008, maxMergedOld: 0.008, maxBackLand: 0.0337, maxRed: 1, maxOversized: 25, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 1, maxOrphans: 1 },
+  { key: 'g10', minLots: 183, maxMerged: 0.006, maxMergedOld: 0.006, maxBackLand: 0.0, maxRed: 0, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 2, maxOrphans: 0 },
+  { key: 'c10', minLots: 80, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 2, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0 },
+  { key: 'gS', minLots: 192, maxMerged: 0.006, maxMergedOld: 0.006, maxBackLand: 0.0294, maxRed: 4, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 4, maxSplittable: 2, maxOrphans: 4 },
+  { key: 'cS', minLots: 83, maxMerged: 0.085, maxMergedOld: 0.085, maxBackLand: 0.0058, maxRed: 4, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 1, maxOrphans: 4 },
+  { key: 'rect', minLots: 75, maxMerged: 0.014, maxMergedOld: 0.014, maxBackLand: 0.0277, maxRed: 1, maxOversized: 3, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 1, maxOrphans: 1 },
+  { key: 'trap', minLots: 96, maxMerged: 0.021, maxMergedOld: 0.021, maxBackLand: 0.0427, maxRed: 2, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 3, maxOrphans: 2 },
 ];
 
 describe('plan metrics on the curvilinear test sites', () => {
   for (const s of sites) {
-    describe(s.name, () => {
-      const r = s.make();
+    describe(MEASUREMENT_SITES.find((x) => x.key === s.key)!.name, () => {
+      const r = site(s.key)();
       const m = planMetrics(r);
       it('keeps its lot count', () => expect(m.lots).toBeGreaterThanOrEqual(s.minLots));
       it('merges few lots', () => expect(m.mergedShare).toBeLessThanOrEqual(s.maxMerged));
       it('merges few lots, counted as before Phase 7c', () => expect(m.mergedOldShare).toBeLessThanOrEqual(s.maxMergedOld));
-      it('leaves no orphan piece (SPEC 7.3)', () => expect(m.orphans).toBe(0));
+      // Target 0 (SPEC 7.3). Failures are shown red, never passed off as parks, so today's orphans are held here.
+      it('leaves no more orphan pieces than the census (SPEC 7.3; target 0)', () => expect(m.orphans).toBeLessThanOrEqual(s.maxOrphans));
       const faults = validityFaults({ lots: r.fab.lots, remnants: r.fab.remnants, row: r.roads.row, futureConnections: r.doc.accessPoints.filter((a) => a.movement === 'future-connection').map((a) => a.at), relief: false });
       const irregular = (k: string) => ['notched', 'jagged', 'narrow', 'pinched-frontage', 'vertices', 'no-envelope', 'sharp-angle', 'hull', 'topology'].includes(k);
-      it('passes the validity gate on every lot rule and leftover piece (SPEC 7.3)', () => expect(faults.filter((f) => !irregular(f.kind) && !(f.kind === 'back-land' && s.maxBackLand > 0))).toEqual([]));
+      it('passes the validity gate on every lot rule (SPEC 7.3; leftover pieces are held by the census)', () => expect(faults.filter((f) => !irregular(f.kind) && !['unresolved', 'orphan', 'back-land'].includes(f.kind))).toEqual([]));
       it('holds shape faults (notches, bends, width, corners, envelope, angles, hull, topology) to today\'s count (SPEC 7.3)', () => expect(faults.filter((f) => irregular(f.kind)).length).toBeLessThanOrEqual(s.maxIrregular));
       it('leaves little back land', () => expect(m.backLandShare).toBeLessThanOrEqual(s.maxBackLand));
       it('leaves few red remnants over 1 m²', () => expect(m.redRemnants).toBeLessThanOrEqual(s.maxRed));
@@ -67,12 +75,20 @@ describe('plan metrics on the curvilinear test sites', () => {
       // Target 0 for both (SPEC 7.3): bounded at today's counts until the cutter can make every such piece a lot.
       it('leaves little open land with the frontage and area of a lot (conservation land aside)', () => expect(lotSizedOpenLand(r).length).toBeLessThanOrEqual(s.maxOpenLotSized));
       it('leaves few lots with room for two legal lots (corner, knuckle and pocket lots within 2.5 times the median aside)', () => { const big = splittableLots(r); expect(big.length, big.join(',')).toBeLessThanOrEqual(s.maxSplittable); });
+      // Step 0 of the cutter redesign (docs/proposals/decision.md): every shortfall classed by cause and held at the
+      // census in fixtures/failure-census.json (npm run census), cause by cause, so a change that adds one shows up.
+      it('adds no failure of any cause to the census (docs/proposals/decision.md, Step 0)', () => {
+        const pinned = CENSUS.sites[s.key]?.counts ?? {};
+        const now: Record<string, number> = {};
+        for (const e of failureCensus(r)) now[e.cause] = (now[e.cause] ?? 0) + 1;
+        for (const [cause, n] of Object.entries(now)) expect(n, `${cause}: ${JSON.stringify(failureCensus(r).filter((e) => e.cause === cause))}`).toBeLessThanOrEqual(pinned[cause] ?? 0);
+      });
     });
   }
 
   it('labels usable leftover land as a park or walkway block rather than back land', () => {
     // The 10 ha site: its leftover land beyond the outer rows is wide and open to a street.
-    const m = planMetrics(runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'hierarchy', SAMPLE_SUBDIVISION_ACCESS));
+    const m = planMetrics(site('h10')());
     expect(m.openSpaceShare).toBeGreaterThan(0);
   });
 });

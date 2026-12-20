@@ -712,6 +712,8 @@ export function generateLots(input: LotInput): LotResult {
   };
   /** Adding these lots keeps the mix within MIX_GAP, or no further from target than it is. */
   const mixOk = (add: readonly string[], remove: readonly string[] = []) => input.mixBasis !== 'units' || gapWith(add, remove) <= Math.max(MIX_GAP, gapWith([])) + 1e-9;
+  /** The site mix gap is within MIX_GAP, or no worse than `before` (units basis only, as `mixOk`). */
+  const mixHolds = (before: number) => input.mixBasis !== 'units' || gapWith([]) <= Math.max(MIX_GAP, before) + 1e-9;
   /** Typologies for a lot on its own, the one furthest behind its mix target first (detached first on a tie). */
   const lone = (): Typology[] => {
     const all = built.flat();
@@ -1068,8 +1070,9 @@ export function generateLots(input: LotInput): LotResult {
     const near = touching(q, list).filter((b) => frontageOf(b.lot.polygon, rowUnion) > 0).slice(0, RESHARE_NEIGHBOURS);
     const sets: Built[][] = [];
     for (const a of near) sets.push([a]);
-    for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) sets.push([near[i]!, near[j]!]);
+    if (!(globalThis as any).__singles) for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) sets.push([near[i]!, near[j]!]);
     // One lot more first; then as many lots, the piece taken in among them.
+    const gap0 = gapWith([]);
     for (const extra of [1, 0]) for (const set of sets) {
       const u = union([q, ...set.map((b) => b.lot.polygon)]);
       if (u.length !== 1 || u[0]!.holes.length) continue;
@@ -1080,12 +1083,14 @@ export function generateLots(input: LotInput): LotResult {
       const backs = backOpen.length;
       const mix = mixNow();
       for (const b of set) { list.splice(list.indexOf(b), 1); tally(b, -1); }
-      const ok = recut(u[0]!, list, block, opens, set.length + extra);
+      // Never onto the piece being shared out: the caller drops it once this succeeds, and land given to it would go too.
+      const ok = recut(u[0]!, list, block, opens.filter((o) => o.q !== q), set.length + extra);
       const made = list.filter((b) => !lots.includes(b));
       (globalThis as any).__rc?.push(`RS ${Math.round(polygonArea(q))} set${set.length} extra=${extra} recut=${ok} made=${made.length} backs=${backOpen.slice(backs).map((x) => Math.round(polygonArea(x)) + '/' + frontageOf(x, rowUnion).toFixed(1)).join(',')}`);
       // A gain: one lot more, or as many lots with no land left on the street that could still take a lot.
       const leftOnStreet = backOpen.slice(backs).some((x) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9);
-      if (ok && (made.length > set.length || (made.length === set.length && !leftOnStreet))) {
+      // Nor may it push the site mix further past its limit than it stands.
+      if (ok && (made.length > set.length || (made.length === set.length && !leftOnStreet)) && mixHolds(gap0)) {
         const ff = fabricFaults(list.map((b, i) => ({ ...b.lot, id: `k${i}` })), input.row).filter((f) => f.kind === 'skewed-side');
         (globalThis as any).__rc?.push(`RSOK ${Math.round(polygonArea(q))} skew=${ff.map((f) => f.ref).join(',')}`);
         return true;
@@ -1205,6 +1210,7 @@ export function generateLots(input: LotInput): LotResult {
     left = left.map((x) => (onStreet(x) ? despiked(x) : x));
     const street = left.filter(onStreet);
     if (!shares.length || !street.length || left.some((x) => !onStreet(x) && !crumb(x))) { RC?.push('rear: left ' + left.map((x) => x.outer.length + ':' + Math.round(polygonArea(x)) + ':' + frontageOf(x, rowUnion).toFixed(1) + ':' + crumb(x)).join(' ')); return false; }
+    const gap0 = gapWith([]);
     const lots = [...list];
     const shapes = lots.map((b) => ({ polygon: b.lot.polygon, area: b.lot.area, merged: b.lot.merged, pocket: b.lot.pocket }));
     const openShapes = opens.map((o) => o.q);
@@ -1251,7 +1257,10 @@ export function generateLots(input: LotInput): LotResult {
     if (!placed) { for (const z of homed.reverse()) z(); const R = (x: Polygon) => x.outer.map((v) => v.x.toFixed(1) + ',' + v.y.toFixed(1)).join(' '); RC?.push('rear: unplaced ' + loose.map((x) => Math.round(polygonArea(x)) + ' use=' + usableShare(x, openSpace.parkMinWidth).toFixed(2) + ' edge=' + backsOntoEdge(x) + ' ' + R(x)).join(' / ') + '\n OPENS ' + opens.map((o) => Math.round(polygonArea(o.q)) + ':' + R(o.q)).join(' / ')); return undo(); }
     backOpen.push(...open);
     // Each street part is a lot (or a run of lots) now, else nothing changes.
-    for (const s of street) if (!reclaim(s, list, block, opens) && !recut(s, list, block, opens)) { RC?.push('rear: street part uncut'); return undo(); }
+    // Never onto the piece being shared out: the caller drops it once this succeeds, and land given to it would go too.
+    const others = opens.filter((o) => o.q !== q);
+    for (const s of street) if (!reclaim(s, list, block, others) && !recut(s, list, block, others)) { RC?.push('rear: street part uncut'); return undo(); }
+    if (!mixHolds(gap0)) { for (const z of homed.reverse()) z(); RC?.push('rear: mix'); return undo(); }
     // No more land left open behind the lots than the street land it lets become lots: else a fresh cut would do better.
     const made = totalArea(street);
     if (totalArea(open) > made) { for (const z of homed.reverse()) z(); RC?.push(`rear: open ${Math.round(totalArea(open))} over made ${Math.round(made)}`); return undo(); }
