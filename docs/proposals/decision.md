@@ -1,4 +1,4 @@
-Status: decision between whole-frontage-cutter.md (as corrected by whole-frontage-review.md) and certified-1d-design.md, with a literature check. Not built.
+Status: decision between whole-frontage-cutter.md (as corrected by whole-frontage-review.md) and certified-1d-design.md, with a literature check. Step 1 is in progress (see its progress notes in section 4).
 
 **Decision.** Build design A as corrected by the review, and take only three things from B. The spine is a per-run shortest path over side-line stations, with the production gate applied lazily to the winning path. From B, take the prefix tables as cheap filters, the closed-form certificates as full violation records, and the planar-graph emit. Do not build B's side-line QP or its minimum-link rear line: both are unvalidated, the QP's constraint is wrong as written, and the pair is circular. The cutter can honestly clear splittable lots and true run failures; shallow strips and corner excess belong to the street layout.
 
@@ -111,6 +111,31 @@ Nothing I found does frontage-wide optimal lot division with hard legal constrai
 - What holds it back:
   - One typology per strip loses lots where the mix wants narrower lots. On a plain 100 m block with a 60/40 detached and semi mix it cuts 8 detached lots, where the old cutter cuts 9 mixed ones. The fix is every typology in one search, with a price per typology that moves the strip toward the mix (Step 5's mix, brought forward).
   - Where no lot passes, the search leaves a lot-wide stretch of open land mid-run. The leftover loop then spends most of the extra time on it (trap 10 s to 90 s).
+- *Progress (mix brought forward).* Every typology is now in one search.
+  - **Prices do not work.** A price per typology, moved toward the mix between searches, swings each strip between all of one typology and all of another. At the tie price every mix costs the same, so the search lands on an extreme.
+  - **Bands instead.** Each typology gets a band of the frontage, wider lots first, sized to bring the site toward its mix. A lot outside its band pays per metre. The search tries three strengths, from one where an out-of-band lot costs more than open land down to a weak one. It keeps the division with the most lots within the mix tolerance (`design.quality.mixGap`, 5 points), or the nearest to it.
+  - **The band strength matters.** At strengths where an out-of-band lot still paid for itself, gS reached 238 lots at a 37.5-point mix gap (47% townhouses against 10%). Detached lots there fail as wedges on a curved frontage, and narrow townhouse lots filled in.
+  - **Then each block strip is cut by both cutters.** The run cutter's division is kept where it has at least as many lots and keeps the site mix within tolerance (or no further from target than the old division).
+- Census (Step 0 census, bands alone, then both cutters per strip):
+
+  | Measure | Step 0 | Bands | Both cutters |
+  |---|---|---|---|
+  | Lots | 1,359 | 1,381 | 1,404 |
+  | Splittable lots | 23 | 17 | 22 |
+  | Run pieces | 6 | 3 | 4 |
+  | Depth | 12 | 18 | 19 |
+  | Corner / other / landlocked | 2 / 7 / 0 | 2 / 4 / 0 | 1 / 5 / 0 |
+  | Sites with fewer lots | n/a | narrow −3, L −6, rect −4 | rect −2 |
+  | Census time | 878 s | 1,063 s | 967 s (1.10×) |
+
+  With both cutters, lots rose on eight sites (curv 148 to 156, h10 137 to 145, g10 183 to 192, cS 83 to 90). Bands alone met the abandon test (fewer lots on three sites), so both cutters is the version behind `runCutter`.
+- **Not yet met:**
+  - splittable lots and run pieces are not 0;
+  - rect has 2 fewer lots, and its mix ends 6.9 points from target (1.1 with the old cutter): its strips pass the mix test one by one, but the leftover loop cannot balance what they leave;
+  - per-site time is over 1.25× on suburb (183 to 458 s), trap, g10 and h10;
+  - depth pieces rose (12 to 19).
+
+  Splittable lots barely fell with both cutters because the old division wins many strips, and splittable lots also come from the leftover loop and `splitLarge`, which the run cutter does not touch yet.
 
 **Step 2. Arithmetic tables and certificates.**
 - Replaces: the `UNRESOLVED` and `OPEN_SPACE_CANDIDATE` strings with full violations, and the `globalThis` debug hooks with returned data.

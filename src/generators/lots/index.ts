@@ -94,8 +94,9 @@ export interface LotInput {
    */
   openNeighbours?: Polygon[];
   /**
-   * Cut each block strip as one run with the whole-run cutter (runDP.ts; docs/proposals/decision.md, Step 1) before the
-   * split-at-the-middle cutter. Off by default until it meets the Step 1 acceptance measures.
+   * Cut each block strip with the whole-run cutter (runDP.ts; docs/proposals/decision.md, Step 1) as well as the
+   * split-at-the-middle cutter, keeping the run cutter's division where it is at least as good. Off by default until it
+   * meets the Step 1 acceptance measures.
    */
   runCutter?: boolean;
   /** Land that is not lot land (SPEC 21.13): conveyed widenings, reserves and daylight triangles, limit-line areas, through-ways. Taken out of the blocks before lots are cut, so lot areas exclude it. */
@@ -275,13 +276,16 @@ const SPLIT_LEVELS = 6;
 /**
  * The whole-run cutter (runDP.ts; docs/proposals/decision.md, Step 1). Search settings, not standards: station spacing
  * along the setback line (m), the weight of one lot against evenness (so a lot more always wins), the most searches per
- * strip, the cost of a change of lot width along a face, and how far a failed lot rules out its near copies.
+ * strip, the cost of a change of lot width along a face, how far a failed lot rules out its near copies, and the mix
+ * band strengths.
  */
 const RUN_STEP = 0.5;
 const RUN_COUNT = 1e6;
 const RUN_ROUNDS = 200;
 const RUN_SWITCH = 50;
 const RUN_FAIL_RADIUS = 1;
+/** Mix band strengths tried, in lots per narrowest lot width outside the band. */
+const RUN_BAND_WEIGHTS = [2, 1, 0.5];
 /** How near a lot line has to lie to the right-of-way boundary to count as on it (m): a drafting tolerance. */
 const ON_ROW = 0.03;
 /** A stub at the end of a street run shorter than this (m) that turns more than STUB_TURN is a street end beside a side lot line, not front lot line: a drawing tolerance. */
@@ -592,11 +596,21 @@ export function generateLots(input: LotInput): LotResult {
   /**
    * A strip no division of which passes is split at the middle of its frontage, and each part tried on its own. A part
    * that holds no lot is left as open land only at an end of the strip, never between lots along the street. A block
-   * strip (`whole`) goes to the whole-run cutter first where `runCutter` is set.
+   * strip (`whole`) is also cut by the whole-run cutter where `runCutter` is set, and the better division kept.
    */
   const solveSplit = (strip: Strip, block: number, holes: Pt[][], whole = false): { lots: Built[]; rest: Pt[][] } => {
-    if (whole && input.runCutter) { const got = cutRun(strip, block, holes); if (got) return got; }
-    return splitCut(strip, block, holes);
+    if (!whole || !input.runCutter) return splitCut(strip, block, holes);
+    // Both cutters, and the run cutter's division where it has at least as many lots and keeps the mix as near its
+    // target: the old cutter still wins strips the run cutter cuts worse, so no strip loses a lot to the change.
+    const before = new Map(achieved);
+    const run = cutRun(strip, block, holes);
+    const runMix = new Map(achieved);
+    achieved.clear(); for (const [k, v] of before) achieved.set(k, v);
+    const old = splitCut(strip, block, holes);
+    const gap = (m: Map<string, number>) => { const all = active.reduce((x, t) => x + (m.get(t.id) ?? 0), 0) || 1; return 100 * Math.max(0, ...active.map((t) => Math.abs((m.get(t.id) ?? 0) / all - (target.get(t.id) ?? 0)))); };
+    if (!run || run.lots.length < old.lots.length || gap(runMix) > Math.max(MIX_GAP, gap(achieved)) + 1e-9) return old;
+    achieved.clear(); for (const [k, v] of runMix) achieved.set(k, v);
+    return run;
   };
   const splitCut = (strip: Strip, block: number, holes: Pt[][]): { lots: Built[]; rest: Pt[][] } => {
     const mix = new Map(achieved);
@@ -717,8 +731,8 @@ export function generateLots(input: LotInput): LotResult {
 
   /**
    * The whole-run cutter (docs/proposals/decision.md, Step 1): the division of a strip with the most lots that all pass
-   * the gate, found as a shortest path over stations along the setback line (runDP.ts). One typology per strip, the one
-   * furthest below its share of the mix that fits; then the next. Lots first, then even lot areas; open land only where
+   * the gate, found as a shortest path over stations along the setback line (runDP.ts). Every typology is in the one
+   * search, each given a band of the frontage that moves the site toward its mix. Lots first, then even lot areas; open land only where
    * no lot passes, so a frontage with room for a wider lot gets one rather than a lot and a leftover. Null where the search
    * gives up (the old division is tried then).
    */
@@ -730,106 +744,152 @@ export function generateLots(input: LotInput): LotResult {
     const depth = stripDepth(strip, polygonArea(ring) / L);
     const areas = areaTable(strip, L);
     const eS = strip.start === 'corner' ? cornerExtra : 0, eE = strip.end === 'corner' ? cornerExtra : 0;
-    const total = [...achieved.values()].reduce((a, v) => a + v, 0);
-    const deficit = (t: Typology) => (target.get(t.id) ?? 0) - (total ? (achieved.get(t.id) ?? 0) / total : 0);
-    const sizing = active.map((t) => size(t, depth, ratio, rules, mode, opts)).sort((x, y) => deficit(y.typology) - deficit(x.typology));
+    const sizing = active.map((t) => size(t, depth, ratio, rules, mode, opts));
     const sMemo = new Map<number, number>(), aMemo = new Map<number, number>();
     const sAt = (u: number) => { let v = sMemo.get(u); if (v === undefined) { v = u <= 1e-9 ? 0 : u >= Lu - 1e-9 ? L : meas.toS(u); sMemo.set(u, v); } return v; };
     const aAt = (u: number) => { let v = aMemo.get(u); if (v === undefined) { v = areas.of(sAt(u)); aMemo.set(u, v); } return v; };
+    // Every typology in one search: a kind per lot group (towns one per row length), each tied to its sizing.
+    const kinds: RunKind[] = [];
+    const sizeOf = new Map<string, Sizing>();
     for (const z of sizing) {
       const t = z.typology;
+      sizeOf.set(t.id, z);
       const counts = t.kind === 'townhouse' ? Array.from({ length: Math.max(0, z.module - (t.unitsPerRow?.min ?? 3) + 1) }, (_, i) => (t.unitsPerRow?.min ?? 3) + i) : [z.module];
-      const kinds: RunKind[] = counts.filter((k) => k > 0).map((k) => ({ id: t.id, lots: k, minWidth: z.width, maxWidth: widest * z.width }));
-      if (!kinds.length) continue;
-      // Stations: a lattice from the start, and whole lot groups from each end (corner widening from the start), so an
-      // exact fit is always a candidate.
-      const st: number[] = [];
-      for (let u = RUN_STEP; u < Lu; u += RUN_STEP) st.push(u);
-      for (const k of kinds) for (let u = k.lots * k.minWidth, i = 0; u < Lu && i < 400; u += k.lots * k.minWidth, i++) st.push(u + eS, Lu - u - eE, u, Lu - u);
-      const ref = z.width * depth;
-      const gapPerM = RUN_COUNT / z.width;
-      const made = new Map<string, Built[]>();
-      const keyE = (a: number, b: number, k: RunKind) => `${a.toFixed(6)}|${b.toFixed(6)}|${k.lots}`;
-      const cost = (a: number, b: number, k: RunKind | null) => {
-        // Open land never ends a run beside another strip's lots (as in solve): it would be land with no way in. Each
-        // stretch of it is at least a lot wide, unless it is the whole strip, so no sliver is left between lots.
-        if (!k) {
-          if ((a <= 1e-9 && strip.start === 'side') || (b >= Lu - 1e-9 && strip.end === 'side')) return Infinity;
-          if (b - a < z.width - 1e-9 && !(a <= 1e-9 && b >= Lu - 1e-9)) return Infinity;
-          return gapPerM * (b - a);
-        }
-        const need = k.lots * k.minWidth + (a <= 1e-9 ? eS : 0) + (b >= Lu - 1e-9 ? eE : 0);
-        if (b - a < need - 1e-9) return Infinity;
-        const ar = aAt(b) - aAt(a);
-        return -RUN_COUNT * k.lots + k.lots * (ar / k.lots / (ref || 1)) ** 2;
-      };
-      const validate = (a: number, b: number, k: RunKind): boolean => {
-        const sa = sAt(a), sb = sAt(b);
-        // Sub-stations of a group: equal shares of its area.
-        const A0 = areas.of(sa), A1 = areas.of(sb);
-        const inner: number[] = [];
-        for (let i = 1; i < k.lots; i++) inner.push(areas.at(A0 + ((A1 - A0) * i) / k.lots));
-        const cuts = [...(sa > 1e-6 ? [sa] : []), ...inner, ...(sb < L - 1e-6 ? [sb] : [])];
-        if (cuts.some((x, i) => i && x <= cuts[i - 1]! + 1e-6)) return false;
-        const cut = cutStrip(strip, cuts, DEFAULT_VALIDITY_PARAMS.minEdge);
-        if (!cut) return false;
-        const off = sa > 1e-6 ? 1 : 0;
-        const bounds = [sa, ...inner, sb];
-        const out: Built[] = [];
-        for (let i = 0; i < k.lots; i++) {
-          const ia = off + i - 1, ib = off + i; // side line indices in cut.sides
-          const lsa = bounds[i]!, lsb = bounds[i + 1]!;
-          const front = [ia >= 0 ? cut.sides[ia]![0] : F[0]!, ...F.filter((_, j) => cumF[j]! > lsa + 1e-9 && cumF[j]! < lsb - 1e-9), ib < cut.sides.length ? cut.sides[ib]![0] : F[F.length - 1]!];
-          const corner = (lsa <= 1e-6 && strip.start === 'corner') || (lsb >= L - 1e-6 && strip.end === 'corner');
-          const clear = Math.min(lsb, L - strip.endBend) - Math.max(lsa, strip.startBend);
-          if (clear < driveway - 1e-9 && !relief) return false;
-          let poly: Polygon = { outer: cut.pieces[off + i]!, holes: [] };
-          if (holes.length) { const ch = difference([poly], holes.map((h) => ({ outer: h, holes: [] }))); if (ch.length !== 1) return false; poly = ch[0]!; }
-          const detached = t.kind === 'detached';
-          const slot: Slot = { t, width: z.width, group: 0, openStart: detached || i === 0, openEnd: detached || i === k.lots - 1 };
-          const b = buildLot(poly, slot, front, ia >= 0 ? cut.sides[ia]! : null, ib < cut.sides.length ? cut.sides[ib]! : null, corner, block, rules, mode, opts, measureSetback);
-          const knuckle = knuckles(strip).some((c) => c > lsa + 1e-6 && c < lsb - 1e-6);
-          if (knuckle) b.lot.knuckle = true;
-          if (b.lot.depth > graceDepth + 0.05) return false;
-          if (!corner && !knuckle && b.lot.frontage > 0 && b.lot.depth / b.lot.frontage > ratio + 1e-9 && !relief) return false;
-          if (lotFaults({ ...b.lot, envelope: b.envelope().envelope }, input.row, {}, relief).length) return false;
-          out.push(b);
-        }
-        made.set(keyE(a, b, k), out);
-        return true;
-      };
-      // Neighbours of one typology along the run stay within the design area ratio (corner and knuckle lots aside).
-      const check = (edges: readonly RunEdge[]): RunEdge[] => {
-        for (let i = 0; i + 1 < edges.length; i++) {
-          const e1 = edges[i]!, e2 = edges[i + 1]!;
-          if (!e1.kind || !e2.kind) continue;
-          const x = made.get(keyE(e1.a, e1.b, e1.kind))!.at(-1)!.lot, y = made.get(keyE(e2.a, e2.b, e2.kind))![0]!.lot;
-          if (x.corner || y.corner || x.knuckle || y.knuckle) continue;
-          if (Math.max(x.area, y.area) / (Math.min(x.area, y.area) || 1) > limitRatio + 1e-9) return [x.area < y.area ? e1 : e2];
-        }
-        return [];
-      };
-      const r = solveRun({ length: Lu, stations: st, kinds, cost, switchCost: RUN_SWITCH, validate, check, maxRounds: RUN_ROUNDS, failRadius: RUN_FAIL_RADIUS });
-      if (!r) return null;
-      const lotEdges = r.edges.filter((e) => e.kind);
-      if (!lotEdges.length) continue;
-      const lots = lotEdges.flatMap((e) => made.get(keyE(e.a, e.b, e.kind!))!);
-      // Open land: each run of open edges as one piece on the street.
-      const rest: Pt[][] = [];
-      for (let i = 0; i < r.edges.length; i++) {
-        if (r.edges[i]!.kind) continue;
-        let j = i;
-        while (j + 1 < r.edges.length && !r.edges[j + 1]!.kind) j++;
-        const sa = sAt(r.edges[i]!.a), sb = sAt(r.edges[j]!.b);
-        const cut = cutStrip(strip, [...(sa > 1e-6 ? [sa] : []), ...(sb < L - 1e-6 ? [sb] : [])], DEFAULT_VALIDITY_PARAMS.minEdge);
-        if (!cut) return null;
-        rest.push(cut.pieces[sa > 1e-6 ? 1 : 0]!);
-        i = j;
-      }
-      for (const b of lots) achieved.set(b.lot.typology, (achieved.get(b.lot.typology) ?? 0) + (input.mixBasis === 'frontage' ? b.lot.frontage : 1));
-      return { lots, rest };
+      for (const k of counts) if (k > 0) kinds.push({ id: t.id, lots: k, minWidth: z.width, maxWidth: widest * z.width });
     }
-    return { lots: [], rest: [] };
+    if (!kinds.length) return { lots: [], rest: [] };
+    const narrowest = Math.min(...kinds.map((k) => k.minWidth));
+    // Stations: a lattice from the start, and whole lot groups from each end (corner widening from the start), so an
+    // exact fit is always a candidate.
+    const st: number[] = [];
+    for (let u = RUN_STEP; u < Lu; u += RUN_STEP) st.push(u);
+    for (const k of kinds) for (let u = k.lots * k.minWidth, i = 0; u < Lu && i < 400; u += k.lots * k.minWidth, i++) st.push(u + eS, Lu - u - eE, u, Lu - u);
+    const gapPerM = RUN_COUNT / narrowest;
+    const made = new Map<string, Built[]>();
+    const verdict = new Map<string, boolean>();
+    const keyE = (a: number, b: number, k: RunKind) => `${a.toFixed(6)}|${b.toFixed(6)}|${k.id}#${k.lots}`;
+    // Mix bands: each typology's share of the frontage, wider lots first, sized so the strip brings the site toward its
+    // mix (a typology behind its share gets more). A lot outside its band pays per metre, so a mixed strip is cut in
+    // runs of one typology, as a street is, rather than at either extreme.
+    const got = active.reduce((x, t) => x + (achieved.get(t.id) ?? 0), 0);
+    const want = new Map(active.map((t) => {
+      const tg = target.get(t.id) ?? 0, now = got ? (achieved.get(t.id) ?? 0) / got : tg;
+      return [t.id, Math.max(0, 2 * tg - now) * (input.mixBasis === 'frontage' ? 1 : sizeOf.get(t.id)!.width)];
+    }));
+    const wantAll = [...want.values()].reduce((x, v) => x + v, 0) || 1;
+    const band = new Map<string, [number, number]>();
+    for (let at = 0, i = 0, order = [...sizing].sort((x, y) => y.width - x.width); i < order.length; i++) {
+      const w = (Lu * want.get(order[i]!.typology.id)!) / wantAll;
+      band.set(order[i]!.typology.id, [at, at + w]);
+      at += w;
+    }
+    let bandWeight = 0;
+    const outside = (a: number, b: number, id: string) => { const [lo, hi] = band.get(id)!; return b - a - Math.max(0, Math.min(b, hi) - Math.max(a, lo)); };
+    const cost = (a: number, b: number, k: RunKind | null) => {
+      // Open land never ends a run beside another strip's lots (as in solve): it would be land with no way in. Each
+      // stretch of it is at least a lot wide, unless it is the whole strip, so no sliver is left between lots.
+      if (!k) {
+        if ((a <= 1e-9 && strip.start === 'side') || (b >= Lu - 1e-9 && strip.end === 'side')) return Infinity;
+        if (b - a < narrowest - 1e-9 && !(a <= 1e-9 && b >= Lu - 1e-9)) return Infinity;
+        return gapPerM * (b - a);
+      }
+      const need = k.lots * k.minWidth + (a <= 1e-9 ? eS : 0) + (b >= Lu - 1e-9 ? eE : 0);
+      if (b - a < need - 1e-9) return Infinity;
+      const ref = sizeOf.get(k.id)!.width * depth || 1;
+      const ar = aAt(b) - aAt(a);
+      return -RUN_COUNT * k.lots + bandWeight * outside(a, b, k.id) + k.lots * (ar / k.lots / ref) ** 2;
+    };
+    const build = (a: number, b: number, k: RunKind): Built[] | null => {
+      const z = sizeOf.get(k.id)!, t = z.typology;
+      const sa = sAt(a), sb = sAt(b);
+      // Sub-stations of a group: equal shares of its area.
+      const A0 = areas.of(sa), A1 = areas.of(sb);
+      const inner: number[] = [];
+      for (let i = 1; i < k.lots; i++) inner.push(areas.at(A0 + ((A1 - A0) * i) / k.lots));
+      const cuts = [...(sa > 1e-6 ? [sa] : []), ...inner, ...(sb < L - 1e-6 ? [sb] : [])];
+      if (cuts.some((x, i) => i && x <= cuts[i - 1]! + 1e-6)) return null;
+      const cut = cutStrip(strip, cuts, DEFAULT_VALIDITY_PARAMS.minEdge);
+      if (!cut) return null;
+      const off = sa > 1e-6 ? 1 : 0;
+      const bounds = [sa, ...inner, sb];
+      const out: Built[] = [];
+      for (let i = 0; i < k.lots; i++) {
+        const ia = off + i - 1, ib = off + i; // side line indices in cut.sides
+        const lsa = bounds[i]!, lsb = bounds[i + 1]!;
+        const front = [ia >= 0 ? cut.sides[ia]![0] : F[0]!, ...F.filter((_, j) => cumF[j]! > lsa + 1e-9 && cumF[j]! < lsb - 1e-9), ib < cut.sides.length ? cut.sides[ib]![0] : F[F.length - 1]!];
+        const corner = (lsa <= 1e-6 && strip.start === 'corner') || (lsb >= L - 1e-6 && strip.end === 'corner');
+        const clear = Math.min(lsb, L - strip.endBend) - Math.max(lsa, strip.startBend);
+        if (clear < driveway - 1e-9 && !relief) return null;
+        let poly: Polygon = { outer: cut.pieces[off + i]!, holes: [] };
+        if (holes.length) { const ch = difference([poly], holes.map((h) => ({ outer: h, holes: [] }))); if (ch.length !== 1) return null; poly = ch[0]!; }
+        const detached = t.kind === 'detached';
+        const slot: Slot = { t, width: z.width, group: 0, openStart: detached || i === 0, openEnd: detached || i === k.lots - 1 };
+        const lot = buildLot(poly, slot, front, ia >= 0 ? cut.sides[ia]! : null, ib < cut.sides.length ? cut.sides[ib]! : null, corner, block, rules, mode, opts, measureSetback);
+        const knuckle = knuckles(strip).some((c) => c > lsa + 1e-6 && c < lsb - 1e-6);
+        if (knuckle) lot.lot.knuckle = true;
+        if (lot.lot.depth > graceDepth + 0.05) return null;
+        if (!corner && !knuckle && lot.lot.frontage > 0 && lot.lot.depth / lot.lot.frontage > ratio + 1e-9 && !relief) return null;
+        if (lotFaults({ ...lot.lot, envelope: lot.envelope().envelope }, input.row, {}, relief).length) return null;
+        out.push(lot);
+      }
+      return out;
+    };
+    // A lot's verdict holds across searches (only the band weight changes between them).
+    const validate = (a: number, b: number, k: RunKind): boolean => {
+      const key = keyE(a, b, k);
+      let v = verdict.get(key);
+      if (v === undefined) { const got = build(a, b, k); v = !!got; verdict.set(key, v); if (got) made.set(key, got); }
+      return v;
+    };
+    // Neighbours of one typology along the run stay within the design area ratio (corner and knuckle lots aside).
+    const check = (edges: readonly RunEdge[]): RunEdge[] => {
+      for (let i = 0; i + 1 < edges.length; i++) {
+        const e1 = edges[i]!, e2 = edges[i + 1]!;
+        if (!e1.kind || !e2.kind || e1.kind.id !== e2.kind.id) continue;
+        const x = made.get(keyE(e1.a, e1.b, e1.kind))!.at(-1)!.lot, y = made.get(keyE(e2.a, e2.b, e2.kind))![0]!.lot;
+        if (x.corner || y.corner || x.knuckle || y.knuckle) continue;
+        if (Math.max(x.area, y.area) / (Math.min(x.area, y.area) || 1) > limitRatio + 1e-9) return [x.area < y.area ? e1 : e2];
+      }
+      return [];
+    };
+    // The site mix gap (percentage points) with this strip's lots added to those made so far.
+    const weigh = (b: Built) => (input.mixBasis === 'frontage' ? b.lot.frontage : 1);
+    const shares = (lots: Built[]) => {
+      const sum = new Map(achieved);
+      for (const b of lots) sum.set(b.lot.typology, (sum.get(b.lot.typology) ?? 0) + weigh(b));
+      const all = active.reduce((x, t) => x + (sum.get(t.id) ?? 0), 0) || 1;
+      return new Map(active.map((t) => [t.id, (sum.get(t.id) ?? 0) / all]));
+    };
+    const gapOf = (sh: Map<string, number>) => 100 * Math.max(0, ...active.map((t) => Math.abs((sh.get(t.id) ?? 0) - (target.get(t.id) ?? 0))));
+    // Search with the bands from strong (a lot outside its band is worth nothing) to weak; keep the division with the most lots among those within MIX_GAP of
+    // the target (or as close to it as any search came).
+    const tried: { edges: RunEdge[]; lots: Built[]; gap: number }[] = [];
+    for (const w of RUN_BAND_WEIGHTS) {
+      bandWeight = (w * RUN_COUNT) / narrowest;
+      const r = solveRun({ length: Lu, stations: st, kinds, cost, switchCost: RUN_SWITCH, validate, check, maxRounds: RUN_ROUNDS, failRadius: RUN_FAIL_RADIUS });
+      if (!r) continue;
+      const lots = r.edges.filter((e) => e.kind).flatMap((e) => made.get(keyE(e.a, e.b, e.kind!))!);
+      const gap = gapOf(shares(lots));
+      tried.push({ edges: r.edges, lots, gap });
+    }
+    if (!tried.length) return null;
+    const near = Math.max(MIX_GAP, Math.min(...tried.map((x) => x.gap))) + 1e-9;
+    const pick = tried.filter((x) => x.gap <= near).sort((x, y) => y.lots.length - x.lots.length || x.gap - y.gap)[0]!;
+    if (!pick.lots.length) return { lots: [], rest: [] };
+    // Open land: each run of open edges as one piece on the street.
+    const rest: Pt[][] = [];
+    for (let i = 0; i < pick.edges.length; i++) {
+      if (pick.edges[i]!.kind) continue;
+      let j = i;
+      while (j + 1 < pick.edges.length && !pick.edges[j + 1]!.kind) j++;
+      const sa = sAt(pick.edges[i]!.a), sb = sAt(pick.edges[j]!.b);
+      const cut = cutStrip(strip, [...(sa > 1e-6 ? [sa] : []), ...(sb < L - 1e-6 ? [sb] : [])], DEFAULT_VALIDITY_PARAMS.minEdge);
+      if (!cut) return null;
+      rest.push(cut.pieces[sa > 1e-6 ? 1 : 0]!);
+      i = j;
+    }
+    for (const b of pick.lots) achieved.set(b.lot.typology, (achieved.get(b.lot.typology) ?? 0) + weigh(b));
+    return { lots: pick.lots, rest };
   };
 
   const settingsFor = (poly: Polygon) => {
