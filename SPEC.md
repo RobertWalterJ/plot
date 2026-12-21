@@ -513,6 +513,16 @@ From the sample of 30 public draft plans (`research/plan-conventions.md`). The n
 
 Each phase ends with something usable. Do not start a phase until the previous one's acceptance criteria pass.
 
+**Revised order (decided 2026-12-21).** Plot is meant to be worked by dragging: the person moves a block edge, a street or a lot line and sees what it does at once, with undo (section 24). The full generator takes seconds to minutes on an 11 ha test site, so the order from here is:
+
+1. **Phase 14, speed foundation:** the generator becomes incremental, cached and measured.
+2. **Phase 13, hand edits to lots:** local edits within the drag budget.
+3. **Phase 15, dragging with live implications and undo:** blocks and streets.
+4. **Phase 16, terrain read before streets.**
+5. **Phase 17, block programs, block access, pond and parkland estimates.**
+6. **Phase 18, imagery underlay and assisted tracing.**
+7. Then the phases still open in their earlier order (7b, 8, 9, 10, 11 and 12, and the unfinished parts of 7a and 7c), with Steps 2 to 7 of the cutter redesign (docs/proposals/decision.md) taken where they serve speed or the open failure classes.
+
 ### Phase 0: Ruleset foundation (before any UI)
 - Define the ruleset JSON Schema, including conditional rules (angle-dependent aisle widths) and citations.
 - Transcribe Toronto 569-2013 Chapter 200 (parking space and aisle dimensions, accessible parking, related provisions) into `chapter-200-parking.json` directly from the current consolidated by-law text. A maintainer reviews every value against the by-law before Phase 1 relies on it.
@@ -657,6 +667,45 @@ The order of Phases 7 to 12 is the one approved after the four studies of public
 - **Actions on a lot held for action** (decided 2026-12-21). The person can use any edit above, most often moving the side lot line at the frontage to take width from the lot beside it and then changing the lot to detached; delete it and merge its land with the lots around it; or **accept the deficiency**. Accepting records, in the project file, the lot, the rule, required and provided values and the date. The lot then shows as accepted rather than red, the gate lists it as an accepted deficiency instead of a fault, and the deficiency is listed in the relief schedule and reports so it stays visible. Accepting can be undone; regenerating keeps an acceptance only while the lot and its violation are unchanged.
 - **Accept when:** on the measurement sites, every red piece can be resolved by hand edits alone into lots that pass the gate, the partition holds after every edit, and regenerating keeps every pinned line.
 - **Later acceptance, whole pipeline.** A full run from a survey (section 4) and from a parcel or assembly traced over imagery, through access, streets, lots and the gate to the draft plan sheet, on synthetic or open-data inputs. Real inputs bring site edges, easements and constraints the synthetic sites do not, so the measurement sites gain survey-derived and imagery-traced cases at that point.
+- **Time budget (2026-12-21).** A drag of a lot node or side lot line reshapes and re-checks only the lots meeting it; on the measurement sites the redraw with fresh violations stays within one animation frame at the median and 50 ms at worst, measured in the browser (Phase 14 harness).
+- Not started.
+
+### Phase 14: Speed foundation
+- **Why.** People using the app must not wait for a layout (section 24). Today a full run takes from under a second to about three minutes on the 6 to 11 ha measurement sites, and real plans of subdivision are often several times larger.
+- **Measure first.** A timing harness in the browser and in Node: per stage (streets, blocks, strips, cuts, gate, cleanup) and per block, on every measurement site, written to a fixture so a slowdown shows in a test. The census figures are not used for this; they add analysis the app never runs.
+- **Per-block regeneration.** The lot fabric is computed block by block from a key (block polygon, frontage, typology mix share, rules and pins). Results are cached by key; an edit that changes one block recomputes that block only, and unchanged blocks keep their lots.
+- **Cheap checks before the gate.** Frontage, area and depth arithmetic reject candidate cuts before any polygon work, never rejecting one the gate would pass (Step 2 of docs/proposals/decision.md). Repeated gate calls on the same lot are cached.
+- **Workers.** Blocks are cut in parallel in a pool of workers; the first finished blocks draw at once, the rest fill in.
+- **Accept when:** the harness reports every measurement site; the median block regenerates in under 100 ms and the largest in under 1 s in the browser; a change to one block leaves every other block's lots identical; the plan metrics and gate tests pass unchanged; a property test shows the cheap checks never reject a cut the gate passes.
+- Not started.
+
+### Phase 15: Dragging with live implications and undo
+- **Why.** Section 24: the person drags between blocks and streets and sees what it means as it happens.
+- **While dragging** a block edge, a street node or a street line, the street and block outlines move with the pointer, and the land budget, an estimated yield per block (lots and units from frontage, depth and the typology widths), parkland and pond area update every frame from arithmetic. The lots of the blocks being changed show faded.
+- **On release** the changed blocks are cut again (Phase 14), nearest first, each drawn as it finishes; the estimate is replaced by the count.
+- **Undo and redo** cover every step of the journey (site, constraints, terrain settings, access, streets, blocks, programs, lot edits), one action per drag; undo restores the cached blocks without recomputing them.
+- **Accept when:** on the measurement sites a street drag holds 60 frames a second with the estimates updating; the estimate is within a stated share of the count after release on every block (the share is measured and recorded, then held); undo after a drag restores the earlier plan exactly; a drag back to an earlier position is served from the cache.
+- Not started.
+
+### Phase 16: Terrain read before streets
+- **Why.** Section 24: with topography, the grading informs the streets and lots, not only checks them afterwards.
+- **From the imported topo (section 19):** slope classes with steep land flagged, flow direction and accumulation, low points and likely outlets, and a preliminary cut and fill estimate for the site as a whole.
+- **Feeds forward:** the street generators take slope as a cost (streets prefer following the contours within the road grade limits of the ruleset); low points are offered as pond locations (Phase 17); steep land is offered as conservation or reserve. After the layout, section 19's earthwork runs again on the actual streets and lots.
+- **Accept when:** a synthetic sloped fixture gives the expected slope classes and low point; with slope cost on, street grades on that fixture fall within the ruleset limits where the cost-free layout broke them; the preliminary and post-layout cut and fill both report.
+- Not started.
+
+### Phase 17: Block programs, block access, pond and parkland estimates
+- **Block programs** the person can set or draw: apartments, condominium townhouses, stacked townhouses, back-to-back townhouses, mixed use and future phase reserve, alongside detached, semi-detached and townhouse lots and conservation and environmental reserve. Each program carries its yield assumptions from a ruleset or the person's entry.
+- **Block access:** every block the system makes gets proposed entry points (driveway or private road), placed to respect the corner clearance and intersection spacing of the ruleset; the person can move them, and blocks for site plan mode (Phase 12) start from them.
+- **Stormwater pond estimate** on large sites: drainage area times a storage rate from a cited municipal criterion in a ruleset (or the person's entry until one is transcribed), placed at a low point (Phase 16) and labelled as an estimate.
+- **Parkland:** a slider between land and cash-in-lieu within what the ruleset allows (section 22 and the parkland rulesets), with a caution on small sites where land dedication is rarely taken; the land budget and yield follow the slider.
+- **Accept when:** each program places and reports on the 10 ha fixture; every generated block has an entry point meeting the clearance rules or a stated reason it has none; the pond estimate reports its area, rate and citation; moving the parkland slider changes the land budget and yield by the expected amounts.
+- Not started.
+
+### Phase 18: Imagery underlay and assisted tracing
+- **Why.** Section 24: a person may start from an aerial image rather than a survey.
+- A georeferenced image underlay from an open source with a compatible licence (or the person's own file); tracing of the parcel or assembly, existing buildings, driveways and tree lines with snapping to strong edges; the person confirms each traced line. Automatic extraction is not attempted: from imagery alone it is not reliable enough for planning.
+- **Accept when:** an open-data orthophoto fixture can be placed by two points, a parcel traced with snapping, and the traced parcel runs through access, streets and lots like a surveyed one.
 - Not started.
 ---
 
@@ -1394,3 +1443,16 @@ For a layout in relief or flex mode, Plot lists the standards that bind (the one
 - **Plot outlives its hosting.** Plot needs no server. It installs as an offline app after one visit, and the repository builds to static files anyone can host or run locally (Apache 2.0).
 - **Help for planners.** The ruleset editor explains each field in plain language with an example, and a guide in the repository describes how to add a municipality, update a by-law edition and share a library, written for planners, not developers.
 
+## 24. User journey (decided 2026-12-21)
+
+How a person works in Plot from start to finish. The stages are in order, and each feeds the next. A change at one stage recomputes only what depends on it (Phase 14), keeps the person's pinned edits, and can be undone (Phase 15).
+
+1. **Start.** From a hypothetical parcel, a plan of survey or topographic survey (sections 4 and 21), or an aerial image (Phase 18).
+2. **Constraints.** Boundaries, easements, rights-of-way, reserves and widenings are read and confirmed (sections 21 and 4.4), and become exclusions and treatments for the layout (Phase 7).
+3. **Terrain.** Where there is topography: slopes, drainage, low points and a preliminary cut and fill (Phase 16).
+4. **Access.** The person sets points of ingress and egress and future road stubs (sections 4.4 and 6.3).
+5. **Layout.** Plot generates a block plan across a large site, or lots on a smaller one, or the person goes straight to a site plan (section 20, Phase 12).
+6. **Blocks and programs.** The person sets conservation and environmental reserve, residential blocks and their typology mix, and blocks of their own (apartments, condominium, stacked or back-to-back townhouses, mixed use, future phases). Plot estimates ponds on large sites and parkland, with the land or cash-in-lieu slider, and proposes access for each block (Phase 17).
+7. **Lots.** Lots are cut within the residential blocks (section 7). A lot the generator cannot make whole is held red for the person (section 7.3).
+8. **Editing by dragging.** The person drags block edges, streets and lot lines. Estimates update while dragging, exact lots follow on release, and every change can be undone (Phases 13 and 15).
+9. **Output.** Drafted sheets, schedules and exports (sections 11 and 21.12).
