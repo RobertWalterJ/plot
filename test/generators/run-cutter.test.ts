@@ -31,6 +31,11 @@ describe('property: the whole-run cutter partitions blocks into lots that pass',
       expect(Math.abs(area(pieces) - polygonArea(block))).toBeLessThan(TOL);
       expect(area(difference([block], union(pieces)))).toBeLessThan(TOL);
       for (const l of res.lots) expect(lotFaults(l as never, row), l.id).toEqual([]);
+      // Only a lot with the frontage and area of two is marked as one whose split the gate refused.
+      for (const l of res.lots.filter((x) => x.splitRefused)) {
+        expect(l.frontage, l.id).toBeGreaterThanOrEqual(2 * l.requirements.frontage!.value - 1e-9);
+        expect(l.area, l.id).toBeGreaterThanOrEqual(2 * l.requirements.area!.value - 1e-9);
+      }
     }), { numRuns: 30, seed: 7 });
   }, 300_000);
 });

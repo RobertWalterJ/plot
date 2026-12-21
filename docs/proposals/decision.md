@@ -136,6 +136,23 @@ Nothing I found does frontage-wide optimal lot division with hard legal constrai
   - depth pieces rose (12 to 19).
 
   Splittable lots barely fell with both cutters because the old division wins many strips, and splittable lots also come from the leftover loop and `splitLarge`, which the run cutter does not touch yet.
+- *Progress (splittable measure, leftover land).*
+  - **Where the splittable lots come from.** Tagging each lot with the code that made it found them from every source: the run cutter, the old cutter, the leftover loop and `splitLarge` itself. All had been offered to `splitLarge`, and for every one, no cut it tried gave two lots that both pass the gate.
+  - **The measure now says so.** A lot `splitLarge` refuses carries `splitRefused`. The census counts a lot as genuinely splittable only if it has twice the minimum frontage and area, its halves keep the design depth ratio, and it was not refused. The rest are potentially splittable, counted apart (`potentiallySplittable` in the census metrics). This is the outside review's second point. "Refused" is for the cuts `splitLarge` tries; a cut it does not try might still pass.
+  - **Result.** Genuinely splittable lots are 0 with either cutter. Potentially splittable lots are 23 with the old cutter and 22 with both cutters.
+  - **The run cutter on leftover land was tried and taken out.** Used only where the old cutter found no lot, with a 20-search budget, it added 2 lots and removed 1 run piece across the census, but made the census 1.6 times slower. That is not worth it.
+- **Where Step 1 stands** (both cutters, against the old cutter, same machine, same measure):
+
+  | Measure | Old cutter | Both cutters |
+  |---|---|---|
+  | Lots | 1,359 | 1,404 |
+  | Genuinely splittable lots | 0 | 0 |
+  | Run pieces | 6 | 4 |
+  | Lots on any site below the old cutter | n/a | rect −2 |
+  | Census time | 767 s | 1,011 s (1.32×); suburb 148 to 480 s |
+  | Median search rounds per strip | n/a | 1 |
+
+  Still to meet: run pieces 0, rect, and time.
 
 **Step 2. Arithmetic tables and certificates.**
 - Replaces: the `UNRESOLVED` and `OPEN_SPACE_CANDIDATE` strings with full violations, and the `globalThis` debug hooks with returned data.

@@ -145,6 +145,11 @@ export interface Lot {
    * neighbour area ratio, and it stays within the end-lot area target times the median lot of its typology.
    */
   pocket?: boolean;
+  /**
+   * Has the frontage and area of two lots, but no cut tried gave two lots that both pass the gate, so it stays one lot
+   * (set by the oversized-lot split). A lot changed later by a merge loses the mark.
+   */
+  splitRefused?: boolean;
   units: number;
   /** Merged with a neighbour that fell below a minimum, or took in a leftover piece. */
   merged: boolean;
@@ -599,17 +604,19 @@ export function generateLots(input: LotInput): LotResult {
    * strip (`whole`) is also cut by the whole-run cutter where `runCutter` is set, and the better division kept.
    */
   const solveSplit = (strip: Strip, block: number, holes: Pt[][], whole = false): { lots: Built[]; rest: Pt[][] } => {
-    if (!whole || !input.runCutter) return splitCut(strip, block, holes);
+    const runOn = !!input.runCutter;
+    const gap = (m: Map<string, number>) => { const all = active.reduce((x, t) => x + (m.get(t.id) ?? 0), 0) || 1; return 100 * Math.max(0, ...active.map((t) => Math.abs((m.get(t.id) ?? 0) / all - (target.get(t.id) ?? 0)))); };
+    const restore = (m: Map<string, number>) => { achieved.clear(); for (const [k, v] of m) achieved.set(k, v); };
+    if (!whole || !runOn) return splitCut(strip, block, holes);
     // Both cutters, and the run cutter's division where it has at least as many lots and keeps the mix as near its
     // target: the old cutter still wins strips the run cutter cuts worse, so no strip loses a lot to the change.
     const before = new Map(achieved);
     const run = cutRun(strip, block, holes);
     const runMix = new Map(achieved);
-    achieved.clear(); for (const [k, v] of before) achieved.set(k, v);
+    restore(before);
     const old = splitCut(strip, block, holes);
-    const gap = (m: Map<string, number>) => { const all = active.reduce((x, t) => x + (m.get(t.id) ?? 0), 0) || 1; return 100 * Math.max(0, ...active.map((t) => Math.abs((m.get(t.id) ?? 0) / all - (target.get(t.id) ?? 0)))); };
     if (!run || run.lots.length < old.lots.length || gap(runMix) > Math.max(MIX_GAP, gap(achieved)) + 1e-9) return old;
-    achieved.clear(); for (const [k, v] of runMix) achieved.set(k, v);
+    restore(runMix);
     return run;
   };
   const splitCut = (strip: Strip, block: number, holes: Pt[][]): { lots: Built[]; rest: Pt[][] } => {
@@ -1603,6 +1610,7 @@ export function generateLots(input: LotInput): LotResult {
         }
         if (done) break;
       }
+      if (!done) b.lot.splitRefused = true;
     }
   };
 

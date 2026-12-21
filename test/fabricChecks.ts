@@ -194,10 +194,27 @@ export function lotSizedOpenLand(r: Layout): Polygon[] {
 }
 
 /**
- * Lots with the frontage and area of two legal lots of their typology: twice the minimum frontage and twice the
- * minimum area. A corner, knuckle or pocket lot within 2.5 times the median area of its typology is allowed.
+ * Lots that are genuinely splittable: with the frontage and area of two legal lots of their typology (twice the
+ * minimum frontage and twice the minimum area), halves no deeper for their width than the design depth ratio allows
+ * (DEFAULTS.maxDepthRatio, which the generator applies to every lot but corner and knuckle lots), and not refused by
+ * the oversized-lot split (`splitRefused`: no cut it tried gave two lots that pass the gate). A lot that meets the
+ * first two only is potentially splittable: one lot by design or by the gate, counted apart. A corner, knuckle or
+ * pocket lot within 2.5 times the median area of its typology is allowed.
  */
 export function splittableLots(r: Layout): string[] {
+  return splittable(r).genuine;
+}
+
+/** Both counts: genuinely splittable lots (as `splittableLots`) and those that are only potentially splittable. */
+export function splittable(r: Layout): { genuine: string[]; potential: string[] } {
+  const big = potentiallySplittable(r);
+  const lots = new Map(r.fab.lots.map((l) => [l.id, l]));
+  const ratio = DEFAULTS.maxDepthRatio;
+  const halvesFit = (id: string) => { const l = lots.get(id)!; return !l.splitRefused && (l.corner || l.knuckle || l.depth <= (ratio * l.frontage) / 2 + 1e-9); };
+  return { genuine: big.filter(halvesFit), potential: big.filter((id) => !halvesFit(id)) };
+}
+
+function potentiallySplittable(r: Layout): string[] {
   const lots = r.fab.lots;
   const median = (t: string) => { const a = lots.filter((l) => l.typology === t).map((l) => l.area).sort((x, y) => x - y); return a[a.length >> 1] ?? 0; };
   return lots.filter((l) => {
