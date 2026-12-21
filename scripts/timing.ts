@@ -8,7 +8,7 @@
 import { it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { MEASUREMENT_SITES } from '../test/measurementSites.ts';
+import { LARGE_SITES, MEASUREMENT_SITES } from '../test/measurementSites.ts';
 import type { StageTimes } from '../test/fabricChecks.ts';
 import { PENDING } from '../src/generators/lots/index.ts';
 
@@ -19,7 +19,8 @@ it('writes the timing table', () => {
   let old: Record<string, unknown> = {};
   try { old = (JSON.parse(readFileSync(FILE, 'utf8')) as { sites: Record<string, unknown> }).sites; } catch { /* first run */ }
   const sites: Record<string, unknown> = { ...old };
-  for (const s of MEASUREMENT_SITES) {
+  // The large sites only when asked for by name (SITES=big): each takes minutes.
+  for (const s of [...MEASUREMENT_SITES, ...LARGE_SITES.filter((x) => want?.includes(x.key))]) {
     if (want && !want.includes(s.key)) continue;
     const t: StageTimes = { streets: 0, roads: 0, fabric: 0 };
     const t0 = performance.now();

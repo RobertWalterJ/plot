@@ -1,0 +1,81 @@
+{
+ "description": "Synthetic irregular site of about 59 ha (about 147 acres) for timing layouts at the size of large greenfield subdivisions (SPEC Phase 14). The curvilinear-site.json outline scaled by 2.3; metres in a local projected frame. Source: invented outline, no real parcel, survey or open data.",
+ "source": "Synthetic. Not derived from any real parcel.",
+ "site": [
+  [
+   0.0,
+   92.0
+  ],
+  [
+   345.0,
+   0.0
+  ],
+  [
+   759.0,
+   50.6
+  ],
+  [
+   1035.0,
+   218.5
+  ],
+  [
+   1023.5,
+   540.5
+  ],
+  [
+   713.0,
+   713.0
+  ],
+  [
+   287.5,
+   671.6
+  ],
+  [
+   57.5,
+   506.0
+  ],
+  [
+   -27.6,
+   276.0
+  ]
+ ],
+ "accessNote": "Invented confirmed access points: full-movement points on the west, east, south and north edges where they abut an invented external street. Synthetic, like the outline.",
+ "accessPoints": [
+  {
+   "id": "a1",
+   "at": {
+    "x": -25.346,
+    "y": 260.981
+   },
+   "externalClass": "major-local",
+   "movement": "full"
+  },
+  {
+   "id": "a2",
+   "at": {
+    "x": 1027.111,
+    "y": 439.576
+   },
+   "externalClass": "major-local",
+   "movement": "full"
+  },
+  {
+   "id": "a3",
+   "at": {
+    "x": 552.0,
+    "y": 25.3
+   },
+   "externalClass": "major-local",
+   "movement": "full"
+  },
+  {
+   "id": "a4",
+   "at": {
+    "x": 500.25,
+    "y": 692.3
+   },
+   "externalClass": "major-local",
+   "movement": "full"
+  }
+ ]
+}

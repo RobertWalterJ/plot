@@ -28,3 +28,12 @@ export const MEASUREMENT_SITES: { key: string; name: string; make: (o?: RunOptio
   { key: 'rect', name: 'rectangle, one access', make: (t) => runLayout(RECT, 'propose', 'curvilinear', 'hierarchy', oneAccess(RECT, 1), t) },
   { key: 'trap', name: 'trapezoid, one access', make: (t) => runLayout(TRAPEZOID, 'propose', 'curvilinear', 'hierarchy', oneAccess(TRAPEZOID, 2), t) },
 ];
+
+/**
+ * Sites at the size of large greenfield subdivisions (about 150 acres), for timing only (scripts/timing.ts): too slow
+ * for the regular suite. Synthetic (fixtures/large-site.json).
+ */
+export const LARGE_SITES: typeof MEASUREMENT_SITES = [
+  { key: 'big', name: 'large-site (about 59 ha, 147 acres), hierarchy', make: (t) => runLayout(ring('fixtures/large-site.json'), 'propose', 'curvilinear', 'hierarchy', fixtureAccess('fixtures/large-site.json'), t) },
+  { key: 'bigGrid', name: 'large-site (about 59 ha, 147 acres), grid', make: (t) => runLayout(ring('fixtures/large-site.json'), 'propose', 'curvilinear', 'grid', fixtureAccess('fixtures/large-site.json'), t) },
+];

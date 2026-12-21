@@ -22,6 +22,7 @@ describe('TIN', () => {
         for (const p of pts) expect(elevationAt(t, p.x, p.y)).toBeCloseTo(t.z[t.x.findIndex((x, i) => x === p.x && t.y[i] === p.y)]!, 9);
         // And the stored elevation is the input's, unless another point shared its position.
         for (const p of pts) {
+          if (pts.filter((q) => q.x === p.x && q.y === p.y).length > 1) continue;
           const i = t.x.findIndex((x, k) => x === p.x && t.y[k] === p.y);
           expect(t.z[i]).toBe(p.z);
         }

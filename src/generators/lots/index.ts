@@ -698,6 +698,21 @@ export function* lotSteps(input: LotInput): Generator<number, LotResult, void> {
    * `extra` (m, at the setback). The lots if all pass the gate; else the first lot that fails and how much wider to try it, null if
    * the division itself fails, or 'too-wide' where the lots would be wider than the design allows.
    */
+  /**
+   * Lots already built and checked in this run, by everything buildLot reads (SPEC Phase 14): the search cuts the same
+   * lot many times over (four in five lots on some sites), and building it and checking it against the whole gate are
+   * the costly parts of a try. A repeat gets a fresh copy of the lot, so later changes to one never reach another.
+   */
+  type Checked = { built: Built; env?: EnvelopeResult; faults: Map<boolean, number> };
+  const checked = new Map<string, Checked>();
+  const pts = (r: readonly Pt[]) => r.map((v) => `${v.x},${v.y}`).join(';');
+  const lotCopy = (b: Built): Built => ({ envelope: b.envelope, lot: { ...b.lot, violations: [...b.lot.violations], requirements: { ...b.lot.requirements }, lines: [...b.lot.lines] } });
+  const buildChecked = (poly: Polygon, sl: Slot, front: Pt[], startSide: [Pt, Pt] | null, endSide: [Pt, Pt] | null, corner: boolean, block: number): { b: Built; c: Checked } => {
+    const key = [pts(poly.outer), ...poly.holes.map(pts), sl.t.id, sl.openStart, sl.openEnd, pts(front), startSide ? pts(startSide) : '-', endSide ? pts(endSide) : '-', corner, block].join('|');
+    let c = checked.get(key);
+    if (!c) { c = { built: buildLot(poly, sl, front, startSide, endSide, corner, block, rules, mode, opts, measureSetback), faults: new Map() }; checked.set(key, c); }
+    return { b: lotCopy(c.built), c };
+  };
   const attempt = (strip: Strip, slots: Slot[], meas: ReturnType<typeof setbackMeasure>, areas: AreaTable, eS: number, eE: number, extra: number[], skip: readonly [boolean, boolean], cumF: number[], block: number, holes: Pt[][]): { lots: Built[]; rest: Pt[][] } | { at: number; by: number } | null | 'too-wide' => {
     const N = slots.length;
     const spare = meas.length - eS - eE - slots.reduce((s, x) => s + x.width, 0);
@@ -731,7 +746,7 @@ export function* lotSteps(input: LotInput): Generator<number, LotResult, void> {
     const cut = cutStrip(strip, stations, DEFAULT_VALIDITY_PARAMS.minEdge);
     if (!cut) { RCD('   null: cutStrip'); return null; }
     const L = cumF[cumF.length - 1]!;
-    const out: Built[] = [], rest: Pt[][] = [];
+    const out: Built[] = [], rest: Pt[][] = [], memos: Checked[] = [];
     const left = (k: number) => (k === 0 && skip[0]) || (k === N - 1 && skip[1]);
     for (let k = 0; k < N; k++) {
       const sa = k === 0 ? 0 : stations[k - 1]!, sb = k === N - 1 ? L : stations[k]!;
@@ -746,7 +761,8 @@ export function* lotSteps(input: LotInput): Generator<number, LotResult, void> {
       if (clear < driveway - 1e-9 && !relief) return { at: k, by: WIDEN_STEP };
       let poly: Polygon = { outer: ring, holes: [] };
       if (holes.length) { const cutHoles = difference([poly], holes.map((h) => ({ outer: h, holes: [] }))); if (cutHoles.length !== 1) { RCD('   null: holes'); return null; } poly = cutHoles[0]!; }
-      const b = buildLot(poly, slots[k]!, front, k > 0 ? cut.sides[k - 1]! : null, k < N - 1 ? cut.sides[k]! : null, corner, block, rules, mode, opts, measureSetback);
+      const { b, c } = buildChecked(poly, slots[k]!, front, k > 0 ? cut.sides[k - 1]! : null, k < N - 1 ? cut.sides[k]! : null, corner, block);
+      memos.push(c);
       const knuckle = knuckles(strip).some((c) => c > sa + 1e-6 && c < sb - 1e-6);
       if (knuckle) b.lot.knuckle = true;
       if (b.lot.depth > graceDepth + 0.05) { RCD('   null: depth ' + b.lot.depth.toFixed(1)); return null; }
@@ -768,10 +784,13 @@ export function* lotSteps(input: LotInput): Generator<number, LotResult, void> {
     // The full gate, envelope and all, last: it costs the most.
     for (let k = 0; k < N; k++) {
       if (left(k)) continue;
-      const b = at(k);
-      const env = b.envelope();
-      const faults = lotFaults({ ...b.lot, envelope: env.envelope }, input.row, {}, relief);
-      if (faults.length) { RCD('   gate: ' + faults.map((f) => f.kind + ' ' + (f.detail ?? '')).join('; ') + ' ring=' + b.lot.polygon.outer.map((p) => p.x.toFixed(3) + ',' + p.y.toFixed(3)).join(' ')); return { at: k, by: WIDEN_STEP }; }
+      const b = at(k), c = memos[k - (skip[0] ? 1 : 0)]!;
+      // The gate reads the lot as built, its envelope and whether it is a knuckle lot (set above): remembered by those.
+      const env = (c.env ??= b.envelope());
+      const kn = !!b.lot.knuckle;
+      let n = c.faults.get(kn);
+      if (n === undefined) { n = lotFaults({ ...b.lot, envelope: env.envelope }, input.row, {}, relief).length; c.faults.set(kn, n); }
+      if (n) { RCD(`   gate: ${n} fault(s)`); return { at: k, by: WIDEN_STEP }; }
     }
     return { lots: out, rest };
   };
