@@ -163,11 +163,53 @@ function edgeIndex(row: readonly Polygon[]): EdgeIndex {
   return idx;
 }
 const rowsOf = new WeakMap<EdgeIndex, readonly Polygon[]>();
+
+/** The outer edges of the right-of-way with their bounding boxes, built once per right-of-way: x1, y1, x2, y2, then min x, min y, max x, max y. */
+const rowEdgeBoxes = new WeakMap<readonly Polygon[], Float64Array>();
+
+/**
+ * Distance from a point to the nearest outer edge of the right-of-way. Edges whose bounding box is already farther
+ * than the nearest found are skipped, so the answer is the same as measuring every edge.
+ */
+function distToRow(q: Pt, row: readonly Polygon[]): number {
+  let e = rowEdgeBoxes.get(row);
+  if (!e) {
+    const list: number[] = [];
+    for (const x of row) for (let k = 0; k < x.outer.length; k++) {
+      const a = x.outer[k]!, b = x.outer[(k + 1) % x.outer.length]!;
+      list.push(a.x, a.y, b.x, b.y, Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y));
+    }
+    e = Float64Array.from(list);
+    rowEdgeBoxes.set(row, e);
+  }
+  let best = Infinity;
+  for (let i = 0; i < e.length; i += 8) {
+    const dx = Math.max(e[i + 4]! - q.x, 0, q.x - e[i + 6]!), dy = Math.max(e[i + 5]! - q.y, 0, q.y - e[i + 7]!);
+    if (dx * dx + dy * dy > best * best) continue;
+    const d = closestOnSegment(q, pt(e[i]!, e[i + 1]!), pt(e[i + 2]!, e[i + 3]!)).dist;
+    if (d < best) best = d;
+  }
+  return best;
+}
 /** How far beside an edge the right-of-way has to reach for the edge to front it (m): a hairline of right-of-way along a site boundary is not a street. A drawing tolerance. */
 const ROW_BESIDE = 0.3;
 
+/** onRow answers by edge, per right-of-way index: the same edge is asked about many times while lots are cut and checked. */
+const onRowSeen = new WeakMap<EdgeIndex, Map<string, boolean>>();
+
 /** Is an edge on the right-of-way boundary? Its midpoint, its quarter points and its ends each lie within the skin of the boundary (a curb return drawn with other vertices than the block's still counts). */
 function onRow(a: Pt, b: Pt, idx: EdgeIndex): boolean {
+  let seen = onRowSeen.get(idx);
+  if (!seen) { seen = new Map(); onRowSeen.set(idx, seen); }
+  const key = `${a.x},${a.y},${b.x},${b.y}`;
+  const had = seen.get(key);
+  if (had !== undefined) return had;
+  const got = onRowNow(a, b, idx);
+  seen.set(key, got);
+  return got;
+}
+
+function onRowNow(a: Pt, b: Pt, idx: EdgeIndex): boolean {
   const near = (q: Pt) => (idx.get(`${Math.floor(q.x / CELL)},${Math.floor(q.y / CELL)}`) ?? []).some(([p, r]) => closestOnSegment(q, p, r).dist < 0.05);
   const at = (t: number) => pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
   if (![0.5, 0, 1, 0.25, 0.75].every((t) => near(at(t)))) return false;
@@ -388,8 +430,9 @@ export function lotFormFaults(l: GateLot, row: readonly Polygon[], params: Parti
     }
   }
   const m = c.length;
-  const dist = (q: Pt) => Math.min(...row.flatMap((x) => x.outer.map((a, k) => closestOnSegment(q, a, x.outer[(k + 1) % x.outer.length]!).dist)));
-  const apex = c.reduce((bi, q, i) => (dist(q) > dist(c[bi]!) ? i : bi), 0);
+  // The apex: the corner farthest from the right-of-way, each corner measured once.
+  const far = c.map((q) => distToRow(q, row));
+  const apex = far.reduce((bi, d, i) => (d > far[bi]! ? i : bi), 0);
   let sharpest = Math.PI;
   c.forEach((b, i) => {
     if (i === apex) return;

@@ -5,7 +5,7 @@
  */
 import { pt, type Pt } from '../src/geometry/index.ts';
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from '../src/app/sample.ts';
-import { runLayout, type Layout } from './fabricChecks.ts';
+import { runLayout, type Layout, type StageTimes } from './fabricChecks.ts';
 import { fixtureAccess, readJson } from './helpers.ts';
 
 const ring = (f: string): Pt[] => (readJson(f) as { site: number[][] }).site.map(([x, y]) => pt(x!, y!));
@@ -15,16 +15,16 @@ const RECT = [pt(0, 0), pt(320, 0), pt(320, 240), pt(0, 240)];
 const TRAPEZOID = [pt(0, 0), pt(320, 0), pt(320, 217), pt(0, 268)];
 const oneAccess = (r: readonly Pt[], edge: number) => [{ id: 'a0', at: along(r, edge, 0.25), externalClass: 'major-local', movement: 'full' }] as never;
 
-export const MEASUREMENT_SITES: { key: string; name: string; make: () => Layout }[] = [
-  { key: 'suburb', name: 'Sample suburb', make: () => runLayout(SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS as never, 'curvilinear') },
-  { key: 'curv', name: 'curvilinear-site', make: () => runLayout(ring('fixtures/curvilinear-site.json'), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-site.json')) },
-  { key: 'L', name: 'curvilinear-l-site', make: () => runLayout(ring('fixtures/curvilinear-l-site.json'), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-l-site.json')) },
-  { key: 'narrow', name: 'curvilinear-narrow-site', make: () => runLayout(ring('fixtures/curvilinear-narrow-site.json'), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-narrow-site.json')) },
-  { key: 'h10', name: '10 ha site, hierarchy', make: () => runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'hierarchy', SAMPLE_SUBDIVISION_ACCESS) },
-  { key: 'g10', name: '10 ha site, grid', make: () => runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'grid', SAMPLE_SUBDIVISION_ACCESS) },
-  { key: 'c10', name: '10 ha site, cluster', make: () => runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'cluster', SAMPLE_SUBDIVISION_ACCESS) },
-  { key: 'gS', name: 'Sample suburb, grid', make: () => runLayout(SAMPLE_SUBURB_SITE, 'propose', 'curvilinear', 'grid', SAMPLE_SUBURB_ACCESS) },
-  { key: 'cS', name: 'Sample suburb, cluster', make: () => runLayout(SAMPLE_SUBURB_SITE, 'propose', 'curvilinear', 'cluster', SAMPLE_SUBURB_ACCESS) },
-  { key: 'rect', name: 'rectangle, one access', make: () => runLayout(RECT, 'propose', 'curvilinear', 'hierarchy', oneAccess(RECT, 1)) },
-  { key: 'trap', name: 'trapezoid, one access', make: () => runLayout(TRAPEZOID, 'propose', 'curvilinear', 'hierarchy', oneAccess(TRAPEZOID, 2)) },
+export const MEASUREMENT_SITES: { key: string; name: string; make: (times?: StageTimes) => Layout }[] = [
+  { key: 'suburb', name: 'Sample suburb', make: (t) => runLayout(SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS as never, 'curvilinear', undefined, undefined, t) },
+  { key: 'curv', name: 'curvilinear-site', make: (t) => runLayout(ring('fixtures/curvilinear-site.json'), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-site.json'), t) },
+  { key: 'L', name: 'curvilinear-l-site', make: (t) => runLayout(ring('fixtures/curvilinear-l-site.json'), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-l-site.json'), t) },
+  { key: 'narrow', name: 'curvilinear-narrow-site', make: (t) => runLayout(ring('fixtures/curvilinear-narrow-site.json'), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-narrow-site.json'), t) },
+  { key: 'h10', name: '10 ha site, hierarchy', make: (t) => runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'hierarchy', SAMPLE_SUBDIVISION_ACCESS, t) },
+  { key: 'g10', name: '10 ha site, grid', make: (t) => runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'grid', SAMPLE_SUBDIVISION_ACCESS, t) },
+  { key: 'c10', name: '10 ha site, cluster', make: (t) => runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'cluster', SAMPLE_SUBDIVISION_ACCESS, t) },
+  { key: 'gS', name: 'Sample suburb, grid', make: (t) => runLayout(SAMPLE_SUBURB_SITE, 'propose', 'curvilinear', 'grid', SAMPLE_SUBURB_ACCESS, t) },
+  { key: 'cS', name: 'Sample suburb, cluster', make: (t) => runLayout(SAMPLE_SUBURB_SITE, 'propose', 'curvilinear', 'cluster', SAMPLE_SUBURB_ACCESS, t) },
+  { key: 'rect', name: 'rectangle, one access', make: (t) => runLayout(RECT, 'propose', 'curvilinear', 'hierarchy', oneAccess(RECT, 1), t) },
+  { key: 'trap', name: 'trapezoid, one access', make: (t) => runLayout(TRAPEZOID, 'propose', 'curvilinear', 'hierarchy', oneAccess(TRAPEZOID, 2), t) },
 ];

@@ -672,12 +672,16 @@ The order of Phases 7 to 12 is the one approved after the four studies of public
 
 ### Phase 14: Speed foundation
 - **Why.** People using the app must not wait for a layout (section 24). Today a full run takes from under a second to about three minutes on the 6 to 11 ha measurement sites, and real plans of subdivision are often several times larger.
-- **Measure first.** A timing harness in the browser and in Node: per stage (streets, blocks, strips, cuts, gate, cleanup) and per block, on every measurement site, written to a fixture so a slowdown shows in a test. The census figures are not used for this; they add analysis the app never runs.
+- **Measure first.** A timing harness in the browser and in Node: per stage (streets, blocks, strips, cuts, gate, cleanup) and per block, on every measurement site, written to a reference file (`npm run timing`, `fixtures/timing.json`; machine-dependent, so a reference for comparing changes, not a test bound). The census figures are not used for this; they add analysis the app never runs.
 - **Per-block regeneration.** The lot fabric is computed block by block from a key (block polygon, frontage, typology mix share, rules and pins). Results are cached by key; an edit that changes one block recomputes that block only, and unchanged blocks keep their lots.
 - **Cheap checks before the gate.** Frontage, area and depth arithmetic reject candidate cuts before any polygon work, never rejecting one the gate would pass (Step 2 of docs/proposals/decision.md). Repeated gate calls on the same lot are cached.
 - **Workers.** Blocks are cut in parallel in a pool of workers; the first finished blocks draw at once, the rest fill in.
+- **First layout at once, leftovers resolved behind it.** The strips are cut and drawn first. Leftover street land still being searched shows as "still working" and resolves piece by piece in the workers, each piece redrawn as it finishes. No search is cut short to save time: a shorter search would lose lots it finds.
 - **Accept when:** the harness reports every measurement site; the median block regenerates in under 100 ms and the largest in under 1 s in the browser; a change to one block leaves every other block's lots identical; the plan metrics and gate tests pass unchanged; a property test shows the cheap checks never reject a cut the gate passes.
-- Not started.
+- **Status (2026-12-21): started.**
+  - *Measured* (Node, one site at a time; `fixtures/timing.json`). Street proposal and blocks take under 2 s on every site. The lot fabric takes the rest: 0.2 s (narrow) to 134 s (Sample suburb, grid). On the slow sites 85 to 97% of it is the cleanup loop on leftover street land (`reclaim`, `recut`, `cornerFirst`, `rearShare`, `reshare`, `swing`). About 83% of the loop time goes on pieces every search fails on, which end red; the slowest successful search took 9 s.
+  - *Exact speedups, output identical on all 11 sites* (a hash of every lot and remnant compared before and after): the gate's farthest-corner measure reads each corner once and skips right-of-way edges whose box is farther than the nearest found; the on-street test for an edge is answered once per edge; a leftover piece every search failed on is not searched again while its block is unchanged. Site times fell by 15 to 60% (Sample suburb grid 160 s to 134 s, c10 38 s to 26 s, rect 125 s to 79 s, Sample suburb 127 s to 70 s, curv 177 s to 85 s, Sample suburb cluster 138 s to 55 s).
+  - *Next:* per-block keys and cache, the worker pool, and the first-layout-then-leftovers display; then the cheap checks before the gate.
 
 ### Phase 15: Dragging with live implications and undo
 - **Why.** Section 24: the person drags between blocks and streets and sees what it means as it happens.

@@ -1,0 +1,130 @@
+{
+ "source": "Synthetic: produced by scripts/timing.ts from the measurement sites in test/measurementSites.ts. Machine-dependent; a reference for comparing changes, not a test bound.",
+ "machine": {
+  "cpus": 4,
+  "node": "v22.23.5"
+ },
+ "sites": {
+  "suburb": {
+   "name": "Sample suburb",
+   "blocks": 2,
+   "lots": 145,
+   "ms": {
+    "total": 70220,
+    "streets": 0,
+    "blocks": 111,
+    "lots": 70108
+   }
+  },
+  "curv": {
+   "name": "curvilinear-site",
+   "blocks": 2,
+   "lots": 147,
+   "ms": {
+    "total": 85053,
+    "streets": 1881,
+    "blocks": 30,
+    "lots": 83141
+   }
+  },
+  "L": {
+   "name": "curvilinear-l-site",
+   "blocks": 3,
+   "lots": 107,
+   "ms": {
+    "total": 16320,
+    "streets": 365,
+    "blocks": 16,
+    "lots": 15939
+   }
+  },
+  "narrow": {
+   "name": "curvilinear-narrow-site",
+   "blocks": 2,
+   "lots": 114,
+   "ms": {
+    "total": 199,
+    "streets": 18,
+    "blocks": 1,
+    "lots": 180
+   }
+  },
+  "h10": {
+   "name": "10 ha site, hierarchy",
+   "blocks": 4,
+   "lots": 137,
+   "ms": {
+    "total": 9950,
+    "streets": 778,
+    "blocks": 5,
+    "lots": 9167
+   }
+  },
+  "g10": {
+   "name": "10 ha site, grid",
+   "blocks": 8,
+   "lots": 183,
+   "ms": {
+    "total": 1524,
+    "streets": 5,
+    "blocks": 11,
+    "lots": 1508
+   }
+  },
+  "c10": {
+   "name": "10 ha site, cluster",
+   "blocks": 2,
+   "lots": 82,
+   "ms": {
+    "total": 25701,
+    "streets": 20,
+    "blocks": 5,
+    "lots": 25676
+   }
+  },
+  "gS": {
+   "name": "Sample suburb, grid",
+   "blocks": 11,
+   "lots": 192,
+   "ms": {
+    "total": 134358,
+    "streets": 2,
+    "blocks": 9,
+    "lots": 134347
+   }
+  },
+  "cS": {
+   "name": "Sample suburb, cluster",
+   "blocks": 2,
+   "lots": 83,
+   "ms": {
+    "total": 54513,
+    "streets": 13,
+    "blocks": 11,
+    "lots": 54488
+   }
+  },
+  "rect": {
+   "name": "rectangle, one access",
+   "blocks": 2,
+   "lots": 73,
+   "ms": {
+    "total": 78826,
+    "streets": 196,
+    "blocks": 9,
+    "lots": 78621
+   }
+  },
+  "trap": {
+   "name": "trapezoid, one access",
+   "blocks": 2,
+   "lots": 93,
+   "ms": {
+    "total": 9631,
+    "streets": 485,
+    "blocks": 10,
+    "lots": 9136
+   }
+  }
+ }
+}

@@ -22,7 +22,10 @@ export type Layout = ReturnType<typeof runLayout>;
  * `streets` 'propose' asks the pattern's street proposer for them, as the
  * Propose streets button does, with the given confirmed access points.
  */
-export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = []) {
+/** Milliseconds per stage of runLayout, for the timing harness (scripts/timing.ts). */
+export interface StageTimes { streets: number; roads: number; fabric: number }
+
+export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], times?: StageTimes) {
   let doc: Doc = freshDoc();
   doc = { ...doc, mode: 'subdivision', boundary: site, engineeringId: 'toronto-dips/local-streets', streets: [], zones: makeRoot(site, 'subdivision'), accessPoints: accessPoints.map((a) => ({ ...a, at: { ...a.at } })) };
   const preset = patternId ? findPattern(patternId) : undefined;
@@ -31,19 +34,25 @@ export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', pa
   let notes: string[] = [];
   if (streets === 'propose') {
     if (!preset) throw new Error('Proposing streets needs a pattern');
+    const t0 = performance.now();
     const r = curvedStreets(doc, preset, loadCombined(defaultPresetIds(doc)), roadClasses(defaultPresetIds(doc)));
+    if (times) times.streets = performance.now() - t0;
     doc = { ...doc, streets: r.streets, openSpace: r.openSpace };
     notes = r.notes;
   } else {
     doc = { ...doc, streets: streets.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })) };
   }
   const binding = bindingFor(doc, doc.zones.id);
+  const t1 = performance.now();
   const roads = computeRoads({ site: polygon(doc.boundary), streets: centrelinesOf(doc.streets), binding, minBlockArea: DEFAULTS.minBlockArea });
+  if (times) times.roads = performance.now() - t1;
+  const t2 = performance.now();
   const jobs = roads.blocks.map((p, i) => ({ id: `b${i}`, name: `B${i + 1}`, polygon: p, program: 'lot_fabric' as const, binding }));
   const fab = computeFabric({
     blocks: jobs, row: roads.row, typologies: doc.lotMix.typologies, mixBasis: doc.lotMix.mixBasis, parkingParams: toParkingParams(doc.params),
     maxLotDepth: doc.maxLotDepth ?? undefined, lotDepth: DEFAULTS.lotDepth, maxDepthRatio: DEFAULTS.maxDepthRatio, principles: buildPrinciples(doc, roads),
   });
+  if (times) times.fabric = performance.now() - t2;
   return { doc, roads, fab, notes };
 }
 

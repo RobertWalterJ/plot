@@ -17,6 +17,7 @@
     "import:table": "tsx scripts/import-table.ts",
     "check:notice": "tsx scripts/check-notice.ts",
     "census": "vitest run --config scripts/census.config.mts",
+    "timing": "vitest run --config scripts/timing.config.mts",
     "brand": "node scripts/brand/make-brand.cjs",
     "brand:png": "node scripts/brand/render-brand-png.cjs"
   },

@@ -1,0 +1,34 @@
+/**
+ * Writes fixtures/timing.json: how long each measurement site takes to lay out, by stage (street proposal, blocks,
+ * lot fabric), one site at a time (SPEC Phase 14). Run with nothing else busy: npm run timing (SITES=key,key limits it to
+ * some sites; TIMING_FILE=path writes elsewhere). The times depend on the machine, so the file is a reference for
+ * comparing changes on one machine, not a test bound. The census (npm run census) is not used for timing: it adds
+ * analysis the app never runs. The sites are synthetic (test/measurementSites.ts).
+ */
+import { it } from 'vitest';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { cpus } from 'node:os';
+import { MEASUREMENT_SITES } from '../test/measurementSites.ts';
+import type { StageTimes } from '../test/fabricChecks.ts';
+
+const FILE = process.env.TIMING_FILE ?? 'fixtures/timing.json';
+
+it('writes the timing table', () => {
+  const want = process.env.SITES?.split(',');
+  let old: Record<string, unknown> = {};
+  try { old = (JSON.parse(readFileSync(FILE, 'utf8')) as { sites: Record<string, unknown> }).sites; } catch { /* first run */ }
+  const sites: Record<string, unknown> = { ...old };
+  for (const s of MEASUREMENT_SITES) {
+    if (want && !want.includes(s.key)) continue;
+    const t: StageTimes = { streets: 0, roads: 0, fabric: 0 };
+    const t0 = performance.now();
+    const r = s.make(t);
+    const total = performance.now() - t0;
+    sites[s.key] = { name: s.name, blocks: r.roads.blocks.length, lots: r.fab.lots.length, ms: { total: Math.round(total), streets: Math.round(t.streets), blocks: Math.round(t.roads), lots: Math.round(t.fabric) } };
+  }
+  writeFileSync(FILE, JSON.stringify({
+    source: 'Synthetic: produced by scripts/timing.ts from the measurement sites in test/measurementSites.ts. Machine-dependent; a reference for comparing changes, not a test bound.',
+    machine: { cpus: cpus().length, node: process.version },
+    sites,
+  }, null, 1) + '\n');
+});

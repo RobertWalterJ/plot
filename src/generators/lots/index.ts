@@ -1831,19 +1831,26 @@ export function generateLots(input: LotInput): LotResult {
     // Street-fronting land the strips left open is a lot wherever a legal lot fits (SPEC 7.3): as drawn, else by moving
     // the side line it shares with the lot beside it square to the street, else joined to that lot. Then a lot with
     // room for two legal lots is split in two, square to its street.
+    // A piece every way failed on is not tried again while its block stands as it did then: the searches read the block's
+    // lots and open land, so they would fail the same way.
+    const failedAt = new Map<string, string>();
+    const ringKey = (q: Polygon) => q.outer.map((v) => `${v.x},${v.y}`).join(';');
+    const blockState = () => [...built[pi]!.map((b) => ringKey(b.lot.polygon)), '|', ...rest.map((x) => ringKey(x.q))].join('/');
     for (let round = 0, more = true; more && round < RECUT_ROUNDS; round++) { more = false;
     for (const r of [...rest]) {
       // A hole of the boolean lattice inside a piece (a millionth of a square metre) is filled: it is part of the piece,
       // and a piece with a hole is never cut.
       if (r.q.holes.some((h) => Math.abs(signedArea(h)) < LATTICE_HOLE)) r.q = { outer: r.q.outer, holes: r.q.holes.filter((h) => Math.abs(signedArea(h)) >= LATTICE_HOLE) };
       if (crumb(r.q) || frontageOf(r.q, rowUnion) < leastFrontage - 1e-9 || polygonArea(r.q) < leastArea - 1e-9) continue;
+      const key = ringKey(r.q), state = blockState();
+      if (failedAt.get(key) === state) continue;
       backOpen.length = 0;
       (globalThis as any).__rc?.push(`LOOP ${Math.round(polygonArea(r.q))} holes=${r.q.holes.map((h) => Math.abs(signedArea(h)).toExponential(1)).join(",")} n=${r.q.outer.length} front=${frontageOf(r.q, rowUnion).toFixed(1)}`);
       if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || rearShare(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest) || swing(r.q, built[pi]!, block, rest)) {
         const i = rest.indexOf(r); rest.splice(i, 1); homes.splice(i, 1);
         for (const q of backOpen) { const e = { q }; rest.push(e); homes.push({ poly: () => e.q, set: (x: Polygon) => { e.q = x; return true; } }); }
         more = true;
-      }
+      } else failedAt.set(key, blockState());
     }
     }
     splitLarge(built[pi]!, block);
