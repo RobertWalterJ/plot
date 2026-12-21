@@ -32,7 +32,10 @@ export function useSubdivision() {
       if (on) st.setSub({ status: 'idle', roads: undefined, fabric: undefined, fabricStatus: 'idle' });
       return;
     }
-    st.setSub({ fabricStale: true });
+    // An answer still to come for the earlier request is out of date from now on: ignore it, so the lots stay marked
+    // out of date until this request's answer arrives (not only once the delay below has passed).
+    r.cancel();
+    st.setSub({ fabricStale: true, progress: undefined });
     const timer = setTimeout(() => {
       st.setSub({ status: 'running' });
       const cur = useStore.getState().doc;
@@ -78,7 +81,7 @@ export function useSubdivision() {
     }
     st.setSub({ fabricStale: true });
     const timer = setTimeout(() => {
-      st.setSub({ fabricStatus: 'running' });
+      st.setSub({ fabricStatus: 'running', progress: undefined });
       const d = useStore.getState().doc;
       r.run('fabric', {
         blocks: relevant,
@@ -93,9 +96,10 @@ export function useSubdivision() {
         ...(() => { const sv = surveyGeneratorInputs(d.survey, fixedStreetClass(d)); return { exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions }; })(),
         lotLineOverrides: d.lotLineRoles,
         access: d.accessPoints,
-      }, (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined }),
-      (error) => useStore.getState().setSub({ fabricStatus: 'error', error }),
-      (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'resolving', fabricStale: false, error: undefined }));
+      }, (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined, progress: undefined }),
+      (error) => useStore.getState().setSub({ fabricStatus: 'error', error, progress: undefined }),
+      (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'resolving', fabricStale: false, error: undefined, progress: undefined }),
+      (lots) => useStore.getState().setSub({ progress: [...(useStore.getState().sub.progress ?? []), ...lots] }));
     }, DEFAULTS.regenerateDelayMs);
     return () => clearTimeout(timer);
     // jobs and the mix are tracked by content so that unrelated edits do not regenerate.

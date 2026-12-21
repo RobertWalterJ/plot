@@ -315,6 +315,7 @@ export function Canvas() {
                   gradient: sub.fabric?.gradient ?? null,
                   station: doc.principles.tod.station,
                   stale: !!sub.fabricStale,
+                  progress: sub.fabricStale ? sub.progress : undefined,
                   selectedZone: selection.zone,
                   selectedStreet: selection.street,
                   violatedLots: false,

@@ -417,6 +417,8 @@ export function ResultsStrip({ inline = false }: { inline?: boolean }) {
   const stale = useStore((s) => !!s.sub.fabricStale || s.sub.status === 'running');
   // A first layout is shown while the leftover search runs (SPEC Phase 14): current, but not yet final.
   const resolving = useStore((s) => s.sub.fabricStatus === 'resolving');
+  // Lots of blocks the running layout has finished and drawn so far (SPEC Phase 14).
+  const progress = useStore((s) => s.sub.progress?.length ?? 0);
   const layout = useStore((s) => s.gen.result?.options[s.optionIndex]);
   const genBusy = useStore((s) => s.gen.status === 'running');
   const setStep = useUi((s) => s.setStep);
@@ -430,7 +432,7 @@ export function ResultsStrip({ inline = false }: { inline?: boolean }) {
     if (!fabric) return null;
     const m = fabric.metrics;
     return (
-      <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale ? '1' : '0'} data-resolving={resolving ? '1' : '0'} data-gate-faults={fabric.validity?.length ?? 0} data-leftover-faults={fabric.validity?.filter((f) => !SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-shape-faults={fabric.validity?.filter((f) => SHAPE_FAULTS.includes(f.kind)).length ?? 0}>
+      <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale ? '1' : '0'} data-resolving={resolving ? '1' : '0'} data-progress={progress} data-gate-faults={fabric.validity?.length ?? 0} data-leftover-faults={fabric.validity?.filter((f) => !SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-shape-faults={fabric.validity?.filter((f) => SHAPE_FAULTS.includes(f.kind)).length ?? 0}>
         {cell('Lots', m.lots, 'strip-lots')}
         {cell('Units', m.units, 'strip-units')}
         {cell('Units/ha', m.unitsPerHa.toFixed(1), 'strip-density')}

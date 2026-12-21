@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Pt, Ring } from '../geometry/index.ts';
+import type { Polygon, Pt, Ring } from '../geometry/index.ts';
 import type { ParkingResult } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { newId, type ProgramKind, type ZoneNode } from '../core/zones.ts';
@@ -126,6 +126,8 @@ export interface SubState {
   fabricStatus: 'idle' | 'running' | 'resolving' | 'done' | 'error';
   /** True from the moment an edit makes the lots out of date until the new ones arrive. */
   fabricStale?: boolean;
+  /** Lot outlines of blocks the running layout has finished, until its first layout arrives (SPEC Phase 14). */
+  progress?: { polygon: Polygon; typology: string }[];
   error?: string;
   wallMs?: number;
 }

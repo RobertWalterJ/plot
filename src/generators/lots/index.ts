@@ -423,16 +423,37 @@ const DEPTH_SAMPLES = [0.2, 0.35, 0.5, 0.65, 0.8];
  * back. Its mean depth (area over front length) overstates it round a turning circle, where the rear is much longer than
  * the front, and that would widen every pie lot by the depth-to-width rule. `fallback` where no side line can be drawn.
  */
+/**
+ * Strip measures that depend only on the strip's shape, kept by that shape (SPEC Phase 14): the leftover search tries
+ * the same strip many times, and measuring it cuts it at every metre. Pure, so a kept answer is the answer; the store
+ * is emptied when it grows past `STRIP_MEMO_LIMIT` entries.
+ */
+const STRIP_MEMO_LIMIT = 20000;
+const stripMemo = new Map<string, { depth?: number | null; areas?: Map<number, AreaTable> }>();
+const stripKey = (s: Strip) => {
+  const t = (r: readonly Pt[]) => r.map((v) => `${v.x},${v.y}`).join(';');
+  return `${t(s.ring)}|${t(s.front)}|${s.start}|${s.end}|${s.startBend}|${s.endBend}|${s.smooth ?? ''}`;
+};
+const stripEntry = (s: Strip) => {
+  const k = stripKey(s);
+  let e = stripMemo.get(k);
+  if (!e) { if (stripMemo.size >= STRIP_MEMO_LIMIT) stripMemo.clear(); e = {}; stripMemo.set(k, e); }
+  return e;
+};
+
 function stripDepth(strip: Strip, fallback: number): number {
-  const F = strip.front, L = cumulative(F).at(-1)!;
-  const ds: number[] = [];
-  for (const f of DEPTH_SAMPLES) {
-    const c = cutStrip(strip, [L * f]);
-    if (c) ds.push(len(c.sides[0]![0], c.sides[0]![1]));
+  const e = stripEntry(strip);
+  if (e.depth === undefined) {
+    const F = strip.front, L = cumulative(F).at(-1)!;
+    const ds: number[] = [];
+    for (const f of DEPTH_SAMPLES) {
+      const c = cutStrip(strip, [L * f]);
+      if (c) ds.push(len(c.sides[0]![0], c.sides[0]![1]));
+    }
+    ds.sort((a, b) => a - b);
+    e.depth = ds.length ? ds[ds.length >> 1]! : null;
   }
-  if (!ds.length) return fallback;
-  ds.sort((a, b) => a - b);
-  return Math.min(fallback, ds[ds.length >> 1]!);
+  return e.depth === null ? fallback : Math.min(fallback, e.depth);
 }
 
 /** Area of a strip from its start to a side lot line at each station (m²), and its inverse. */
@@ -443,6 +464,14 @@ const AREA_STEP = 1;
 
 
 function areaTable(strip: Strip, L: number): AreaTable {
+  const e = stripEntry(strip);
+  const m = (e.areas ??= new Map());
+  let a = m.get(L);
+  if (!a) { a = areaTableOf(strip, L); m.set(L, a); }
+  return a;
+}
+
+function areaTableOf(strip: Strip, L: number): AreaTable {
   const total = polygonArea({ outer: strip.ring, holes: [] });
   const ss = [0], as = [0];
   const count = Math.max(2, Math.ceil(L / AREA_STEP));
@@ -484,7 +513,14 @@ export function generateLots(input: LotInput): LotResult {
  * generateLots one block at a time: it yields the number of blocks finished after each, so a caller can stop between
  * blocks (a newer request in the worker) and keep its store of finished blocks (SPEC Phase 14).
  */
-export function* lotSteps(input: LotInput): Generator<number, LotResult, void> {
+/**
+ * One finished piece of land, as the step-by-step generator yields it (SPEC Phase 14): how many pieces are done, and the
+ * outlines of this piece's lots. A piece's lots do not change once the next piece starts (only their numbers and
+ * building envelopes are added at the end), so the outlines can be drawn at once.
+ */
+export interface LotStep { done: number; lots: { polygon: Polygon; typology: string }[] }
+
+export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> {
   const { rules, mode, typologies } = input;
   const keepClear = (input.buildingKeepClear ?? []).filter((p) => p.outer.length >= 3);
   const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row, ...(keepClear.length ? { keepClear: polygonIndex(keepClear) } : {}) };
@@ -1936,7 +1972,8 @@ export function* lotSteps(input: LotInput): Generator<number, LotResult, void> {
   const edges = cache ? rowEdgeTexts(input.row) : [];
   for (let pi = 0; pi < pieces.length; pi++) {
     const { block, poly } = pieces[pi]!;
-    if (!cache) { doPiece(pieces[pi]!, pi); yield pi + 1; continue; }
+    const step = (): LotStep => ({ done: pi + 1, lots: built[pi]!.map((b) => ({ polygon: b.lot.polygon, typology: b.lot.typology })) });
+    if (!cache) { doPiece(pieces[pi]!, pi); yield step(); continue; }
     // A block reads the blocks before it only through the mix tally and, by typology, their lots' count, frontage and
     // areas (the mix checks and the median lot area), so those are part of the key.
     const before = active.map((t) => { const l = built.slice(0, pi).flat().filter((b) => b.lot.typology === t.id); return [l.length, l.reduce((a, b) => a + b.lot.frontage, 0), l.map((b) => b.lot.area).sort((x, y) => x - y)]; });
@@ -1962,7 +1999,7 @@ export function* lotSteps(input: LotInput): Generator<number, LotResult, void> {
         built: built[pi]!.map((b) => ({ lot: structuredClone(b.lot), envelope: b.envelope })), remnants: mine.map((r) => structuredClone(r)),
       });
     }
-    yield pi + 1;
+    yield step();
   }
 
   // Lot numbers first, so the person's lot line roles (keyed by lot) reach the right envelope.

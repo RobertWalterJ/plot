@@ -461,6 +461,22 @@ export function distToLine(p: Pt, line: readonly Pt[]): number {
   return line.length === 1 ? len(sub(p, line[0]!)) : best;
 }
 
+/** Bounding box of a line, and the distance from a point to it (0 inside): a lower bound on the distance to the line. */
+type LineBox = { x0: number; y0: number; x1: number; y1: number };
+const lineBoxes = new WeakMap<readonly Pt[], LineBox>();
+function boxOfLine(line: readonly Pt[]): LineBox {
+  let b = lineBoxes.get(line);
+  if (!b) {
+    b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    for (const q of line) { b.x0 = Math.min(b.x0, q.x); b.y0 = Math.min(b.y0, q.y); b.x1 = Math.max(b.x1, q.x); b.y1 = Math.max(b.y1, q.y); }
+    lineBoxes.set(line, b);
+  }
+  return b;
+}
+const boxDist = (p: Pt, b: LineBox) => Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1));
+/** Allowance on the box test for rounding (m): a point is measured exactly whenever the box is within this of `need`. */
+const BOX_SLACK = 1e-6;
+
 export function densify(line: readonly Pt[], step: number): Pt[] {
   const out: Pt[] = [line[0]!];
   for (let i = 0; i + 1 < line.length; i++) {
@@ -486,10 +502,17 @@ export class Layout {
     this.reach = input.lotDepth * (1 + SEARCH.reachSlack);
     this.gap = input.local.width + 2 * input.lotDepth;
   }
+  /** Served land by street shape, width, turning circle and reach: the search asks for the same street's many times. */
+  private servedMemo = new Map<string, Polygon[]>();
   servedBy(p: Pick<Placed, 'shape' | 'width' | 'bulb'> & { reach?: number }): Polygon[] {
     const reach = Math.max(this.reach, p.reach ?? 0);
+    const key = `${p.shape.map((q) => `${q.x},${q.y}`).join(';')}|${p.width}|${p.bulb ? `${p.bulb.x},${p.bulb.y}` : '-'}|${reach}`;
+    const kept = this.servedMemo.get(key);
+    if (kept) return kept;
     const body = bufferLine(p.shape, p.width / 2 + reach);
-    return p.bulb && this.input.bulbRadius > 0 ? union(body, [circlePolygon(p.bulb, this.input.bulbRadius + reach, 0.5)]) : body;
+    const out = p.bulb && this.input.bulbRadius > 0 ? union(body, [circlePolygon(p.bulb, this.input.bulbRadius + reach, 0.5)]) : body;
+    this.servedMemo.set(key, out);
+    return out;
   }
   /**
    * The site less the served land. With a maximum lot depth, land along the site edge that is
@@ -537,11 +560,14 @@ export class Layout {
       if (ignore.includes(i)) continue;
       const o = this.placed[i]!;
       const need = (o.width + c.width) / 2 + 2 * d * (1 - SEARCH.squeeze);
+      // A point farther than `need` from the street's bounding box is farther than that from the street: no need to
+      // measure it (a lower bound only, so the answer is unchanged).
+      const bx = boxOfLine(o.shape);
       for (const q of pts) {
         // Where it leaves its parent the two right-of-ways meet: skip that stretch.
         if (i === parent && len(sub(q, origin)) < need) continue;
         if (i !== parent && len(sub(q, origin)) < o.width / 2 + c.width / 2 && distToLine(origin, o.shape) < o.width / 2 + 1e-6) continue;
-        if (distToLine(q, o.shape) < need) return false;
+        if (boxDist(q, bx) <= need + BOX_SLACK && distToLine(q, o.shape) < need) return false;
         if (o.bulb && len(sub(q, o.bulb)) < R + c.width / 2 + 2 * d * (1 - SEARCH.bulbSqueeze)) return false;
       }
       if (c.bulb) {
@@ -559,7 +585,18 @@ export class Layout {
    * keeps close to a lot depth from the edge each side. Null when even the
    * shortest court (its circle clear of the parent street) does not fit.
    */
+  /** Fits asked for before, by their arguments: a fit reads only the site and the sizes, and the search repeats them. */
+  private fitMemo = new Map<string, unknown>();
+  private fitKey = (kind: string, prefix: readonly Pt[], dir: Pt, parentWidth: number, maxLen: number) =>
+    `${kind}|${prefix.map((q) => `${q.x},${q.y}`).join(';')}|${dir.x},${dir.y}|${parentWidth}|${maxLen}`;
   fitCourt(prefix: readonly Pt[], dir: Pt, parentWidth: number, maxLen: number): { points: Pt[]; bulb: Pt | null; length: number } | null {
+    const k = this.fitKey('court', prefix, dir, parentWidth, maxLen);
+    if (this.fitMemo.has(k)) return this.fitMemo.get(k) as ReturnType<Layout['fitCourt']>;
+    const r = this.fitCourtOf(prefix, dir, parentWidth, maxLen);
+    this.fitMemo.set(k, r);
+    return r;
+  }
+  private fitCourtOf(prefix: readonly Pt[], dir: Pt, parentWidth: number, maxLen: number): { points: Pt[]; bulb: Pt | null; length: number } | null {
     const { lotDepth: d, bulbRadius: R, local } = this.input;
     const ring = this.input.site;
     const base = prefix[prefix.length - 1]!;
@@ -588,6 +625,13 @@ export class Layout {
    * side, with a row of lots behind it, meets the site edge.
    */
   fitLeg(prefix: readonly Pt[], dir: Pt, parentWidth: number, maxLen: number): { points: Pt[]; length: number } | null {
+    const k = this.fitKey('leg', prefix, dir, parentWidth, maxLen);
+    if (this.fitMemo.has(k)) return this.fitMemo.get(k) as ReturnType<Layout['fitLeg']>;
+    const r = this.fitLegOf(prefix, dir, parentWidth, maxLen);
+    this.fitMemo.set(k, r);
+    return r;
+  }
+  private fitLegOf(prefix: readonly Pt[], dir: Pt, parentWidth: number, maxLen: number): { points: Pt[]; length: number } | null {
     const { lotDepth: d, local } = this.input;
     const ring = this.input.site;
     if (!prefix.length) return null;

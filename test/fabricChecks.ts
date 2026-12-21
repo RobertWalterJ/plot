@@ -9,7 +9,7 @@ import { DEFAULT_OPEN_SPACE_PARAMS, type LotCache } from '../src/generators/lots
 import { freshDoc, makeRoot, bindingFor, centrelinesOf, defaultPresetIds, type Doc, type Street } from '../src/app/docmodel.ts';
 import { applyPattern, curvedStreets } from '../src/app/pattern.ts';
 import { findPattern } from '../src/principles/presets.ts';
-import { computeRoads, computeFabric, buildPrinciples } from '../src/app/subdivide.ts';
+import { computeRoads, computeFabric, buildPrinciples, type FabricRequest } from '../src/app/subdivide.ts';
 import { toParkingParams } from '../src/app/params.ts';
 import { DEFAULTS } from '../src/app/defaults.ts';
 import { loadCombined, roadClasses } from '../src/app/rulesets.ts';
@@ -49,13 +49,19 @@ export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', pa
   const roads = computeRoads({ site: polygon(doc.boundary), streets: centrelinesOf(doc.streets), binding, minBlockArea: DEFAULTS.minBlockArea });
   if (times) times.roads = performance.now() - t1;
   const t2 = performance.now();
-  const jobs = roads.blocks.map((p, i) => ({ id: `b${i}`, name: `B${i + 1}`, polygon: p, program: 'lot_fabric' as const, binding }));
-  const fab = computeFabric({
-    blocks: jobs, row: roads.row, typologies: doc.lotMix.typologies, mixBasis: doc.lotMix.mixBasis, parkingParams: toParkingParams(doc.params),
-    maxLotDepth: doc.maxLotDepth ?? undefined, lotDepth: DEFAULTS.lotDepth, maxDepthRatio: DEFAULTS.maxDepthRatio, principles: buildPrinciples(doc, roads), leftovers, ownMix,
-  }, cache);
+  const fab = computeFabric(fabricRequest(doc, roads, { leftovers, ownMix }), cache);
   if (times) times.fabric = performance.now() - t2;
   return { doc, roads, fab, notes };
+}
+
+/** The fabric request runLayout sends for a layout's blocks (every block a lot block under the site's binding). */
+export function fabricRequest(doc: Doc, roads: ReturnType<typeof computeRoads>, { leftovers, ownMix }: Pick<RunOptions, 'leftovers' | 'ownMix'> = {}): FabricRequest {
+  const binding = bindingFor(doc, doc.zones.id);
+  const jobs = roads.blocks.map((p, i) => ({ id: `b${i}`, name: `B${i + 1}`, polygon: p, program: 'lot_fabric' as const, binding }));
+  return {
+    blocks: jobs, row: roads.row, typologies: doc.lotMix.typologies, mixBasis: doc.lotMix.mixBasis, parkingParams: toParkingParams(doc.params),
+    maxLotDepth: doc.maxLotDepth ?? undefined, lotDepth: DEFAULTS.lotDepth, maxDepthRatio: DEFAULTS.maxDepthRatio, principles: buildPrinciples(doc, roads), leftovers, ownMix,
+  };
 }
 
 /** Headline numbers: lots, net density (lots per block hectare), back land share, street length per lot. */

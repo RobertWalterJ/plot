@@ -10,7 +10,7 @@ import type { Measures } from '../core/scenarios.ts';
 import type { Doc } from './docmodel.ts';
 import { computeGrading, computeTerrain, type GradingRequest, type GradingRun, type TerrainResult } from './gradeRun.ts';
 import type { Ground } from './ground.ts';
-import { LotCache, PENDING } from '../generators/lots/index.ts';
+import { LotCache, PENDING, type LotStep } from '../generators/lots/index.ts';
 import { computeRoads, fabricSteps, computeScenario, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
 
 /** One worker module runs every generator; each request says which. */
@@ -43,7 +43,9 @@ export type WorkerResponse =
   | { id: number; ok: true; kind: 'grading'; result: GradingRun; wallMs: number }
   | { id: number; ok: false; error: string }
   /** The worker has begun this request (the runner then knows an earlier one stopped between blocks). */
-  | { id: number; started: true };
+  | { id: number; started: true }
+  /** Lot outlines of blocks finished since the last message, while the first layout is built (SPEC Phase 14). */
+  | { id: number; progress: LotStep['lots'] };
 
 self.onmessage = (e: MessageEvent<WorkerRequest>) => {
   const q = e.data;
@@ -79,10 +81,17 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
 const blocksDone = new LotCache();
 let latest = 0;
 const giveWay = () => new Promise<void>((r) => setTimeout(r, 0));
-async function stepped<T>(it: Generator<number, T, void>, id: number): Promise<T | null> {
+/** Shortest time (ms) between two progress messages: finished blocks are sent in batches, a drawing setting. */
+const PROGRESS_MS = 100;
+async function stepped<T>(it: Generator<LotStep, T, void>, id: number, progress?: (lots: LotStep['lots']) => void): Promise<T | null> {
+  let batch: LotStep['lots'] = [], last = performance.now();
   for (;;) {
     const s = it.next();
     if (s.done) return s.value;
+    if (progress) {
+      batch.push(...s.value.lots);
+      if (batch.length && performance.now() - last >= PROGRESS_MS) { progress(batch); batch = []; last = performance.now(); }
+    }
     await giveWay();
     if (latest !== id) return null;
   }
@@ -92,11 +101,11 @@ async function runFabric(q: Extract<WorkerRequest, { kind: 'fabric' }>, t0: numb
   send({ id: q.id, started: true });
   try {
     if (q.leftovers) {
-      const r = await stepped(fabricSteps(q, blocksDone), q.id);
+      const r = await stepped(fabricSteps(q, blocksDone), q.id, (lots) => send({ id: q.id, progress: lots }));
       if (r) send({ id: q.id, ok: true, kind: 'fabric', result: r, wallMs: performance.now() - t0 });
       return;
     }
-    const first = await stepped(fabricSteps({ ...q, leftovers: 'defer' }, blocksDone), q.id);
+    const first = await stepped(fabricSteps({ ...q, leftovers: 'defer' }, blocksDone), q.id, (lots) => send({ id: q.id, progress: lots }));
     if (!first) return;
     const pending = first.remnants.some((r) => r.reason === PENDING);
     send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0, ...(pending ? { partial: true } : {}) });

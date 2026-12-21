@@ -25,8 +25,11 @@ export function createRunner(opts: { givesWay?: boolean } = {}) {
   let waiting: ReturnType<typeof setTimeout> | null = null;
   const stopWaiting = () => { if (waiting) { clearTimeout(waiting); waiting = null; } };
   return {
-    /** onPartial takes an early answer the worker sends before its last one (a first layout, SPEC Phase 14). */
-    run<K extends WorkerRequest['kind']>(kind: K, body: Body<K>, onOk: (r: Ok<K>) => void, onError: (message: string) => void, onPartial?: (r: Ok<K>) => void) {
+    /**
+     * onPartial takes an early answer the worker sends before its last one (a first layout, SPEC Phase 14); onProgress
+     * takes the lot outlines of blocks finished before that.
+     */
+    run<K extends WorkerRequest['kind']>(kind: K, body: Body<K>, onOk: (r: Ok<K>) => void, onError: (message: string) => void, onPartial?: (r: Ok<K>) => void, onProgress?: (lots: Extract<WorkerResponse, { progress: unknown }>['progress']) => void) {
       const id = ++seq;
       stopWaiting();
       // The worker has no access to browser storage, so custom rulesets travel with the request.
@@ -36,6 +39,7 @@ export function createRunner(opts: { givesWay?: boolean } = {}) {
           const r = e.data;
           if (r.id !== seq) return;
           if ('started' in r) { stopWaiting(); return; }
+          if ('progress' in r) { onProgress?.(r.progress); return; }
           if (r.ok && 'partial' in r && r.partial) { onPartial?.(r as Ok<K>); return; }
           busy = false;
           if (r.ok) onOk(r as Ok<K>); else onError(r.error);

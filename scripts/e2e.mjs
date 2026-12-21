@@ -867,7 +867,14 @@ try {
     const lotsOf = () => pg.evaluate(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent));
     await pg.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 20, null, { timeout: 30000 });
     await pg.getByTestId('pattern-chip-curvilinear').click();
+    // Blocks draw as they finish (SPEC Phase 14): finished lots show before the first layout arrives.
+    const early = await pg.waitForFunction(() => {
+      const el = document.querySelector('[data-testid="results-strip"]');
+      return Number(el?.getAttribute('data-progress')) > 0 ? 'drawn' : el?.getAttribute('data-stale') === '0' ? 'done' : false;
+    }, null, { timeout: 30000 }).then((h) => h.jsonValue());
+    check(early === 'drawn', `finished blocks draw before the first layout arrives (${early})`);
     await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 30000 });
+    check((await pg.getByTestId('results-strip').getAttribute('data-progress')) === '0', 'the drawn blocks give way to the layout once it arrives');
     const n = await lotsOf();
     check(n > 20, `the sample suburb with the Curvilinear pattern has lots (${n})`);
     check((await pg.getByTestId('pattern-chip-curvilinear').getAttribute('aria-pressed')) === 'true', 'the Curvilinear chip is pressed');

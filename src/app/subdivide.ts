@@ -4,7 +4,7 @@
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
 import { centroid, difference, intersection, offset, polygon, polygonArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
-import { DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotLineOverride, type LotResult, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
+import { DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { BEHIND_LOTS, designLotDepth, FUTURE_BLOCK } from '../generators/lots/index.ts';
 import { blockDepthChecks } from '../generators/lots/blockDepth.ts';
 import { DEFAULT_VALIDITY_PARAMS, lotFailsGate, validityFaults, type ValidityFault } from '../generators/lots/validity.ts';
@@ -229,7 +229,7 @@ export function computeFabric(q: FabricRequest, cache?: LotCache): FabricResult 
  * computeFabric one lot block at a time (SPEC Phase 14): it yields after each, so the worker can stop between blocks
  * for a newer request, and keeps finished blocks in `cache` for the next run.
  */
-export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<number, FabricResult, void> {
+export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotStep, FabricResult, void> {
   const notes: string[] = [];
   const lots: PlacedLot[] = [];
   const remnants: FabricResult['remnants'] = [];

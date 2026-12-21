@@ -41,6 +41,8 @@ export interface SubScene {
   selectedRemnant?: number;
   /** The lots are out of date: draw them dimmed. */
   stale?: boolean;
+  /** Lots of blocks the running layout has finished (SPEC Phase 14): drawn at full strength over the dimmed old lots. */
+  progress?: { polygon: Polygon; typology: string }[];
   selectedZone?: string;
   selectedStreet?: string;
   violatedLots: boolean;
@@ -203,6 +205,20 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   const mSel = s.selectedMassing !== undefined ? s.massings[s.selectedMassing] : undefined;
   if (mSel) outline(mSel.polygon);
   g.globalAlpha = 1;
+
+  // Blocks the running layout has finished fill in over the old lots as they arrive.
+  if (s.progress?.length) {
+    g.strokeStyle = C.outline;
+    g.lineWidth = resolvedTheme() === 'dark' ? 1.3 : 0.8;
+    for (const l of s.progress) {
+      if (!onScreen(l.polygon)) continue;
+      g.beginPath();
+      ringPath(g, l.polygon.outer, v);
+      g.fillStyle = C.typology[(s.typologyIndex.get(l.typology) ?? 0) % C.typology.length]!;
+      g.fill();
+      g.stroke();
+    }
+  }
 
   // Rights-of-way above blocks and lots.
   fillPolys(g, s.row, v, C.road);

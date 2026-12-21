@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { polygonArea, totalArea, union } from '../../src/geometry/index.ts';
 import { PENDING, UNRESOLVED } from '../../src/generators/lots/index.ts';
 import { validityFaults } from '../../src/generators/lots/validity.ts';
-import { heldFault, type Layout } from '../fabricChecks.ts';
+import { fabricRequest, heldFault, type Layout } from '../fabricChecks.ts';
+import { fabricSteps } from '../../src/app/subdivide.ts';
+import type { LotStep } from '../../src/generators/lots/index.ts';
 import { MEASUREMENT_SITES } from '../measurementSites.ts';
 
 const pieces = (r: Layout) => [...r.fab.lots.map((l) => l.polygon), ...r.fab.remnants.map((x) => x.polygon)];
@@ -33,6 +35,19 @@ describe('first layout with the leftover search deferred', () => {
       it('marks deferred land PENDING and leaves nothing UNRESOLVED (that needs the search)', () => {
         expect(first.fab.remnants.some((x) => x.reason === UNRESOLVED)).toBe(false);
         expect(full.fab.remnants.some((x) => x.reason === PENDING)).toBe(false);
+      });
+      it('streams each finished block\'s lots, and they are the first layout\'s lots in order', () => {
+        const it = fabricSteps(fabricRequest(first.doc, first.roads, { leftovers: 'defer' }));
+        const streamed: LotStep['lots'] = [];
+        let done = 0;
+        for (;;) {
+          const s = it.next();
+          if (s.done) break;
+          expect(s.value.done).toBeGreaterThan(done);
+          done = s.value.done;
+          streamed.push(...s.value.lots);
+        }
+        expect(streamed.map((l) => [l.polygon, l.typology])).toEqual(first.fab.lots.map((l) => [l.polygon, l.typology]));
       });
       it('with nothing pending, is the full layout', () => {
         if (first.fab.remnants.some((x) => x.reason === PENDING)) return;
