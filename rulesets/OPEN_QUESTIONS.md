@@ -195,6 +195,16 @@ Items Y1 to Y8 come from the development yield work (`src/yield`).
     degrees, or whose area is under 0.5 of widest width times depth. These are
     named generator parameters (`DEFAULT_SHAPE_PARAMS`), not standards. Please
     say whether a published minimum lot width at depth exists to replace them.
+16. **Lone semi-detached and short townhouse lots (2026-12-21).** Both cutters
+    can leave a semi-detached lot with no partner across a side line, or a
+    townhouse row shorter than the typology's least units per row. Read with
+    item 4, a semi-detached house is two units sharing a wall, so a lone lot
+    cannot carry one as drawn. The option `keepGroups` rebuilds such lots as
+    detached or merges them into a neighbour; it is off by default. Please
+    confirm (a) that a semi-detached lot needs its pair on the abutting lot,
+    (b) the least units in a townhouse row, and (c) whether a lot that can be
+    neither rebuilt nor merged should show as unresolved land or stay a lot
+    marked as failing.
 
 ## Decided (2026-12-18)
 

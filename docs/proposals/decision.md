@@ -154,6 +154,33 @@ Nothing I found does frontage-wide optimal lot division with hard legal constrai
 
   Still to meet: run pieces 0, rect, and time.
 
+  *Run pieces, diagnosed (2026-12-21).* The four left with both cutters are not search failures:
+  - c10: 6.9 m of frontage. Only one townhouse lot fits once squared, and the mix check refuses a lone townhouse.
+  - curv: the whole piece is jagged (42 vertices). A squared lot passes for every typology, but the slivers left (441 and 88 m²) cannot merge into any neighbour without making it jagged or notched.
+  - rect: the piece has a 4.2 m neck. A squared semi or townhouse lot passes, but a 19 m² sliver cannot merge.
+  - trap: not yet traced.
+
+  So these are shape questions for the leftover and the street layout (Steps 3, 4 and 6), not for the run search.
+
+  *Group integrity.* Both cutters can leave a semi-detached lot with no partner across a side line, or a townhouse row shorter than its least units per row (3). Across the 11 census sites the old cutter leaves 15 such lots and the new one 5. Rect's −2 against the old cutter is exactly the old cutter's two lone townhouse lots, so on this measure rect is not worse.
+
+  The option `keepGroups` (off by default) fixes them in this order:
+  1. a short group is rebuilt as one detached lot;
+  2. otherwise each lot is rebuilt as detached on its own;
+  3. otherwise it is merged into a touching lot;
+  4. otherwise it is left as unresolved land.
+
+  Every step is held to the gate and the neighbour evenness check. Census with it on:
+
+  | | Old cutter | Both cutters |
+  |---|---|---|
+  | Lots, off → on | 1,359 → 1,350 | 1,404 → 1,390 |
+  | Run pieces, off → on | 6 → 6 | 4 → 6 |
+  | Potentially splittable, off → on | 23 → 17 | 22 → 18 |
+  | Largest site loss | suburb −4 | cS −6 |
+
+  Whether the last case should be unresolved land or a lot marked as failing is open (OPEN_QUESTIONS, Open item 16). Until it is decided, the option stays off.
+
 **Step 2. Arithmetic tables and certificates.**
 - Replaces: the `UNRESOLVED` and `OPEN_SPACE_CANDIDATE` strings with full violations, and the `globalThis` debug hooks with returned data.
 - Tests first:

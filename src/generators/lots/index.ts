@@ -99,6 +99,12 @@ export interface LotInput {
    * meets the Step 1 acceptance measures.
    */
   runCutter?: boolean;
+  /**
+   * Keep semi-detached lots in pairs and townhouse rows at their least length: a lot left out of its group is rebuilt
+   * as a detached lot, joined to a lot beside it, or left as unresolved street land. Off by default until the choice
+   * for a lot that none of these fixes is made (docs/proposals/decision.md, Step 1 progress).
+   */
+  keepGroups?: boolean;
   /** Land that is not lot land (SPEC 21.13): conveyed widenings, reserves and daylight triangles, limit-line areas, through-ways. Taken out of the blocks before lots are cut, so lot areas exclude it. */
   exclusions?: Polygon[];
   /** Regions that constrain buildings, not lots (SPEC 21.13): easements and kept rights-of-way. Lots run over them; building envelopes keep off. */
@@ -284,6 +290,11 @@ const SPLIT_LEVELS = 6;
  * strip, the cost of a change of lot width along a face, how far a failed lot rules out its near copies, and the mix
  * band strengths.
  */
+/**
+ * How far a lot is grown to find the lots it shares a lot line with when checking semi-detached and townhouse groups
+ * (m): a search tolerance, not a standard.
+ */
+const PARTY_REACH = 0.05;
 const RUN_STEP = 0.5;
 const RUN_COUNT = 1e6;
 const RUN_ROUNDS = 200;
@@ -1614,6 +1625,74 @@ export function generateLots(input: LotInput): LotResult {
     }
   };
 
+  /**
+   * Semi-detached and townhouse lots stand in their groups: a semi-detached house is two dwelling units side by side
+   * (Chapter 800 definition, rulesets/OPEN_QUESTIONS.md item 4), and a townhouse row holds at least its typology's
+   * `unitsPerRow.min` units. Two lots are in one group when they share a side lot line from the street (a rear lot line
+   * does not count). A lot left out of a whole group (a lone semi, a short row, the odd lot of a run of semis) is
+   * rebuilt as a detached lot where one passes the gate, else joins a lot beside it that still passes, else becomes
+   * street land shown as unresolved: never a lot whose building type it cannot hold.
+   */
+  const keepGroups = (list: Built[], block: number, out: Remnant[]) => {
+    const near = offsetPolys(input.row, PARTY_REACH);
+    const side = (a: Built, b: Built) => {
+      const shared = intersection(offsetPolys([a.lot.polygon], PARTY_REACH), [b.lot.polygon]);
+      return totalArea(shared) >= PARTY_REACH * DEFAULT_VALIDITY_PARAMS.minEdge && totalArea(intersection(shared, near)) > 0;
+    };
+    const detached = active.find((t) => t.kind === 'detached');
+    for (let changed = true; changed;) {
+      changed = false;
+      const kindOf = (b: Built) => active.find((t) => t.id === b.lot.typology);
+      const seen = new Set<Built>();
+      for (const b of list) {
+        const t = kindOf(b);
+        if (seen.has(b) || !t || t.kind === 'detached') continue;
+        const group = [b];
+        seen.add(b);
+        for (let i = 0; i < group.length; i++) for (const x of list) if (!seen.has(x) && x.lot.typology === t.id && side(group[i]!, x)) { seen.add(x); group.push(x); }
+        const least = t.kind === 'semi-detached' ? 2 : t.unitsPerRow?.min ?? 1;
+        const odd = t.kind === 'semi-detached' && group.length % 2 === 1;
+        if (group.length >= least && !odd) continue;
+        // The lots to change: the whole group if it is short, else one end lot of an odd run of semis. A short group of
+        // two or more is first tried as one detached lot, since its lots may each be too narrow for one.
+        const ends = group.filter((x) => group.filter((y) => y !== x && side(x, y)).length <= 1);
+        const change = group.length < least ? group : [ends[0] ?? group[0]!];
+        if (detached && change.length > 1) {
+          const u = union(change.map((x) => x.lot.polygon));
+          const one = u.length === 1 ? freeLot(u[0]!, detached, block) : null;
+          const rest = list.filter((y) => !change.includes(y));
+          if (one && !uneven([...rest, one], [one]) && !fabricBad([...rest, one], [one])) {
+            for (const x of change) { list.splice(list.indexOf(x), 1); tally(x, -1); }
+            list.push(one); tally(one, 1);
+            changed = true;
+            break;
+          }
+        }
+        for (const x of change) {
+          const rest = list.filter((y) => y !== x);
+          const lone = detached && freeLot(x.lot.polygon, detached, block);
+          list.splice(list.indexOf(x), 1);
+          tally(x, -1);
+          if (lone && !uneven([...rest, lone], [lone]) && !fabricBad([...rest, lone], [lone])) { list.push(lone); tally(lone, 1); continue; }
+          // Else it joins a lot beside it that still passes the gate, as leftover land does; else it is street land
+          // shown as unresolved.
+          const into = touching(x.lot.polygon, rest).find((nb) => {
+            const u = union([nb.lot.polygon], [x.lot.polygon]);
+            if (u.length !== 1 || u[0]!.holes.length > nb.lot.polygon.holes.length || mergeBad(nb, u[0]!, nb.envelope().envelope)) return false;
+            const was = { polygon: nb.lot.polygon, area: nb.lot.area, merged: nb.lot.merged };
+            nb.lot.polygon = u[0]!; nb.lot.area = polygonArea(u[0]!); nb.lot.merged = true;
+            if (!uneven(rest, [nb])) return true;
+            nb.lot.polygon = was.polygon; nb.lot.area = was.area; nb.lot.merged = was.merged;
+            return false;
+          });
+          if (!into) out.push({ polygon: x.lot.polygon, kind: 'remnant', reason: UNRESOLVED });
+        }
+        changed = true;
+        break;
+      }
+    }
+  };
+
   pieces.forEach(({ block, poly }, pi) => {
     current = poly;
     const bs = blockStrips(poly, input.row, settingsFor(poly));
@@ -1749,6 +1828,7 @@ export function generateLots(input: LotInput): LotResult {
     }
     }
     splitLarge(built[pi]!, block);
+    if (input.keepGroups) keepGroups(built[pi]!, block, remnants);
     for (const { q } of rest) {
       // Street land with room for a lot that no legal lot could be cut from is a failure of the layout, shown as one
       // (SPEC 7.3): never passed off as a park. The person changes the street layout or cuts it by hand. The one
