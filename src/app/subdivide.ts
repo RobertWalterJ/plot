@@ -160,7 +160,7 @@ export interface FabricResult {
   remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' | 'landscape' | 'conservation' }[];
   mix: MixRow[];
   maxMixGap: number;
-  metrics: { lots: number; units: number; lotBlockArea: number; lotArea: number; unitsPerHa: number; relief: number };
+  metrics: { lots: number; units: number; lotBlockArea: number; lotArea: number; unitsPerHa: number; relief: number; action: number };
   /** Faults against the validity gate (SPEC 7.3); empty when the layout passes, as every layout should. */
   validity: ValidityFault[];
   parking: BlockParking[];
@@ -447,6 +447,7 @@ export function computeFabric(q: FabricRequest): FabricResult {
       lots: lots.length, units, lotBlockArea, lotArea: lots.reduce((s, l) => s + l.area, 0),
       unitsPerHa: lotBlockArea ? units / (lotBlockArea / 10000) : 0,
       relief: lots.filter((l) => l.status === 'relief').length,
+      action: lots.filter((l) => l.status === 'action').length,
     },
     parking, stalls,
     violations, notes,

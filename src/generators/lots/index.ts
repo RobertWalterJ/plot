@@ -164,7 +164,12 @@ export interface Lot {
    * Kept so the earlier counting (merged or folded) can still be reported.
    */
   folded?: boolean;
-  status: 'pass' | 'relief';
+  /**
+   * pass: meets its rules. relief: short of a frontage or area minimum, a deliberate request for relief (SPEC 7.3).
+   * action: a lot the generator could not make whole (a semi-detached lot with no partner, a townhouse row too short),
+   * kept as a lot with its violation for the person to fix by hand or accept (SPEC 7.3, Phase 13).
+   */
+  status: 'pass' | 'relief' | 'action';
   requirements: Record<string, Requirement>;
   violations: Violation[];
 }
@@ -1630,16 +1635,18 @@ export function generateLots(input: LotInput): LotResult {
    * (Chapter 800 definition, rulesets/OPEN_QUESTIONS.md item 4), and a townhouse row holds at least its typology's
    * `unitsPerRow.min` units. Two lots are in one group when they share a side lot line from the street (a rear lot line
    * does not count). A lot left out of a whole group (a lone semi, a short row, the odd lot of a run of semis) is
-   * rebuilt as a detached lot where one passes the gate, else joins a lot beside it that still passes, else becomes
-   * street land shown as unresolved: never a lot whose building type it cannot hold.
+   * rebuilt as a detached lot where one passes the gate, else joins a lot beside it that still passes, else stays a lot
+   * with status 'action' and a `lot.group.units` violation, for the person to fix by hand or accept: never passed off.
    */
-  const keepGroups = (list: Built[], block: number, out: Remnant[]) => {
+  const keepGroups = (list: Built[], block: number) => {
     const near = offsetPolys(input.row, PARTY_REACH);
     const side = (a: Built, b: Built) => {
       const shared = intersection(offsetPolys([a.lot.polygon], PARTY_REACH), [b.lot.polygon]);
       return totalArea(shared) >= PARTY_REACH * DEFAULT_VALIDITY_PARAMS.minEdge && totalArea(intersection(shared, near)) > 0;
     };
     const detached = active.find((t) => t.kind === 'detached');
+    // Lots already kept for the person's action: their group is not looked at again.
+    const held = new Set<Built>();
     for (let changed = true; changed;) {
       changed = false;
       const kindOf = (b: Built) => active.find((t) => t.id === b.lot.typology);
@@ -1653,6 +1660,7 @@ export function generateLots(input: LotInput): LotResult {
         const least = t.kind === 'semi-detached' ? 2 : t.unitsPerRow?.min ?? 1;
         const odd = t.kind === 'semi-detached' && group.length % 2 === 1;
         if (group.length >= least && !odd) continue;
+        if (group.some((x) => held.has(x))) continue;
         // The lots to change: the whole group if it is short, else one end lot of an odd run of semis. A short group of
         // two or more is first tried as one detached lot, since its lots may each be too narrow for one.
         const ends = group.filter((x) => group.filter((y) => y !== x && side(x, y)).length <= 1);
@@ -1668,15 +1676,16 @@ export function generateLots(input: LotInput): LotResult {
             break;
           }
         }
+        const keep: Built[] = [];
         for (const x of change) {
-          const rest = list.filter((y) => y !== x);
+          const rest = list.filter((y) => y !== x && !keep.includes(y));
           const lone = detached && freeLot(x.lot.polygon, detached, block);
           list.splice(list.indexOf(x), 1);
           tally(x, -1);
           if (lone && !uneven([...rest, lone], [lone]) && !fabricBad([...rest, lone], [lone])) { list.push(lone); tally(lone, 1); continue; }
-          // Else it joins a lot beside it that still passes the gate, as leftover land does; else it is street land
-          // shown as unresolved.
-          const into = touching(x.lot.polygon, rest).find((nb) => {
+          // Else it joins a lot beside it that still passes the gate, as leftover land does; else it is held for the
+          // person, who can move a side lot line, change its type, merge it or accept it (SPEC Phase 13).
+          const into = touching(x.lot.polygon, rest.filter((y) => !held.has(y))).find((nb) => {
             const u = union([nb.lot.polygon], [x.lot.polygon]);
             if (u.length !== 1 || u[0]!.holes.length > nb.lot.polygon.holes.length || mergeBad(nb, u[0]!, nb.envelope().envelope)) return false;
             const was = { polygon: nb.lot.polygon, area: nb.lot.area, merged: nb.lot.merged };
@@ -1685,7 +1694,17 @@ export function generateLots(input: LotInput): LotResult {
             nb.lot.polygon = was.polygon; nb.lot.area = was.area; nb.lot.merged = was.merged;
             return false;
           });
-          if (!into) out.push({ polygon: x.lot.polygon, kind: 'remnant', reason: UNRESOLVED });
+          if (!into) keep.push(x);
+        }
+        // What none of these fixes is a lot again, held for the person's action with the group it stands in.
+        const provided = change.length === group.length ? group.length : 1;
+        for (const x of keep) {
+          x.lot.status = 'action';
+          x.lot.violations = [...x.lot.violations, {
+            ruleId: 'lot.group.units', title: t.kind === 'semi-detached' ? 'Semi-detached lots in pairs' : 'Townhouse lots in a row',
+            citation: GROUP_CITATION, comparator: 'min', unit: 'count', required: least, provided, delta: provided - least, geometryRef: x.lot.id,
+          }];
+          list.push(x); tally(x, 1); held.add(x);
         }
         changed = true;
         break;
@@ -1828,7 +1847,7 @@ export function generateLots(input: LotInput): LotResult {
     }
     }
     splitLarge(built[pi]!, block);
-    if (input.keepGroups) keepGroups(built[pi]!, block, remnants);
+    if (input.keepGroups) keepGroups(built[pi]!, block);
     for (const { q } of rest) {
       // Street land with room for a lot that no legal lot could be cut from is a failure of the layout, shown as one
       // (SPEC 7.3): never passed off as a park. The person changes the street layout or cuts it by hand. The one
@@ -1984,6 +2003,17 @@ const SHAPE_CITATION = {
   document: 'Plot lot shape parameters',
   clause: 'Generator parameter (not a by-law standard)',
   text: 'A lot reaches a street, stays at least a set fraction of the minimum lot frontage wide along its whole depth, has no interior angle below a set minimum, and fills a set share of its widest width times its depth.',
+};
+
+/**
+ * The group check of keepGroups. Its required count is the two units of a semi-detached house or the typology's least
+ * units per row; the reading that a lot needs its partner on the abutting lot is open (rulesets/OPEN_QUESTIONS.md, Open
+ * items 4 and 16).
+ */
+const GROUP_CITATION = {
+  document: 'City of Toronto Zoning By-law 569-2013, Chapter 800 (building type definitions)',
+  clause: 'Generator check inferred from the definitions (not a stated standard)',
+  text: 'A semi-detached house is two dwelling units side by side; each half on its own lot needs its partner on the abutting lot. A townhouse row holds at least the least units per row set for the typology.',
 };
 
 /** The ring's vertices farthest from the straight line through the ends of the front lot line, in ring order (empty if fewer than two). */

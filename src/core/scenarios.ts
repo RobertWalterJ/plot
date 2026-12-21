@@ -52,6 +52,7 @@ export function lotMeasures(r: {
     'units per ha': r.metrics.unitsPerHa,
     'lot area (m2)': r.metrics.lotArea,
     'lots needing relief': r.lots.filter((l) => l.status === 'relief').length,
+    'lots needing action': r.lots.filter((l) => l.status === 'action').length,
     deviations: r.violations.length,
   };
   for (const l of r.lots) m[`units: ${l.typology}`] = (m[`units: ${l.typology}`] ?? 0) + l.units;

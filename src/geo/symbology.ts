@@ -33,7 +33,7 @@ export interface LabelStyle {
 /** Typology fills, assigned in the order typologies appear. Same as the app's light land-use palette (styles.css, --fill-t0 to --fill-t7). */
 export const TYPOLOGY_COLOURS: readonly string[] = ['#f7e98e', '#f2b134', '#d9722a', '#cc5e86', '#7b55a3', '#5a9bd5', '#a4d8d0', '#b3afa5'];
 /** Compliance is carried by hatch in the app, not colour; for a GIS the status fill is a plain grey step. */
-export const STATUS_COLOURS = { pass: '#ffffff', relief: '#c8c8c8' } as const;
+export const STATUS_COLOURS = { pass: '#ffffff', relief: '#c8c8c8', action: '#e8b4b4' } as const;
 export const PARKING_COLOURS = {
   stall: '#ffffff', stallLine: '#141414', accessible: '#5a9bd5', accessAisle: '#5a9bd5', aisle: '#eeedea',
   island: '#6fb07f', landscape: '#6fb07f', violation: '#141414',
@@ -77,6 +77,8 @@ export const LAYER_SYMBOLS: Record<GisLayerId, SymbolStyle> = {
 
 /** The relief rule: lots needing relief get a heavy ink outline over their typology fill (the app adds a cross-hatch). */
 export const RELIEF_OUTLINE: SymbolStyle = { fill: null, outline: '#141414', outlineWidth: 0.8 };
+/** A lot held for the person's action: a heavy red outline. */
+export const ACTION_OUTLINE: SymbolStyle = { fill: null, outline: '#c0392b', outlineWidth: 1.2 };
 
 export const LAYER_LABELS: Partial<Record<GisLayerId, LabelStyle>> = {
   lots: { field: 'number', size: 8, colour: '#1d2125', bufferColour: '#ffffff' },
@@ -132,6 +134,7 @@ export function layerStyles(id: GisLayerId, ctx: { typologies?: readonly string[
           rules: [
             ...cats.map((c) => ({ label: c.label, filter: `${qgisField('typology')} = ${qgisString(c.value)}`, symbol: c.symbol })),
             { label: 'Needs relief', filter: `${qgisField('status')} = 'relief'`, symbol: RELIEF_OUTLINE },
+            { label: 'Needs action', filter: `${qgisField('status')} = 'action'`, symbol: ACTION_OUTLINE },
           ],
         },
         label,
@@ -150,6 +153,7 @@ export function layerStyles(id: GisLayerId, ctx: { typologies?: readonly string[
           categories: [
             { value: 'pass', label: 'Complies', symbol: fillOf(STATUS_COLOURS.pass, base) },
             { value: 'relief', label: 'Needs relief', symbol: fillOf(STATUS_COLOURS.relief, base) },
+            { value: 'action', label: 'Needs action', symbol: fillOf(STATUS_COLOURS.action, base) },
           ],
         },
         label,

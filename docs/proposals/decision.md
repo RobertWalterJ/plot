@@ -168,7 +168,7 @@ Nothing I found does frontage-wide optimal lot division with hard legal constrai
   1. a short group is rebuilt as one detached lot;
   2. otherwise each lot is rebuilt as detached on its own;
   3. otherwise it is merged into a touching lot;
-  4. otherwise it is left as unresolved land.
+  4. otherwise it stays a lot with status `action` and a `lot.group.units` violation, held for the person (decided 2026-12-21; see below).
 
   Every step is held to the gate and the neighbour evenness check. Census with it on:
 
@@ -179,7 +179,15 @@ Nothing I found does frontage-wide optimal lot division with hard legal constrai
   | Potentially splittable, off → on | 23 → 17 | 22 → 18 |
   | Largest site loss | suburb −4 | cS −6 |
 
-  Whether the last case should be unresolved land or a lot marked as failing is open (OPEN_QUESTIONS, Open item 16). Until it is decided, the option stays off.
+  The table above was measured with step 4 as unresolved land. The decision (2026-12-21) is to keep that lot as a lot, shown red, for the person to fix by hand or accept: such a lot has street frontage and meets its frontage and area minimums, and only its building type cannot be built as drawn. A person usually fixes it by moving the side lot line at the frontage to widen it, then making it detached. The generator does not try that re-cut itself; it refers the lot to the person (SPEC Phase 13). Census with step 4 as held lots:
+
+  | | Old cutter | Both cutters |
+  |---|---|---|
+  | Lots, off → on | 1,359 → 1,356 | 1,404 → 1,400 |
+  | Lots held for action | 8 | 3 |
+  | Run pieces, off → on | 6 → 4 | 4 → 5 |
+
+  The option stays off by default until it is switched on deliberately, since it changes lot counts the plan metrics tests hold.
 
 **Step 2. Arithmetic tables and certificates.**
 - Replaces: the `UNRESOLVED` and `OPEN_SPACE_CANDIDATE` strings with full violations, and the `globalThis` debug hooks with returned data.

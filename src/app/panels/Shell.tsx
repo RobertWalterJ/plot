@@ -464,7 +464,7 @@ export function Legend() {
   const show = useUi();
   useUi((s) => s.theme);
   const blocks = doc.zones.children.filter((c) => c.kind === 'block');
-  const relief = fabric?.lots.filter((l) => l.status === 'relief').length ?? 0;
+  const relief = fabric?.lots.filter((l) => l.status === 'relief' || l.status === 'action').length ?? 0;
   const attention = mode === 'subdivision' ? relief > 0 || blocks.some((b) => bindingFor(doc, b.id).mode === 'flex') : (layout?.violations.length ?? 0) > 0;
   const colour = resolveLotColour(choice, attention);
   const sw = (bg: string) => <span className="swatch" style={{ background: bg }} />;

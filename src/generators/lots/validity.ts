@@ -102,10 +102,10 @@ export interface ValidityFault {
   detail: string;
 }
 
-/** Rule ids the gate holds every lot to: frontage, area and the lot shape rules. */
-const GATE_RULES = /^(lot\.frontage\.min|lot\.area\.min|lot\.shape\.)/;
-/** In relief mode a lot short of the frontage or area minimum is a deliberate request for relief, listed in the relief schedule: the gate holds it to the shape rules only. */
-const SHAPE_RULES = /^lot\.shape\./;
+/** Rule ids the gate holds every lot to: frontage, area, the lot shape rules and the building type group (a lone semi-detached lot, a short townhouse row). */
+const GATE_RULES = /^(lot\.frontage\.min|lot\.area\.min|lot\.shape\.|lot\.group\.)/;
+/** In relief mode a lot short of the frontage or area minimum is a deliberate request for relief, listed in the relief schedule: the gate holds it to the shape and group rules only. */
+const SHAPE_RULES = /^(lot\.shape\.|lot\.group\.)/;
 
 interface GateLot { id: string; polygon: Polygon; violations: readonly { ruleId: string }[]; requirements?: { frontage?: { value: number } }; envelope?: Polygon | null; corner?: boolean; knuckle?: boolean; pocket?: boolean; typology?: string; frontage?: number }
 interface GatePiece { polygon: Polygon; kind?: 'block' | 'remnant'; use?: string }

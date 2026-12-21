@@ -80,6 +80,12 @@ describe('compliance ledger', () => {
     expect(verdictText({ pass: 0, flex: 0, relief: 0, total: 0 })).toBe('NO LOTS YET');
     expect(/approv/i.test(verdictText(vd))).toBe(false);
   });
+  it('counts lots held for the person\'s action apart, and names them only when there are some', () => {
+    const lots = [{ id: 'a', status: 'pass' }, { id: 'b', status: 'action' }, { id: 'c', status: 'relief' }];
+    const vd = lotVerdict(lots, new Set());
+    expect(vd).toEqual({ pass: 1, flex: 0, relief: 1, action: 1, total: 3 });
+    expect(verdictText(vd)).toBe('1 PASS \u00B7 0 FLEX \u00B7 1 RELIEF \u00B7 1 TO FIX');
+  });
   it('finds the geometry a violation points at', () => {
     const blocks = [{ id: 'b1', geometry: rect(0, 0, 10, 10) }];
     expect(targetFor('b1', undefined, undefined, blocks)?.kind).toBe('block');

@@ -27,7 +27,7 @@ for (const s of MEASUREMENT_SITES) {
   const m = planMetrics(r);
   const faults = validityFaults({ lots: r.fab.lots, remnants: r.fab.remnants, row: r.roads.row, futureConnections: r.doc.accessPoints.filter((a) => a.movement === 'future-connection').map((a) => a.at), relief: false });
   const irregular = faults.filter((f) => ['notched', 'jagged', 'narrow', 'pinched-frontage', 'vertices', 'no-envelope', 'sharp-angle', 'hull', 'topology'].includes(f.kind)).length;
-  const metrics = { merged: m.mergedShare, mergedOld: m.mergedOldShare, backLand: m.backLandShare, red: m.redRemnants, oversized: m.oversized.length, irregular, openLotSized: lotSizedOpenLand(r).length, splittable: splittable(r).genuine.length, potentiallySplittable: splittable(r).potential.length, orphans: m.orphans, ms: Date.now() - t };
+  const metrics = { merged: m.mergedShare, mergedOld: m.mergedOldShare, backLand: m.backLandShare, red: m.redRemnants, oversized: m.oversized.length, irregular, openLotSized: lotSizedOpenLand(r).length, splittable: splittable(r).genuine.length, potentiallySplittable: splittable(r).potential.length, action: r.fab.lots.filter((l) => l.status === 'action').length, orphans: m.orphans, ms: Date.now() - t };
   sites[s.key] = { name: s.name, lots: m.lots, counts, metrics, entries };
   console.log(`${s.key.padEnd(7)} lots=${m.lots} ${JSON.stringify(counts)} ${JSON.stringify(metrics)}`);
 }

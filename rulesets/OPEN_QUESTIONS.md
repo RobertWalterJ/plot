@@ -201,10 +201,11 @@ Items Y1 to Y8 come from the development yield work (`src/yield`).
     item 4, a semi-detached house is two units sharing a wall, so a lone lot
     cannot carry one as drawn. The option `keepGroups` rebuilds such lots as
     detached or merges them into a neighbour; it is off by default. Please
-    confirm (a) that a semi-detached lot needs its pair on the abutting lot,
-    (b) the least units in a townhouse row, and (c) whether a lot that can be
-    neither rebuilt nor merged should show as unresolved land or stay a lot
-    marked as failing.
+    confirm (a) that a semi-detached lot needs its pair on the abutting lot and
+    (b) the least units in a townhouse row. (c) is decided (2026-12-21): a lot
+    that can be neither rebuilt nor merged stays a lot with status `action`
+    and a `lot.group.units` violation, shown red for the person to fix by hand
+    or accept (SPEC Phase 13).
 
 ## Decided (2026-12-18)
 

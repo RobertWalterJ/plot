@@ -28,21 +28,23 @@ export function groupViolations(violations: readonly Violation[]): LedgerGroup[]
   return [...by.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title));
 }
 
-export interface Verdict { pass: number; flex: number; relief: number; total: number }
+/** action: lots kept for the person to fix by hand or accept (a lone semi-detached lot, a short townhouse row). */
+export interface Verdict { pass: number; flex: number; relief: number; action?: number; total: number }
 
-/** Counts of places that pass, pass inside a flex band, or need relief. */
+/** Counts of places that pass, pass inside a flex band, need relief, or need the person's action. */
 export function lotVerdict(lots: readonly { id: string; status: string }[], flexIds: ReadonlySet<string>): Verdict {
-  let pass = 0, flex = 0, relief = 0;
+  let pass = 0, flex = 0, relief = 0, action = 0;
   for (const l of lots) {
-    if (l.status === 'relief') relief++;
+    if (l.status === 'action') action++;
+    else if (l.status === 'relief') relief++;
     else if (flexIds.has(l.id)) flex++;
     else pass++;
   }
-  return { pass, flex, relief, total: lots.length };
+  return { pass, flex, relief, ...(action ? { action } : {}), total: lots.length };
 }
 
 export const verdictText = (v: Verdict): string =>
-  v.total === 0 ? 'NO LOTS YET' : `${v.pass} PASS \u00B7 ${v.flex} FLEX \u00B7 ${v.relief} RELIEF`;
+  v.total === 0 ? 'NO LOTS YET' : `${v.pass} PASS \u00B7 ${v.flex} FLEX \u00B7 ${v.relief} RELIEF${v.action ? ` \u00B7 ${v.action} TO FIX` : ''}`;
 
 /** What a violation's geometryRef points at. */
 export type Target =

@@ -68,7 +68,8 @@ export interface SubScene {
 /**
  * Blocks, parking, lots and envelopes, then rights-of-way above them, then
  * labels on top (lot numbers appear once they are legible). Colours come from
- * the theme; compliance (colourBy 'status') adds a red hatch and outline to relief lots.
+ * the theme; compliance (colourBy 'status') adds a red hatch and outline to relief lots. A lot held for the person's
+ * action (a lone semi-detached lot, a short townhouse row) always gets a heavy red outline and cross-hatch.
  */
 export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: View) {
   const C = colours();
@@ -125,6 +126,18 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
         g.fill();
       }
     }
+  }
+
+  const actionHatch = hatchPattern(g, C.red, undefined, { cross: true, alpha: 0.5 });
+  for (const l of lots) {
+    if (l.status !== 'action') continue;
+    g.beginPath();
+    ringPath(g, l.polygon.outer, v);
+    g.fillStyle = actionHatch;
+    g.fill();
+    g.lineWidth = 2;
+    g.strokeStyle = C.red;
+    g.stroke();
   }
 
   for (const r of s.remnants) {

@@ -45,7 +45,7 @@ describe('property: keepGroups leaves no semi-detached lot without its pair', ()
   const mix: Typology[] = [{ id: 'detached', kind: 'detached', zone: 'RD', share: 50 }, { id: 'semi', kind: 'semi-detached', zone: 'RS', share: 50 }];
   /** Two lots share a side line when a thin buffer of one overlaps the other by more than a sliver. */
   const sides = (a: Polygon, b: Polygon) => area(intersection(offset([a], 0.05), [b])) > 0.05;
-  it('lots and leftover partition the block; every lot passes; every semi lot has a semi neighbour', async () => {
+  it('lots and leftover partition the block; every lot passes or is held for action; every other semi lot has a semi neighbour', async () => {
     const skew = fc.integer({ min: -25, max: 25 });
     await fc.assert(fc.property(fc.integer({ min: 40, max: 200 }), fc.integer({ min: 30, max: 50 }), skew, skew, fc.boolean(), (w, d, sw, se, run) => {
       const block = polygon([pt(0, 0), pt(w, 0), pt(w + se, d), pt(sw, d)]);
@@ -54,9 +54,15 @@ describe('property: keepGroups leaves no semi-detached lot without its pair', ()
       const pieces = [...res.lots.map((l) => l.polygon), ...res.remnants.map((r) => r.polygon)];
       expect(Math.abs(area(pieces) - polygonArea(block))).toBeLessThan(TOL);
       expect(area(difference([block], union(pieces)))).toBeLessThan(TOL);
-      for (const l of res.lots) expect(lotFaults(l as never, row), l.id).toEqual([]);
+      // A lot none of the fixes could make whole is kept for the person's action: it carries the group violation, and
+      // the gate faults it for that alone.
+      for (const l of res.lots) {
+        if (l.status !== 'action') { expect(lotFaults(l as never, row), l.id).toEqual([]); continue; }
+        expect(l.violations.some((v) => v.ruleId === 'lot.group.units' && v.provided < v.required && v.geometryRef === l.id), l.id).toBe(true);
+        expect(lotFaults(l as never, row).map((f) => [f.kind, f.detail]), l.id).toEqual([['lot-rule', 'lot.group.units']]);
+      }
       const semis = res.lots.filter((l) => l.kind === 'semi-detached');
-      for (const l of semis) expect(semis.some((m) => m !== l && sides(l.polygon, m.polygon)), l.id).toBe(true);
+      for (const l of semis.filter((x) => x.status !== 'action')) expect(semis.some((m) => m !== l && sides(l.polygon, m.polygon)), l.id).toBe(true);
     }), { numRuns: 20, seed: 11 });
   }, 300_000);
 });
