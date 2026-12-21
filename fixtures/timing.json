@@ -10,17 +10,17 @@
    "blocks": 2,
    "lots": 145,
    "ms": {
-    "total": 63728,
+    "total": 15551,
     "streets": 0,
-    "blocks": 101,
-    "lots": 63626
+    "blocks": 117,
+    "lots": 15433
    },
    "first": {
     "lots": 139,
     "pending": 4,
     "ms": {
-     "total": 5992,
-     "lots": 5976
+     "total": 5568,
+     "lots": 5551
     }
    }
   },
@@ -29,17 +29,17 @@
    "blocks": 2,
    "lots": 147,
    "ms": {
-    "total": 82062,
-    "streets": 1351,
-    "blocks": 20,
-    "lots": 80691
+    "total": 19002,
+    "streets": 1169,
+    "blocks": 16,
+    "lots": 17816
    },
    "first": {
     "lots": 138,
     "pending": 5,
     "ms": {
-     "total": 6559,
-     "lots": 5355
+     "total": 6347,
+     "lots": 5261
     }
    }
   },
@@ -48,17 +48,17 @@
    "blocks": 3,
    "lots": 107,
    "ms": {
-    "total": 15770,
-    "streets": 270,
-    "blocks": 12,
-    "lots": 15487
+    "total": 6248,
+    "streets": 294,
+    "blocks": 11,
+    "lots": 5942
    },
    "first": {
     "lots": 89,
     "pending": 4,
     "ms": {
-     "total": 3142,
-     "lots": 2861
+     "total": 2378,
+     "lots": 2093
     }
    }
   },
@@ -67,17 +67,17 @@
    "blocks": 2,
    "lots": 114,
    "ms": {
-    "total": 170,
-    "streets": 14,
+    "total": 209,
+    "streets": 18,
     "blocks": 1,
-    "lots": 154
+    "lots": 189
    },
    "first": {
     "lots": 114,
     "pending": 0,
     "ms": {
-     "total": 162,
-     "lots": 154
+     "total": 185,
+     "lots": 175
     }
    }
   },
@@ -86,17 +86,17 @@
    "blocks": 4,
    "lots": 137,
    "ms": {
-    "total": 7631,
-    "streets": 604,
+    "total": 3755,
+    "streets": 663,
     "blocks": 4,
-    "lots": 7022
+    "lots": 3087
    },
    "first": {
     "lots": 119,
     "pending": 6,
     "ms": {
-     "total": 2615,
-     "lots": 2007
+     "total": 1926,
+     "lots": 1293
     }
    }
   },
@@ -105,17 +105,17 @@
    "blocks": 8,
    "lots": 183,
    "ms": {
-    "total": 1525,
-    "streets": 4,
-    "blocks": 7,
-    "lots": 1514
+    "total": 837,
+    "streets": 3,
+    "blocks": 6,
+    "lots": 828
    },
    "first": {
     "lots": 182,
     "pending": 1,
     "ms": {
-     "total": 1218,
-     "lots": 1210
+     "total": 659,
+     "lots": 652
     }
    }
   },
@@ -124,17 +124,17 @@
    "blocks": 2,
    "lots": 82,
    "ms": {
-    "total": 22337,
-    "streets": 26,
-    "blocks": 7,
-    "lots": 22304
+    "total": 5627,
+    "streets": 18,
+    "blocks": 5,
+    "lots": 5604
    },
    "first": {
     "lots": 69,
     "pending": 8,
     "ms": {
-     "total": 1489,
-     "lots": 1473
+     "total": 952,
+     "lots": 933
     }
    }
   },
@@ -143,17 +143,17 @@
    "blocks": 11,
    "lots": 192,
    "ms": {
-    "total": 122851,
+    "total": 30257,
     "streets": 3,
-    "blocks": 14,
-    "lots": 122833
+    "blocks": 8,
+    "lots": 30245
    },
    "first": {
     "lots": 176,
     "pending": 5,
     "ms": {
-     "total": 3321,
-     "lots": 3310
+     "total": 2182,
+     "lots": 2172
     }
    }
   },
@@ -162,17 +162,17 @@
    "blocks": 2,
    "lots": 83,
    "ms": {
-    "total": 59713,
-    "streets": 14,
-    "blocks": 12,
-    "lots": 59686
+    "total": 16765,
+    "streets": 13,
+    "blocks": 10,
+    "lots": 16742
    },
    "first": {
     "lots": 65,
     "pending": 10,
     "ms": {
-     "total": 5263,
-     "lots": 5233
+     "total": 2425,
+     "lots": 2402
     }
    }
   },
@@ -181,17 +181,17 @@
    "blocks": 2,
    "lots": 73,
    "ms": {
-    "total": 64088,
-    "streets": 237,
-    "blocks": 7,
-    "lots": 63844
+    "total": 14388,
+    "streets": 188,
+    "blocks": 5,
+    "lots": 14195
    },
    "first": {
     "lots": 64,
     "pending": 7,
     "ms": {
-     "total": 1563,
-     "lots": 1387
+     "total": 956,
+     "lots": 772
     }
    }
   },
@@ -200,17 +200,17 @@
    "blocks": 2,
    "lots": 93,
    "ms": {
-    "total": 9898,
-    "streets": 418,
+    "total": 4552,
+    "streets": 395,
     "blocks": 6,
-    "lots": 9474
+    "lots": 4151
    },
    "first": {
     "lots": 90,
     "pending": 6,
     "ms": {
-     "total": 4500,
-     "lots": 4090
+     "total": 2806,
+     "lots": 2399
     }
    }
   }
