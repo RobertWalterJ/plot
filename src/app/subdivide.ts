@@ -127,6 +127,8 @@ export interface FabricRequest {
   lotLineOverrides?: LotLineOverride[];
   /** Confirmed access points, for the right-in, right-out only check (SPEC 4.4). */
   access?: SiteAccess[];
+  /** 'defer' gives a first layout at once, leaving the leftover search to a second run (LotInput.leftovers, SPEC Phase 14). */
+  leftovers?: 'resolve' | 'defer';
 }
 
 export type PlacedMassing = MassingResult & { block: number; blockId: string; polygon: Polygon };
@@ -297,7 +299,7 @@ export function computeFabric(q: FabricRequest): FabricResult {
       const res: LotResult = generateLots({
         blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules, mode: b.mode,
         resolveOptions, startNumber: lots.length + 1, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio,
-        exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, lotLineOverrides: q.lotLineOverrides,
+        exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, lotLineOverrides: q.lotLineOverrides, leftovers: q.leftovers,
         openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && r.use !== 'walkway').map((r) => r.polygon),
       });
       for (const l of res.lots) lots.push({ ...l, blockId: jobs[l.block - 1]!.id });

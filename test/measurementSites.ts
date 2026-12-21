@@ -5,7 +5,7 @@
  */
 import { pt, type Pt } from '../src/geometry/index.ts';
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from '../src/app/sample.ts';
-import { runLayout, type Layout, type StageTimes } from './fabricChecks.ts';
+import { runLayout, type Layout, type RunOptions } from './fabricChecks.ts';
 import { fixtureAccess, readJson } from './helpers.ts';
 
 const ring = (f: string): Pt[] => (readJson(f) as { site: number[][] }).site.map(([x, y]) => pt(x!, y!));
@@ -15,7 +15,7 @@ const RECT = [pt(0, 0), pt(320, 0), pt(320, 240), pt(0, 240)];
 const TRAPEZOID = [pt(0, 0), pt(320, 0), pt(320, 217), pt(0, 268)];
 const oneAccess = (r: readonly Pt[], edge: number) => [{ id: 'a0', at: along(r, edge, 0.25), externalClass: 'major-local', movement: 'full' }] as never;
 
-export const MEASUREMENT_SITES: { key: string; name: string; make: (times?: StageTimes) => Layout }[] = [
+export const MEASUREMENT_SITES: { key: string; name: string; make: (o?: RunOptions) => Layout }[] = [
   { key: 'suburb', name: 'Sample suburb', make: (t) => runLayout(SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS as never, 'curvilinear', undefined, undefined, t) },
   { key: 'curv', name: 'curvilinear-site', make: (t) => runLayout(ring('fixtures/curvilinear-site.json'), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-site.json'), t) },
   { key: 'L', name: 'curvilinear-l-site', make: (t) => runLayout(ring('fixtures/curvilinear-l-site.json'), 'propose', 'curvilinear', undefined, fixtureAccess('fixtures/curvilinear-l-site.json'), t) },

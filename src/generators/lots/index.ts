@@ -105,6 +105,12 @@ export interface LotInput {
    * (docs/proposals/decision.md, Step 1 progress). On by default; false turns it off.
    */
   keepGroups?: boolean;
+  /**
+   * 'defer' skips the search for lots on street land the strips left open (the slow part of a layout, SPEC Phase 14):
+   * land the search would try comes back as a remnant with reason PENDING, for a run with 'resolve' (the default) to
+   * settle. With no PENDING remnant, the result is the one 'resolve' gives.
+   */
+  leftovers?: 'resolve' | 'defer';
   /** Land that is not lot land (SPEC 21.13): conveyed widenings, reserves and daylight triangles, limit-line areas, through-ways. Taken out of the blocks before lots are cut, so lot areas exclude it. */
   exclusions?: Polygon[];
   /** Regions that constrain buildings, not lots (SPEC 21.13): easements and kept rights-of-way. Lots run over them; building envelopes keep off. */
@@ -325,6 +331,7 @@ const BACK_LAND = 'Back land: no usable street frontage and no legal lot fits. U
 /** A leftover block that fronts a street but holds no legal lot: shown to the person as an open space candidate. */
 export const OPEN_SPACE_CANDIDATE = 'Open space candidate: fronts a street but no legal lot fits here. Use as park, landscape or walkway, or change the street layout.';
 export const BEHIND_LOTS = 'Land behind the lots, along the edge of the lot block: it joins the open space block beside it.';
+export const PENDING = 'Still working: street land with room for a lot, not yet searched for one.';
 export const UNRESOLVED = 'Unresolved: fronts a street with room for a lot, but no legal lot could be cut here. Change the street layout or cut it by hand.';
 export const NO_PUBLIC_ACCESS = 'Block: wide enough for a park, but no public access (no frontage on a public street and no public walkway block to one).';
 export const FUTURE_BLOCK = 'Block held for future development: fronts a public street but is too short or irregular for a lot.';
@@ -1836,12 +1843,15 @@ export function generateLots(input: LotInput): LotResult {
     const failedAt = new Map<string, string>();
     const ringKey = (q: Polygon) => q.outer.map((v) => `${v.x},${v.y}`).join(';');
     const blockState = () => [...built[pi]!.map((b) => ringKey(b.lot.polygon)), '|', ...rest.map((x) => ringKey(x.q))].join('/');
+    const defer = input.leftovers === 'defer';
+    // Deferred, the loop runs once to fill lattice holes and searches nothing: a piece it would search is PENDING below.
+    const tried = (q: Polygon) => !crumb(q) && frontageOf(q, rowUnion) >= leastFrontage - 1e-9 && polygonArea(q) >= leastArea - 1e-9;
     for (let round = 0, more = true; more && round < RECUT_ROUNDS; round++) { more = false;
     for (const r of [...rest]) {
       // A hole of the boolean lattice inside a piece (a millionth of a square metre) is filled: it is part of the piece,
       // and a piece with a hole is never cut.
       if (r.q.holes.some((h) => Math.abs(signedArea(h)) < LATTICE_HOLE)) r.q = { outer: r.q.outer, holes: r.q.holes.filter((h) => Math.abs(signedArea(h)) >= LATTICE_HOLE) };
-      if (crumb(r.q) || frontageOf(r.q, rowUnion) < leastFrontage - 1e-9 || polygonArea(r.q) < leastArea - 1e-9) continue;
+      if (!tried(r.q) || defer) continue;
       const key = ringKey(r.q), state = blockState();
       if (failedAt.get(key) === state) continue;
       backOpen.length = 0;
@@ -1856,6 +1866,7 @@ export function generateLots(input: LotInput): LotResult {
     splitLarge(built[pi]!, block);
     if (input.keepGroups !== false) keepGroups(built[pi]!, block);
     for (const { q } of rest) {
+      if (defer && tried(q)) { remnants.push({ polygon: q, kind: 'remnant', reason: PENDING }); continue; }
       // Street land with room for a lot that no legal lot could be cut from is a failure of the layout, shown as one
       // (SPEC 7.3): never passed off as a park. The person changes the street layout or cuts it by hand. The one
       // exception is a park behind a neck (parkAtNeck): a lot cut at the neck would landlock the park.

@@ -10,6 +10,7 @@ import type { Measures } from '../core/scenarios.ts';
 import type { Doc } from './docmodel.ts';
 import { computeGrading, computeTerrain, type GradingRequest, type GradingRun, type TerrainResult } from './gradeRun.ts';
 import type { Ground } from './ground.ts';
+import { PENDING } from '../generators/lots/index.ts';
 import { computeFabric, computeRoads, computeScenario, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
 
 /** One worker module runs every generator; each request says which. */
@@ -36,7 +37,7 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
 export type WorkerResponse =
   | { id: number; ok: true; kind: 'parking'; result: ParkingResult; wallMs: number }
   | { id: number; ok: true; kind: 'roads'; result: RoadResult; wallMs: number }
-  | { id: number; ok: true; kind: 'fabric'; result: FabricResult; wallMs: number }
+  | { id: number; ok: true; kind: 'fabric'; result: FabricResult; wallMs: number; partial?: boolean }
   | { id: number; ok: true; kind: 'scenario'; result: Measures; wallMs: number }
   | { id: number; ok: true; kind: 'terrain'; result: TerrainResult | null; wallMs: number }
   | { id: number; ok: true; kind: 'grading'; result: GradingRun; wallMs: number }
@@ -61,7 +62,13 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
     } else if (q.kind === 'scenario') {
       send({ id: q.id, ok: true, kind: 'scenario', result: computeScenario(q.doc), wallMs: performance.now() - t0 });
     } else {
-      send({ id: q.id, ok: true, kind: 'fabric', result: computeFabric(q), wallMs: performance.now() - t0 });
+      // First layout at once, then the leftover search behind it (SPEC Phase 14). A first layout with nothing pending is
+      // the finished one. A newer request restarts the worker, which stops the search.
+      if (q.leftovers) { send({ id: q.id, ok: true, kind: 'fabric', result: computeFabric(q), wallMs: performance.now() - t0 }); return; }
+      const first = computeFabric({ ...q, leftovers: 'defer' });
+      if (!first.remnants.some((r) => r.reason === PENDING)) { send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0 }); return; }
+      send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0, partial: true });
+      send({ id: q.id, ok: true, kind: 'fabric', result: computeFabric({ ...q, leftovers: 'resolve' }), wallMs: performance.now() - t0 });
     }
   } catch (err) {
     send({ id: q.id, ok: false, error: err instanceof Error ? err.message : String(err) });

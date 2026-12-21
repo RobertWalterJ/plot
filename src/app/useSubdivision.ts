@@ -94,7 +94,8 @@ export function useSubdivision() {
         lotLineOverrides: d.lotLineRoles,
         access: d.accessPoints,
       }, (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined }),
-      (error) => useStore.getState().setSub({ fabricStatus: 'error', error }));
+      (error) => useStore.getState().setSub({ fabricStatus: 'error', error }),
+      (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'resolving', fabricStale: false, error: undefined }));
     }, DEFAULTS.regenerateDelayMs);
     return () => clearTimeout(timer);
     // jobs and the mix are tracked by content so that unrelated edits do not regenerate.

@@ -16,7 +16,8 @@ export function createRunner() {
   let busy = false;
   let seq = 0;
   return {
-    run<K extends WorkerRequest['kind']>(kind: K, body: Body<K>, onOk: (r: Ok<K>) => void, onError: (message: string) => void) {
+    /** onPartial takes an early answer the worker sends before its last one (a first layout, SPEC Phase 14). */
+    run<K extends WorkerRequest['kind']>(kind: K, body: Body<K>, onOk: (r: Ok<K>) => void, onError: (message: string) => void, onPartial?: (r: Ok<K>) => void) {
       const id = ++seq;
       if (busy && worker) { worker.terminate(); worker = null; }
       const w = (worker ??= newWorker());
@@ -24,6 +25,7 @@ export function createRunner() {
       w.onmessage = (e: MessageEvent<WorkerResponse>) => {
         const r = e.data;
         if (r.id !== seq) return;
+        if (r.ok && 'partial' in r && r.partial) { onPartial?.(r as Ok<K>); return; }
         busy = false;
         if (r.ok) onOk(r as Ok<K>); else onError(r.error);
       };

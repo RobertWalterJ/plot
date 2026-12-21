@@ -122,7 +122,8 @@ export interface SubState {
   status: 'idle' | 'running' | 'done' | 'error';
   roads?: RoadResult;
   fabric?: FabricResult;
-  fabricStatus: 'idle' | 'running' | 'done' | 'error';
+  /** 'resolving': a first layout is shown while the leftover search runs (SPEC Phase 14). */
+  fabricStatus: 'idle' | 'running' | 'resolving' | 'done' | 'error';
   /** True from the moment an edit makes the lots out of date until the new ones arrive. */
   fabricStale?: boolean;
   error?: string;

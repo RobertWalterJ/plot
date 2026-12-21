@@ -104,7 +104,7 @@ try {
   const more = (id) => openMore(page, id);
   /** Yield and scenarios is a tab of the Check card. */
   const scen = async () => { await go(4); await page.getByTestId('check-tab-yield').click(); await page.getByTestId('yield-tab-scenarios').click(); };
-  const settled = () => page.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+  const settled = () => page.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 30000 });
   const lotsNow = () => page.evaluate(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent));
   const unitsOf = () => page.evaluate(() => Number(document.querySelector('[data-testid="strip-units"]')?.textContent));
 
@@ -262,7 +262,7 @@ try {
   await page.waitForFunction((n) => document.querySelectorAll('[data-testid="zone-row"]').length === n, blocksBefore, { timeout: 15000 });
   check(true, 'undo removes the street and restores the blocks');
   // Lots and mix must return exactly to the values from before the street was drawn.
-  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) === n && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', before.lots, { timeout: 30000 });
+  await page.waitForFunction((n) => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) === n && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', before.lots, { timeout: 30000 });
   await go(4);
   const after = await readStats();
   check(after.lots === before.lots, `after undo the lot count is back to ${before.lots} (${after.lots})`);
@@ -794,7 +794,7 @@ try {
     if (viewport.width < 700) await pg.getByTestId('sheet-handle').click();
     await pg.getByTestId('empty-sample').click();
     await pg.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 200, null, { timeout: 30000 });
-    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 30000 });
     await after?.(pg);
     await pg.waitForTimeout(400);
     mkdirSync(dirname(file), { recursive: true });
@@ -845,7 +845,7 @@ try {
     check(await pg.getByRole('button', { name: 'Draw a boundary' }).isVisible(), 'the collapsed sheet shows the primary action');
     await pg.getByTestId('sheet-handle').click();
     await pg.getByTestId('empty-sample').click();
-    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 30000 });
     check((await pg.getByTestId('card-3').getByTestId('results-strip').count()) === 1, 'the results strip sits in the sheet header');
     check((await pg.getByTestId('step-1').innerText()).includes('\u2713'), 'a finished step shows a check mark in the rail');
     await ctx.close();
@@ -867,7 +867,7 @@ try {
     const lotsOf = () => pg.evaluate(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent));
     await pg.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 20, null, { timeout: 30000 });
     await pg.getByTestId('pattern-chip-curvilinear').click();
-    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 30000 });
     const n = await lotsOf();
     check(n > 20, `the sample suburb with the Curvilinear pattern has lots (${n})`);
     check((await pg.getByTestId('pattern-chip-curvilinear').getAttribute('aria-pressed')) === 'true', 'the Curvilinear chip is pressed');
@@ -909,7 +909,7 @@ try {
     await pg.getByTestId('palette-input').press('Enter');
     await pg.waitForFunction(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent) > 20, null, { timeout: 30000 });
     await pg.getByTestId('pattern-chip-curvilinear').click();
-    const settledStyle = () => pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 60000 });
+    const settledStyle = () => pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 60000 });
     await settledStyle();
     check((await pg.getByTestId('layout-style').getByRole('button').count()) === 3, 'the layout style is one control with three choices');
     check((await pg.getByTestId('layout-style-hierarchy').getAttribute('aria-pressed')) === 'true', 'the hierarchy is the default layout style');
@@ -992,7 +992,7 @@ try {
       const { ctx, pg, errs } = await withProject(L_ACCESS);
       await pg.getByTestId('curves-propose').click();
       await pg.waitForFunction(() => (JSON.parse(localStorage.getItem('plot:project') ?? '{}').doc?.streets ?? []).length > 0, null, { timeout: 60000 });
-      await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 60000 });
+      await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 60000 });
       await pg.mouse.move(1150, 740);
       await pg.waitForTimeout(300);
       await pg.screenshot({ path: `${SHOTS}/p7c-L.png` });
@@ -1015,7 +1015,7 @@ try {
     pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
     await pg.goto(url);
     await pg.waitForSelector('[data-testid="canvas"] canvas');
-    const stale0 = () => pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    const stale0 = () => pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 30000 });
     const gradeDone = () => pg.waitForFunction(() => /done/i.test(document.querySelector('[data-testid="grade-status"]')?.textContent ?? ''), null, { timeout: 60000 });
     const moreOpen = async (id) => { const t = pg.getByTestId(`more-${id}`); if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click(); };
     const text = (id) => pg.getByTestId(id).innerText();
@@ -1382,7 +1382,7 @@ try {
     await pg.getByTestId('clear-site').click();
     await pg.waitForSelector('[data-testid="empty-sample"]');
     await pg.getByTestId('empty-sample').click();
-    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 30000 });
     await go1(pg);
     await openMore(pg, 'access');
     // The sample comes with two invented access points: take them out first.
@@ -1402,7 +1402,7 @@ try {
     check(await pg.evaluate(() => (localStorage.getItem('plot:project') ?? '').includes('"accessPoints":[{')), 'access points are saved with the project');
 
     // Lot line roles: interior side to exterior side changes the setback with no other edit.
-    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 30000 });
     // An attached interior side (no yard) on the first of a few semi-detached lots: as an exterior side it takes the
     // side yard. An open interior side can take the same yard as an exterior side, so it would show no change.
     let k = -1, before = '', lotsBefore = '';
@@ -1420,12 +1420,12 @@ try {
       before = await pg.getByTestId('lot-line-setback').nth(k).innerText();
       lotsBefore = await pg.evaluate(() => document.querySelector('[data-testid="strip-lots"]')?.textContent);
       await pg.getByTestId('lot-line-role').nth(k).selectOption('exteriorSide');
-      await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+      await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 30000 });
       await pg.waitForTimeout(300);
       if ((await pg.getByTestId('lot-line-setback').nth(k).innerText()) !== before) break;
       // Same yard for both roles in this zone: put the role back and try the next lot.
       await pg.getByTestId('lot-line-role').nth(k).selectOption('interiorSide');
-      await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 30000 });
+      await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-resolving') !== '1', null, { timeout: 30000 });
       await pg.keyboard.press('Escape'); await pg.keyboard.press('Escape');
     }
     check(k >= 0, 'the lot lists each line with its role');

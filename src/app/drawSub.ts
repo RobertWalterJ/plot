@@ -1,4 +1,5 @@
 import { centroid, labelPoint, type Polygon } from '../geometry/index.ts';
+import { PENDING } from '../generators/lots/index.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import { drawLayout, fillAlpha, fillPolys, hatchPattern, labelBox, mixHex, monoFont, ringPath, worldToScreen } from './draw.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -26,7 +27,7 @@ export interface SubScene {
   h: number;
   blocks: { id: string; polygon: Polygon; program?: ProgramKind; name: string }[];
   lots: PlacedLot[];
-  remnants: { polygon: Polygon; use?: 'park' | 'walkway' | 'landscape' | 'conservation' }[];
+  remnants: { polygon: Polygon; use?: 'park' | 'walkway' | 'landscape' | 'conservation'; reason?: string }[];
   parking: BlockParking[];
   row: Polygon[];
   streets: Street[];
@@ -146,9 +147,11 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     // Parks and landscape blocks read as open space, walkways as walkways; the rest as leftover land.
     g.fillStyle = r.use === 'park' || r.use === 'landscape' || r.use === 'conservation' ? C.open : r.use === 'walkway' ? C.walkway : C.remnant;
     g.fill();
-    g.setLineDash([4, 3]);
-    g.lineWidth = 1;
-    g.strokeStyle = C.outline;
+    // Land still being searched for lots (SPEC Phase 14) is outlined in the working colour until the search ends.
+    const pending = r.reason === PENDING;
+    g.setLineDash(pending ? [2, 2] : [4, 3]);
+    g.lineWidth = pending ? 1.5 : 1;
+    g.strokeStyle = pending ? C.access : C.outline;
     g.stroke();
     g.setLineDash([]);
   }

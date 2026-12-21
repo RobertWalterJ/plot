@@ -1,4 +1,5 @@
 import { Fragment, useMemo } from 'react';
+import { PENDING } from '../../generators/lots/index.ts';
 import { polygonArea } from '../../geometry/index.ts';
 import { areaByProgram } from '../../core/zones.ts';
 import { typologyFill } from '../theme.ts';
@@ -50,6 +51,7 @@ export function SubStatsPanel() {
       )}
 
       {sub.fabricStatus === 'running' && <p className="muted">Laying out lots...</p>}
+      {sub.fabricStatus === 'resolving' && <p className="muted" data-testid="lots-resolving">Still working on {fabric?.remnants.filter((r) => r.reason === PENDING).length ?? 0} piece(s) of leftover street land (outlined in blue). The lots shown are final unless they touch one.</p>}
       {fabric && fabric.lots.length > 0 && (
         <>
           <dl className="facts">

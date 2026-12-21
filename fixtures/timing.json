@@ -10,10 +10,18 @@
    "blocks": 2,
    "lots": 145,
    "ms": {
-    "total": 70220,
+    "total": 63728,
     "streets": 0,
-    "blocks": 111,
-    "lots": 70108
+    "blocks": 101,
+    "lots": 63626
+   },
+   "first": {
+    "lots": 139,
+    "pending": 4,
+    "ms": {
+     "total": 5992,
+     "lots": 5976
+    }
    }
   },
   "curv": {
@@ -21,10 +29,18 @@
    "blocks": 2,
    "lots": 147,
    "ms": {
-    "total": 85053,
-    "streets": 1881,
-    "blocks": 30,
-    "lots": 83141
+    "total": 82062,
+    "streets": 1351,
+    "blocks": 20,
+    "lots": 80691
+   },
+   "first": {
+    "lots": 138,
+    "pending": 5,
+    "ms": {
+     "total": 6559,
+     "lots": 5355
+    }
    }
   },
   "L": {
@@ -32,10 +48,18 @@
    "blocks": 3,
    "lots": 107,
    "ms": {
-    "total": 16320,
-    "streets": 365,
-    "blocks": 16,
-    "lots": 15939
+    "total": 15770,
+    "streets": 270,
+    "blocks": 12,
+    "lots": 15487
+   },
+   "first": {
+    "lots": 89,
+    "pending": 4,
+    "ms": {
+     "total": 3142,
+     "lots": 2861
+    }
    }
   },
   "narrow": {
@@ -43,10 +67,18 @@
    "blocks": 2,
    "lots": 114,
    "ms": {
-    "total": 199,
-    "streets": 18,
+    "total": 170,
+    "streets": 14,
     "blocks": 1,
-    "lots": 180
+    "lots": 154
+   },
+   "first": {
+    "lots": 114,
+    "pending": 0,
+    "ms": {
+     "total": 162,
+     "lots": 154
+    }
    }
   },
   "h10": {
@@ -54,10 +86,18 @@
    "blocks": 4,
    "lots": 137,
    "ms": {
-    "total": 9950,
-    "streets": 778,
-    "blocks": 5,
-    "lots": 9167
+    "total": 7631,
+    "streets": 604,
+    "blocks": 4,
+    "lots": 7022
+   },
+   "first": {
+    "lots": 119,
+    "pending": 6,
+    "ms": {
+     "total": 2615,
+     "lots": 2007
+    }
    }
   },
   "g10": {
@@ -65,10 +105,18 @@
    "blocks": 8,
    "lots": 183,
    "ms": {
-    "total": 1524,
-    "streets": 5,
-    "blocks": 11,
-    "lots": 1508
+    "total": 1525,
+    "streets": 4,
+    "blocks": 7,
+    "lots": 1514
+   },
+   "first": {
+    "lots": 182,
+    "pending": 1,
+    "ms": {
+     "total": 1218,
+     "lots": 1210
+    }
    }
   },
   "c10": {
@@ -76,10 +124,18 @@
    "blocks": 2,
    "lots": 82,
    "ms": {
-    "total": 25701,
-    "streets": 20,
-    "blocks": 5,
-    "lots": 25676
+    "total": 22337,
+    "streets": 26,
+    "blocks": 7,
+    "lots": 22304
+   },
+   "first": {
+    "lots": 69,
+    "pending": 8,
+    "ms": {
+     "total": 1489,
+     "lots": 1473
+    }
    }
   },
   "gS": {
@@ -87,10 +143,18 @@
    "blocks": 11,
    "lots": 192,
    "ms": {
-    "total": 134358,
-    "streets": 2,
-    "blocks": 9,
-    "lots": 134347
+    "total": 122851,
+    "streets": 3,
+    "blocks": 14,
+    "lots": 122833
+   },
+   "first": {
+    "lots": 176,
+    "pending": 5,
+    "ms": {
+     "total": 3321,
+     "lots": 3310
+    }
    }
   },
   "cS": {
@@ -98,10 +162,18 @@
    "blocks": 2,
    "lots": 83,
    "ms": {
-    "total": 54513,
-    "streets": 13,
-    "blocks": 11,
-    "lots": 54488
+    "total": 59713,
+    "streets": 14,
+    "blocks": 12,
+    "lots": 59686
+   },
+   "first": {
+    "lots": 65,
+    "pending": 10,
+    "ms": {
+     "total": 5263,
+     "lots": 5233
+    }
    }
   },
   "rect": {
@@ -109,10 +181,18 @@
    "blocks": 2,
    "lots": 73,
    "ms": {
-    "total": 78826,
-    "streets": 196,
-    "blocks": 9,
-    "lots": 78621
+    "total": 64088,
+    "streets": 237,
+    "blocks": 7,
+    "lots": 63844
+   },
+   "first": {
+    "lots": 64,
+    "pending": 7,
+    "ms": {
+     "total": 1563,
+     "lots": 1387
+    }
    }
   },
   "trap": {
@@ -120,10 +200,18 @@
    "blocks": 2,
    "lots": 93,
    "ms": {
-    "total": 9631,
-    "streets": 485,
-    "blocks": 10,
-    "lots": 9136
+    "total": 9898,
+    "streets": 418,
+    "blocks": 6,
+    "lots": 9474
+   },
+   "first": {
+    "lots": 90,
+    "pending": 6,
+    "ms": {
+     "total": 4500,
+     "lots": 4090
+    }
    }
   }
  }
