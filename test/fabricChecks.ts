@@ -5,7 +5,7 @@
  */
 import { closestOnSegment, intersection, labelPoint, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../src/geometry/index.ts';
 import { DEFAULT_VALIDITY_PARAMS } from '../src/generators/lots/validity.ts';
-import { DEFAULT_OPEN_SPACE_PARAMS } from '../src/generators/lots/index.ts';
+import { DEFAULT_OPEN_SPACE_PARAMS, type LotCache } from '../src/generators/lots/index.ts';
 import { freshDoc, makeRoot, bindingFor, centrelinesOf, defaultPresetIds, type Doc, type Street } from '../src/app/docmodel.ts';
 import { applyPattern, curvedStreets } from '../src/app/pattern.ts';
 import { findPattern } from '../src/principles/presets.ts';
@@ -25,9 +25,9 @@ export type Layout = ReturnType<typeof runLayout>;
 /** Milliseconds per stage of runLayout, for the timing harness (scripts/timing.ts). */
 export interface StageTimes { streets: number; roads: number; fabric: number }
 /** Options for runLayout: stage times to fill in, and whether the leftover search runs (SPEC Phase 14). */
-export interface RunOptions { times?: StageTimes; leftovers?: 'resolve' | 'defer' }
+export interface RunOptions { times?: StageTimes; leftovers?: 'resolve' | 'defer'; cache?: LotCache; ownMix?: boolean }
 
-export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], { times, leftovers }: RunOptions = {}) {
+export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], { times, leftovers, cache, ownMix }: RunOptions = {}) {
   let doc: Doc = freshDoc();
   doc = { ...doc, mode: 'subdivision', boundary: site, engineeringId: 'toronto-dips/local-streets', streets: [], zones: makeRoot(site, 'subdivision'), accessPoints: accessPoints.map((a) => ({ ...a, at: { ...a.at } })) };
   const preset = patternId ? findPattern(patternId) : undefined;
@@ -52,8 +52,8 @@ export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', pa
   const jobs = roads.blocks.map((p, i) => ({ id: `b${i}`, name: `B${i + 1}`, polygon: p, program: 'lot_fabric' as const, binding }));
   const fab = computeFabric({
     blocks: jobs, row: roads.row, typologies: doc.lotMix.typologies, mixBasis: doc.lotMix.mixBasis, parkingParams: toParkingParams(doc.params),
-    maxLotDepth: doc.maxLotDepth ?? undefined, lotDepth: DEFAULTS.lotDepth, maxDepthRatio: DEFAULTS.maxDepthRatio, principles: buildPrinciples(doc, roads), leftovers,
-  });
+    maxLotDepth: doc.maxLotDepth ?? undefined, lotDepth: DEFAULTS.lotDepth, maxDepthRatio: DEFAULTS.maxDepthRatio, principles: buildPrinciples(doc, roads), leftovers, ownMix,
+  }, cache);
   if (times) times.fabric = performance.now() - t2;
   return { doc, roads, fab, notes };
 }

@@ -10,8 +10,8 @@ import type { Measures } from '../core/scenarios.ts';
 import type { Doc } from './docmodel.ts';
 import { computeGrading, computeTerrain, type GradingRequest, type GradingRun, type TerrainResult } from './gradeRun.ts';
 import type { Ground } from './ground.ts';
-import { PENDING } from '../generators/lots/index.ts';
-import { computeFabric, computeRoads, computeScenario, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
+import { LotCache, PENDING } from '../generators/lots/index.ts';
+import { computeRoads, fabricSteps, computeScenario, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
 
 /** One worker module runs every generator; each request says which. */
 export type WorkerRequest = { custom?: CustomEntry[] } & (
@@ -41,7 +41,9 @@ export type WorkerResponse =
   | { id: number; ok: true; kind: 'scenario'; result: Measures; wallMs: number }
   | { id: number; ok: true; kind: 'terrain'; result: TerrainResult | null; wallMs: number }
   | { id: number; ok: true; kind: 'grading'; result: GradingRun; wallMs: number }
-  | { id: number; ok: false; error: string };
+  | { id: number; ok: false; error: string }
+  /** The worker has begun this request (the runner then knows an earlier one stopped between blocks). */
+  | { id: number; started: true };
 
 self.onmessage = (e: MessageEvent<WorkerRequest>) => {
   const q = e.data;
@@ -62,15 +64,46 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
     } else if (q.kind === 'scenario') {
       send({ id: q.id, ok: true, kind: 'scenario', result: computeScenario(q.doc), wallMs: performance.now() - t0 });
     } else {
-      // First layout at once, then the leftover search behind it (SPEC Phase 14). A first layout with nothing pending is
-      // the finished one. A newer request restarts the worker, which stops the search.
-      if (q.leftovers) { send({ id: q.id, ok: true, kind: 'fabric', result: computeFabric(q), wallMs: performance.now() - t0 }); return; }
-      const first = computeFabric({ ...q, leftovers: 'defer' });
-      if (!first.remnants.some((r) => r.reason === PENDING)) { send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0 }); return; }
-      send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0, partial: true });
-      send({ id: q.id, ok: true, kind: 'fabric', result: computeFabric({ ...q, leftovers: 'resolve' }), wallMs: performance.now() - t0 });
+      void runFabric(q, t0, send);
     }
   } catch (err) {
     send({ id: q.id, ok: false, error: err instanceof Error ? err.message : String(err) });
   }
 };
+
+/**
+ * Lot fabric runs a block at a time and gives way between blocks to a newer request, so the store of finished blocks
+ * survives the edit (SPEC Phase 14): the next run takes every block it still holds as it stands. First layout at once,
+ * then the leftover search behind it; a first layout with nothing pending is the finished one.
+ */
+const blocksDone = new LotCache();
+let latest = 0;
+const giveWay = () => new Promise<void>((r) => setTimeout(r, 0));
+async function stepped<T>(it: Generator<number, T, void>, id: number): Promise<T | null> {
+  for (;;) {
+    const s = it.next();
+    if (s.done) return s.value;
+    await giveWay();
+    if (latest !== id) return null;
+  }
+}
+async function runFabric(q: Extract<WorkerRequest, { kind: 'fabric' }>, t0: number, send: (m: WorkerResponse) => void) {
+  latest = q.id;
+  send({ id: q.id, started: true });
+  try {
+    if (q.leftovers) {
+      const r = await stepped(fabricSteps(q, blocksDone), q.id);
+      if (r) send({ id: q.id, ok: true, kind: 'fabric', result: r, wallMs: performance.now() - t0 });
+      return;
+    }
+    const first = await stepped(fabricSteps({ ...q, leftovers: 'defer' }, blocksDone), q.id);
+    if (!first) return;
+    const pending = first.remnants.some((r) => r.reason === PENDING);
+    send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0, ...(pending ? { partial: true } : {}) });
+    if (!pending) return;
+    const full = await stepped(fabricSteps({ ...q, leftovers: 'resolve' }, blocksDone), q.id);
+    if (full) send({ id: q.id, ok: true, kind: 'fabric', result: full, wallMs: performance.now() - t0 });
+  } catch (err) {
+    if (latest === q.id) send({ id: q.id, ok: false, error: err instanceof Error ? err.message : String(err) });
+  }
+}

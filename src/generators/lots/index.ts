@@ -30,11 +30,14 @@ import {
 import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/spatial.ts';
 import { lotFrontageAtSetback } from './frontage.ts';
 import { cleanRing, DEFAULT_SHAPE_PARAMS, measureShape, minInteriorAngle, type ShapeParams } from './shape.ts';
-import { DEFAULT_VALIDITY_PARAMS, fabricFaults, lotFaults } from './validity.ts';
+import { DEFAULT_VALIDITY_PARAMS, fabricFaults, lotFaults, withRowReads } from './validity.ts';
 import { blockStrips, cutStrip, setbackMeasure, type Strip } from './cutter.ts';
 import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
 import { designDefault } from './designDefaults.ts';
+import { blockZones, LotCache, nearEdges, polyText, rowEdges as rowEdgeTexts, rulesKey } from './pieceCache.ts';
+
+export { LotCache };
 
 export { DEFAULT_SHAPE_PARAMS, type ShapeParams } from './shape.ts';
 
@@ -111,6 +114,11 @@ export interface LotInput {
    * settle. With no PENDING remnant, the result is the one 'resolve' gives.
    */
   leftovers?: 'resolve' | 'defer';
+  /**
+   * A store of finished blocks (pieceCache.ts, SPEC Phase 14): a block whose land, starting mix tally and nearby street
+   * edges are unchanged is taken from it, not cut again. The result is the same with or without it.
+   */
+  cache?: LotCache;
   /** Land that is not lot land (SPEC 21.13): conveyed widenings, reserves and daylight triangles, limit-line areas, through-ways. Taken out of the blocks before lots are cut, so lot areas exclude it. */
   exclusions?: Polygon[];
   /** Regions that constrain buildings, not lots (SPEC 21.13): easements and kept rights-of-way. Lots run over them; building envelopes keep off. */
@@ -468,6 +476,15 @@ function areaTable(strip: Strip, L: number): AreaTable {
 }
 
 export function generateLots(input: LotInput): LotResult {
+  const it = lotSteps(input);
+  for (;;) { const s = it.next(); if (s.done) return s.value; }
+}
+
+/**
+ * generateLots one block at a time: it yields the number of blocks finished after each, so a caller can stop between
+ * blocks (a newer request in the worker) and keep its store of finished blocks (SPEC Phase 14).
+ */
+export function* lotSteps(input: LotInput): Generator<number, LotResult, void> {
   const { rules, mode, typologies } = input;
   const keepClear = (input.buildingKeepClear ?? []).filter((p) => p.outer.length >= 3);
   const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row, ...(keepClear.length ? { keepClear: polygonIndex(keepClear) } : {}) };
@@ -1719,7 +1736,7 @@ export function generateLots(input: LotInput): LotResult {
     }
   };
 
-  pieces.forEach(({ block, poly }, pi) => {
+  const doPiece = ({ block, poly }: { block: number; poly: Polygon }, pi: number) => {
     current = poly;
     const bs = blockStrips(poly, input.row, settingsFor(poly));
     const order = bs.strips.map((_, k) => k).sort((a, b) => {
@@ -1888,7 +1905,46 @@ export function generateLots(input: LotInput): LotResult {
       if (f >= openSpace.accessWidth) remnants.push({ polygon: q, kind: 'block', use: 'landscape', reason: OPEN_SPACE_CANDIDATE });
       else remnants.push({ polygon: q, kind: 'block', reason: usableShare(q, openSpace.parkMinWidth) >= openSpace.minUsableShare ? NO_PUBLIC_ACCESS : BACK_LAND });
     }
-  });
+  };
+
+  // Each block in turn, from the store where it holds the block as it now stands (pieceCache.ts).
+  const cache = input.cache;
+  const ctxKey = cache ? JSON.stringify([
+    rulesKey(rules), input.typologies, input.mixBasis, mode, input.resolveOptions ?? null, input.maxLotDepth ?? null, input.lotDepth ?? null,
+    input.maxDepthRatio ?? null, input.shape ?? null, input.openSpace ?? null, input.openNeighbours ?? [], !!input.runCutter,
+    input.keepGroups !== false, input.leftovers ?? 'resolve', input.exclusions ?? [], input.buildingKeepClear ?? [], input.pinned ?? [],
+  ]) : '';
+  const edges = cache ? rowEdgeTexts(input.row) : [];
+  for (let pi = 0; pi < pieces.length; pi++) {
+    const { block, poly } = pieces[pi]!;
+    if (!cache) { doPiece(pieces[pi]!, pi); yield pi + 1; continue; }
+    // A block reads the blocks before it only through the mix tally and, by typology, their lots' count, frontage and
+    // areas (the mix checks and the median lot area), so those are part of the key.
+    const before = active.map((t) => { const l = built.slice(0, pi).flat().filter((b) => b.lot.typology === t.id); return [l.length, l.reduce((a, b) => a + b.lot.frontage, 0), l.map((b) => b.lot.area).sort((x, y) => x - y)]; });
+    const key = `${ctxKey}#${block}#${polyText(poly)}#${JSON.stringify([[...achieved], before])}`;
+    const found = cache.get<Built, Remnant>(key);
+    const hit = found.find((e) => nearEdges(edges, e.zones) === e.rowSig);
+    if (!hit && found.length) cache.streetMisses++;
+    if (hit) {
+      cache.hits++;
+      current = poly;
+      built[pi] = hit.built.map((b) => ({ lot: structuredClone(b.lot), envelope: b.envelope }));
+      remnants.push(...hit.remnants.map((r) => structuredClone(r)));
+      dropped += hit.dropped;
+      achieved.clear(); for (const [k, v] of hit.achievedOut) achieved.set(k, v);
+    } else {
+      cache.misses++;
+      const r0 = remnants.length, d0 = dropped;
+      const { reads } = withRowReads(() => doPiece(pieces[pi]!, pi));
+      const mine = remnants.slice(r0);
+      const zones = blockZones(poly, reads);
+      cache.put<Built, Remnant>(key, {
+        zones, rowSig: nearEdges(edges, zones), dropped: dropped - d0, achievedOut: [...achieved],
+        built: built[pi]!.map((b) => ({ lot: structuredClone(b.lot), envelope: b.envelope })), remnants: mine.map((r) => structuredClone(r)),
+      });
+    }
+    yield pi + 1;
+  }
 
   // Lot numbers first, so the person's lot line roles (keyed by lot) reach the right envelope.
   {

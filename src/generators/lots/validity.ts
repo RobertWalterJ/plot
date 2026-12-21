@@ -189,7 +189,28 @@ function distToRow(q: Pt, row: readonly Polygon[]): number {
     const d = closestOnSegment(q, pt(e[i]!, e[i + 1]!), pt(e[i + 2]!, e[i + 3]!)).dist;
     if (d < best) best = d;
   }
+  if (rowReads) rowReads.push(q.x, q.y, best);
   return best;
+}
+
+/** While set, every distance to the right-of-way measured is recorded (x, y, distance), for the lot generator's store of finished blocks (pieceCache.ts). */
+let rowReads: number[] | null = null;
+/**
+ * Runs fn and returns, with its value, each point the gate measured a distance to the right-of-way from and that
+ * distance: no edge farther than that from the point took part. The only reading of the right-of-way beyond the
+ * edges a polygon touches.
+ */
+export function withRowReads<T>(fn: () => T): { value: T; reads: number[] } {
+  const outer = rowReads;
+  const mine: number[] = [];
+  rowReads = mine;
+  try {
+    const value = fn();
+    return { value, reads: mine };
+  } finally {
+    rowReads = outer;
+    if (outer) outer.push(...mine);
+  }
 }
 /** How far beside an edge the right-of-way has to reach for the edge to front it (m): a hairline of right-of-way along a site boundary is not a street. A drawing tolerance. */
 const ROW_BESIDE = 0.3;

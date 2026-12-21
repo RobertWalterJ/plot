@@ -16,7 +16,7 @@ export function useSubdivision() {
   const roads = useStore((s) => s.sub.roads);
   const rev = useStore((s) => s.rulesetRev);
   const roadsRunner = useRef(createRunner());
-  const fabricRunner = useRef(createRunner());
+  const fabricRunner = useRef(createRunner({ givesWay: true }));
 
   const on = doc.mode === 'subdivision';
   const ring = live ?? doc.boundary;

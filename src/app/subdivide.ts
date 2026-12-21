@@ -4,7 +4,7 @@
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
 import { centroid, difference, intersection, offset, polygon, polygonArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
-import { DEFAULT_OPEN_SPACE_PARAMS, generateLots, type Lot, type LotLineOverride, type LotResult, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
+import { DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotLineOverride, type LotResult, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { BEHIND_LOTS, designLotDepth, FUTURE_BLOCK } from '../generators/lots/index.ts';
 import { blockDepthChecks } from '../generators/lots/blockDepth.ts';
 import { DEFAULT_VALIDITY_PARAMS, lotFailsGate, validityFaults, type ValidityFault } from '../generators/lots/validity.ts';
@@ -129,6 +129,8 @@ export interface FabricRequest {
   access?: SiteAccess[];
   /** 'defer' gives a first layout at once, leaving the leftover search to a second run (LotInput.leftovers, SPEC Phase 14). */
   leftovers?: 'resolve' | 'defer';
+  /** Measurement only (SPEC Phase 14): each lot block balances its own mix, as if alone, rather than across blocks that share a binding. Off by default. */
+  ownMix?: boolean;
 }
 
 export type PlacedMassing = MassingResult & { block: number; blockId: string; polygon: Polygon };
@@ -218,7 +220,16 @@ const RESERVED_BRIDGE = 1e-3;
 /** Area a join may leave apart as lattice dust (m2): a drawing tolerance, a tenth of the partition tolerance. */
 const RESERVED_LOSS = 1e-7;
 
-export function computeFabric(q: FabricRequest): FabricResult {
+export function computeFabric(q: FabricRequest, cache?: LotCache): FabricResult {
+  const it = fabricSteps(q, cache);
+  for (;;) { const s = it.next(); if (s.done) return s.value; }
+}
+
+/**
+ * computeFabric one lot block at a time (SPEC Phase 14): it yields after each, so the worker can stop between blocks
+ * for a newer request, and keeps finished blocks in `cache` for the next run.
+ */
+export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<number, FabricResult, void> {
   const notes: string[] = [];
   const lots: PlacedLot[] = [];
   const remnants: FabricResult['remnants'] = [];
@@ -289,17 +300,18 @@ export function computeFabric(q: FabricRequest): FabricResult {
 
   // Lot blocks that share a binding are solved together, so the mix balances across them.
   const groups = new Map<string, BlockJob[]>();
-  for (const b of lotJobs) groups.set(bindingKey(b.binding), [...(groups.get(bindingKey(b.binding)) ?? []), b]);
+  const groupKey = (b: BlockJob) => (q.ownMix ? `${b.id}|${bindingKey(b.binding)}` : bindingKey(b.binding));
+  for (const b of lotJobs) groups.set(groupKey(b), [...(groups.get(groupKey(b)) ?? []), b]);
   if (groups.size && q.typologies.length === 0) notes.push('Add at least one typology to the mix to generate lots.');
   for (const jobs of q.typologies.length ? groups.values() : []) {
     const b = jobs[0]!.binding;
     const rules = loadCombined(b.presetIds);
     const resolveOptions = { settings: b.settings, overrides: b.overrides };
     if (!todOn) {
-      const res: LotResult = generateLots({
+      const res: LotResult = yield* lotSteps({
         blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules, mode: b.mode,
         resolveOptions, startNumber: lots.length + 1, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio,
-        exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, lotLineOverrides: q.lotLineOverrides, leftovers: q.leftovers,
+        exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, lotLineOverrides: q.lotLineOverrides, leftovers: q.leftovers, cache,
         openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && r.use !== 'walkway').map((r) => r.polygon),
       });
       for (const l of res.lots) lots.push({ ...l, blockId: jobs[l.block - 1]!.id });
