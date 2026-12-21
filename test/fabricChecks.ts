@@ -346,3 +346,15 @@ export function failureCensus(r: Layout): FailureEntry[] {
   for (const l of r.fab.lots) if (big.has(l.id)) out.push({ cause: 'split', at: round(inside(l.polygon)), area: Math.round(l.area), frontage: Math.round(l.frontage * 10) / 10, depth: Math.round(l.depth * 10) / 10, minDepth: Math.round(minDepth * 10) / 10, lot: l.id });
   return out;
 }
+
+/**
+ * A gate fault that marks a lot held for the person's action (status 'action': a lone semi-detached lot or a short
+ * townhouse row none of the group fixes could repair, SPEC 7.3). It is shown red and listed, never passed off; the
+ * tests count such lots against a bound instead of failing on them.
+ */
+export const heldFault = (lots: readonly { id: string; status: string }[], f: { kind: string; ref: string; detail: string }) =>
+  f.kind === 'lot-rule' && f.detail === 'lot.group.units' && lots.some((l) => l.id === f.ref && l.status === 'action');
+
+/** A lot that passes, or one held for the person's action with the group violation alone (SPEC 7.3). */
+export const passOrHeld = (l: { status: string; violations: readonly { ruleId: string }[] }) =>
+  l.status === 'pass' || (l.status === 'action' && l.violations.every((v) => v.ruleId === 'lot.group.units'));

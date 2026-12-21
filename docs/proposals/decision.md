@@ -164,7 +164,7 @@ Nothing I found does frontage-wide optimal lot division with hard legal constrai
 
   *Group integrity.* Both cutters can leave a semi-detached lot with no partner across a side line, or a townhouse row shorter than its least units per row (3). Across the 11 census sites the old cutter leaves 15 such lots and the new one 5. Rect's −2 against the old cutter is exactly the old cutter's two lone townhouse lots, so on this measure rect is not worse.
 
-  The option `keepGroups` (off by default) fixes them in this order:
+  The option `keepGroups` (on by default since 2026-12-21) fixes them in this order:
   1. a short group is rebuilt as one detached lot;
   2. otherwise each lot is rebuilt as detached on its own;
   3. otherwise it is merged into a touching lot;
@@ -187,7 +187,9 @@ Nothing I found does frontage-wide optimal lot division with hard legal constrai
   | Lots held for action | 8 | 3 |
   | Run pieces, off → on | 6 → 4 | 4 → 5 |
 
-  The option stays off by default until it is switched on deliberately, since it changes lot counts the plan metrics tests hold.
+  Switched on by default (2026-12-21). The plan metrics bounds move with it (Sample suburb 145 lots, curv 147, L 107; a few more merged lots), and each site holds its count of lots held for action (`maxHeld`, target 0). The census fixture is regenerated to match.
+
+  *Speed comes next (2026-12-21).* People using the app must not wait for a layout. Today a large test site takes one to two minutes with the default cutter, longer with the run cutter. Before Steps 2 to 7, the work is: profile where the time goes; cheap arithmetic checks before the full gate (part of Step 2); regenerate only the block an edit touches; draw a fast first layout and refine it in the worker; cut independent blocks in parallel. Targets, measured in the browser: a first result in under a second on a typical site, and a single-block edit that feels instant.
 
 **Step 2. Arithmetic tables and certificates.**
 - Replaces: the `UNRESOLVED` and `OPEN_SPACE_CANDIDATE` strings with full violations, and the `globalThis` debug hooks with returned data.

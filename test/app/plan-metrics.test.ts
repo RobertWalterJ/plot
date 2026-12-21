@@ -7,7 +7,7 @@
  * grid and cluster layout styles (SPEC 6.1); the others use the default hierarchy.
  */
 import { describe, expect, it } from 'vitest';
-import { failureCensus, lotSizedOpenLand, planMetrics, splittableLots, type Layout } from '../fabricChecks.ts';
+import { failureCensus, heldFault, lotSizedOpenLand, planMetrics, splittableLots, type Layout } from '../fabricChecks.ts';
 import { MEASUREMENT_SITES } from '../measurementSites.ts';
 import { validityFaults } from '../../src/generators/lots/validity.ts';
 import { readJson } from '../helpers.ts';
@@ -44,18 +44,23 @@ const site = (key: string): (() => Layout) => MEASUREMENT_SITES.find((x) => x.ke
  * FOLD_MERGE_SHARE of a lot's area does not mark it merged) and the counting before Phase 7c (any fold over a sliver
  * marks it), which now counts every lot that took leftover land. SPEC 7.3 has the table.
  */
-const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number }[] = [
-  { key: 'suburb', minLots: 148, maxMerged: 0.0068, maxMergedOld: 0.0068, maxBackLand: 0.0272, maxRed: 5, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 5, maxSplittable: 3, maxOrphans: 5 },
-  { key: 'curv', minLots: 148, maxMerged: 0.0068, maxMergedOld: 0.0068, maxBackLand: 0.0259, maxRed: 2, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 7, maxOrphans: 2 },
-  { key: 'L', minLots: 108, maxMerged: 0.0371, maxMergedOld: 0.0371, maxBackLand: 0.0572, maxRed: 3, maxOversized: 5, maxIrregular: 4, maxOpenLotSized: 3, maxSplittable: 3, maxOrphans: 3 },
-  { key: 'narrow', minLots: 114, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0 },
-  { key: 'h10', minLots: 137, maxMerged: 0.0073, maxMergedOld: 0.0073, maxBackLand: 0.0647, maxRed: 1, maxOversized: 21, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 1, maxOrphans: 1 },
-  { key: 'g10', minLots: 183, maxMerged: 0.0055, maxMergedOld: 0.0055, maxBackLand: 0.0, maxRed: 0, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 2, maxOrphans: 0 },
-  { key: 'c10', minLots: 80, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0068, maxRed: 1, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1 },
-  { key: 'gS', minLots: 192, maxMerged: 0.0053, maxMergedOld: 0.0053, maxBackLand: 0.0294, maxRed: 4, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 4, maxSplittable: 2, maxOrphans: 4 },
-  { key: 'cS', minLots: 83, maxMerged: 0.0844, maxMergedOld: 0.0844, maxBackLand: 0.022, maxRed: 4, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 4, maxSplittable: 1, maxOrphans: 4 },
-  { key: 'rect', minLots: 73, maxMerged: 0.0137, maxMergedOld: 0.0137, maxBackLand: 0.2218, maxRed: 3, maxOversized: 3, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 1, maxOrphans: 3 },
-  { key: 'trap', minLots: 93, maxMerged: 0.0216, maxMergedOld: 0.0216, maxBackLand: 0.1288, maxRed: 3, maxOversized: 9, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 3, maxOrphans: 3 },
+/*
+ * Bounds after the group pass went on by default (December 2026, decision.md Step 1): a lone semi-detached lot or a
+ * short townhouse row becomes detached or joins a lot beside it, so a few lots fewer and a few more merged on the
+ * Sample suburb, curv and L; a lot neither fix repairs is held for the person's action (maxHeld) and shown red.
+ */
+const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number }[] = [
+  { key: 'suburb', minLots: 145, maxMerged: 0.0276, maxMergedOld: 0.0276, maxBackLand: 0.0272, maxRed: 5, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 5, maxSplittable: 3, maxOrphans: 5, maxHeld: 2 },
+  { key: 'curv', minLots: 147, maxMerged: 0.0137, maxMergedOld: 0.0137, maxBackLand: 0.0259, maxRed: 2, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 7, maxOrphans: 2, maxHeld: 1 },
+  { key: 'L', minLots: 107, maxMerged: 0.0468, maxMergedOld: 0.0468, maxBackLand: 0.0572, maxRed: 3, maxOversized: 6, maxIrregular: 4, maxOpenLotSized: 3, maxSplittable: 3, maxOrphans: 3, maxHeld: 1 },
+  { key: 'narrow', minLots: 114, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0 },
+  { key: 'h10', minLots: 137, maxMerged: 0.0073, maxMergedOld: 0.0073, maxBackLand: 0.0647, maxRed: 1, maxOversized: 21, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 1, maxOrphans: 1, maxHeld: 0 },
+  { key: 'g10', minLots: 183, maxMerged: 0.0055, maxMergedOld: 0.0055, maxBackLand: 0.0, maxRed: 0, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 2, maxOrphans: 0, maxHeld: 0 },
+  { key: 'c10', minLots: 80, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0068, maxRed: 1, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 2 },
+  { key: 'gS', minLots: 192, maxMerged: 0.0053, maxMergedOld: 0.0053, maxBackLand: 0.0294, maxRed: 4, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 4, maxSplittable: 2, maxOrphans: 4, maxHeld: 0 },
+  { key: 'cS', minLots: 83, maxMerged: 0.0844, maxMergedOld: 0.0844, maxBackLand: 0.022, maxRed: 4, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 4, maxSplittable: 1, maxOrphans: 4, maxHeld: 0 },
+  { key: 'rect', minLots: 73, maxMerged: 0.0137, maxMergedOld: 0.0137, maxBackLand: 0.2218, maxRed: 3, maxOversized: 3, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 1, maxOrphans: 3, maxHeld: 1 },
+  { key: 'trap', minLots: 93, maxMerged: 0.0216, maxMergedOld: 0.0216, maxBackLand: 0.1288, maxRed: 3, maxOversized: 9, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 3, maxOrphans: 3, maxHeld: 1 },
 ];
 
 describe('plan metrics on the curvilinear test sites', () => {
@@ -70,7 +75,8 @@ describe('plan metrics on the curvilinear test sites', () => {
       it('leaves no more orphan pieces than the census (SPEC 7.3; target 0)', () => expect(m.orphans).toBeLessThanOrEqual(s.maxOrphans));
       const faults = validityFaults({ lots: r.fab.lots, remnants: r.fab.remnants, row: r.roads.row, futureConnections: r.doc.accessPoints.filter((a) => a.movement === 'future-connection').map((a) => a.at), relief: false });
       const irregular = (k: string) => ['notched', 'jagged', 'narrow', 'pinched-frontage', 'vertices', 'no-envelope', 'sharp-angle', 'hull', 'topology'].includes(k);
-      it('passes the validity gate on every lot rule (SPEC 7.3; leftover pieces are held by the census)', () => expect(faults.filter((f) => !irregular(f.kind) && !['unresolved', 'orphan', 'back-land'].includes(f.kind))).toEqual([]));
+      it('passes the validity gate on every lot rule (SPEC 7.3; leftover pieces are held by the census)', () => expect(faults.filter((f) => !irregular(f.kind) && !['unresolved', 'orphan', 'back-land'].includes(f.kind) && !heldFault(r.fab.lots, f))).toEqual([]));
+      it('holds few lots for the person\'s action (target 0)', () => expect(r.fab.lots.filter((l) => l.status === 'action').length).toBeLessThanOrEqual(s.maxHeld));
       it('holds shape faults (notches, bends, width, corners, envelope, angles, hull, topology) to today\'s count (SPEC 7.3)', () => expect(faults.filter((f) => irregular(f.kind)).length).toBeLessThanOrEqual(s.maxIrregular));
       it('leaves little back land', () => expect(m.backLandShare).toBeLessThanOrEqual(s.maxBackLand));
       it('leaves few red remnants over 1 m²', () => expect(m.redRemnants).toBeLessThanOrEqual(s.maxRed));

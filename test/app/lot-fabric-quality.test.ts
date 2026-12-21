@@ -15,6 +15,7 @@ import { computeRoads, computeFabric, buildPrinciples } from '../../src/app/subd
 import { toParkingParams } from '../../src/app/params.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import { SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS } from '../../src/app/sample.ts';
+import { passOrHeld } from '../fabricChecks.ts';
 
 function run(which: 'suburb' | 'grid') {
   let doc = freshDoc();
@@ -118,7 +119,7 @@ describe('lot fabric on the sample suburb (curvilinear pattern)', () => {
   });
 
   it('meets every standard as of right, with almost no lot deeper than five times its width', () => {
-    expect(suburb.fab.lots.every((l) => l.status === 'pass')).toBe(true);
+    expect(suburb.fab.lots.every(passOrHeld)).toBe(true);
     const narrow = suburb.fab.lots.filter((l) => l.depth / l.frontage > DEFAULTS.maxDepthRatio);
     expect(narrow.length).toBeLessThanOrEqual(3);
     // 1.1 times before Phase 7e: a lot that takes in the leftover land behind it may run deeper (SPEC 7.3, Leftovers).

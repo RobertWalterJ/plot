@@ -11,7 +11,7 @@ import { findPattern } from '../../src/principles/presets.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import type { Street } from '../../src/app/docmodel.ts';
 import { SAMPLE_SUBURB_SITE } from '../../src/app/sample.ts';
-import { measures, runLayout, sideLineAngles, throughLots, type Layout } from '../fabricChecks.ts';
+import { measures, passOrHeld, runLayout, sideLineAngles, throughLots, type Layout } from '../fabricChecks.ts';
 import { fixtureAccess, readJson } from '../helpers.ts';
 import { solverAccess, type SiteAccess } from '../../src/app/access.ts';
 
@@ -83,7 +83,7 @@ describe('curvilinear proposer on the sample suburb', () => {
   });
 
   it('keeps the lot quality of the sketched sample', () => {
-    expect(after.fab.lots.every((l) => l.status === 'pass')).toBe(true);
+    expect(after.fab.lots.every(passOrHeld)).toBe(true);
     // Phase 7e: a strip left between two rows goes to a lot even where that gives it a second street line (SPEC 7.3,
     // last resort). Holding every lot to one street leaves about 3% back land here instead.
     expect(throughLots(after).length).toBeLessThanOrEqual(6);
@@ -158,7 +158,7 @@ describe('curvilinear proposer on other irregular sites', () => {
       // 13.2 units/ha net with the Phase 8 cutter (over 15 before).
       expect(m.net).toBeGreaterThan(13);
       expect(m.lots).toBeGreaterThanOrEqual(minLots);
-      expect(r.fab.lots.every((l) => l.status === 'pass')).toBe(true);
+      expect(r.fab.lots.every(passOrHeld)).toBe(true);
       // Phase 7e: the last-resort fold can give a lot a second street line (SPEC 7.3) rather than leave back land.
       expect(throughLots(r).length).toBeLessThanOrEqual(1);
       expect(r.roads.violations).toEqual([]);

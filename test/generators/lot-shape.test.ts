@@ -69,7 +69,8 @@ describe('lot shape rules on the sample suburb and the fixture sites', () => {
       it('has lots, all passing, none carrying a shape violation', () => {
         expect(r.fab.lots.length).toBeGreaterThan(20);
         for (const l of r.fab.lots) {
-          expect(l.status, l.id).toBe('pass');
+          // pass, or held for the person's action with the group violation alone (SPEC 7.3).
+          expect(l.status === 'pass' || (l.status === 'action' && l.violations.every((v) => v.ruleId === 'lot.group.units')), l.id).toBe(true);
           expect(l.violations.filter((v) => v.ruleId.startsWith('lot.shape')), l.id).toEqual([]);
         }
       });

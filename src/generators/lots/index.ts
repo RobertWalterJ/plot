@@ -101,8 +101,8 @@ export interface LotInput {
   runCutter?: boolean;
   /**
    * Keep semi-detached lots in pairs and townhouse rows at their least length: a lot left out of its group is rebuilt
-   * as a detached lot, joined to a lot beside it, or left as unresolved street land. Off by default until the choice
-   * for a lot that none of these fixes is made (docs/proposals/decision.md, Step 1 progress).
+   * as a detached lot or joined to a lot beside it; a lot neither fixes stays a lot with status 'action' for the person
+   * (docs/proposals/decision.md, Step 1 progress). On by default; false turns it off.
    */
   keepGroups?: boolean;
   /** Land that is not lot land (SPEC 21.13): conveyed widenings, reserves and daylight triangles, limit-line areas, through-ways. Taken out of the blocks before lots are cut, so lot areas exclude it. */
@@ -1847,7 +1847,7 @@ export function generateLots(input: LotInput): LotResult {
     }
     }
     splitLarge(built[pi]!, block);
-    if (input.keepGroups) keepGroups(built[pi]!, block);
+    if (input.keepGroups !== false) keepGroups(built[pi]!, block);
     for (const { q } of rest) {
       // Street land with room for a lot that no legal lot could be cut from is a failure of the layout, shown as one
       // (SPEC 7.3): never passed off as a park. The person changes the street layout or cuts it by hand. The one
