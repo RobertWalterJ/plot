@@ -671,7 +671,7 @@ export const useStore = create<Store>((set, get) => ({
     const r = curvedStreets({ ...doc, principles }, curved, loadCombined(defaultPresetIds(doc)), roadClasses(defaultPresetIds(doc)));
     if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
     set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
-    get().run('Street layout style', { principles, streets: r.streets, openSpace: r.openSpace }, `layout-style:${newId('k')}`);
+    get().run('Street layout style', { principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned }, `layout-style:${newId('k')}`);
   },
   proposeCurvedStreets: (presetId, how) => {
     const { doc, selection } = get();
@@ -684,7 +684,7 @@ export const useStore = create<Store>((set, get) => ({
     // Crescents are added to the street they loop off; the collector pattern may replace.
     const replace = how === 'replace' && preset.streets.kind !== 'crescent';
     // Replacing the streets also replaces the open space the layout style reserved (the person's own parks stay).
-    get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace } : {}) }, `curved:${newId('k')}`);
+    get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned } : {}) }, `curved:${newId('k')}`);
   },
   setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => ({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
   startPlacingStation: () => set({ placingStation: true, streetDraft: null, drawing: null, selection: {} }),

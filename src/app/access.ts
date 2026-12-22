@@ -134,7 +134,7 @@ export function checkRiroOnly(points: readonly SiteAccess[], units: number, rule
 export const LOCAL_VOLUME_RULE = 'road.traffic.volume.local.max';
 
 /** The estimated traffic on the streets, from the homes on them, with an advisory for each street over the ruleset's volume. */
-export function checkTraffic(points: readonly SiteAccess[], streets: readonly NetLine[], homes: readonly { at: Pt; units: number }[], rules?: LoadedRuleset): { traffic: TrafficEstimate; violations: Violation[] } {
+export function checkTraffic(points: readonly SiteAccess[], streets: readonly NetLine[], homes: readonly { at: Pt; units: number; trips?: number }[], rules?: LoadedRuleset): { traffic: TrafficEstimate; violations: Violation[] } {
   const traffic = estimateTraffic({ streets, homes, access: vehicular(points), tripsPerHome: resolve(TRAFFIC_DEFAULTS, 'design.traffic.tripsPerHome').value });
   const rule = rules?.rules.has(LOCAL_VOLUME_RULE) ? resolveIfApplicable(rules, LOCAL_VOLUME_RULE, {}) : null;
   const violations = !rule ? [] : traffic.streets.filter((s) => s.volume > rule.value).map((s) => ({

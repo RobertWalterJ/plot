@@ -16,7 +16,7 @@ import { roadRank } from './mainStreets.ts';
 export interface TrafficInput {
   streets: readonly NetLine[];
   /** Homes, where they stand: each joins the nearest street. */
-  homes: readonly { at: Pt; units: number }[];
+  homes: readonly { at: Pt; units: number; /** Trips a day, where the place is not homes at the given rate. */ trips?: number }[];
   access: readonly AccessPoint[];
   /** Vehicle trips a day per home, both directions. */
   tripsPerHome: number;
@@ -88,7 +88,8 @@ export function estimateTraffic(input: TrafficInput): TrafficEstimate {
   if (!joined.length) return { streets: [], access: [], cutOff: input.homes.reduce((s, h) => s + h.units, 0) };
   const homes = input.homes.flatMap((h) => {
     const s = snapToGraph(g, h.at);
-    return s && h.units > 0 ? [{ edge: s.edge, t: s.t, units: h.units, trips: h.units * input.tripsPerHome }] : [];
+    const trips = h.trips ?? h.units * input.tripsPerHome;
+    return s && trips > 0 ? [{ edge: s.edge, t: s.t, units: h.units, trips }] : [];
   });
   const cutOff = homes.filter((h) => joined.every((j) => !Number.isFinite(j.dist[g.edges[h.edge]!.a]!))).reduce((s, h) => s + h.units, 0);
   const street = new Map(input.streets.map((s) => [s.id, 0])), gate = joined.map(() => 0);

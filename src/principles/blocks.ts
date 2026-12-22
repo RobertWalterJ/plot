@@ -1,0 +1,248 @@
+/**
+ * Blocks the person asked for (the block brief, SPEC 24 step 5 and Phase 17).
+ *
+ * A block that fits within the land between streets is cut from it once the streets are known, with straight lines, so
+ * the street network stays whole and what is left still holds rows of lots. A larger one (a school) is placed beside the
+ * main street first and the side streets are laid round it; in a grid it takes whole neighbouring street blocks.
+ *
+ * Shops go beside the busiest way in, then mixed use, apartments and townhouses in turn, so height and traffic step down
+ * toward the houses. A park goes toward the middle of the site and a school beside a park. A rough location from the
+ * person comes first. A place is judged by its distance from where the use wants to be and by the land it would strand:
+ * strips too thin for a row of lots. A block that fits nowhere is reported, never dropped in silence. Pure functions;
+ * sizes are arguments (rulesets/plot-design-defaults/blocks.json).
+ */
+import { bounds, difference, intersection, lineLength, offset, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { alongLine, distToLine } from './curvilinear.ts';
+
+export const BLOCK_USES = ['commercial', 'mixed_use', 'apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse', 'park', 'school', 'stormwater', 'future', 'undecided'] as const;
+export type BlockUse = (typeof BLOCK_USES)[number];
+
+/** One block to place. */
+export interface BlockAsk {
+  /** The brief item it belongs to. */
+  item: string;
+  use: BlockUse;
+  /** Area asked for (m2). */
+  area: number;
+  /** Least length along the street (m), where the use needs one. */
+  frontage?: number;
+  /** Depth back from the street (m), where the use lines the street at one depth instead of filling a block. */
+  depth?: number;
+  /** Rough location from the person. */
+  at?: Pt;
+}
+
+export interface PlacedBlock { item: string; use: BlockUse; polygon: Polygon }
+
+/** A street a block may front. `main` marks the streets built to carry traffic. */
+export interface BlockStreet { line: readonly Pt[]; width: number; main: boolean }
+
+export interface BlockSite {
+  site: Polygon;
+  streets: readonly BlockStreet[];
+  /** The ways in, the highest class of outside road first. */
+  entries: readonly Pt[];
+  /** Land a block may take: the site less rights-of-way, parks and everything else spoken for. */
+  free: readonly Polygon[];
+  parks: readonly Polygon[];
+  lotDepth: number;
+}
+
+/** Search settings. None is a planning standard. */
+export const BLOCK_SEARCH = {
+  /** Depths tried, in lot depths, beside the depth to the next street or edge and a row of lots short of it. */
+  depths: [1, 1.5, 2, 2.5, 3, 4],
+  /** Shortest and longest front, as a share of the depth. */
+  shape: [0.6, 3.5],
+  /** Longest front of a use that lines the street, as a share of its depth. */
+  ribbon: 5,
+  /** Spacing of the positions tried along a street (m). */
+  step: 6,
+  /** Metres of distance one square lot depth of stranded land is worth. */
+  strand: 1200,
+  /** How far off the asked area a block may be, as a share. */
+  area: 0.01,
+  /** Metres of distance a front this many times longer or shorter than the depth is worth. */
+  stretch: 25,
+  /** Least share of its square outline a block keeps once streets and the site edge have shaped it. */
+  square: 0.8,
+  /** A block over this many square lot depths does not fit between two streets. */
+  large: 12,
+  /** Least share of its convex outline a block fills: a block does not wrap round a turning circle. */
+  hull: 0.97,
+  /** Most a street may bow away from the straight front of a block, as a share of that front. */
+  bow: 0.06,
+  /** Most the front of a block may be off the street at its middle (radians): past this it stands across a corner. */
+  skew: 0.03,
+  /** Most a merged block of a grid may be over the asked area, as a share. */
+  over: 0.6,
+} as const;
+
+/** Placed first to last: the uses that need the busiest places choose first. */
+const ORDER: readonly BlockUse[] = ['commercial', 'mixed_use', 'park', 'school', 'apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse', 'undecided', 'future', 'stormwater'];
+/** Uses that want the busiest way in; the first two on a main street only. */
+const BUSY: readonly BlockUse[] = ['commercial', 'mixed_use', 'apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse'];
+const MAIN_ONLY: readonly BlockUse[] = ['commercial', 'mixed_use', 'school'];
+
+const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+const middle = (p: Polygon) => { const b = bounds(p.outer); return pt((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2); };
+export const isLarge = (ask: BlockAsk, lotDepth: number) => ask.area > BLOCK_SEARCH.large * lotDepth ** 2;
+
+/** Land too thin for a row of lots. */
+const thin = (land: readonly Polygon[], d: number) => (land.length ? totalArea(land) - totalArea(intersection(offset(offset(land, -0.4 * d), 0.4 * d), land)) : 0);
+
+/** The asks in the order they choose: those with a location from the person, then by use. */
+const inOrder = (asks: readonly BlockAsk[]) => [...asks].sort((a, b) => Number(!!b.at) - Number(!!a.at) || ORDER.indexOf(a.use) - ORDER.indexOf(b.use));
+
+/** How far a place is from where a use wants to be (m). */
+function awayFrom(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] = []): (m: Pt) => number {
+  const parks = [...at.parks, ...placed.filter((p) => p.use === 'park').map((p) => p.polygon)], centre = middle(at.site);
+  // The busiest way in that a main street reaches.
+  const entry = at.entries.find((e) => at.streets.some((s) => s.main && distToLine(e, s.line) < s.width)) ?? at.entries[0];
+  const busy = placed.filter((p) => MAIN_ONLY.includes(p.use) && p.use !== 'school').map((p) => middle(p.polygon));
+  if (ask.at) return (m) => 4 * dist(m, ask.at!);
+  // Beside the shops where there are any, so the step down starts from one place.
+  if (BUSY.includes(ask.use) && busy.length) return (m) => Math.min(...busy.map((b) => dist(m, b)));
+  if (BUSY.includes(ask.use) && entry) return (m) => dist(m, entry);
+  if (ask.use === 'school' && parks.length) return (m) => Math.min(...parks.map((p) => distToLine(m, [...p.outer, p.outer[0]!])));
+  if (ask.use === 'park' || ask.use === 'school') return (m) => dist(m, centre);
+  // Kept back from the ways in, so the busy places stay open for uses that need them.
+  return (m) => (at.entries.length ? -Math.min(...at.entries.map((e) => dist(m, e))) : 0);
+}
+
+export function placeBlocks(at: BlockSite, asks: readonly BlockAsk[]): { placed: PlacedBlock[]; missed: BlockAsk[] } {
+  const d = at.lotDepth, placed: PlacedBlock[] = [], missed: BlockAsk[] = [];
+  let free = [...at.free];
+  for (const ask of inOrder(asks)) {
+    const away = awayFrom(at, ask, placed);
+    let best: { cost: number; polygon: Polygon } | null = null;
+    free.forEach((land) => {
+      if (polygonArea(land) < ask.area * (1 - BLOCK_SEARCH.area)) return;
+      const before = thin([land], d);
+      for (const c of candidates(at, land, ask, (m) => !!best && away(m) >= best.cost + d)) {
+        const cheap = away(middle(c.polygon)) + (ask.depth ? 0 : BLOCK_SEARCH.stretch) * Math.abs(Math.log(c.front / c.depth));
+        // Stranding only adds cost, so a place already dearer than the best needs no cutting.
+        if (best && cheap >= best.cost) continue;
+        const cost = cheap + (BLOCK_SEARCH.strand * Math.max(0, thin(difference([land], [c.polygon]), d) - before)) / (d * d);
+        if (!best || cost < best.cost) best = { cost, polygon: c.polygon };
+      }
+    });
+    const found = best as { cost: number; polygon: Polygon } | null;
+    if (!found) { missed.push(ask); continue; }
+    placed.push({ item: ask.item, use: ask.use, polygon: found.polygon });
+    free = difference(free, [found.polygon]);
+  }
+  return { placed, missed };
+}
+
+/** Area of the convex outline of a ring (m2). */
+function hullArea(ring: readonly Pt[]): number {
+  const ps = [...ring].sort((a, b) => a.x - b.x || a.y - b.y), turn = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const half = (list: Pt[]) => { const out: Pt[] = []; for (const p of list) { while (out.length > 1 && turn(out[out.length - 2]!, out[out.length - 1]!, p) <= 0) out.pop(); out.push(p); } out.pop(); return out; };
+  return polygonArea(polygon([...half(ps), ...half([...ps].reverse())]));
+}
+
+interface Candidate { polygon: Polygon; front: number; depth: number }
+
+/** Distance from a point to the far side of a piece of land, straight on (m). */
+function depthOf(land: Polygon, from: Pt, n: Pt): number {
+  let far = 0;
+  for (const ring of [land.outer, ...land.holes]) for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!, v = pt(b.x - a.x, b.y - a.y), den = n.x * v.y - n.y * v.x;
+    if (Math.abs(den) < 1e-9) continue;
+    const w = pt(a.x - from.x, a.y - from.y), t = (w.x * v.y - w.y * v.x) / den, u = (w.x * n.y - w.y * n.x) / den;
+    if (t > 0 && u >= 0 && u <= 1) far = Math.max(far, t);
+  }
+  return far;
+}
+
+/** Blocks of the asked area on one piece of land, each square to a street it fronts. A place `dear` turns down (by its middle, before it is cut) is skipped. */
+function* candidates(at: BlockSite, land: Polygon, ask: BlockAsk, dear: (m: Pt) => boolean): Generator<Candidate> {
+  const d = at.lotDepth, S = BLOCK_SEARCH, bb = bounds(land.outer), longest = ask.depth ? S.ribbon : S.shape[1];
+  const streets = MAIN_ONLY.includes(ask.use) && at.streets.some((s) => s.main) ? at.streets.filter((s) => s.main) : at.streets;
+  for (const s of streets) {
+    const total = lineLength(s.line), half = s.width / 2;
+    for (let s0 = -S.step; s0 < total; s0 += S.step) {
+      const start = alongLine(s.line, Math.max(0, s0)), near = start.at;
+      if (near.x < bb.minX - s.width || near.x > bb.maxX + s.width || near.y < bb.minY - s.width || near.y > bb.maxY + s.width) continue;
+      for (const side of [1, -1] as const) for (const back of [false, true]) {
+        // A front this long from here, along the chord, the block standing on one side.
+        const frame = (f: number) => {
+          const a = alongLine(s.line, Math.max(0, back ? s0 - f : s0)), b = alongLine(s.line, Math.min(total, back ? s0 : s0 + f));
+          const l = dist(a.at, b.at), u = l > 1 ? pt((b.at.x - a.at.x) / l, (b.at.y - a.at.y) / l) : a.dir;
+          // Past either end of the street the front runs straight on, so the site edge trims it there.
+          const from = pt(a.at.x + u.x * Math.min(0, back ? s0 - f : s0), a.at.y + u.y * Math.min(0, back ? s0 - f : s0));
+          return { from, u, n: pt(-u.y * side, u.x * side) };
+        };
+        const F = frame(Math.sqrt(ask.area)), mid = pt(F.from.x + (F.u.x * Math.sqrt(ask.area)) / 2, F.from.y + (F.u.y * Math.sqrt(ask.area)) / 2);
+        const full = depthOf(land, mid, F.n) - half;
+        if (full < 0.8 * d) continue;
+        const depths = [...new Set([full + 1, full - d, ...S.depths.map((k) => k * d)].filter((x) => !ask.depth || (x >= ask.depth && x <= 1.25 * ask.depth)).concat(ask.depth ?? []).map((x) => Math.round(x * 10) / 10))].filter((x) => x >= 0.8 * d && x <= full + 1);
+        for (const deep of depths) {
+          let f = ask.area / deep;
+          if (f < S.shape[0] * deep || f > longest * deep || f < (ask.frontage ?? 0) * 0.8) continue;
+          const g = frame(f), y = half + deep / 2;
+          if (dear(pt(g.from.x + (g.u.x * f) / 2 + g.n.x * y, g.from.y + (g.u.y * f) / 2 + g.n.y * y))) continue;
+          // A front stands on a straight stretch: not round a corner of the street.
+          const lo = Math.max(0, back ? s0 - f : s0), hi = Math.min(total, back ? s0 : s0 + f), a = alongLine(s.line, lo).at, b = alongLine(s.line, hi).at;
+          if ([0.2, 0.4, 0.5, 0.6, 0.8].some((k) => distToLine(alongLine(s.line, lo + (hi - lo) * k).at, [a, b]) > S.bow * f)) continue;
+          const mid = alongLine(s.line, (lo + hi) / 2).dir;
+          if (Math.abs(mid.x * g.u.y - mid.y * g.u.x) > S.skew) continue;
+          const cutAt = (front: number) => {
+            const { from, u, n } = frame(front), y1 = half + deep;
+            const q = (t: number, y: number) => pt(from.x + u.x * t + n.x * y, from.y + u.y * t + n.y * y);
+            return intersection([polygon([q(0, 0), q(front, 0), q(front, y1), q(0, y1)])], [land]).sort((x, y) => polygonArea(y) - polygonArea(x));
+          };
+          let cut = cutAt(f);
+          const off = () => (cut[0] ? polygonArea(cut[0]) : 0) - ask.area;
+          for (let pass = 0; pass < 5 && Math.abs(off()) > S.area * ask.area; pass++) { f -= off() / deep; if (f <= 0 || f > longest * deep) break; cut = cutAt(f); }
+          const got = cut[0];
+          if (!got || Math.abs(off()) > S.area * ask.area || got.holes.length || f < S.shape[0] * deep || f > longest * deep || f < (ask.frontage ?? 0)) continue;
+          if (polygonArea(got) < S.square * f * deep || totalArea(cut.slice(1)) > S.area * ask.area) continue;
+          if (polygonArea(got) < S.hull * hullArea(got.outer)) continue;
+          yield { polygon: got, front: f, depth: deep };
+        }
+      }
+    }
+  }
+}
+
+/**
+ * A block too large for one street block of a grid: neighbouring street blocks taken together, the streets between them
+ * given up. `fixed` streets (the perimeter, the through street) are never given up. Null where no group suits.
+ */
+export function mergeCells(at: BlockSite, ask: BlockAsk, width: number, fixed: readonly (readonly Pt[])[], placed: readonly PlacedBlock[] = []): Polygon | null {
+  const cells = at.free.filter((c) => !c.holes.length && polygonArea(c) >= at.lotDepth ** 2 / 2), away = awayFrom(at, ask, placed), gap = width / 2 + 0.05;
+  /** Two or more pieces with the streets between them filled in, or null where they stay apart. */
+  const join = (ps: Polygon[]) => { const u = offset(offset(ps, gap), -gap); return u.length === 1 && !u[0]!.holes.length ? u[0]! : null; };
+  const crossed = (p: Polygon) => { const core = offset([p], -width / 4); return fixed.some((line) => line.some((q, i) => i > 0 && core.some((c) => intersection([c], [sliver(line[i - 1]!, q)]).length > 0))); };
+  let best: { cost: number; polygon: Polygon } | null = null;
+  for (const seed of cells) {
+    let group = seed;
+    const left = new Set(cells.filter((c) => c !== seed));
+    while (polygonArea(group) < ask.area) {
+      let next: { cell: Polygon; polygon: Polygon; cost: number } | null = null;
+      for (const c of left) {
+        const u = join([group, c]);
+        if (!u || crossed(u)) continue;
+        // The next cell keeps the group compact: its outline short for its area.
+        const cost = lineLength([...u.outer, u.outer[0]!]) / Math.sqrt(polygonArea(u));
+        if (!next || cost < next.cost) next = { cell: c, polygon: u, cost };
+      }
+      if (!next) break;
+      left.delete(next.cell); group = next.polygon;
+    }
+    const area = polygonArea(group);
+    if (area < ask.area || area > ask.area * (1 + BLOCK_SEARCH.over)) continue;
+    const around = lineLength([...group.outer, group.outer[0]!]) / (4 * Math.sqrt(area));
+    const cost = away(middle(group)) + BLOCK_SEARCH.stretch * 8 * (around - 1) + BLOCK_SEARCH.stretch * 8 * (area / ask.area - 1);
+    if (!best || cost < best.cost) best = { cost, polygon: group };
+  }
+  return best?.polygon ?? null;
+}
+
+/** A line as a hair-thin polygon, to test what it crosses. */
+function sliver(a: Pt, b: Pt): Polygon {
+  const l = dist(a, b) || 1, n = pt((-(b.y - a.y) / l) * 0.01, ((b.x - a.x) / l) * 0.01);
+  return polygon([pt(a.x + n.x, a.y + n.y), pt(b.x + n.x, b.y + n.y), pt(b.x - n.x, b.y - n.y), pt(a.x - n.x, a.y - n.y)]);
+}

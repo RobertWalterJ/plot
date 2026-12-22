@@ -1,0 +1,154 @@
+/**
+ * The main street block (SPEC Phase 17): the mixed use typology. It lines a main street instead of filling a pad.
+ *
+ * From the junction outward the front steps down: a mixed use building with shops below and homes above, then live-work
+ * units. Buildings stand at the street, broken by a walkway to the parking behind. Parking and the lane are at the rear,
+ * reached from the side street where there is one, and a yard keeps them off the houses behind. Facing blocks are laid
+ * the same way from the same junction, so both sides of the street match.
+ *
+ * Every dimension comes from rulesets/plot-design-defaults/main-street.json, with its source. Pure functions.
+ */
+import data from '../../rulesets/plot-design-defaults/main-street.json' with { type: 'json' };
+import { difference, intersection, offset, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
+
+export const MAIN_STREET_DEFAULTS: LoadedRuleset = loadRuleset(data);
+
+const KEYS = ['setback.mixed', 'setback.liveWork', 'depth.mixed', 'depth.liveWork', 'width.liveWork', 'width.shop', 'length.building', 'width.passage', 'depth.parking', 'setback.rear', 'width.drive', 'spacing.drive', 'length.core', 'storeys.corner', 'storeys.mixed', 'storeys.liveWork', 'height.ground', 'height.groundLiveWork', 'front.built', 'share.shop'] as const;
+export type MainStreetParams = Record<(typeof KEYS)[number], number>;
+export const mainStreetParams = (rules: LoadedRuleset = MAIN_STREET_DEFAULTS): MainStreetParams =>
+  Object.fromEntries(KEYS.map((k) => [k, resolve(rules, `design.mainStreet.${k}`).value])) as MainStreetParams;
+
+/** Depth of the block, street line to the houses behind (m). */
+export const mainStreetDepth = (p: MainStreetParams): number => p['setback.mixed'] + p['depth.mixed'] + p['depth.parking'] + p['setback.rear'];
+
+export interface MainStreetBuilding { kind: 'mixed_use' | 'live_work'; polygon: Polygon; storeys: number; /** Shop fronts on the street, or one for each live-work unit. */ fronts: number; shops: number; /** Floor area above the ground floor (m2). */ upper: number }
+
+export interface MainStreetPlan {
+  buildings: MainStreetBuilding[];
+  /** The rear parking court and lane, with the driveway to it. */
+  parking: Polygon[];
+  /** Walkways between the buildings. */
+  walkways: Polygon[];
+  /** Front setback, rear yard and other open land. */
+  yard: Polygon[];
+  /** Share of the front lined with buildings. */
+  built: number;
+  shops: number;
+  liveWork: number;
+}
+
+export interface MainStreetInput {
+  block: Polygon;
+  /** The main street beside the block. */
+  street: readonly Pt[];
+  /** The junction the street is busiest at: the step down starts here. */
+  junction: Pt;
+  /** Other streets beside the block, for the driveway. */
+  others?: readonly (readonly Pt[])[];
+  params: MainStreetParams;
+}
+
+const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y;
+const nearest = (q: Pt, line: readonly Pt[]) => {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]!, b = line[i]!, v = pt(b.x - a.x, b.y - a.y), l2 = dot(v, v), t = l2 ? Math.max(0, Math.min(1, dot(pt(q.x - a.x, q.y - a.y), v) / l2)) : 0;
+    best = Math.min(best, Math.hypot(q.x - a.x - v.x * t, q.y - a.y - v.y * t));
+  }
+  return best;
+};
+
+/** The longest side of the block that runs beside the street: the front, from its junction end. */
+function frontOf(block: Polygon, street: readonly Pt[], junction: Pt) {
+  const o = block.outer, sides = o.map((a, i) => ({ a, b: o[(i + 1) % o.length]! })).filter((s) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) > 0.5);
+  const away = (s: { a: Pt; b: Pt }) => Math.max(nearest(s.a, street), nearest(s.b, street));
+  const close = Math.min(...sides.map(away)), row = sides.filter((s) => away(s) < close + 1.5);
+  // The front may be several short sides on a gentle bend: its two ends set the line.
+  const ends = row.flatMap((s) => [s.a, s.b]);
+  let a = ends[0]!, b = ends[1]!;
+  for (const p of ends) for (const q of ends) if (Math.hypot(p.x - q.x, p.y - q.y) > Math.hypot(a.x - b.x, a.y - b.y)) { a = p; b = q; }
+  if (Math.hypot(b.x - junction.x, b.y - junction.y) < Math.hypot(a.x - junction.x, a.y - junction.y)) [a, b] = [b, a];
+  const l = Math.hypot(b.x - a.x, b.y - a.y), u = pt((b.x - a.x) / l, (b.y - a.y) / l);
+  let n = pt(-u.y, u.x);
+  if (o.reduce((s, p) => s + dot(pt(p.x - a.x, p.y - a.y), n), 0) < 0) n = pt(-n.x, -n.y);
+  // On a bend the block may bulge past the line between the ends; start at its foremost point so nothing is left in front.
+  return { a, u, n, length: l, lead: Math.min(...o.map((p) => dot(pt(p.x - a.x, p.y - a.y), n))) };
+}
+
+/** Lay a main street block out: buildings to the street, parking and lane behind. Null where the block is too short or shallow. */
+export function mainStreetBlock(input: MainStreetInput): MainStreetPlan | null {
+  const { block, params: p } = input, f = frontOf(block, input.street, input.junction);
+  const rect = (x0: number, x1: number, y0: number, y1: number) => {
+    const q = (x: number, y: number) => pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y);
+    return polygon([q(x0, y0), q(x1, y0), q(x1, y1), q(x0, y1)]);
+  };
+  const inside = (r: Polygon) => intersection([r], [block]);
+  const xs = block.outer.map((q) => dot(pt(q.x - f.a.x, q.y - f.a.y), f.u)), far = Math.max(...xs), near = Math.min(...xs);
+  const back = p['setback.mixed'] + p['depth.mixed'], court = back + p['depth.parking'];
+  // Buildings keep a little inside the sides, which may lean where the side street does.
+  const whole = (r: Polygon) => { const c = inside(r); return c.length === 1 && polygonArea(c[0]!) > 0.98 * polygonArea(r) ? c[0]! : null; };
+  const trim = (x0: number, x1: number, y0: number, y1: number, least: number) => {
+    for (let a = x0, b = x1; b - a >= least;) {
+      const hit = whole(rect(a, b, y0, y1));
+      if (hit) return { a, b, polygon: hit };
+      // Give up half a metre at whichever end is outside the block.
+      if (!whole(rect(a, a + least, y0, y1))) a += 0.5; else b -= 0.5;
+    }
+    return null;
+  };
+
+  // The driveway: off a side street where the parking court reaches one, otherwise through the front, clear of the junction.
+  const sideStreet = (x: number) => { const q = pt(f.a.x + f.u.x * x + f.n.x * (back + court) / 2, f.a.y + f.u.y * x + f.n.y * (back + court) / 2); return (input.others ?? []).some((o) => nearest(q, o) < 16); };
+  const fromSide = sideStreet(near) || sideStreet(far);
+  const drive = p['width.drive'], unit = p['width.liveWork'];
+  const buildings: MainStreetBuilding[] = [], walkways: Polygon[] = [];
+  let x = 0, driveAt: number | null = null, first = true;
+  while (x < f.length - unit) {
+    if (!fromSide && driveAt === null && x >= p['spacing.drive']) { driveAt = x; x += drive; continue; }
+    // A stretch too short for anything past it takes the rest, so no gap is left at the end.
+    const core = Math.min(p['length.core'], f.length);
+    if (x < core && core - x >= 2 * p['width.shop']) {
+      const to = Math.min(x + p['length.building'], f.length - core < 2 * unit ? f.length : core);
+      const t = trim(x, to, p['setback.mixed'], back, 2 * p['width.shop']);
+      if (t) {
+        const area = polygonArea(t.polygon), storeys = first ? p['storeys.corner'] : p['storeys.mixed'];
+        buildings.push({ kind: 'mixed_use', polygon: t.polygon, storeys, fronts: Math.floor((t.b - t.a) / p['width.shop']), shops: area * p['share.shop'], upper: area * (storeys - 1) });
+        first = false;
+      }
+      x = to;
+    } else {
+      // A row of live-work units, broken where a building would be.
+      const n = Math.min(Math.floor((f.length - x + 1e-6) / unit), Math.floor(p['length.building'] / unit));
+      if (n < 1) break;
+      const t = trim(x, x + n * unit, p['setback.liveWork'], p['setback.liveWork'] + p['depth.liveWork'], unit), k = t ? Math.floor((t.b - t.a + 1e-6) / unit) : 0;
+      for (let i = 0; i < k; i++) {
+        const c = whole(rect(t!.a + i * unit, t!.a + (i + 1) * unit, p['setback.liveWork'], p['setback.liveWork'] + p['depth.liveWork']));
+        if (c) buildings.push({ kind: 'live_work', polygon: c, storeys: p['storeys.liveWork'], fronts: 1, shops: polygonArea(c) / 2, upper: polygonArea(c) * (p['storeys.liveWork'] - 1) });
+      }
+      x += n * unit;
+    }
+    // A walkway to the parking, where more follows.
+    if (f.length - x > unit + p['width.passage']) {
+      if (!fromSide && driveAt === null && x >= p['spacing.drive']) continue;
+      walkways.push(...inside(rect(x, x + p['width.passage'], f.lead, back)));
+      x += p['width.passage'];
+    }
+  }
+  if (!buildings.length) return null;
+  const bodies = buildings.map((b) => b.polygon);
+  let parking = inside(rect(near - 1, far + 1, back, court));
+  // A strip between the parking and a side lot line that is not a street, for planting and a fence.
+  if (!sideStreet(far)) parking = difference(parking, [rect(far - 3, far + 1, back, court)]);
+  if (!sideStreet(near)) parking = difference(parking, [rect(near - 1, near + 3, back, court)]);
+  if (driveAt !== null) parking = [...parking, ...inside(rect(driveAt, driveAt + drive, f.lead, back))];
+  const yard = difference([block], [...bodies, ...parking, ...walkways]);
+  const lined = buildings.reduce((s, b) => s + polygonArea(b.polygon) / (b.kind === 'mixed_use' ? p['depth.mixed'] : p['depth.liveWork']), 0);
+  return { buildings, parking, walkways, yard, built: Math.min(1, lined / f.length), shops: buildings.reduce((s, b) => s + b.shops, 0), liveWork: buildings.filter((b) => b.kind === 'live_work').length };
+}
+
+/** Area of the block no part of the plan accounts for, and area counted twice (m2): both are zero in a sound plan. */
+export function mainStreetFaults(block: Polygon, plan: MainStreetPlan): { gap: number; overlap: number } {
+  const all = [...plan.buildings.map((b) => b.polygon), ...plan.parking, ...plan.walkways, ...plan.yard];
+  return { gap: totalArea(difference([block], offset(all, 0))), overlap: all.reduce((s, q) => s + polygonArea(q), 0) - polygonArea(block) };
+}

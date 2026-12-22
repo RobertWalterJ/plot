@@ -2,6 +2,7 @@
  * The saved project shape and the pure edits made to it. The store wraps
  * these in undoable commands; keeping them here makes them testable.
  */
+import { sanitiseBrief, sanitisePlanned, type BriefItem, type PlannedBlock } from './brief.ts';
 import { intersection, polygon, polygonArea, totalArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { MixBasis, Typology } from '../generators/lots/index.ts';
 import type { ComplianceMode } from '../rules/index.ts';
@@ -153,6 +154,9 @@ export interface Doc {
   accessPoints: SiteAccess[];
   /** Open space reserved before streets and lots (SPEC 22.6): parks and greens, and the cluster style's landscape edge. Lots keep off it. */
   openSpace: ReservedOpenSpace[];
+  /** The blocks the person needs (SPEC 24 step 5), and the blocks placed for them. Lots keep off those. */
+  brief: BriefItem[];
+  planned: PlannedBlock[];
   /** The person's lot line roles (SPEC 4.5), each replacing the auto role of one lot line. */
   lotLineRoles: LotLineOverride[];
   /** The survey and title constraint review (SPEC section 21), or null when no survey was reviewed. */
@@ -235,6 +239,8 @@ export const freshDoc = (): Doc => ({
   reference: [],
   accessPoints: [],
   openSpace: [],
+  brief: [],
+  planned: [],
   lotLineRoles: [],
   survey: null,
   ground: null,
@@ -271,6 +277,8 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.survey = sanitiseSurveyState(r.survey);
   merged.accessPoints = sanitiseAccessPoints(r.accessPoints);
   merged.openSpace = sanitiseOpenSpace(r.openSpace);
+  merged.brief = sanitiseBrief(r.brief);
+  merged.planned = sanitisePlanned(r.planned);
   merged.lotLineRoles = sanitiseLotLineRoles(r.lotLineRoles);
   merged.ground = sanitiseGround(r.ground);
   merged.grading = mergeGrading(r.grading);

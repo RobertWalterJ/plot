@@ -28,7 +28,9 @@ import { clusterOpenSpace } from '../principles/openspace.ts';
 import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
 import { buildGraph, type NetLine } from '../principles/network.ts';
 import type { Mix } from '../principles/tod.ts';
+import { BLOCK_LABELS, blockLoad } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
+import type { LandUse } from '../generators/lots/index.ts';
 import { loadCombined } from './rulesets.ts';
 import { yieldFromLayout } from './yieldRun.ts';
 
@@ -103,7 +105,7 @@ export interface PrinciplesRequest {
   courtEnds?: CourtEnd[];
   cluster: { share: number } | null;
   /** Open space reserved before streets and lots (SPEC 22.6): lots keep off it and it is labelled a park or landscape block. */
-  reserved?: { polygon: Polygon; use: 'park' | 'landscape' | 'conservation' }[];
+  reserved?: { polygon: Polygon; use: LandUse; /** The brief's block: its label, homes and vehicle trips a day. */ planned?: { label: string; homes: number; trips: number } }[];
   tod: { coreDistance: number; edgeDistance: number; apartmentDistance?: number; coreMix: Mix; edgeMix: Mix } | null;
   /** Placed by the user; used for TOD and for the walkshed and directness metrics. */
   station: Pt | null;
@@ -168,7 +170,7 @@ export interface BlockParking {
 
 export interface FabricResult {
   lots: PlacedLot[];
-  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' | 'landscape' | 'conservation' }[];
+  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse }[];
   mix: MixRow[];
   maxMixGap: number;
   metrics: { lots: number; units: number; lotBlockArea: number; lotArea: number; unitsPerHa: number; relief: number; action: number };
@@ -206,6 +208,9 @@ export function siteMix(lots: readonly Pick<Lot, 'typology' | 'units' | 'frontag
   }));
   return { mix, maxMixGap: Math.max(0, ...mix.map((r) => Math.abs(r.achieved - r.target))) };
 }
+
+/** Open land lots may back onto, and that takes land left behind them. */
+const OPEN_LAND: readonly LandUse[] = ['park', 'landscape', 'conservation'];
 
 const bindingKey = (b: Binding) => JSON.stringify(b);
 
@@ -261,10 +266,10 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     for (const r of res) {
       for (const part of intersection([r.polygon], from.map((j) => j.polygon))) {
         if (polygonArea(part) < 1e-6) continue;
-        reservedArea += polygonArea(part);
+        if (!r.planned) reservedArea += polygonArea(part);
         remnants.push({
           polygon: part, kind: 'block', use: r.use,
-          reason: r.use === 'park' ? 'Park block reserved before the streets and lots (SPEC 22.6).' : r.use === 'conservation' ? 'Conservation block: land the cluster style keeps as open space or natural heritage (SPEC 6.3).' : 'Landscape block reserved before the streets and lots (SPEC 22.6).',
+          reason: r.planned ? `${r.planned.label} block, placed for the block list.` : r.use === 'park' ? 'Park block reserved before the streets and lots (SPEC 22.6).' : r.use === 'conservation' ? 'Conservation block: land the cluster style keeps as open space or natural heritage (SPEC 6.3).' : 'Landscape block reserved before the streets and lots (SPEC 22.6).',
         });
       }
     }
@@ -326,7 +331,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
         blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules, mode: b.mode,
         resolveOptions, startNumber: lots.length + 1, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio,
         exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, lotLineOverrides: q.lotLineOverrides, leftovers: q.leftovers, cache,
-        openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && r.use !== 'walkway').map((r) => r.polygon),
+        openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && OPEN_LAND.includes(r.use)).map((r) => r.polygon),
       });
       for (const l of res.lots) lots.push({ ...l, blockId: jobs[l.block - 1]!.id });
       remnants.push(...res.remnants);
@@ -374,7 +379,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const r = remnants[i]!;
     if (r.reason !== BEHIND_LOTS) continue;
     const grown = offset([r.polygon], BEHIND_REACH);
-    const home = remnants.map((o) => ({ o, touch: o !== r && o.kind === 'block' && o.use && o.use !== 'walkway' ? totalArea(intersection(grown, [o.polygon])) : 0 }))
+    const home = remnants.map((o) => ({ o, touch: o !== r && o.kind === 'block' && o.use && OPEN_LAND.includes(o.use) ? totalArea(intersection(grown, [o.polygon])) : 0 }))
       .filter((x) => x.touch > 0).sort((a, b) => b.touch - a.touch)
       .find(({ o }) => { const u = union([o.polygon], [r.polygon]); if (u.length !== 1) return false; o.polygon = u[0]!; return true; });
     if (home) remnants.splice(i, 1);
@@ -467,7 +472,9 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const rules = loadCombined((q.blocks[0] ?? lotJobs[0])?.binding.presetIds ?? []);
     violations.push(...checkRiroOnly(q.access, units, rules));
     // Traffic on each street against the volume for its class (SPEC 4.4).
-    const homes = [...lots.map((l) => ({ at: centroid(l.polygon.outer), units: l.units })), ...massings.map((m) => ({ at: centroid(m.polygon.outer), units: m.units }))];
+    const homes: { at: Pt; units: number; trips?: number }[] = [...lots.map((l) => ({ at: centroid(l.polygon.outer), units: l.units })), ...massings.map((m) => ({ at: centroid(m.polygon.outer), units: m.units }))];
+    // Blocks of the brief add their own homes, shops and students, from the figures the person gave.
+    for (const r of pr?.reserved ?? []) if (r.planned && r.planned.trips > 0) homes.push({ at: centroid(r.polygon.outer), units: r.planned.homes, trips: r.planned.trips });
     if (pr) { const t = checkTraffic(q.access, pr.streets.filter((s) => s.kind === 'street'), homes, rules); traffic = t.traffic; violations.push(...t.violations); }
   }
   // Street spacing against whole lot depths (SPEC 7.3): reported, the streets are never moved.
@@ -539,7 +546,10 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
     midblock: p.midblock.on ? { maxBlockLength: p.midblock.maxBlockLength, walkwayWidth: p.midblock.walkwayWidth } : null,
     courtEnds: roads.bulbs.map((b) => ({ at: b.centre, radius: b.fittedStreetLineRadius })),
     cluster: p.cluster.on ? { share: p.cluster.share } : null,
-    reserved: (doc.openSpace ?? []).map((o) => ({ polygon: polygon(o.ring), use: o.use })),
+    reserved: [
+      ...(doc.openSpace ?? []).map((o) => ({ polygon: polygon(o.ring), use: o.use })),
+      ...(doc.planned ?? []).map((b) => ({ polygon: polygon([...b.ring]), use: b.use, planned: { label: BLOCK_LABELS[b.use], ...blockLoad(doc.brief.find((i) => i.id === b.item)) } })),
+    ],
     tod: p.tod.on ? { coreDistance: p.tod.coreDistance, edgeDistance: p.tod.edgeDistance, apartmentDistance: p.tod.apartmentDistance ?? undefined, coreMix: p.tod.coreMix, edgeMix: p.tod.edgeMix } : null,
     station: p.tod.station,
     massing: { design: { floorToFloor: p.massing.floorToFloor, efficiency: p.massing.efficiency, averageUnitArea: p.massing.averageUnitArea }, context: ctx },

@@ -18,15 +18,17 @@
  * caller; lot depth, spacings and block length are design inputs; every other number
  * here is a search setting (named in HIERARCHY below), not a planning standard.
  */
-import { bounds, difference, intersection, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { isLarge, mergeCells, placeBlocks, type BlockAsk, type BlockSite, type PlacedBlock } from './blocks.ts';
+import { bounds, bufferLine, difference, intersection, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
+import { circlePolygon } from '../generators/roads/ends.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import {
   add, alongLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, LINED_UP, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, SEARCH, spinePlaced, unit,
   type AccessPoint, type CurvilinearInput, type Placed, type Proposal,
 } from './curvilinear.ts';
 import { accessGate, isEntry } from './boundary.ts';
-import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, type Entry } from './mainStreets.ts';
+import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, roadRank, type Entry } from './mainStreets.ts';
 import { checkNetwork } from '../generators/roads/networkCheck.ts';
 import { proposeConservation } from './conservation.ts';
 
@@ -53,6 +55,11 @@ export interface ClusterStyle {
 export interface StreetLayoutInput extends CurvilinearInput {
   style: LayoutStyle;
   /** Reserved park polygons (SPEC 22.6), cut out before streets; their edges are frontage. */
+  /** Blocks the person asked for, placed beside the main street before the streets are laid. */
+  blocks?: readonly BlockAsk[];
+  /** Blocks already placed, and the main street they front (set by aroundBlocks). */
+  placed?: readonly Polygon[];
+  main?: readonly Placed[];
   reserved?: readonly Polygon[];
   /** Least distance along a street between two junctions on opposite sides that do not line up (m): a design spacing (rulesets/OPEN_QUESTIONS.md). */
   junctionSpacing: number;
@@ -67,6 +74,10 @@ export interface StreetLayoutInput extends CurvilinearInput {
 }
 
 export interface StreetLayout extends Proposal {
+  /** Blocks placed for the brief, cut out before the streets. */
+  blocks?: PlacedBlock[];
+  /** Blocks asked for that found no room. */
+  missed?: BlockAsk[];
   /** Open space the layout reserved (the input's reserved parks, plus conservation blocks in the cluster style). */
   openSpace: { polygon: Polygon; use: 'park' | 'landscape' | 'conservation' }[];
   /** How many streets of each tier were placed. */
@@ -216,19 +227,115 @@ export function proposeStreetLayout(input: StreetLayoutInput): StreetLayout {
   const gate = accessGate(input.accessPoints);
   if (gate) return { centrelines: [], notes: [gate], openSpace: (input.reserved ?? []).map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 } };
   if (input.noBuild?.length) return aroundNoBuild(input);
+  if (input.blocks?.length) return aroundBlocks(input);
   if (input.style === 'grid') return proposeGridStyle(input);
   if (input.style === 'cluster') return input.cluster ? proposeConservation(input) : proposeHierarchy(input);
   return proposeHierarchy(input);
+}
+
+/** A network and its site, as drawn, for placing blocks between its streets. */
+export interface StreetedSite {
+  site: Polygon;
+  streets: readonly { points: readonly Pt[]; corner: number; width: number; main: boolean; court: boolean }[];
+  bulbRadius: number;
+  lotDepth: number;
+  accessPoints?: readonly AccessPoint[];
+  /** Land no block may take. */
+  taken: readonly Polygon[];
+  parks: readonly Polygon[];
+}
+
+function landBetween(g: StreetedSite): BlockSite {
+  const streets = g.streets.map((s) => ({ ...s, line: filletPolyline([...s.points], s.corner) }));
+  const row = union(streets.flatMap((s) => [...bufferLine(s.line, s.width / 2), ...(s.court && g.bulbRadius > 0 ? [circlePolygon(alongLine(s.line, lineLength(s.line) - g.bulbRadius).at, g.bulbRadius, 0.5)] : [])]));
+  return { site: g.site, streets, entries: byClass(g), free: difference([g.site], [...row, ...g.taken]), parks: g.parks, lotDepth: g.lotDepth };
+}
+
+/** The ways in, the highest class of outside road first. */
+const byClass = (g: Pick<CurvilinearInput, 'site' | 'accessPoints'>) => [...entriesOf(g)].sort((a, b) => roadRank(b.access.externalClass) - roadRank(a.access.externalClass)).map((e) => e.at);
+
+/** Blocks on a network that stays as it is: what fits between its streets, and what does not. */
+export const blocksBetween = (g: StreetedSite, asks: readonly BlockAsk[]) => placeBlocks(landBetween(g), asks);
+
+/**
+ * The streets with the blocks the person asked for (blocks.ts). Blocks that fit between two streets are cut from the land
+ * once the streets are laid. A larger one is placed beside the main street first, that street kept as it is, and the side
+ * streets are laid round it; in a grid it takes whole neighbouring blocks and the streets between them are given up. What
+ * found no room in the first pass is placed first in a second one.
+ */
+function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): StreetLayout {
+  const reserved = [...(input.reserved ?? [])], site = developable(input.site, reserved), d = input.lotDepth;
+  const base: CurvilinearInput = { ...input, site };
+  const entries = byClass(base);
+  const spec = (c: Centreline) => (c.roadClass === input.collector.roadClass ? input.collector : input.local);
+  /** The land between the streets of a layout, and the streets. */
+  const between = (r: StreetLayout, placed: readonly PlacedBlock[]): BlockSite => landBetween({
+    site, bulbRadius: input.bulbRadius, lotDepth: d, accessPoints: input.accessPoints,
+    streets: r.centrelines.map((c) => ({ points: c.points, corner: c.corner ?? 0, width: spec(c).width, main: c.roadClass === input.collector.roadClass, court: !!c.culDeSac })),
+    taken: [...r.openSpace.map((o) => o.polygon), ...placed.map((b) => b.polygon)], parks: [...reserved, ...placed.filter((b) => b.use === 'park').map((b) => b.polygon)],
+  });
+  let got: { r: StreetLayout; placed: PlacedBlock[]; missed: BlockAsk[] } | null = null;
+  const attempt = (first: readonly BlockAsk[], rest: readonly BlockAsk[]) => {
+    const placed: PlacedBlock[] = [], missed: BlockAsk[] = [];
+    let r: StreetLayout;
+    if (input.style === 'grid' || !first.length) {
+      r = proposeStreetLayout(input);
+      // The perimeter and the park loops are the grid's own frame, and the through street its way in.
+      const fixed = r.centrelines.filter((c) => c.roadClass === input.collector.roadClass || c.corner === 0 || c.futureConnection).map((c) => c.points);
+      const take = (ask: BlockAsk) => {
+        const at = between(r, placed), polygon = mergeCells(at, ask, input.local.width, fixed, placed);
+        if (!polygon) { missed.push(ask); return; }
+        placed.push({ item: ask.item, use: ask.use, polygon });
+        r = { ...r, centrelines: withoutStreetsIn(r.centrelines, polygon, input.local.width / 2) };
+      };
+      first.forEach(take);
+      if (input.style === 'grid') {
+        const small = placeBlocks(between(r, placed), rest);
+        placed.push(...small.placed);
+        small.missed.forEach(take);
+        return { r, placed, missed };
+      }
+    } else {
+      const line = got?.r.centrelines.find((c) => c.roadClass === input.collector.roadClass);
+      const main = mainStreets(base, 1)[0] ?? (line ? [spinePlaced(line, input)] : null);
+      if (!main) return { r: proposeStreetLayout(input), placed, missed: [...first, ...rest] };
+      const streets = main.map((m) => ({ line: m.shape, width: m.width, main: true }));
+      const big = placeBlocks({ site, streets, entries, free: difference([site], union(main.flatMap((m) => bufferLine(m.shape, m.width / 2)))), parks: reserved, lotDepth: d }, first);
+      placed.push(...big.placed); missed.push(...big.missed);
+      r = proposeStreetLayout({ ...input, ...(placed.length ? { main, placed: placed.map((b) => b.polygon) } : {}) });
+    }
+    const small = placeBlocks(between(r, placed), rest);
+    return { r, placed: [...placed, ...small.placed], missed: [...missed, ...small.missed] };
+  };
+  const large = asks.filter((a) => isLarge(a, d));
+  got = attempt(large, asks.filter((a) => !large.includes(a)));
+  const again = got.missed.filter((a) => !large.includes(a));
+  if (again.length && input.style !== 'grid') {
+    const first = [...large, ...again], next = attempt(first, asks.filter((a) => !first.includes(a)));
+    if (next.missed.length < got.missed.length) got = next;
+  }
+  return { ...got.r, blocks: got.placed, missed: got.missed };
+}
+
+/** Streets less the parts that run through a block, each cut end stopping on the centreline of the street round it. */
+function withoutStreetsIn(lines: readonly Centreline[], block: Polygon, half: number): Centreline[] {
+  const core = offset([block], -half)[0] ?? block, wide = offset([block], half + 0.05)[0] ?? block;
+  return lines.flatMap((c) => {
+    if (!c.points.some((q, i) => i > 0 && crossesRing(c.points[i - 1]!, q, core.outer))) return [c];
+    const shape = densify(filletPolyline(c.points, c.corner ?? 0), 0.5), out: Pt[][] = [[]];
+    for (const q of shape) { if (pointInPolygon(q, wide)) { if (out[out.length - 1]!.length) out.push([]); } else out[out.length - 1]!.push(q); }
+    return out.filter((q) => q.length > 1 && lineLength(q) > 2 * half).map((q, k) => ({ ...c, id: k ? `${c.id}.${k}` : c.id, points: simplify(q, 0.01), corner: 0 }));
+  });
 }
 
 /**
  * The site less its no-build land, laid out part by part. Each part takes its streets from the access points on its own
  * edge. A street across no-build land is a decision for the person (SPEC 21.12), so it is never drawn, only named.
  */
-function aroundNoBuild({ noBuild, ...input }: StreetLayoutInput): StreetLayout {
+function aroundNoBuild({ noBuild, blocks: asks = [], ...input }: StreetLayoutInput): StreetLayout {
   const reserved = input.reserved ?? [], least = input.lotDepth ** 2;
   const parts = difference([input.site], noBuild ?? []).filter((p) => polygonArea(p) >= least).sort((a, b) => polygonArea(b) - polygonArea(a));
-  const out: StreetLayout = { centrelines: [], notes: [], openSpace: reserved.map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 } };
+  const out: StreetLayout & { blocks: PlacedBlock[]; missed: BlockAsk[] } = { centrelines: [], notes: [], openSpace: reserved.map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 }, blocks: [], missed: [...asks] };
   const points = input.accessPoints ?? [], used = new Set<AccessPoint>();
   for (const site of parts) {
     const accessPoints = points.filter((a) => distToLine(a.at, [...site.outer, site.outer[0]!]) <= HIERARCHY.onEdge);
@@ -237,7 +344,10 @@ function aroundNoBuild({ noBuild, ...input }: StreetLayoutInput): StreetLayout {
       out.notes.push(`${(polygonArea(site) / 10_000).toFixed(1)} ha is cut off by no-build land and has no confirmed access point: add one on its edge, or draw a street across.`);
       continue;
     }
-    const r = proposeStreetLayout({ ...input, site, accessPoints });
+    // Blocks go on the largest part first; what finds no room there is asked of the next.
+    const r = proposeStreetLayout({ ...input, site, accessPoints, ...(out.missed.length ? { blocks: out.missed } : {}) });
+    out.blocks.push(...(r.blocks ?? []));
+    if (r.missed) out.missed = r.missed;
     out.centrelines.push(...r.centrelines);
     out.notes.push(...r.notes);
     out.openSpace.push(...r.openSpace.slice(reserved.length));
@@ -251,7 +361,7 @@ function aroundNoBuild({ noBuild, ...input }: StreetLayoutInput): StreetLayout {
 /** Through streets, then crescents, then courts, on the site less any reserved parks. */
 export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: Layout) => Polygon[]): StreetLayout {
   const reserved = [...(input.reserved ?? [])];
-  const site = developable(input.site, reserved);
+  const site = developable(input.site, [...reserved, ...(input.placed ?? [])]);
   const base: CurvilinearInput = { ...input, site, served: new Map() };
   const searched: Searched = new Map();
   interface Laid { L: Layout; worth: number; crossings: number; unserved: number; notes: string[]; tiers: StreetLayout['tiers']; open: Polygon[]; streets: Placed[] }
@@ -266,8 +376,8 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   };
   // The main streets come first, from the access points (mainStreets.ts). Swaying through streets that suit the depth of
   // the land compete with them where they too enter square and every other point joins them square.
-  const options: { streets: Placed[]; notes: string[] }[] = mainStreets(base, half(HIERARCHY.mainOptions)).map((streets) => ({ streets, notes: [] }));
-  for (const offsets of collectorOffsets({ ...base, bendSpacing: bendSpacing(base), bands: { maxLotDepth: Math.max(input.lotDepth, input.maxLotDepth ?? input.lotDepth) } }, half(HIERARCHY.collectorOptions))) {
+  const options: { streets: Placed[]; notes: string[] }[] = (input.main ? [[...input.main]] : mainStreets(base, half(HIERARCHY.mainOptions))).map((streets) => ({ streets, notes: [] }));
+  if (!input.main) for (const offsets of collectorOffsets({ ...base, bendSpacing: bendSpacing(base), bands: { maxLotDepth: Math.max(input.lotDepth, input.maxLotDepth ?? input.lotDepth) } }, half(HIERARCHY.collectorOptions))) {
     const col = proposeCollector({ site, collector: input.collector, bendSpacing: bendSpacing(base), sway: input.sway, offsets, accessPoints: input.accessPoints, court: courtEndOf(input) });
     if (!col.centrelines[0]) continue;
     const spine = spinePlaced(col.centrelines[0], input);
@@ -292,7 +402,7 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
       L = next;
     }
     for (const park of [...reserved, ...more]) parkFrontage(L, park);
-    crescentTiers(L, input, streets.length, first, searched);
+    crescentTiers(L, { ...input, site }, streets.length, first, searched);
     if (!large) finish(L);
     consider(L, notes, streets.length, more, streets);
     if (first < 0) return;

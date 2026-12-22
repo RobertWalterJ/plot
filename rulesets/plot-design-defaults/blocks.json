@@ -1,0 +1,115 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/blocks",
+  "name": "Plot design defaults: blocks",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 14, Phase 17",
+  "sourceVersion": "SPEC.md Phase 17, December 2026. See rulesets/OPEN_QUESTIONS.md item Y28.",
+  "review": "Sizes Plot proposes when the person gives none. Every value is for maintainer review, not a by-law standard; the person can type any size.",
+  "rules": [
+    {
+      "id": "design.block.area.commercial",
+      "title": "Shops block: area proposed",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y28",
+        "text": "Half a hectare, beside the main street. Search extracts of the Windsor County Road 42 Secondary Plan give 0.5 ha as the most for a neighbourhood centre, on a corner lot at a collector road; the plan itself has not been read."
+      },
+      "status": "open-question",
+      "value": 5000
+    },
+    {
+      "id": "design.block.area.mixedUse",
+      "title": "Mixed use block: area proposed",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y28",
+        "text": "Taken as the shops block; no source read."
+      },
+      "status": "open-question",
+      "value": 5000
+    },
+    {
+      "id": "design.block.area.apartment",
+      "title": "Apartment block: area proposed",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y28",
+        "text": "A Plot choice; no source read."
+      },
+      "status": "open-question",
+      "value": 6000
+    },
+    {
+      "id": "design.block.area.townhouse",
+      "title": "Townhouse block (condominium, stacked or back-to-back): area proposed",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y28",
+        "text": "A Plot choice; no source read."
+      },
+      "status": "open-question",
+      "value": 6000
+    },
+    {
+      "id": "design.block.area.park",
+      "title": "Park block: area proposed",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y28",
+        "text": "A Plot choice, a small neighbourhood park; the Ottawa park sizes are a separate check."
+      },
+      "status": "open-question",
+      "value": 6000
+    },
+    {
+      "id": "design.block.area.school",
+      "title": "Elementary school block: area proposed",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y28",
+        "text": "Search extracts of York Region District School Board site criteria give a minimum of 2.4 ha; the document itself has not been read. Each board sets its own."
+      },
+      "status": "open-question",
+      "value": 24000
+    },
+    {
+      "id": "design.block.frontage.school",
+      "title": "Elementary school block: street frontage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y28",
+        "text": "The same extracts give a frontage of not less than 140 m, on a minor collector."
+      },
+      "status": "open-question",
+      "value": 140
+    },
+    {
+      "id": "design.block.area.other",
+      "title": "Undecided or future block: area proposed",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y28",
+        "text": "A Plot choice."
+      },
+      "status": "open-question",
+      "value": 5000
+    }
+  ]
+}

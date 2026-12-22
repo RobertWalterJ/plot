@@ -19,6 +19,45 @@
       },
       "status": "open-question",
       "value": 9.43
+    },
+    {
+      "id": "design.traffic.tripsPerApartment",
+      "title": "Vehicle trips a day per home in an apartment or townhouse block",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: traffic estimate",
+        "clause": "Plot design default; see OPEN_QUESTIONS Y24",
+        "text": "The daily rate for multi-family homes (ITE land use 220) in the same City of Portland table, in and out together."
+      },
+      "status": "open-question",
+      "value": 6.74
+    },
+    {
+      "id": "design.traffic.tripsPer100m2Shops",
+      "title": "Vehicle trips a day per 100 m2 of shop floor",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: traffic estimate",
+        "clause": "Plot design default; see OPEN_QUESTIONS Y24",
+        "text": "The daily rate for shopping and retail in the same table is 37.01 per 1,000 square feet of gross floor area, which is 39.84 per 100 m2. Restaurants, convenience markets and supermarkets are higher."
+      },
+      "status": "open-question",
+      "value": 39.84
+    },
+    {
+      "id": "design.traffic.tripsPerStudent",
+      "title": "Vehicle trips a day per student",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: traffic estimate",
+        "clause": "Plot design default; see OPEN_QUESTIONS Y24",
+        "text": "The daily rate for schools, K to 12, in the same table is 2.10 per student of capacity."
+      },
+      "status": "open-question",
+      "value": 2.1
     }
   ]
 }

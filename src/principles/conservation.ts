@@ -102,7 +102,8 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   const parks = reserved.map((p) => ({ polygon: p, use: 'park' as const }));
   const empty = (note: string): StreetLayout => ({ centrelines: [], notes: [note], openSpace: parks, tiers: { through: 0, crescents: 0, courts: 0 } });
   // Land the streets may use: the site less reserved open space. Land the nodes may use: that, kept off every feature.
-  const free = reserved.length ? difference([input.site], reserved).sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? input.site : input.site;
+  const taken = [...reserved, ...(input.placed ?? [])];
+  const free = taken.length ? difference([input.site], taken).sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? input.site : input.site;
   const room = features.length ? difference([free], offset(features, Math.max(0, c.featureSetback) * d)) : [free];
   const target = Math.max(0, 1 - c.openSpaceShare) * totalArea(features.length ? difference([free], features) : [free]);
 
@@ -110,7 +111,7 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   const col = proposeCollector({ site: free, collector: input.collector, bendSpacing: bendSpacing(input), sway: 0, accessPoints: input.accessPoints, court: courtEndOf(input) });
   // Straight, unless a park or no-build land stands in the way: then the best route round it.
   const blocked = (line: readonly Pt[]) => free.holes.some((h) => line.some((q, i) => i > 0 && crossesRing(line[i - 1]!, q, h)));
-  const straight = col.centrelines[0];
+  const straight = input.main ? input.main[0]?.line : col.centrelines[0];
   const spine = straight && blocked(straight.points) ? mainStreets({ ...input, site: free }, 1)[0]?.[0]?.line : straight;
   if (straight && !spine) return empty('No main street gets round the open space between the access points with lots beside it: draw one, or move an access point.');
   if (!spine) return empty(col.notes[0] ?? 'No street fits this site from the access points.');

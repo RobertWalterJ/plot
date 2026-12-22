@@ -208,7 +208,10 @@ export interface MixRow {
  * `use` marks a block laid out on purpose: a park block wide enough to use and open to a street, or a walkway
  * joining two streets (see OpenSpaceParams). A block without one is back land.
  */
-export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: 'park' | 'walkway' | 'landscape' | 'conservation' }
+/** What a block of land that is not lots is for. */
+export type LandUse = 'park' | 'walkway' | 'landscape' | 'conservation' | 'commercial' | 'mixed_use' | 'apartment' | 'stacked_townhouse' | 'back_to_back_townhouse' | 'condo_townhouse' | 'school' | 'stormwater' | 'future' | 'undecided';
+
+export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse }
 
 /**
  * When a leftover block counts as a deliberate park or walkway block. Generator parameters (design judgement),

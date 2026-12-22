@@ -1,5 +1,7 @@
 import { centroid, labelPoint, type Polygon } from '../geometry/index.ts';
 import { PENDING } from '../generators/lots/index.ts';
+import type { LandUse } from '../generators/lots/index.ts';
+import { BLOCK_LABELS } from './brief.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import { drawLayout, fillAlpha, fillPolys, hatchPattern, labelBox, mixHex, monoFont, ringPath, worldToScreen } from './draw.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -19,6 +21,22 @@ export function programFill(C: Colours, program: ProgramKind | undefined): strin
   }
 }
 
+/** Fill for a block of land that is not lots: open space, walkway, a block of the brief, or leftover land. */
+export function landFill(C: Colours, use: LandUse | undefined): string {
+  switch (use) {
+    case 'park': case 'landscape': case 'conservation': return C.open;
+    case 'walkway': return C.walkway;
+    case 'commercial': return mixHex(C.access, C.ink, 0.25);
+    case 'mixed_use': return mixHex(C.access, C.apartment, 0.5);
+    case 'apartment': return C.apartment;
+    case 'stacked_townhouse': case 'back_to_back_townhouse': case 'condo_townhouse': return mixHex(C.town, C.apartment, 0.35);
+    case 'school': return C.access;
+    case 'stormwater': return C.swm;
+    case 'future': case 'undecided': return C.block;
+    default: return C.remnant;
+  }
+}
+
 /** A tier of an apartment block: darker (toward the ink) the higher it goes. */
 export const tierFill = (C: Colours, k: number) => mixHex(C.apartment, C.ink, Math.min(0.6, 0.12 * k));
 
@@ -27,7 +45,7 @@ export interface SubScene {
   h: number;
   blocks: { id: string; polygon: Polygon; program?: ProgramKind; name: string }[];
   lots: PlacedLot[];
-  remnants: { polygon: Polygon; use?: 'park' | 'walkway' | 'landscape' | 'conservation'; reason?: string }[];
+  remnants: { polygon: Polygon; use?: LandUse; reason?: string }[];
   parking: BlockParking[];
   row: Polygon[];
   streets: Street[];
@@ -159,7 +177,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.beginPath();
     ringPath(g, r.polygon.outer, v);
     // Parks and landscape blocks read as open space, walkways as walkways; the rest as leftover land.
-    g.fillStyle = r.use === 'park' || r.use === 'landscape' || r.use === 'conservation' ? C.open : r.use === 'walkway' ? C.walkway : C.remnant;
+    g.fillStyle = landFill(C, r.use);
     g.fill();
     // Land still being searched for lots (SPEC Phase 14) is outlined in the working colour until the search ends.
     const pending = r.reason === PENDING;
