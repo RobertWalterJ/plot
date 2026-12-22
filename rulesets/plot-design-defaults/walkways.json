@@ -1,0 +1,63 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/walkways",
+  "name": "Plot design defaults: walkways",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 9, Mid-block connections",
+  "sourceVersion": "SPEC.md section 9, December 2026. See rulesets/OPEN_QUESTIONS.md item Y27.",
+  "review": "Every value is a design default for maintainer review, not a by-law standard. Change them here; the generator reads them from this file.",
+  "rules": [
+    {
+      "id": "design.walkway.maxRun",
+      "title": "Longest walkway between streets",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: walkways",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y27",
+        "text": "A walkway runs past at most two rows of lots, so both ends can be seen from the street; longer runs behind yards are not proposed."
+      },
+      "status": "open-question",
+      "value": 80
+    },
+    {
+      "id": "design.walkway.maxSkew",
+      "title": "Walkway angle to the street",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: walkways",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y27",
+        "text": "A walkway meets the street or park at each end within this angle of square, so the lots beside it keep square corners."
+      },
+      "status": "open-question",
+      "value": 20
+    },
+    {
+      "id": "design.walkway.cornerClear",
+      "title": "Walkway distance from a block corner",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: walkways",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y27",
+        "text": "A walkway leaves a block at least this far from its corners, so a corner lot fits beside it."
+      },
+      "status": "open-question",
+      "value": 15
+    },
+    {
+      "id": "design.walkway.minSaving",
+      "title": "Walk a court link must save",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: walkways",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y27",
+        "text": "A walkway from the end of a cul-de-sac is added only where it shortens the walk to the next street or park by at least this much."
+      },
+      "status": "open-question",
+      "value": 200
+    }
+  ]
+}

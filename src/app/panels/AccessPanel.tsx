@@ -17,15 +17,15 @@ export function AccessPanel() {
 
   return (
     <More id="access" label={label}>
-      <p className="muted small">Where traffic enters the site. Proposed streets meet the boundary only here. Set the class of the road outside each one: the main street favours the busier roads. A future connection is a road stub to neighbouring land.</p>
+      <p className="muted small">Where traffic enters the site. Proposed streets meet the boundary only here. Set the class of the road outside each one: the main street favours the busier roads. A future connection is a road stub to neighbouring land. A pedestrian point gets a walkway in, not a street.</p>
       {n > 0 && (
         <ol className="list" data-testid="access-list">
           {doc.accessPoints.map((a, i) => (
             <li key={a.id} data-testid="access-point">
               <span>{i + 1}</span>
-              <select value={externalClassOf(a.externalClass)} aria-label={`Access ${i + 1} outside road class`} onChange={(e) => st().updateAccessPoint(a.id, { externalClass: e.target.value })}>
+              {a.movement !== 'pedestrian' && <select value={externalClassOf(a.externalClass)} aria-label={`Access ${i + 1} outside road class`} onChange={(e) => st().updateAccessPoint(a.id, { externalClass: e.target.value })}>
                 {EXTERNAL_CLASSES.map((c) => <option key={c} value={c}>{EXTERNAL_LABEL[c]}</option>)}
-              </select>
+              </select>}
               <select value={a.movement} aria-label={`Access ${i + 1} movement`} data-testid="access-movement" onChange={(e) => st().updateAccessPoint(a.id, { movement: e.target.value as AccessMovement })}>
                 {(Object.keys(MOVEMENT_LABEL) as AccessMovement[]).map((m) => <option key={m} value={m}>{MOVEMENT_LABEL[m]}</option>)}
               </select>

@@ -23,7 +23,7 @@ import { DEFAULTS } from './defaults.ts';
 import { bindingFor, centrelinesOf, siteGeometry, syncBlocks, type Doc } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { patternLayout } from '../principles/layout.ts';
-import { blockFaces, insertMidblockConnections } from '../principles/midblock.ts';
+import { blockFaces, insertMidblockConnections, type CourtEnd, type WalkwayReason } from '../principles/midblock.ts';
 import { clusterOpenSpace } from '../principles/openspace.ts';
 import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
 import { buildGraph, type NetLine } from '../principles/network.ts';
@@ -95,6 +95,8 @@ export interface PrinciplesRequest {
   /** Street centrelines, for the pedestrian network. */
   streets: NetLine[];
   midblock: { maxBlockLength: number; walkwayWidth: number } | null;
+  /** The turning circles, which walkways may link onward. */
+  courtEnds?: CourtEnd[];
   cluster: { share: number } | null;
   /** Open space reserved before streets and lots (SPEC 22.6): lots keep off it and it is labelled a park or landscape block. */
   reserved?: { polygon: Polygon; use: 'park' | 'landscape' | 'conservation' }[];
@@ -173,7 +175,7 @@ export interface FabricResult {
   violations: Violation[];
   notes: string[];
   massings: PlacedMassing[];
-  walkways: { id: string; centreline: Pt[]; polygon: Polygon[] }[];
+  walkways: { id: string; centreline: Pt[]; polygon: Polygon[]; reason?: WalkwayReason }[];
   openSpace: Polygon[];
   gradient: BlockGradientOut[] | null;
   principles: PrincipleMetrics | null;
@@ -246,15 +248,6 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   const lotBlockArea = q.blocks.filter((b) => b.program === 'lot_fabric').reduce((s, b) => s + polygonArea(b.polygon), 0);
   let lotJobs = q.blocks.filter((b) => b.program === 'lot_fabric');
 
-  // Principles that reshape the blocks: mid-block connections, then cluster open space.
-  if (pr?.midblock && lotJobs.length) {
-    const m = pr.midblock;
-    lotJobs = lotJobs.flatMap((j) => {
-      const r = insertMidblockConnections({ blocks: [j.polygon], maxBlockLength: m.maxBlockLength, walkwayWidth: m.walkwayWidth });
-      for (const w of r.walkways) walkways.push({ id: `W${walkways.length + 1}`, centreline: w.centreline, polygon: w.polygon });
-      return r.blocks.map((poly) => ({ ...j, polygon: poly }));
-    });
-  }
   // Reserved open space (SPEC 22.6) comes out of the lot blocks first and is labelled as it was reserved.
   let reservedArea = 0;
   if (pr?.reserved?.length && lotJobs.length) {
@@ -289,6 +282,20 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
       return false;
     }).map((poly) => ({ ...j, polygon: poly })));
   }
+  // Walkways across the blocks (SPEC section 9), once the parks they may lead to are cut out.
+  let walkLines: NetLine[] = [];
+  if (pr?.midblock && lotJobs.length) {
+    const from = lotJobs, m = pr.midblock;
+    const r = insertMidblockConnections({
+      blocks: from.map((j) => j.polygon), maxBlockLength: m.maxBlockLength, walkwayWidth: m.walkwayWidth,
+      context: { row: q.row, parks: [...remnants.filter((x) => x.use === 'park').map((x) => x.polygon), ...q.blocks.filter((b) => b.program === 'open_space').map((b) => b.polygon)], streets: pr.streets, courtEnds: pr.courtEnds, entries: (q.access ?? []).filter((x) => x.movement === 'pedestrian').map((x) => x.at) },
+    });
+    walkways.push(...r.walkways);
+    walkLines = r.lines;
+    lotJobs = r.blocks.map((poly, i) => ({ ...from[r.from[i]!]!, polygon: poly }));
+    if (r.unsplit) notes.push(`${r.unsplit} street face${r.unsplit === 1 ? ' is' : 's are'} longer than the ${m.maxBlockLength} m maximum: a walkway there would be too long or lead nowhere.`);
+    if (r.unjoined.length) notes.push(`${r.unjoined.length} pedestrian access point${r.unjoined.length === 1 ? ' has' : 's have'} no walkway: no street or park can be reached in a straight line.`);
+  }
   let openSpace: Polygon[] = [];
   if (pr?.cluster && lotJobs.length && pr.cluster.share * pr.siteArea > reservedArea) {
     const c = clusterOpenSpace({ blocks: lotJobs.map((j) => j.polygon), siteArea: pr.siteArea, targetShare: pr.cluster.share - reservedArea / pr.siteArea });
@@ -297,7 +304,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     lotJobs = c.blocks.map((poly) => ({ ...parentOf(poly, from), polygon: poly }));
   }
 
-  const network: NetLine[] = pr ? [...pr.streets, ...walkways.map((w) => ({ id: w.id, points: w.centreline, kind: 'walkway' as const }))] : [];
+  const network: NetLine[] = pr ? [...pr.streets, ...walkLines] : [];
   const todOn = !!(pr?.tod && pr.station);
   if (pr?.tod && !pr.station) notes.push('Transit-oriented development is on, but no station is placed yet: every block takes the base mix.');
 
@@ -526,6 +533,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
     siteArea: roads.metrics.siteArea,
     streets: roads.roads.map((r) => ({ id: r.id, points: r.centreline, kind: 'street' as const })),
     midblock: p.midblock.on ? { maxBlockLength: p.midblock.maxBlockLength, walkwayWidth: p.midblock.walkwayWidth } : null,
+    courtEnds: roads.bulbs.map((b) => ({ at: b.centre, radius: b.fittedStreetLineRadius })),
     cluster: p.cluster.on ? { share: p.cluster.share } : null,
     reserved: (doc.openSpace ?? []).map((o) => ({ polygon: polygon(o.ring), use: o.use })),
     tod: p.tod.on ? { coreDistance: p.tod.coreDistance, edgeDistance: p.tod.edgeDistance, apartmentDistance: p.tod.apartmentDistance ?? undefined, coreMix: p.tod.coreMix, edgeMix: p.tod.edgeMix } : null,

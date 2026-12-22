@@ -16,7 +16,11 @@ import type { SurveyReviewState } from '../survey/types.ts';
 import type { RefLayer } from './docmodel.ts';
 import { resolve, resolveIfApplicable, type LoadedRuleset, type Violation } from '../rules/index.ts';
 
-export type AccessMovement = AccessPoint['movement'];
+/** How a point is used. A pedestrian point carries no vehicles: streets ignore it and a walkway runs in from it. */
+export type AccessMovement = AccessPoint['movement'] | 'pedestrian';
+
+/** The points vehicles use, today or later. */
+export const vehicular = <T extends { movement: AccessMovement }>(points: readonly T[]) => points.filter((p): p is T & { movement: AccessPoint['movement'] } => p.movement !== 'pedestrian');
 
 /** A confirmed access point in the project. */
 export interface SiteAccess {
@@ -32,7 +36,7 @@ export interface SiteAccess {
 /** A proposed access point: shown to the person, never used until confirmed. */
 export interface AccessSuggestion { key: string; at: Pt; from: string }
 
-export const MOVEMENT_LABEL: Record<AccessMovement, string> = { full: 'Full movement', 'right-in-right-out': 'Right-in, right-out', 'future-connection': 'Future connection' };
+export const MOVEMENT_LABEL: Record<AccessMovement, string> = { full: 'Full movement', 'right-in-right-out': 'Right-in, right-out', 'future-connection': 'Future connection', pedestrian: 'Pedestrian only' };
 
 /** What the menu calls each class of outside road. */
 export const EXTERNAL_LABEL: Record<ExternalClass, string> = { local: 'Local road', collector: 'Collector', arterial: 'Arterial' };
@@ -65,7 +69,7 @@ export function sanitiseAccessPoints(raw: unknown): SiteAccess[] {
       id: typeof a.id === 'string' ? a.id : `a${Math.round(a.at.x)}_${Math.round(a.at.y)}`,
       at: { x: a.at.x, y: a.at.y },
       externalClass: externalClassOf(typeof a.externalClass === 'string' ? a.externalClass : ''),
-      movement: a.movement === 'right-in-right-out' || a.movement === 'future-connection' ? a.movement : 'full',
+      movement: a.movement === 'right-in-right-out' || a.movement === 'future-connection' || a.movement === 'pedestrian' ? a.movement : 'full',
       ...(typeof a.minSpacing === 'number' && a.minSpacing > 0 ? { minSpacing: a.minSpacing } : {}),
     }];
   });
@@ -73,12 +77,12 @@ export function sanitiseAccessPoints(raw: unknown): SiteAccess[] {
 
 /** What the street solver takes: the confirmed points, snapped to the boundary. */
 export function solverAccess(points: readonly SiteAccess[], ring: readonly Pt[]): AccessPoint[] {
-  return points.map((p) => ({ id: p.id, at: ring.length >= 3 ? snapToBoundary(p.at, ring).at : p.at, externalClass: p.externalClass, movement: p.movement, ...(p.minSpacing ? { minSpacing: p.minSpacing } : {}) }));
+  return vehicular(points).map((p) => ({ id: p.id, at: ring.length >= 3 ? snapToBoundary(p.at, ring).at : p.at, externalClass: p.externalClass, movement: p.movement, ...(p.minSpacing ? { minSpacing: p.minSpacing } : {}) }));
 }
 
 /** The single-access flag (SPEC 4.4): exactly one confirmed access point. No threshold or rule is applied (OPEN_QUESTIONS D11). */
 export function singleAccess(points: readonly SiteAccess[]): boolean {
-  return points.filter((p) => p.movement !== 'future-connection').length === 1;
+  return vehicular(points).filter((p) => p.movement !== 'future-connection').length === 1;
 }
 
 export const SINGLE_ACCESS_SHEET_NOTE = 'SINGLE ACCESS: THE SITE HAS ONE CONFIRMED ACCESS POINT.';
@@ -131,7 +135,7 @@ export const LOCAL_VOLUME_RULE = 'road.traffic.volume.local.max';
 
 /** The estimated traffic on the streets, from the homes on them, with an advisory for each street over the ruleset's volume. */
 export function checkTraffic(points: readonly SiteAccess[], streets: readonly NetLine[], homes: readonly { at: Pt; units: number }[], rules?: LoadedRuleset): { traffic: TrafficEstimate; violations: Violation[] } {
-  const traffic = estimateTraffic({ streets, homes, access: points, tripsPerHome: resolve(TRAFFIC_DEFAULTS, 'design.traffic.tripsPerHome').value });
+  const traffic = estimateTraffic({ streets, homes, access: vehicular(points), tripsPerHome: resolve(TRAFFIC_DEFAULTS, 'design.traffic.tripsPerHome').value });
   const rule = rules?.rules.has(LOCAL_VOLUME_RULE) ? resolveIfApplicable(rules, LOCAL_VOLUME_RULE, {}) : null;
   const violations = !rule ? [] : traffic.streets.filter((s) => s.volume > rule.value).map((s) => ({
     ruleId: rule.ruleId, title: 'Estimated traffic is more than a local street should carry: review it as a collector, or add an access point (advisory)',

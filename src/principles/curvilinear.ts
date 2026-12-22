@@ -413,6 +413,8 @@ export const SEARCH = {
   reachSlack: 0.1,
   /** Two streets may squeeze the two rows of lots between them by this share of their depth. */
   squeeze: 0.15,
+  /** Where no deepest lot is set, streets sharing out a width evenly may leave lots this share deeper than the design depth. */
+  stretch: 0.25,
   /** A turning circle may squeeze the lots behind it by this share. */
   bulbSqueeze: 0.25,
   /** A street is worth adding when it serves at least this share of a lot depth per metre of its length. */
@@ -794,10 +796,41 @@ export function layoutWithCollector(input: CurvilinearInput, offsets: readonly n
   // swings, a side street meets it a little off square rather than bending to come back into line: a bend
   // would open a wedge between it and its straight neighbour. Neighbours may be joined at their far ends into a crescent.
   interface Leg { prefix: Pt[]; dir: Pt; turn: number; court: Placed | null; leg: { points: Pt[]; length: number } | null }
-  const legsFor = (side: 1 | -1, phase: number): Leg[] => {
+  const evenly = (phase: number) => { const us: number[] = []; for (let u = bb.minX + phase; u < bb.maxX; u += S) us.push(u); return us; };
+  /**
+   * Side streets that share out the width on one side of the main street evenly, as a person would: each stretch
+   * between the site's edges and the further through streets holds a whole number of streets, with a row of lots of one
+   * depth each side of every one, between the shallowest the squeeze allows and the deepest a lot may be.
+   */
+  const shared = (side: 1 | -1): number[][] => {
+    const ring = input.site.outer.map((p) => rotatePt(p, -a));
+    const v = spineLocal.reduce((s, p) => s + p.y, 0) / spineLocal.length + side * (input.collector.width / 2 + input.lotDepth);
+    const cuts = ring.flatMap((p, i) => { const q = ring[(i + 1) % ring.length]!; return (p.y > v) !== (q.y > v) ? [p.x + ((q.x - p.x) * (v - p.y)) / (q.y - p.y)] : []; }).sort((x, y) => x - y);
+    let runs: [number, number][] = [];
+    for (let i = 0; i + 1 < cuts.length; i += 2) runs.push([cuts[i]!, cuts[i + 1]!]);
+    for (const o of L.placed.slice(1, main)) {
+      const us = densify(o.shape, SEARCH.sample).map((p) => rotatePt(p, -a)).filter((p) => (p.y - v) * side > 0).map((p) => p.x);
+      if (!us.length || Math.max(...us) - Math.min(...us) > S / 2) continue;
+      const lo = Math.min(...us) - o.width / 2, hi = Math.max(...us) + o.width / 2;
+      runs = runs.flatMap(([x, y]): [number, number][] => (hi <= x || lo >= y ? [[x, y]] : [[x, lo], [hi, y]]));
+    }
+    const deepest = input.maxLotDepth ?? input.lotDepth * (1 + SEARCH.stretch), least = input.lotDepth * (1 - SEARCH.squeeze);
+    let out: number[][] = [[]];
+    for (const [x, y] of runs) {
+      const choices: number[][] = [];
+      for (let n = 1; (y - x) / n >= local.width + 2 * least; n++) {
+        const pitch = (y - x) / n;
+        if (pitch <= local.width + 2 * deepest) choices.push(Array.from({ length: n }, (_, k) => x + pitch * (k + 0.5)));
+      }
+      // A stretch too narrow for a street is left to the main street's own lots.
+      if (choices.length) out = out.flatMap((o) => choices.map((c) => [...o, ...c])).slice(0, SEARCH.phases);
+    }
+    return out.filter((o) => o.length);
+  };
+  const legsFor = (side: 1 | -1, us: readonly number[]): Leg[] => {
     const n = rotatePt(pt(0, side), a);
     const out: Leg[] = [];
-    for (let u = bb.minX + phase; u < bb.maxX; u += S) {
+    for (const u of us) {
       const hit = crossAt(spineLocal, spineShape, u);
       const m = hit ? pt(-hit.dir.y * side, hit.dir.x * side) : null;
       // How far off square it meets the collector: the lots at the junction are less regular, so it costs like a turn.
@@ -834,19 +867,19 @@ export function layoutWithCollector(input: CurvilinearInput, offsets: readonly n
   // Each side's options, then the pair of them that serves most: junctions across the collector line up (a four-way
   // crossing) or sit the design spacing apart. With no spacing given, a short jog costs a lot depth of frontage. Choosing one side first and the other to suit
   // would leave the second side to jog or go without.
-  interface Option { phase: number; pair: -1 | 0 | 1; net: number; stations: number[] }
+  interface Option { us: readonly number[]; pair: -1 | 0 | 1; net: number; stations: number[] }
   const base = L.unserved(), baseArea = totalArea(base);
-  const none: Option = { phase: 0, pair: -1, net: 0, stations: [] };
+  const none: Option = { us: [], pair: -1, net: 0, stations: [] };
   const optionsFor = (side: 1 | -1): Option[] => {
     const out: Option[] = [none];
-    for (let k = 0; k < SEARCH.phases; k++) {
-      const phase = (S * k) / SEARCH.phases, legs = legsFor(side, phase);
+    for (const us of [...Array.from({ length: SEARCH.phases }, (_, k) => evenly((S * k) / SEARCH.phases)), ...shared(side)]) {
+      const legs = legsFor(side, us);
       for (const pair of [-1, 0, 1] as const) {
         const streets = sideStreets(legs, pair);
         if (!streets.length) continue;
         const gain = baseArea - totalArea(difference(base, union(streets.flatMap((c) => L.servedBy(c)))));
         const net = gain - SEARCH.worth * input.lotDepth * streets.reduce((s, c) => s + lineLength(c.shape), 0) - SEARCH.turnCost * input.lotDepth ** 2 * streets.reduce((s, c) => s + (c.turn ?? 0), 0);
-        if (net > 0) out.push({ phase, pair, net, stations: stationsOf(streets) });
+        if (net > 0) out.push({ us, pair, net, stations: stationsOf(streets) });
       }
     }
     return out;
@@ -862,7 +895,7 @@ export function layoutWithCollector(input: CurvilinearInput, offsets: readonly n
     if (net > chosen.net + 1e-6) chosen = { a, b, net };
   }
   // Placed one side at a time, so the second is fitted clear of the first.
-  for (const [side, o] of [[1, chosen.a], [-1, chosen.b]] as const) if (o !== none) for (const c of sideStreets(legsFor(side, o.phase), o.pair)) L.push(c);
+  for (const [side, o] of [[1, chosen.a], [-1, chosen.b]] as const) if (o !== none) for (const c of sideStreets(legsFor(side, o.us), o.pair)) L.push(c);
 
   if (finish) repair(L, spineShape, maxLen, input.junctionSpacing);
   return { layout: L, notes: col.notes };

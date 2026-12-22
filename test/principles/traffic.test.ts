@@ -2,13 +2,14 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { pt } from '../../src/geometry/index.ts';
-import { checkTraffic, LOCAL_VOLUME_RULE, sanitiseAccessPoints, type SiteAccess } from '../../src/app/access.ts';
+import { checkTraffic, LOCAL_VOLUME_RULE, sanitiseAccessPoints } from '../../src/app/access.ts';
+import type { AccessPoint } from '../../src/principles/curvilinear.ts';
 import { loadCombined } from '../../src/app/rulesets.ts';
 import { estimateTraffic } from '../../src/principles/traffic.ts';
 import { externalClassOf, roadRank } from '../../src/principles/mainStreets.ts';
 
 const street = (id: string, ...p: [number, number][]) => ({ id, kind: 'street' as const, points: p.map(([x, y]) => pt(x, y)) });
-const at = (id: string, x: number, y: number, externalClass = 'local', movement: SiteAccess['movement'] = 'full'): SiteAccess => ({ id, at: pt(x, y), externalClass, movement });
+const at = (id: string, x: number, y: number, externalClass = 'local', movement: AccessPoint['movement'] = 'full'): AccessPoint & { id: string } => ({ id, at: pt(x, y), externalClass, movement });
 // A main street from west to east with a court off its middle.
 const streets = [street('main', [0, 0], [200, 0]), street('court', [100, 0], [100, 80])];
 const volume = (r: ReturnType<typeof estimateTraffic>, id: string) => r.streets.find((s) => s.id === id)?.volume;
