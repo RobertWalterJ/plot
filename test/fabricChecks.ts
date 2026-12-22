@@ -27,7 +27,8 @@ export interface StageTimes { streets: number; roads: number; fabric: number }
 /** Options for runLayout: stage times to fill in, and whether the leftover search runs (SPEC Phase 14). */
 export interface RunOptions { times?: StageTimes; leftovers?: 'resolve' | 'defer'; cache?: LotCache; ownMix?: boolean }
 
-export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], { times, leftovers, cache, ownMix }: RunOptions = {}) {
+/** The streets of a layout, as proposed or given, and the rights-of-way drawn from them: runLayout without its lots. */
+export function layoutStreets(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], { times }: RunOptions = {}) {
   let doc: Doc = freshDoc();
   doc = { ...doc, mode: 'subdivision', boundary: site, engineeringId: 'toronto-dips/local-streets', streets: [], zones: makeRoot(site, 'subdivision'), accessPoints: accessPoints.map((a) => ({ ...a, at: { ...a.at } })) };
   const preset = patternId ? findPattern(patternId) : undefined;
@@ -48,6 +49,12 @@ export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', pa
   const t1 = performance.now();
   const roads = computeRoads({ site: polygon(doc.boundary), streets: centrelinesOf(doc.streets), binding, minBlockArea: DEFAULTS.minBlockArea });
   if (times) times.roads = performance.now() - t1;
+  return { doc, roads, notes };
+}
+
+export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], options: RunOptions = {}) {
+  const { times, leftovers, cache, ownMix } = options;
+  const { doc, roads, notes } = layoutStreets(site, streets, patternId, style, accessPoints, options);
   const t2 = performance.now();
   const fab = computeFabric(fabricRequest(doc, roads, { leftovers, ownMix }), cache);
   if (times) times.fabric = performance.now() - t2;

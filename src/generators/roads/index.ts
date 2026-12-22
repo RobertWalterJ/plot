@@ -132,7 +132,7 @@ export function generateRoads(input: RoadInput): RoadResult {
       alignments.set(c.id, al);
       points = sampleAlignment(al);
     }
-    return { ...c, points, free: [true, true] as [boolean, boolean], trim: [null, null] as [Pt | null, Pt | null] };
+    return { ...c, points, free: [true, true] as [boolean, boolean], trim: [null, null] as [Pt | null, Pt | null], joined: [false, false] as [boolean, boolean] };
   });
   const junctions: Junction[] = [];
   const entries: Pt[] = [];
@@ -141,18 +141,26 @@ export function generateRoads(input: RoadInput): RoadResult {
   for (const line of lines) {
     for (const end of [0, line.points.length - 1]) {
       const p = line.points[end]!;
-      let best: { pt: Pt; dist: number; id: string; dir: Pt } | null = null;
+      // A street passing through the point comes before one that also ends there: two side streets across from each other
+      // both end on the street between them, and are cut back to it, not to each other.
+      let best: { pt: Pt; dist: number; id: string; dir: Pt; tip: boolean } | null = null;
       for (const other of lines) {
         if (other === line) continue;
         for (let i = 0; i + 1 < other.points.length; i++) {
           const a = other.points[i]!, b = other.points[i + 1]!;
           const c = closestOnSegment(p, a, b);
-          if (c.dist <= snap && (!best || c.dist < best.dist)) best = { pt: c.pt, dist: c.dist, id: other.id, dir: pt(b.x - a.x, b.y - a.y) };
+          if (c.dist > snap) continue;
+          const tip = [other.points[0]!, other.points[other.points.length - 1]!].some((q) => Math.hypot(q.x - c.pt.x, q.y - c.pt.y) < SAME_JUNCTION);
+          if (!best || (best.tip && !tip) || (best.tip === tip && c.dist < best.dist)) best = { pt: c.pt, dist: c.dist, id: other.id, dir: pt(b.x - a.x, b.y - a.y), tip };
         }
       }
       if (best) {
+        // Near the other street's own end, the two ends meet there.
+        const o = lines.find((l) => l.id === best!.id && l !== line)!, tip = [o.points[0]!, o.points[o.points.length - 1]!].find((q) => Math.hypot(q.x - best!.pt.x, q.y - best!.pt.y) <= snap && Math.hypot(q.x - p.x, q.y - p.y) <= snap);
+        if (tip) best.pt = pt(tip.x, tip.y);
         line.points[end] = best.pt;
         line.free[end === 0 ? 0 : 1] = false;
+        line.joined[end === 0 ? 0 : 1] = true;
         line.trim[end === 0 ? 0 : 1] = best.dir;
         const nb = line.points[end === 0 ? 1 : end - 1]!;
         junctions.push({ at: best.pt, ids: [line.id, best.id], angle: angleBetween(pt(nb.x - best.pt.x, nb.y - best.pt.y), best.dir) });
@@ -167,6 +175,26 @@ export function generateRoads(input: RoadInput): RoadResult {
       }
       if (edge) { line.points[end] = edge.pt; line.free[end === 0 ? 0 : 1] = false; entries.push(edge.pt); }
     }
+  }
+
+  // Ends that meet each other with no street passing through are not a T: neither is trimmed at the other's centreline,
+  // and the outside of the corner between the two straightest is filled in. Only two ends is a bend, not a junction.
+  const bends: { at: Pt; a: number; b: number; from: Pt; to: Pt }[] = [];
+  const atEnd = (l: { points: Pt[] }, p: Pt) => ([0, l.points.length - 1] as const).filter((k) => Math.hypot(l.points[k]!.x - p.x, l.points[k]!.y - p.y) < SAME_JUNCTION);
+  for (const j of [...junctions]) {
+    const ends = lines.flatMap((l, i) => atEnd(l, j.at).map((k) => ({ i, k, next: l.points[k === 0 ? 1 : k - 1]! })));
+    if (ends.length < 2 || legsAt(j.at, lines) !== ends.length) continue;
+    for (const e of ends) lines[e.i]!.trim[e.k === 0 ? 0 : 1] = null;
+    if (!bends.some((b) => Math.hypot(b.at.x - j.at.x, b.at.y - j.at.y) < SAME_JUNCTION)) {
+      let pick: { x: (typeof ends)[number]; y: (typeof ends)[number]; cos: number } | null = null;
+      for (const [n, x] of ends.entries()) for (const y of ends.slice(n + 1)) {
+        const u = pt(x.next.x - j.at.x, x.next.y - j.at.y), v = pt(y.next.x - j.at.x, y.next.y - j.at.y);
+        const cos = (u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y) || 1);
+        if (!pick || cos < pick.cos) pick = { x, y, cos };
+      }
+      bends.push({ at: j.at, a: pick!.x.i, b: pick!.y.i, from: pick!.x.next, to: pick!.y.next });
+    }
+    if (ends.length === 2) junctions.splice(junctions.indexOf(j), 1);
   }
 
   // Crossings in the middle of lines (four-way junctions).
@@ -210,7 +238,7 @@ export function generateRoads(input: RoadInput): RoadResult {
       const R = resolve(rules, 'road.culdesac.radius.streetline', { roadClass: line.roadClass }, opts);
       const C = resolve(rules, 'road.culdesac.radius.curb', { roadClass: line.roadClass }, opts);
       (['start', 'end'] as const).forEach((which, k) => {
-        if (line.free[k] || line.trim[k]) return;
+        if (line.free[k] || line.joined[k]) return;
         const cut = backFromEnd(pts, R.value, which);
         bulbs.push({ roadId: line.id, end: which, centre: cut.at, streetLineRadius: R.value, curbRadius: C.value, fittedStreetLineRadius: Math.min(R.value, distanceToRing(cut.at, site.outer)), temporary: true });
         extra.push(...intersection([circlePolygon(cut.at, R.value)], [site]));
@@ -238,7 +266,13 @@ export function generateRoads(input: RoadInput): RoadResult {
     return { id: line.id, roadClass: line.roadClass, width, requirement, centreline: line.points, alignment: al, minRadius: al ? minCurveRadius(al) : null, length: lineLength(line.points), row };
   });
 
-  let rowUnion = union(roads.flatMap((r) => r.row));
+  // The corner where two ends meet, as one street of the narrower width running a street's width each way.
+  const corners = bends.flatMap((b) => {
+    const w = Math.min(roads[b.a]!.width, roads[b.b]!.width);
+    const toward = (q: Pt) => { const l = Math.hypot(q.x - b.at.x, q.y - b.at.y) || 1, f = Math.min(1, w / l); return pt(b.at.x + (q.x - b.at.x) * f, b.at.y + (q.y - b.at.y) * f); };
+    return intersection(bufferLine([toward(b.from), b.at, toward(b.to)], w / 2), [site]);
+  });
+  let rowUnion = union(roads.flatMap((r) => r.row), corners);
 
   // Round the right-of-way at junctions with the curb return radius (design choice held within the ruleset's range).
   let cornerRadius: number | null = null;

@@ -187,7 +187,8 @@ describe('layout styles differ (SPEC 14, Phase 7a)', () => {
       const s = (['hierarchy', 'grid', 'cluster'] as const).map((st) => signature(proposeStreetLayout(inputFor(site, st))));
       expect(new Set(s).size).toBe(3);
     }
-  });
+    // About 2 s alone; the default 5 s is too close with other test processes beside it.
+  }, 30_000);
 });
 
 describe('every style partitions the site (property)', () => {

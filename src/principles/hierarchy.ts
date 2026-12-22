@@ -22,7 +22,7 @@ import { bounds, difference, intersection, lineLength, offset, pointInPolygon, p
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import {
-  add, alongLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, SEARCH, spinePlaced, unit,
+  add, alongLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, LINED_UP, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, SEARCH, spinePlaced, unit,
   type AccessPoint, type CurvilinearInput, type Placed, type Proposal,
 } from './curvilinear.ts';
 import { accessGate, isEntry, NETWORK } from './boundary.ts';
@@ -233,14 +233,14 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
     repair(L, L.placed[0]!.shape, 2 * input.courtLength, input.junctionSpacing);
     const courts = L.placed.slice(k).filter((p) => p.bulb).length;
     const score = L.score();
-    (globalThis as any).__lay?.push(`OPT offsets=${offsets.map((o) => o.toFixed(0)).join(',')} score=${Math.round(score)} unserved=${Math.round(totalArea(L.unserved()))} streets=${L.placed.length}`);
     if (!best || score < best.score - 1e-6) best = { L, score, notes, tiers: { through, crescents: crescents + L.placed.slice(k).filter((p) => !p.bulb).length, courts }, open: more };
   }
   // Where nothing is cut out, the through street with courts and crescents square to the long axis
   // competes: on some shapes (an L) the parallel bands leave land the courts reach. The two are
-  // compared on frontage facing land lots fit, less the street length it costs.
+  // compared on frontage facing land lots fit, less the frontage lost on land no street reaches (its area over a lot
+  // depth) and the street length it costs.
   if (!reserved.length && !extraReserve) {
-    const worth = (L: Layout) => goodFrontage(L) - HIERARCHY.frontageCost * L.length();
+    const worth = (L: Layout) => goodFrontage(L) - totalArea(L.unserved()) / input.lotDepth - HIERARCHY.frontageCost * L.length();
     let alt: { L: Layout; score: number; notes: string[] } | null = null;
     for (const offsets of collectorOffsets({ ...base, bendSpacing: bendSpacing(base) }, SEARCH.collectorOptions)) {
       const r = layoutWithCollector(base, offsets);
@@ -250,8 +250,7 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
       const score = L.score();
       if (!alt || score < alt.score - 1e-6) alt = { L, score, notes: r.notes };
     }
-    (globalThis as any).__lay?.push(`ALT worth alt=${alt ? Math.round(worth(alt.L)) : '-'} best=${best ? Math.round(worth(best.L)) : '-'} unserved alt=${alt ? Math.round(totalArea(alt.L.unserved())) : '-'} best=${best ? Math.round(totalArea(best.L.unserved())) : '-'}`);
-    if (alt && !(globalThis as any).__noAlt && (!best || worth(alt.L) > worth(best.L) + 1e-6)) {
+    if (alt && (!best || worth(alt.L) > worth(best.L) + 1e-6)) {
       const courts = alt.L.placed.filter((p) => p.bulb).length;
       best = { ...alt, tiers: { through: 1, crescents: alt.L.placed.length - 1 - courts, courts }, open: [] };
     }
@@ -452,14 +451,15 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
         const good = !back && offBulb && inside(input.site, band, behind) && distToLine(band, line) > B - 1 && L.placed.every((o, i) => i === pi || distToLine(band, o.shape) >= o.width / 2 + w / 2 + 2 * d * (1 - SEARCH.squeeze));
         return { at, band, good, B };
       });
+      /** Where a leg leaves the parent: exactly across from a junction there, where one is within a station. */
+      const legAt = (k: number): Pt => across.find((e) => len(sub(e, stations[k]!.at)) < HIERARCHY.station) ?? stations[k]!.at;
       const legOk = (k: number) => {
         const st = stations[k]!;
         // The leg's outer lots need room before the site edge; and junctions on the parent line up or sit apart.
         for (let t = par.width / 2 + d; t <= st.B; t += SEARCH.sample) if (edgeDist(input.site, add(st.at, unit(sub(st.band, st.at)), t)) < behind) return false;
         if (crossesRing(st.at, st.band, input.site)) return false;
-        return across.every((e) => { const g = len(sub(e, st.at)); return g < w / 2 || g >= input.junctionSpacing; });
+        return across.every((e) => { const g = len(sub(e, legAt(k))); return g < LINED_UP || g >= input.junctionSpacing; });
       };
-      (globalThis as any).__lay?.push(`CR pi=${pi} side=${side} B=${Math.max(...Bs).toFixed(0)} good=${stations.filter((x) => x.good).length}/${stations.length} inside=${stations.filter((x) => inside(input.site, x.band, behind)).length} clearOthers=${stations.filter((x) => L.placed.every((o, i) => i === pi || distToLine(x.band, o.shape) >= o.width / 2 + w / 2 + 2 * d * (1 - SEARCH.squeeze))).length} placed=${L.placed.length}`);
       for (let i0 = 0; i0 < stations.length;) {
         if (!stations[i0]!.good) { i0++; continue; }
         let i1 = i0;
@@ -479,17 +479,16 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
         for (let a = 0; a <= HIERARCHY.legTries; a++) for (let b = 0; b <= HIERARCHY.legTries; b++) {
           const k0 = snapped(run[0] + a * step), k1 = snapped(run[1] - b * step);
           if (k0 < 0 || k1 < 0 || k1 <= k0 || (k1 - k0) * HIERARCHY.station < HIERARCHY.minRun * S) continue;
-          if (!legOk(k0) || !legOk(k1)) { ((globalThis as any).__cres ??= {}).leg = (((globalThis as any).__cres ??= {}).leg ?? 0) + 1; continue; }
+          if (!legOk(k0) || !legOk(k1)) continue;
           const every = Math.max(1, Math.round(HIERARCHY.bandStep / HIERARCHY.station));
           const bandPts: Pt[] = [];
           for (let k = k0; k < k1; k += every) bandPts.push(stations[k]!.band);
           bandPts.push(stations[k1]!.band);
-          const points = simplify([stations[k0]!.at, ...bandPts, stations[k1]!.at], HIERARCHY.simplify);
+          const points = simplify([legAt(k0), ...bandPts, legAt(k1)], HIERARCHY.simplify);
           const shape = filletPolyline(points, input.local.minRadius);
           const c: Placed = { line: { id: 'X', points, roadClass: input.local.roadClass, corner: input.local.minRadius }, shape, width: w, bulb: null, parent: pi, side, ...(reach > L.reach ? { reach } : {}) };
           const half = Math.ceil(shape.length / 2);
-          if (!L.clear({ ...c, shape: shape.slice(0, half) }, pi, [pi]) || !L.clear({ ...c, shape: shape.slice(half - 1).reverse() }, pi, [pi])) { ((globalThis as any).__cres ??= {}).clear = (((globalThis as any).__cres ??= {}).clear ?? 0) + 1; continue; }
-          ((globalThis as any).__cres ??= {}).tried = (((globalThis as any).__cres ??= {}).tried ?? 0) + 1;
+          if (!L.clear({ ...c, shape: shape.slice(0, half) }, pi, [pi]) || !L.clear({ ...c, shape: shape.slice(half - 1).reverse() }, pi, [pi])) continue;
           // Quick bound first: the land it could serve at most, before the exact measure.
           const reachable = totalArea(intersection(L.unserved(), L.servedBy({ ...c, reach: max })));
           const length = lineLength(shape);
@@ -500,7 +499,6 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
           const net = gain - HIERARCHY.crescentWorth * d * length;
           // The band as drawn (rounded), where it runs at its full distance from the parent: crescents off it meet it on its centreline.
           const drawn = shape.filter((q) => distToLine(q, line) >= Math.min(...Bs.slice(k0, k1 + 1)) - 1);
-          ((globalThis as any).__cres ??= {})[net > 0 ? 'pos' : 'neg'] = (((globalThis as any).__cres ??= {})[net > 0 ? 'pos' : 'neg'] ?? 0) + 1;
           if (net > 0 && (!best || net > best.net + 1e-6)) best = { net, placed: c, band: drawn.length >= 2 ? drawn : bandPts };
         }
       }
@@ -574,15 +572,23 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const ey = entry ? rotatePt(entry.at, -a).y : (bb.minY + bb.maxY) / 2;
   const longs = lines.filter((l) => l.kind === 'long');
   const through = longs.length ? longs.reduce((x, y) => (Math.abs(y.at - ey) < Math.abs(x.at - ey) ? y : x)).at : null;
-  for (const l of lines) out.push({ id: 'G', points: [rotatePt(l.u, a), rotatePt(l.v, a)], roadClass: l.kind === 'long' && l.at === through ? input.collector.roadClass : input.local.roadClass });
-  // Each loop as two pieces meeting end to end, its corners rounded.
-  // Each loop as two pieces, each running on half an edge past the other's start so its end lies on the other's
-  // straight run (a clean junction rather than two square ends meeting). Corners take the curb return.
+  for (const l of lines) {
+    const roadClass = l.kind === 'long' && l.at === through ? input.collector.roadClass : input.local.roadClass;
+    const minRadius = roadClass === input.collector.roadClass ? input.collector.minRadius : input.local.minRadius;
+    const pts = [rotatePt(l.u, a), rotatePt(l.v, a)];
+    const start = squareEnd([pts[1]!, pts[0]!], loops, minRadius, w), end = squareEnd(pts, loops, minRadius, w);
+    // A street too short to bend at both ends bends at neither.
+    const bent = [...(start ? [start[1], start[0]] : [pts[0]!]), ...(end ?? [pts[1]!])];
+    const room = lineLength(pts) - (start ? len(sub(start[0], pts[0]!)) : 0) - (end ? len(sub(end[0], pts[1]!)) : 0);
+    out.push({ id: 'G', points: room > 2 * minRadius ? bent : pts, roadClass, ...((start || end) && room > 2 * minRadius ? { corner: minRadius } : {}) });
+  }
+  // Each loop as two pieces that meet end to end in the middle of a straight edge, so nothing is drawn twice.
+  // Corners take the curb return.
   for (const loop of loops) {
     const n = loop.length, half = Math.floor(n / 2);
     const mid = (i: number) => pt((loop[i % n]!.x + loop[(i + 1) % n]!.x) / 2, (loop[i % n]!.y + loop[(i + 1) % n]!.y) / 2);
-    out.push({ id: 'G', points: [...loop.slice(0, half + 1), mid(half)], roadClass: input.local.roadClass, corner: 0 });
-    out.push({ id: 'G', points: [...loop.slice(half), loop[0]!, mid(0)], roadClass: input.local.roadClass, corner: 0 });
+    out.push({ id: 'G', points: [mid(0), ...loop.slice(1, half + 1), mid(half)], roadClass: input.local.roadClass, corner: 0 });
+    out.push({ id: 'G', points: [mid(half), ...loop.slice(half + 1), loop[0]!, mid(0)], roadClass: input.local.roadClass, corner: 0 });
   }
   const bound = bindAll(out, input);
   const centrelines = bound.centrelines.map((c, i) => ({ ...c, id: c.futureConnection ? `F${i + 1}` : `G${i + 1}` }));
@@ -592,6 +598,26 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
     openSpace,
     tiers: { through: centrelines.filter((c) => c.roadClass === input.collector.roadClass).length, crescents: loops.length, courts: centrelines.filter((c) => c.culDeSac).length },
   };
+}
+
+/**
+ * The end of a street that meets a loop too far off square (SEARCH.maxTurn, as side streets are held to), turned to meet
+ * it square: the bend and the new end, or null where the end is square enough or the loop's edge has no room for it.
+ */
+function squareEnd([from, tip]: Pt[], loops: readonly (readonly Pt[])[], radius: number, w: number): [Pt, Pt] | null {
+  const dir = unit(sub(tip!, from!));
+  for (const loop of loops) for (let i = 0; i < loop.length; i++) {
+    const p = loop[i]!, q = loop[(i + 1) % loop.length]!;
+    if (distToLine(tip!, [p, q]) > LINED_UP) continue;
+    const e = unit(sub(q, p)), along = dir.x * e.x + dir.y * e.y, off = Math.asin(Math.min(1, Math.abs(along)));
+    if (off <= SEARCH.maxTurn + 1e-9) return null;
+    // Back far enough for the curve to finish half a street before the loop's edge.
+    const back = (radius * Math.tan(off / 2) + w) / Math.cos(off);
+    const bend = add(tip!, dir, -back), foot = add(tip!, e, -back * along);
+    const s = (foot.x - p.x) * e.x + (foot.y - p.y) * e.y;
+    return s > w && s < len(sub(q, p)) - w ? [bend, foot] : null;
+  }
+  return null;
 }
 
 /** The long grid line through the first access point that phases the long streets, else the middle one: the through street of the grid. */

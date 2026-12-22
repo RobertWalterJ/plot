@@ -8,7 +8,7 @@
  * for the road class, lot depth and spacing are design choices, and the
  * radius is a design floor for the proposal, not a standard.
  */
-import { bounds, bufferLine, difference, intersection, labelPoint, lineLength, pointInRing, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { closestOnSegment, bounds, bufferLine, difference, intersection, labelPoint, lineLength, pointInRing, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import { circlePolygon, distanceToRing } from '../generators/roads/ends.ts';
@@ -126,7 +126,6 @@ export function collectorOffsets(input: Pick<CurvilinearInput, 'site' | 'collect
     return gap;
   };
   const bad = input.bands ? bandBad : courtBad;
-  (globalThis as any).__lay?.push(`CO bands=${JSON.stringify(input.bands)} d=${d} half=${half} w=${w} step=${step.toFixed(1)} span=${span} n=${n} cy=${cy.toFixed(1)} bb=${bb.minY.toFixed(0)},${bb.maxY.toFixed(0)} bad45=${bad(45).toFixed(1)} bad107=${bad(107).toFixed(1)} bad169=${bad(169).toFixed(1)}`);
   // Badness of the stretch between bend i and i+1 for offsets (ki, kj).
   const samples = xs.slice(0, -1).map((x0, i) => {
     const x1 = xs[i + 1]!, out: { t: number; c: [number, number][] }[] = [];
@@ -368,6 +367,8 @@ export function proposeCrescents(input: {
 }
 
 export interface CurvilinearInput {
+  /** Junctions across a street line up or sit at least this far apart (m): a design spacing, where the caller has one. */
+  junctionSpacing?: number;
   site: Polygon;
   collector: ClassSpec;
   local: ClassSpec;
@@ -431,6 +432,9 @@ export const SEARCH = {
   /** A side street meets the collector at most this far off square (radians); where the collector swings more, none is placed. A search setting: no intersection angle standard is loaded (see OPEN_QUESTIONS). */
   maxTurn: Math.PI / 6,
 } as const;
+
+/** Junctions across a street from each other line up when they are within this of one point (m): a drawing tolerance. Anything wider is a jog. */
+export const LINED_UP = 0.5;
 
 export interface Placed {
   line: Centreline;
@@ -804,33 +808,40 @@ export function layoutWithCollector(input: CurvilinearInput, offsets: readonly n
     return out;
   };
   const stationsOf = (ps: readonly Placed[]) => ps.flatMap((p) => [p.shape[0]!, ...(p.bulb ? [] : [p.shape[p.shape.length - 1]!])]).map((q) => crossAt(spineLocal, spineShape, rotatePt(q, -a).x)?.s ?? 0);
-  let otherStations: number[] = [];
-  for (const side of [1, -1] as const) {
-    const base = L.unserved();
-    const baseArea = totalArea(base);
-    let pick: { streets: Placed[]; net: number } | null = null;
+  // Each side's options, then the pair of them that serves most: junctions across the collector line up (a four-way
+  // crossing) or sit apart, and a short jog costs a lot depth of frontage. Choosing one side first and the other to suit
+  // would leave the second side to jog or go without.
+  interface Option { phase: number; pair: -1 | 0 | 1; net: number; stations: number[] }
+  const base = L.unserved(), baseArea = totalArea(base);
+  const none: Option = { phase: 0, pair: -1, net: 0, stations: [] };
+  const optionsFor = (side: 1 | -1): Option[] => {
+    const out: Option[] = [none];
     for (let k = 0; k < SEARCH.phases; k++) {
-      const legs = legsFor(side, (S * k) / SEARCH.phases);
+      const phase = (S * k) / SEARCH.phases, legs = legsFor(side, phase);
       for (const pair of [-1, 0, 1] as const) {
         const streets = sideStreets(legs, pair);
         if (!streets.length) continue;
         const gain = baseArea - totalArea(difference(base, union(streets.flatMap((c) => L.servedBy(c)))));
-        let net = gain - SEARCH.worth * input.lotDepth * streets.reduce((s, c) => s + lineLength(c.shape), 0) - SEARCH.turnCost * input.lotDepth ** 2 * streets.reduce((s, c) => s + (c.turn ?? 0), 0);
-        // Junctions across the collector line up (a four-way crossing) or sit apart; a short jog costs a lot depth of frontage.
-        for (const s of stationsOf(streets)) {
-          const jog = Math.min(...otherStations.map((o) => Math.abs(o - s)), Infinity);
-          if (jog > input.local.width / 2 && jog < input.collector.width / 2 + input.lotDepth) net -= input.lotDepth * input.lotDepth;
-        }
-        if (!pick || net > pick.net + 1e-6) pick = { streets, net };
+        const net = gain - SEARCH.worth * input.lotDepth * streets.reduce((s, c) => s + lineLength(c.shape), 0) - SEARCH.turnCost * input.lotDepth ** 2 * streets.reduce((s, c) => s + (c.turn ?? 0), 0);
+        if (net > 0) out.push({ phase, pair, net, stations: stationsOf(streets) });
       }
     }
-    if (pick && pick.net > 0) {
-      for (const c of pick.streets) L.push(c);
-      otherStations = stationsOf(pick.streets);
-    }
+    return out;
+  };
+  const jogCost = (a: Option, b: Option) => b.stations.filter((s) => {
+    const jog = Math.min(...a.stations.map((o) => Math.abs(o - s)), Infinity);
+    return jog > LINED_UP && jog < (input.junctionSpacing ?? input.collector.width / 2 + input.lotDepth);
+  }).length * input.lotDepth * input.lotDepth;
+  const left = optionsFor(1), right = optionsFor(-1);
+  let chosen = { a: none, b: none, net: 0 };
+  for (const a of left) for (const b of right) {
+    const net = a.net + b.net - jogCost(a, b);
+    if (net > chosen.net + 1e-6) chosen = { a, b, net };
   }
+  // Placed one side at a time, so the second is fitted clear of the first.
+  for (const [side, o] of [[1, chosen.a], [-1, chosen.b]] as const) if (o !== none) for (const c of sideStreets(legsFor(side, o.phase), o.pair)) L.push(c);
 
-  repair(L, spineShape, maxLen);
+  repair(L, spineShape, maxLen, input.junctionSpacing);
   return { layout: L, notes: col.notes };
 }
 
@@ -866,7 +877,18 @@ export function junctionsOn(L: Layout, pi: number): { at: Pt; side: 1 | -1 }[] {
  */
 export function jogsAt(L: Layout, pi: number, at: Pt, side: 1 | -1, spacing: number): boolean {
   if (!(spacing > 0)) return false;
-  return junctionsOn(L, pi).some((j) => { const g = len(sub(j.at, at)); return j.side !== side && g > L.input.local.width / 2 && g < spacing; });
+  return junctionsOn(L, pi).some((j) => { const g = len(sub(j.at, at)); return j.side !== side && g > LINED_UP && g < spacing; });
+}
+
+/** Distance along a line to its point nearest `p`. */
+function stationNear(line: readonly Pt[], p: Pt): number {
+  let best = { d: Infinity, s: 0 }, run = 0;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const c = closestOnSegment(p, line[i]!, line[i + 1]!);
+    if (c.dist < best.d) best = { d: c.dist, s: run + len(sub(c.pt, line[i]!)) };
+    run += len(sub(line[i + 1]!, line[i]!));
+  }
+  return best.s;
 }
 
 /** Add streets one at a time where land is left that no street reaches. */
@@ -878,7 +900,6 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
   const worth = SEARCH.worth * d;
   for (let round = 0; round < SEARCH.maxRepairs; round++) {
     const unserved = L.unserved().filter((p) => polygonArea(p) >= SEARCH.minPiece * d * d);
-    (globalThis as any).__lay?.push(`round ${round} unserved ${unserved.map((p) => Math.round(polygonArea(p)) + '@' + Math.round(labelPoint(p).x) + ',' + Math.round(labelPoint(p).y)).join(' ')}`);
     if (!unserved.length) return;
     let best: { net: number; add: Placed[]; drop: number[] } | null = null;
     const consider = (add: Placed[], drop: number[]) => {
@@ -906,7 +927,10 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
         if (nd > maxLen + par.width) return;
         // Off a court, keep clear of its own turning circle.
         const limit = par.bulb ? total - input.bulbRadius - local.width / 2 - d : total;
-        for (let s = near - L.gap; s <= near + L.gap; s += L.gap / 8) {
+        // The stations near the piece, and the places exactly across from a junction, so a crossing can line up.
+        const at8 = Array.from({ length: 17 }, (_, k) => near + ((k - 8) * L.gap) / 8);
+        const facing = junctionsOn(L, pi).map((j) => stationNear(shape, j.at)).filter((s) => Math.abs(s - near) <= L.gap);
+        for (const s of [...at8, ...facing]) {
           if (s < par.width / 2 + d && pi !== 0) continue;
           if (s < 0 || s > limit) continue;
           const { at, dir } = alongLine(shape, s);
@@ -917,7 +941,6 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
             if (n.x * square.x + n.y * square.y < Math.cos(Math.PI / 6)) continue; // keep junctions near square
             if (jogs(pi, at, n)) continue;
             const fit = L.fitCourt([at], n, par.width, maxLen);
-            const G = (globalThis as any).__layc; if (G) G[fit ? (L.clear({ shape: fit.points, width: local.width, bulb: fit.bulb } as never, pi) ? 'ok' : 'clear') : 'nofit'] = (G[fit ? (L.clear({ shape: fit.points, width: local.width, bulb: fit.bulb } as never, pi) ? 'ok' : 'clear') : 'nofit'] ?? 0) + 1;
             if (!fit) continue;
             const c: Placed = { line: { id: 'K', points: fit.points, roadClass: local.roadClass, culDeSac: true }, shape: fit.points, width: local.width, bulb: fit.bulb, parent: pi, side: 0 };
             if (L.clear(c, pi)) consider([c], []);

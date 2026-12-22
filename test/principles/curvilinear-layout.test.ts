@@ -83,7 +83,11 @@ describe('curvilinear proposer on the sample suburb', () => {
   });
 
   it('keeps the lot quality of the sketched sample', () => {
-    expect(after.fab.lots.every(passOrHeld)).toBe(true);
+    // Leftover land beside a lot joins it, for a person to review, even where Plot's own shape limits are passed (SPEC 7.3).
+    const review = after.fab.lots.filter((l) => l.review);
+    expect(review.length).toBeLessThanOrEqual(2);
+    expect(review.every((l) => l.violations.every((v) => v.ruleId.startsWith('lot.shape.')))).toBe(true);
+    expect(after.fab.lots.filter((l) => !l.review).every(passOrHeld)).toBe(true);
     // Phase 7e: a strip left between two rows goes to a lot even where that gives it a second street line (SPEC 7.3,
     // last resort). Holding every lot to one street leaves about 3% back land here instead.
     expect(throughLots(after).length).toBeLessThanOrEqual(6);
@@ -96,7 +100,8 @@ describe('curvilinear proposer on the sample suburb', () => {
     expect(after.fab.lots.filter((l) => l.depth / l.frontage > DEFAULTS.maxDepthRatio).length).toBeLessThanOrEqual(4);
     // 1.1 before Phase 7e: a lot that took leftover land behind it runs deeper (lot-fabric-quality holds 1.3 too).
     expect(Math.max(...after.fab.lots.map((l) => l.depth / l.frontage))).toBeLessThan(1.3 * DEFAULTS.maxDepthRatio);
-    expect(after.roads.violations).toEqual([]);
+    // Courts across the collector line up, so each crossing carries its traffic control advisory (OPEN_QUESTIONS Y4, Y17).
+    expect(after.roads.violations.filter((v) => v.ruleId !== 'design.junction.trafficControl')).toEqual([]);
   });
 
   it('reaches over 90% of the block land within a lot depth of a street', () => {
@@ -161,7 +166,8 @@ describe('curvilinear proposer on other irregular sites', () => {
       expect(r.fab.lots.every(passOrHeld)).toBe(true);
       // Phase 7e: the last-resort fold can give a lot a second street line (SPEC 7.3) rather than leave back land.
       expect(throughLots(r).length).toBeLessThanOrEqual(1);
-      expect(r.roads.violations).toEqual([]);
+      // Junctions across a street line up or sit 60 m apart (OPEN_QUESTIONS Y4, Y5), so four-way crossings are drawn and carry their traffic control advisory; nothing else is flagged.
+      expect(r.roads.violations.filter((v) => v.ruleId !== 'design.junction.trafficControl')).toEqual([]);
       expect(polygonArea(polygon(site))).toBeGreaterThan(5e4);
     // About 30 s on the L site with the leftover steps (27 s alone, 32 s with other test runs beside it); the limit is
     // set well above that until the redesign's Steps 1 to 4 replace those steps (docs/proposals/decision.md).

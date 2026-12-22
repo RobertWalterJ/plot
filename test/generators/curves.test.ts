@@ -364,7 +364,8 @@ describe('curvilinear patterns on the synthetic site', () => {
     expect(p.centrelines.some((c) => c.culDeSac)).toBe(true);
     const roads = generateRoads({ site, centrelines: p.centrelines.map((c) => ({ ...c, corner: c.corner ?? 30 })), rules });
     expectTiling(roads, site);
-    expect(roads.violations).toEqual([]);
+    // Junctions across a street line up or sit 60 m apart (OPEN_QUESTIONS Y4, Y5), so four-way crossings are drawn and carry their traffic control advisory; nothing else is flagged.
+    expect(roads.violations.filter((v) => v.ruleId !== 'design.junction.trafficControl')).toEqual([]);
     expect(roads.bulbs.length).toBeGreaterThan(0);
     const lots = generateLots({ blocks: roads.blocks, row: roads.row, typologies: mix, mixBasis: 'units', rules, mode: 'as-of-right', maxLotDepth: 45 });
     expect(lots.lots.length).toBeGreaterThan(60);

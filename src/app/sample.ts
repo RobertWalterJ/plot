@@ -44,21 +44,21 @@ export const SAMPLE_SUBURB_SITE: Ring = [
  * curvilinear proposer lays them out for this site (fixtures/curvilinear-site.json):
  * a collector through the long axis and straight, parallel courts a court
  * spacing apart (two lot depths plus the local right-of-way), so the lots
- * between them back onto one shared rear line. Corners are rounded by the
+ * between them back onto one shared rear line. Courts across the collector line up as four-way crossings. Corners are rounded by the
  * default radius unless a street sets its own.
  */
 export const SAMPLE_SUBURB_STREETS: { id: string; roadClass: string; points: Pt[]; corner?: number; culDeSac?: boolean }[] = [
-  { id: 'C1', roadClass: 'major-local', points: line([-11.02, 113.5], [144.87, 99.26], [302.83, 115.87], [446.57, 191.12]), corner: 70 },
-  { id: 'K1', roadClass: 'minor-local', points: line([77.22, 105.44], [66.5, 207.38]), culDeSac: true },
-  { id: 'K2', roadClass: 'minor-local', points: line([158.66, 100.71], [141.78, 261.33]), culDeSac: true },
-  { id: 'K3', roadClass: 'minor-local', points: line([238.72, 109.13], [221.94, 268.75]), culDeSac: true },
-  { id: 'K4', roadClass: 'minor-local', points: line([318.11, 123.87], [302.38, 273.54]), culDeSac: true },
-  { id: 'K5', roadClass: 'minor-local', points: line([394.83, 164.03], [388.3, 226.19]), culDeSac: true },
-  { id: 'K6', roadClass: 'minor-local', points: line([70.41, 106.06], [75.79, 54.84]), culDeSac: true },
-  { id: 'K7', roadClass: 'minor-local', points: line([151.99, 100.01], [158.94, 33.88]), culDeSac: true },
-  { id: 'K8', roadClass: 'minor-local', points: line([232.05, 108.43], [238.89, 43.29]), culDeSac: true },
-  { id: 'K9', roadClass: 'minor-local', points: line([311.71, 120.65], [318.66, 54.52]), culDeSac: true },
-  { id: 'K10', roadClass: 'minor-local', points: line([388.44, 160.69], [394.66, 101.51]), culDeSac: true },
+  { id: 'C1', roadClass: 'major-local', points: line([-11.02, 113.47], [146.103, 108.183], [304.292, 135.026], [446.567, 191.12]), corner: 70 },
+  { id: 'K1', roadClass: 'minor-local', points: line([76.487, 110.525], [61.012, 201.721]), culDeSac: true },
+  { id: 'K2', roadClass: 'minor-local', points: line([158.188, 110.233], [133.343, 256.64]), culDeSac: true },
+  { id: 'K3', roadClass: 'minor-local', points: line([237.553, 123.701], [213.043, 268.136]), culDeSac: true },
+  { id: 'K4', roadClass: 'minor-local', points: line([316.468, 139.827], [293.463, 275.389]), culDeSac: true },
+  { id: 'K5', roadClass: 'minor-local', points: line([392.998, 170], [383.044, 228.661]), culDeSac: true },
+  { id: 'K6', roadClass: 'minor-local', points: line([76.487, 110.525], [86.442, 51.864]), culDeSac: true },
+  { id: 'K7', roadClass: 'minor-local', points: line([158.188, 110.233], [170.819, 35.797]), culDeSac: true },
+  { id: 'K8', roadClass: 'minor-local', points: line([237.553, 123.701], [250.854, 45.322]), culDeSac: true },
+  { id: 'K9', roadClass: 'minor-local', points: line([316.468, 139.827], [329.768, 61.447]), culDeSac: true },
+  { id: 'K10', roadClass: 'minor-local', points: line([392.998, 170], [403.789, 106.409]), culDeSac: true },
 ];
 
 /**

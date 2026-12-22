@@ -1774,7 +1774,30 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     }
     return false;
   };
-  /** A lot with the frontage and area of two legal lots of its typology is cut in two, square to its street. */
+  /** A lot cut into `n` lots of a typology at equal shares of its front, each line square to the street there; null where one is not a legal lot. */
+  const shareOut = (b: Built, n: number, u: Typology, block: number): Built[] | null => {
+    const lines = cuts(b, Array.from({ length: n - 1 }, (_, i) => (i + 1) / n));
+    if (lines.length !== n - 1) return null;
+    const made: Built[] = [];
+    let left = b.lot.polygon;
+    for (const [i, c] of lines.entries()) {
+      const h = halves(left, c.p, c.d);
+      if (!h) return null;
+      // The side of the line with none of the later cuts on it is this lot; the last line leaves two.
+      const later = lines[i + 1]?.p;
+      const [mine, other] = later && Math.min(...h[0].outer.map((v) => len(v, later))) < Math.min(...h[1].outer.map((v) => len(v, later))) ? [h[1], h[0]] : h;
+      const lot = freeLot(mine, u, block);
+      if (!lot) return null;
+      made.push(lot); left = other;
+    }
+    const last = freeLot(left, u, block);
+    return last ? [...made, last] : null;
+  };
+  /**
+   * A lot with the frontage and area of two legal lots of its typology is cut in two, square to its street. One so large
+   * that its halves would still stand over the lots beside them is cut at once into the number nearest its typology's
+   * typical area.
+   */
   const splitLarge = (list: Built[], block: number, only: (b: Built) => boolean = () => true) => {
     for (let k = 0; k < list.length; k++) {
       const b = list[k]!;
@@ -1795,6 +1818,20 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
           if (uneven(after, [one, two]) || fabricBad(after, [one, two])) continue;
           list.splice(k, 1, one, two);
           tally(b, -1); tally(one, 1); tally(two, 1);
+          k--; done = true; break;
+        }
+        if (done) break;
+      }
+      const most = Math.floor(Math.min(b.lot.frontage / rq.frontage, b.lot.area / rq.area) + 1e-9), near = Math.round(b.lot.area / (medianArea(b.lot.typology) || b.lot.area));
+      const counts = Array.from({ length: Math.max(0, most - 2) }, (_, i) => i + 3).sort((x, y) => Math.abs(x - near) - Math.abs(y - near) || x - y);
+      if (!done) for (const n of counts) {
+        for (const u of types) {
+          const made = shareOut(b, n, u, block);
+          if (!made) continue;
+          const after = [...list.slice(0, k), ...made, ...list.slice(k + 1)];
+          if (uneven(after, made) || fabricBad(after, made)) continue;
+          list.splice(k, 1, ...made);
+          tally(b, -1); for (const x of made) tally(x, 1);
           k--; done = true; break;
         }
         if (done) break;
@@ -2037,7 +2074,6 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // it must meet every by-law rule and hold a building inside its setbacks. Only the generator's own shape and size
     // targets give way, and only for land that is truly left over: a piece the size of two typical lots is undivided land
     // and stays red. A block tip between converging streets stays a parkette; a piece no lot can take stays red.
-    const joined = new Set<Built>();
     /** Any part under JOIN_STRIP wide and over that length squared in area (a sharp corner alone leaves less). */
     const hasStrip = (q: Polygon) => difference([q], offsetPolys(offsetPolys([q], -JOIN_STRIP / 2), JOIN_STRIP / 2 + CRUMB_REACH)).some((x) => polygonArea(x) > JOIN_STRIP * JOIN_STRIP);
     /** The lot beside a piece that takes it, or null. The lot is changed. */
@@ -2063,13 +2099,12 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (q.outer.length < 3 || !tried(q) || parkAtNeck(q)) continue;
       const w = tipAngle(q);
       if (w > DEFAULT_VALIDITY_PARAMS.sideSkewDeg + 1e-9 && w < DEFAULT_VALIDITY_PARAMS.cornerFrontAngleDeg - 1e-9) continue;
-      const home = join(q);
-      if (!home) continue;
-      joined.add(home);
+      if (!join(q)) continue;
       rest.splice(rest.indexOf(r), 1);
     }
-    // A joined lot with room for two legal lots is two lots, with nothing to review.
-    if (joined.size) splitLarge(built[pi]!, block, (b) => joined.has(b));
+    // A lot with room for two legal lots is two lots, wherever it came from: one that took leftover land (with nothing
+    // left to review), or one the group step made. Lots already refused are not tried again.
+    splitLarge(built[pi]!, block, (b) => !b.lot.splitRefused);
     // A zero-width spike the joins left on a leftover outline is no land and no frontage.
     for (const r of rest) r.q = despike(r.q);
     for (const { q } of rest) {
