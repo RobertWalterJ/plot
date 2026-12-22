@@ -30,12 +30,13 @@ import { directness, intersectionDensity, shareWithin, walkshed } from '../princ
 import { buildGraph, type NetLine } from '../principles/network.ts';
 import type { Mix } from '../principles/tod.ts';
 import { BLOCK_SEARCH, type BlockUse } from '../principles/blocks.ts';
-import { mainStreetOn, mainStreetParams, type MainStreetPlan } from '../principles/mainStreet.ts';
-import { BLOCK_LABELS, blockLoad } from './brief.ts';
+import { mainStreetOn, mainStreetParams, shopFronts, type MainStreetPlan } from '../principles/mainStreet.ts';
+import { BLOCK_LABELS, blockLoad, openFronts, shopSupport, shopsBlockFloor } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { loadCombined } from './rulesets.ts';
-import { yieldFromLayout } from './yieldRun.ts';
+import { PPU_CATEGORY, yieldFromLayout } from './yieldRun.ts';
+import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
 
 /** What a zone runs with: the ruleset, option choices, override layers and mode. */
 export interface Binding {
@@ -106,6 +107,8 @@ export interface PrinciplesRequest {
   midblock: { maxBlockLength: number; walkwayWidth: number } | null;
   /** The turning circles, which walkways may link onward. */
   courtEnds?: CourtEnd[];
+  /** Homes outside the site that count toward local shop demand. */
+  nearbyHomes?: number;
   cluster: { share: number } | null;
   /** Open space reserved before streets and lots (SPEC 22.6): lots keep off it and it is labelled a park or landscape block. */
   reserved?: { polygon: Polygon; use: LandUse; /** The brief's block: its label and what the person says it holds. */ planned?: { id: string; label: string; homes?: number; floor?: number; students?: number } }[];
@@ -245,6 +248,8 @@ function parentOf(p: Polygon, jobs: readonly BlockJob[]): BlockJob {
 /** Reach (m) within which land behind the lots touches an open space block: a lattice tolerance. */
 const BEHIND_REACH = 1e-3;
 const RESERVED_SPECK = 1;
+/** How far a placed block may fall short of the street line (m): a drawing tolerance. */
+const PLANNED_HAIR = 0.005;
 const RESERVED_HAIRLINE = 0.05;
 /** The widest lattice gap bridged when such a piece joins its block (m): a drawing tolerance. */
 const RESERVED_BRIDGE = 1e-3;
@@ -510,18 +515,30 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     if (joinBlock(r.polygon, 1 + BLOCK_TAKES)) remnants.splice(remnants.indexOf(r), 1);
   }
   // What each placed block holds. A mixed use block is laid out here, and its layout gives what the person left blank.
-  const placed: PlacedBrief[] = [];
-  for (const r of pr?.reserved ?? []) {
+  const inPlan = (pr?.reserved ?? []).flatMap((r) => {
     const own = r.planned && remnants.filter((x) => x.planned === r.planned!.id).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon))[0];
-    if (!r.planned || !own) continue;
-    const plan = r.use === 'mixed_use' ? mainStreetOn(own.polygon, pr!.streets.flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : [])), (q.access ?? []).map((a) => a.at), mainStreetParams()) : null;
-    const d = pr!.massing.design, above = plan ? plan.buildings.filter((b) => b.kind === 'mixed_use').reduce((s, b) => s + b.upper, 0) : 0;
-    const homes = r.planned.homes ?? (plan ? Math.floor((above * d.efficiency) / d.averageUnitArea) + plan.liveWork : 0), floor = r.planned.floor ?? plan?.shops ?? 0, students = r.planned.students ?? 0;
-    placed.push({
-      id: r.planned.id, use: r.use, label: r.planned.label, polygon: own.polygon, homes, floor, students,
-      trips: blockLoad({ use: r.use as BlockUse, homes, floor, students }).trips, estimated: !!plan && (r.planned.homes === undefined || r.planned.floor === undefined), ...(plan ? { plan } : {}),
-    });
-  }
+    if (!r.planned || !own) return [];
+    const lay = (open?: number) => (r.use === 'mixed_use' ? mainStreetOn(own.polygon, pr!.streets.flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : [])), (q.access ?? []).map((a) => a.at), mainStreetParams(), open) : null);
+    return [{ use: r.use, planned: r.planned, polygon: own.polygon, lay, full: lay() }];
+  });
+  const homesIn = (p: MainStreetPlan) => {
+    const d = pr!.massing.design;
+    return Math.floor((p.buildings.filter((b) => b.kind === 'mixed_use').reduce((s, b) => s + b.homes, 0) * d.efficiency) / d.averageUnitArea) + p.liveWork;
+  };
+  // Shops are sized to what the homes would support, unless the person gives a floor. The rest of the ground floor is homes.
+  const most = inPlan.some((b) => b.use === 'mixed_use' || b.use === 'commercial') ? shopFloorSupported(q, lots, massings, inPlan.map((b) => ({ use: b.use, homes: b.planned.homes ?? (b.full ? homesIn(b.full) : 0) }))) : 0;
+  const floorOf = (b: (typeof inPlan)[number]) => b.planned.floor ?? (b.use === 'commercial' ? shopsBlockFloor(polygonArea(b.polygon)) : undefined);
+  const shopsElsewhere = inPlan.reduce((s, b) => s + (b.full ? 0 : floorOf(b) ?? 0), 0);
+  const mains = inPlan.filter((b) => b.full), open = openFronts(mains.map((b) => ({ fronts: shopFronts(b.full!), ...(b.planned.floor ? { floor: b.planned.floor } : {}) })), most - shopsElsewhere);
+  const placed: PlacedBrief[] = inPlan.map((b) => {
+    const plan = b.full ? b.lay(open[mains.indexOf(b)]) : null;
+    const homes = b.planned.homes ?? (plan ? homesIn(plan) : 0), floor = floorOf(b) ?? plan?.shops ?? 0, students = b.planned.students ?? 0;
+    return {
+      id: b.planned.id, use: b.use, label: b.planned.label, polygon: b.polygon, homes, floor, students,
+      trips: blockLoad({ use: b.use as BlockUse, homes, floor, students }).trips,
+      estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' && b.planned.floor === undefined, ...(plan ? { plan } : {}),
+    };
+  });
 
   // Every park needs public access (SPEC 22.1): park blocks the lot fabric made, cluster open space and open space blocks.
   const publicWalkways = [...walkways.flatMap((w) => w.polygon), ...remnants.filter((r) => r.use === 'walkway').map((r) => r.polygon)];
@@ -577,6 +594,20 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   };
 }
 
+/** The most shop floor the homes on the site and nearby would support (m2), by the methods in docs/METHODS.md. */
+function shopFloorSupported(q: FabricRequest, lots: readonly PlacedLot[], massings: readonly PlacedMassing[], blocks: readonly { use: LandUse; homes: number }[]): number {
+  const kinds = new Map(q.typologies.map((t) => [t.id, t.kind])), ppu = { kind: 'ruleset' as const, rules: torontoPpuRules() };
+  const persons = (kind: string) => personsPerUnit(ppu, PPU_CATEGORY[kind] ?? PPU_CATEGORY.detached!)?.value ?? 0;
+  let homes = 0, people = 0;
+  const add = (n: number, kind: string) => { homes += n; people += n * persons(kind); };
+  for (const l of lots) add(l.units, kinds.get(l.typology) ?? 'detached');
+  for (const m of massings) add(m.units, 'apartment');
+  for (const b of blocks) add(b.homes, b.use.endsWith('townhouse') ? 'townhouse' : 'apartment');
+  // Homes nearby are taken to hold as many people as homes here.
+  const near = q.principles?.nearbyHomes ?? 0;
+  return shopSupport(homes + near, people * (homes ? (homes + near) / homes : 0)).high;
+}
+
 /** The SPEC section 9 metrics, over the network of streets and walkways. */
 function principleMetrics(
   q: FabricRequest, pr: PrinciplesRequest,
@@ -616,8 +647,13 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
   if (p.massing.overlayStoreys !== null) ctx.overlayStoreys = p.massing.overlayStoreys;
   if (p.massing.labelDensity !== null) ctx.labelDensity = p.massing.labelDensity;
   if (p.massing.labelUnits !== null) ctx.labelUnits = p.massing.labelUnits;
+  // A block's front was cut to the street before the streets were drawn exactly, so it may fall a hair short of the
+  // street line. It is grown past that hair, clear of the other blocks; the street block it stands in trims it.
+  const rings = (doc.planned ?? []).map((b) => polygon([...b.ring]));
+  const blocks = rings.map((r, i) => difference(offset([r], PLANNED_HAIR), rings.filter((_, k) => k !== i)).sort((a, b) => polygonArea(b) - polygonArea(a))[0] ?? r);
   return {
     siteArea: roads.metrics.siteArea,
+    ...(doc.nearbyHomes ? { nearbyHomes: doc.nearbyHomes } : {}),
     streets: roads.roads.map((r) => ({ id: r.id, points: r.centreline, kind: 'street' as const, width: r.width })),
     midblock: p.midblock.on ? { maxBlockLength: p.midblock.maxBlockLength, walkwayWidth: p.midblock.walkwayWidth } : null,
     courtEnds: roads.bulbs.map((b) => ({ at: b.centre, radius: b.fittedStreetLineRadius })),
@@ -625,11 +661,11 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
     reserved: [
       // Blocks come out of the cluster style's open land; a hair of it left beside one is no block.
       ...(doc.openSpace ?? []).flatMap((o) => (o.use === 'conservation' && doc.planned?.length
-        ? difference([polygon(o.ring)], doc.planned.map((b) => polygon([...b.ring]))).filter((p) => offset([p], -2).length).map((p) => ({ polygon: p, use: o.use }))
+        ? difference([polygon(o.ring)], blocks).filter((p) => offset([p], -2).length).map((p) => ({ polygon: p, use: o.use }))
         : [{ polygon: polygon(o.ring), use: o.use }])),
-      ...(doc.planned ?? []).map((b) => {
+      ...(doc.planned ?? []).map((b, n) => {
         const i = doc.brief.find((x) => x.id === b.item);
-        return { polygon: polygon([...b.ring]), use: b.use, planned: { id: b.id, label: BLOCK_LABELS[b.use], ...(i?.homes ? { homes: i.homes } : {}), ...(i?.floor ? { floor: i.floor } : {}), ...(i?.students ? { students: i.students } : {}) } };
+        return { polygon: blocks[n]!, use: b.use, planned: { id: b.id, label: BLOCK_LABELS[b.use], ...(i?.homes ? { homes: i.homes } : {}), ...(i?.floor ? { floor: i.floor } : {}), ...(i?.students ? { students: i.students } : {}) } };
       }),
     ],
     tod: p.tod.on ? { coreDistance: p.tod.coreDistance, edgeDistance: p.tod.edgeDistance, apartmentDistance: p.tod.apartmentDistance ?? undefined, coreMix: p.tod.coreMix, edgeMix: p.tod.edgeMix } : null,

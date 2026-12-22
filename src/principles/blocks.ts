@@ -228,7 +228,7 @@ function* candidates(at: BlockSite, land: Polygon, ask: BlockAsk, dear: (m: Pt) 
         const F = frame(Math.sqrt(ask.area)), mid = pt(F.from.x + (F.u.x * Math.sqrt(ask.area)) / 2, F.from.y + (F.u.y * Math.sqrt(ask.area)) / 2);
         const full = depthOf(land, mid, F.n) - half;
         if (full < 0.8 * d) continue;
-        const depths = [...new Set([full + 1, full - d, ...S.depths.map((k) => k * d)].filter((x) => !ask.depth || (x >= ask.depth && x <= 1.25 * ask.depth)).concat(ask.depth ?? []).map((x) => Math.round(x * 10) / 10))].filter((x) => x >= 0.8 * d && x <= full + 1);
+        const depths = [...new Set([full + 1, full - d, ...S.depths.map((k) => k * d), Math.max(Math.sqrt(ask.area), 0.8 * d)].filter((x) => !ask.depth || (x >= ask.depth && x <= 1.25 * ask.depth)).concat(ask.depth ?? []).map((x) => Math.round(x * 10) / 10))].filter((x) => x >= 0.8 * d && x <= full + 1);
         // A block with a street behind it needs no rear yard, so it may be shallower and take the land right through.
         if (ask.depth && ask.through && full < ask.depth && full >= ask.through) {
           const behind = pt(mid.x + F.n.x * (half + full + 2), mid.y + F.n.y * (half + full + 2));

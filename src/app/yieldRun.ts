@@ -88,7 +88,7 @@ export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric
   const aptUnits = fabric.massings.reduce((a, m) => a + m.units, 0);
   if (aptUnits > 0) rows.push({ id: 'apartment', label: 'Apartments', count: aptUnits, from: 'layout', category: PPU_CATEGORY.apartment, gfaPerUnitM2: fabric.massings.reduce((a, m) => a + m.gfa, 0) / aptUnits });
   for (const b of homeBlocks) {
-    const upper = b.plan && b.estimated ? b.plan.buildings.reduce((s, x) => s + x.upper, 0) : null;
+    const upper = b.plan && b.estimated ? b.plan.buildings.reduce((s, x) => s + x.homes, 0) : null;
     rows.push({ id: `block:${b.id}`, label: `${b.label} block`, count: b.homes, from: 'layout', category: PPU_CATEGORY[b.use.endsWith('townhouse') ? 'townhouse' : 'apartment'], gfaPerUnitM2: upper !== null ? upper / b.homes : s.gfaPerUnit[b.use.endsWith('townhouse') ? 'townhouse' : 'apartment'] ?? s.gfaPerUnit.detached });
   }
   const rules = (() => { try { return loadCombined(defaultPresetIds(doc)); } catch { return undefined; } })();

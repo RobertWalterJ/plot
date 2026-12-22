@@ -31,7 +31,7 @@ import { accessGate, isEntry } from './boundary.ts';
 import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, roadRank, type Entry } from './mainStreets.ts';
 import { checkNetwork } from '../generators/roads/networkCheck.ts';
 import { settleCorners } from './corners.ts';
-import { proposeConservation, withoutHoles } from './conservation.ts';
+import { proposeConservation, stationsOf, withoutHoles } from './conservation.ts';
 
 export type LayoutStyle = 'hierarchy' | 'grid' | 'cluster';
 
@@ -260,7 +260,7 @@ function landBetween(g: StreetedSite): BlockSite {
 const byClass = (g: Pick<CurvilinearInput, 'site' | 'accessPoints'>) => [...entriesOf(g)].sort((a, b) => roadRank(b.access.externalClass) - roadRank(a.access.externalClass)).map((e) => e.at);
 
 /** Blocks on a network that stays as it is: what fits between its streets, and what does not. */
-export const blocksBetween = (g: StreetedSite, asks: readonly BlockAsk[]) => placeBlocks(landBetween(g), asks);
+export const blocksBetween = (g: StreetedSite, asks: readonly BlockAsk[], centre?: Pt) => placeBlocks({ ...landBetween(g), ...(centre ? { centre } : {}) }, asks);
 
 /**
  * The streets with the blocks the person asked for (blocks.ts). Blocks that fit between two streets are cut from the land
@@ -345,10 +345,18 @@ function centreInGreen({ blocks: asks = [], ...input }: StreetLayoutInput): Stre
   const at = (centre: Pt, free: Polygon[], streets: BlockSite['streets'], parks: Polygon[]): BlockSite => ({ site, streets, entries, free, parks, lotDepth: d, centre });
   let best: { r: StreetLayout; placed: PlacedBlock[]; missed: BlockAsk[]; score: number[] } | null = null;
   const fromStart = !entries.length || pdist(entries[0]!, spine.shape[0]!) <= pdist(entries[0]!, spine.shape[spine.shape.length - 1]!), ends = [CENTRE_IN, 1 - CENTRE_IN];
-  for (const share of built.length ? [0.5, ...(fromStart ? ends : ends.reverse())] : [0.5]) {
-    if (best && !best.missed.length && (best.r.groups ?? 0) > 1) break;
+  const gather = (share: number) => {
     const centre = alongLine(spine.shape, share * length).at;
-    const group = placeBlocks(at(centre, difference([site], [...row, ...features]), [{ line: spine.shape, width: spine.width, main: true }], reserved), built);
+    return { centre, group: placeBlocks(at(centre, difference([site], [...row, ...features]), [{ line: spine.shape, width: spine.width, main: true }], reserved), built) };
+  };
+  // Blocks seldom lie evenly about the place they gather round, so the middle is found by moving that place over once.
+  let middle = 0.5;
+  if (built.length) {
+    const span = stationsOf(spine.shape, offset(gather(middle).group.placed.map((b) => b.polygon), spine.width / 2 + 1));
+    if (span) middle = Math.min(1 - CENTRE_IN, Math.max(CENTRE_IN, 1 - (span[0] + span[1]) / 2 / length));
+  }
+  for (const share of built.length ? [middle, ...(fromStart ? ends : ends.reverse())] : [middle]) {
+    const { centre, group } = gather(share);
     const own = group.placed.map((b) => b.polygon);
     const r = own.length ? proposeStreetLayout({ ...input, main: [spine], placed: own }) : alone;
     // The style's open land runs partway under the streets: what is free is the part between them.
@@ -359,8 +367,8 @@ function centreInGreen({ blocks: asks = [], ...input }: StreetLayoutInput): Stre
     const open = intersection(land.free, r.openSpace.filter((o) => o.use === 'conservation').map((o) => o.polygon));
     const parks = placeBlocks(at(centre, open, land.streets, reserved), green);
     const placed = [...group.placed, ...parks.placed], missed = [...group.missed, ...parks.missed];
-    // Every block first, then houses on both sides of the centre, then the most courts, then the middle of the street.
-    const score = [-missed.length, r.groups ?? 0, r.tiers.courts];
+    // Every block first, then the most courts of houses, then the most groups of them, then the middle of the street.
+    const score = [-missed.length, r.tiers.courts, r.groups ?? 0];
     const first = best ? score.findIndex((x, i) => x !== best!.score[i]) : 0;
     if (!best || (first >= 0 && score[first]! > best.score[first]!)) best = { r, placed, missed, score };
   }

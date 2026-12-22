@@ -27,6 +27,7 @@
 import { difference, intersection, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, totalArea, union, bounds, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
+import { convexHull } from '../generators/lots/cells.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
 import { sharedBoundary } from '../generators/parks/access.ts';
 import { alongLine, bendSpacing, bindAll, courtEndOf, crossesRing, proposeCollector, renumber, type AccessPoint } from './curvilinear.ts';
@@ -53,11 +54,15 @@ const TOL = {
   closeBeside: 0.35,
   /** Half the depth, in lot depths, under which land beside the street holds no row of lots. */
   shallow: 0.4,
+  /** Spacing of the places tried for a group of houses beyond the blocks (m). */
+  farStep: 4,
+  /** Least share of its land a court keeps when its node is split into groups. */
+  splitKeeps: 0.85,
   /** Width of the cut that separates conservation blocks across a street, as a share of its half width. */
   cut: 0.5,
 };
 
-interface Court { line: Centreline; land: Polygon[]; bulb: Pt; dir: Pt }
+interface Court { line: Centreline; land: Polygon[]; bulb: Pt; dir: Pt; /** Station along the through street, from its node's entry. */ stop?: number }
 
 const add = (a: Pt, d: Pt, t: number) => pt(a.x + d.x * t, a.y + d.y * t);
 const len = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -98,7 +103,7 @@ export function withoutHoles(p: Polygon): Polygon[] {
 }
 
 /** The first and last station of a line inside some land, or null. */
-function stationsOf(line: readonly Pt[], land: readonly Polygon[]): [number, number] | null {
+export function stationsOf(line: readonly Pt[], land: readonly Polygon[]): [number, number] | null {
   let lo = Infinity, hi = -Infinity;
   for (let s = 0, total = lineLength(line); s <= total; s++) if (land.some((p) => pointInPolygon(alongLine(line, s).at, p))) { lo = Math.min(lo, s); hi = Math.max(hi, s); }
   return hi >= lo ? [lo, hi] : null;
@@ -161,28 +166,32 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
       // band, so the lots' rear line runs round the bulb with no step in it.
       const land = offsetRound(offsetRound(union([...band([at, add(at, n, Math.max(wc / 2, l - R))], wl / 2 + d), circlePolygon(bulb, R + d)]), d), -d);
       if (!fits(land, room)) continue;
-      return { line: { id: 'K', roadClass: input.local.roadClass, points: [at, end], corner: 0, culDeSac: true }, land, bulb, dir: n };
+      return { line: { id: 'K', roadClass: input.local.roadClass, points: [at, end], corner: 0, culDeSac: true }, land, bulb, dir: n, stop: s };
     }
     return null;
   };
 
-  interface Node { from: 0 | 1; access: AccessPoint; next: number; courts: Court[]; last: number; first: number; done: boolean }
-  const nodes: Node[] = ends.map((e) => ({ ...e, next: start(e.access), courts: [], last: 0, first: 0, done: false }));
-  const nodeLand = (): Polygon[] => {
-    const parts: Polygon[] = [];
-    for (const nd of nodes) {
-      if (!nd.last) continue;
-      const s1 = Math.min(nd.last + wl / 2 + d, twoEnded ? Math.max(total / 2, reachOf(nd.from)) : total);
+  interface Node { from: 0 | 1; access: AccessPoint; next: number; courts: Court[]; last: number; first: number; /** Stations with courts, in order. */ stops: number[]; done: boolean }
+  const nodes: Node[] = ends.map((e) => ({ ...e, next: start(e.access), courts: [], last: 0, first: 0, stops: [], done: false }));
+  /** The land of each group of houses. */
+  const groupLands = (): Polygon[][] => nodes.flatMap((nd) => {
+    if (!nd.last) return [];
+    // A stretch of open land along the main street splits a node into groups.
+    const cuts = nd.stops.flatMap((s, i) => (i && s - nd.stops[i - 1]! > step + 1 ? [i] : [])), runs = [0, ...cuts].map((a, i) => nd.stops.slice(a, cuts[i] ?? nd.stops.length));
+    return (runs.length > 1 ? runs : [null]).map((run) => {
+      const parts: Polygon[] = [], early = !run || run === runs[0], late = !run || run === runs[runs.length - 1];
+      const s1 = late ? Math.min(nd.last + wl / 2 + d, twoEnded ? Math.max(total / 2, reachOf(nd.from)) : total) : run![run!.length - 1]! + wl / 2 + d;
       // Past the blocks, a group starts at its first court.
-      const s0 = centre && !twoEnded && nd.first > centre[1] ? nd.first - wl / 2 - d : 0;
+      const s0 = !early ? run![0]! - wl / 2 - d : centre && !twoEnded && nd.first > centre[1] ? nd.first - wl / 2 - d : 0;
       const along = nd.from === 0 ? slice(shape, s0, s1) : slice(shape, total - s1, total - s0);
       // Land beside the street too shallow for a row of lots stays open.
       const beside = difference(intersection(band(along, wc / 2 + d), room), band(along, wc / 2));
       parts.push(...intersection(band(along, wc / 2), room), ...beside.filter((p) => offset([p], -d * TOL.shallow).length));
-      for (const k of nd.courts) parts.push(...k.land);
-    }
-    return union(parts);
-  };
+      for (const k of nd.courts) if (!run || run.includes(k.stop!)) parts.push(...k.land);
+      return union(parts);
+    });
+  });
+  const nodeLand = (): Polygon[] => union(groupLands().flat());
   const area = () => totalArea(intersection(nodeLand(), room));
 
   // Grow the nodes, the smaller first, a station at a time.
@@ -205,11 +214,77 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
     if (Math.abs(before - target) <= pick.gap && nd.courts.length) { nd.done = true; continue; }
     nd.courts.push(...pick.ks);
     nd.last = nd.next;
+    if (pick.ks.length) nd.stops.push(nd.next);
     if (!nd.first) nd.first = nd.next;
     nd.next += step;
     if (pick.ks.length < got.length) nd.done = true;
   }
-  if (!nodes.some((nd) => nd.courts.length)) return empty('No development node fits this site at this lot depth and feature setback.');
+  // Main street a node has to spare goes to open land between its courts, so the houses are small groups too, not one
+  // large one. A split keeps every court, near enough its size.
+  if (centre) for (const nd of nodes) {
+    const n = nd.stops.length, spare = Math.max(0, reachOf(nd.from) - (nd.last + wl / 2 + d)), old = { courts: nd.courts, stops: nd.stops, last: nd.last };
+    for (let g = Math.min(n - 1, Math.floor(spare / c.groupGap)); g > 0; g--) {
+      const at = Array.from({ length: g }, (_, i) => Math.round(((i + 1) * n) / (g + 1)));
+      const moved = old.stops.map((s, i) => s + c.groupGap * at.filter((x) => x <= i).length);
+      const sideOf = (k: Court) => { const { dir } = alongLine(shape, pos(nd.from, k.stop!)); return (dir.x * k.dir.y - dir.y * k.dir.x > 0 ? 1 : -1) as 1 | -1; };
+      const courts = old.courts.map((k) => courtAt(nd.from, moved[old.stops.indexOf(k.stop!)]!, sideOf(k)));
+      if (courts.some((k, i) => !k || totalArea(k.land) < TOL.splitKeeps * totalArea(old.courts[i]!.land))) continue;
+      nd.courts = courts as Court[]; nd.stops = moved; nd.last = moved[n - 1]!; nd.first = moved[0]!;
+      break;
+    }
+  }
+
+  // Beyond the blocks: a short street through the open land to a group of houses of its own, kept the group gap off the
+  // blocks and the other groups. Groups are added while they bring the built share nearer to what the style asks for.
+  const far: Court[] = [];
+  /** The best such court, by the land it opens for lots. */
+  const farCourt = (taken: readonly Pt[], others: readonly Polygon[]): { court: Court; gain: number } | null => {
+    const land = others.length ? difference(room, offset(others, c.groupGap)) : room;
+    // Where a turning circle may be, and where the middle of a street may run.
+    const rings = offsetRound(land, -(R + d)), ways = offset(difference([free], placed), -wl / 2);
+    // A group not reached by lots from the main street on keeps the gap off it too.
+    const back = difference(land, band(shape, wc / 2 + c.groupGap)), ringsBack = offsetRound(back, -(R + d));
+    const inside = (q: Pt, ps: readonly Polygon[]) => ps.some((p) => pointInPolygon(q, p));
+    const open = (a: Pt, b: Pt) => { const n = Math.max(1, Math.ceil(len(a, b) / TOL.farStep)); for (let i = 0; i <= n; i++) if (!inside(pt(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n), ways)) return false; return true; };
+    type Try = { points: [Pt, Pt]; bulb: Pt; dir: Pt; from: number; to: number; whole: boolean };
+    const tries: Try[] = [];
+    // From a single way in, the main street stops past its last court.
+    const lo = !twoEnded && nodes[0]!.from === 1 ? total - nodes[0]!.last : 0, hi = !twoEnded && nodes[0]!.from === 0 ? nodes[0]!.last : total;
+    for (let s = Math.max(lo, input.junctionSpacing); s <= Math.min(hi, total - input.junctionSpacing); s += TOL.farStep) {
+      const { at, dir } = alongLine(shape, s);
+      if (taken.some((q) => len(at, q) > 1 && len(at, q) < input.junctionSpacing)) continue;
+      for (const side of [1, -1] as const) {
+        const n = pt(-dir.y * side, dir.x * side), edge = wc / 2 + 1;
+        for (let l = lMin; l <= lMax; l += TOL.farStep) {
+          const top = add(at, n, l);
+          if (!open(add(at, n, Math.min(edge + wl / 2, l)), top)) break;
+          const bulb = add(at, n, l - R);
+          if (!inside(bulb, rings)) continue;
+          // Lots from the main street on, or from the gap inward.
+          tries.push({ points: [at, top], bulb, dir: n, from: wc / 2, to: l - R, whole: true });
+          if (inside(bulb, ringsBack)) for (let t = wc / 2 + c.groupGap; ; t += 2 * TOL.farStep) { tries.push({ points: [at, top], bulb, dir: n, from: Math.min(t, l - R), to: l - R, whole: false }); if (t >= l - R) break; }
+        }
+      }
+    }
+    // The longest row of lots first; the first whose land is all free is the best.
+    tries.sort((a, b) => b.to - b.from - (a.to - a.from) || len(a.points[0]!, a.points[1]!) - len(b.points[0]!, b.points[1]!));
+    for (const t of tries) {
+      const ring = circlePolygon(t.bulb, R + d);
+      const own = t.to - t.from > 1 ? [polygon(convexHull([...band([add(t.points[0]!, t.dir, t.from), t.bulb], wl / 2 + d), ring].flatMap((p) => p.outer)))] : [ring];
+      if (fits(own, t.whole ? land : back)) return { court: { line: { id: 'K', roadClass: input.local.roadClass, points: t.points, corner: 0, culDeSac: true }, land: own, bulb: t.bulb, dir: t.dir }, gain: totalArea(own) };
+    }
+    return null;
+  };
+  if (placed.length) {
+    const taken = nodes.flatMap((nd) => nd.courts.map((k) => k.line.points[0]!));
+    for (;;) {
+      const now = area() + far.reduce((x, k) => x + totalArea(k.land), 0);
+      const best = now < target ? farCourt(taken, [...nodeLand(), ...far.flatMap((k) => k.land)]) : null;
+      if (!best || Math.abs(now + best.gain - target) >= Math.abs(now - target)) break;
+      far.push(best.court); taken.push(best.court.line.points[0]!);
+    }
+  }
+  if (!nodes.some((nd) => nd.courts.length) && !(twoEnded && far.length)) return empty('No development node fits this site at this lot depth and feature setback.');
 
   // A single entry: the through street ends in a turning circle just past its node.
   const streets: Centreline[] = [];
@@ -224,15 +299,18 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
     spineBulb = alongLine(pts, lineLength(pts) - R).at;
   }
   streets.push(spineLine);
-  for (const nd of nodes) for (const k of nd.courts) streets.push(k.line);
+  const courts = [...nodes.flatMap((nd) => nd.courts), ...far];
+  for (const k of courts) streets.push(k.line);
 
   /** The land left open: the blocks and this land taken out. */
   const openBut = (built: readonly Polygon[]) => difference([free], [...built, ...placed]);
-  let land = nodeLand();
-  if (spineBulb) land = union([...land, ...intersection([circlePolygon(spineBulb, R + d)], room)]);
+  const lands = [...groupLands(), ...far.map((k) => k.land)];
+  let land = union(lands.flat());
+  if (spineBulb) lands[0] = land = union([...land, ...intersection([circlePolygon(spineBulb, R + d)], room)]);
   // Close the small gaps between courts and give the node open space too thin to use.
   const close = d * (placed.length ? TOL.closeBeside : TOL.close);
-  land = intersection(offset(offset(land, close), -close), room);
+  // One group at a time, so the open land between groups is not taken for a gap between courts.
+  land = intersection(union((lands.length > 1 && centre ? lands : [land]).flatMap((g) => offset(offset(g, close), -close))), room);
   let open = openBut(land);
   const thin = open.filter((p) => !offset([p], -d / 4).length);
   if (thin.length) { land = union([...land, ...thin]); open = openBut(land); }
@@ -248,9 +326,8 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   }
 
   // Public access for each conservation block: frontage, or a trailhead at the nearest turning circle.
-  const row = union([band(shape, wc / 2), ...streets.slice(1).map((s) => band(s.points, wl / 2)), ...nodes.flatMap((nd) => nd.courts.map((k) => circlePolygon(k.bulb, R))), ...(spineBulb ? [circlePolygon(spineBulb, R)] : [])].flat());
+  const row = union([band(shape, wc / 2), ...streets.slice(1).map((s) => band(s.points, wl / 2)), ...courts.map((k) => circlePolygon(k.bulb, R)), ...(spineBulb ? [circlePolygon(spineBulb, R)] : [])].flat());
   const need = input.conservationAccessWidth ?? 0;
-  const courts = nodes.flatMap((nd) => nd.courts);
   if (need > 0) {
     for (const piece of difference(open, row)) {
       if (polygonArea(piece) < TOL.speck || sharedBoundary(piece, row) >= need) continue;
@@ -275,10 +352,10 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   const bound = bindAll(streets, { ...input, site: free });
   const centrelines = renumber(bound.centrelines);
   const share = polygonArea(input.site) > 0 ? totalArea(conservation) / polygonArea(input.site) : 0;
-  const notes = [...col.notes, ...bound.notes, `Conservation layout: ${nodes.filter((nd) => nd.courts.length).length} development node${nodes.filter((nd) => nd.courts.length).length === 1 ? '' : 's'} with ${courts.length} courts; about ${(share * 100).toFixed(0)}% of the site is kept as conservation blocks.`];
+  const notes = [...col.notes, ...bound.notes, `Conservation layout: ${lands.length} development node${lands.length === 1 ? '' : 's'} with ${courts.length} courts; about ${(share * 100).toFixed(0)}% of the site is kept as conservation blocks.`];
   return {
     centrelines, notes,
     openSpace: [...parks, ...conservation.map((p) => ({ polygon: p, use: 'conservation' as const }))],
-    tiers: { through: 1, crescents: 0, courts: courts.length }, groups: nodes.filter((nd) => nd.courts.length).length,
+    tiers: { through: 1, crescents: 0, courts: courts.length }, groups: lands.length,
   };
 }

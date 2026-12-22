@@ -18,7 +18,7 @@ export function BlocksPanel() {
   const floor = blocks.reduce((s, b) => s + b.floor, 0), y = fabric && roads && floor > 0 ? yieldFromLayout(doc, roads, fabric) : null;
   const homes = y?.byKey['units.total']?.value ?? 0, people = y?.byKey['population.total']?.value ?? 0;
   const shops = shopDemand(floor, homes, homes > 0 ? people / homes : 0, doc.nearbyHomes);
-  const blank = uncounted(doc.brief);
+  const blank = uncounted(doc.brief), sized = doc.brief.some((b) => SHOP_USES.includes(b.use) && !b.floor && doc.planned.some((p) => p.item === b.id));
   return (
     <section className="panel" aria-label="Blocks you need" data-testid="blocks-panel">
       <h2>Blocks you need</h2>
@@ -37,7 +37,7 @@ export function BlocksPanel() {
           <details className="quiet">
             <summary>Size, contents and location</summary>
             <div className="grid2">
-              <Num label={'Size of each (m\u00b2)'} value={item.area} hint={defaultBlockArea(item.use)} onChange={(v) => st().updateBrief(item.id, { area: v ?? null })} testid="brief-area" />
+              <Num label={'Size of each (m\u00b2)'} value={item.area} hint={item.use === 'commercial' ? areas[0] && Math.round(areas[0]) : defaultBlockArea(item.use)} onChange={(v) => st().updateBrief(item.id, { area: v ?? null })} testid="brief-area" />
               {HOME_USES.includes(item.use) && <Num label="Homes in each" value={item.homes} hint={blockHint(item, 'homes')} onChange={(v) => st().updateBrief(item.id, { homes: v })} testid="brief-homes" />}
               {SHOP_USES.includes(item.use) && <Num label={'Shop floor in each (m\u00b2)'} value={item.floor} hint={blockHint(item, 'floor')} onChange={(v) => st().updateBrief(item.id, { floor: v })} testid="brief-floor" />}
               {item.use === 'school' && <Num label="Students" value={item.students} onChange={(v) => st().updateBrief(item.id, { students: v })} testid="brief-students" />}
@@ -63,6 +63,7 @@ export function BlocksPanel() {
       {shops && (
         <div data-testid="shop-demand" data-level={shops.level}>
           <p className={shops.level === 'outside' ? 'small notice' : 'small'}>{shops.text}</p>
+          {sized && <p className="muted small" data-testid="shops-sized">Plot sized the shops to local demand; the rest of the ground floor is homes. To plan for more, enter a shop floor under Size, contents and location.</p>}
           <Num label="Homes nearby, outside the site" value={doc.nearbyHomes || undefined} hint={0} onChange={(v) => st().setNearbyHomes(v ?? 0)} testid="nearby-homes" />
         </div>
       )}

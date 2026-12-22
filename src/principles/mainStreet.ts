@@ -22,7 +22,19 @@ export const mainStreetParams = (rules: LoadedRuleset = MAIN_STREET_DEFAULTS): M
 /** Depth of the block, street line to the houses behind (m). */
 export const mainStreetDepth = (p: MainStreetParams): number => p['setback.mixed'] + p['depth.mixed'] + p['depth.parking'] + p['setback.rear'];
 
-export interface MainStreetBuilding { kind: 'mixed_use' | 'live_work'; polygon: Polygon; storeys: number; /** Shop fronts on the street, or one for each live-work unit. */ fronts: number; shops: number; /** Floor area above the ground floor (m2). */ upper: number }
+export interface MainStreetBuilding {
+  kind: 'mixed_use' | 'live_work';
+  polygon: Polygon;
+  storeys: number;
+  /** Shop fronts the building has room for on the street; one for a live-work unit. */
+  fronts: number;
+  /** Floor area of shops and services in the fronts that are open (m2). */
+  shops: number;
+  /** Floor area left for homes: the upper floors, and the ground floor where no shop is (m2). */
+  homes: number;
+  /** The part with shops at the street, where there is any. */
+  front?: Polygon;
+}
 
 export interface MainStreetPlan {
   buildings: MainStreetBuilding[];
@@ -46,6 +58,8 @@ export interface MainStreetInput {
   junction: Pt;
   /** Other streets beside the block, for the driveway. */
   others?: readonly (readonly Pt[])[];
+  /** Shop fronts to open, counted from the junction; the ground floor past them is homes. Every front where left out. */
+  open?: number;
   params: MainStreetParams;
 }
 
@@ -103,7 +117,7 @@ export function mainStreetBlock(input: MainStreetInput): MainStreetPlan | null {
   const fromSide = sideStreet(near) || sideStreet(far);
   const drive = p['width.drive'], unit = p['width.liveWork'];
   const buildings: MainStreetBuilding[] = [], walkways: Polygon[] = [];
-  let x = 0, driveAt: number | null = null, first = true;
+  let x = 0, driveAt: number | null = null, first = true, left = input.open ?? Infinity;
   while (x < f.length - unit) {
     if (!fromSide && driveAt === null && x >= p['spacing.drive']) { driveAt = x; x += drive; continue; }
     // A stretch too short for anything past it takes the rest, so no gap is left at the end.
@@ -113,7 +127,10 @@ export function mainStreetBlock(input: MainStreetInput): MainStreetPlan | null {
       const t = trim(x, to, p['setback.mixed'], back, 2 * p['width.shop']);
       if (t) {
         const area = polygonArea(t.polygon), storeys = first ? p['storeys.corner'] : p['storeys.mixed'];
-        buildings.push({ kind: 'mixed_use', polygon: t.polygon, storeys, fronts: Math.floor((t.b - t.a) / p['width.shop']), shops: area * p['share.shop'], upper: area * (storeys - 1) });
+        const fronts = Math.floor((t.b - t.a) / p['width.shop']), open = Math.min(left, fronts), share = open / fronts;
+        const front = share < 1 ? intersection([rect(t.a, t.a + (t.b - t.a) * share, p['setback.mixed'], back)], [t.polygon])[0] : t.polygon;
+        left -= open;
+        buildings.push({ kind: 'mixed_use', polygon: t.polygon, storeys, fronts, shops: area * p['share.shop'] * share, homes: area * (storeys - share), ...(open && front ? { front } : {}) });
         first = false;
       }
       x = to;
@@ -124,7 +141,9 @@ export function mainStreetBlock(input: MainStreetInput): MainStreetPlan | null {
       const t = trim(x, x + n * unit, p['setback.liveWork'], p['setback.liveWork'] + p['depth.liveWork'], unit), k = t ? Math.floor((t.b - t.a + 1e-6) / unit) : 0;
       for (let i = 0; i < k; i++) {
         const c = whole(rect(t!.a + i * unit, t!.a + (i + 1) * unit, p['setback.liveWork'], p['setback.liveWork'] + p['depth.liveWork']));
-        if (c) buildings.push({ kind: 'live_work', polygon: c, storeys: p['storeys.liveWork'], fronts: 1, shops: polygonArea(c) / 2, upper: polygonArea(c) * (p['storeys.liveWork'] - 1) });
+        // Past the open fronts a live-work unit is a townhouse.
+        const work = left > 0 ? 0.5 : 0;
+        if (c) { left -= work ? 1 : 0; buildings.push({ kind: 'live_work', polygon: c, storeys: p['storeys.liveWork'], fronts: 1, shops: polygonArea(c) * work, homes: polygonArea(c) * (p['storeys.liveWork'] - work * 2), ...(work ? { front: c } : {}) }); }
       }
       x += n * unit;
     }
@@ -154,15 +173,18 @@ export interface BesideStreet { points: readonly Pt[]; width: number }
  * Lay a block out on the widest street beside it. The front steps down from the site entry nearest the block, so blocks
  * facing each other across the street match. Null where no street passes the block.
  */
-export function mainStreetOn(block: Polygon, streets: readonly BesideStreet[], entries: readonly Pt[], params: MainStreetParams): MainStreetPlan | null {
+export function mainStreetOn(block: Polygon, streets: readonly BesideStreet[], entries: readonly Pt[], params: MainStreetParams, open?: number): MainStreetPlan | null {
   const o = block.outer, c = pt(o.reduce((s, q) => s + q.x, 0) / o.length, o.reduce((s, q) => s + q.y, 0) / o.length);
   // A side is on a street when its middle is at the street line.
   const beside = streets.filter((s) => o.some((a, i) => { const b = o[(i + 1) % o.length]!; return Math.hypot(b.x - a.x, b.y - a.y) > params['width.shop'] && nearest(pt((a.x + b.x) / 2, (a.y + b.y) / 2), s.points) < s.width / 2 + 1.5; }));
   const front = [...beside].sort((a, b) => b.width - a.width || nearest(c, a.points) - nearest(c, b.points))[0];
   if (!front) return null;
   const junction = [...entries].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0] ?? front.points[0]!;
-  return mainStreetBlock({ block, street: front.points, junction, others: beside.filter((s) => s !== front).map((s) => s.points), params });
+  return mainStreetBlock({ block, street: front.points, junction, others: beside.filter((s) => s !== front).map((s) => s.points), params, ...(open !== undefined ? { open } : {}) });
 }
+
+/** Shop floor of each front a plan has open, from the junction outward (m2). */
+export const shopFronts = (plan: MainStreetPlan): number[] => plan.buildings.flatMap((b) => (b.shops > 0 ? Array.from({ length: b.fronts }, () => b.shops / b.fronts) : []));
 
 /** Area of the block no part of the plan accounts for, and area counted twice (m2): both are zero in a sound plan. */
 export function mainStreetFaults(block: Polygon, plan: MainStreetPlan): { gap: number; overlap: number } {

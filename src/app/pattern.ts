@@ -9,9 +9,11 @@ import { lineLength } from '../geometry/index.ts';
 import { resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
 import { LAYOUT_DEFAULTS, type PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
-import { bufferLine, difference, offset, polygon, type Polygon, type Pt } from '../geometry/index.ts';
+import { bufferLine, difference, offset, polygon, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { DEFAULTS } from './defaults.ts';
-import { BLOCK_LABELS, blockAsks, plannedFrom, type PlannedBlock } from './brief.ts';
+import { BLOCK_LABELS, blockAsks, plannedFrom, shopSupport, type PlannedBlock } from './brief.ts';
+import { PPU_CATEGORY } from './yieldRun.ts';
+import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
 import { blocksBetween, OPEN_USES, type StreetedSite } from '../principles/hierarchy.ts';
 import type { BlockAsk } from '../principles/blocks.ts';
 import type { Doc, LotMix, Principles, ReservedOpenSpace, Street } from './docmodel.ts';
@@ -91,9 +93,20 @@ const missedNote = (missed: readonly BlockAsk[]) => {
   return [`No room for ${[...by].map(([k, n]) => (n > 1 ? `${k} (${n})` : k)).join(', ')}: make ${missed.length > 1 ? 'them' : 'it'} smaller, or try another street layout.`];
 };
 
+/** Land this near a street line is not read as house lots where the open land stops short of it (m); the gap to the houses makes it up. */
+const STREET_CLEAR = 1;
+
+/** Shop floor the homes the site may hold would surely support, before any are laid out: the lower method, at the likely density of the Quick yield form. */
+function supportHere(doc: ProposeDoc): number | undefined {
+  const density = doc.yield?.quick.density.likely;
+  if (!density) return undefined;
+  const homes = (polygonArea(polygon([...doc.boundary])) / 10_000) * density + (doc.nearbyHomes ?? 0);
+  return shopSupport(homes, homes * (personsPerUnit({ kind: 'ruleset', rules: torontoPpuRules() }, PPU_CATEGORY.detached!)?.value ?? 0)).low;
+}
+
 /** The brief's blocks on the streets as they stand (none is moved): the blocks placed, and notes on what found no room. */
 export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: string): { planned: PlannedBlock[]; notes: string[] } {
-  const asks = blockAsks((doc.brief ?? []).filter((b) => !only || b.id === only)), site = polygon([...doc.boundary]);
+  const asks = blockAsks((doc.brief ?? []).filter((b) => !only || b.id === only), supportHere(doc)), site = polygon([...doc.boundary]);
   const kept = only ? (doc.planned ?? []).filter((p) => p.item !== only) : [];
   const widths = doc.streets.map((s) => rowWidth(rules, s.roadClass) ?? 0), wide = Math.max(...widths);
   const bulb = resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: doc.streets[0]?.roadClass ?? '' })?.value ?? 0;
@@ -101,20 +114,32 @@ export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: st
   // In the cluster style the shops and other built blocks stay a group of their own, clear of the houses, and parks keep to
   // the open land. A block the person moves goes where they put it.
   const open = reserved.filter((o) => o.use === 'conservation').map((o) => o.p), style = doc.principles?.layout;
-  const houses = !only && open.length && style?.style === 'cluster' ? difference([site], [...open, ...reserved.map((o) => o.p), ...doc.streets.flatMap((s, i) => bufferLine(filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius), widths[i]! / 2 + 1))]) : [];
+  const houses = !only && open.length && style?.style === 'cluster' ? difference([site], [...open, ...reserved.map((o) => o.p), ...doc.streets.flatMap((s, i) => bufferLine(filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius), widths[i]! / 2 + STREET_CLEAR))]) : [];
   const street = (taken: readonly Polygon[]): StreetedSite => ({
     site, bulbRadius: bulb, lotDepth: designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity),
     streets: doc.streets.map((s, i) => ({ points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, width: widths[i]!, main: widths[i] === wide, court: !!s.culDeSac })),
     accessPoints: solverAccess(doc.accessPoints ?? [], doc.boundary), taken: [...reserved.filter((o) => o.use !== 'conservation').map((o) => o.p), ...kept.map((k) => polygon([...k.ring])), ...constraintInputs(doc.survey).holes, ...taken], parks: reserved.filter((o) => o.use === 'park').map((o) => o.p),
   });
   const isOpen = (a: BlockAsk) => OPEN_USES.includes(a.use), gap = style?.cluster.groupGap ?? 0;
-  const one = houses.length ? blocksBetween(street(offset(houses, gap)), asks.filter((a) => !isOpen(a))) : blocksBetween(street([]), asks);
+  /** The built blocks as one group, clear of the houses: round where they are now, else round the first way in that has room for all of them. */
+  const group = () => {
+    const at = street(offset(houses, gap + STREET_CLEAR)), own = asks.filter((a) => !isOpen(a)), now = (doc.planned ?? []).filter((p) => !OPEN_USES.includes(p.use)).flatMap((p) => p.ring);
+    const mean = now.length ? [{ x: now.reduce((s, q) => s + q.x, 0) / now.length, y: now.reduce((s, q) => s + q.y, 0) / now.length }] : [];
+    let best: ReturnType<typeof blocksBetween> | null = null;
+    for (const centre of [...mean, undefined, ...(at.accessPoints ?? []).map((a) => a.at)]) {
+      const r = blocksBetween(at, own, centre);
+      if (!best || r.missed.length < best.missed.length) best = r;
+      if (!best.missed.length) break;
+    }
+    return best!;
+  };
+  const one = houses.length ? group() : blocksBetween(street([]), asks);
   const two = houses.length ? blocksBetween(street([...houses, ...one.placed.map((b) => b.polygon)]), asks.filter(isOpen)) : { placed: [], missed: [] };
   const r = { placed: [...one.placed, ...two.placed], missed: [...one.missed, ...two.missed] };
   return { planned: [...kept, ...plannedFrom(r.placed, () => newId('p'))], notes: missedNote(r.missed) };
 }
 
-type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned'>>;
+type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes'>>;
 
 /**
  * Street proposals for a pattern preset: the layout style setting's network (through streets,
@@ -154,7 +179,7 @@ export function curvedStreets(
   // Natural features the cluster style keeps whole: the person's other open space and the survey's respected regions.
   const features = [...kept.filter((o) => o.use !== 'park').map((o) => polygon([...o.ring])), ...constraintInputs(doc.survey).holes];
   const noBuild = noStreetLand(doc);
-  const asks = blockAsks(doc.brief ?? []);
+  const asks = blockAsks(doc.brief ?? [], supportHere(doc));
   const r = proposeStreetLayout({
     site, collector, local, lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway,
     ...(accessPoints.length ? { accessPoints } : {}),

@@ -994,10 +994,15 @@ try {
     const said = await pg.getByTestId('brief-status').allInnerTexts();
     check(said.every((t) => /placed, /.test(t) && !/not placed/.test(t)), `every block asked for is placed (${said.join(' | ')})`);
     const shops = await pg.getByTestId('shop-demand').innerText();
-    check(/Local demand/.test(shops) && /Outside demand/.test(shops), 'the shop estimate gives local demand and says what needs outside demand');
+    check(/Local demand/.test(shops) && /within that/.test(shops) && /sized the shops/.test(shops), 'the shops are sized to local demand by default, and the list says so');
+    await pg.getByTestId('brief-item').first().locator('summary').click();
+    await pg.getByTestId('brief-floor').first().fill('1000');
+    await settledBlocks();
+    check(/Outside demand/.test(await pg.getByTestId('shop-demand').innerText()), 'more shops on request, and the estimate says what needs outside demand');
     await pg.getByTestId('nearby-homes').fill('5000');
     check((await pg.getByTestId('shop-demand').getAttribute('data-level')) === 'local', 'homes nearby count toward local demand');
     await pg.getByTestId('nearby-homes').fill('');
+    await pg.getByTestId('brief-floor').first().fill('');
     await settledBlocks();
     await pg.mouse.move(1200, 860);
     await pg.screenshot({ path: `${SHOTS}/p17-blocks.png` });

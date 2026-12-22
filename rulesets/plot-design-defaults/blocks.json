@@ -175,6 +175,32 @@
       },
       "status": "open-question",
       "value": 1000
+    },
+    {
+      "id": "design.block.shops.cornerStoreFloor",
+      "title": "Smallest corner store",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Congress for the New Urbanism, A primer on retail types and urban centers",
+        "clause": "Corner stores",
+        "text": "A corner store of 1,500 to 3,000 square feet. The lower end, 139 m2, is the least shop floor Plot plans a shops block for."
+      },
+      "status": "open-question",
+      "value": 139
+    },
+    {
+      "id": "design.block.shops.coverage",
+      "title": "Shop floor of a shops block, as a share of its land",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y32",
+        "text": "A Plot choice for a one storey block with its own parking and yards; no source read."
+      },
+      "status": "open-question",
+      "value": 25
     }
   ]
 }

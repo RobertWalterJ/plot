@@ -197,7 +197,10 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.lineWidth = 0.8;
     g.strokeStyle = C.outline;
     for (const x of b.plan.buildings) {
-      fillPolys(g, [x.polygon], v, x.kind === 'mixed_use' ? landFill(C, 'mixed_use') : mixHex(C.town, C.apartment, 0.35));
+      // Homes behind and past the shop fronts; the shops stand out at the street.
+      const work = x.kind === 'live_work';
+      fillPolys(g, [x.polygon], v, work ? (x.front ? mixHex(C.town, C.apartment, 0.35) : C.town) : landFill(C, 'apartment'));
+      if (x.front && !work) fillPolys(g, [x.front], v, landFill(C, 'mixed_use'));
       g.beginPath();
       ringPath(g, x.polygon.outer, v);
       g.stroke();

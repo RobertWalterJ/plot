@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { intersection, offset, polygon, polygonArea, totalArea, union, type Polygon } from '../../src/geometry/index.ts';
-import { blockAsks, briefReport, editItem, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
+import { blockAsks, briefReport, editItem, openFronts, shopSupport, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import { bindingFor, centrelinesOf, defaultPresetIds, type Doc } from '../../src/app/docmodel.ts';
 import { blocksOnStreets, curvedStreets } from '../../src/app/pattern.ts';
@@ -66,6 +66,13 @@ for (const style of ['hierarchy', 'grid', 'cluster'] as const) {
       // No farther apart than a street and its corners: 35 m, edge to edge.
       expect(totalArea(intersection(offset([mu[0]!.polygon], 35), [mu[1]!.polygon]))).toBeGreaterThan(0);
     });
+    it('sizes the shops to local demand, with homes in the rest of the ground floor', () => {
+      const y = yieldFromLayout(doc, roads, fab)!, floor = fab.placed!.reduce((s, b) => s + b.floor, 0), homes = y.byKey['units.total']!.value!;
+      expect(floor).toBeGreaterThan(0);
+      expect(shopDemand(floor, homes, y.byKey['population.total']!.value! / homes, 0)!.level).toBe('local');
+      const more = { ...doc, brief: doc.brief.map((b) => (b.id === 'mu' ? { ...b, floor: 900 } : b)) }, asked = computeFabric(fabricRequest(more, roads)).placed!.filter((b) => b.use === 'mixed_use');
+      for (const b of asked) { expect(b.floor).toBe(900); expect(b.plan!.shops).toBeGreaterThan(890); }
+    }, 60_000);
     it('counts the homes, shops and trips of the blocks', () => {
       const y = yieldFromLayout(doc, roads, fab)!, homes = fab.placed!.reduce((s, b) => s + b.homes, 0);
       expect(y.byKey['units.total']!.value).toBe(fab.metrics.units + homes);
@@ -121,6 +128,19 @@ describe('editing the block list', () => {
     expect(totalArea(intersection([was], now.lots.map((l) => l.polygon)))).toBe(0);
     expect(now.lots.length).toBe(fab.lots.length);
   }, 60_000);
+  it('cluster: the houses are small groups with open land between them too, and none is lost for it', () => {
+    const { fab } = laid('cluster');
+    // Houses farther apart than a street and its boulevards are in another group.
+    const groups = offset(union(fab.lots.map((l) => l.polygon)), 7).length;
+    expect(groups).toBeGreaterThan(2);
+    expect(fab.lots.length).toBeGreaterThanOrEqual(52);
+  });
+  it('cluster: a group of houses reached by its own street stands beyond the main street, clear of the shops', () => {
+    const { doc, fab } = lay('cluster', [item('mu', 'mixed_use')]);
+    expect(crowding(fab.placed!, fab.lots)).toBe(0);
+    expect(fab.lots.length).toBeGreaterThan(60);
+    expect(doc.streets.filter((s) => s.culDeSac).length).toBeGreaterThan(3);
+  }, 60_000);
   it('asks for every block with a size', () => expect(blockAsks([...BRIEF, item('pond', 'stormwater')]).length).toBe(4));
 });
 
@@ -132,6 +152,26 @@ describe('shop floor against demand', () => {
     expect(d.level).toBe('outside');
     expect(d.text).toContain('Outside demand');
   });
+  it('opens shop fronts up to local demand, in turn, and past it only where the person gives a floor', () => {
+    const fronts = Array(8).fill(90);
+    // One front each, then turn about while the total stays within demand.
+    expect(openFronts([{ fronts }, { fronts }], 300)).toEqual([2, 1]);
+    // Little demand still leaves one shop in a mixed use block.
+    expect(openFronts([{ fronts }, { fronts }], 0)).toEqual([1, 1]);
+    // A floor from the person is met, and counts before the others open more.
+    expect(openFronts([{ fronts, floor: 500 }, { fronts }], 300)).toEqual([6, 1]);
+    // Never more than the ground floors hold.
+    expect(openFronts([{ fronts }], 1e6)).toEqual([8]);
+  });
+  it('sizes a shops block to its floor, or to demand where none is given, never past a neighbourhood centre by itself', () => {
+    const area = (more: Partial<BriefItem>, support?: number) => blockAsks([item('c', 'commercial', more)], support)[0]!.area;
+    expect(area({}, 212)).toBeCloseTo(848, 0);
+    expect(area({}, 10)).toBeCloseTo(556, 0);
+    expect(area({}, 1e5)).toBe(5000);
+    expect(area({ floor: 2000 }, 212)).toBe(8000);
+    expect(area({ area: 3000 }, 212)).toBe(3000);
+  });
+  it('supports by the larger of two methods', () => expect(Math.round(shopSupport(200, 500).high)).toBe(420));
   it('treats a usual mix of local and outside trade as common', () => expect(shopDemand(1000, 200, 2.5, 0)!.level).toBe('mixed'));
   it('counts homes nearby, and is quiet when the floor is within local demand', () => {
     expect(shopDemand(2000, 200, 2.5, 5000)!.level).toBe('local');

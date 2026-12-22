@@ -28,7 +28,9 @@ These estimates are for early planning. None replaces a traffic study, a retail 
 | 25% or more | Needs outside demand; common for a main street |
 | Under 25% | Needs more outside demand than usual; a market study would test it |
 
-Plot informs and never limits.
+**What Plot plans by default.** Shops are sized to the top of the local demand range. Each mixed use block opens one shop front, then one more in turn while the total stays within the range; the rest of the ground floor is homes. A block for shops alone is sized before any homes are laid out, so more cautiously: homes = site area x the likely density of the Quick yield form, shop floor = the spending method, land = shop floor / 25%, no less than a corner store of 139 m² needs and no more than half a hectare. More than local demand is planned only where the person enters a shop floor or homes nearby.
+
+Plot informs and never limits what the person asks for.
 
 **Worked example.** 200 homes of 2.5 people support 126 m² (spending) to 420 m² (per person). Of 2,000 m² of shops, 1,580 m² needs outside demand.
 
@@ -40,8 +42,8 @@ Plot informs and never limits.
 
 Used where the person gives no figures of their own. The block is laid out first (SPEC Phase 17), then:
 
-- shop floor = ground floor of the mixed use buildings x 0.8 (the rest is lobby, stairs and service) + half the ground floor of each live-work unit
-- homes = upper floors x efficiency / average home size, plus one for each live-work unit
+- shop floor = ground floor behind the open shop fronts x 0.8 (the rest is lobby, stairs and service) + half the ground floor of each live-work unit that opens; section 1 says how many open
+- homes = upper floors and the ground floor with no shop x efficiency / average home size, plus one for each live-work unit or townhouse
 
 Efficiency and average home size are the project's own massing settings (0.8 and 70 m² to start). Building dimensions and their sources are in `plot-design-defaults/main-street.json`. **Left out:** a parking check. Open question Y29.
 

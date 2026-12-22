@@ -40,10 +40,54 @@ const SIZE: Partial<Record<BlockUse, string>> = { commercial: 'commercial', mixe
 /** The size proposed for a use, or null where only the person can say (a pond depends on the land draining to it). */
 export const defaultBlockArea = (use: BlockUse): number | null => (SIZE[use] ? resolve(RULES, `design.block.area.${SIZE[use]}`).value : null);
 
-/** The brief as blocks to place, one for each. Items with no size to go by are left out. */
-export function blockAsks(brief: readonly BriefItem[]): BlockAsk[] {
+const shopRule = (k: string) => resolve(RULES, `design.block.shops.${k}`).value;
+
+/** Land a shops block takes for its floor (m2): never less than one corner store needs, nor more than the size for a neighbourhood centre unless the person gave the floor. */
+function shopsBlockArea(floor: number | undefined, given = false): number {
+  const most = defaultBlockArea('commercial')!;
+  if (floor === undefined) return most;
+  const area = Math.max(floor, shopRule('cornerStoreFloor')) / (shopRule('coverage') / 100);
+  return given ? area : Math.min(most, area);
+}
+/** Shop floor a shops block holds where the person gives none (m2). */
+export const shopsBlockFloor = (area: number): number => area * (shopRule('coverage') / 100);
+
+/** Shop floor nearby homes support (m2), low to high, by the two methods in docs/METHODS.md. */
+export function shopSupport(homes: number, people: number): { low: number; high: number } {
+  const a = homes * shopRule('perHomeSpending'), b = people * shopRule('perPerson');
+  return { low: Math.min(a, b), high: Math.max(a, b) };
+}
+
+/**
+ * Shop fronts to open in each main street block, sized to local demand. A block with a floor from the person opens what
+ * that takes. The others open one front each, then one at a time in turn, so facing blocks match, while the total stays
+ * within `most` (m2). `fronts` is the floor of each front a block has room for, from the junction outward.
+ */
+export function openFronts(blocks: readonly { fronts: readonly number[]; floor?: number }[], most: number): number[] {
+  const sum = (b: { fronts: readonly number[] }, n: number) => b.fronts.slice(0, n).reduce((s, f) => s + f, 0);
+  const open = blocks.map((b) => {
+    if (b.floor === undefined) return Math.min(1, b.fronts.length);
+    let n = 0;
+    while (n < b.fronts.length && sum(b, n) < b.floor - 0.5) n++;
+    return n;
+  });
+  let total = blocks.reduce((s, b, i) => s + (b.floor ?? sum(b, open[i]!)), 0);
+  for (let more = true; more;) {
+    more = false;
+    blocks.forEach((b, i) => {
+      const next = b.fronts[open[i]!];
+      if (b.floor !== undefined || next === undefined || total + next > most) return;
+      open[i]!++; total += next; more = true;
+    });
+  }
+  return open;
+}
+
+/** The brief as blocks to place, one for each. Items with no size to go by are left out. `support`: shop floor the homes the site may hold would support, which sizes a shops block left blank. */
+export function blockAsks(brief: readonly BriefItem[], support?: number): BlockAsk[] {
+  const count = brief.reduce((s, b) => s + (b.use === 'commercial' ? b.count : 0), 0);
   return brief.flatMap((b) => {
-    const area = b.area ?? defaultBlockArea(b.use);
+    const area = b.area ?? (b.use === 'commercial' ? (b.floor ? shopsBlockArea(b.floor, true) : shopsBlockArea(support === undefined ? undefined : support / count)) : defaultBlockArea(b.use));
     if (!area) return [];
     // The frontage goes with the default size: a person who sets a smaller school has their own site in mind.
     const frontage = b.use === 'school' && b.area === null ? resolve(RULES, 'design.block.frontage.school').value : undefined;
@@ -80,7 +124,7 @@ export function briefReport(brief: readonly BriefItem[], planned: readonly Plann
 
 /** Trips are counted from figures the person gave, and from the layout of a mixed use block: the uses with neither. */
 export const uncounted = (brief: readonly BriefItem[]): BriefItem[] => brief.filter((b) => b.count > 0
-  && b.use !== 'mixed_use' && ((HOME_USES.includes(b.use) && !b.homes) || (SHOP_USES.includes(b.use) && !b.floor) || (b.use === 'school' && !b.students)));
+  && b.use !== 'mixed_use' && ((HOME_USES.includes(b.use) && !b.homes) || (b.use === 'school' && !b.students)));
 
 export interface ShopDemand {
   floor: number;
@@ -102,8 +146,7 @@ export interface ShopDemand {
  */
 export function shopDemand(floor: number, onSite: number, personsPerHome: number, nearby: number): ShopDemand | null {
   if (!(floor > 0)) return null;
-  const rule = (k: string) => resolve(RULES, `design.block.shops.${k}`).value;
-  const homes = onSite + nearby, a = homes * rule('perHomeSpending'), b = homes * personsPerHome * rule('perPerson'), low = Math.min(a, b), high = Math.max(a, b);
+  const rule = shopRule, homes = onSite + nearby, { low, high } = shopSupport(homes, homes * personsPerHome);
   const outside = Math.max(0, floor - high), usual = rule('localShareLow') / 100;
   // Judged on the middle of the range, so the generous method alone never makes a layout look usual.
   const level = outside <= 0 ? 'local' : (low + high) / 2 / floor >= usual ? 'mixed' : 'outside';
