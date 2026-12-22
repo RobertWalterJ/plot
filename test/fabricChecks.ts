@@ -191,7 +191,8 @@ export function planMetrics(r: Layout, bigFactor = 1.6) {
     openSpaceShare: open / site,
     redRemnants: r.fab.remnants.filter((x) => x.kind !== 'block' && totalArea([x.polygon]) > 1).length,
     orphans: orphans(r).length,
-    oversized: r.fab.lots.filter((l) => l.area > bigFactor * median.get(l.typology)! && !bulbPie(r, l)).map((l) => l.number),
+    oversized: r.fab.lots.filter((l) => l.area > bigFactor * median.get(l.typology)! && !bulbPie(r, l) && !l.review).map((l) => l.number),
+    review: r.fab.lots.filter((l) => l.review).length,
   };
 }
 
@@ -371,6 +372,12 @@ export function failureCensus(r: Layout): FailureEntry[] {
  */
 export const heldFault = (lots: readonly { id: string; status: string }[], f: { kind: string; ref: string; detail: string }) =>
   f.kind === 'lot-rule' && f.detail === 'lot.group.units' && lots.some((l) => l.id === f.ref && l.status === 'action');
+
+/**
+ * A gate fault on a lot that took in leftover street land (maintainer decision 2026-12-22): a design target, not a by-law
+ * rule, listed for the person's review. The tests count such lots against a bound instead of failing on them.
+ */
+export const reviewFault = (f: { review?: boolean }) => !!f.review;
 
 /** A lot that passes, or one held for the person's action with the group violation alone (SPEC 7.3). */
 export const passOrHeld = (l: { status: string; violations: readonly { ruleId: string }[] }) =>

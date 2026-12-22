@@ -9,7 +9,7 @@ import { pt, type Pt } from '../../src/geometry/index.ts';
 import type { SiteAccess } from '../../src/app/access.ts';
 import { DEFAULT_VALIDITY_PARAMS, lotFormFaults, lotShapeFaults, lotVertices, narrowParts, rectangleFits, validityFaults } from '../../src/generators/lots/validity.ts';
 import { polygon } from '../../src/geometry/index.ts';
-import { heldFault, orphans, runLayout } from '../fabricChecks.ts';
+import { heldFault, orphans, reviewFault, runLayout } from '../fabricChecks.ts';
 import { UNRESOLVED } from '../../src/generators/lots/index.ts';
 
 /**
@@ -55,7 +55,7 @@ describe('the validity gate holds on every layout (property)', () => {
         const fabric = ['skewed-side', 'rear-neighbours', 'uneven', 'wedge', 'through-lots'];
         const loose = all.filter((f) => fabric.includes(f.kind));
         // A lot held for the person's action is shown red and listed (SPEC 7.3), not passed off: not a failing lot here.
-        const faults = all.filter((f) => !irregular.includes(f) && !back.includes(f) && !loose.includes(f) && !open.includes(f) && !heldFault(r.fab.lots, f));
+        const faults = all.filter((f) => !irregular.includes(f) && !back.includes(f) && !loose.includes(f) && !open.includes(f) && !heldFault(r.fab.lots, f) && !reviewFault(f));
         const where = `${style} ${JSON.stringify(k)} ${JSON.stringify(pts)}`;
         // No orphan, no failing lot, no hairline block, anywhere.
         expect(faults, `${where}: ${faults.map((f) => `${f.kind} ${f.ref} ${f.detail}`).join('; ')}`).toEqual([]);
@@ -96,6 +96,12 @@ describe('the gate reads lot width, street contact and corners (SPEC 7.3)', () =
     expect(lotShapeFaults(l, row).map((f) => f.kind)).toContain('narrow');
   });
 
+  it('lists a review lot\'s own shape rules apart from any other rule it breaks', () => {
+    const v = (ruleId: string) => ({ ruleId }) as never;
+    const joined = { ...lot([pt(0, 0), pt(15, 0), pt(15, 35), pt(0, 35)]), frontage: 15, violations: [v('lot.shape.angle.min'), v('lot.area.min')], review: 'x' };
+    const rules = validityFaults({ lots: [joined as never], remnants: [], row }).filter((f) => f.kind === 'lot-rule');
+    expect(rules.map((f) => [f.detail, !!f.review])).toEqual([['lot.area.min', false], ['lot.shape.angle.min', true]]);
+  });
   it('fails a lot that meets the street on a corner point or a near-zero edge', () => {
     const l = lot([pt(0, 0), pt(1, 0), pt(20, 30), pt(-10, 30)]);
     expect(lotShapeFaults(l, row).map((f) => f.kind)).toContain('pinched-frontage');
@@ -134,11 +140,12 @@ describe('fuzz: irregular sites of 5 to 9 sides (SPEC 7.3)', () => {
         const kinds: Record<string, number> = {};
         for (const f of all) kinds[f.kind] = (kinds[f.kind] ?? 0) + 1;
         results.push({ where, faults: all.length, kinds: JSON.stringify(kinds) });
-        // Never an illegal lot, never an orphan or a hairline block.
-        const illegal = all.filter((f) => (f.kind === 'lot-rule' && !heldFault(r.fab.lots, f)) || f.kind === 'orphan' || f.kind === 'thin-block');
+        // Never an illegal lot, never an orphan or a hairline block. A lot marked for review may break only the generator's own shape rules.
+        const illegal = all.filter((f) => (f.kind === 'lot-rule' && !heldFault(r.fab.lots, f) && !reviewFault(f)) || f.kind === 'orphan' || f.kind === 'thin-block');
         expect(illegal, `${where}: ${illegal.map((f) => `${f.kind} ${f.ref} ${f.detail}`).join('; ')}`).toEqual([]);
       },
-    ), { numRuns: 8, seed: 7 });
+      // Each site takes seconds to a minute, so a failure is reported as found and not shrunk.
+    ), { numRuns: 8, seed: 7, endOnFailure: true });
     const pass = results.filter((x) => x.faults === 0).length;
     const worst = [...results].sort((a, b) => b.faults - a.faults)[0];
     console.log(`fuzz: ${pass} of ${results.length} layouts pass the whole gate; worst ${worst?.faults} faults ${worst?.kinds} on ${worst?.where}`);

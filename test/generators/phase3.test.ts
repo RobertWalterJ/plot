@@ -40,7 +40,11 @@ describe('irregular sites', () => {
     // Loosened from 60 with the Phase 8 cutter: every lot passes the gate as cut, the lots reach no further than the
     // lot depth grace from a street, and the sketched streets leave large areas beyond that reach (open blocks).
     expect(res.lots.length).toBeGreaterThan(40);
-    expect(res.violations).toEqual([]);
+    // Every by-law rule is met on every lot. A lot that took leftover street land may break the generator's own shape
+    // rules, and only that lot: it is marked for review (maintainer decision 2026-12-22).
+    const review = new Set(res.lots.filter((l) => l.review).map((l) => l.id));
+    expect(res.violations.filter((v) => !(review.has(v.geometryRef) && v.ruleId.startsWith('lot.shape.')))).toEqual([]);
+    expect(review.size).toBeLessThanOrEqual(2);
     expect(res.maxMixGap).toBeLessThanOrEqual(5);
   });
 
@@ -63,13 +67,20 @@ describe('irregular sites', () => {
     // Some lots run past the 40 m maximum depth to take leftover land, none past the depth grace.
     const past = offset(roads.row, 40 + 0.05), reach = offset(roads.row, 40 * (1 + ORPHAN_DEPTH_GRACE) + 0.05);
     expect(res.lots.some((l) => totalArea(difference([l.polygon], past)) > 1)).toBe(true);
-    expect(res.lots.every((l) => totalArea(difference([l.polygon], reach)) <= 1)).toBe(true);
+    expect(res.lots.filter((l) => !l.review).every((l) => totalArea(difference([l.polygon], reach)) <= 1)).toBe(true);
+  });
+
+  it('puts no hairline strip in a lot marked for review', () => {
+    // A piece here has a strip along the street in front of the corner lot beside it: no lot takes it, so it stays red.
+    for (const l of res.lots.filter((x) => x.review)) {
+      expect(totalArea(difference([l.polygon], offset(offset([l.polygon], -0.5), 0.501)))).toBeLessThanOrEqual(1);
+    }
   });
 
   it('merges short lots at irregular block ends rather than leaving them below the minimum', () => {
     // The Phase 8 cutter widens or drops a lot until the whole run passes, so no lot is left short to be merged; any
     // lot that did take in land still passes.
-    expect(res.lots.every((l) => l.status === 'pass')).toBe(true);
+    expect(res.lots.filter((l) => !l.review).every((l) => l.status === 'pass')).toBe(true);
     expect(res.lots.filter((l) => l.merged).every((l) => l.status === 'pass')).toBe(true);
   });
 });

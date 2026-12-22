@@ -167,8 +167,8 @@ export interface Lot {
   pocket?: boolean;
   /**
    * Took in street land next to it that no lot could be cut from (maintainer decision 2026-12-22: no leftover land in a
-   * block comes before the generator's own size and shape targets). The by-law minimums still hold, since the lot only
-   * gained land; its shape and size are for the person to review. Holds the reason shown to them.
+   * block comes before the generator's own size and shape targets). The lot is measured again with the land and meets
+   * every by-law rule; its shape and size are for the person to review. Holds the reason shown to them.
    */
   review?: string;
   /**
@@ -471,6 +471,12 @@ interface AreaTable { total: number; at: (area: number) => number; /** Area from
 const AREA_STEP = 1;
 
 /** Share of its outline a block tip has on street (the rest is the side of the lot beside it): a shape setting, not a standard. */
+/** The generator's own lot shape rules (not by-law standards): a lot that took in leftover land may break them, for review. */
+const SHAPE_RULE = /^lot\.shape\.(?!streetFrontage)/;
+/** Land of this many typical lots or more is undivided, not left over: it is never joined to one lot. A design setting, not a standard. */
+const JOIN_LOTS = 2;
+/** A joined lot holds no strip narrower than this (m), such as a hairline along the street in front of the lot beside it. A design setting. */
+const JOIN_STRIP = 1;
 const TIP_STREET_SHARE = 0.5;
 
 /** Widths a peeled lot is tried at, as multiples of its typology's least frontage: a search setting, not a standard. */
@@ -1061,8 +1067,11 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const behind = (t: Typology) => (target.get(t.id) ?? 0) - count(t.id) / total;
     return [...loneOrder].sort((a, b) => behind(b) - behind(a) || loneOrder.indexOf(a) - loneOrder.indexOf(b));
   };
-  /** A lot from a free polygon: its longest run on a street is its front; legal and through the whole gate, or null. */
-  const freeLot = (poly: Polygon, t: Typology, block: number): Built | null => {
+  /**
+   * A lot measured from a free polygon: its longest run on a street is its front, and a front that turns a street corner
+   * makes a corner lot. `through`: a second run on a street, apart from the first. Not judged. Null with no front to read.
+   */
+  const measureFree = (poly: Polygon, t: Typology, block: number): { b: Built; through: boolean } | null => {
     let ring = poly.outer;
     if (signedArea(ring) < 0) ring = [...ring].reverse();
     const n = ring.length;
@@ -1083,13 +1092,21 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const best = runs[0]!;
     const front = best.map((i) => ring[i]!);
     const before = ring[(best[0]! - 1 + n) % n]!, after = ring[(best[best.length - 1]! + 1) % n]!;
-    // A second run on a street apart from the first makes a through lot: not made here.
-    if (runs.length > 1 && runLen(runs[1]!) >= DEFAULT_VALIDITY_PARAMS.minStreetContact) { DBGW('through'); return null; }
+    const through = runs.length > 1 && runLen(runs[1]!) >= DEFAULT_VALIDITY_PARAMS.minStreetContact;
     // A front that turns a street corner makes a corner lot.
     const heading = (p: Pt, q: Pt) => Math.atan2(q.y - p.y, q.x - p.x);
     const turned = front.length > 2 ? Math.abs(Math.atan2(Math.sin(heading(front[front.length - 2]!, front[front.length - 1]!) - heading(front[0]!, front[1]!)), Math.cos(heading(front[front.length - 2]!, front[front.length - 1]!) - heading(front[0]!, front[1]!)))) : 0;
     const corner = turned >= CORNER_TURN;
     const b = buildLot({ outer: ring, holes: poly.holes }, { t, width: runLen(best), group: 0, openStart: true, openEnd: true }, front, [front[0]!, before], [front[front.length - 1]!, after], corner, block, rules, mode, opts, measureSetback);
+    return { b, through };
+  };
+  /** A lot from a free polygon, legal and through the whole gate, or null. */
+  const freeLot = (poly: Polygon, t: Typology, block: number): Built | null => {
+    const m = measureFree(poly, t, block);
+    if (!m) return null;
+    const { b, through } = m;
+    // A through lot is not made here.
+    if (through) { DBGW('through'); return null; }
     if (!relief && b.lot.violations.length) { DBGW('viol ' + b.lot.violations.map((v) => v.ruleId + ':' + Number(v.provided).toFixed?.(1)).join(',')); return null; }
     if (b.lot.depth > graceDepth + 0.05) { DBGW('deep ' + b.lot.depth.toFixed(1) + '>' + graceDepth.toFixed(1)); return null; }
     { const lf = lotFaults({ ...b.lot, envelope: b.envelope().envelope }, input.row, {}, relief); if (lf.length) { DBGW('faults ' + lf.map((f: any) => f.kind ?? f.ruleId ?? JSON.stringify(f).slice(0, 60)).join(',')); return null; } }
@@ -1758,9 +1775,10 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     return false;
   };
   /** A lot with the frontage and area of two legal lots of its typology is cut in two, square to its street. */
-  const splitLarge = (list: Built[], block: number) => {
+  const splitLarge = (list: Built[], block: number, only: (b: Built) => boolean = () => true) => {
     for (let k = 0; k < list.length; k++) {
       const b = list[k]!;
+      if (!only(b)) continue;
       const t = active.find((x) => x.id === b.lot.typology);
       const rq = t && reqs.get(t.id);
       if (!t || !rq || b.lot.frontage < 2 * rq.frontage - 1e-9 || b.lot.area < 2 * rq.area - 1e-9) continue;
@@ -2011,31 +2029,47 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       } else failedAt.set(key, blockState());
     }
     }
-    // Street land no lot could be cut from joins the lot beside it it shares the longest line with, where the join is
-    // one piece (maintainer decision 2026-12-22): a larger or irregular lot for the person to review, never left over.
-    // The lot only gains land, so its by-law minimums still hold. A block tip between converging streets stays a
-    // parkette, and a piece no lot touches stays red.
-    // Trial, off by default: the validity gate still counts the joined lot's shape as a fault, not as a lot to review.
-    if (!defer && (globalThis as any).__join) for (const r of [...rest]) {
-      r.q = despike(r.q);
-      const q = r.q;
+    splitLarge(built[pi]!, block);
+    if (input.keepGroups !== false) keepGroups(built[pi]!, block);
+    // Last, street land no lot could be cut from joins a lot beside it, the one it shares the longest line with first
+    // (maintainer decision 2026-12-22): a larger or irregular lot for the person to review, not land left over. The lot
+    // is measured again with the land, since a strip along a side street makes it a corner lot with other requirements:
+    // it must meet every by-law rule and hold a building inside its setbacks. Only the generator's own shape and size
+    // targets give way, and only for land that is truly left over: a piece the size of two typical lots is undivided land
+    // and stays red. A block tip between converging streets stays a parkette; a piece no lot can take stays red.
+    const joined = new Set<Built>();
+    /** Any part under JOIN_STRIP wide and over that length squared in area (a sharp corner alone leaves less). */
+    const hasStrip = (q: Polygon) => difference([q], offsetPolys(offsetPolys([q], -JOIN_STRIP / 2), JOIN_STRIP / 2 + CRUMB_REACH)).some((x) => polygonArea(x) > JOIN_STRIP * JOIN_STRIP);
+    /** The lot beside a piece that takes it, or null. The lot is changed. */
+    const join = (q: Polygon): Built | null => touching(q, built[pi]!).find((b) => {
+      const t = active.find((x) => x.id === b.lot.typology);
+      if (polygonArea(q) >= JOIN_LOTS * medianArea(b.lot.typology)) return false;
+      const u = union([b.lot.polygon], [q]);
+      if (!t || u.length !== 1 || u[0]!.holes.length > b.lot.polygon.holes.length) return false;
+      const m = measureFree(despike(u[0]!), t, block)?.b;
+      if (!m || (!relief && m.lot.violations.some((v) => !SHAPE_RULE.test(v.ruleId)))) return false;
+      const hard = lotFaults({ ...m.lot, envelope: m.envelope().envelope }, input.row, {}, relief).some((f) => f.kind === 'no-envelope' || f.kind === 'topology');
+      if (hard || hasStrip(m.lot.polygon)) return false;
+      const group = b.lot.violations.filter((v) => v.ruleId === 'lot.group.units');
+      tally(b, -1);
+      b.lot = { ...b.lot, polygon: m.lot.polygon, area: m.lot.area, frontage: m.lot.frontage, depth: m.lot.depth, corner: m.lot.corner, requirements: m.lot.requirements,
+        violations: [...m.lot.violations, ...group], status: b.lot.status === 'action' ? 'action' : m.lot.status, pocket: true, splitRefused: undefined, review: JOINED_REVIEW };
+      b.envelope = m.envelope;
+      tally(b, 1);
+      return true;
+    }) ?? null;
+    if (!defer) for (const r of [...rest]) {
+      const q = despike(r.q);
       if (q.outer.length < 3 || !tried(q) || parkAtNeck(q)) continue;
       const w = tipAngle(q);
       if (w > DEFAULT_VALIDITY_PARAMS.sideSkewDeg + 1e-9 && w < DEFAULT_VALIDITY_PARAMS.cornerFrontAngleDeg - 1e-9) continue;
-      const grown = offsetPolys([q], CRUMB_REACH);
-      const options = built[pi]!.map((b) => ({ b, touch: totalArea(intersection(grown, [b.lot.polygon])) })).filter((x) => x.touch > 0).sort((a, b) => b.touch - a.touch);
-      const home = options.find(({ b }) => {
-        const u = union([b.lot.polygon], [q]);
-        if (u.length !== 1 || u[0]!.holes.length > b.lot.polygon.holes.length) return false;
-        b.lot.polygon = despike(u[0]!); b.lot.area = polygonArea(b.lot.polygon); b.lot.merged = true; b.lot.pocket = true;
-        b.lot.review = JOINED_REVIEW;
-        return true;
-      });
+      const home = join(q);
       if (!home) continue;
-      const i = rest.indexOf(r); rest.splice(i, 1); homes.splice(i, 1);
+      joined.add(home);
+      rest.splice(rest.indexOf(r), 1);
     }
-    splitLarge(built[pi]!, block);
-    if (input.keepGroups !== false) keepGroups(built[pi]!, block);
+    // A joined lot with room for two legal lots is two lots, with nothing to review.
+    if (joined.size) splitLarge(built[pi]!, block, (b) => joined.has(b));
     // A zero-width spike the joins left on a leftover outline is no land and no frontage.
     for (const r of rest) r.q = despike(r.q);
     for (const { q } of rest) {
@@ -2046,7 +2080,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       // exception is a park behind a neck (parkAtNeck): a lot cut at the neck would landlock the park.
       if (!crumb(q) && frontageOf(q, rowUnion) >= leastFrontage - 1e-9 && polygonArea(q) >= leastArea - 1e-9 && !parkAtNeck(q)) {
         // The tip of a block between two converging streets that no lot could be cut from is a parkette (maintainer
-        // decision 2026-12-21): its two streets close in on it, neither parallel nor meeting at a corner.
+        // decision 2026-12-22): its two streets close in on it, neither parallel nor meeting at a corner.
         const w = tipAngle(q);
         if (w > DEFAULT_VALIDITY_PARAMS.sideSkewDeg + 1e-9 && w < DEFAULT_VALIDITY_PARAMS.cornerFrontAngleDeg - 1e-9) {
           remnants.push({ polygon: q, kind: 'block', use: 'landscape', reason: PARKETTE });

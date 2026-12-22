@@ -25,7 +25,7 @@
     "potentiallySplittable": 0,
     "action": 0,
     "orphans": 0,
-    "ms": 187
+    "ms": 404
    },
    "entries": []
   },
@@ -33,35 +33,23 @@
    "name": "Sample suburb",
    "lots": 145,
    "counts": {
-    "run": 1,
-    "depth": 2
+    "depth": 1
    },
    "metrics": {
     "merged": 0.027586206896551724,
     "mergedOld": 0.027586206896551724,
-    "backLand": 0.014019614213956741,
-    "red": 3,
+    "backLand": 0.006674423412512872,
+    "red": 1,
     "oversized": 1,
-    "irregular": 0,
-    "openLotSized": 3,
+    "irregular": 8,
+    "openLotSized": 1,
     "splittable": 0,
     "potentiallySplittable": 3,
     "action": 2,
-    "orphans": 3,
-    "ms": 127685
+    "orphans": 1,
+    "ms": 23879
    },
    "entries": [
-    {
-     "cause": "run",
-     "at": [
-      290.3,
-      159.3
-     ],
-     "area": 450,
-     "frontage": 32.4,
-     "depth": 30,
-     "minDepth": 25.5
-    },
     {
      "cause": "depth",
      "at": [
@@ -70,17 +58,6 @@
      ],
      "area": 749,
      "frontage": 61.4,
-     "depth": 12.1,
-     "minDepth": 25.5
-    },
-    {
-     "cause": "depth",
-     "at": [
-      252.5,
-      243.6
-     ],
-     "area": 375,
-     "frontage": 14.2,
      "depth": 12.1,
      "minDepth": 25.5
     }
@@ -96,7 +73,7 @@
    "metrics": {
     "merged": 0.013605442176870748,
     "mergedOld": 0.013605442176870748,
-    "backLand": 0.025865047385064368,
+    "backLand": 0.025865046554260057,
     "red": 2,
     "oversized": 0,
     "irregular": 0,
@@ -105,7 +82,7 @@
     "potentiallySplittable": 4,
     "action": 1,
     "orphans": 2,
-    "ms": 183259
+    "ms": 24311
    },
    "entries": [
     {
@@ -126,8 +103,8 @@
       57.1
      ],
      "area": 1369,
-     "frontage": 30.1,
-     "depth": 12.6,
+     "frontage": 21.4,
+     "depth": 11.3,
      "minDepth": 25.5
     }
    ]
@@ -137,22 +114,21 @@
    "lots": 107,
    "counts": {
     "depth": 1,
-    "run": 1,
     "other": 1
    },
    "metrics": {
     "merged": 0.04672897196261682,
     "mergedOld": 0.04672897196261682,
-    "backLand": 0.057147478254479106,
-    "red": 3,
+    "backLand": 0.015600870042310842,
+    "red": 1,
     "oversized": 6,
     "irregular": 4,
-    "openLotSized": 3,
+    "openLotSized": 2,
     "splittable": 0,
     "potentiallySplittable": 3,
     "action": 1,
-    "orphans": 3,
-    "ms": 24328
+    "orphans": 1,
+    "ms": 9769
    },
    "entries": [
     {
@@ -167,25 +143,14 @@
      "minDepth": 25.5
     },
     {
-     "cause": "run",
-     "at": [
-      95.3,
-      249.5
-     ],
-     "area": 280,
-     "frontage": 19.1,
-     "depth": 26.3,
-     "minDepth": 25.5
-    },
-    {
      "cause": "other",
      "at": [
       352.5,
       34.8
      ],
      "area": 3052,
-     "frontage": 8.3,
-     "depth": 54.7,
+     "frontage": 8.1,
+     "depth": 73.1,
      "minDepth": 25.5
     }
    ]
@@ -199,7 +164,7 @@
    "metrics": {
     "merged": 0.0072992700729927005,
     "mergedOld": 0.0072992700729927005,
-    "backLand": 0.06468428905628647,
+    "backLand": 0.06468428894936558,
     "red": 1,
     "oversized": 21,
     "irregular": 0,
@@ -208,7 +173,7 @@
     "potentiallySplittable": 1,
     "action": 0,
     "orphans": 1,
-    "ms": 10362
+    "ms": 5899
    },
    "entries": [
     {
@@ -219,7 +184,7 @@
      ],
      "area": 4597,
      "frontage": 11.3,
-     "depth": 111.5,
+     "depth": 118.2,
      "minDepth": 25.5
     },
     {
@@ -229,7 +194,7 @@
       38
      ],
      "area": 6468,
-     "frontage": 15.2,
+     "frontage": 15.1,
      "depth": 115,
      "minDepth": 25.5
     }
@@ -251,164 +216,105 @@
     "potentiallySplittable": 2,
     "action": 0,
     "orphans": 0,
-    "ms": 1456
+    "ms": 1299
    },
    "entries": []
   },
   "c10": {
    "name": "10 ha site, cluster",
-   "lots": 82,
-   "counts": {
-    "run": 1
-   },
+   "lots": 80,
+   "counts": {},
    "metrics": {
-    "merged": 0,
-    "mergedOld": 0,
-    "backLand": 0.006739487957001584,
-    "red": 1,
+    "merged": 0.025,
+    "mergedOld": 0.025,
+    "backLand": 0,
+    "red": 0,
     "oversized": 0,
-    "irregular": 0,
-    "openLotSized": 1,
+    "irregular": 1,
+    "openLotSized": 0,
     "splittable": 0,
     "potentiallySplittable": 0,
-    "action": 2,
-    "orphans": 1,
-    "ms": 33312
+    "action": 1,
+    "orphans": 0,
+    "ms": 7825
    },
-   "entries": [
-    {
-     "cause": "run",
-     "at": [
-      389.4,
-      151.1
-     ],
-     "area": 674,
-     "frontage": 23.1,
-     "depth": 32,
-     "minDepth": 25.5
-    }
-   ]
+   "entries": []
   },
   "gS": {
    "name": "Sample suburb, grid",
    "lots": 192,
    "counts": {
-    "depth": 4
+    "depth": 2
    },
    "metrics": {
     "merged": 0.005208333333333333,
     "mergedOld": 0.005208333333333333,
-    "backLand": 0.029306917896049126,
-    "red": 4,
-    "oversized": 12,
-    "irregular": 0,
-    "openLotSized": 4,
+    "backLand": 0,
+    "red": 0,
+    "oversized": 14,
+    "irregular": 2,
+    "openLotSized": 2,
     "splittable": 0,
-    "potentiallySplittable": 2,
+    "potentiallySplittable": 1,
     "action": 0,
-    "orphans": 4,
-    "ms": 144246
+    "orphans": 0,
+    "ms": 12066
    },
    "entries": [
     {
      "cause": "depth",
      "at": [
-      299.7,
-      252.1
+      340.4,
+      228
      ],
-     "area": 437,
-     "frontage": 41.7,
-     "depth": 13.2,
+     "area": 327,
+     "frontage": 55,
+     "depth": 14.7,
      "minDepth": 25.5
     },
     {
      "cause": "depth",
      "at": [
-      89.6,
-      189.8
+      78.5,
+      76.5
      ],
-     "area": 947,
-     "frontage": 114.8,
-     "depth": 18.7,
-     "minDepth": 25.5
-    },
-    {
-     "cause": "depth",
-     "at": [
-      321.9,
-      119.5
-     ],
-     "area": 709,
-     "frontage": 65.2,
-     "depth": 8.7,
-     "minDepth": 25.5
-    },
-    {
-     "cause": "depth",
-     "at": [
-      97.3,
-      73.7
-     ],
-     "area": 1195,
-     "frontage": 138,
-     "depth": 15.9,
+     "area": 455,
+     "frontage": 73.2,
+     "depth": 14,
      "minDepth": 25.5
     }
    ]
   },
   "cS": {
    "name": "Sample suburb, cluster",
-   "lots": 83,
+   "lots": 86,
    "counts": {
-    "depth": 2,
-    "corner": 1
+    "run": 1
    },
    "metrics": {
-    "merged": 0.08433734939759036,
-    "mergedOld": 0.08433734939759036,
-    "backLand": 0.013997274671542471,
-    "red": 3,
-    "oversized": 0,
-    "irregular": 0,
-    "openLotSized": 3,
+    "merged": 0.046511627906976744,
+    "mergedOld": 0.046511627906976744,
+    "backLand": 0,
+    "red": 0,
+    "oversized": 1,
+    "irregular": 5,
+    "openLotSized": 1,
     "splittable": 0,
-    "potentiallySplittable": 0,
+    "potentiallySplittable": 1,
     "action": 0,
-    "orphans": 3,
-    "ms": 106491
+    "orphans": 0,
+    "ms": 33203
    },
    "entries": [
     {
-     "cause": "depth",
+     "cause": "run",
      "at": [
-      357.5,
-      194.4
+      374.3,
+      101.6
      ],
-     "area": 309,
-     "frontage": 24.8,
-     "depth": 14.4,
-     "minDepth": 25.5
-    },
-    {
-     "cause": "depth",
-     "at": [
-      443.1,
-      152.7
-     ],
-     "area": 631,
-     "frontage": 83.5,
-     "depth": 7.2,
-     "minDepth": 25.5
-    },
-    {
-     "cause": "corner",
-     "at": [
-      366.1,
-      86
-     ],
-     "area": 632,
-     "frontage": 16.2,
-     "depth": 26,
+     "area": 559,
+     "frontage": 9.7,
+     "depth": 29.2,
      "minDepth": 25.5
     }
    ]
@@ -417,36 +323,24 @@
    "name": "rectangle, one access",
    "lots": 73,
    "counts": {
-    "run": 1,
     "other": 1,
     "depth": 1
    },
    "metrics": {
     "merged": 0.0136986301369863,
     "mergedOld": 0.0136986301369863,
-    "backLand": 0.2217155652998825,
-    "red": 3,
+    "backLand": 0.21046357162752818,
+    "red": 2,
     "oversized": 2,
-    "irregular": 0,
-    "openLotSized": 3,
+    "irregular": 3,
+    "openLotSized": 2,
     "splittable": 0,
     "potentiallySplittable": 1,
     "action": 1,
-    "orphans": 3,
-    "ms": 91574
+    "orphans": 2,
+    "ms": 17031
    },
    "entries": [
-    {
-     "cause": "run",
-     "at": [
-      284.2,
-      159
-     ],
-     "area": 864,
-     "frontage": 28.7,
-     "depth": 41.3,
-     "minDepth": 25.5
-    },
     {
      "cause": "other",
      "at": [
@@ -465,7 +359,7 @@
       206.2
      ],
      "area": 13391,
-     "frontage": 15.1,
+     "frontage": 14.8,
      "depth": 13.4,
      "minDepth": 25.5
     }
@@ -475,12 +369,13 @@
    "name": "trapezoid, one access",
    "lots": 93,
    "counts": {
-    "other": 3
+    "other": 2,
+    "run": 1
    },
    "metrics": {
     "merged": 0.021505376344086023,
     "mergedOld": 0.021505376344086023,
-    "backLand": 0.1287682328002726,
+    "backLand": 0.12876823031536655,
     "red": 3,
     "oversized": 9,
     "irregular": 0,
@@ -489,7 +384,7 @@
     "potentiallySplittable": 3,
     "action": 1,
     "orphans": 3,
-    "ms": 9151
+    "ms": 7587
    },
    "entries": [
     {
@@ -504,14 +399,14 @@
      "minDepth": 25.5
     },
     {
-     "cause": "other",
+     "cause": "run",
      "at": [
       29.8,
       191.9
      ],
      "area": 5421,
-     "frontage": 72,
-     "depth": 49.4,
+     "frontage": 45.4,
+     "depth": 36.2,
      "minDepth": 25.5
     },
     {
@@ -521,8 +416,8 @@
       25
      ],
      "area": 2580,
-     "frontage": 9.6,
-     "depth": 61,
+     "frontage": 9.5,
+     "depth": 89.5,
      "minDepth": 25.5
     }
    ]

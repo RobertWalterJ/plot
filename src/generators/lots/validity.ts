@@ -100,14 +100,27 @@ export interface ValidityFault {
   /** Lot id, or `piece-<n>` for a leftover piece. */
   ref: string;
   detail: string;
+  /**
+   * The fault falls on a lot that took in leftover street land (`review` set, maintainer decision 2026-12-22): it breaks
+   * a design target, never a by-law rule, and is listed for the person to review rather than counted as a failure.
+   */
+  review?: boolean;
 }
+
+/**
+ * Fault kinds that are design targets of the generator, not by-law rules: on a lot marked for review they are listed, not
+ * failed. A lot with no room for a building or a broken outline is never excused, nor is the site's share of through lots.
+ */
+export const DESIGN_FAULTS: readonly ValidityFault['kind'][] = ['jagged', 'notched', 'narrow', 'pinched-frontage', 'vertices', 'sharp-angle', 'hull', 'skewed-side', 'uneven', 'rear-neighbours', 'wedge'];
+/** Lot rules that are the generator's own shape settings (a lot with no street frontage aside). */
+const OWN_SHAPE = /^lot\.shape\.(?!streetFrontage)/;
 
 /** Rule ids the gate holds every lot to: frontage, area, the lot shape rules and the building type group (a lone semi-detached lot, a short townhouse row). */
 const GATE_RULES = /^(lot\.frontage\.min|lot\.area\.min|lot\.shape\.|lot\.group\.)/;
 /** In relief mode a lot short of the frontage or area minimum is a deliberate request for relief, listed in the relief schedule: the gate holds it to the shape and group rules only. */
 const SHAPE_RULES = /^(lot\.shape\.|lot\.group\.)/;
 
-interface GateLot { id: string; polygon: Polygon; violations: readonly { ruleId: string }[]; requirements?: { frontage?: { value: number } }; envelope?: Polygon | null; corner?: boolean; knuckle?: boolean; pocket?: boolean; typology?: string; frontage?: number }
+interface GateLot { id: string; polygon: Polygon; violations: readonly { ruleId: string }[]; requirements?: { frontage?: { value: number } }; envelope?: Polygon | null; corner?: boolean; knuckle?: boolean; pocket?: boolean; review?: string; typology?: string; frontage?: number }
 interface GatePiece { polygon: Polygon; kind?: 'block' | 'remnant'; use?: string }
 
 /** Length of a polygon's boundary along the right-of-way (m), read as the area of a thin skin over it. */
@@ -497,7 +510,7 @@ export function lotFaults(l: GateLot, row: readonly Polygon[], params: Partial<V
   for (const f of lotShapeFaults(l, row, p)) out.push({ ...f, ref: l.id });
   for (const f of lotFormFaults(l, row, p, relief)) out.push({ ...f, ref: l.id });
   // A corner lot's two streets meet within the skew limit of parallel or at a clear corner, not at an angle between. A
-  // through lot may lie between converging streets (maintainer decision 2026-12-21): its house fronts one street and the
+  // through lot may lie between converging streets (maintainer decision 2026-12-22): its house fronts one street and the
   // other is its rear lot line, fenced; its width and angles are held by the shape checks above.
   const w = wedgeAngle(l.polygon.outer, row);
   if (l.corner && w > p.sideSkewDeg + 1e-9 && w < p.cornerFrontAngleDeg - 1e-9) out.push({ kind: 'wedge', ref: l.id, detail: `two of its street frontages are ${w.toFixed(0)} degrees apart: neither parallel (within ${p.sideSkewDeg}) nor meeting at a corner (${p.cornerFrontAngleDeg} or more)` });
@@ -576,7 +589,7 @@ export function fabricFaults(lots: readonly GateLot[], row: readonly Polygon[], 
         };
         const off = Math.min(prevFront ? offAt(true) : Infinity, nextFront ? offAt(false) : Infinity);
         if (x0(across, k)) stats?.skews.push(off);
-        if (off > p.sideSkewDeg + 1e-6) out.push({ kind: 'skewed-side', ref: l.id, detail: `a side lot line ${off.toFixed(0)} degrees off square to the street, over ${p.sideSkewDeg}` });
+        if (off > p.sideSkewDeg + 1e-6) out.push({ kind: 'skewed-side', ref: l.id, ...(across.some((x) => lots[x]!.review) ? { review: true } : {}), detail: `a side lot line ${off.toFixed(0)} degrees off square to the street, over ${p.sideSkewDeg}` });
       } else across.forEach((x) => neighbours.add(x));
     }
     for (const x of sideNeighbours) {
@@ -614,5 +627,12 @@ export function validityFaults(input: { lots: readonly GateLot[]; remnants: read
   });
   for (const l of input.lots) out.push(...lotFaults(l, input.row, p, input.relief));
   out.push(...fabricFaults(input.lots, input.row, p));
+  const review = new Set(input.lots.filter((l) => l.review).map((l) => l.id));
+  // A review lot's own shape rules are listed apart from any other rule it breaks, so neither hides the other.
+  for (const f of out.filter((x) => x.kind === 'lot-rule' && review.has(x.ref))) {
+    const rules = f.detail.split(', '), own = rules.filter((d) => OWN_SHAPE.test(d)), other = rules.filter((d) => !OWN_SHAPE.test(d));
+    if (own.length && other.length) { f.detail = other.join(', '); out.push({ ...f, detail: own.join(', ') }); }
+  }
+  for (const f of out) if (review.has(f.ref) && (DESIGN_FAULTS.includes(f.kind) || (f.kind === 'lot-rule' && f.detail.split(', ').every((d) => OWN_SHAPE.test(d))))) f.review = true;
   return out;
 }

@@ -143,6 +143,18 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.stroke();
   }
 
+  // A lot that took in leftover street land is outlined for review (maintainer decision 2026-12-22).
+  for (const l of lots) {
+    if (!l.review || l.status === 'action') continue;
+    g.beginPath();
+    ringPath(g, l.polygon.outer, v);
+    g.setLineDash([6, 3]);
+    g.lineWidth = 2;
+    g.strokeStyle = C.access;
+    g.stroke();
+    g.setLineDash([]);
+  }
+
   for (const r of s.remnants) {
     g.beginPath();
     ringPath(g, r.polygon.outer, v);

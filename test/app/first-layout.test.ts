@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { polygonArea, totalArea, union } from '../../src/geometry/index.ts';
 import { PENDING, UNRESOLVED } from '../../src/generators/lots/index.ts';
 import { validityFaults } from '../../src/generators/lots/validity.ts';
-import { fabricRequest, heldFault, type Layout } from '../fabricChecks.ts';
+import { fabricRequest, heldFault, reviewFault, type Layout } from '../fabricChecks.ts';
 import { fabricSteps } from '../../src/app/subdivide.ts';
 import type { LotStep } from '../../src/generators/lots/index.ts';
 import { MEASUREMENT_SITES } from '../measurementSites.ts';
@@ -16,7 +16,7 @@ const pieces = (r: Layout) => [...r.fab.lots.map((l) => l.polygon), ...r.fab.rem
 const lotRuleFaults = (r: Layout) => {
   const irregular = ['notched', 'jagged', 'narrow', 'pinched-frontage', 'vertices', 'no-envelope', 'sharp-angle', 'hull', 'topology'];
   return validityFaults({ lots: r.fab.lots, remnants: r.fab.remnants, row: r.roads.row, futureConnections: r.doc.accessPoints.filter((a) => a.movement === 'future-connection').map((a) => a.at), relief: false })
-    .filter((f) => !irregular.includes(f.kind) && !['unresolved', 'orphan', 'back-land'].includes(f.kind) && !heldFault(r.fab.lots, f));
+    .filter((f) => !irregular.includes(f.kind) && !['unresolved', 'orphan', 'back-land'].includes(f.kind) && !heldFault(r.fab.lots, f) && !reviewFault(f));
 };
 
 describe('first layout with the leftover search deferred', () => {

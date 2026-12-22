@@ -7,9 +7,10 @@
  * grid and cluster layout styles (SPEC 6.1); the others use the default hierarchy.
  */
 import { describe, expect, it } from 'vitest';
-import { failureCensus, heldFault, lotSizedOpenLand, planMetrics, splittableLots, type Layout } from '../fabricChecks.ts';
+import { failureCensus, heldFault, reviewFault, lotSizedOpenLand, planMetrics, splittableLots, type Layout } from '../fabricChecks.ts';
 import { MEASUREMENT_SITES } from '../measurementSites.ts';
 import { validityFaults } from '../../src/generators/lots/validity.ts';
+import { polygonArea } from '../../src/geometry/index.ts';
 import { readJson } from '../helpers.ts';
 
 const CENSUS = readJson('fixtures/failure-census.json') as { sites: Record<string, { counts: Record<string, number> }> };
@@ -48,23 +49,31 @@ const site = (key: string): (() => Layout) => MEASUREMENT_SITES.find((x) => x.ke
  * Bounds after the group pass went on by default (December 2026, decision.md Step 1): a lone semi-detached lot or a
  * short townhouse row becomes detached or joins a lot beside it, so a few lots fewer and a few more merged on the
  * Sample suburb, curv and L; a lot neither fix repairs is held for the person's action (maxHeld) and shown red.
+ *
+ * Bounds after leftover street land joins the lot beside it for review, and wedge blocks take through lots (2026-12-22):
+ * most came down (red, orphans, open and splittable lots). Two went up. The Sample suburb grid has 14 oversized lots, not
+ * 12: through lots at the wide end of a wedge block. The 10 ha cluster has 2 merged lots of 80, not none, since its courts
+ * were rounded.
  */
-const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number }[] = [
-  { key: 'suburb', minLots: 145, maxMerged: 0.0276, maxMergedOld: 0.0276, maxBackLand: 0.0272, maxRed: 5, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 5, maxSplittable: 3, maxOrphans: 5, maxHeld: 2 },
-  { key: 'curv', minLots: 147, maxMerged: 0.0137, maxMergedOld: 0.0137, maxBackLand: 0.0259, maxRed: 2, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 7, maxOrphans: 2, maxHeld: 1 },
-  { key: 'L', minLots: 107, maxMerged: 0.0468, maxMergedOld: 0.0468, maxBackLand: 0.0572, maxRed: 3, maxOversized: 6, maxIrregular: 4, maxOpenLotSized: 3, maxSplittable: 3, maxOrphans: 3, maxHeld: 1 },
-  { key: 'narrow', minLots: 114, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0 },
-  { key: 'h10', minLots: 137, maxMerged: 0.0073, maxMergedOld: 0.0073, maxBackLand: 0.0647, maxRed: 1, maxOversized: 21, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 1, maxOrphans: 1, maxHeld: 0 },
-  { key: 'g10', minLots: 183, maxMerged: 0.0055, maxMergedOld: 0.0055, maxBackLand: 0.0, maxRed: 0, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 2, maxOrphans: 0, maxHeld: 0 },
-  { key: 'c10', minLots: 80, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0068, maxRed: 1, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 2 },
-  { key: 'gS', minLots: 192, maxMerged: 0.0053, maxMergedOld: 0.0053, maxBackLand: 0.0294, maxRed: 4, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 4, maxSplittable: 2, maxOrphans: 4, maxHeld: 0 },
-  { key: 'cS', minLots: 83, maxMerged: 0.0844, maxMergedOld: 0.0844, maxBackLand: 0.022, maxRed: 4, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 4, maxSplittable: 1, maxOrphans: 4, maxHeld: 0 },
-  { key: 'rect', minLots: 73, maxMerged: 0.0137, maxMergedOld: 0.0137, maxBackLand: 0.2218, maxRed: 3, maxOversized: 3, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 1, maxOrphans: 3, maxHeld: 1 },
-  { key: 'trap', minLots: 93, maxMerged: 0.0216, maxMergedOld: 0.0216, maxBackLand: 0.1288, maxRed: 3, maxOversized: 9, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 3, maxOrphans: 3, maxHeld: 1 },
+const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number; maxReview: number }[] = [
+  { key: 'suburb', minLots: 145, maxMerged: 0.0276, maxMergedOld: 0.0276, maxBackLand: 0.0068, maxRed: 1, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 2, maxReview: 2 },
+  { key: 'curv', minLots: 147, maxMerged: 0.0137, maxMergedOld: 0.0137, maxBackLand: 0.0259, maxRed: 2, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 0, maxOrphans: 2, maxHeld: 1, maxReview: 0 },
+  { key: 'L', minLots: 107, maxMerged: 0.0468, maxMergedOld: 0.0468, maxBackLand: 0.0157, maxRed: 1, maxOversized: 6, maxIrregular: 4, maxOpenLotSized: 2, maxSplittable: 0, maxOrphans: 1, maxHeld: 1, maxReview: 1 },
+  { key: 'narrow', minLots: 114, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
+  { key: 'h10', minLots: 137, maxMerged: 0.0073, maxMergedOld: 0.0073, maxBackLand: 0.0647, maxRed: 1, maxOversized: 21, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 0, maxOrphans: 1, maxHeld: 0, maxReview: 0 },
+  { key: 'g10', minLots: 183, maxMerged: 0.0055, maxMergedOld: 0.0055, maxBackLand: 0.0, maxRed: 0, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
+  { key: 'c10', minLots: 80, maxMerged: 0.025, maxMergedOld: 0.025, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 1 },
+  { key: 'gS', minLots: 192, maxMerged: 0.0053, maxMergedOld: 0.0053, maxBackLand: 0.0, maxRed: 0, maxOversized: 14, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1 },
+  { key: 'cS', minLots: 86, maxMerged: 0.0466, maxMergedOld: 0.0466, maxBackLand: 0.0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
+  { key: 'rect', minLots: 73, maxMerged: 0.0137, maxMergedOld: 0.0137, maxBackLand: 0.2106, maxRed: 2, maxOversized: 2, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 0, maxOrphans: 2, maxHeld: 1, maxReview: 1 },
+  { key: 'trap', minLots: 93, maxMerged: 0.0216, maxMergedOld: 0.0216, maxBackLand: 0.1288, maxRed: 3, maxOversized: 9, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 0, maxOrphans: 3, maxHeld: 1, maxReview: 0 },
 ];
 
+// PLOT_SITES=cS,gS runs only those sites, so the file can be split over several processes. Unset, every site runs.
+const only = process.env.PLOT_SITES?.split(',');
+
 describe('plan metrics on the curvilinear test sites', () => {
-  for (const s of sites) {
+  for (const s of sites.filter((x) => !only || only.includes(x.key))) {
     describe(MEASUREMENT_SITES.find((x) => x.key === s.key)!.name, () => {
       const r = site(s.key)();
       const m = planMetrics(r);
@@ -75,9 +84,20 @@ describe('plan metrics on the curvilinear test sites', () => {
       it('leaves no more orphan pieces than the census (SPEC 7.3; target 0)', () => expect(m.orphans).toBeLessThanOrEqual(s.maxOrphans));
       const faults = validityFaults({ lots: r.fab.lots, remnants: r.fab.remnants, row: r.roads.row, futureConnections: r.doc.accessPoints.filter((a) => a.movement === 'future-connection').map((a) => a.at), relief: false });
       const irregular = (k: string) => ['notched', 'jagged', 'narrow', 'pinched-frontage', 'vertices', 'no-envelope', 'sharp-angle', 'hull', 'topology'].includes(k);
-      it('passes the validity gate on every lot rule (SPEC 7.3; leftover pieces are held by the census)', () => expect(faults.filter((f) => !irregular(f.kind) && !['unresolved', 'orphan', 'back-land'].includes(f.kind) && !heldFault(r.fab.lots, f))).toEqual([]));
+      it('passes the validity gate on every lot rule (SPEC 7.3; leftover pieces are held by the census)', () => expect(faults.filter((f) => !irregular(f.kind) && !['unresolved', 'orphan', 'back-land'].includes(f.kind) && !heldFault(r.fab.lots, f) && !reviewFault(f))).toEqual([]));
       it('holds few lots for the person\'s action (target 0)', () => expect(r.fab.lots.filter((l) => l.status === 'action').length).toBeLessThanOrEqual(s.maxHeld));
-      it('holds shape faults (notches, bends, width, corners, envelope, angles, hull, topology) to today\'s count (SPEC 7.3)', () => expect(faults.filter((f) => irregular(f.kind)).length).toBeLessThanOrEqual(s.maxIrregular));
+      it('holds shape faults (notches, bends, width, corners, envelope, angles, hull, topology) to today\'s count (SPEC 7.3)', () => expect(faults.filter((f) => irregular(f.kind) && !reviewFault(f)).length).toBeLessThanOrEqual(s.maxIrregular));
+      // Leftover street land joins the lot beside it, which is marked for review (maintainer decision 2026-12-22): such
+      // lots keep every by-law rule and are listed for the person, bounded here at today's counts.
+      it('marks few lots for review', () => expect(m.review).toBeLessThanOrEqual(s.maxReview));
+      it('holds every lot marked for review to the by-law frontage and area, measured on its final outline', () => {
+        for (const l of r.fab.lots.filter((x) => x.review)) {
+          expect(l.area).toBeCloseTo(polygonArea(l.polygon), 6);
+          expect(l.area).toBeGreaterThanOrEqual(l.requirements.area!.value - 1e-6);
+          expect(l.frontage).toBeGreaterThanOrEqual(l.requirements.frontage!.value - 1e-6);
+          expect(l.violations.filter((v) => !v.ruleId.startsWith('lot.shape.') && v.ruleId !== 'lot.group.units')).toEqual([]);
+        }
+      });
       it('leaves little back land', () => expect(m.backLandShare).toBeLessThanOrEqual(s.maxBackLand));
       it('leaves few red remnants over 1 m²', () => expect(m.redRemnants).toBeLessThanOrEqual(s.maxRed));
       it('has few lots over 1.6 times the median for their typology, bulb pie lots aside', () => expect(m.oversized.length, m.oversized.join(',')).toBeLessThanOrEqual(s.maxOversized));
