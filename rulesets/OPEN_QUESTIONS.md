@@ -583,7 +583,9 @@ Y24. **Trips per home. OPEN.** The traffic estimate takes 9.43 vehicle trips a d
 
 Y25. **Traffic volume by street class. OPEN.** Toronto divides local streets from collectors at 2,500 vehicles a day (Road Classification System, Table 1), which Plot reports as an advisory. Oakville Standard 8-4 (July 1995) is stricter: 400 for a minor local road or cul-de-sac, 1,000 for a local road and 3,000 for a collector. Should a ruleset for Oakville or another municipality be added, and how do its classes match the Toronto street types?
 
-Y26. **T junctions or four-way crossings. ANSWERED (maintainer, December 2026):** T junctions at least 60 m apart are preferred, with four-way crossings only where those will not fit. Plot charges for a crossing when it compares layouts (`SEARCH.crossing`, a search setting) rather than ruling it out: on some sites two crescents that line up across the main street leave no land over, where staggered ones leave corners no lot reaches.
+Y26. **T junctions or four-way crossings. ANSWERED (maintainer, December 2026):** in the hierarchy style, T junctions at least 60 m apart are used, and a four-way crossing is allowed only where T junctions would leave land without lots, or where main streets from the access points cross. Every one is flagged for a traffic control review. Plot lays the streets out with T junctions first and tries crossings only while more than one lot depth squared of land is left that no street reaches. That measure is an estimate made before lots are drawn, not proof that no T layout exists. The rule does not apply to the grid style, whose streets cross by design.
+
+Y27. **Walkway limits. OPEN.** Four design defaults set where a walkway may go (`plot-design-defaults/walkways`): at most 80 m long, within 20 degrees of square to the street or park at each end, 15 m or more from a block corner, and from a cul-de-sac end only where it saves a walk of 200 m or more. No municipal standard was found for them. Are they the right values, and should a link to a park be allowed for a smaller saving?
 
 ## Rear lanes (recorded 2026-12-19)
 

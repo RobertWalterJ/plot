@@ -179,7 +179,7 @@ export interface FabricResult {
   openSpace: Polygon[];
   gradient: BlockGradientOut[] | null;
   principles: PrincipleMetrics | null;
-  /** Vehicles a day on each street and at each access point, an upper estimate (SPEC 4.4). */
+  /** Vehicles a day on each street and at each access point, estimated from the homes (SPEC 4.4). */
   traffic?: TrafficEstimate;
 }
 

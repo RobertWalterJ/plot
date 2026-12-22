@@ -11,6 +11,9 @@ import { differenceD, EndType, FillRule, inflatePathsD, intersectD, JoinType, un
 
 export interface Pt { x: number; y: number }
 export type Ring = Pt[];
+/** Points closer than this are one place on a street network (m): a drawing tolerance, not a standard. Every reader of the network uses the same one. */
+export const SAME_PLACE = 0.01;
+
 export interface Polygon { outer: Ring; holes: Ring[] }
 
 /** Decimal places Clipper keeps internally (1e-6 m = a micron). */

@@ -43,10 +43,25 @@ describe('street network report', () => {
   });
   it('counts the whole way in from a single entry as a dead end, and a loop as a second way out', () => {
     const one = checkNetwork([main], [ENDS[0]!]);
-    expect(one.deadEnds).toEqual([{ street: 'M', at: { x: 200, y: 0 }, length: null }]);
+    expect(one.deadEnds).toEqual([{ street: 'M', at: { x: 200, y: 0 }, length: null, toTwoExits: null }]);
     const loop = checkNetwork([st('L', [50, 0], [50, 60], [120, 60], [120, 0]), main], [ENDS[0]!]);
     expect(loop.deadEnds).toHaveLength(1);
     expect(loop.deadEnds[0]!.length).toBeCloseTo(80, 6);
+  });
+  it('gives no way out to a loop the entrance does not reach, and names the streets left off', () => {
+    const net = (x: number) => [st('In', [0, 0], [x, 0]), st('Loop', [100, 0], [150, 0], [150, 50], [100, 50], [100, 0]), st('Court', [150, 50], [150, 90])];
+    const joined = checkNetwork(net(100), [ENDS[0]!]), apart = checkNetwork(net(80), [ENDS[0]!]);
+    expect(joined.deadEnds.map((d) => [d.street, Math.round(d.length!)])).toEqual([['Court', 40]]);
+    expect(joined.unreached).toEqual([]);
+    expect(joined.oneWayIn).toBeCloseTo(140, 6);
+    expect(apart.deadEnds.find((d) => d.street === 'Court')!.length).toBeNull();
+    expect(apart.unreached).toEqual(['Loop', 'Court']);
+  });
+  it('tells a loop inside the site from two ways out of it', () => {
+    const loop = st('Loop', [100, 0], [150, 0], [150, 50], [100, 50], [100, 0]), court = st('Court', [150, 50], [150, 90]);
+    expect(checkNetwork([st('In', [0, 0], [100, 0]), loop, court], [ENDS[0]!]).deadEnds[0]!.toTwoExits).toBeNull();
+    const two = checkNetwork([st('In', [0, 0], [100, 0]), loop, court, st('Out', [150, 0], [200, 0])], ENDS);
+    expect(two.deadEnds[0]!.toTwoExits).toBeCloseTo(40, 6);
   });
   it('reads a street that ends where it began as a loop, not a dead end', () => {
     const r = checkNetwork([st('M', [0, 0], [100, 0]), st('R', [100, 0], [150, 0], [150, 50], [100, 50], [100, 0])], [ENDS[0]!]);

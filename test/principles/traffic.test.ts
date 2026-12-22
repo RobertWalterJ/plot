@@ -31,7 +31,13 @@ describe('traffic estimate', () => {
   it('sends nothing to a future connection, or to a point no street reaches', () => {
     const homes = [{ at: pt(180, 5), units: 1 }];
     expect(estimateTraffic({ streets, homes, access: [at('w', 0, 0), at('f', 200, 0, 'arterial', 'future-connection'), at('x', 150, 90)], tripsPerHome: 10 }).access).toEqual([{ id: 'w', volume: 10 }]);
-    expect(estimateTraffic({ streets, homes, access: [], tripsPerHome: 10 })).toEqual({ streets: [], access: [] });
+    expect(estimateTraffic({ streets, homes, access: [], tripsPerHome: 10 })).toEqual({ streets: [], access: [], cutOff: 1 });
+  });
+  it('says how many homes have no way out, and joins a street drawn a hair off the one it meets', () => {
+    const homes = [{ at: pt(110, 60), units: 4 }];
+    const run = (off: number) => estimateTraffic({ streets: [street('main', [0, 0], [200, 0]), street('court', [100, off], [100, 80])], homes, access: [at('w', 0, 0)], tripsPerHome: 10 });
+    expect(run(0.0005)).toMatchObject({ cutOff: 0, access: [{ id: 'w', volume: 40 }] });
+    expect(run(5)).toMatchObject({ cutOff: 4, access: [{ id: 'w', volume: 0 }] });
   });
   it('loses no trip: with roads of one class, the access points together take every trip', () => {
     fc.assert(fc.property(fc.array(fc.record({ x: fc.integer({ min: 0, max: 200 }), y: fc.integer({ min: -30, max: 90 }), units: fc.integer({ min: 1, max: 5 }) }), { minLength: 1, maxLength: 20 }), (hs) => {

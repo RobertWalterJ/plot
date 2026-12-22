@@ -378,6 +378,8 @@ export interface CurvilinearInput {
   spacing: number;
   /** Design default: the longest court the proposal draws is twice this (m). */
   courtLength: number;
+  /** No side street may line up with one across from it: T junctions only, apart from where main streets cross. */
+  teesOnly?: boolean;
   /** Turning circle street line radius from the ruleset (m), or 0 when none is loaded. */
   bulbRadius: number;
   sway: number;
@@ -860,7 +862,7 @@ export function layoutWithCollector(input: CurvilinearInput, offsets: readonly n
     const rest = L.placed.map((_, i) => i).filter((i) => i >= main), spacing = input.junctionSpacing ?? 0;
     return out.filter((c) => {
       const ends = [c.shape[0]!, ...(c.bulb ? [] : [c.shape[c.shape.length - 1]!])];
-      return L.clear(c, 0, c.bulb ? rest : [0, ...rest]) && ends.every((e) => !junctionsOn(L, 0).some((j) => { const g = len(sub(j.at, e)); return g > LINED_UP && g < spacing && L.placed.findIndex((o) => o.shape.includes(j.at)) < main; }));
+      return L.clear(c, 0, c.bulb ? rest : [0, ...rest]) && ends.every((e) => !junctionsOn(L, 0).some((j) => { const g = len(sub(j.at, e)); return g > LINED_UP && g < spacing && L.placed.findIndex((o) => o.shape.includes(j.at)) < main; }) && !(input.teesOnly && ends.some((e) => junctionsOn(L, 0).some((j) => len(sub(j.at, e)) <= LINED_UP))));
     });
   };
   const stationsOf = (ps: readonly Placed[]) => ps.flatMap((p) => [p.shape[0]!, ...(p.bulb ? [] : [p.shape[p.shape.length - 1]!])]).map((q) => crossAt(spineLocal, spineShape, rotatePt(q, -a).x)?.s ?? 0);
@@ -886,7 +888,7 @@ export function layoutWithCollector(input: CurvilinearInput, offsets: readonly n
   };
   const jogCost = (a: Option, b: Option) => b.stations.reduce((sum, s) => {
     const jog = Math.min(...a.stations.map((o) => Math.abs(o - s)), Infinity);
-    return sum + (jog <= LINED_UP ? SEARCH.crossing : jog >= (input.junctionSpacing ?? input.collector.width / 2 + input.lotDepth) ? 0 : input.junctionSpacing ? Infinity : 1);
+    return sum + (jog <= LINED_UP ? (input.teesOnly ? Infinity : SEARCH.crossing) : jog >= (input.junctionSpacing ?? input.collector.width / 2 + input.lotDepth) ? 0 : input.junctionSpacing ? Infinity : 1);
   }, 0) * input.lotDepth * input.lotDepth;
   const left = optionsFor(1), right = optionsFor(-1);
   let chosen = { a: none, b: none, net: 0 };
@@ -996,7 +998,7 @@ function linkFrom(L: Layout, pi: number, at: Pt, dir: Pt, spacing: number): { st
   const from = lineLength(far.shape), s = stationNear(far.shape, end);
   if (Math.min(s, from - s) < input.lotDepth && far.parent < 0) return null;
   const side = sideOf(far.shape, at);
-  if (junctionsOn(L, h.k).some((j) => { const g = len(sub(j.at, end)); return g < spacing && !(g <= LINED_UP && j.side !== side); })) return null;
+  if (junctionsOn(L, h.k).some((j) => { const g = len(sub(j.at, end)); return g < spacing && !(g <= LINED_UP && j.side !== side && !input.teesOnly); })) return null;
   const mid = add(at, dir, h.t / 2), half = (a: Pt): Placed => ({ line: { id: 'X', points: [at, end], roadClass: input.local.roadClass }, shape: [a, mid], width: input.local.width, bulb: null, parent: pi, side: 0 });
   // Each half is measured from the street it leaves; across from there it must stand clear of every other street.
   if (!L.clear(half(at), pi, [h.k]) || !L.clear(half(end), h.k, [pi])) return null;
@@ -1055,7 +1057,9 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
             if (n.x * square.x + n.y * square.y < Math.cos(SEARCH.maxTurn)) continue; // keep junctions near square
             if (jogs(pi, at, n)) continue;
             // A four-way crossing costs, so a T junction is taken where one serves the land as well.
-            const cross = junctionsOn(L, pi).some((j) => len(sub(j.at, at)) <= LINED_UP) ? SEARCH.crossing * d * d : 0;
+            const facingOne = junctionsOn(L, pi).some((j) => len(sub(j.at, at)) <= LINED_UP);
+            if (facingOne && input.teesOnly) continue;
+            const cross = facingOne ? SEARCH.crossing * d * d : 0;
             // A street on to the next street across serves both sides and gives a second way out.
             const link = n.x * square.x + n.y * square.y >= Math.cos(SEARCH.linkSkew) ? linkFrom(L, pi, at, n, junctionSpacing) : null;
             // Off square it leaves wedge lots at both ends, so it costs like a turn.

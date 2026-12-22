@@ -69,18 +69,23 @@ const site = (key: string): (() => Layout) => MEASUREMENT_SITES.find((x) => x.ke
  * wider than one row (none before, with 20 fewer lots) and 20 oversized lots, not none; the L has 96 lots, not 102, since
  * no two junctions now stand a few metres apart. The trapezoid has 15 through lots on a block one deep lot wide, over 5%
  * (`known`). The corners and through lots are for the court and lot line work.
+ *
+ * Bounds after T junctions come before crossings (OPEN_QUESTIONS Y26) and walkways link court ends (2026-12-22): 1,437
+ * lots to 1,469. Better: the Sample suburb (136 to 142 lots, no red, none held) and the 10 ha site (164 to 188). Worse:
+ * the L has a third red piece (5.8% back land, not 3.9%), the curvilinear site 5.2%, not 4.2%, and one more lot held, and
+ * the rectangle merges 7.5% of its lots, not 1.7%, with one lot fewer. All are land round courts, for the court work.
  */
 const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number; maxReview: number; known?: string[] }[] = [
-  { key: 'suburb', minLots: 136, maxMerged: 0.0589, maxMergedOld: 0.0589, maxBackLand: 0.0067, maxRed: 1, maxOversized: 2, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 2, maxReview: 2 },
-  { key: 'curv', minLots: 163, maxMerged: 0.0246, maxMergedOld: 0.0246, maxBackLand: 0.0423, maxRed: 3, maxOversized: 20, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 0, maxOrphans: 3, maxHeld: 1, maxReview: 2 },
-  { key: 'L', minLots: 96, maxMerged: 0.0521, maxMergedOld: 0.0521, maxBackLand: 0.0389, maxRed: 2, maxOversized: 5, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 0, maxOrphans: 2, maxHeld: 0, maxReview: 2 },
-  { key: 'narrow', minLots: 114, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
-  { key: 'h10', minLots: 164, maxMerged: 0.0061, maxMergedOld: 0.0061, maxBackLand: 0.0, maxRed: 0, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 0 },
+  { key: 'suburb', minLots: 142, maxMerged: 0.0071, maxMergedOld: 0.0071, maxBackLand: 0.0056, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 0, maxReview: 1 },
+  { key: 'curv', minLots: 164, maxMerged: 0.0488, maxMergedOld: 0.0488, maxBackLand: 0.0521, maxRed: 3, maxOversized: 21, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 0, maxOrphans: 3, maxHeld: 2, maxReview: 0 },
+  { key: 'L', minLots: 97, maxMerged: 0.0413, maxMergedOld: 0.0413, maxBackLand: 0.0581, maxRed: 3, maxOversized: 5, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 0, maxOrphans: 3, maxHeld: 0, maxReview: 0 },
+  { key: 'narrow', minLots: 115, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
+  { key: 'h10', minLots: 188, maxMerged: 0.0107, maxMergedOld: 0.0107, maxBackLand: 0.0, maxRed: 0, maxOversized: 17, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'g10', minLots: 181, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 11, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
-  { key: 'c10', minLots: 80, maxMerged: 0.025, maxMergedOld: 0.025, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 1 },
-  { key: 'gS', minLots: 189, maxMerged: 0.0213, maxMergedOld: 0.0213, maxBackLand: 0.0, maxRed: 0, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0, known: ['through-lots'] },
+  { key: 'c10', minLots: 80, maxMerged: 0.0250, maxMergedOld: 0.0250, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 1 },
+  { key: 'gS', minLots: 189, maxMerged: 0.0212, maxMergedOld: 0.0212, maxBackLand: 0.0, maxRed: 0, maxOversized: 13, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0, known: ['through-lots'] },
   { key: 'cS', minLots: 86, maxMerged: 0.0466, maxMergedOld: 0.0466, maxBackLand: 0.0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
-  { key: 'rect', minLots: 121, maxMerged: 0.0166, maxMergedOld: 0.0166, maxBackLand: 0.0, maxRed: 0, maxOversized: 9, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
+  { key: 'rect', minLots: 120, maxMerged: 0.0750, maxMergedOld: 0.0750, maxBackLand: 0.0, maxRed: 0, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'trap', minLots: 107, maxMerged: 0.0655, maxMergedOld: 0.0655, maxBackLand: 0.0144, maxRed: 1, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 1, maxHeld: 0, maxReview: 0, known: ['through-lots'] },
 ];
 
@@ -133,8 +138,8 @@ describe('plan metrics on the curvilinear test sites', () => {
   // About 11 s with two test workers: lots are generated in the test, and the leftover steps are slow until the
   // redesign's Steps 1 to 4 replace them (docs/proposals/decision.md).
   it('labels usable leftover land as a park or walkway block rather than back land', () => {
-    // The curvilinear site: corners its rows do not reach are open to a street. (The 10 ha site now has no leftover land.)
-    const m = planMetrics(site('curv')());
+    // The Sample suburb: a corner its rows do not reach is open to a street. (The curvilinear site's are now red or lots.)
+    const m = planMetrics(site('suburb')());
     expect(m.openSpaceShare).toBeGreaterThan(0);
   }, 90_000);
 });

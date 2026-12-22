@@ -6,7 +6,7 @@
  * the others in OPTIONAL_STANDARDS). It reads the streets as drawn, after corners are rounded and ends are snapped, so
  * what a proposer meant to do and what it drew can be told apart. Pure function.
  */
-import { closestOnSegment, type Pt } from '../../geometry/index.ts';
+import { closestOnSegment, SAME_PLACE, type Pt } from '../../geometry/index.ts';
 
 export interface NetworkStreet { id: string; centreline: readonly Pt[]; width: number; minRadius: number | null }
 
@@ -37,20 +37,27 @@ export interface JunctionGap {
 export interface DeadEnd {
   street: string;
   at: Pt;
-  /** Distance along the streets to the nearest place with two separate ways out, m. Null when the network has none. */
+  /**
+   * Distance along the streets to the nearest place with two ways round, m: on a loop, or on a way between two exits.
+   * Null when there is none, or when no way out of the site reaches the dead end.
+   */
   length: number | null;
+  /** The same to the nearest place with ways to two different exits that share no street, m. Null when there is none. */
+  toTwoExits: number | null;
 }
 
 export interface NetworkReport {
   nodes: NetworkNode[];
   gaps: JunctionGap[];
   deadEnds: DeadEnd[];
+  /** Streets no exit reaches, whole or in part. Empty when no exits are given. */
+  unreached: string[];
+  /** Length of street that is the only way to what lies beyond it, each stretch counted once, m. */
+  oneWayIn: number;
   /** The tightest curve of each street that has one, m. */
   curves: { street: string; radius: number }[];
 }
 
-/** Points closer than this are one place (m): a drawing tolerance, not a standard. */
-const SAME_PLACE = 0.01;
 /** How far along a leg its direction is read (m), so a sampled curve is read past its first chord. A measuring setting. */
 const LEG_READ = 5;
 
@@ -171,19 +178,36 @@ export function checkNetwork(streets: readonly NetworkStreet[], exits: readonly 
     }
   };
   for (let v = 0; v < n; v++) if (seen[v]! < 0) walk(v, -1);
+  // Everything joined to a set of places by the edges allowed.
+  const joined = (from: readonly number[], use: (e: number) => boolean) => {
+    const got = new Set(from), next = [...from];
+    for (let v = next.pop(); v !== undefined; v = next.pop()) for (const { to, e } of adj[v]!) if (!got.has(to) && use(e)) { got.add(to); next.push(to); }
+    return got;
+  };
+  // A loop nothing outside reaches gives nobody a way out, so only streets an exit reaches count.
+  const reached = out.size ? joined([OUT], () => true) : new Set(places.keys());
+  /** Distance along the streets from the nearest of these places to every other, not by way of the outside. */
+  const from = (start: Iterable<number>): number[] => {
+    const way = new Array<number>(n).fill(Infinity), todo = [...start];
+    for (const v of todo) way[v] = 0;
+    while (todo.length) {
+      const v = todo.splice(todo.reduce((m, x, i) => (way[x]! < way[todo[m]!]! ? i : m), 0), 1)[0]!;
+      if (v === OUT) continue;
+      for (const { to, e } of adj[v]!) { const d = way[v]! + all[e]!.length; if (to !== OUT && d < way[to]! - 1e-9) { way[to] = d; todo.push(to); } }
+    }
+    return way;
+  };
   const safe = new Set<number>();
-  all.forEach((e, i) => { if (!bridge.has(i)) { safe.add(e.a); safe.add(e.b); } });
-  const way = new Array<number>(n).fill(Infinity), todo = [...safe];
-  for (const v of safe) way[v] = 0;
-  while (todo.length) {
-    const v = todo.splice(todo.reduce((m, x, i) => (way[x]! < way[todo[m]!]! ? i : m), 0), 1)[0]!;
-    for (const { to, e } of adj[v]!) { const d = way[v]! + all[e]!.length; if (d < way[to]! - 1e-9) { way[to] = d; todo.push(to); } }
-  }
+  all.forEach((e, i) => { if (!bridge.has(i)) for (const v of [e.a, e.b]) if (v !== OUT && reached.has(v)) safe.add(v); });
+  const way = from(safe), two = from([...joined([OUT], (e) => !bridge.has(e))].filter((v) => v !== OUT));
+  const known = (d: number) => (Number.isFinite(d) ? d : null);
   const deadEnds: DeadEnd[] = [];
   places.forEach((at, i) => {
     const here = legs.filter((l) => l.at === i);
-    if (here.length === 1 && !out.has(i)) deadEnds.push({ street: list[here[0]!.street]!.id, at, length: Number.isFinite(way[i]!) ? way[i]! : null });
+    if (here.length === 1 && !out.has(i)) deadEnds.push({ street: list[here[0]!.street]!.id, at, length: known(way[i]!), toTwoExits: known(two[i]!) });
   });
 
-  return { nodes, gaps, deadEnds, curves: list.flatMap((s) => (s.minRadius === null ? [] : [{ street: s.id, radius: s.minRadius }])) };
+  const unreached = list.filter((_, k) => stops[k]!.some((x) => !reached.has(x.i))).map((s) => s.id);
+  const oneWayIn = edges.reduce((s, e, i) => s + (bridge.has(i) ? e.length : 0), 0);
+  return { nodes, gaps, deadEnds, unreached, oneWayIn, curves: list.flatMap((s) => (s.minRadius === null ? [] : [{ street: s.id, radius: s.minRadius }])) };
 }

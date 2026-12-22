@@ -216,15 +216,15 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   const reserved = [...(input.reserved ?? [])];
   const site = developable(input.site, reserved);
   const base: CurvilinearInput = { ...input, site };
-  interface Laid { L: Layout; worth: number; notes: string[]; tiers: StreetLayout['tiers']; open: Polygon[] }
+  interface Laid { L: Layout; worth: number; crossings: number; unserved: number; notes: string[]; tiers: StreetLayout['tiers']; open: Polygon[]; streets: Placed[] }
   const laid: Laid[] = [];
   const entries = entriesOf(base);
   const large = totalArea([site]) > HIERARCHY.largeSite, half = (n: number) => (large ? Math.ceil(n / 2) : n);
   const finish = (L: Layout) => repair(L, L.placed[0]!.shape, 2 * input.courtLength, input.junctionSpacing);
-  const consider = (L: Layout, notes: string[], through: number, open: Polygon[]) => {
+  const consider = (L: Layout, notes: string[], through: number, open: Polygon[], streets: Placed[]) => {
     const w = networkWorth(L, entries);
     const added = L.placed.slice(through), courts = added.filter((p) => p.bulb).length;
-    laid.push({ L, worth: w, notes, tiers: { through, crescents: added.length - courts, courts }, open });
+    laid.push({ L, worth: w, crossings: crossingsIn(L, entries), unserved: totalArea(L.unserved()), notes, tiers: { through, crescents: added.length - courts, courts }, open, streets });
   };
   // The main streets come first, from the access points (mainStreets.ts). Swaying through streets that suit the depth of
   // the land compete with them where they too enter square and every other point joins them square.
@@ -242,33 +242,44 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   }
   // The busier outside roads are joined by the main street wherever any option does it (SPEC 4.4).
   const least = Math.min(...options.map((o) => classShort(o.streets[0]!.shape, entries)));
-  for (const { streets, notes } of options) {
-    if (classShort(streets[0]!.shape, entries) > least) continue;
-    let L = new Layout(base);
+  const usable = options.filter((o) => classShort(o.streets[0]!.shape, entries) <= least);
+  const layOut = ({ streets, notes }: (typeof options)[number], teesOnly: boolean) => {
+    let L = new Layout({ ...base, teesOnly });
     for (const p of streets) L.push(p);
     // Open space the style reserves once the through street is known (cluster greens), cut out like a reserved park.
     const more = extraReserve ? extraReserve(L) : [];
     if (more.length) {
-      const next = new Layout({ ...base, site: developable(site, more) });
+      const next = new Layout({ ...base, teesOnly, site: developable(site, more) });
       for (const p of L.placed) next.push(p);
       L = next;
     }
     for (const park of [...reserved, ...more]) parkFrontage(L, park);
     crescentTiers(L, input, streets.length);
     if (!large) finish(L);
-    consider(L, notes, streets.length, more);
+    consider(L, notes, streets.length, more, streets);
     // Where nothing is cut out, side streets square to the main street compete: on some shapes the parallel bands leave
     // land they reach. A loop from a single entrance has no straight main street to stand them on.
-    if (reserved.length || extraReserve || streets[1]?.parent === 0 && streets[1].line.id === 'X') continue;
-    const comb = layoutWithCollector(base, [], streets, !large);
-    if (comb) consider(comb.layout, notes, streets.length, []);
+    if (reserved.length || extraReserve || streets[1]?.parent === 0 && streets[1].line.id === 'X') return;
+    const comb = layoutWithCollector({ ...base, teesOnly }, [], streets, !large);
+    if (comb) consider(comb.layout, notes, streets.length, [], streets);
+  };
+  const finishBest = (from: number, keep: number) => {
+    const first = laid.splice(from).sort((x, y) => y.worth - x.worth).slice(0, keep);
+    for (const x of first) { finish(x.L); consider(x.L, x.notes, x.tiers.through, x.open, x.streets); }
+  };
+  // T junctions first. Four-way crossings are tried only while land is left that no street reaches: past that point the
+  // rule below would turn every one of them down. On a large site they are tried on the best main street alone.
+  const spare = input.lotDepth ** 2 * SEARCH.minPiece, landLeft = () => laid.every((x) => x.unserved > spare);
+  for (const o of usable) layOut(o, true);
+  if (large) finishBest(0, HIERARCHY.finished);
+  if (landLeft()) {
+    const from = laid.length, best = laid.reduce<Laid | null>((b, x) => (!b || x.worth > b.worth ? x : b), null);
+    for (const o of large ? usable.filter((o) => o.streets === best?.streets) : usable) if (landLeft()) layOut(o, false);
+    if (large) finishBest(from, 1);
   }
-  if (large) {
-    const first = [...laid].sort((a, b) => b.worth - a.worth).slice(0, HIERARCHY.finished);
-    laid.length = 0;
-    for (const x of first) { finish(x.L); consider(x.L, x.notes, x.tiers.through, x.open); }
-  }
-  const best = laid.reduce<Laid | null>((b, x) => (!b || x.worth > b.worth + 1e-6 ? x : b), null);
+  // A crossing is used only where T junctions leave land no street reaches (maintainer's rule, OPEN_QUESTIONS Y26).
+  const allowed = laid.filter((x) => !laid.some((t) => t.crossings < x.crossings && t.unserved <= x.unserved + spare));
+  const best = allowed.reduce<Laid | null>((b, x) => (!b || x.worth > b.worth + 1e-6 ? x : b), null);
   const openSpace = [...reserved.map((p) => ({ polygon: p, use: 'park' as const }))];
   if (!best) {
     const col = proposeCollector({ site, collector: input.collector, bendSpacing: bendSpacing(base), sway: input.sway, accessPoints: input.accessPoints, court: courtEndOf(input) });
@@ -283,13 +294,17 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   return { centrelines, notes, openSpace: [...openSpace, ...best.open.map((p) => ({ polygon: p, use: 'park' as const }))], tiers: best.tiers };
 }
 
+/** Places where four or more street legs meet. */
+const crossingsIn = (L: Layout, entries: readonly Entry[]) => networkOf(L, entries).nodes.filter((n) => n.legs > 3).length;
+const networkOf = (L: Layout, entries: readonly Entry[]) => checkNetwork(L.placed.map((p, i) => ({ id: String(i), centreline: p.shape, width: p.width, minRadius: null })), entries.map((e) => e.at));
+
 /**
  * What a network is worth, in metres of street frontage lots fit well: that frontage, less what it costs in street
  * length, land no street reaches (its area over a lot depth), four-way crossings, and homes a long way down one way in.
  */
 export function networkWorth(L: Layout, entries: readonly Entry[]): number {
   const { input } = L, d = input.lotDepth;
-  const net = checkNetwork(L.placed.map((p, i) => ({ id: String(i), centreline: p.shape, width: p.width, minRadius: null })), entries.map((e) => e.at));
+  const net = networkOf(L, entries);
   const crossings = net.nodes.filter((n) => n.legs > 3).length;
   // A dead end longer than the longest court is charged twice over: every home past that point has one way out.
   const deep = net.deadEnds.reduce((s, e) => s + Math.max(0, (e.length ?? L.length()) - 2 * input.courtLength), 0);
@@ -454,7 +469,7 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
         // The leg's outer lots need room before the site edge; and junctions on the parent line up or sit apart.
         for (let t = par.width / 2 + d; t <= st.B; t += SEARCH.sample) if (edgeDist(input.site, add(st.at, unit(sub(st.band, st.at)), t)) < behind) return false;
         if (crossesRing(st.at, st.band, input.site)) return false;
-        return across.every((e) => { const g = len(sub(e, legAt(k))); return g < LINED_UP || g >= input.junctionSpacing; });
+        return across.every((e) => { const g = len(sub(e, legAt(k))); return (g < LINED_UP && !L.input.teesOnly) || g >= input.junctionSpacing; });
       };
       for (let i0 = 0; i0 < stations.length;) {
         if (!stations[i0]!.good) { i0++; continue; }

@@ -56,12 +56,54 @@ describe('mid-block connections', () => {
     const r = insertMidblockConnections({ blocks: [block], maxBlockLength: 150, walkwayWidth: 6 });
     expect(r.metrics.maxBlockLength).toBe(400);
     expect(r.metrics.percentCompliant).toBe(100);
-    expect(r.walkways.length).toBe(3);
-    expect(r.blocks.length).toBe(4);
+    expect(r.walkways.length).toBe(2);
+    expect(r.blocks.length).toBe(3);
     const all = [...r.blocks, ...r.walkways.flatMap((w) => w.polygon)];
     expect(totalArea(all)).toBeCloseTo(polygonArea(block), 6);
     noOverlap(all);
     expect(r.lines.every((l) => l.kind === 'walkway')).toBe(true);
+  });
+
+  it('splits a long face into as few even parts as fit, and never cuts one that no walkway can cross to somewhere', () => {
+    // Two rows of lots between two streets: 400 m at most 150 m apart needs two walkways, not three.
+    const block = rect(0, 0, 400, 70), row = [rect(0, -16, 400, 0), rect(0, 70, 400, 86)];
+    const r = insertMidblockConnections({ blocks: [block], maxBlockLength: 150, walkwayWidth: 6, context: { row } });
+    expect(r.walkways.map((w) => w.reason)).toEqual(['block-length', 'block-length']);
+    expect(r.metrics.percentCompliant).toBe(100);
+    expect(r.from).toEqual([0, 0, 0]);
+    // The same block with bare site behind it: a walkway would end at a fence.
+    const back = insertMidblockConnections({ blocks: [block], maxBlockLength: 150, walkwayWidth: 6, context: { row: [row[0]!] } });
+    expect(back.walkways).toEqual([]);
+    expect(back.unsplit).toBe(1);
+    // With a park behind it, it leads somewhere.
+    expect(insertMidblockConnections({ blocks: [block], maxBlockLength: 150, walkwayWidth: 6, context: { row: [row[0]!], parks: [row[1]!] } }).walkways).toHaveLength(2);
+  });
+
+  it('joins a pedestrian access point to the nearest street, and says when it cannot', () => {
+    const block = rect(0, 0, 120, 40), row = [rect(0, -16, 120, 0)], streets: NetLine[] = [{ id: 'S', points: [pt(0, -8), pt(120, -8)], kind: 'street' }];
+    const r = insertMidblockConnections({ blocks: [block], maxBlockLength: 500, walkwayWidth: 6, context: { row, streets, entries: [pt(60, 40)] } });
+    expect(r.walkways.map((w) => w.reason)).toEqual(['entry']);
+    expect(r.unjoined).toEqual([]);
+    // Its line runs on to the street centreline, so the walk is on the network.
+    const g = buildGraph([...streets, ...r.lines]), o = snapToGraph(g, pt(60, 40))!;
+    expect(distanceTo(g, distancesFrom(g, o), snapToGraph(g, pt(0, -8))!, o)).toBeCloseTo(108, 4);
+    expect(insertMidblockConnections({ blocks: [block], maxBlockLength: 500, walkwayWidth: 6, context: { row: [], entries: [pt(60, 40)] } }).unjoined).toHaveLength(1);
+  });
+
+  it('links two court ends where the walk round is long, once, and not where it is short', () => {
+    const rules = loadRuleset(readJson('rulesets/toronto-dips/local-streets.json'));
+    const run = (length: number) => {
+      const site = polygon([pt(0, 0), pt(260, 0), pt(260, length + 60), pt(0, length + 60)]);
+      const cls = 'minor-local', court = (id: string, x: number): Centreline => ({ id, points: [pt(x, 10), pt(x, length)], roadClass: cls, culDeSac: true });
+      const roads = generateRoads({ site, rules, centrelines: [{ id: 'M', points: [pt(0, 10), pt(260, 10)], roadClass: cls }, court('A', 90), court('B', 170)] });
+      return { roads, r: insertMidblockConnections({ blocks: roads.blocks, maxBlockLength: 0, walkwayWidth: 5, context: { row: roads.row, streets: roads.roads.map((s) => ({ id: s.id, points: [...s.centreline], kind: 'street' as const })), courtEnds: roads.bulbs.map((b) => ({ at: b.centre, radius: b.streetLineRadius })) } }) };
+    };
+    const far = run(160), near = run(80);
+    expect(far.r.walkways.map((w) => w.reason)).toEqual(['court-link']);
+    expect(near.r.walkways).toEqual([]);
+    const all = [...far.r.blocks, ...far.r.walkways.flatMap((w) => w.polygon)];
+    expect(totalArea(all)).toBeCloseTo(totalArea(far.roads.blocks), 4);
+    noOverlap(all);
   });
 
   it('leaves blocks that already fit alone', () => {

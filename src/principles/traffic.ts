@@ -1,10 +1,10 @@
 /**
- * Traffic on the proposed streets (SPEC 4.4, 6.1): an upper estimate of the vehicles a day each street carries, from the
+ * Traffic on the proposed streets (SPEC 4.4, 6.1): an estimate of the vehicles a day each street carries, from the
  * homes on it and the access points they leave by, set against the volume a ruleset gives for the street's class.
  *
  * Nobody knows which way each driver will turn, so two cases are run and each stretch of street keeps the larger: every
  * home uses its nearest access point, and every home uses the nearest one on the highest class of road outside. Both
- * take the shortest route. Traffic passing through the site from outside is not counted: that needs a traffic study.
+ * take the shortest route, so the figure is the larger of two cases and not the most a street could carry. Traffic passing through the site from outside is not counted: that needs a traffic study.
  *
  * Pure function. The trips a home makes and the volume limits are arguments, from rulesets.
  */
@@ -27,6 +27,8 @@ export interface TrafficEstimate {
   streets: { id: string; volume: number }[];
   /** Vehicles a day at each access point when it takes the most, both directions. */
   access: { id: string; volume: number }[];
+  /** Homes with no way out to any access point: their trips are in no figure above. */
+  cutOff: number;
 }
 
 /** An access point this far from every street is not joined to the network (m): a drawing tolerance. */
@@ -83,11 +85,12 @@ export function estimateTraffic(input: TrafficInput): TrafficEstimate {
     const snap = snapToGraph(g, p.at);
     return snap && snap.offset <= JOINED ? [{ p, dist: distancesFrom(g, snap) }] : [];
   });
-  if (!joined.length) return { streets: [], access: [] };
+  if (!joined.length) return { streets: [], access: [], cutOff: input.homes.reduce((s, h) => s + h.units, 0) };
   const homes = input.homes.flatMap((h) => {
     const s = snapToGraph(g, h.at);
-    return s && h.units > 0 ? [{ edge: s.edge, t: s.t, trips: h.units * input.tripsPerHome }] : [];
+    return s && h.units > 0 ? [{ edge: s.edge, t: s.t, units: h.units, trips: h.units * input.tripsPerHome }] : [];
   });
+  const cutOff = homes.filter((h) => joined.every((j) => !Number.isFinite(j.dist[g.edges[h.edge]!.a]!))).reduce((s, h) => s + h.units, 0);
   const street = new Map(input.streets.map((s) => [s.id, 0])), gate = joined.map(() => 0);
   for (const use of cases(joined.map((j) => j.p))) {
     const on = joined.map((_, i) => i).filter((i) => use.includes(joined[i]!.p));
@@ -95,5 +98,5 @@ export function estimateTraffic(input: TrafficInput): TrafficEstimate {
     g.edges.forEach((e, i) => street.set(e.line, Math.max(street.get(e.line) ?? 0, r.edges[i]!)));
     on.forEach((i, k) => { gate[i] = Math.max(gate[i]!, r.exits[k]!); });
   }
-  return { streets: [...street].map(([id, volume]) => ({ id, volume })), access: joined.map(({ p }, i) => ({ id: p.id ?? String(i + 1), volume: gate[i]! })) };
+  return { streets: [...street].map(([id, volume]) => ({ id, volume })), access: joined.map(({ p }, i) => ({ id: p.id ?? String(i + 1), volume: gate[i]! })), cutOff };
 }

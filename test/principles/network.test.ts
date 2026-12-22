@@ -34,6 +34,20 @@ describe('proposed street networks', () => {
   }, 60000);
 });
 
+describe('four-way crossings', () => {
+  const at = (id: string, x: number, y: number): SiteAccess => ({ id, at: pt(x, y), externalClass: 'collector', movement: 'full' });
+  const fourWays = (site: Pt[], access: SiteAccess[]) => {
+    const { doc, roads } = layoutStreets(site, 'propose', 'curvilinear', 'hierarchy', access);
+    return checkNetwork(roads.roads, doc.accessPoints.map((a) => a.at)).nodes.filter((n) => n.legs > 3);
+  };
+  it('are left out where T junctions reach the land as well, and kept where main streets cross or land would be left', () => {
+    const box = [pt(0, 0), pt(400, 0), pt(400, 300), pt(0, 300)];
+    expect(fourWays(box, [at('w', 0, 150), at('e', 400, 150), at('s', 200, 0)])).toEqual([]);
+    // One entrance on each side: the two main streets cross in the middle.
+    expect(fourWays(box, [at('w', 0, 150), at('e', 400, 150), at('s', 200, 0), at('n', 200, 300)]).some((n) => Math.hypot(n.at.x - 200, n.at.y - 150) < 1)).toBe(true);
+  }, 60000);
+});
+
 describe('side streets across from each other', () => {
   it('are each cut back to the street between them, so the crossing has no notch', () => {
     const rules = loadRuleset(readJson('rulesets/toronto-dips/local-streets.json'));

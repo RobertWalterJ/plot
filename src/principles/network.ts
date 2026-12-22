@@ -3,7 +3,7 @@
  * (sidewalks follow streets) and walkway centrelines, with shortest-path
  * walking distances. Metrics use network distance, never straight lines.
  */
-import { closestOnSegment, pt, type Pt } from '../geometry/index.ts';
+import { closestOnSegment, pt, SAME_PLACE, type Pt } from '../geometry/index.ts';
 
 export interface NetLine { id: string; points: Pt[]; kind: 'street' | 'walkway' }
 
@@ -15,8 +15,6 @@ export interface Graph {
   edges: { a: number; b: number; len: number; line: string }[];
 }
 
-const KEY = (p: Pt) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`;
-
 /** Build the graph, splitting lines where they cross or where one ends on another. */
 export function buildGraph(lines: readonly NetLine[]): Graph {
   // Collect split parameters per segment: crossings and T-junctions.
@@ -26,19 +24,21 @@ export function buildGraph(lines: readonly NetLine[]): Graph {
     const s = segs[i]!, t = segs[j]!;
     const x = cross(s.a, s.b, t.a, t.b);
     if (x) { s.cuts.push(x[0]); t.cuts.push(x[1]); continue; }
-    // T-junctions within a millimetre: an end of one segment lying on the other.
+    // T-junctions within the drawing tolerance: an end of one segment lying on the other.
     for (const [p, on, self, end] of [[t.a, s, t, 0], [t.b, s, t, 1], [s.a, t, s, 0], [s.b, t, s, 1]] as const) {
       const c = closestOnSegment(p, on.a, on.b);
-      if (c.dist < 1e-3 && c.t > 1e-9 && c.t < 1 - 1e-9) { on.cuts.push(c.t); void self; void end; }
+      if (c.dist < SAME_PLACE && c.t > 1e-9 && c.t < 1 - 1e-9) { on.cuts.push(c.t); void self; void end; }
     }
   }
   const nodes: Pt[] = [];
-  const index = new Map<string, number>();
+  // Places by square of the tolerance: one within it is in the point's own square or one beside it.
+  const index = new Map<string, number[]>();
   const node = (p: Pt) => {
-    const k = KEY(p);
-    let i = index.get(k);
-    if (i === undefined) { i = nodes.length; nodes.push(p); index.set(k, i); }
-    return i;
+    const cx = Math.floor(p.x / SAME_PLACE), cy = Math.floor(p.y / SAME_PLACE);
+    for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (const i of index.get(`${x},${y}`) ?? []) if (Math.hypot(nodes[i]!.x - p.x, nodes[i]!.y - p.y) < SAME_PLACE) return i;
+    const k = `${cx},${cy}`;
+    index.set(k, [...(index.get(k) ?? []), nodes.length]);
+    return nodes.push(p) - 1;
   };
   const adj: [number, number][][] = [];
   const edges: Graph['edges'] = [];
