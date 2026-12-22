@@ -275,12 +275,20 @@ const meanDepth = (poly: Polygon, chain: Chain) => polygonArea(poly) / Math.max(
  * A block's frontage strips (steps 1 to 3 above). The strips and the leftover land partition the block exactly
  * (to the boolean lattice).
  */
-export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSettings): BlockStrips {
+/** Another way to share a block among its streets, tried where the usual one leaves bad land (SPEC 7.3). */
+export interface Division {
+  /** The shorter street takes each corner, not the longer. */
+  shortKeeps?: boolean;
+  /** This chain fronts no lots of its own: it is the side street of the lots beside it. */
+  without?: number;
+}
+
+export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSettings, how: Division = {}): BlockStrips {
   const outline = cleanOutline(block.outer).map(snap);
   const whole: Polygon = { outer: outline, holes: block.holes };
   // Reflex corners do not split a chain: lots fan round them as they do round a turning circle.
   const chains = frontageChains(outline, row, { ...s, concaveTurn: Infinity });
-  let active = chains.map((_, i) => i);
+  let active = chains.map((_, i) => i).filter((i) => i !== how.without || chains.length < 2);
   const lengthOf = chains.map((c) => cumulative(c.pts).at(-1)!);
   let cells = cellsOf(whole, chains, active, row, s);
   const dissolved: number[] = [];
@@ -337,7 +345,7 @@ export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSet
       return true;
     };
     // The longer chain keeps the corner; the other gives up its piece out to the foot of the wall's far end.
-    const iKeeps = lengthOf[i]! >= lengthOf[j]!;
+    const iKeeps = (lengthOf[i]! >= lengthOf[j]!) !== !!how.shortKeeps;
     const keep = iKeeps ? si : sj, give = iKeeps ? sj : si;
     const T = wallEnd(give.ring, keep.ring, corner);
     if (key(T) === key(corner)) { keep[iKeeps ? 'end' : 'start'] = 'corner'; give[iKeeps ? 'start' : 'end'] = 'side'; continue; }

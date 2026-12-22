@@ -377,7 +377,9 @@ try {
   await page.waitForFunction(() => Number(document.querySelector('[data-testid="m-walkways"]')?.textContent) > 0, null, { timeout: 30000 });
   await settled();
   check(Number(await metric('m-walkways')) > 0, 'mid-block connections appear on the long blocks');
-  check((await metric('m-faces')).startsWith('100.0%'), 'every block face is within the maximum length once connections are in');
+  // A face backing onto the site edge takes no walkway (it would lead nowhere, SPEC 9): the plan says how many.
+  const facesNow = await metric('m-faces');
+  check(facesNow.startsWith('100.0%') || ((await page.locator('body').textContent()) ?? '').includes('a walkway there would be too long or lead nowhere'), `every block face is within the maximum length once connections are in, or the plan says why not (${facesNow})`);
 
   // TOD preset, then a station.
   const unitsBeforeTod = await unitsOf();

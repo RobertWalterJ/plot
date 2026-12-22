@@ -76,7 +76,9 @@ describe('fillet', () => {
 
   const polyline = fc.array(fc.tuple(fc.integer({ min: -300, max: 300 }), fc.integer({ min: -300, max: 300 })), { minLength: 3, maxLength: 8 })
     .map((a) => a.map(([x, y]) => pt(x, y)))
-    .filter((p) => p.every((q, i) => i === 0 || Math.hypot(q.x - p[i - 1]!.x, q.y - p[i - 1]!.y) > 5));
+    .filter((p) => p.every((q, i) => i === 0 || Math.hypot(q.x - p[i - 1]!.x, q.y - p[i - 1]!.y) > 5))
+    // A line that doubles straight back on itself has no arc touching both its legs: not a street.
+    .filter((p) => p.every((q, i) => { const a = p[i - 1], c = p[i + 1]; return !a || !c || (q.x - a.x) * (c.y - q.y) !== (q.y - a.y) * (c.x - q.x) || (q.x - a.x) * (c.x - q.x) + (q.y - a.y) * (c.y - q.y) > 0; }));
 
   it('property: any filleted polyline is tangent continuous, gap free, and never tighter than asked', () => {
     fc.assert(fc.property(polyline, fc.integer({ min: 1, max: 80 }), (pts, r) => {

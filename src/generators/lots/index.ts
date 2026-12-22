@@ -31,7 +31,7 @@ import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/sp
 import { lotFrontageAtSetback } from './frontage.ts';
 import { cleanRing, DEFAULT_SHAPE_PARAMS, measureShape, minInteriorAngle, type ShapeParams } from './shape.ts';
 import { DEFAULT_VALIDITY_PARAMS, UNREACHED, fabricFaults, lotFaults, withRowReads } from './validity.ts';
-import { blockStrips, cutStrip, setbackMeasure, type Strip } from './cutter.ts';
+import { blockStrips, cutStrip, setbackMeasure, type Division, type Strip } from './cutter.ts';
 import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
 import { designDefault } from './designDefaults.ts';
@@ -423,6 +423,17 @@ function knuckles(strip: Strip): number[] {
   }
   return out;
 }
+
+/** Land a block's division wastes, against the lots it makes: each lot's worth of it counts as this many lots. A search setting. */
+const WASTE_WEIGHT = 2;
+/** What a fault between lots (a side line off square, say) counts for in choosing a division, in lots: more than any gain a division brings by it. A search setting. */
+const FAULT_WEIGHT = 5;
+/** A quick division is finished only when it already scores this share of the usual one: a search setting. */
+const NEAR_USUAL = 0.75;
+/** A street is tried without lots of its own only on a block with this many street faces or fewer: a search setting. */
+const FEW_STREETS = 6;
+/** Other divisions of a block are tried from this badness up (lots): a search setting. */
+const BAD_ENOUGH = 0.1;
 
 /** Stations, as shares of a strip's front, where its lot depth is read: a search setting. */
 const DEPTH_SAMPLES = [0.2, 0.35, 0.5, 0.65, 0.8];
@@ -1971,9 +1982,40 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     }
   };
 
-  const doPiece = ({ block, poly }: { block: number; poly: Polygon }, pi: number) => {
+  /** How bad a block's division is, in lots: land no lot or park uses counts by the lots it could have held, and lots left for the person count too. */
+  const badness = (pi: number, from: number): number => {
+    const areas = built[pi]!.map((b) => b.lot.area).sort((a, b) => a - b), typical = Math.max(leastArea, areas[areas.length >> 1] ?? 0);
+    const waste = remnants.slice(from).filter((r) => r.kind === 'remnant' || !r.use).reduce((a, r) => a + polygonArea(r.polygon), 0);
+    const faults = fabricFaults(built[pi]!.map((b, i) => ({ ...b.lot, id: `k${i}` })), input.row).filter((f) => f.kind !== 'through-lots' && !f.review).length;
+    return (WASTE_WEIGHT * waste) / typical + FAULT_WEIGHT * faults + built[pi]!.filter((b) => b.lot.review || b.lot.status === 'action').length;
+  };
+  /**
+   * A block divided the usual way and, where that leaves bad land or lots for the person to settle, the other ways
+   * (`Division`). Each is first cut without the search for leftover land, which is quick; the best, if it
+   * beats the usual way cut as quickly, is then finished. The way with the most lots less its badness is kept, the
+   * usual one on a tie. The first pass of a drag (`leftovers: 'defer'`) keeps to the usual way.
+   */
+  const doPiece = (piece: { block: number; poly: Polygon }, pi: number) => {
+    const quick = input.leftovers === 'defer';
+    const r0 = remnants.length, d0 = dropped, mix0 = mixNow();
+    const run = (how: Division, defer: boolean) => {
+      built[pi] = []; remnants.length = r0; dropped = d0; mixBack(mix0);
+      const chains = divide(piece, pi, how, defer);
+      return { how, chains, built: built[pi]!, rem: remnants.slice(r0), dropped, mix: mixNow(), score: built[pi]!.length - badness(pi, r0) };
+    };
+    const usual = run({}, quick);
+    if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) return;
+    const ways: Division[] = [{ shortKeeps: true }, ...(usual.chains.length > 1 && usual.chains.length <= FEW_STREETS ? usual.chains.map((without) => ({ without })) : [])];
+    const first = run({}, true).score;
+    const next = ways.map((how) => run(how, true)).filter((x) => x.score > first + 1e-9 && x.score >= NEAR_USUAL * usual.score).sort((x, y) => y.score - x.score)[0];
+    const other = next && run(next.how, false);
+    const best = other && other.score > usual.score + 1e-9 ? other : usual;
+    built[pi] = best.built; remnants.length = r0; remnants.push(...best.rem); dropped = best.dropped; mixBack(best.mix);
+  };
+  /** One division of a block; returns the chains that fronted lots. */
+  const divide = ({ block, poly }: { block: number; poly: Polygon }, pi: number, how: Division, defer: boolean): number[] => {
     current = poly;
-    const bs = blockStrips(poly, input.row, settingsFor(poly));
+    const bs = blockStrips(poly, input.row, settingsFor(poly), how);
     const order = bs.strips.map((_, k) => k).sort((a, b) => {
       const la = cumulative(bs.strips[a]!.front).at(-1)!, lb = cumulative(bs.strips[b]!.front).at(-1)!;
       return lb - la || a - b;
@@ -2108,7 +2150,6 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const failedAt = new Map<string, string>();
     const ringKey = (q: Polygon) => q.outer.map((v) => `${v.x},${v.y}`).join(';');
     const blockState = () => [...built[pi]!.map((b) => ringKey(b.lot.polygon)), '|', ...rest.map((x) => ringKey(x.q))].join('/');
-    const defer = input.leftovers === 'defer';
     // Deferred, the loop runs once to fill lattice holes and searches nothing: a piece it would search is PENDING below.
     const tried = (q: Polygon) => !crumb(q) && frontageOf(q, rowUnion) >= leastFrontage - 1e-9 && polygonArea(q) >= leastArea - 1e-9;
     for (let round = 0, more = true; more && round < RECUT_ROUNDS; round++) { more = false;
@@ -2167,6 +2208,23 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // A lot with room for two legal lots is two lots, wherever it came from: one that took leftover land (with nothing
     // left to review), or one the group step made. Lots already refused are not tried again.
     splitLarge(built[pi]!, block, (b) => !b.lot.splitRefused);
+    // A landlocked piece the re-cuts left behind (a site corner past the end of a deep lot, say) joins the lot it shares
+    // the longest line with, where that lot has no more faults with it than without (SPEC 7.3: no orphan piece).
+    const lotFaultsOf = (b: Built, polygon: Polygon) => lotFaults({ ...b.lot, polygon, envelope: b.envelope().envelope }, input.row, {}, relief).length;
+    if (!defer) for (const r of [...rest]) {
+      const q = despike(r.q), area = q.outer.length < 3 ? 0 : polygonArea(q);
+      if (area < LATTICE_CRUMB || openSpaceUse(q, rowUnion, openSpace) || frontageOf(q, rowUnion) >= openSpace.accessWidth || backsOntoEdge(q)) continue;
+      const grown = offsetPolys([q], CRUMB_REACH);
+      const near = built[pi]!.map((b) => ({ b, touch: totalArea(intersection(grown, [b.lot.polygon])) })).filter((x) => x.touch > 0).sort((x, y) => y.touch - x.touch);
+      const taken = near.some(({ b }) => {
+        if (area >= JOIN_LOTS * medianArea(b.lot.typology)) return false;
+        const u = union([b.lot.polygon], [q]);
+        if (u.length !== 1 || u[0]!.holes.length > b.lot.polygon.holes.length || lotFaultsOf(b, u[0]!) > lotFaultsOf(b, b.lot.polygon)) return false;
+        b.lot.polygon = u[0]!; b.lot.area = polygonArea(u[0]!); b.lot.merged = true; b.lot.pocket = true;
+        return true;
+      });
+      if (taken) rest.splice(rest.indexOf(r), 1);
+    }
     // A zero-width spike the joins left on a leftover outline is no land and no frontage.
     for (const r of rest) r.q = despike(r.q);
     for (const { q } of rest) {
@@ -2204,6 +2262,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (f >= openSpace.accessWidth) remnants.push({ polygon: q, kind: 'block', use: 'landscape', reason: OPEN_SPACE_CANDIDATE });
       else remnants.push({ polygon: q, kind: 'block', reason: usableShare(q, openSpace.parkMinWidth) >= openSpace.minUsableShare ? NO_PUBLIC_ACCESS : BACK_LAND });
     }
+    return bs.strips.map((s) => s.chain);
   };
 
   // Each block in turn, from the store where it holds the block as it now stands (pieceCache.ts).

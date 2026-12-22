@@ -74,17 +74,22 @@ const site = (key: string): (() => Layout) => MEASUREMENT_SITES.find((x) => x.ke
  * lots to 1,469. Better: the Sample suburb (136 to 142 lots, no red, none held) and the 10 ha site (164 to 188). Worse:
  * the L has a third red piece (5.8% back land, not 3.9%), the curvilinear site 5.2%, not 4.2%, and one more lot held, and
  * the rectangle merges 7.5% of its lots, not 1.7%, with one lot fewer. All are land round courts, for the court work.
+ *
+ * Bounds after turning circles follow DIPS-5 and a block with bad land is divided other ways too (2026-12-22): 1,469 lots
+ * to 1,478. Better: the L (97 to 103 lots), the 10 ha cluster (80 to 85), the Sample suburb (142 to 144, no orphan) and
+ * back land on the curvilinear site. Worse: the Sample suburb cluster (86 to 82 lots, two red pieces beside turning
+ * circles, none before), and one more lot held on three sites. Those two are for the shared rear line work.
  */
 const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number; maxReview: number; known?: string[] }[] = [
-  { key: 'suburb', minLots: 142, maxMerged: 0.0071, maxMergedOld: 0.0071, maxBackLand: 0.0056, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 0, maxReview: 1 },
-  { key: 'curv', minLots: 164, maxMerged: 0.0488, maxMergedOld: 0.0488, maxBackLand: 0.0521, maxRed: 3, maxOversized: 21, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 0, maxOrphans: 3, maxHeld: 2, maxReview: 0 },
-  { key: 'L', minLots: 97, maxMerged: 0.0413, maxMergedOld: 0.0413, maxBackLand: 0.0581, maxRed: 3, maxOversized: 5, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 0, maxOrphans: 3, maxHeld: 0, maxReview: 0 },
+  { key: 'suburb', minLots: 144, maxMerged: 0.0278, maxMergedOld: 0.0278, maxBackLand: 0.0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 1 },
+  { key: 'curv', minLots: 164, maxMerged: 0.0366, maxMergedOld: 0.0366, maxBackLand: 0.0459, maxRed: 3, maxOversized: 21, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 0, maxOrphans: 4, maxHeld: 2, maxReview: 0 },
+  { key: 'L', minLots: 103, maxMerged: 0.0389, maxMergedOld: 0.0389, maxBackLand: 0.0538, maxRed: 3, maxOversized: 4, maxIrregular: 0, maxOpenLotSized: 3, maxSplittable: 0, maxOrphans: 3, maxHeld: 0, maxReview: 0 },
   { key: 'narrow', minLots: 115, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'h10', minLots: 188, maxMerged: 0.0107, maxMergedOld: 0.0107, maxBackLand: 0.0, maxRed: 0, maxOversized: 17, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'g10', minLots: 181, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 11, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
-  { key: 'c10', minLots: 80, maxMerged: 0.0250, maxMergedOld: 0.0250, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 1 },
+  { key: 'c10', minLots: 85, maxMerged: 0.0353, maxMergedOld: 0.0353, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 2, maxReview: 0 },
   { key: 'gS', minLots: 189, maxMerged: 0.0212, maxMergedOld: 0.0212, maxBackLand: 0.0, maxRed: 0, maxOversized: 13, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0, known: ['through-lots'] },
-  { key: 'cS', minLots: 86, maxMerged: 0.0466, maxMergedOld: 0.0466, maxBackLand: 0.0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
+  { key: 'cS', minLots: 82, maxMerged: 0.0610, maxMergedOld: 0.0610, maxBackLand: 0.0235, maxRed: 2, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 2, maxSplittable: 0, maxOrphans: 2, maxHeld: 1, maxReview: 1 },
   { key: 'rect', minLots: 120, maxMerged: 0.0750, maxMergedOld: 0.0750, maxBackLand: 0.0, maxRed: 0, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'trap', minLots: 107, maxMerged: 0.0655, maxMergedOld: 0.0655, maxBackLand: 0.0144, maxRed: 1, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 1, maxHeld: 0, maxReview: 0, known: ['through-lots'] },
 ];

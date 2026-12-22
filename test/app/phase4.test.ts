@@ -108,11 +108,15 @@ describe('principle pipeline', () => {
     expect(r.principles!.faces.percent).toBeGreaterThan(0);
   });
 
-  it('mid-block connections cut a long block and bring every face within the limit', () => {
+  it('mid-block connections cut a long block and bring every face within the limit, bar those backing onto the site edge', () => {
     const d = { ...doc, principles: patchPrinciples(doc.principles, 'midblock', { on: true, maxBlockLength: 100, walkwayWidth: 6 }) };
     const r = computeFabric({ ...req, principles: buildPrinciples(d, roads) });
     expect(r.walkways.length).toBeGreaterThan(0);
-    expect(r.principles!.faces.percent).toBe(100);
+    // The two outer rows back onto the site edge, where a walkway would lead nowhere (SPEC 9): four blocks, each long on its street side and
+    // its site side, and a note counts the street faces.
+    const f = r.principles!.faces;
+    expect(f.total - f.compliant).toBe(8);
+    expect(r.notes.join(' ')).toContain('4 street faces are longer than the 100 m maximum');
     expect(off.principles).toBeNull();
     const before = computeFabric({ ...req, principles: buildPrinciples({ ...doc, principles: patchPrinciples(doc.principles, 'midblock', { maxBlockLength: 100 }) }, roads) });
     expect(before.principles!.faces.percent).toBeLessThan(100);

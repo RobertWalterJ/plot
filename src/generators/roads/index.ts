@@ -212,6 +212,8 @@ export function generateRoads(input: RoadInput): RoadResult {
   const bulbRules = has('road.culdesac.radius.streetline') && has('road.culdesac.radius.curb') && has('road.culdesac.boulevard.width');
   if (wantsBulb && !bulbRules) notes.push('Cul-de-sac ends need a turning circle standard (street line radius, curb radius, boulevard); none is loaded, so those ends are left square. Pick road standards that include one, such as Toronto DIPS.');
 
+  /** Room round a point: to the site edge, or to land cut out of the site. */
+  const clearOf = (p: Pt) => Math.min(...[site.outer, ...site.holes].map((r) => distanceToRing(p, r)));
   const roads: RoadSegment[] = lines.map((line) => {
     const requirement = resolve(rules, 'road.row.width', { roadClass: line.roadClass }, opts);
     const width = line.existingWidth && line.existingWidth > 0 ? line.existingWidth : requirement.value;
@@ -224,7 +226,7 @@ export function generateRoads(input: RoadInput): RoadResult {
       (['start', 'end'] as const).forEach((which, k) => {
         if (!line.free[k]) return;
         const cut = backFromEnd(pts, R.value, which);
-        const fitted = Math.min(R.value, distanceToRing(cut.at, site.outer));
+        const fitted = Math.min(R.value, clearOf(cut.at));
         bulbs.push({ roadId: line.id, end: which, centre: cut.at, streetLineRadius: R.value, curbRadius: C.value, fittedStreetLineRadius: fitted });
         extra.push(...intersection([circlePolygon(cut.at, R.value)], [site]));
         pts = cut.kept.length >= 2 ? cut.kept : pts;
@@ -235,12 +237,14 @@ export function generateRoads(input: RoadInput): RoadResult {
     }
     // A future connection: the end on the site boundary keeps running to it, with a temporary turning area inside the site.
     if (line.futureConnection && bulbRules) {
-      const R = resolve(rules, 'road.culdesac.radius.streetline', { roadClass: line.roadClass }, opts);
-      const C = resolve(rules, 'road.culdesac.radius.curb', { roadClass: line.roadClass }, opts);
+      // A temporary circle has its own radii where the ruleset gives them.
+      const own = (id: string) => (has(`road.culdesac.temporary.radius.${id}`) ? `road.culdesac.temporary.radius.${id}` : `road.culdesac.radius.${id}`);
+      const R = resolve(rules, own('streetline'), { roadClass: line.roadClass }, opts);
+      const C = resolve(rules, own('curb'), { roadClass: line.roadClass }, opts);
       (['start', 'end'] as const).forEach((which, k) => {
         if (line.free[k] || line.joined[k]) return;
         const cut = backFromEnd(pts, R.value, which);
-        bulbs.push({ roadId: line.id, end: which, centre: cut.at, streetLineRadius: R.value, curbRadius: C.value, fittedStreetLineRadius: Math.min(R.value, distanceToRing(cut.at, site.outer)), temporary: true });
+        bulbs.push({ roadId: line.id, end: which, centre: cut.at, streetLineRadius: R.value, curbRadius: C.value, fittedStreetLineRadius: Math.min(R.value, clearOf(cut.at)), temporary: true });
         extra.push(...intersection([circlePolygon(cut.at, R.value)], [site]));
       });
     }
@@ -283,8 +287,13 @@ export function generateRoads(input: RoadInput): RoadResult {
     const vMin = check(minReq, cornerRadius, 'junctions'); if (vMin) violations.push(vMin);
     const vMax = maxReq ? check(maxReq, cornerRadius, 'junctions') : null; if (vMax) violations.push(vMax);
     const widest = Math.max(0, ...roads.map((r) => r.width));
-    // The notches where a stem meets its turning circle are rounded the same way.
-    const pieces = cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries, ...bulbs.map((b) => b.centre)], cornerRadius, widest + 2 * cornerRadius + Math.max(0, ...bulbs.map((b) => b.streetLineRadius)));
+    const pieces = cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries], cornerRadius, widest + 2 * cornerRadius);
+    if (pieces.length) rowUnion = union(rowUnion, pieces);
+  }
+  // Where the street line widens into a turning circle: an arc touching both, of the ruleset's radius (Toronto DIPS-5), or the corner radius where it gives none.
+  const shoulder = has('road.culdesac.transition.radius.streetline') ? resolve(rules, 'road.culdesac.transition.radius.streetline', {}, opts).value : cornerRadius;
+  if (shoulder && bulbs.length) {
+    const pieces = cornerPieces(site, rowUnion, bulbs.map((b) => b.centre), shoulder, Math.max(...bulbs.map((b) => b.streetLineRadius)) + 2 * shoulder);
     if (pieces.length) rowUnion = union(rowUnion, pieces);
   }
   // Open the blocks (shrink, then grow back) so slivers narrower than the
@@ -327,7 +336,7 @@ export function generateRoads(input: RoadInput): RoadResult {
       const req = resolveIfApplicable(rules, 'road.reverseCurve.tangent.min', { roadClass: r.roadClass }, opts);
       for (const t of req ? reverseCurveTangents(r.alignment) : []) { const v = check(req!, t.length, r.id); if (v) violations.push(v); }
     }
-    if (has('road.culdesac.length.max') && bulbs.some((b) => b.roadId === r.id) && junctions.some((j) => j.ids[0] === r.id)) {
+    if (has('road.culdesac.length.max') && bulbs.some((b) => b.roadId === r.id) && junctions.some((j) => j.ids.includes(r.id))) {
       const req = resolveIfApplicable(rules, 'road.culdesac.length.max', { roadClass: r.roadClass }, opts);
       const v = req && check(req, r.length, r.id); if (v) violations.push(v);
     }
