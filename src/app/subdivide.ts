@@ -5,7 +5,8 @@
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
 import { centroid, difference, intersection, offset, polygon, polygonArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
-import { BEHIND_LOTS, designLotDepth, FUTURE_BLOCK } from '../generators/lots/index.ts';
+import { BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE } from '../generators/lots/index.ts';
+import { convexHull } from '../generators/lots/cells.ts';
 import { blockDepthChecks } from '../generators/lots/blockDepth.ts';
 import { DEFAULT_VALIDITY_PARAMS, lotFailsGate, validityFaults, type ValidityFault } from '../generators/lots/validity.ts';
 import { checkConservationAccess, checkParkAccess, type ParkParcel } from '../generators/parks/access.ts';
@@ -28,7 +29,7 @@ import { clusterOpenSpace } from '../principles/openspace.ts';
 import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
 import { buildGraph, type NetLine } from '../principles/network.ts';
 import type { Mix } from '../principles/tod.ts';
-import type { BlockUse } from '../principles/blocks.ts';
+import { BLOCK_SEARCH, type BlockUse } from '../principles/blocks.ts';
 import { mainStreetOn, mainStreetParams, type MainStreetPlan } from '../principles/mainStreet.ts';
 import { BLOCK_LABELS, blockLoad } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
@@ -249,6 +250,14 @@ const RESERVED_HAIRLINE = 0.05;
 const RESERVED_BRIDGE = 1e-3;
 /** Area a join may leave apart as lattice dust (m2): a drawing tolerance, a tenth of the partition tolerance. */
 const RESERVED_LOSS = 1e-7;
+/** Fewer lots than this on the land beside a placed block, some of them poor, and the block takes the land. A design setting. */
+const FEW_LOTS = 4;
+/** The most a placed block grows by taking the leftover land beside it, as a share of its size. A design setting. */
+const BLOCK_TAKES = 0.15;
+/** How much less of its convex hull a block may fill for taking that land. A design setting. */
+const BLOCK_SQUARE = 0.03;
+/** The same where it takes the rest of its street block, whose streets give it its shape. A design setting. */
+const BLOCK_WHOLE = 0.15;
 
 export function computeFabric(q: FabricRequest, cache?: LotCache): FabricResult {
   const it = fabricSteps(q, cache);
@@ -307,19 +316,6 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
       return false;
     }).map((poly) => ({ ...j, polygon: poly })));
   }
-  // What each placed block holds. A mixed use block is laid out here, and its layout gives what the person left blank.
-  const placed: PlacedBrief[] = [];
-  for (const r of pr?.reserved ?? []) {
-    const own = r.planned && remnants.filter((x) => x.planned === r.planned!.id).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon))[0];
-    if (!r.planned || !own) continue;
-    const plan = r.use === 'mixed_use' ? mainStreetOn(own.polygon, pr!.streets.flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : [])), (q.access ?? []).map((a) => a.at), mainStreetParams()) : null;
-    const d = pr!.massing.design, above = plan ? plan.buildings.filter((b) => b.kind === 'mixed_use').reduce((s, b) => s + b.upper, 0) : 0;
-    const homes = r.planned.homes ?? (plan ? Math.floor((above * d.efficiency) / d.averageUnitArea) + plan.liveWork : 0), floor = r.planned.floor ?? plan?.shops ?? 0, students = r.planned.students ?? 0;
-    placed.push({
-      id: r.planned.id, use: r.use, label: r.planned.label, polygon: own.polygon, homes, floor, students,
-      trips: blockLoad({ use: r.use as BlockUse, homes, floor, students }).trips, estimated: !!plan && (r.planned.homes === undefined || r.planned.floor === undefined), ...(plan ? { plan } : {}),
-    });
-  }
   // Walkways across the blocks (SPEC section 9), once the parks they may lead to are cut out.
   let walkLines: NetLine[] = [];
   if (pr?.midblock && lotJobs.length) {
@@ -342,6 +338,40 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     lotJobs = c.blocks.map((poly) => ({ ...parentOf(poly, from), polygon: poly }));
   }
 
+  /** What the lot generator needs for blocks that share a binding. */
+  const lotInput = (jobs: readonly BlockJob[]) => {
+    const b = jobs[0]!.binding;
+    return {
+      blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules: loadCombined(b.presetIds), mode: b.mode,
+      resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio,
+      exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, lotLineOverrides: q.lotLineOverrides, cache,
+      openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && OPEN_LAND.includes(r.use)).map((r) => r.polygon),
+    };
+  };
+  // Land beside a block placed for the brief joins the block while the block stays one plain shape, up to `most` times
+  // its first size. True where it did.
+  const asked = new Map(remnants.filter((r) => r.planned).map((r) => [r, polygonArea(r.polygon)]));
+  const fullness = (p: Polygon) => polygonArea(p) / polygonArea({ outer: convexHull(p.outer), holes: [] });
+  const beside = (land: Polygon) => {
+    const grown = offset([land], RESERVED_HAIRLINE);
+    return [...asked.keys()].map((x) => ({ x, touch: totalArea(intersection(grown, [x.polygon])) / RESERVED_HAIRLINE })).filter((h) => h.touch >= DEFAULT_VALIDITY_PARAMS.minEdge).sort((a, b) => b.touch - a.touch).map((h) => h.x);
+  };
+  const joinBlock = (land: Polygon, most: number, less = BLOCK_SQUARE): boolean => beside(land).some((x) => {
+    const u = union([x.polygon], [land]).sort((a, b) => polygonArea(b) - polygonArea(a)), whole = u[0];
+    if (!whole || totalArea(u.slice(1)) > RESERVED_LOSS || whole.holes.length > x.polygon.holes.length) return false;
+    if (polygonArea(whole) > asked.get(x)! * most || fullness(whole) < fullness(x.polygon) - less) return false;
+    x.polygon = whole;
+    return true;
+  });
+  // The end of a street block left beside a placed block, too small or thin for proper lots, goes to the placed block
+  // before the lots are cut: a few lots tried on it say which it is.
+  if (asked.size && q.typologies.length) for (const j of [...lotJobs].sort((a, b) => polygonArea(a.polygon) - polygonArea(b.polygon))) {
+    if (!beside(j.polygon).some((x) => polygonArea(j.polygon) <= asked.get(x)! * BLOCK_SEARCH.over)) continue;
+    const t: LotResult = yield* lotSteps({ ...lotInput([j]), startNumber: 1 });
+    const poor = t.remnants.some((r) => !r.use || r.reason === OPEN_SPACE_CANDIDATE) || t.lots.some((l) => l.status === 'action' || l.review);
+    if ((!t.lots.length || (poor && t.lots.length < FEW_LOTS)) && joinBlock(j.polygon, 1 + BLOCK_SEARCH.over, BLOCK_WHOLE)) lotJobs = lotJobs.filter((x) => x !== j);
+  }
+
   const network: NetLine[] = pr ? [...pr.streets, ...walkLines] : [];
   const todOn = !!(pr?.tod && pr.station);
   if (pr?.tod && !pr.station) notes.push('Transit-oriented development is on, but no station is placed yet: every block takes the base mix.');
@@ -357,10 +387,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const resolveOptions = { settings: b.settings, overrides: b.overrides };
     if (!todOn) {
       const res: LotResult = yield* lotSteps({
-        blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules, mode: b.mode,
-        resolveOptions, startNumber: lots.length + 1, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio,
-        exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, lotLineOverrides: q.lotLineOverrides, leftovers: q.leftovers, cache,
-        openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && OPEN_LAND.includes(r.use)).map((r) => r.polygon),
+        ...lotInput(jobs), startNumber: lots.length + 1, leftovers: q.leftovers,
       });
       for (const l of res.lots) lots.push({ ...l, blockId: jobs[l.block - 1]!.id });
       remnants.push(...res.remnants);
@@ -474,6 +501,26 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     if (!u.length || totalArea(u.slice(1)) > RESERVED_LOSS || u[0]!.holes.length > home.x.polygon.holes.length) continue;
     home.x.polygon = u[0]!;
     remnants.splice(remnants.indexOf(r), 1);
+  }
+
+  // Land no lot could be cut from beside a block placed for the brief joins that block, along the longest line they
+  // share, while the block stays one plain shape and near the size asked for: a strip beside the apartments is more of
+  // the apartment block, not land left over (SPEC Phase 17).
+  for (const r of [...remnants].filter((x) => !x.planned && (!x.use || x.reason === OPEN_SPACE_CANDIDATE)).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon))) {
+    if (joinBlock(r.polygon, 1 + BLOCK_TAKES)) remnants.splice(remnants.indexOf(r), 1);
+  }
+  // What each placed block holds. A mixed use block is laid out here, and its layout gives what the person left blank.
+  const placed: PlacedBrief[] = [];
+  for (const r of pr?.reserved ?? []) {
+    const own = r.planned && remnants.filter((x) => x.planned === r.planned!.id).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon))[0];
+    if (!r.planned || !own) continue;
+    const plan = r.use === 'mixed_use' ? mainStreetOn(own.polygon, pr!.streets.flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : [])), (q.access ?? []).map((a) => a.at), mainStreetParams()) : null;
+    const d = pr!.massing.design, above = plan ? plan.buildings.filter((b) => b.kind === 'mixed_use').reduce((s, b) => s + b.upper, 0) : 0;
+    const homes = r.planned.homes ?? (plan ? Math.floor((above * d.efficiency) / d.averageUnitArea) + plan.liveWork : 0), floor = r.planned.floor ?? plan?.shops ?? 0, students = r.planned.students ?? 0;
+    placed.push({
+      id: r.planned.id, use: r.use, label: r.planned.label, polygon: own.polygon, homes, floor, students,
+      trips: blockLoad({ use: r.use as BlockUse, homes, floor, students }).trips, estimated: !!plan && (r.planned.homes === undefined || r.planned.floor === undefined), ...(plan ? { plan } : {}),
+    });
   }
 
   // Every park needs public access (SPEC 22.1): park blocks the lot fabric made, cluster open space and open space blocks.

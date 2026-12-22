@@ -1140,7 +1140,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * A lot measured from a free polygon: its longest run on a street is its front, and a front that turns a street corner
    * makes a corner lot. `through`: a second run on a street, apart from the first. Not judged. Null with no front to read.
    */
-  const measureFree = (poly: Polygon, t: Typology, block: number): { b: Built; through: boolean } | null => {
+  const measureFree = (poly: Polygon, t: Typology, block: number, oneStreet = false): { b: Built; through: boolean } | null => {
     let ring = poly.outer;
     if (signedArea(ring) < 0) ring = [...ring].reverse();
     const n = ring.length;
@@ -1167,11 +1167,21 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const turned = front.length > 2 ? Math.abs(Math.atan2(Math.sin(heading(front[front.length - 2]!, front[front.length - 1]!) - heading(front[0]!, front[1]!)), Math.cos(heading(front[front.length - 2]!, front[front.length - 1]!) - heading(front[0]!, front[1]!)))) : 0;
     const corner = turned >= CORNER_TURN;
     const b = buildLot({ outer: ring, holes: poly.holes }, { t, width: runLen(best), group: 0, openStart: true, openEnd: true }, front, [front[0]!, before], [front[front.length - 1]!, after], corner, block, rules, mode, opts, measureSetback);
+    // A short lot on two streets: its two side lines meet at its inside corner, so the two streets together read as no
+    // width at all. It fronts one of them, as every corner lot does, and flanks the other.
+    if (oneStreet && corner && !through && b.lot.violations.some((v) => v.ruleId === 'lot.frontage.min')) {
+      const own = frontageChains(cleanOutline(ring), input.row, settingsFor({ outer: ring, holes: [] })).filter((c) => c.start.kind === 'corner' || c.end.kind === 'corner');
+      for (const c of own.sort((x, y) => cumulative(y.pts).at(-1)! - cumulative(x.pts).at(-1)!)) {
+        const w = cumulative(c.pts).at(-1)!;
+        const one = buildLot({ outer: ring, holes: poly.holes }, { t, width: w, group: 0, openStart: true, openEnd: true }, c.pts, c.start.kind === 'corner' ? null : [front[0]!, before], c.end.kind === 'corner' ? null : [front[front.length - 1]!, after], true, block, rules, mode, opts, measureSetback);
+        if (!one.lot.violations.length && one.envelope().envelope) return { b: one, through };
+      }
+    }
     return { b, through };
   };
   /** A lot from a free polygon, legal and through the whole gate, or null. */
-  const freeLot = (poly: Polygon, t: Typology, block: number): Built | null => {
-    const m = measureFree(poly, t, block);
+  const freeLot = (poly: Polygon, t: Typology, block: number, oneStreet = false): Built | null => {
+    const m = measureFree(poly, t, block, oneStreet);
     if (!m) return null;
     const { b, through } = m;
     // A through lot is not made here.
@@ -1906,6 +1916,28 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     (globalThis as any).__rc?.push(`rear ${Math.round(polygonArea(q))} grown=${grown.length} street=${street.length} newLots=${list.filter((b) => !lots.includes(b)).length}`);
     return true;
   };
+  /**
+   * A piece with an inside corner off the street, cut straight across the notch beside it: the lot keeps the larger part,
+   * and the corner of land past the cut goes to the lot it lies against. A side line that stops a few metres past the
+   * corner of the rear line leaves such a notch.
+   */
+  const unnotched = (q: Polygon): { lot: Polygon; rest: Polygon[] }[] => {
+    if (q.holes.length) return [];
+    const ring = signedArea(q.outer) < 0 ? [...q.outer].reverse() : q.outer, n = ring.length, out: { lot: Polygon; rest: Polygon[] }[] = [];
+    const street = ring.map((a, i) => fronts(a, ring[(i + 1) % n]!, input.row));
+    const turn = (a: Pt, b: Pt, c: Pt) => (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+    for (let i = 0; i < n; i++) {
+      const v = ring[i]!, before = ring[(i - 1 + n) % n]!, after = ring[(i + 1) % n]!;
+      if (street[i] || street[(i - 1 + n) % n] || turn(before, v, after) >= 0) continue;
+      for (const way of [-1, 1]) {
+        const x = ring[(i + way + n) % n]!, p = ring[(i + 2 * way + 2 * n) % n]!, corner: Polygon = { outer: way < 0 ? [p, x, v] : [v, x, p], holes: [] };
+        if (polygonArea(corner) <= DUST) continue;
+        const lot = difference([q], [corner]).filter((y) => polygonArea(y) > DUST), rest = intersection([q], [corner]).filter((y) => polygonArea(y) > DUST);
+        if (lot.length === 1 && rest.length === 1 && polygonArea(rest[0]!) < polygonArea(lot[0]!)) out.push({ lot: lot[0]!, rest });
+      }
+    }
+    return out;
+  };
   const reclaim = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
     const loneTypes = lone().filter((t) => mixOk([t.id]));
     for (const t of loneTypes) {
@@ -2147,7 +2179,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     };
     const usual = run({}, quick);
     if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) return;
-    const ways: Division[] = [{ shortKeeps: true }, ...(usual.chains.length > 1 && usual.chains.length <= FEW_STREETS ? usual.chains.map((without) => ({ without })) : [])];
+    const ways: Division[] = [{ shortKeeps: true }, { bentRear: true }, ...(usual.chains.length > 1 && usual.chains.length <= FEW_STREETS ? usual.chains.map((without) => ({ without })) : [])];
     const first = run({}, true).score;
     const next = ways.map((how) => run(how, true)).filter((x) => x.score > first + 1e-9 && x.score >= NEAR_USUAL * usual.score).sort((x, y) => y.score - x.score)[0];
     const other = next && run(next.how, false);
@@ -2372,6 +2404,16 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       return any;
     };
     if (!defer) { joinAll(); if (apart()) joinAll(); }
+    // Land still left with only a notch in the way of a legal lot: cut straight across the notch, and the corner of land
+    // past the cut joins the lot it lies against as any such land does, for the person to review.
+    if (!defer) for (const r of [...rest]) for (const cut of unnotched(r.q)) {
+      const list = built[pi]!;
+      const b = lone().filter((t) => mixOk([t.id])).map((t) => freeLot(cut.lot, t, block, true)).find((x) => x && settle(list, x) && !fabricBad([...list, x], [x]));
+      if (!b) continue;
+      list.push(b); tally(b, 1);
+      if (cut.rest.every((q) => join(q))) { rest.splice(rest.indexOf(r), 1); break; }
+      list.splice(list.indexOf(b), 1); tally(b, -1);
+    }
     // A lot with room for two legal lots is two lots, wherever it came from: one that took leftover land (with nothing
     // left to review), or one the group step made. Lots already refused are not tried again.
     splitLarge(built[pi]!, block, (b) => !b.lot.splitRefused);
@@ -2429,7 +2471,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (q.outer.length < 3 || crumb(q) || polygonArea(q) < LATTICE_CRUMB || q.holes.length) continue;
       const red = tried(q) ? !parkAtNeck(q) : frontageOf(q, rowUnion) < openSpace.accessWidth && !openSpaceUse(q, rowUnion, openSpace) && !backsOntoEdge(q);
       if (!red) continue;
-      if (relineate(q, built[pi]!, block)) rest.splice(rest.indexOf(r), 1);
+      // Land with no way in that no lot takes cleanly joins one for the person to review, as street land does.
+      if (relineate(q, built[pi]!, block) || (!tried(q) && join(q))) rest.splice(rest.indexOf(r), 1);
     }
     // A zero-width spike the joins left on a leftover outline is no land and no frontage.
     for (const r of rest) r.q = despike(r.q);

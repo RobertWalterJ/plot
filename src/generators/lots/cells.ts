@@ -263,7 +263,7 @@ function samples(pts: readonly Pt[], step: number): Pt[] {
 }
 
 /** Convex hull (counter-clockwise, monotone chain). */
-function convexHull(points: readonly Pt[]): Pt[] {
+export function convexHull(points: readonly Pt[]): Pt[] {
   const p = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
   const cross = (o: Pt, a: Pt, b: Pt) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
   const lo: Pt[] = [], hi: Pt[] = [];
@@ -453,11 +453,11 @@ function selfCrossing(r: readonly Pt[]): boolean {
 /**
  * Make every wall two rings of a partition share (a shared line with an end on the outline) one straight segment, and
  * simplify the other shared lines to within `tol` (straight where within `straight`); all or nothing, kept only where
- * the rings still partition what they covered.
+ * the rings still partition what they covered. With a finite `wall`, a line farther than that (m) from straight keeps its bends.
  */
-export function straightenWalls(rings: readonly Pt[][], outline: readonly Pt[], tol: number, straight: number): Pt[][] {
+export function straightenWalls(rings: readonly Pt[][], outline: readonly Pt[], tol: number, straight: number, wall = Infinity): Pt[][] {
   const before = rings.map((r) => [...r]);
-  const after = simplifyPartition(before, outline, tol, straight, Infinity);
+  const after = simplifyPartition(before, outline, tol, straight, wall);
   return partitionHolds(before, after) ? after : before;
 }
 

@@ -556,6 +556,8 @@ export class Layout {
     return this.unservedCache;
   }
   push(p: Placed) { this.placed.push(p); this.unservedCache = null; }
+  /** One street in place of another: its place in the list, and what leaves it, stay. */
+  swap(i: number, p: Placed) { this.placed[i] = p; this.unservedCache = null; }
   remove(idx: number[]) {
     const keep = this.placed.filter((_, i) => !idx.includes(i));
     const old = [...this.placed];

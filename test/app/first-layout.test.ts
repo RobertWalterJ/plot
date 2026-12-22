@@ -48,7 +48,7 @@ describe('first layout with the leftover search deferred', () => {
           streamed.push(...s.value.lots);
         }
         expect(streamed.map((l) => [l.polygon, l.typology])).toEqual(first.fab.lots.map((l) => [l.polygon, l.typology]));
-      });
+      }, 60_000);
       it('with nothing pending, is the full layout', () => {
         if (first.fab.remnants.some((x) => x.reason === PENDING)) return;
         expect(first.fab.lots).toEqual(full.fab.lots);

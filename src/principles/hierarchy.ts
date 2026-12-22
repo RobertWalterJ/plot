@@ -30,6 +30,7 @@ import {
 import { accessGate, isEntry } from './boundary.ts';
 import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, roadRank, type Entry } from './mainStreets.ts';
 import { checkNetwork } from '../generators/roads/networkCheck.ts';
+import { settleCorners } from './corners.ts';
 import { proposeConservation } from './conservation.ts';
 
 export type LayoutStyle = 'hierarchy' | 'grid' | 'cluster';
@@ -442,6 +443,7 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
     const bound = bindAll(col.centrelines, base);
     return { centrelines: renumber(bound.centrelines), notes: [...col.notes, ...bound.notes], openSpace, tiers: { through: Math.min(1, bound.centrelines.length), crescents: 0, courts: 0 } };
   }
+  settleCorners(best.L, (x) => networkWorth(x, entries), input.junctionSpacing);
   // The network bound to the access points (SPEC 4.4): every entry point connected, ends on the boundary only there.
   const bound = bindAll(best.L.placed.map((p) => p.line), base);
   const centrelines = renumber(bound.centrelines);

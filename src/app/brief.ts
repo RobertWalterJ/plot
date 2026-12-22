@@ -3,7 +3,7 @@
  * names uses and counts; size, amount and rough location are optional. Plot proposes places, and says what did not fit.
  */
 import data from '../../rulesets/plot-design-defaults/blocks.json' with { type: 'json' };
-import { polygon, polygonArea, type Pt, type Ring } from '../geometry/index.ts';
+import { polygon, polygonArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { mainStreetDepth, mainStreetParams } from '../principles/mainStreet.ts';
 import { BLOCK_USES, type BlockAsk, type BlockUse, type PlacedBlock } from '../principles/blocks.ts';
 import { TRAFFIC_DEFAULTS } from '../principles/trafficDefaults.ts';
@@ -69,12 +69,12 @@ export function blockLoad(item: BlockHolds | undefined): { homes: number; trips:
 
 export interface BriefLine { item: BriefItem; placed: number; areas: number[]; /** What stands between the item and being delivered, in plain words. */ short: string | null }
 
-/** The brief against what was placed, item by item. */
-export function briefReport(brief: readonly BriefItem[], planned: readonly PlannedBlock[]): BriefLine[] {
+/** The brief against what was placed, item by item. `drawn`: the blocks as the plan has them, with the leftover land each took in. */
+export function briefReport(brief: readonly BriefItem[], planned: readonly PlannedBlock[], drawn: readonly { id: string; polygon: Polygon }[] = []): BriefLine[] {
   return brief.map((item) => {
     const own = planned.filter((p) => p.item === item.id && p.use === item.use), want = item.area ?? defaultBlockArea(item.use);
     const missing = item.count - own.length;
-    return { item, placed: own.length, areas: own.map((p) => polygonArea(polygon([...p.ring]))), short: !want ? 'Give a size.' : missing > 0 && own.length + missing > 0 ? `${missing} of ${item.count} not placed.` : null };
+    return { item, placed: own.length, areas: own.map((p) => polygonArea(drawn.find((d) => d.id === p.id)?.polygon ?? polygon([...p.ring]))), short: !want ? 'Give a size.' : missing > 0 && own.length + missing > 0 ? `${missing} of ${item.count} not placed.` : null };
   });
 }
 

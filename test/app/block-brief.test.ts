@@ -3,12 +3,14 @@
  * land still tiles, and what each block holds reaches traffic, yield and the shop estimate. The site is synthetic.
  */
 import { describe, expect, it } from 'vitest';
-import { intersection, polygon, polygonArea, totalArea, union } from '../../src/geometry/index.ts';
+import { intersection, offset, polygon, polygonArea, totalArea, union } from '../../src/geometry/index.ts';
 import { blockAsks, briefReport, editItem, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import { bindingFor, centrelinesOf, defaultPresetIds, type Doc } from '../../src/app/docmodel.ts';
 import { blocksOnStreets, curvedStreets } from '../../src/app/pattern.ts';
 import { loadCombined, roadClasses } from '../../src/app/rulesets.ts';
+import { OPEN_SPACE_CANDIDATE } from '../../src/generators/lots/index.ts';
+import { BLOCK_SEARCH } from '../../src/principles/blocks.ts';
 import { SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE } from '../../src/app/sample.ts';
 import { computeFabric, computeRoads } from '../../src/app/subdivide.ts';
 import { yieldFromLayout } from '../../src/app/yieldRun.ts';
@@ -45,12 +47,24 @@ for (const style of ['hierarchy', 'grid', 'cluster'] as const) {
       expect(totalArea(intersection(blocks, roads.row))).toBeLessThan(1e-3);
       expect(totalArea(intersection(blocks, fab.lots.map((l) => l.polygon)))).toBeLessThan(1e-3);
     });
+    it('leaves no strip of land beside a block: the block takes what no lot can use', () => {
+      const poor = fab.remnants.filter((r) => !r.planned && (!r.use || r.reason === OPEN_SPACE_CANDIDATE)), blocks = fab.remnants.filter((r) => r.planned);
+      const beside = poor.filter((r) => blocks.some((b) => totalArea(intersection(offset([r.polygon], 0.05), [b.polygon])) > 0.05 * 3));
+      expect(beside.map((r) => Math.round(polygonArea(r.polygon)))).toEqual([]);
+      // Each block stays near its size, and the list reports the size it has on the plan.
+      const lines = briefReport(doc.brief, doc.planned, fab.placed);
+      for (const p of doc.planned) {
+        const now = fab.placed!.find((b) => b.id === p.id)!, was = polygonArea(polygon([...p.ring]));
+        expect(polygonArea(now.polygon)).toBeLessThanOrEqual(was * (1 + BLOCK_SEARCH.over) + 1);
+        expect(lines.find((l) => l.item.id === p.item)!.areas).toContain(polygonArea(now.polygon));
+      }
+    });
     it('keeps lots for houses round the blocks', () => expect(fab.lots.length).toBeGreaterThan(40));
-    it('lays the mixed use blocks out facing each other across the main street', () => {
+    it('lays the mixed use blocks out together, across the main street or its junction from each other', () => {
       const mu = fab.placed!.filter((b) => b.use === 'mixed_use');
       expect(mu.every((b) => !!b.plan && b.estimated && b.homes > 0 && b.floor > 0)).toBe(true);
-      const mid = (r: readonly { x: number; y: number }[]) => ({ x: r.reduce((s, p) => s + p.x, 0) / r.length, y: r.reduce((s, p) => s + p.y, 0) / r.length });
-      expect(dist(mid(mu[0]!.polygon.outer), mid(mu[1]!.polygon.outer))).toBeLessThan(90);
+      // No farther apart than a street and its corners: 35 m, edge to edge.
+      expect(totalArea(intersection(offset([mu[0]!.polygon], 35), [mu[1]!.polygon]))).toBeGreaterThan(0);
     });
     it('counts the homes, shops and trips of the blocks', () => {
       const y = yieldFromLayout(doc, roads, fab)!, homes = fab.placed!.reduce((s, b) => s + b.homes, 0);

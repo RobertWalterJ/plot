@@ -14,7 +14,7 @@ export function BlocksPanel() {
   const message = useStore((s) => s.message);
   const st = useStore.getState;
   if (doc.boundary.length < 3) return null;
-  const lines = briefReport(doc.brief, doc.planned), blocks = fabric?.placed ?? [];
+  const blocks = fabric?.placed ?? [], lines = briefReport(doc.brief, doc.planned, blocks);
   const floor = blocks.reduce((s, b) => s + b.floor, 0), y = fabric && roads && floor > 0 ? yieldFromLayout(doc, roads, fabric) : null;
   const homes = y?.byKey['units.total']?.value ?? 0, people = y?.byKey['population.total']?.value ?? 0;
   const shops = shopDemand(floor, homes, homes > 0 ? people / homes : 0, doc.nearbyHomes);

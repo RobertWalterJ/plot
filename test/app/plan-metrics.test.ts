@@ -93,8 +93,11 @@ const site = (key: string): (() => Layout) => MEASUREMENT_SITES.find((x) => x.ke
  */
 const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number; maxReview: number; known?: string[] }[] = [
   { key: 'suburb', minLots: 144, maxMerged: 0.0278, maxMergedOld: 0.0278, maxBackLand: 0.0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 1 },
-  { key: 'curv', minLots: 186, maxMerged: 0.0108, maxMergedOld: 0.0108, maxBackLand: 0.0118, maxRed: 1, maxOversized: 11, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 0, maxReview: 0 },
-  { key: 'L', minLots: 100, maxMerged: 0.0400, maxMergedOld: 0.0400, maxBackLand: 0.0, maxRed: 0, maxOversized: 5, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1 },
+  // Loop legs run to corners one lot deep from the edge (principles/corners.ts): no land is left red and there are 11 more lots,
+  // for three more large ones and two joined lots marked for review.
+  { key: 'curv', minLots: 197, maxMerged: 0.0051, maxMergedOld: 0.0051, maxBackLand: 0.0, maxRed: 0, maxOversized: 14, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
+  // The same: six more lots and none merged. To fix: a 1,273 m2 wedge at the bend stays a park, though lots could share it, and a lone semi is held.
+  { key: 'L', minLots: 106, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 4, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 0 },
   { key: 'narrow', minLots: 115, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'h10', minLots: 188, maxMerged: 0.0107, maxMergedOld: 0.0107, maxBackLand: 0.0, maxRed: 0, maxOversized: 17, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'g10', minLots: 181, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 11, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
