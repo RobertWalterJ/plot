@@ -496,9 +496,11 @@ export function lotFaults(l: GateLot, row: readonly Polygon[], params: Partial<V
   if (reflex > 0) out.push({ kind: 'notched', ref: l.id, detail: `${reflex} reflex corner(s) of ${p.reflexTurnDeg} degrees or more away from the street` });
   for (const f of lotShapeFaults(l, row, p)) out.push({ ...f, ref: l.id });
   for (const f of lotFormFaults(l, row, p, relief)) out.push({ ...f, ref: l.id });
-  // Front and back about parallel; a corner lot's two streets not meeting at a sharp angle either.
+  // A corner lot's two streets meet within the skew limit of parallel or at a clear corner, not at an angle between. A
+  // through lot may lie between converging streets (maintainer decision 2026-12-21): its house fronts one street and the
+  // other is its rear lot line, fenced; its width and angles are held by the shape checks above.
   const w = wedgeAngle(l.polygon.outer, row);
-  if (!(globalThis as any).__noWedge && w > p.sideSkewDeg + 1e-9 && (!l.corner || w < p.cornerFrontAngleDeg - 1e-9)) out.push({ kind: 'wedge', ref: l.id, detail: `two of its street frontages are ${w.toFixed(0)} degrees apart: neither parallel (within ${p.sideSkewDeg}) nor meeting at a corner (${p.cornerFrontAngleDeg} or more)` });
+  if (l.corner && w > p.sideSkewDeg + 1e-9 && w < p.cornerFrontAngleDeg - 1e-9) out.push({ kind: 'wedge', ref: l.id, detail: `two of its street frontages are ${w.toFixed(0)} degrees apart: neither parallel (within ${p.sideSkewDeg}) nor meeting at a corner (${p.cornerFrontAngleDeg} or more)` });
   return out;
 }
 

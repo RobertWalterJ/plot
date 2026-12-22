@@ -36,6 +36,36 @@ export const ccw = (r: Ring): Ring => (signedArea(r) < 0 ? [...r].reverse() : r)
 export const cw = (r: Ring): Ring => (signedArea(r) > 0 ? [...r].reverse() : r);
 export const polygon = (outer: Ring, holes: Ring[] = []): Polygon => ({ outer: ccw(outer), holes: holes.map(cw) });
 
+/** A point this close to the line of the edge before it lies on that line (m): ten times the Clipper lattice. */
+const SPIKE_TOL = 1e-5;
+
+/**
+ * A ring without zero-width spikes: a vertex where the outline runs out and straight back along itself (as a boolean
+ * union of pieces that touch along a line can leave) is dropped, and so are repeated points, until none is left. The
+ * area is unchanged; a spike's line along a street is no frontage.
+ */
+export function despikeRing(r: Ring): Ring {
+  let out = [...r];
+  for (let changed = true; changed && out.length >= 3; ) {
+    changed = false;
+    for (let i = 0; i < out.length && out.length >= 3; i++) {
+      const n = out.length, a = out[(i - 1 + n) % n]!, b = out[i]!, c = out[(i + 1) % n]!;
+      const abx = b.x - a.x, aby = b.y - a.y, bcx = c.x - b.x, bcy = c.y - b.y;
+      const lab = Math.hypot(abx, aby), lbc = Math.hypot(bcx, bcy);
+      const repeated = lab <= SPIKE_TOL;
+      // c turns back along ab: on its line, and the two edges point opposite ways.
+      const back = !repeated && lbc > SPIKE_TOL && Math.abs(abx * bcy - aby * bcx) / Math.max(lab, lbc) <= SPIKE_TOL && abx * bcx + aby * bcy < 0;
+      if (repeated || back) { out.splice(i, 1); changed = true; i--; }
+    }
+  }
+  return out.length >= 3 ? out : [];
+}
+
+/** A polygon with its rings despiked (despikeRing); holes left with no area are dropped. */
+export function despike(p: Polygon): Polygon {
+  return { outer: despikeRing(p.outer), holes: p.holes.map(despikeRing).filter((h) => h.length >= 3) };
+}
+
 export function rect(x0: number, y0: number, x1: number, y1: number): Polygon {
   return polygon([pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)]);
 }

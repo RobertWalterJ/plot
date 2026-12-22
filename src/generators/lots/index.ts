@@ -20,7 +20,7 @@
  * (rulesets/plot-design-defaults/lot-layout.json). Pure function.
  */
 import {
-  bounds, bufferLine, chordLength, closestOnSegment, difference, halfPlane, signedArea, intersection, labelPoint, offset as offsetPolys, pointInPolygon, polygonArea, pt, totalArea, union,
+  bounds, bufferLine, chordLength, closestOnSegment, despike, difference, halfPlane, signedArea, intersection, labelPoint, offset as offsetPolys, pointInPolygon, polygonArea, pt, totalArea, union,
   type Polygon, type Pt,
 } from '../../geometry/index.ts';
 import {
@@ -340,6 +340,7 @@ const BACK_LAND = 'Back land: no usable street frontage and no legal lot fits. U
 export const OPEN_SPACE_CANDIDATE = 'Open space candidate: fronts a street but no legal lot fits here. Use as park, landscape or walkway, or change the street layout.';
 export const BEHIND_LOTS = 'Land behind the lots, along the edge of the lot block: it joins the open space block beside it.';
 export const PENDING = 'Still working: street land with room for a lot, not yet searched for one.';
+export const PARKETTE = 'Parkette: the tip of a block where two streets converge, too narrow for a lot. Its streets meet at a point, so the lots beside it are through lots fenced along one street.';
 export const UNRESOLVED = 'Unresolved: fronts a street with room for a lot, but no legal lot could be cut here. Change the street layout or cut it by hand.';
 export const NO_PUBLIC_ACCESS = 'Block: wide enough for a park, but no public access (no frontage on a public street and no public walkway block to one).';
 export const FUTURE_BLOCK = 'Block held for future development: fronts a public street but is too short or irregular for a lot.';
@@ -461,6 +462,9 @@ interface AreaTable { total: number; at: (area: number) => number; /** Area from
 
 /** Spacing of the stations an area table samples (m): a search setting. */
 const AREA_STEP = 1;
+
+/** Share of its outline a block tip has on street (the rest is the side of the lot beside it): a shape setting, not a standard. */
+const TIP_STREET_SHARE = 0.5;
 
 /** Widths a peeled lot is tried at, as multiples of its typology's least frontage: a search setting, not a standard. */
 const PEEL_WIDTHS = [1, 1.15, 1.3, 1.5, 1.75];
@@ -1281,6 +1285,19 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * frontage it widens: it is not a lot-shaped piece the cutter missed.
    */
   const parkAtNeck = (q: Polygon) => openSpaceUse(q, rowUnion, openSpace) === 'park' && frontageOf(q, rowUnion) < leastFrontage + openSpace.accessWidth - 1e-9;
+  /** The angle (degrees, 0 to 90) between the lines of a piece's two longest street edges: small where two streets close
+   *  in on it (the street wraps round the tip as one run, so the runs alone cannot tell), near 90 at a square corner. */
+  const tipAngle = (q: Polygon): number => {
+    const r = q.outer, n = r.length;
+    const e = r.map((a, i) => ({ a, b: r[(i + 1) % n]! })).filter(({ a, b }) => fronts(a, b, input.row)).sort((x, y) => len(y.a, y.b) - len(x.a, x.b));
+    if (e.length < 2) return 0;
+    const [u, v] = e as [typeof e[0], typeof e[0]];
+    // A tip is bounded mostly by its two streets, each a straight side long enough to front a lot.
+    const per = r.reduce((t, a, i) => t + len(a, r[(i + 1) % n]!), 0);
+    if (len(v.a, v.b) < leastFrontage - 1e-9 || frontageOf(q, rowUnion) < TIP_STREET_SHARE * per) return 0;
+    const ux = u.b.x - u.a.x, uy = u.b.y - u.a.y, vx = v.b.x - v.a.x, vy = v.b.y - v.a.y;
+    return (Math.acos(Math.min(1, Math.abs(ux * vx + uy * vy) / ((Math.hypot(ux, uy) * Math.hypot(vx, vy)) || 1))) * 180) / Math.PI;
+  };
   /** Recut, with the mix counting exactly the lots it keeps. */
   const recut = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[], need = 1): boolean => {
     const mix = mixNow(), had = [...list];
@@ -1989,12 +2006,22 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     }
     splitLarge(built[pi]!, block);
     if (input.keepGroups !== false) keepGroups(built[pi]!, block);
+    // A zero-width spike the joins left on a leftover outline is no land and no frontage.
+    for (const r of rest) r.q = despike(r.q);
     for (const { q } of rest) {
+      if (q.outer.length < 3) continue;
       if (defer && tried(q)) { remnants.push({ polygon: q, kind: 'remnant', reason: PENDING }); continue; }
       // Street land with room for a lot that no legal lot could be cut from is a failure of the layout, shown as one
       // (SPEC 7.3): never passed off as a park. The person changes the street layout or cuts it by hand. The one
       // exception is a park behind a neck (parkAtNeck): a lot cut at the neck would landlock the park.
       if (!crumb(q) && frontageOf(q, rowUnion) >= leastFrontage - 1e-9 && polygonArea(q) >= leastArea - 1e-9 && !parkAtNeck(q)) {
+        // The tip of a block between two converging streets that no lot could be cut from is a parkette (maintainer
+        // decision 2026-12-21): its two streets close in on it, neither parallel nor meeting at a corner.
+        const w = tipAngle(q);
+        if (w > DEFAULT_VALIDITY_PARAMS.sideSkewDeg + 1e-9 && w < DEFAULT_VALIDITY_PARAMS.cornerFrontAngleDeg - 1e-9) {
+          remnants.push({ polygon: q, kind: 'block', use: 'landscape', reason: PARKETTE });
+          continue;
+        }
         remnants.push({ polygon: q, kind: 'remnant', reason: UNRESOLVED });
         continue;
       }

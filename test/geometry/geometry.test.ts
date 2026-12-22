@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import {
-  centroid, convexInside, difference, edgeDirections, intersection, offset, polygon, polygonArea, pt, rect, rotatePolygon, totalArea, union,
+  centroid, convexInside, despikeRing, difference, edgeDirections, intersection, signedArea, offset, polygon, polygonArea, pt, rect, rotatePolygon, totalArea, union,
 } from '../../src/geometry/index.ts';
 
 describe('geometry', () => {
@@ -53,5 +53,36 @@ describe('geometry', () => {
     expect(dirs).toHaveLength(2);
     expect(dirs[0]).toBeCloseTo(0, 9);
     expect(dirs[1]).toBeCloseTo(Math.PI / 2, 9);
+  });
+});
+
+describe('despike', () => {
+  const sq = [pt(0, 0), pt(10, 0), pt(10, 10), pt(0, 10)];
+  it('drops a spike out along an edge and back', () => {
+    const spiked = [pt(0, 0), pt(10, 0), pt(10, 4), pt(25, 4), pt(18, 4), pt(10, 4), pt(10, 10), pt(0, 10)];
+    const r = despikeRing(spiked);
+    expect(Math.abs(signedArea(r) - signedArea(sq))).toBeLessThan(1e-9);
+    expect(r.some((q) => q.x > 10)).toBe(false);
+  });
+  it('drops a spike running back along the edge it came from', () => {
+    const r = despikeRing([pt(0, 0), pt(10, 0), pt(4, 0), pt(10, 0), pt(10, 10), pt(0, 10)]);
+    // The run out to (10, 0) and back to (4, 0) goes; (4, 0) stays as a point along the edge.
+    expect(Math.abs(signedArea(r) - 100)).toBeLessThan(1e-9);
+    expect(r.filter((q) => q.x === 10 && q.y === 0)).toHaveLength(1);
+  });
+  it('keeps a ring with no spike as it is', () => {
+    expect(despikeRing(sq)).toEqual(sq);
+  });
+  it('never changes the area (property)', () => {
+    fc.assert(fc.property(fc.integer({ min: 1, max: 20 }), fc.integer({ min: 1, max: 20 }), fc.integer({ min: 0, max: 3 }), (len, at, side) => {
+      // A spike of `len` m out from the middle of one side of the square, at a point `at`/20 of the way along it.
+      const t = at / 21;
+      const edges = [[pt(0, 0), pt(10, 0), pt(0, -1)], [pt(10, 0), pt(10, 10), pt(1, 0)], [pt(10, 10), pt(0, 10), pt(0, 1)], [pt(0, 10), pt(0, 0), pt(-1, 0)]] as const;
+      const [a, b, n] = edges[side]!;
+      const base = pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t), tip = pt(base.x + n.x * len, base.y + n.y * len);
+      const ring = [...sq.slice(0, side + 1), base, tip, base, ...sq.slice(side + 1)];
+      const r = despikeRing(ring);
+      return Math.abs(signedArea(r) - 100) < 1e-9 && r.every((q) => q.x >= 0 && q.x <= 10 && q.y >= 0 && q.y <= 10);
+    }));
   });
 });
