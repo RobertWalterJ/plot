@@ -28,6 +28,8 @@ export interface BlockAsk {
   frontage?: number;
   /** Depth back from the street (m), where the use lines the street at one depth instead of filling a block. */
   depth?: number;
+  /** Least depth (m), for a block that runs through to a street behind and so has no houses to keep a yard from. */
+  through?: number;
   /** Rough location from the person. */
   at?: Pt;
 }
@@ -56,6 +58,10 @@ export const BLOCK_SEARCH = {
   shape: [0.6, 3.5],
   /** Longest front of a use that lines the street, as a share of its depth. */
   ribbon: 5,
+  /** Two blocks face each other across a street when their middles are within this many block depths. */
+  facing: 1.7,
+  /** Places tried for the first of a facing pair. */
+  pairs: 24,
   /** Spacing of the positions tried along a street (m). */
   step: 6,
   /** Metres of distance one square lot depth of stranded land is worth. */
@@ -111,28 +117,70 @@ function awayFrom(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] =
 }
 
 export function placeBlocks(at: BlockSite, asks: readonly BlockAsk[]): { placed: PlacedBlock[]; missed: BlockAsk[] } {
-  const d = at.lotDepth, placed: PlacedBlock[] = [], missed: BlockAsk[] = [];
+  const placed: PlacedBlock[] = [], missed: BlockAsk[] = [], list = inOrder(asks);
   let free = [...at.free];
-  for (const ask of inOrder(asks)) {
-    const away = awayFrom(at, ask, placed);
-    let best: { cost: number; polygon: Polygon } | null = null;
-    free.forEach((land) => {
-      if (polygonArea(land) < ask.area * (1 - BLOCK_SEARCH.area)) return;
-      const before = thin([land], d);
-      for (const c of candidates(at, land, ask, (m) => !!best && away(m) >= best.cost + d)) {
-        const cheap = away(middle(c.polygon)) + (ask.depth ? 0 : BLOCK_SEARCH.stretch) * Math.abs(Math.log(c.front / c.depth));
-        // Stranding only adds cost, so a place already dearer than the best needs no cutting.
-        if (best && cheap >= best.cost) continue;
-        const cost = cheap + (BLOCK_SEARCH.strand * Math.max(0, thin(difference([land], [c.polygon]), d) - before)) / (d * d);
-        if (!best || cost < best.cost) best = { cost, polygon: c.polygon };
+  const put = (ask: BlockAsk, polygon: Polygon) => { placed.push({ item: ask.item, use: ask.use, polygon }); free = difference(free, [polygon]); };
+  while (list.length) {
+    const ask = list.shift()!, away = awayFrom(at, ask, placed);
+    // A use that lines the street wants its next block across from it: the place where both fit comes first.
+    const mate = ask.depth && !ask.at && !placed.some((q) => q.use === ask.use) ? list.findIndex((o) => o.use === ask.use && !!o.depth && !o.at) : -1;
+    if (mate >= 0) {
+      const other = list[mate]!;
+      let pair: { cost: number; one: Polygon; two: Polygon } | null = null;
+      for (const one of places(at, free, ask, away)) {
+        if (pair && one.cost >= pair.cost) break;
+        const m = middle(one.polygon), two = bestPlace(at, difference(free, [one.polygon]), other, (q) => dist(q, m), ask.depth! * BLOCK_SEARCH.facing);
+        if (two && (!pair || one.cost + two.cost < pair.cost)) pair = { cost: one.cost + two.cost, one: one.polygon, two: two.polygon };
       }
-    });
-    const found = best as { cost: number; polygon: Polygon } | null;
-    if (!found) { missed.push(ask); continue; }
-    placed.push({ item: ask.item, use: ask.use, polygon: found.polygon });
-    free = difference(free, [found.polygon]);
+      const both = pair as { one: Polygon; two: Polygon } | null;
+      if (both) { list.splice(mate, 1); put(ask, both.one); put(other, both.two); continue; }
+    }
+    const found = bestPlace(at, free, ask, away);
+    if (found) put(ask, found.polygon); else missed.push(ask);
   }
   return { placed, missed };
+}
+
+interface Place { cost: number; polygon: Polygon }
+
+/** What a place strands, as metres of distance: strips too thin for a row of lots. */
+const stranded = (land: Polygon, cut: Polygon, d: number, before: number) => (BLOCK_SEARCH.strand * Math.max(0, thin(difference([land], [cut]), d) - before)) / (d * d);
+const cheapCost = (ask: BlockAsk, away: (m: Pt) => number, c: Candidate) => away(middle(c.polygon)) + (ask.depth ? 0 : BLOCK_SEARCH.stretch) * Math.abs(Math.log(c.front / c.depth));
+
+/** The best place for a block, or null. Places as dear as `limit` are not looked at. */
+function bestPlace(at: BlockSite, free: readonly Polygon[], ask: BlockAsk, away: (m: Pt) => number, limit = Infinity): Place | null {
+  const d = at.lotDepth;
+  let best: Place | null = null;
+  const top = () => best?.cost ?? limit;
+  for (const land of free) {
+    if (polygonArea(land) < ask.area * (1 - BLOCK_SEARCH.area)) continue;
+    const before = thin([land], d);
+    for (const c of candidates(at, land, ask, (m) => (best ? away(m) >= best.cost + d : away(m) >= limit))) {
+      const cheap = cheapCost(ask, away, c);
+      // Stranding only adds cost, so a place already dearer than the best needs no cutting.
+      if (cheap >= top()) continue;
+      const cost = cheap + stranded(land, c.polygon, d, before);
+      if (cost < top()) best = { cost, polygon: c.polygon };
+    }
+  }
+  return best;
+}
+
+/** Good places for a block, a few apart from each other, the best first. */
+function places(at: BlockSite, free: readonly Polygon[], ask: BlockAsk, away: (m: Pt) => number): Place[] {
+  const d = at.lotDepth, all: (Place & { land: Polygon; before: number })[] = [], out: Place[] = [];
+  for (const land of free) {
+    if (polygonArea(land) < ask.area * (1 - BLOCK_SEARCH.area)) continue;
+    const before = thin([land], d);
+    for (const c of candidates(at, land, ask, () => false)) all.push({ cost: cheapCost(ask, away, c), polygon: c.polygon, land, before });
+  }
+  for (const c of all.sort((x, y) => x.cost - y.cost)) {
+    if (out.length >= BLOCK_SEARCH.pairs) break;
+    const m = middle(c.polygon);
+    if (out.some((o) => dist(middle(o.polygon), m) < BLOCK_SEARCH.step * 2)) continue;
+    out.push({ polygon: c.polygon, cost: c.cost + stranded(c.land, c.polygon, d, c.before) });
+  }
+  return out.sort((x, y) => x.cost - y.cost);
 }
 
 /** Area of the convex outline of a ring (m2). */
@@ -178,6 +226,11 @@ function* candidates(at: BlockSite, land: Polygon, ask: BlockAsk, dear: (m: Pt) 
         const full = depthOf(land, mid, F.n) - half;
         if (full < 0.8 * d) continue;
         const depths = [...new Set([full + 1, full - d, ...S.depths.map((k) => k * d)].filter((x) => !ask.depth || (x >= ask.depth && x <= 1.25 * ask.depth)).concat(ask.depth ?? []).map((x) => Math.round(x * 10) / 10))].filter((x) => x >= 0.8 * d && x <= full + 1);
+        // A block with a street behind it needs no rear yard, so it may be shallower and take the land right through.
+        if (ask.depth && ask.through && full < ask.depth && full >= ask.through) {
+          const behind = pt(mid.x + F.n.x * (half + full + 2), mid.y + F.n.y * (half + full + 2));
+          if (at.streets.some((o) => o !== s && distToLine(behind, o.line) < o.width / 2 + 1)) depths.push(full + 1);
+        }
         for (const deep of depths) {
           let f = ask.area / deep;
           if (f < S.shape[0] * deep || f > longest * deep || f < (ask.frontage ?? 0) * 0.8) continue;

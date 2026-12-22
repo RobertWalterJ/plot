@@ -272,7 +272,8 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
   const between = (r: StreetLayout, placed: readonly PlacedBlock[]): BlockSite => landBetween({
     site, bulbRadius: input.bulbRadius, lotDepth: d, accessPoints: input.accessPoints,
     streets: r.centrelines.map((c) => ({ points: c.points, corner: c.corner ?? 0, width: spec(c).width, main: c.roadClass === input.collector.roadClass, court: !!c.culDeSac })),
-    taken: [...r.openSpace.map((o) => o.polygon), ...placed.map((b) => b.polygon)], parks: [...reserved, ...placed.filter((b) => b.use === 'park').map((b) => b.polygon)],
+    // Blocks may take land the cluster style left open between its groups of houses.
+    taken: [...r.openSpace.filter((o) => o.use !== 'conservation').map((o) => o.polygon), ...placed.map((b) => b.polygon)], parks: [...reserved, ...placed.filter((b) => b.use === 'park').map((b) => b.polygon)],
   });
   let got: { r: StreetLayout; placed: PlacedBlock[]; missed: BlockAsk[] } | null = null;
   const attempt = (first: readonly BlockAsk[], rest: readonly BlockAsk[]) => {
@@ -314,7 +315,9 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
     const first = [...large, ...again], next = attempt(first, asks.filter((a) => !first.includes(a)));
     if (next.missed.length < got.missed.length) got = next;
   }
-  return { ...got.r, blocks: got.placed, missed: got.missed };
+  const own = got.placed.map((b) => b.polygon);
+  const openSpace = own.length ? got.r.openSpace.flatMap((o) => (o.use === 'conservation' ? difference([o.polygon], own).filter((p) => offset([p], -2).length).map((p) => ({ ...o, polygon: p })) : [o])) : got.r.openSpace;
+  return { ...got.r, openSpace, blocks: got.placed, missed: got.missed };
 }
 
 /** Streets less the parts that run through a block, each cut end stopping on the centreline of the street round it. */

@@ -8,6 +8,8 @@ import { DEFAULTS } from '../defaults.ts';
 import { loadCombined, roadClasses } from '../rulesets.ts';
 import { freeEnds } from '../streets.ts';
 import { useStore } from '../store.ts';
+import { BLOCK_USES, type BlockUse } from '../../principles/blocks.ts';
+import { BLOCK_LABELS } from '../brief.ts';
 import { useUi } from '../uiStore.ts';
 import { LotDetail } from './LotDetail.tsx';
 import { MassingDetail } from './MassingDetail.tsx';
@@ -67,7 +69,8 @@ export function SelectionCard() {
   const { x: left, y: top } = cardRect(s, viewport, tall);
   const hasDetails = kind === 'lot' || kind === 'massing' || kind === 'remnant' || kind === 'block';
 
-  const title = kind === 'spot' ? 'Spot elevation' : kind === 'lot' ? `Lot ${lot!.number}` : kind === 'massing' ? `Apartments ${massing!.id}` : kind === 'remnant' ? 'Remnant' : kind === 'stall' ? 'Stall'
+  const placed = remnant?.planned ? fabric?.placed?.find((b) => b.id === remnant.planned) : undefined;
+  const title = kind === 'spot' ? 'Spot elevation' : kind === 'lot' ? `Lot ${lot!.number}` : kind === 'massing' ? `Apartments ${massing!.id}` : kind === 'remnant' ? placed?.label ?? 'Remnant' : kind === 'stall' ? 'Stall'
     : kind === 'street' ? `Street ${doc.streets.findIndex((x) => x.id === street!.id) + 1}` : kind === 'edge' ? `Edge ${selection.edge! + 1}` : block!.name;
 
   return (
@@ -101,8 +104,23 @@ export function SelectionCard() {
         )}
         {kind === 'remnant' && (
           <>
-            <dl className="facts"><dt>Area</dt><dd>{fmt(polygonArea(remnant!.polygon))} m{'\u00b2'}</dd></dl>
-            <p className="small" data-testid="remnant-reason">{remnant!.reason}</p>
+            <dl className="facts"><dt>Area</dt><dd>{fmt(polygonArea(remnant!.polygon))} m{'\u00b2'}</dd>
+              {placed && placed.homes > 0 && <><dt>Homes</dt><dd>{placed.homes}</dd></>}
+              {placed && placed.floor > 0 && <><dt>Shop floor</dt><dd>{Math.round(placed.floor)} m{'\u00b2'}</dd></>}
+              {placed && placed.students > 0 && <><dt>Students</dt><dd>{placed.students}</dd></>}
+            </dl>
+            {placed?.estimated && <p className="muted small">Estimated from the block layout. Enter your own figures in the block list.</p>}
+            {placed && (
+              <>
+                <label className="field"><span>Use</span>
+                  <select value={placed.use} onChange={(e) => st().setPlannedUse(placed.id, e.target.value as BlockUse)} data-testid="card-block-use">
+                    {BLOCK_USES.map((u) => <option key={u} value={u}>{BLOCK_LABELS[u]}</option>)}
+                  </select>
+                </label>
+                <div className="row"><button onClick={() => st().startPlacingBlock({ block: placed.id })} data-testid="card-block-move">Move</button></div>
+              </>
+            )}
+            <p className="small" hidden={!!placed} data-testid="remnant-reason">{remnant!.reason}</p>
           </>
         )}
         {kind === 'stall' && (

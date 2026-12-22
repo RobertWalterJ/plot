@@ -167,7 +167,7 @@ const KIND_LABEL: Record<string, string> = {
   detached: 'Detached residential', 'semi-detached': 'Semi-detached residential', townhouse: 'Multiple attached residential',
 };
 
-interface BlockEntry { number: number; purpose: string; poly: Polygon; openIdx?: number }
+interface BlockEntry { number: number; purpose: string; poly: Polygon; openIdx?: number; /** Set on a block placed for the block list. */ use?: string }
 
 const sideOutside = (a: Pt, b: Pt): 'above' | 'below' => {
   const p = placeAlong(a, b, { side: 'above', gap: 1, height: 1 });
@@ -200,6 +200,10 @@ export function draftLandUse(input: DraftPlanSheetInput, blocks: BlockEntry[]): 
   add('open', 'Park or open space', 'OPEN SPACE', blocks.filter((b) => b.purpose === 'OPEN SPACE').map((b) => b.poly), blocks.filter((b) => b.purpose === 'OPEN SPACE').length);
   add('streets', 'Roads', null, input.roads.row, null);
   add('walkways', 'Other: walkways', 'WALKWAY', blocks.filter((b) => b.purpose === 'WALKWAY').map((b) => b.poly), blocks.filter((b) => b.purpose === 'WALKWAY').length);
+  for (const use of new Set(blocks.filter((b) => b.use).map((b) => b.purpose))) {
+    const own = blocks.filter((b) => b.use && b.purpose === use);
+    add(`block:${own[0]!.use}`, `Block: ${use.toLowerCase()}`, use, own.map((b) => b.poly), own.length);
+  }
   add('remnants', 'Other: remnant blocks', 'REMNANT', blocks.filter((b) => b.purpose === 'REMNANT').map((b) => b.poly), blocks.filter((b) => b.purpose === 'REMNANT').length);
   const used = rows.reduce((s, r) => s + r.area, 0);
   const gap = siteArea - used;
@@ -450,7 +454,8 @@ export function buildDraftPlanSheet(input0: DraftPlanSheetInput): { drawing: Dra
   let bn = continueFrom;
   (input.openSpace ?? []).forEach((p, i) => blocks.push({ number: ++bn, purpose: 'OPEN SPACE', poly: p, openIdx: i }));
   for (const w of input.walkways ?? []) for (const p of w.polygon) blocks.push({ number: ++bn, purpose: 'WALKWAY', poly: p });
-  for (const p of [...input.lots.remnants.map((r) => r.polygon), ...input.roads.remnants]) blocks.push({ number: ++bn, purpose: 'REMNANT', poly: p });
+  for (const r of input.lots.remnants) blocks.push(r.planned && r.use ? { number: ++bn, purpose: r.use.replace(/_/g, ' ').toUpperCase(), poly: r.polygon, use: r.use } : { number: ++bn, purpose: 'REMNANT', poly: r.polygon });
+  for (const p of input.roads.remnants) blocks.push({ number: ++bn, purpose: 'REMNANT', poly: p });
 
   const ctx: Ctx = { input, style, blocks, curves: [], refBearing: input.referenceBearing === false ? null : referenceBearing(input.site.outer, step) };
   const schedule = draftLandUse(input, blocks);

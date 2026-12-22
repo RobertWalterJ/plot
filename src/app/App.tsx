@@ -52,6 +52,7 @@ export function handleKey(e: KeyboardEvent): void {
     else if (hasSelection(s.selection as Record<string, unknown>) || ui.highlight.length) { s.select({}); ui.setHighlight([]); }
     else if (s.placingStation) useStore.setState({ placingStation: false });
     else if (s.placingAccess) useStore.setState({ placingAccess: false });
+    else if (s.placingBlock) useStore.setState({ placingBlock: null });
     else if (s.streetDraft) s.cancelStreet();
     else if (s.drawing) s.cancelDrawing();
     return;

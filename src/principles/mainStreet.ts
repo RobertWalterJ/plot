@@ -147,6 +147,23 @@ export function mainStreetBlock(input: MainStreetInput): MainStreetPlan | null {
   return { buildings, parking, walkways, yard, built: Math.min(1, lined / f.length), shops: buildings.reduce((s, b) => s + b.shops, 0), liveWork: buildings.filter((b) => b.kind === 'live_work').length };
 }
 
+/** A street beside a block: its line and right-of-way width. */
+export interface BesideStreet { points: readonly Pt[]; width: number }
+
+/**
+ * Lay a block out on the widest street beside it. The front steps down from the site entry nearest the block, so blocks
+ * facing each other across the street match. Null where no street passes the block.
+ */
+export function mainStreetOn(block: Polygon, streets: readonly BesideStreet[], entries: readonly Pt[], params: MainStreetParams): MainStreetPlan | null {
+  const o = block.outer, c = pt(o.reduce((s, q) => s + q.x, 0) / o.length, o.reduce((s, q) => s + q.y, 0) / o.length);
+  // A side is on a street when its middle is at the street line.
+  const beside = streets.filter((s) => o.some((a, i) => { const b = o[(i + 1) % o.length]!; return Math.hypot(b.x - a.x, b.y - a.y) > params['width.shop'] && nearest(pt((a.x + b.x) / 2, (a.y + b.y) / 2), s.points) < s.width / 2 + 1.5; }));
+  const front = [...beside].sort((a, b) => b.width - a.width || nearest(c, a.points) - nearest(c, b.points))[0];
+  if (!front) return null;
+  const junction = [...entries].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0] ?? front.points[0]!;
+  return mainStreetBlock({ block, street: front.points, junction, others: beside.filter((s) => s !== front).map((s) => s.points), params });
+}
+
 /** Area of the block no part of the plan accounts for, and area counted twice (m2): both are zero in a sound plan. */
 export function mainStreetFaults(block: Polygon, plan: MainStreetPlan): { gap: number; overlap: number } {
   const all = [...plan.buildings.map((b) => b.polygon), ...plan.parking, ...plan.walkways, ...plan.yard];

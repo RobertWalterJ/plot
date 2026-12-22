@@ -211,7 +211,7 @@ export interface MixRow {
 /** What a block of land that is not lots is for. */
 export type LandUse = 'park' | 'walkway' | 'landscape' | 'conservation' | 'commercial' | 'mixed_use' | 'apartment' | 'stacked_townhouse' | 'back_to_back_townhouse' | 'condo_townhouse' | 'school' | 'stormwater' | 'future' | 'undecided';
 
-export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse }
+export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** The placed block of the brief this is, by id. */ planned?: string }
 
 /**
  * When a leftover block counts as a deliberate park or walkway block. Generator parameters (design judgement),
@@ -295,6 +295,8 @@ const SWING_WIDTHS = [1, 2] as const;
 const EDGE_TOUCH = 1e-3;
 /** Change in a block's covered area (m²) allowed when its short edges close up: points a hair off the outline move onto it. A lattice setting. */
 const TIDY_AREA = 1e-3;
+/** Land a new lot may take from outside the piece it was cut from (m2): the lattice only. */
+const SPILL = 1e-3;
 /** Edges under this many times the gate's shortest edge close up when a block is tidied, where every lot still passes: a search setting. */
 const TIDY_EDGE = 2;
 /** Two outline points closer than this (m) are one point of the boolean lattice. */
@@ -1505,6 +1507,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     return (Math.acos(Math.min(1, Math.abs(ux * vx + uy * vy) / ((Math.hypot(ux, uy) * Math.hypot(vx, vy)) || 1))) * 180) / Math.PI;
   };
   /** Recut, with the mix counting exactly the lots it keeps. */
+  /** A new lot must stay on the land it was cut from: a line made straight across an inside corner takes land that is not there. */
+  const spills = (made: readonly Built[], land: Polygon) => made.some((b) => totalArea(difference([b.lot.polygon], [land])) > SPILL);
   const recut = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[], need = 1): boolean => {
     const mix = mixNow(), had = [...list];
     const ok = recutRaw(q, list, block, opens, need);
@@ -1541,7 +1545,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
           const open: Polygon[] = [];
           const ok = pieces.filter((x) => !again.includes(x)).every((piece) => homePieces([piece], trial, opens, q, undo)
             || (strandable(piece) && (open.push(piece), true)));
-          if (ok && !fabricBad(trial, trial.filter((x) => made.includes(x) || x.lot.merged))) {
+          if (ok && !spills(made, q) && !fabricBad(trial, trial.filter((x) => made.includes(x) || x.lot.merged))) {
             list.push(...made);
             for (const b of made) tally(b, 1);
             backOpen.push(...open, ...again);
@@ -1611,7 +1615,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       // still on a street with room for a lot is cut again next round.
       const ok = pooled.filter((x) => !again.includes(x)).every((piece) => homePieces([piece], trial, opens, q, undo)
             || (strandable(piece) && (open.push(piece), true)));
-      if (ok && !fabricBad(trial, trial.filter((x) => made.includes(x) || x.lot.merged))) {
+      if (ok && !spills(made, q) && !fabricBad(trial, trial.filter((x) => made.includes(x) || x.lot.merged))) {
         list.push(...made);
         for (const b of made) tally(b, 1);
         backOpen.push(...open, ...again);
@@ -1636,7 +1640,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (fabricBad(trial, got.lots)) { D?.push(tag + ' fabric'); continue; }
       const undo: (() => void)[] = [];
       const pieces = [...band.rest, ...got.rest.map((r) => ({ outer: r, holes: [] }))].filter((x) => polygonArea(x) > DUST);
-      if (homePieces(pieces, trial, opens, q, undo) && !fabricBad(trial, trial.filter((x) => got.lots.includes(x) || x.lot.merged))) {
+      if (homePieces(pieces, trial, opens, q, undo) && !spills(got.lots, q) && !fabricBad(trial, trial.filter((x) => got.lots.includes(x) || x.lot.merged))) {
         list.push(...got.lots);
         for (const b of got.lots) tally(b, 1);
         return true;

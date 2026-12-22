@@ -968,6 +968,47 @@ try {
   }
 
 
+  // Phase 17: the block list. Ask for blocks, lay them out, read back what was placed, change a use, and undo.
+  {
+    const SHOTS = process.env.E2E_SHOT_DIR ?? '/tmp/plot-shots';
+    mkdirSync(SHOTS, { recursive: true });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 2 });
+    const pg = await ctx.newPage();
+    await guardNetwork(pg, {});
+    const errs = [];
+    pg.on('pageerror', (e) => errs.push(String(e)));
+    pg.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    await pg.goto(url);
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+    await pg.keyboard.press('Control+k');
+    await pg.getByTestId('palette-input').fill('sample suburb');
+    await pg.getByTestId('palette-input').press('Enter');
+    const settledBlocks = async () => { await pg.waitForTimeout(400); await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 120000 }); };
+    await settledBlocks();
+    await pg.getByTestId('pattern-chip-curvilinear').click();
+    for (const use of ['mixed_use', 'apartment', 'park']) await pg.getByTestId('brief-add').selectOption(use);
+    await pg.getByTestId('brief-count').first().fill('2');
+    check((await pg.getByTestId('brief-item').count()) === 3 && /2 of 2 not placed/.test(await pg.getByTestId('brief-status').first().innerText()), 'the block list says what is not placed yet');
+    await pg.getByTestId('brief-propose').click();
+    await settledBlocks();
+    const said = await pg.getByTestId('brief-status').allInnerTexts();
+    check(said.every((t) => /placed, /.test(t) && !/not placed/.test(t)), `every block asked for is placed (${said.join(' | ')})`);
+    const shops = await pg.getByTestId('shop-demand').innerText();
+    check(/Local demand/.test(shops) && /Outside demand/.test(shops), 'the shop estimate gives local demand and says what needs outside demand');
+    await pg.getByTestId('nearby-homes').fill('5000');
+    check((await pg.getByTestId('shop-demand').getAttribute('data-level')) === 'local', 'homes nearby count toward local demand');
+    await pg.getByTestId('nearby-homes').fill('');
+    await settledBlocks();
+    await pg.mouse.move(1200, 860);
+    await pg.screenshot({ path: `${SHOTS}/p17-blocks.png` });
+    await pg.getByTestId('brief-use').nth(1).selectOption('condo_townhouse');
+    await settledBlocks();
+    check(/1 placed/.test(await pg.getByTestId('brief-status').nth(1).innerText()), 'a placed block takes a new use and stays placed');
+    await pg.keyboard.press('Escape');
+    check(errs.length === 0, `no page errors in the block list (${errs.join('; ')})`);
+    await ctx.close();
+  }
+
   // Phase 7c: streets meet the boundary only at access points. With none set, Propose streets asks for one and draws
   // nothing; on the L-shaped fixture with its two invented access points it proposes a network joined to them.
   {

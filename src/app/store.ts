@@ -16,7 +16,9 @@ import { snapToBoundary, type SiteAccess } from './access.ts';
 import type { ConstraintStatus, PdfItemState, PdfReviewResult, SurveyReviewResult, SurveyReviewState } from '../survey/types.ts';
 import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referenceFromImport, rotateGeorefAbout, shiftPolygon, surveyOrigin, type SurveyPreview } from './georefTools.ts';
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
-import { applyPattern, curvedStreets, gridStreets } from './pattern.ts';
+import { applyPattern, blocksOnStreets, curvedStreets, gridStreets } from './pattern.ts';
+import { editItem, removeItem, splitBlock, type BriefItem } from './brief.ts';
+import type { BlockUse } from '../principles/blocks.ts';
 import { findPattern } from '../principles/presets.ts';
 import { DEFAULTS } from './defaults.ts';
 import { defaultPresetIds } from './docmodel.ts';
@@ -181,6 +183,8 @@ interface Store {
   placingStation: boolean;
   /** Placing an access point on the site boundary (SPEC 4.4). */
   placingAccess: boolean;
+  /** Placing blocks of the brief by clicking: the list item, or one block already placed. */
+  placingBlock: { item: string } | { block: string } | null;
   /** Custom rulesets, and a counter that changes when one in use changes (so generators rerun). */
   customs: CustomEntry[];
   rulesetRev: number;
@@ -302,6 +306,16 @@ interface Store {
   /** Access points (SPEC 4.4): place one on the boundary, change, remove, or use a suggestion. */
   startPlacingAccess: () => void;
   placeAccess: (p: Pt | null) => void;
+  /** The block brief (SPEC 24 step 5): the blocks the person needs, and where they go. */
+  addBrief: (use: BlockUse) => void;
+  updateBrief: (id: string, patch: Partial<Omit<BriefItem, 'id'>>) => void;
+  removeBrief: (id: string) => void;
+  setNearbyHomes: (n: number) => void;
+  /** Fit the brief's blocks on the streets as they are, every one or one item's. */
+  placeBrief: () => void;
+  setPlannedUse: (id: string, use: BlockUse) => void;
+  startPlacingBlock: (what: { item: string } | { block: string }) => void;
+  placeBlockAt: (p: Pt) => void;
   updateAccessPoint: (id: string, patch: Partial<Omit<SiteAccess, 'id'>>) => void;
   removeAccessPoint: (id: string) => void;
   /** Set a lot line's role (SPEC 4.5); null or the auto role clears the override. */
@@ -385,6 +399,7 @@ export const useStore = create<Store>((set, get) => ({
   streetHasArc: false,
   placingStation: false,
   placingAccess: false,
+  placingBlock: null,
   customs: loadCustoms(),
   rulesetRev: 0,
   rulesetEditorOpen: false,
@@ -568,7 +583,7 @@ export const useStore = create<Store>((set, get) => ({
   loadScenario: (id) => {
     const sc = get().scenarios.find((x) => x.id === id);
     if (!sc) return;
-    set({ drawing: null, streetDraft: null, streetVia: null, placingStation: false, placingAccess: false, selection: {}, live: null, liveStreets: null });
+    set({ drawing: null, streetDraft: null, streetVia: null, placingStation: false, placingAccess: false, placingBlock: null, selection: {}, live: null, liveStreets: null });
     get().run(`Load scenario ${sc.name}`, structuredClone(migrateDoc(sc.snapshot)), `scenario:${Date.now()}`);
     get().fit();
   },
@@ -687,14 +702,40 @@ export const useStore = create<Store>((set, get) => ({
     get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned } : {}) }, `curved:${newId('k')}`);
   },
   setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => ({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
-  startPlacingStation: () => set({ placingStation: true, streetDraft: null, drawing: null, selection: {} }),
-  startPlacingAccess: () => set({ placingAccess: true, placingStation: false, streetDraft: null, drawing: null, selection: {} }),
+  startPlacingStation: () => set({ placingStation: true, placingAccess: false, placingBlock: null, streetDraft: null, drawing: null, selection: {} }),
+  startPlacingAccess: () => set({ placingAccess: true, placingStation: false, placingBlock: null, streetDraft: null, drawing: null, selection: {} }),
   placeAccess: (p) => {
     const { doc } = get();
     set({ placingAccess: false });
     if (!p || doc.boundary.length < 3) return;
     const at = snapToBoundary(p, doc.boundary).at;
     get().run('Add access point', { accessPoints: [...doc.accessPoints, { id: newId('a'), at, externalClass: 'local', movement: 'full' }] }, `access:${newId('k')}`);
+  },
+  addBrief: (use) => get().run('Add block', { brief: [...get().doc.brief, { id: newId('b'), use, count: 1, area: null }] }, `brief-add:${newId('k')}`),
+  updateBrief: (id, patch) => get().run('Block list', editItem(get().doc, id, patch), `brief:${id}:${Object.keys(patch)[0]}`),
+  removeBrief: (id) => { get().run('Remove block', removeItem(get().doc, id), `brief-remove:${id}`); set({ selection: {} }); },
+  setNearbyHomes: (n) => get().run('Homes nearby', { nearbyHomes: Math.max(0, Math.round(n) || 0) }, 'nearby-homes'),
+  placeBrief: () => {
+    const { doc } = get();
+    if (doc.boundary.length < 3 || !doc.streets.length) return;
+    const r = blocksOnStreets(doc, loadCombined(defaultPresetIds(doc)));
+    set({ message: r.notes.join(' '), selection: {} });
+    get().run('Place blocks', { planned: r.planned }, `brief-place:${newId('k')}`);
+  },
+  setPlannedUse: (id, use) => { get().run('Block use', splitBlock(get().doc, id, newId('b'), { use }), `planned-use:${id}`); },
+  startPlacingBlock: (placingBlock) => set({ placingBlock, placingStation: false, placingAccess: false, streetDraft: null, drawing: null, message: '' }),
+  placeBlockAt: (at) => {
+    const { doc, placingBlock: what } = get();
+    set({ placingBlock: null, selection: {} });
+    if (!what) return;
+    const next = 'block' in what ? splitBlock(doc, what.block, newId('b'), { at }) : editItem(doc, what.item, { at });
+    const item = 'block' in what ? next.planned.find((p) => p.id === what.block)?.item : what.item, had = next.planned.filter((p) => p.item === item).length;
+    // With no blocks laid out yet the place is only remembered; otherwise the item's blocks move there now.
+    if (!item || !had) { get().run('Block location', next, `brief-at:${newId('k')}`); return; }
+    const r = blocksOnStreets({ ...doc, ...next }, loadCombined(defaultPresetIds(doc)), item);
+    if (r.planned.filter((p) => p.item === item).length < had) { set({ message: 'The block does not fit near there on these streets. It stays where it was.' }); return; }
+    set({ message: r.notes.join(' ') });
+    get().run('Move block', { ...next, planned: r.planned }, `brief-at:${newId('k')}`);
   },
   updateAccessPoint: (id, patch) => {
     const { doc } = get();

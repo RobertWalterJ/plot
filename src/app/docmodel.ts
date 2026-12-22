@@ -157,6 +157,8 @@ export interface Doc {
   /** The blocks the person needs (SPEC 24 step 5), and the blocks placed for them. Lots keep off those. */
   brief: BriefItem[];
   planned: PlannedBlock[];
+  /** Homes near the site, outside it, that would use its shops: entered by the person for the shop estimate. */
+  nearbyHomes: number;
   /** The person's lot line roles (SPEC 4.5), each replacing the auto role of one lot line. */
   lotLineRoles: LotLineOverride[];
   /** The survey and title constraint review (SPEC section 21), or null when no survey was reviewed. */
@@ -241,6 +243,7 @@ export const freshDoc = (): Doc => ({
   openSpace: [],
   brief: [],
   planned: [],
+  nearbyHomes: 0,
   lotLineRoles: [],
   survey: null,
   ground: null,
@@ -279,6 +282,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.openSpace = sanitiseOpenSpace(r.openSpace);
   merged.brief = sanitiseBrief(r.brief);
   merged.planned = sanitisePlanned(r.planned);
+  merged.nearbyHomes = typeof r.nearbyHomes === 'number' && r.nearbyHomes > 0 ? Math.round(r.nearbyHomes) : 0;
   merged.lotLineRoles = sanitiseLotLineRoles(r.lotLineRoles);
   merged.ground = sanitiseGround(r.ground);
   merged.grading = mergeGrading(r.grading);

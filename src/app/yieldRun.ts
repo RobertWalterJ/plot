@@ -50,7 +50,10 @@ const sumArea = (ps: readonly Polygon[]) => ps.reduce((s, p) => s + polygonArea(
 
 /** The yield of the layout as it stands: land budget from the generated blocks, units from the lots and apartments. Null with no lots or apartments. */
 export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric: FabricResult): YieldResult | null {
-  if (doc.boundary.length < 3 || fabric.metrics.units === 0) return null;
+  // Blocks placed for the block list add their homes, shops and land.
+  const placed = fabric.placed ?? [], homeBlocks = placed.filter((b) => b.homes > 0), shopFloor = placed.reduce((s, b) => s + b.floor, 0);
+  const other = placed.filter((b) => !b.homes && b.use !== 'park' && b.use !== 'stormwater');
+  if (doc.boundary.length < 3 || fabric.metrics.units + homeBlocks.length === 0) return null;
   const s = doc.yield;
   const gross = polygonArea({ outer: doc.boundary, holes: [] });
   const blocks = doc.zones.children.filter((c) => c.kind === 'block');
@@ -65,14 +68,14 @@ export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric
   const parkBlocks = sumArea(fabric.remnants.filter((r) => r.use === 'park').map((r) => r.polygon));
   const park = totalArea(fabric.openSpace) + area('open_space') + parkBlocks;
   if (park > 0) takeouts.push({ kind: 'park', area: { value: park, from: 'layout', ref: 'open space and park blocks' } });
-  const swm = area('swm_facility');
+  const swm = area('swm_facility') + sumArea(placed.filter((b) => b.use === 'stormwater').map((b) => b.polygon));
   if (swm > 0) takeouts.push({ kind: 'stormwater', area: { value: swm, from: 'layout', ref: 'stormwater blocks' } });
   for (const t of s.takeouts) takeouts.push({ kind: t.kind, percentOfGross: t.percent });
 
   const parkingArea = fabric.parking.reduce((a, p) => a + (blocks.find((b) => b.id === p.blockId) ? polygonArea(blocks.find((b) => b.id === p.blockId)!.geometry) : 0), 0);
   const aptBlocks = new Map<string, Polygon>();
   for (const m of fabric.massings) aptBlocks.set(m.blockId, m.polygon);
-  const residential = fabric.lots.reduce((a, l) => a + l.area, 0) + sumArea([...aptBlocks.values()]);
+  const residential = fabric.lots.reduce((a, l) => a + l.area, 0) + sumArea([...aptBlocks.values()]) + sumArea(homeBlocks.map((b) => b.polygon));
 
   const typ = new Map(doc.lotMix.typologies.map((t) => [t.id, t]));
   const rows: UnitMixRow[] = [];
@@ -84,12 +87,17 @@ export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric
   }
   const aptUnits = fabric.massings.reduce((a, m) => a + m.units, 0);
   if (aptUnits > 0) rows.push({ id: 'apartment', label: 'Apartments', count: aptUnits, from: 'layout', category: PPU_CATEGORY.apartment, gfaPerUnitM2: fabric.massings.reduce((a, m) => a + m.gfa, 0) / aptUnits });
+  for (const b of homeBlocks) {
+    const upper = b.plan && b.estimated ? b.plan.buildings.reduce((s, x) => s + x.upper, 0) : null;
+    rows.push({ id: `block:${b.id}`, label: `${b.label} block`, count: b.homes, from: 'layout', category: PPU_CATEGORY[b.use.endsWith('townhouse') ? 'townhouse' : 'apartment'], gfaPerUnitM2: upper !== null ? upper / b.homes : s.gfaPerUnit[b.use.endsWith('townhouse') ? 'townhouse' : 'apartment'] ?? s.gfaPerUnit.detached });
+  }
   const rules = (() => { try { return loadCombined(defaultPresetIds(doc)); } catch { return undefined; } })();
   const m = doc.principles.massing;
   return computeYield({
     id: 'layout', label: 'Current layout',
-    land: { gross: { value: gross, from: 'layout', ref: 'site boundary' }, takeouts, nonResidentialBlocks: parkingArea > 0 ? [{ label: 'Parking blocks', area: { value: parkingArea, from: 'layout', ref: 'parking blocks' } }] : [], residentialArea: { value: residential, from: 'layout', ref: 'lots and apartment blocks' } },
+    land: { gross: { value: gross, from: 'layout', ref: 'site boundary' }, takeouts, nonResidentialBlocks: [...(parkingArea > 0 ? [{ label: 'Parking blocks', area: { value: parkingArea, from: 'layout' as const, ref: 'parking blocks' } }] : []), ...other.map((b) => ({ label: `${b.label} block`, area: { value: polygonArea(b.polygon), from: 'layout' as const, ref: 'block list' } }))], residentialArea: { value: residential, from: 'layout', ref: 'lots and apartment blocks' } },
     units: rows,
+    ...(shopFloor > 0 ? { nonResidentialGfaM2: { value: shopFloor, from: 'layout' as const, ref: 'shop floor in the block list' } } : {}),
     ppu: { kind: 'ruleset', rules: torontoPpuRules() },
     rules,
     ruleContext: { labelDensity: m.labelDensity ?? 0, labelUnits: m.labelUnits ?? 0, overlayHeight: m.overlayHeight ?? 0, overlayStoreys: m.overlayStoreys ?? 0 },

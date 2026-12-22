@@ -13,6 +13,8 @@ import { MixBar } from './MixBar.tsx';
 import { MixPanel } from './MixPanel.tsx';
 import { More } from './More.tsx';
 import { ParamsPanel } from './ParamsPanel.tsx';
+import type { FabricResult } from '../subdivide.ts';
+import { BlocksPanel } from './BlocksPanel.tsx';
 import { PatternChips, PatternCurves, PatternGrid } from './PatternPanel.tsx';
 import { PrinciplesPanel } from './PrinciplesPanel.tsx';
 import { ReliefPanel } from './ReliefPanel.tsx';
@@ -225,6 +227,7 @@ export function LayoutCard() {
             <>
               <StreetsPanel />
               <section className="panel" aria-label="Pattern"><h2>Pattern</h2><PatternChips /><PatternCurves /></section>
+              <BlocksPanel />
               <More id="layout-mix" label="Housing mix">
                 <MixBar />
                 <section className="panel"><h2>Mix details</h2><MixPanel /></section>
@@ -244,6 +247,12 @@ export function LayoutCard() {
   );
 }
 
+/** Homes on the lots and in the blocks placed for the block list, and their density over the same land. */
+const homesIn = (f: FabricResult) => {
+  const units = f.metrics.units + (f.placed ?? []).reduce((s, b) => s + b.homes, 0);
+  return { units, perHa: f.metrics.lotBlockArea ? units / (f.metrics.lotBlockArea / 10000) : 0 };
+};
+
 /** The figures the strip shows, each with its Why. The strip itself is plain text. */
 function FigureRows() {
   const mode = useStore((s) => s.doc.mode);
@@ -252,7 +261,7 @@ function FigureRows() {
   const setWhy = useUi((s) => s.setWhy);
   const rows: [string, string | number, StatId][] = mode === 'subdivision'
     ? (fabric ? [
-      ['Lots', fabric.metrics.lots, 'lots'], ['Units', fabric.metrics.units, 'units'], ['Units/ha', fabric.metrics.unitsPerHa.toFixed(1), 'density'],
+      ['Lots', fabric.metrics.lots, 'lots'], ['Units', homesIn(fabric).units, 'units'], ['Units/ha', homesIn(fabric).perHa.toFixed(1), 'density'],
       ...(fabric.parking.length > 0 ? [['Stalls', fabric.stalls, 'stalls'] as [string, number, StatId]] : []), ['Relief', fabric.metrics.relief, 'relief'],
     ] : [])
     : (layout ? [
@@ -434,8 +443,8 @@ export function ResultsStrip({ inline = false }: { inline?: boolean }) {
     return (
       <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale ? '1' : '0'} data-resolving={resolving ? '1' : '0'} data-progress={progress} data-gate-faults={fabric.validity?.filter((f) => !f.review).length ?? 0} data-leftover-faults={fabric.validity?.filter((f) => !f.review && !SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-shape-faults={fabric.validity?.filter((f) => !f.review && SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-review-lots={fabric.lots.filter((l) => l.review).length}>
         {cell('Lots', m.lots, 'strip-lots')}
-        {cell('Units', m.units, 'strip-units')}
-        {cell('Units/ha', m.unitsPerHa.toFixed(1), 'strip-density')}
+        {cell('Units', homesIn(fabric).units, 'strip-units')}
+        {cell('Units/ha', homesIn(fabric).perHa.toFixed(1), 'strip-density')}
         {fabric.parking.length > 0 && cell('Stalls', fabric.stalls, 'strip-stalls')}
         {cell('Relief', m.relief, 'strip-relief')}
         {more}

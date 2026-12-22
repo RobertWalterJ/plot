@@ -1,0 +1,83 @@
+# Methods for Plot's estimates
+
+How Plot works out each number that is an estimate, where the method comes from, and what it leaves out. A figure measured from the drawing (an area, a length, a count of lots) is not listed. Every value is a rule in `rulesets/` with its source, so it can be changed without changing the method.
+
+These estimates are for early planning. None replaces a traffic study, a retail market study or an appraisal.
+
+## 1. Local shop demand
+
+**Question.** How much of the shop floor in the layout could homes nearby support, and how much needs outside demand?
+
+**Homes counted.** Homes on the site, plus the homes nearby that the person enters. Homes nearby are taken to hold as many people as homes on the site.
+
+**Two methods, shown as a range:**
+
+| Method | Formula | Value |
+|---|---|---|
+| Floor space per person | people x local floor space each | 0.84 m² (9 sq ft) a person |
+| Household spending | homes x main street floor space each | 0.63 m² (6.75 sq ft) a home |
+
+- **Floor space per person** is the usual method in Ontario retail studies: people x typical floor space each, less what they buy elsewhere (capture), plus trade from outside (inflow), less shops already there. Altus Group (Oakville, 2022) gives about 3,600 sq ft for 400 residents. urbanMetrics (Mississauga, 2022, Figure 5-2) gives 17.0 sq ft a person for neighbourhood shops and services, 9.25 after capture. Plot uses the lower of the two, after capture.
+- **Household spending** is: income x share disposable (60%) x share spent on retail (35%) x share spent close to home (15%), divided by the sales a shop needs for each square foot. The CNU article works this through for Cambridge, Massachusetts: 75,000 US dollars of income and 350 dollars a square foot give 4,444 homes for 30,000 sq ft.
+
+**Outside demand.** Shop floor past the top of the range. Plot does not estimate it. For context, the CNU article says 25 to 75% of a main street's trade is generally local, and up to 100% in an isolated new community:
+
+| Middle of the local demand range, as a share of the shop floor | What Plot says |
+|---|---|
+| Shop floor is within the top of the range | Within local demand |
+| 25% or more | Needs outside demand; common for a main street |
+| Under 25% | Needs more outside demand than usual; a market study would test it |
+
+Plot informs and never limits.
+
+**Worked example.** 200 homes of 2.5 people support 126 m² (spending) to 420 m² (per person). Of 2,000 m² of shops, 1,580 m² needs outside demand.
+
+**Left out.** Existing shops nearby, incomes, walking distance, passing traffic, jobs nearby, and vacancy. The spending example is American and from 2004; it is a ratio of income to sales, so inflation matters less than local differences. The Mississauga study's text gives 563,800 sq ft where its table adds to 569,800; Plot's note uses the table.
+
+**Sources.** [Altus Group, Oakville](https://www.oakville.ca/getmedia/0538db2a-a90f-446d-bafe-e778ac03476a/da-141514-RetailandServiceNeedsAssessmentReport.pdf); [urbanMetrics, Mississauga](https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf); [CNU, How to calculate demand for retail](https://www.cnu.org/node/3455); [CNU, A primer on retail types](https://www.cnu.org/publicsquare/primer-retail-types-and-urban-centers). Open question Y30.
+
+## 2. What a mixed use block holds
+
+Used where the person gives no figures of their own. The block is laid out first (SPEC Phase 17), then:
+
+- shop floor = ground floor of the mixed use buildings x 0.8 (the rest is lobby, stairs and service) + half the ground floor of each live-work unit
+- homes = upper floors x efficiency / average home size, plus one for each live-work unit
+
+Efficiency and average home size are the project's own massing settings (0.8 and 70 m² to start). Building dimensions and their sources are in `plot-design-defaults/main-street.json`. **Left out:** a parking check. Open question Y29.
+
+## 3. Traffic on the streets
+
+Vehicles a day on each street = homes, shops and students x a daily trip rate, sent by the shortest route to an access point. Two cases are run (nearest access point; nearest on the highest class of road) and the larger is kept.
+
+| Use | Trips a day |
+|---|---|
+| House, semi or street townhouse | 9.43 a home |
+| Home in an apartment, mixed use or townhouse block | 6.74 a home |
+| Shops | 39.84 for each 100 m² |
+| School | 2.10 a student |
+
+**Source.** ITE Trip Generation, 11th edition, as reprinted by the City of Portland; the manual itself was not read. **Left out:** traffic passing through, trips between uses on the site, transit, walking. Open questions Y24 and Y25.
+
+## 4. People, jobs and density
+
+- People = homes x persons per unit for the kind of home (City of Toronto Development Charges Background Study, `rulesets/ppu`).
+- Jobs are entered by the person. Plot does not estimate jobs from shop floor.
+- Density = homes, or people and jobs, over gross, net developable or net residential land, compared with the target the person picks (Growth Plan 2019 or Provincial Planning Statement 2024).
+
+**Left out:** persons per unit outside Toronto, which may differ.
+
+## 5. Parkland
+
+The rates and caps of the Planning Act (sections 42 and 51.1) or Toronto Municipal Code Chapter 415, applied to the land and homes in the layout. The rules are transcribed law; the result is an estimate because land value and the homes that count are the person's to confirm.
+
+## 6. Quick yield
+
+With no layout: parcel area less takeouts, then homes from a density, a floor space index or a lot size. Each input is a low, likely and high value, and the low case takes whichever end gives fewer homes. The starting values are Plot's assumptions, all editable.
+
+## 7. Block sizes
+
+A block asked for with no size takes a starting size from `plot-design-defaults/blocks.json`. The school and shop sizes come from extracts of published criteria that have not been read in full; the rest are Plot's choices. Open question Y28.
+
+## Adding a method
+
+State the question, the formula, each value with its source, a worked example, what is left out, and the open question number. A test should repeat the worked example.

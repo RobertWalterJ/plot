@@ -7,7 +7,7 @@ import { drawLayout, fillAlpha, fillPolys, hatchPattern, labelBox, mixHex, monoF
 import { DEFAULTS } from './defaults.ts';
 import type { Street } from './docmodel.ts';
 import type { LotColour, View } from './store.ts';
-import type { BlockGradientOut, BlockParking, PlacedLot, PlacedMassing } from './subdivide.ts';
+import type { BlockGradientOut, BlockParking, PlacedBrief, PlacedLot, PlacedMassing } from './subdivide.ts';
 import { colours, resolvedTheme, type Colours } from './theme.ts';
 
 /** Fill for a block by its program. */
@@ -46,6 +46,8 @@ export interface SubScene {
   blocks: { id: string; polygon: Polygon; program?: ProgramKind; name: string }[];
   lots: PlacedLot[];
   remnants: { polygon: Polygon; use?: LandUse; reason?: string }[];
+  /** Blocks placed for the brief: labelled, with the buildings of a mixed use block. */
+  placed?: PlacedBrief[];
   parking: BlockParking[];
   row: Polygon[];
   streets: Street[];
@@ -186,6 +188,20 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.strokeStyle = pending ? C.access : C.outline;
     g.stroke();
     g.setLineDash([]);
+  }
+
+  for (const b of s.placed ?? []) if (b.plan) {
+    fillPolys(g, b.plan.yard, v, C.open);
+    fillPolys(g, b.plan.parking, v, C.parking);
+    fillPolys(g, b.plan.walkways, v, C.walkway);
+    g.lineWidth = 0.8;
+    g.strokeStyle = C.outline;
+    for (const x of b.plan.buildings) {
+      fillPolys(g, [x.polygon], v, x.kind === 'mixed_use' ? landFill(C, 'mixed_use') : mixHex(C.town, C.apartment, 0.35));
+      g.beginPath();
+      ringPath(g, x.polygon.outer, v);
+      g.stroke();
+    }
   }
 
   if (v.scale >= DEFAULTS.envelopeScale && s.showEnvelopes !== false) {

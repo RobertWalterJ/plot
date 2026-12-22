@@ -110,6 +110,71 @@
       },
       "status": "open-question",
       "value": 5000
+    },
+    {
+      "id": "design.block.shops.perPerson",
+      "title": "Shops and services one resident supports locally",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Altus Group, Retail and Service Needs Assessment, 2163 and 2169 Sixth Line, Oakville (July 2022)",
+        "clause": "4.2.1, Figure 13",
+        "text": "About 400 residents support up to about 3,600 square feet of convenience-oriented commercial space: 9 square feet, or 0.84 m2, each. The urbanMetrics study for 4099 Erin Mills Parkway, Mississauga (November 2022), Figure 5-2, gives 569,800 square feet for 61,600 residents once shopping elsewhere is taken off: 9.25 square feet each."
+      },
+      "status": "open-question",
+      "value": 0.84
+    },
+    {
+      "id": "design.block.shops.perHomeSpending",
+      "title": "Main street shops one home supports, from spending",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Congress for the New Urbanism, How to calculate demand for retail (Steuteville, March 2004)",
+        "clause": "Worked example",
+        "text": "30,000 square feet needs the main street spending of 4,444 households: 6.75 square feet, or 0.63 m2, each (60% of income disposable, 35% of that on retail, 15% of that close to home, at 350 dollars of sales a square foot)."
+      },
+      "status": "open-question",
+      "value": 0.63
+    },
+    {
+      "id": "design.block.shops.localShareLow",
+      "title": "Share of a main street's trade from nearby homes: low",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Congress for the New Urbanism, How to calculate demand for retail (Steuteville, March 2004)",
+        "clause": "Local share",
+        "text": "Generally the share of support that must be local ranges from 25 to 75 percent; for isolated retail in a new community it may be 100 percent."
+      },
+      "status": "open-question",
+      "value": 25
+    },
+    {
+      "id": "design.block.shops.localShareHigh",
+      "title": "Share of a main street's trade from nearby homes: high",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Congress for the New Urbanism, How to calculate demand for retail (Steuteville, March 2004)",
+        "clause": "Local share",
+        "text": "Generally the share of support that must be local ranges from 25 to 75 percent; for isolated retail in a new community it may be 100 percent."
+      },
+      "status": "open-question",
+      "value": 75
+    },
+    {
+      "id": "design.block.shops.cornerStoreHomes",
+      "title": "Homes one corner store needs",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Congress for the New Urbanism, A primer on retail types and urban centers",
+        "clause": "Corner stores",
+        "text": "A corner store of 1,500 to 3,000 square feet needs about 1,000 homes within walking distance, fewer on a road with heavy passing traffic."
+      },
+      "status": "open-question",
+      "value": 1000
     }
   ]
 }

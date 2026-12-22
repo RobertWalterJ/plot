@@ -92,17 +92,18 @@ const missedNote = (missed: readonly BlockAsk[]) => {
 };
 
 /** The brief's blocks on the streets as they stand (none is moved): the blocks placed, and notes on what found no room. */
-export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset): { planned: PlannedBlock[]; notes: string[] } {
-  const asks = blockAsks(doc.brief ?? []), site = polygon([...doc.boundary]);
+export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: string): { planned: PlannedBlock[]; notes: string[] } {
+  const asks = blockAsks((doc.brief ?? []).filter((b) => !only || b.id === only)), site = polygon([...doc.boundary]);
+  const kept = only ? (doc.planned ?? []).filter((p) => p.item !== only) : [];
   const widths = doc.streets.map((s) => rowWidth(rules, s.roadClass) ?? 0), wide = Math.max(...widths);
   const bulb = resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: doc.streets[0]?.roadClass ?? '' })?.value ?? 0;
   const reserved = (doc.openSpace ?? []).map((o) => ({ p: polygon([...o.ring]), use: o.use }));
   const r = blocksBetween({
     site, bulbRadius: bulb, lotDepth: designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity),
     streets: doc.streets.map((s, i) => ({ points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, width: widths[i]!, main: widths[i] === wide, court: !!s.culDeSac })),
-    accessPoints: solverAccess(doc.accessPoints ?? [], doc.boundary), taken: [...reserved.map((o) => o.p), ...constraintInputs(doc.survey).holes], parks: reserved.filter((o) => o.use === 'park').map((o) => o.p),
+    accessPoints: solverAccess(doc.accessPoints ?? [], doc.boundary), taken: [...reserved.filter((o) => o.use !== 'conservation').map((o) => o.p), ...kept.map((k) => polygon([...k.ring])), ...constraintInputs(doc.survey).holes], parks: reserved.filter((o) => o.use === 'park').map((o) => o.p),
   }, asks);
-  return { planned: plannedFrom(r.placed, () => newId('p')), notes: missedNote(r.missed) };
+  return { planned: [...kept, ...plannedFrom(r.placed, () => newId('p'))], notes: missedNote(r.missed) };
 }
 
 type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned'>>;

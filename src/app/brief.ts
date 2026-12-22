@@ -48,15 +48,18 @@ export function blockAsks(brief: readonly BriefItem[]): BlockAsk[] {
     // The frontage goes with the default size: a person who sets a smaller school has their own site in mind.
     const frontage = b.use === 'school' && b.area === null ? resolve(RULES, 'design.block.frontage.school').value : undefined;
     // Mixed use lines the main street at the depth of its typology instead of filling a pad.
-    const depth = b.use === 'mixed_use' ? mainStreetDepth(mainStreetParams()) : undefined;
-    return Array.from({ length: b.count }, () => ({ item: b.id, use: b.use, area, ...(depth ? { depth } : {}), ...(frontage ? { frontage } : {}), ...(b.at ? { at: b.at } : {}) }));
+    const main = mainStreetParams(), depth = b.use === 'mixed_use' ? mainStreetDepth(main) : undefined;
+    return Array.from({ length: b.count }, () => ({ item: b.id, use: b.use, area, ...(depth ? { depth, through: depth - main['setback.rear'] } : {}), ...(frontage ? { frontage } : {}), ...(b.at ? { at: b.at } : {}) }));
   });
 }
 
 export const plannedFrom = (placed: readonly PlacedBlock[], id: () => string): PlannedBlock[] => placed.map((p) => ({ id: id(), item: p.item, use: p.use, ring: p.polygon.outer }));
 
-/** Homes in a block of an item, and the vehicle trips a day it makes, from the figures the person gave. */
-export function blockLoad(item: BriefItem | undefined): { homes: number; trips: number } {
+/** What a block holds, as the person gave it. Mixed use left blank is estimated from its layout (subdivide.ts). */
+export interface BlockHolds { use: BlockUse; homes?: number; floor?: number; students?: number }
+
+/** Homes in a block and the vehicle trips a day it makes. */
+export function blockLoad(item: BlockHolds | undefined): { homes: number; trips: number } {
   if (!item) return { homes: 0, trips: 0 };
   const rate = (id: string) => resolve(TRAFFIC_DEFAULTS, `design.traffic.${id}`).value;
   const homes = HOME_USES.includes(item.use) ? item.homes ?? 0 : 0;
@@ -75,9 +78,68 @@ export function briefReport(brief: readonly BriefItem[], planned: readonly Plann
   });
 }
 
-/** Trips are counted only from figures the person gave: the uses with none. */
+/** Trips are counted from figures the person gave, and from the layout of a mixed use block: the uses with neither. */
 export const uncounted = (brief: readonly BriefItem[]): BriefItem[] => brief.filter((b) => b.count > 0
-  && ((HOME_USES.includes(b.use) && !b.homes) || (SHOP_USES.includes(b.use) && !b.floor) || (b.use === 'school' && !b.students)));
+  && b.use !== 'mixed_use' && ((HOME_USES.includes(b.use) && !b.homes) || (SHOP_USES.includes(b.use) && !b.floor) || (b.use === 'school' && !b.students)));
+
+export interface ShopDemand {
+  floor: number;
+  /** Homes counted: on the site and nearby. */
+  homes: number;
+  /** Shop floor those homes would support (m2), low to high, by the two methods in docs/METHODS.md. */
+  low: number;
+  high: number;
+  /** Shop floor past what the homes support (m2): it needs outside demand. */
+  outside: number;
+  /** Local trade alone, a mix usual for a main street, or more outside trade than usual. */
+  level: 'local' | 'mixed' | 'outside';
+  text: string;
+}
+
+/**
+ * Shop floor against local demand: homes on the site and those the person says are nearby (docs/METHODS.md). What is
+ * past it depends on outside demand, which Plot cannot measure, so this informs and never limits. Null with no shops.
+ */
+export function shopDemand(floor: number, onSite: number, personsPerHome: number, nearby: number): ShopDemand | null {
+  if (!(floor > 0)) return null;
+  const rule = (k: string) => resolve(RULES, `design.block.shops.${k}`).value;
+  const homes = onSite + nearby, a = homes * rule('perHomeSpending'), b = homes * personsPerHome * rule('perPerson'), low = Math.min(a, b), high = Math.max(a, b);
+  const outside = Math.max(0, floor - high), usual = rule('localShareLow') / 100;
+  // Judged on the middle of the range, so the generous method alone never makes a layout look usual.
+  const level = outside <= 0 ? 'local' : (low + high) / 2 / floor >= usual ? 'mixed' : 'outside';
+  const n = (v: number) => Math.round(v).toLocaleString('en-CA'), m2 = (v: number) => `${n(v)} m\u00b2`;
+  const local = `Local demand: ${n(homes)} homes ${nearby > 0 ? 'on the site and nearby' : 'on the site'} would support about ${n(low)} to ${m2(high)} of shops and services.`;
+  const share = `${rule('localShareLow')} to ${rule('localShareHigh')}%`;
+  const rest = level === 'local' ? ` The ${m2(floor)} here is within that.`
+    : ` Outside demand: the other ${m2(outside)} of the ${m2(floor)} here needs passing traffic, visitors or homes elsewhere. ${level === 'mixed' ? `A main street usually draws ${share} of its trade locally, so this mix is common.` : `That is more than usual: a main street generally draws ${share} of its trade locally. A market study would test it.`}`;
+  const store = homes < rule('cornerStoreHomes') ? ` One corner store alone usually needs about ${n(rule('cornerStoreHomes'))} homes or a busy road.` : '';
+  return { floor, homes, low, high, outside, level, text: local + rest + store };
+}
+
+type BriefState = { brief: BriefItem[]; planned: PlannedBlock[] };
+
+/** Change an item: its blocks follow a new use, and blocks past a smaller count are given up. */
+export function editItem(s: BriefState, id: string, patch: Partial<Omit<BriefItem, 'id'>>): BriefState {
+  const brief = s.brief.map((b) => (b.id === id ? { ...b, ...patch } : b)), item = brief.find((b) => b.id === id);
+  if (!item) return s;
+  let n = 0;
+  return { brief, planned: s.planned.flatMap((p) => (p.item !== id ? [p] : n++ < item.count ? [{ ...p, use: item.use }] : [])) };
+}
+
+export const removeItem = (s: BriefState, id: string): BriefState => ({ brief: s.brief.filter((b) => b.id !== id), planned: s.planned.filter((p) => p.item !== id) });
+
+/** Give one placed block a line of its own in the list, so it can take its own use or place. */
+export function splitBlock(s: BriefState, id: string, own: string, patch: Partial<Omit<BriefItem, 'id' | 'count'>>): BriefState {
+  const block = s.planned.find((p) => p.id === id), item = block && s.brief.find((b) => b.id === block.item);
+  if (!block || !item) return s;
+  const alone = item.count <= 1, key = alone ? item.id : own;
+  const { homes, floor, students, ...base } = item;
+  // Another use holds different things, so what the person gave for the old one does not carry over.
+  const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(homes ? { homes } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}) };
+  const next: BriefItem = { ...base, ...holds, ...patch, id: key, count: 1 };
+  const brief = alone ? s.brief.map((b) => (b.id === item.id ? next : b)) : [...s.brief.map((b) => (b.id === item.id ? { ...b, count: b.count - 1 } : b)), next];
+  return { brief, planned: s.planned.map((p) => (p.id === id ? { ...p, item: key, use: next.use } : p)) };
+}
 
 const isUse = (u: unknown): u is BlockUse => (BLOCK_USES as readonly unknown[]).includes(u);
 const isPt = (p: unknown): p is Pt => !!p && Number.isFinite((p as Pt).x) && Number.isFinite((p as Pt).y);

@@ -416,3 +416,11 @@ details.quiet.group > summary { cursor: pointer; font-family: var(--font-mono); 
 .survey-list .tgrid > select { min-width: 0; width: 100%; }
 .survey-list .tgrid > input[type='text'] { grid-column: 1 / -1; margin-top: 0; }
 .survey-list .acts > label { width: 72px; flex: none; }
+
+/* The block list: one line for each kind of block. */
+.brief-item { border-bottom: 1px solid var(--rule); padding: 6px 0; }
+.brief-item .row { flex-wrap: nowrap; margin-bottom: 2px; }
+.brief-item .row select { flex: 1; min-width: 0; }
+.brief-item .row input[type='number'] { width: 56px; }
+.brief-go { margin-top: 8px; }
+.notice { border-left: 2px solid var(--red); padding-left: 8px; }

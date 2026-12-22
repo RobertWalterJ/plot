@@ -72,7 +72,7 @@ welcome.
   relief) and a relief schedule that sorts deviations into within and
   beyond the limits the user sets.
 
-The full design and phase plan are in [SPEC.md](SPEC.md).
+The full design and phase plan are in [SPEC.md](SPEC.md). How each estimate is worked out, with sources and limits, is in [docs/METHODS.md](docs/METHODS.md).
 
 ## Try it
 

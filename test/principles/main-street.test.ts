@@ -85,6 +85,7 @@ describe('blocks the person asked for', () => {
     expect(report.map((l) => l.short)).toEqual(['Give a size.', '1 of 1 not placed.']);
     expect(sanitiseBrief([{ id: 'x', use: 'casino', count: 1 }, null, 3])).toEqual([]);
     expect(sanitisePlanned([{ id: 'x', item: 'y', use: 'park', ring: [{ x: 0, y: 0 }] }])).toEqual([]);
-    expect(uncounted(brief).map((b) => b.use)).toEqual(['mixed_use', 'apartment']);
+    // Mixed use is counted from its own layout where the person gives no figures.
+    expect(uncounted(brief).map((b) => b.use)).toEqual(['apartment']);
   });
 });

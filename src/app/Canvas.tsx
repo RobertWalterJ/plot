@@ -52,6 +52,7 @@ export function Canvas() {
   const streetCurve = useStore((s) => s.streetCurve);
   const placingStation = useStore((s) => s.placingStation);
   const placingAccess = useStore((s) => s.placingAccess);
+  const placingBlock = useStore((s) => s.placingBlock);
   const terrain = useStore((s) => s.terrain);
   const grade = useStore((s) => s.grade);
   const terrainView = useUi((s) => s.terrainView);
@@ -229,6 +230,8 @@ export function Canvas() {
       st.placeStation(w);
     } else if (st.placingAccess) {
       st.placeAccess(w);
+    } else if (st.placingBlock) {
+      st.placeBlockAt(w);
     } else if (st.streetDraft) {
       if (e.evt.detail >= 2) { setHover(null); st.finishStreet(); return; }
       const draft = st.streetDraft;
@@ -284,7 +287,7 @@ export function Canvas() {
           onMouseUp={onMouseUp}
           onMouseLeave={() => { pan.current = null; setHover(null); setHoverEdge(null); setHoverBlock(undefined); }}
           onWheel={onWheel}
-          style={{ cursor: drawing || streetDraft || placingStation || placingAccess || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
+          style={{ cursor: drawing || streetDraft || placingStation || placingAccess || placingBlock || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
         >
           <Layer listening={false}>
             <Shape
@@ -296,6 +299,7 @@ export function Canvas() {
                   blocks: blocks.map((b) => ({ id: b.id, polygon: b.geometry, program: b.program?.kind, name: b.name })),
                   lots: sub.fabric?.lots ?? [],
                   remnants: sub.fabric?.remnants ?? [],
+                  placed: sub.fabric?.placed ?? [],
                   parking: sub.fabric?.parking ?? [],
                   row: sub.roads?.row ?? [],
                   streets,
@@ -416,7 +420,7 @@ export function Canvas() {
                 />
               );
             })}
-            {subMode && !drawing && !streetDraft && !placingStation && streets.map((st) => {
+            {subMode && !drawing && !streetDraft && !placingStation && !placingBlock && streets.map((st) => {
               const sel = selection.street === st.id;
               const flat = (smooth.get(st.id) ?? st.points).flatMap((p) => { const q = worldToScreen(p, view); return [q.x, q.y]; });
               return (
@@ -516,6 +520,7 @@ export function Canvas() {
         <span>{barLen >= 1000 ? `${barLen / 1000} km` : `${barLen} m`}</span>
       </div>}
       {placingStation && <div className="hint">Click the canvas to place the station. Esc cancels.</div>}
+      {placingBlock && <div className="hint">Click where the block should go. Esc cancels.</div>}
       {placingAccess && <div className="hint">Click on the site boundary to place an access point. Esc cancels.</div>}
       {streetDraft && <div className="hint">{streetVia ? 'Click the end of the curve.' : streetCurve ? 'Curve on: click a point the curve passes through, then its end.' : 'Click to add street nodes. Hold Alt for a curve.'} Double-click or press Enter to finish. Esc cancels.</div>}
       {drawing && <div className="hint">Click to add nodes. Click the first node or press Enter to close. Esc cancels. Hold Shift for 15{'\u00b0'} steps.</div>}

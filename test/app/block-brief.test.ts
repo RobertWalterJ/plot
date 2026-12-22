@@ -1,0 +1,101 @@
+/**
+ * The block list from asking to lots (SPEC Phase 17, section 24 step 5): blocks are placed, the lots keep off them, the
+ * land still tiles, and what each block holds reaches traffic, yield and the shop estimate. The site is synthetic.
+ */
+import { describe, expect, it } from 'vitest';
+import { intersection, polygon, polygonArea, totalArea, union } from '../../src/geometry/index.ts';
+import { blockAsks, briefReport, editItem, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
+import { DEFAULTS } from '../../src/app/defaults.ts';
+import { bindingFor, centrelinesOf, defaultPresetIds, type Doc } from '../../src/app/docmodel.ts';
+import { blocksOnStreets, curvedStreets } from '../../src/app/pattern.ts';
+import { loadCombined, roadClasses } from '../../src/app/rulesets.ts';
+import { SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE } from '../../src/app/sample.ts';
+import { computeFabric, computeRoads } from '../../src/app/subdivide.ts';
+import { yieldFromLayout } from '../../src/app/yieldRun.ts';
+import { landUseSchedule } from '../../src/drafting/subdivisionPlan.ts';
+import { findPattern } from '../../src/principles/presets.ts';
+import { fabricRequest, layoutStreets } from '../fabricChecks.ts';
+
+const item = (id: string, use: BriefItem['use'], more: Partial<BriefItem> = {}): BriefItem => ({ id, use, count: 1, area: null, ...more });
+const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+const BRIEF = [item('mu', 'mixed_use', { count: 2 }), item('apt', 'apartment', { homes: 60 }), item('park', 'park')];
+
+const layouts = new Map<string, ReturnType<typeof lay>>();
+/** Each style is laid out once for the whole file. */
+const laid = (style: 'hierarchy' | 'grid' | 'cluster') => { if (!layouts.has(style)) layouts.set(style, lay(style, BRIEF)); return layouts.get(style)!; };
+const lay = (style: 'hierarchy' | 'grid' | 'cluster', brief: BriefItem[]) => {
+  const base = layoutStreets([...SAMPLE_SUBURB_SITE], 'propose', 'curvilinear', style, SAMPLE_SUBURB_ACCESS).doc;
+  const ask: Doc = { ...base, brief, openSpace: [], streets: [] }, ids = defaultPresetIds(ask);
+  const r = curvedStreets(ask, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids));
+  const doc: Doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned }, roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea });
+  return { doc, roads, fab: computeFabric(fabricRequest(doc, roads)) };
+};
+
+for (const style of ['hierarchy', 'grid', 'cluster'] as const) {
+  describe(`blocks asked for, ${style} style`, () => {
+    const { doc, roads, fab } = laid(style);
+    it('places every block, and reports each one', () => {
+      expect(briefReport(doc.brief, doc.planned).map((l) => [l.placed, l.short])).toEqual([[2, null], [1, null], [1, null]]);
+    });
+    it('still tiles the land, with no block on a street or under a lot', () => {
+      const all = [...fab.lots.map((l) => l.polygon), ...fab.remnants.map((r) => r.polygon)], sum = all.reduce((s, p) => s + polygonArea(p), 0);
+      // Micrometre rounding along kilometres of lot and block line: the bound the other whole-site partitions use.
+      expect(Math.abs(sum - totalArea(union(all)))).toBeLessThan(1e-3);
+      const blocks = fab.placed!.map((b) => b.polygon);
+      expect(totalArea(intersection(blocks, roads.row))).toBeLessThan(1e-3);
+      expect(totalArea(intersection(blocks, fab.lots.map((l) => l.polygon)))).toBeLessThan(1e-3);
+    });
+    it('keeps lots for houses round the blocks', () => expect(fab.lots.length).toBeGreaterThan(40));
+    it('lays the mixed use blocks out facing each other across the main street', () => {
+      const mu = fab.placed!.filter((b) => b.use === 'mixed_use');
+      expect(mu.every((b) => !!b.plan && b.estimated && b.homes > 0 && b.floor > 0)).toBe(true);
+      const mid = (r: readonly { x: number; y: number }[]) => ({ x: r.reduce((s, p) => s + p.x, 0) / r.length, y: r.reduce((s, p) => s + p.y, 0) / r.length });
+      expect(dist(mid(mu[0]!.polygon.outer), mid(mu[1]!.polygon.outer))).toBeLessThan(90);
+    });
+    it('counts the homes, shops and trips of the blocks', () => {
+      const y = yieldFromLayout(doc, roads, fab)!, homes = fab.placed!.reduce((s, b) => s + b.homes, 0);
+      expect(y.byKey['units.total']!.value).toBe(fab.metrics.units + homes);
+      expect(y.land.nonResidentialM2 + y.land.takeoutM2 + y.land.netResidentialM2).toBeLessThanOrEqual(y.land.grossM2 + 1);
+      expect(fab.placed!.find((b) => b.use === 'apartment')!.trips).toBeGreaterThan(0);
+      const s = landUseSchedule({ site: polygon([...doc.boundary]), roads, lots: fab as never });
+      expect(s.rows.find((r) => r.key === 'block:mixed_use')?.count).toBe(2);
+    });
+  });
+}
+
+describe('editing the block list', () => {
+  const state = { brief: [item('a', 'mixed_use', { count: 2, floor: 500 })], planned: ['p', 'q'].map((id) => ({ id, item: 'a', use: 'mixed_use' as const, ring: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }] })) };
+  it('gives one block its own line when its use changes, and keeps the count true', () => {
+    const r = splitBlock(state, 'q', 'b', { use: 'apartment' });
+    expect(r.brief.map((b) => [b.id, b.use, b.count, b.floor])).toEqual([['a', 'mixed_use', 1, 500], ['b', 'apartment', 1, undefined]]);
+    expect(briefReport(r.brief, r.planned).every((l) => l.short === null)).toBe(true);
+  });
+  it('gives up blocks past a smaller count, and all of them with the item', () => {
+    expect(editItem(state, 'a', { count: 1 }).planned.map((p) => p.id)).toEqual(['p']);
+    expect(removeItem(state, 'a')).toEqual({ brief: [], planned: [] });
+  });
+  it('reads back what it saves', () => expect(sanitiseBrief(JSON.parse(JSON.stringify(state.brief)))).toEqual(state.brief));
+  it('moves one block near a chosen place and leaves the others where they are', () => {
+    const { doc } = laid('hierarchy'), rules = loadCombined(defaultPresetIds(doc)), at = { x: 330, y: 150 };
+    const next = { ...doc, ...editItem(doc, 'apt', { at }) }, r = blocksOnStreets(next, rules, 'apt');
+    expect(r.planned.filter((p) => p.item !== 'apt')).toEqual(doc.planned.filter((p) => p.item !== 'apt'));
+    const near = (d: typeof r.planned) => Math.min(...d.find((p) => p.item === 'apt')!.ring.map((q) => dist(q, at)));
+    expect(near(r.planned)).toBeLessThanOrEqual(near(doc.planned));
+  });
+  it('asks for every block with a size', () => expect(blockAsks([...BRIEF, item('pond', 'stormwater')]).length).toBe(4));
+});
+
+describe('shop floor against demand', () => {
+  // Worked by hand from docs/METHODS.md: 200 homes of 2.5 people.
+  it('gives local demand by both methods, and says the rest needs outside demand', () => {
+    const d = shopDemand(2000, 200, 2.5, 0)!;
+    expect([d.low, d.high, d.outside].map((v) => Math.round(v))).toEqual([126, 420, 1580]);
+    expect(d.level).toBe('outside');
+    expect(d.text).toContain('Outside demand');
+  });
+  it('treats a usual mix of local and outside trade as common', () => expect(shopDemand(1000, 200, 2.5, 0)!.level).toBe('mixed'));
+  it('counts homes nearby, and is quiet when the floor is within local demand', () => {
+    expect(shopDemand(2000, 200, 2.5, 5000)!.level).toBe('local');
+    expect(shopDemand(0, 200, 2.5, 0)).toBeNull();
+  });
+});

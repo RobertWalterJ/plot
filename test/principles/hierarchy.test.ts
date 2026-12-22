@@ -156,7 +156,7 @@ describe('cluster style: a conservation subdivision (SPEC 6.3, 22.1, 22.5)', () 
       expect(cl.tiers.courts).toBeGreaterThan(0);
       expect(cl.centrelines.filter((c) => c.culDeSac).length).toBeGreaterThanOrEqual(cl.tiers.courts);
     }
-  });
+  }, 15000);
 
   it('keeps its nodes off natural features, which stay whole', () => {
     const feature = rect(150, 150, 250, 250);

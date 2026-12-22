@@ -1,7 +1,7 @@
 import { roomiest } from './lotKit.ts';
 import { bounds, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
-import type { Lot, LotResult } from '../generators/lots/index.ts';
+import type { LandUse, Lot, LotResult } from '../generators/lots/index.ts';
 import type { MassingResult } from '../generators/massing/index.ts';
 import type { MidblockResult } from '../principles/midblock.ts';
 import { coordArea, ringCentroidLocal, type Drawing } from './drawing.ts';
@@ -89,7 +89,10 @@ export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'road
   const walk = (input.walkways ?? []).flatMap((w) => w.polygon);
   // Conservation blocks (cluster style) are their own category; the other numbered blocks stay together.
   const cons = input.lots.remnants.filter((r) => r.use === 'conservation').map((r) => r.polygon);
-  const remn = [...input.lots.remnants.filter((r) => r.use !== 'conservation').map((r) => r.polygon), ...input.roads.remnants];
+  // So are the blocks placed for the block list, one row for each use.
+  const planned = new Map<LandUse, Polygon[]>();
+  for (const r of input.lots.remnants) if (r.planned && r.use) planned.set(r.use, [...(planned.get(r.use) ?? []), r.polygon]);
+  const remn = [...input.lots.remnants.filter((r) => r.use !== 'conservation' && !r.planned).map((r) => r.polygon), ...input.roads.remnants];
   const streets = sumArea(input.roads.row);
   const add = (key: string, label: string, count: number | null, polys: readonly Polygon[]) => {
     const area = sumArea(polys);
@@ -99,6 +102,7 @@ export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'road
   if (open.length) add('open', 'Open space blocks', open.length, open);
   if (walk.length) add('walkways', 'Walkway blocks', input.walkways!.length, walk);
   if (cons.length) add('conservation', 'Conservation blocks', cons.length, cons);
+  for (const [use, ps] of planned) add(`block:${use}`, `Blocks: ${use.replace(/_/g, ' ')}`, ps.length, ps);
   if (remn.length) add('remnants', 'Remnant blocks', remn.length, remn);
   const used = rows.reduce((s, r) => s + r.area, 0);
   const gap = siteArea - used;
@@ -236,7 +240,8 @@ export function subdivisionPlan(input: SubdivisionPlanInput): SubdivisionPlan {
   };
   for (const p of input.openSpace ?? []) { s.polygon('openSpace', p); blockLabel(p, 'OPEN SPACE'); }
   for (const w of input.walkways ?? []) for (const p of w.polygon) { s.polygon('walkways', p); blockLabel(p, 'WALKWAY'); }
-  for (const p of [...lots.remnants.map((r) => r.polygon), ...roads.remnants]) { s.polygon('remnants', p); blockLabel(p, 'REMNANT'); }
+  for (const r of lots.remnants) { s.polygon('remnants', r.polygon); blockLabel(r.polygon, r.planned && r.use ? r.use.replace(/_/g, ' ').toUpperCase() : 'REMNANT'); }
+  for (const p of roads.remnants) { s.polygon('remnants', p); blockLabel(p, 'REMNANT'); }
 
   for (const m of input.massings ?? []) {
     m.tiers.forEach((t, i) => {

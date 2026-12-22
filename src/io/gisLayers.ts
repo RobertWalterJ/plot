@@ -131,9 +131,9 @@ export function buildGisLayers(src: GisSource): GisLayerSet {
     }))), { typologies: seen });
     add(polyLayer('lot_envelopes', 'Building envelopes', [F('lot', 'integer', 'lot number'), F('area', 'real', 'm2')],
       lots.filter((l) => l.envelope).map((l) => ({ geometry: multiPolygon([l.envelope!], map), attrs: { lot: l.number, area: polygonArea(l.envelope!) } }))));
-    const rem = [...src.lots.remnants.map((x) => ({ p: x.polygon, why: x.reason })), ...(src.roads?.remnants ?? []).map((p) => ({ p, why: 'Block remnant' }))];
-    add(polyLayer('remnants', 'Remnants', [F('reason', 'string'), F('area', 'real', 'm2')],
-      rem.map((x) => ({ geometry: multiPolygon([x.p], map), attrs: { reason: x.why, area: polygonArea(x.p) } }))));
+    const rem = [...src.lots.remnants.map((x) => ({ p: x.polygon, why: x.reason, use: x.use ?? '' })), ...(src.roads?.remnants ?? []).map((p) => ({ p, why: 'Block remnant', use: '' }))];
+    add(polyLayer('remnants', 'Remnants', [F('reason', 'string'), F('use', 'string'), F('area', 'real', 'm2')],
+      rem.map((x) => ({ geometry: multiPolygon([x.p], map), attrs: { reason: x.why, use: x.use, area: polygonArea(x.p) } }))));
   }
 
   if (src.walkways?.length) {
