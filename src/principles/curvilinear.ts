@@ -380,6 +380,8 @@ export interface CurvilinearInput {
   courtLength: number;
   /** No side street may line up with one across from it: T junctions only, apart from where main streets cross. */
   teesOnly?: boolean;
+  /** Served land already drawn, shared by the networks one proposal compares (Layout.servedBy). A cache: it never changes a result. */
+  served?: Map<string, Polygon[]>;
   /** Turning circle street line radius from the ruleset (m), or 0 when none is loaded. */
   bulbRadius: number;
   sway: number;
@@ -518,14 +520,15 @@ export class Layout {
   readonly gap: number;
   private unservedCache: Polygon[] | null = null;
   constructor(readonly input: CurvilinearInput) {
+    this.servedMemo = input.served ?? new Map();
     this.reach = input.lotDepth * (1 + SEARCH.reachSlack);
     this.gap = input.local.width + 2 * input.lotDepth;
   }
   /** Served land by street shape, width, turning circle and reach: the search asks for the same street's many times. */
-  private servedMemo = new Map<string, Polygon[]>();
+  private servedMemo: Map<string, Polygon[]>;
   servedBy(p: Pick<Placed, 'shape' | 'width' | 'bulb'> & { reach?: number }): Polygon[] {
     const reach = Math.max(this.reach, p.reach ?? 0);
-    const key = `${p.shape.map((q) => `${q.x},${q.y}`).join(';')}|${p.width}|${p.bulb ? `${p.bulb.x},${p.bulb.y}` : '-'}|${reach}`;
+    const key = `${p.shape.map((q) => `${q.x},${q.y}`).join(';')}|${p.width}|${p.bulb ? `${p.bulb.x},${p.bulb.y},${this.input.bulbRadius}` : '-'}|${reach}`;
     const kept = this.servedMemo.get(key);
     if (kept) return kept;
     const body = bufferLine(p.shape, p.width / 2 + reach);
@@ -804,7 +807,7 @@ export function layoutWithCollector(input: CurvilinearInput, offsets: readonly n
    * between the site's edges and the further through streets holds a whole number of streets, with a row of lots of one
    * depth each side of every one, between the shallowest the squeeze allows and the deepest a lot may be.
    */
-  const shared = (side: 1 | -1): number[][] => {
+  const runsOn = (side: 1 | -1): [number, number][] => {
     const ring = input.site.outer.map((p) => rotatePt(p, -a));
     const v = spineLocal.reduce((s, p) => s + p.y, 0) / spineLocal.length + side * (input.collector.width / 2 + input.lotDepth);
     const cuts = ring.flatMap((p, i) => { const q = ring[(i + 1) % ring.length]!; return (p.y > v) !== (q.y > v) ? [p.x + ((q.x - p.x) * (v - p.y)) / (q.y - p.y)] : []; }).sort((x, y) => x - y);
@@ -816,9 +819,12 @@ export function layoutWithCollector(input: CurvilinearInput, offsets: readonly n
       const lo = Math.min(...us) - o.width / 2, hi = Math.max(...us) + o.width / 2;
       runs = runs.flatMap(([x, y]): [number, number][] => (hi <= x || lo >= y ? [[x, y]] : [[x, lo], [hi, y]]));
     }
-    const deepest = input.maxLotDepth ?? input.lotDepth * (1 + SEARCH.stretch), least = input.lotDepth * (1 - SEARCH.squeeze);
+    return runs;
+  };
+  const deepest = input.maxLotDepth ?? input.lotDepth * (1 + SEARCH.stretch), least = input.lotDepth * (1 - SEARCH.squeeze);
+  const shared = (side: 1 | -1): number[][] => {
     let out: number[][] = [[]];
-    for (const [x, y] of runs) {
+    for (const [x, y] of runsOn(side)) {
       const choices: number[][] = [];
       for (let n = 1; (y - x) / n >= local.width + 2 * least; n++) {
         const pitch = (y - x) / n;
@@ -828,6 +834,29 @@ export function layoutWithCollector(input: CurvilinearInput, offsets: readonly n
       if (choices.length) out = out.flatMap((o) => choices.map((c) => [...o, ...c])).slice(0, SEARCH.phases);
     }
     return out.filter((o) => o.length);
+  };
+  /**
+   * Side streets straight across from some of those on the other side (`across`), with the width left at each end of them
+   * shared out evenly the same way, so the last street does not stop short of the site's edge.
+   */
+  const pinned = (side: 1 | -1, across: readonly number[]): number[][] => {
+    const out: number[][] = [];
+    /** Streets from a pinned one (at 0) out to the edge `width` away: each way of sharing it evenly. */
+    const onward = (width: number): number[][] => {
+      const ways: number[][] = width <= local.width / 2 + deepest ? [[]] : [];
+      for (let n = 1; width / (n + 0.5) >= local.width + 2 * least; n++) {
+        const pitch = width / (n + 0.5);
+        if (pitch <= local.width + 2 * deepest) ways.push(Array.from({ length: n }, (_, k) => pitch * (k + 1)));
+      }
+      return ways.length ? ways : [[]];
+    };
+    for (const [x, y] of runsOn(side)) {
+      const at = across.filter((u) => u > x && u < y).sort((p, q) => p - q);
+      for (let i = 0; i < at.length; i++) for (let j = i; j < at.length; j++) {
+        for (const lo of onward(at[i]! - x)) for (const hi of onward(y - at[j]!)) out.push([...lo.map((v) => at[i]! - v).reverse(), ...at.slice(i, j + 1), ...hi.map((v) => at[j]! + v)]);
+      }
+    }
+    return out.slice(0, SEARCH.phases);
   };
   const legsFor = (side: 1 | -1, us: readonly number[]): Leg[] => {
     const n = rotatePt(pt(0, side), a);
@@ -869,19 +898,19 @@ export function layoutWithCollector(input: CurvilinearInput, offsets: readonly n
   // Each side's options, then the pair of them that serves most: junctions across the collector line up (a four-way
   // crossing) or sit the design spacing apart. With no spacing given, a short jog costs a lot depth of frontage. Choosing one side first and the other to suit
   // would leave the second side to jog or go without.
-  interface Option { us: readonly number[]; pair: -1 | 0 | 1; net: number; stations: number[] }
+  interface Option { us: readonly number[]; pair: -1 | 0 | 1; net: number; stations: number[]; at: number[] }
   const base = L.unserved(), baseArea = totalArea(base);
-  const none: Option = { us: [], pair: -1, net: 0, stations: [] };
-  const optionsFor = (side: 1 | -1): Option[] => {
+  const none: Option = { us: [], pair: -1, net: 0, stations: [], at: [] };
+  const optionsFor = (side: 1 | -1, ways: readonly (readonly number[])[]): Option[] => {
     const out: Option[] = [none];
-    for (const us of [...Array.from({ length: SEARCH.phases }, (_, k) => evenly((S * k) / SEARCH.phases)), ...shared(side)]) {
+    for (const us of ways) {
       const legs = legsFor(side, us);
       for (const pair of [-1, 0, 1] as const) {
         const streets = sideStreets(legs, pair);
         if (!streets.length) continue;
         const gain = baseArea - totalArea(difference(base, union(streets.flatMap((c) => L.servedBy(c)))));
         const net = gain - SEARCH.worth * input.lotDepth * streets.reduce((s, c) => s + lineLength(c.shape), 0) - SEARCH.turnCost * input.lotDepth ** 2 * streets.reduce((s, c) => s + (c.turn ?? 0), 0);
-        if (net > 0) out.push({ us, pair, net, stations: stationsOf(streets) });
+        if (net > 0) out.push({ us, pair, net, stations: stationsOf(streets), at: streets.flatMap((c) => [c.shape[0]!, ...(c.bulb ? [] : [c.shape[c.shape.length - 1]!])]).map((q) => rotatePt(q, -a).x) });
       }
     }
     return out;
@@ -890,11 +919,19 @@ export function layoutWithCollector(input: CurvilinearInput, offsets: readonly n
     const jog = Math.min(...a.stations.map((o) => Math.abs(o - s)), Infinity);
     return sum + (jog <= LINED_UP ? (input.teesOnly ? Infinity : SEARCH.crossing) : jog >= (input.junctionSpacing ?? input.collector.width / 2 + input.lotDepth) ? 0 : input.junctionSpacing ? Infinity : 1);
   }, 0) * input.lotDepth * input.lotDepth;
-  const left = optionsFor(1), right = optionsFor(-1);
+  const waysOn = (side: 1 | -1) => [...Array.from({ length: SEARCH.phases }, (_, k) => evenly((S * k) / SEARCH.phases)), ...shared(side)];
   let chosen = { a: none, b: none, net: 0 };
-  for (const a of left) for (const b of right) {
-    const net = a.net + b.net - jogCost(a, b);
-    if (net > chosen.net + 1e-6) chosen = { a, b, net };
+  const choose = (as: readonly Option[], bs: readonly Option[]) => {
+    for (const a of as) for (const b of bs) {
+      const net = a.net + b.net - jogCost(a, b);
+      if (net > chosen.net + 1e-6) chosen = { a, b, net };
+    }
+  };
+  choose(optionsFor(1, waysOn(1)), optionsFor(-1, waysOn(-1)));
+  // Where streets line up across the main street, each side is shared out again round those of the other.
+  if (!input.teesOnly) {
+    choose([chosen.a], optionsFor(-1, pinned(-1, chosen.a.at)));
+    choose(optionsFor(1, pinned(1, chosen.b.at)), [chosen.b]);
   }
   // Placed one side at a time, so the second is fitted clear of the first.
   for (const [side, o] of [[1, chosen.a], [-1, chosen.b]] as const) if (o !== none) for (const c of sideStreets(legsFor(side, o.us), o.pair)) L.push(c);

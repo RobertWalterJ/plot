@@ -81,6 +81,11 @@ export const HIERARCHY = {
   crescentWorth: 0.35,
   /** Shortest run of band, between its legs, worth a crescent, in court spacings. */
   minRun: 1,
+  /** How far past the end of its band a crescent's leg may stand, in court spacings, and the step it is tried at (m). */
+  cornerOut: 0.75,
+  cornerStep: 8,
+  /** Shares of the band's distance such a leg runs before the corner is cut off. */
+  cornerCuts: [0.4, 0.55, 0.7, 0.85],
   /** Half-width of the moving average that smooths an edge-following band (m). */
   smoothing: 24,
   /** Band vertices closer than this to a straight line through their neighbours are dropped before rounding (m). */
@@ -215,7 +220,8 @@ export function proposeStreetLayout(input: StreetLayoutInput): StreetLayout {
 export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: Layout) => Polygon[]): StreetLayout {
   const reserved = [...(input.reserved ?? [])];
   const site = developable(input.site, reserved);
-  const base: CurvilinearInput = { ...input, site };
+  const base: CurvilinearInput = { ...input, site, served: new Map() };
+  const searched: Searched = new Map();
   interface Laid { L: Layout; worth: number; crossings: number; unserved: number; notes: string[]; tiers: StreetLayout['tiers']; open: Polygon[]; streets: Placed[] }
   const laid: Laid[] = [];
   const entries = entriesOf(base);
@@ -243,7 +249,7 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   // The busier outside roads are joined by the main street wherever any option does it (SPEC 4.4).
   const least = Math.min(...options.map((o) => classShort(o.streets[0]!.shape, entries)));
   const usable = options.filter((o) => classShort(o.streets[0]!.shape, entries) <= least);
-  const layOut = ({ streets, notes }: (typeof options)[number], teesOnly: boolean) => {
+  const layOut = ({ streets, notes }: (typeof options)[number], teesOnly: boolean, first: 1 | -1 = 1) => {
     let L = new Layout({ ...base, teesOnly });
     for (const p of streets) L.push(p);
     // Open space the style reserves once the through street is known (cluster greens), cut out like a reserved park.
@@ -254,9 +260,10 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
       L = next;
     }
     for (const park of [...reserved, ...more]) parkFrontage(L, park);
-    crescentTiers(L, input, streets.length);
+    crescentTiers(L, input, streets.length, first, searched);
     if (!large) finish(L);
     consider(L, notes, streets.length, more, streets);
+    if (first < 0) return;
     // Where nothing is cut out, side streets square to the main street compete: on some shapes the parallel bands leave
     // land they reach. A loop from a single entrance has no straight main street to stand them on.
     if (reserved.length || extraReserve || streets[1]?.parent === 0 && streets[1].line.id === 'X') return;
@@ -274,7 +281,11 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   if (large) finishBest(0, HIERARCHY.finished);
   if (landLeft()) {
     const from = laid.length, best = laid.reduce<Laid | null>((b, x) => (!b || x.worth > b.worth ? x : b), null);
-    for (const o of large ? usable.filter((o) => o.streets === best?.streets) : usable) if (landLeft()) layOut(o, false);
+    for (const o of large ? usable.filter((o) => o.streets === best?.streets) : usable) if (landLeft()) {
+      layOut(o, false);
+      // The second side lines its legs up with the first's, so which side goes first matters: the other order is tried too.
+      if (landLeft()) layOut(o, false, -1);
+    }
     if (large) finishBest(from, 1);
   }
   // A crossing is used only where T junctions leave land no street reaches (maintainer's rule, OPEN_QUESTIONS Y26).
@@ -389,21 +400,29 @@ function nearestOn(line: readonly Pt[], p: Pt): Pt {
 /** A crescent's band: the far side, parallel to its parent. Kept on the Placed record for crescents off crescents. */
 const bands = new WeakMap<Placed, { line: Pt[]; side: 1 | -1 }>();
 
+/** Crescents found off a side of a street, by the network they were found on (crescentTiers). */
+type Searched = Map<string, { placed: Placed; band: Pt[] }[]>;
+
 /**
  * Crescents on the parallel-band grid: off each through street, each side, a street
  * that leaves it, runs parallel to it two lot depths (plus the right-of-ways) away and
  * returns, so the block between them holds two rows of lots back to back. Then, where
  * land is still unserved beyond a crescent's band, a crescent off that band, and so on.
  */
-function crescentTiers(L: Layout, input: StreetLayoutInput, through: number) {
+function crescentTiers(L: Layout, input: StreetLayoutInput, through: number, first: 1 | -1 = 1, searched: Searched = new Map()) {
   const parents: { pi: number; line: Pt[]; sides: (1 | -1)[] }[] = [];
   // Every through street carries crescents both sides, even where it ends in a turning circle (a site with one entry).
-  L.placed.forEach((p, pi) => { if (pi < through) parents.push({ pi, line: p.shape, sides: [1, -1] }); });
+  L.placed.forEach((p, pi) => { if (pi < through) parents.push({ pi, line: p.shape, sides: first > 0 ? [1, -1] : [-1, 1] }); });
   for (let tier = 0; tier < 3 && parents.length; tier++) {
     const next: typeof parents = [];
     for (const par of parents) {
       for (const side of par.sides) {
-        for (const c of crescentsOff(L, par.pi, par.line, side, input)) {
+        // With nothing across the street yet, whether crossings are allowed makes no difference: the search is not repeated.
+        const open = !junctionsOn(L, par.pi).some((j) => j.side !== side);
+        const key = open ? JSON.stringify([par.pi, side, par.line, L.input.site, L.placed.map((p) => [p.shape, p.width, p.bulb, p.reach, p.parent])]) : '';
+        const found = (open && searched.get(key)) || crescentsOff(L, par.pi, par.line, side, input);
+        if (open) searched.set(key, found);
+        for (const c of found) {
           L.push(c.placed);
           bands.set(c.placed, { line: c.band, side });
           next.push({ pi: L.placed.length - 1, line: c.band, sides: [side] });
@@ -440,7 +459,8 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
   for (let round = 0; round < HIERARCHY.perSide; round++) {
     const across = junctionsOn(L, pi).filter((j) => j.side !== side).map((j) => j.at);
     const before = totalArea(L.unserved());
-    let best: { net: number; placed: Placed; band: Pt[] } | null = null;
+    interface Best { net: number; placed: Placed; band: Pt[]; Bs: number[]; k0: number; k1: number; leg0: number; leg1: number; cut0: number; cut1: number; run: [number, number] }
+    let best = null as Best | null;
     // Fixed band distances, and one that follows the site edge (a lot depth in from it) within the same limits.
     const Bmin = par.width / 2 + lo + w / 2, Bmax = par.width / 2 + hi + w / 2;
     const toEdge = frame.map(({ at, n }) => rayToEdge(input.site, at, n, Bmax + w + 2 * max));
@@ -464,12 +484,42 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
       });
       /** Where a leg leaves the parent: exactly across from a junction there, where one is within a station. */
       const legAt = (k: number): Pt => across.find((e) => len(sub(e, stations[k]!.at)) < HIERARCHY.station) ?? stations[k]!.at;
-      const legOk = (k: number) => {
-        const st = stations[k]!;
+      const legOk = (k: number, cut = 0) => {
+        const st = stations[k]!, to = cut ? add(st.at, frame[k]!.n, st.B * cut) : st.band;
         // The leg's outer lots need room before the site edge; and junctions on the parent line up or sit apart.
-        for (let t = par.width / 2 + d; t <= st.B; t += SEARCH.sample) if (edgeDist(input.site, add(st.at, unit(sub(st.band, st.at)), t)) < behind) return false;
-        if (crossesRing(st.at, st.band, input.site)) return false;
+        for (let t = par.width / 2 + d; t <= (cut || 1) * st.B; t += SEARCH.sample) if (edgeDist(input.site, add(st.at, unit(sub(st.band, st.at)), t)) < behind) return false;
+        if (crossesRing(st.at, to, input.site)) return false;
         return across.every((e) => { const g = len(sub(e, legAt(k))); return (g < LINED_UP && !L.input.teesOnly) || g >= input.junctionSpacing; });
+      };
+      const slantOk = (p: Pt, q: Pt) => !crossesRing(p, q, input.site) && densify([p, q], SEARCH.sample).every((x) => edgeDist(input.site, x) >= behind);
+      /** Tries a crescent with its band from station k0 to k1 and its legs at g0 and g1, each run to the band or, where the leg stands farther out, a share `cut` of the way and then slantwise to the band's end. */
+      const consider = (g0: number, g1: number, k0: number, k1: number, cut0: number, cut1: number, run: [number, number]) => {
+        if (!legOk(g0, cut0) || !legOk(g1, cut1)) return;
+        const every = Math.max(1, Math.round(HIERARCHY.bandStep / HIERARCHY.station));
+        const bandPts: Pt[] = [];
+        for (let k = k0; k < k1; k += every) bandPts.push(stations[k]!.band);
+        bandPts.push(stations[k1]!.band);
+        const turn = (g: number, cut: number): Pt[] => (cut ? [add(stations[g]!.at, frame[g]!.n, stations[g]!.B * cut)] : []);
+        const corners = [...turn(g0, cut0), ...turn(g1, cut1)];
+        // The slanted part keeps a row of lots between it and the edge too.
+        if (cut0 && !slantOk(corners[0]!, stations[k0]!.band) || cut1 && !slantOk(corners.at(-1)!, stations[k1]!.band)) return;
+        const points = simplify([legAt(g0), ...turn(g0, cut0), ...bandPts, ...turn(g1, cut1), legAt(g1)], HIERARCHY.simplify);
+        const shape = filletPolyline(points, input.local.minRadius);
+        const c: Placed = { line: { id: 'X', points, roadClass: input.local.roadClass, corner: input.local.minRadius }, shape, width: w, bulb: null, parent: pi, side, ...(reach > L.reach ? { reach } : {}) };
+        const half = Math.ceil(shape.length / 2);
+        if (!L.clear({ ...c, shape: shape.slice(0, half) }, pi, [pi]) || !L.clear({ ...c, shape: shape.slice(half - 1).reverse() }, pi, [pi])) return;
+        // Quick bound first: the land it could serve at most, before the exact measure.
+        const crossed = SEARCH.crossing * d * d * [g0, g1].filter((k) => across.some((e) => len(sub(e, legAt(k))) <= LINED_UP)).length;
+        const reachable = totalArea(intersection(L.unserved(), L.servedBy({ ...c, reach: max })));
+        const length = lineLength(shape);
+        if (reachable - HIERARCHY.crescentWorth * d * length - crossed <= (best?.net ?? 0)) return;
+        L.push(c);
+        const gain = before - totalArea(L.unserved());
+        L.remove([L.placed.length - 1]);
+        const net = gain - HIERARCHY.crescentWorth * d * length - crossed;
+        // The band as drawn (rounded), where it runs at its full distance from the parent: crescents off it meet it on its centreline.
+        const drawn = shape.filter((q) => distToLine(q, line) >= Math.min(...Bs.slice(k0, k1 + 1)) - 1);
+        if (net > 0 && (!best || net > best.net + 1e-6)) best = { net, placed: c, band: drawn.length >= 2 ? drawn : bandPts, Bs, k0, k1, leg0: g0, leg1: g1, cut0, cut1, run };
       };
       for (let i0 = 0; i0 < stations.length;) {
         if (!stations[i0]!.good) { i0++; continue; }
@@ -490,28 +540,24 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
         for (let a = 0; a <= HIERARCHY.legTries; a++) for (let b = 0; b <= HIERARCHY.legTries; b++) {
           const k0 = snapped(run[0] + a * step), k1 = snapped(run[1] - b * step);
           if (k0 < 0 || k1 < 0 || k1 <= k0 || (k1 - k0) * HIERARCHY.station < HIERARCHY.minRun * S) continue;
-          if (!legOk(k0) || !legOk(k1)) continue;
-          const every = Math.max(1, Math.round(HIERARCHY.bandStep / HIERARCHY.station));
-          const bandPts: Pt[] = [];
-          for (let k = k0; k < k1; k += every) bandPts.push(stations[k]!.band);
-          bandPts.push(stations[k1]!.band);
-          const points = simplify([legAt(k0), ...bandPts, legAt(k1)], HIERARCHY.simplify);
-          const shape = filletPolyline(points, input.local.minRadius);
-          const c: Placed = { line: { id: 'X', points, roadClass: input.local.roadClass, corner: input.local.minRadius }, shape, width: w, bulb: null, parent: pi, side, ...(reach > L.reach ? { reach } : {}) };
-          const half = Math.ceil(shape.length / 2);
-          if (!L.clear({ ...c, shape: shape.slice(0, half) }, pi, [pi]) || !L.clear({ ...c, shape: shape.slice(half - 1).reverse() }, pi, [pi])) continue;
-          // Quick bound first: the land it could serve at most, before the exact measure.
-          const crossed = SEARCH.crossing * d * d * [k0, k1].filter((k) => across.some((e) => len(sub(e, legAt(k))) <= LINED_UP)).length;
-          const reachable = totalArea(intersection(L.unserved(), L.servedBy({ ...c, reach: max })));
-          const length = lineLength(shape);
-          if (reachable - HIERARCHY.crescentWorth * d * length - crossed <= (best?.net ?? 0)) continue;
-          L.push(c);
-          const gain = before - totalArea(L.unserved());
-          L.remove([L.placed.length - 1]);
-          const net = gain - HIERARCHY.crescentWorth * d * length - crossed;
-          // The band as drawn (rounded), where it runs at its full distance from the parent: crescents off it meet it on its centreline.
-          const drawn = shape.filter((q) => distToLine(q, line) >= Math.min(...Bs.slice(k0, k1 + 1)) - 1);
-          if (net > 0 && (!best || net > best.net + 1e-6)) best = { net, placed: c, band: drawn.length >= 2 ? drawn : bandPts };
+          consider(k0, k1, k0, k1, 0, 0, run);
+        }
+      }
+      // Where the band has to stop short of a slanted edge, a leg may stand farther out than the band, the crescent's
+      // corner cut off along the edge between them, so the lots off that corner reach the site's own.
+      const own = best;
+      const far = Math.floor((HIERARCHY.cornerOut * S) / HIERARCHY.station), step = Math.round(HIERARCHY.cornerStep / HIERARCHY.station);
+      if (own && own.Bs === Bs) for (const end of [0, 1] as const) {
+        // From the end of the band as found, and from the end of the good run it lies in: a junction across the street can have kept a square leg off that.
+        for (const from of new Set(end ? [own.k1, own.run[1]] : [own.k0, own.run[0]])) for (let by = 1; by <= far; by++) {
+          const k = end ? from + by : from - by;
+          if (k < 0 || k >= stations.length) break;
+          // At even steps, and across from a junction there.
+          if (by % step && !across.some((e) => len(sub(e, stations[k]!.at)) < HIERARCHY.station)) continue;
+          for (const cut of HIERARCHY.cornerCuts) {
+            const b = best!;
+            if (end) consider(b.leg0, k, b.k0, from, b.cut0, cut, own.run); else consider(k, b.leg1, from, b.k1, cut, b.cut1, own.run);
+          }
         }
       }
     }

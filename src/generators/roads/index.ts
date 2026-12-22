@@ -7,13 +7,16 @@
  * Pure function. The snap distance is a drawing tolerance, not a standard.
  */
 import {
-  bufferLine, closestOnSegment, difference, halfPlane, intersection, lineLength, offset, polygonArea, pt, totalArea, union,
+  bufferLine, closestOnSegment, despike, difference, halfPlane, intersection, lineLength, offset, polygonArea, pt, totalArea, union,
   type Polygon, type Pt,
 } from '../../geometry/index.ts';
 import { subtractNear } from '../../geometry/spatial.ts';
 import { check, resolve, resolveIfApplicable, type LoadedRuleset, type Requirement, type ResolveOptions, type Violation } from '../../rules/index.ts';
 import { fillet, minCurveRadius, reverseCurveTangents, sampleAlignment, type Alignment } from '../../geometry/alignment.ts';
 import { backFromEnd, circlePolygon, cornerPieces, distanceToRing } from './ends.ts';
+
+/** A right-of-way piece no larger than this is rounding, not street (m2): the limit the partition tests allow. */
+const NO_AREA = 1e-6;
 
 export interface Centreline {
   id: string;
@@ -306,7 +309,8 @@ export function generateRoads(input: RoadInput): RoadResult {
   const cut = half > 0 ? difference(raw, pieces) : [];
   const slivers = cut.filter((p) => polygonArea(p) >= 0.01);
   // The right-of-way is then taken as what blocks and remnants leave of the site, so the three tile it exactly (specks included).
-  rowUnion = difference([site], [...pieces, ...slivers]);
+  // That can leave a spike of no width along the site boundary, or a piece of no area, which would read as street frontage.
+  rowUnion = difference([site], [...pieces, ...slivers]).map(despike).filter((p) => p.outer.length >= 3 && polygonArea(p) > NO_AREA);
   const minBlock = input.minBlockArea ?? 0;
   // Exclusions leave the blocks: each piece loses the excluded land near it.
   const ex = (input.exclusions ?? []).filter((p) => p.outer.length >= 3);

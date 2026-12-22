@@ -2385,6 +2385,37 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       });
       if (taken) rest.splice(rest.indexOf(r), 1);
     }
+    // Street land too deep for a lot, or with a tail behind its neighbours, is cut where a lot line beside it carries on
+    // across it: the front is a lot, and the land behind joins the lot there whose faults it does not add to.
+    const trimmed = (q: Polygon): boolean => {
+      const near = touching(q, built[pi]!);
+      for (const nb of near) for (const [i, a] of nb.lot.polygon.outer.entries()) {
+        const b = nb.lot.polygon.outer[(i + 1) % nb.lot.polygon.outer.length]!;
+        if (len(a, b) < DEFAULT_VALIDITY_PARAMS.minEdge || fronts(a, b, input.row)) continue;
+        const h = halves(q, a, unit(pt(b.x - a.x, b.y - a.y)));
+        if (!h) continue;
+        const [ahead, behind] = frontageOf(h[0], rowUnion) >= frontageOf(h[1], rowUnion) ? h : [h[1], h[0]];
+        if (frontageOf(ahead, rowUnion) < leastFrontage || frontageOf(behind, rowUnion) > SAME_POINT) continue;
+        // A thin spur behind the lots beside it is no part of the lot in front.
+        const front = intersection(offsetPolys(offsetPolys([ahead], -JOIN_STRIP / 2), JOIN_STRIP / 2), [ahead]).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
+        const lot = front && lone().map((t) => freeLot(despike(front), t, block)).find((x) => x && mixOk([x.lot.typology]) && settle(built[pi]!, x) && !fabricBad([...built[pi]!, x], [x]));
+        if (!lot) continue;
+        const was = built[pi]!.map((o) => ({ o, lot: { ...o.lot } }));
+        const homed = union([behind, ...difference([ahead], [front])]).filter((x) => polygonArea(x) >= LATTICE_CRUMB).every((x) => touching(x, built[pi]!).some((o) => {
+          const u = union([o.lot.polygon], [x]);
+          if (u.length !== 1 || u[0]!.holes.length > o.lot.polygon.holes.length || polygonArea(x) >= JOIN_LOTS * medianArea(o.lot.typology)) return false;
+          const shape = despike(u[0]!);
+          if (hasStrip(shape) || lotFaultsOf(o, shape) > lotFaultsOf(o, o.lot.polygon)) return false;
+          o.lot.polygon = shape; o.lot.area = polygonArea(shape); o.lot.merged = true; o.lot.pocket = true;
+          return true;
+        }));
+        if (!homed) { for (const x of was) Object.assign(x.o.lot, x.lot); continue; }
+        built[pi]!.push(lot); tally(lot, 1);
+        return true;
+      }
+      return false;
+    };
+    if (!defer) for (const r of [...rest]) if (tried(r.q) && !parkAtNeck(r.q) && trimmed(despike(r.q))) rest.splice(rest.indexOf(r), 1);
     // Land that would be left red, or with no way in, is divided with the lots beside it down to the true rear boundary.
     if (!defer) for (const r of [...rest]) {
       const q = despike(r.q);
