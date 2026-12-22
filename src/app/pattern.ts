@@ -9,10 +9,10 @@ import { lineLength } from '../geometry/index.ts';
 import { resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
 import { LAYOUT_DEFAULTS, type PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
-import { polygon, type Polygon, type Pt } from '../geometry/index.ts';
+import { bufferLine, difference, offset, polygon, type Polygon, type Pt } from '../geometry/index.ts';
 import { DEFAULTS } from './defaults.ts';
 import { BLOCK_LABELS, blockAsks, plannedFrom, type PlannedBlock } from './brief.ts';
-import { blocksBetween } from '../principles/hierarchy.ts';
+import { blocksBetween, OPEN_USES, type StreetedSite } from '../principles/hierarchy.ts';
 import type { BlockAsk } from '../principles/blocks.ts';
 import type { Doc, LotMix, Principles, ReservedOpenSpace, Street } from './docmodel.ts';
 
@@ -98,11 +98,19 @@ export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: st
   const widths = doc.streets.map((s) => rowWidth(rules, s.roadClass) ?? 0), wide = Math.max(...widths);
   const bulb = resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: doc.streets[0]?.roadClass ?? '' })?.value ?? 0;
   const reserved = (doc.openSpace ?? []).map((o) => ({ p: polygon([...o.ring]), use: o.use }));
-  const r = blocksBetween({
+  // In the cluster style the shops and other built blocks stay a group of their own, clear of the houses, and parks keep to
+  // the open land. A block the person moves goes where they put it.
+  const open = reserved.filter((o) => o.use === 'conservation').map((o) => o.p), style = doc.principles?.layout;
+  const houses = !only && open.length && style?.style === 'cluster' ? difference([site], [...open, ...reserved.map((o) => o.p), ...doc.streets.flatMap((s, i) => bufferLine(filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius), widths[i]! / 2 + 1))]) : [];
+  const street = (taken: readonly Polygon[]): StreetedSite => ({
     site, bulbRadius: bulb, lotDepth: designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity),
     streets: doc.streets.map((s, i) => ({ points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, width: widths[i]!, main: widths[i] === wide, court: !!s.culDeSac })),
-    accessPoints: solverAccess(doc.accessPoints ?? [], doc.boundary), taken: [...reserved.filter((o) => o.use !== 'conservation').map((o) => o.p), ...kept.map((k) => polygon([...k.ring])), ...constraintInputs(doc.survey).holes], parks: reserved.filter((o) => o.use === 'park').map((o) => o.p),
-  }, asks);
+    accessPoints: solverAccess(doc.accessPoints ?? [], doc.boundary), taken: [...reserved.filter((o) => o.use !== 'conservation').map((o) => o.p), ...kept.map((k) => polygon([...k.ring])), ...constraintInputs(doc.survey).holes, ...taken], parks: reserved.filter((o) => o.use === 'park').map((o) => o.p),
+  });
+  const isOpen = (a: BlockAsk) => OPEN_USES.includes(a.use), gap = style?.cluster.groupGap ?? 0;
+  const one = houses.length ? blocksBetween(street(offset(houses, gap)), asks.filter((a) => !isOpen(a))) : blocksBetween(street([]), asks);
+  const two = houses.length ? blocksBetween(street([...houses, ...one.placed.map((b) => b.polygon)]), asks.filter(isOpen)) : { placed: [], missed: [] };
+  const r = { placed: [...one.placed, ...two.placed], missed: [...one.missed, ...two.missed] };
   return { planned: [...kept, ...plannedFrom(r.placed, () => newId('p'))], notes: missedNote(r.missed) };
 }
 

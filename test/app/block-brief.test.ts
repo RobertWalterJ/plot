@@ -3,7 +3,7 @@
  * land still tiles, and what each block holds reaches traffic, yield and the shop estimate. The site is synthetic.
  */
 import { describe, expect, it } from 'vitest';
-import { intersection, offset, polygon, polygonArea, totalArea, union } from '../../src/geometry/index.ts';
+import { intersection, offset, polygon, polygonArea, totalArea, union, type Polygon } from '../../src/geometry/index.ts';
 import { blockAsks, briefReport, editItem, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import { bindingFor, centrelinesOf, defaultPresetIds, type Doc } from '../../src/app/docmodel.ts';
@@ -15,7 +15,7 @@ import { SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE } from '../../src/app/sample.t
 import { computeFabric, computeRoads } from '../../src/app/subdivide.ts';
 import { yieldFromLayout } from '../../src/app/yieldRun.ts';
 import { landUseSchedule } from '../../src/drafting/subdivisionPlan.ts';
-import { findPattern } from '../../src/principles/presets.ts';
+import { findPattern, LAYOUT_DEFAULTS } from '../../src/principles/presets.ts';
 import { fabricRequest, layoutStreets } from '../fabricChecks.ts';
 
 const item = (id: string, use: BriefItem['use'], more: Partial<BriefItem> = {}): BriefItem => ({ id, use, count: 1, area: null, ...more });
@@ -96,6 +96,31 @@ describe('editing the block list', () => {
     const near = (d: typeof r.planned) => Math.min(...d.find((p) => p.item === 'apt')!.ring.map((q) => dist(q, at)));
     expect(near(r.planned)).toBeLessThanOrEqual(near(doc.planned));
   });
+  // The least gap is the group gap of the cluster style; 0.5 m allows for rounding of the outline.
+  const gap = LAYOUT_DEFAULTS.cluster.groupGap - 0.5, built = (u: string) => u !== 'park' && u !== 'stormwater';
+  const crowding = (blocks: { use: string; polygon: Polygon }[], lots: { polygon: Polygon }[]) => totalArea(intersection(offset(blocks.filter((b) => built(b.use)).map((b) => b.polygon), gap), lots.map((l) => l.polygon)));
+  it('cluster: the shops, mixed use and apartments are a group of their own, with open land between them and the houses', () => {
+    const { doc, fab } = laid('cluster'), blocks = fab.placed!.filter((b) => built(b.use));
+    expect(blocks.length).toBe(3);
+    expect(crowding(blocks, fab.lots)).toBe(0);
+    // One group: joined by the street between them and no more.
+    expect(offset(blocks.map((b) => b.polygon), 15).length).toBe(1);
+    // The park is in the open land, and half the site is still open.
+    expect(totalArea(intersection(fab.placed!.filter((b) => b.use === 'park').map((b) => b.polygon), fab.lots.map((l) => l.polygon)))).toBe(0);
+    const open = totalArea(fab.remnants.filter((r) => r.use === 'conservation' || r.use === 'park').map((r) => r.polygon));
+    expect(open / polygonArea(polygon([...doc.boundary]))).toBeGreaterThan(LAYOUT_DEFAULTS.cluster.openSpaceShare * 0.9);
+  });
+  it('cluster: blocks fitted on the streets as they are keep clear of the houses too', () => {
+    const { doc, fab } = laid('cluster'), r = blocksOnStreets(doc, loadCombined(defaultPresetIds(doc)));
+    expect(r.planned.length).toBe(4);
+    expect(crowding(r.planned.map((p) => ({ use: p.use, polygon: polygon([...p.ring]) })), fab.lots)).toBe(0);
+  });
+  it('cluster: land a block gives up is open land again, not houses', () => {
+    const { doc, roads, fab } = laid('cluster'), next = { ...doc, ...removeItem(doc, 'apt') }, now = computeFabric(fabricRequest(next, roads));
+    const was = fab.placed!.find((b) => b.use === 'apartment')!.polygon;
+    expect(totalArea(intersection([was], now.lots.map((l) => l.polygon)))).toBe(0);
+    expect(now.lots.length).toBe(fab.lots.length);
+  }, 60_000);
   it('asks for every block with a size', () => expect(blockAsks([...BRIEF, item('pond', 'stormwater')]).length).toBe(4));
 });
 

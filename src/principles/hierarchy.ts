@@ -31,7 +31,7 @@ import { accessGate, isEntry } from './boundary.ts';
 import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, roadRank, type Entry } from './mainStreets.ts';
 import { checkNetwork } from '../generators/roads/networkCheck.ts';
 import { settleCorners } from './corners.ts';
-import { proposeConservation } from './conservation.ts';
+import { proposeConservation, withoutHoles } from './conservation.ts';
 
 export type LayoutStyle = 'hierarchy' | 'grid' | 'cluster';
 
@@ -51,6 +51,8 @@ export interface ClusterStyle {
   openSpaceShare: number;
   /** How far development nodes keep off natural features, in lot depths. */
   featureSetback: number;
+  /** Least open land between the blocks the person asked for, a group of their own, and the groups of houses (m). */
+  groupGap: number;
 }
 
 export interface StreetLayoutInput extends CurvilinearInput {
@@ -83,6 +85,8 @@ export interface StreetLayout extends Proposal {
   openSpace: { polygon: Polygon; use: 'park' | 'landscape' | 'conservation' }[];
   /** How many streets of each tier were placed. */
   tiers: { through: number; crescents: number; courts: number };
+  /** Separate groups of houses (the cluster style). */
+  groups?: number;
 }
 
 /** Search settings for the hierarchy. None is a planning standard. */
@@ -228,7 +232,7 @@ export function proposeStreetLayout(input: StreetLayoutInput): StreetLayout {
   const gate = accessGate(input.accessPoints);
   if (gate) return { centrelines: [], notes: [gate], openSpace: (input.reserved ?? []).map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 } };
   if (input.noBuild?.length) return aroundNoBuild(input);
-  if (input.blocks?.length) return aroundBlocks(input);
+  if (input.blocks?.length) return input.style === 'cluster' && input.cluster ? centreInGreen(input) : aroundBlocks(input);
   if (input.style === 'grid') return proposeGridStyle(input);
   if (input.style === 'cluster') return input.cluster ? proposeConservation(input) : proposeHierarchy(input);
   return proposeHierarchy(input);
@@ -273,8 +277,7 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
   const between = (r: StreetLayout, placed: readonly PlacedBlock[]): BlockSite => landBetween({
     site, bulbRadius: input.bulbRadius, lotDepth: d, accessPoints: input.accessPoints,
     streets: r.centrelines.map((c) => ({ points: c.points, corner: c.corner ?? 0, width: spec(c).width, main: c.roadClass === input.collector.roadClass, court: !!c.culDeSac })),
-    // Blocks may take land the cluster style left open between its groups of houses.
-    taken: [...r.openSpace.filter((o) => o.use !== 'conservation').map((o) => o.polygon), ...placed.map((b) => b.polygon)], parks: [...reserved, ...placed.filter((b) => b.use === 'park').map((b) => b.polygon)],
+    taken: [...r.openSpace.map((o) => o.polygon), ...placed.map((b) => b.polygon)], parks: [...reserved, ...placed.filter((b) => b.use === 'park').map((b) => b.polygon)],
   });
   let got: { r: StreetLayout; placed: PlacedBlock[]; missed: BlockAsk[] } | null = null;
   const attempt = (first: readonly BlockAsk[], rest: readonly BlockAsk[]) => {
@@ -316,9 +319,55 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
     const first = [...large, ...again], next = attempt(first, asks.filter((a) => !first.includes(a)));
     if (next.missed.length < got.missed.length) got = next;
   }
-  const own = got.placed.map((b) => b.polygon);
-  const openSpace = own.length ? got.r.openSpace.flatMap((o) => (o.use === 'conservation' ? difference([o.polygon], own).filter((p) => offset([p], -2).length).map((p) => ({ ...o, polygon: p })) : [o])) : got.r.openSpace;
-  return { ...got.r, openSpace, blocks: got.placed, missed: got.missed };
+  return { ...got.r, blocks: got.placed, missed: got.missed };
+}
+
+/** Uses that are open land themselves, so they may lie between the groups of a cluster. */
+export const OPEN_USES: readonly string[] = ['park', 'stormwater'];
+/** How far in from a way in the centre is looked for, as a share of the main street. A search setting. */
+const CENTRE_IN = 0.1;
+const pdist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/**
+ * The cluster style with the blocks the person asked for. The built ones (shops, mixed use, apartments, a school) are a
+ * group of their own on the main street, the centre; the groups of houses are laid out clear of it by `groupGap`, with
+ * conservation land between; and parks and ponds go in that open land beside the centre, never in a group of houses.
+ * The centre goes to the middle of the street where groups of houses fit on both sides, or else near the busiest way in
+ * that leaves the most room for houses.
+ */
+function centreInGreen({ blocks: asks = [], ...input }: StreetLayoutInput): StreetLayout {
+  const reserved = [...(input.reserved ?? [])], site = developable(input.site, reserved), d = input.lotDepth, gap = input.cluster!.groupGap;
+  const alone = proposeStreetLayout(input), main = alone.centrelines.find((c) => c.roadClass === input.collector.roadClass);
+  if (!main) return { ...alone, blocks: [], missed: [...asks] };
+  const spine = spinePlaced({ ...main, culDeSac: false }, input), length = lineLength(spine.shape);
+  const built = asks.filter((a) => !OPEN_USES.includes(a.use)), green = asks.filter((a) => OPEN_USES.includes(a.use)), entries = byClass({ ...input, site });
+  const row = bufferLine(spine.shape, spine.width / 2), features = [...(input.features ?? [])];
+  const at = (centre: Pt, free: Polygon[], streets: BlockSite['streets'], parks: Polygon[]): BlockSite => ({ site, streets, entries, free, parks, lotDepth: d, centre });
+  let best: { r: StreetLayout; placed: PlacedBlock[]; missed: BlockAsk[]; score: number[] } | null = null;
+  const fromStart = !entries.length || pdist(entries[0]!, spine.shape[0]!) <= pdist(entries[0]!, spine.shape[spine.shape.length - 1]!), ends = [CENTRE_IN, 1 - CENTRE_IN];
+  for (const share of built.length ? [0.5, ...(fromStart ? ends : ends.reverse())] : [0.5]) {
+    if (best && !best.missed.length && (best.r.groups ?? 0) > 1) break;
+    const centre = alongLine(spine.shape, share * length).at;
+    const group = placeBlocks(at(centre, difference([site], [...row, ...features]), [{ line: spine.shape, width: spine.width, main: true }], reserved), built);
+    const own = group.placed.map((b) => b.polygon);
+    const r = own.length ? proposeStreetLayout({ ...input, main: [spine], placed: own }) : alone;
+    // The style's open land runs partway under the streets: what is free is the part between them.
+    const land = landBetween({
+      site, bulbRadius: input.bulbRadius, lotDepth: d, taken: own, parks: reserved,
+      streets: r.centrelines.map((c) => { const m = c.roadClass === input.collector.roadClass; return { points: c.points, corner: c.corner ?? 0, width: (m ? input.collector : input.local).width, main: m, court: !!c.culDeSac }; }),
+    });
+    const open = intersection(land.free, r.openSpace.filter((o) => o.use === 'conservation').map((o) => o.polygon));
+    const parks = placeBlocks(at(centre, open, land.streets, reserved), green);
+    const placed = [...group.placed, ...parks.placed], missed = [...group.missed, ...parks.missed];
+    // Every block first, then houses on both sides of the centre, then the most courts, then the middle of the street.
+    const score = [-missed.length, r.groups ?? 0, r.tiers.courts];
+    const first = best ? score.findIndex((x, i) => x !== best!.score[i]) : 0;
+    if (!best || (first >= 0 && score[first]! > best.score[first]!)) best = { r, placed, missed, score };
+  }
+  const { r, placed, missed } = best!, own = placed.map((b) => b.polygon);
+  // The open land runs on under the blocks, which are cut out when the plan is drawn: land a moved block gives up is open again.
+  const under = union([...r.openSpace.filter((o) => o.use === 'conservation').map((o) => o.polygon), ...own]).flatMap(withoutHoles);
+  return { ...r, openSpace: [...r.openSpace.filter((o) => o.use !== 'conservation'), ...under.map((p) => ({ polygon: p, use: 'conservation' as const }))], blocks: placed, missed };
 }
 
 /** Streets less the parts that run through a block, each cut end stopping on the centreline of the street round it. */

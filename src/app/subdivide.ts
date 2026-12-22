@@ -623,7 +623,10 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
     courtEnds: roads.bulbs.map((b) => ({ at: b.centre, radius: b.fittedStreetLineRadius })),
     cluster: p.cluster.on ? { share: p.cluster.share } : null,
     reserved: [
-      ...(doc.openSpace ?? []).map((o) => ({ polygon: polygon(o.ring), use: o.use })),
+      // Blocks come out of the cluster style's open land; a hair of it left beside one is no block.
+      ...(doc.openSpace ?? []).flatMap((o) => (o.use === 'conservation' && doc.planned?.length
+        ? difference([polygon(o.ring)], doc.planned.map((b) => polygon([...b.ring]))).filter((p) => offset([p], -2).length).map((p) => ({ polygon: p, use: o.use }))
+        : [{ polygon: polygon(o.ring), use: o.use }])),
       ...(doc.planned ?? []).map((b) => {
         const i = doc.brief.find((x) => x.id === b.item);
         return { polygon: polygon([...b.ring]), use: b.use, planned: { id: b.id, label: BLOCK_LABELS[b.use], ...(i?.homes ? { homes: i.homes } : {}), ...(i?.floor ? { floor: i.floor } : {}), ...(i?.students ? { students: i.students } : {}) } };

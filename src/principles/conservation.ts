@@ -24,7 +24,7 @@
  * share, setback and access width are design inputs; the other numbers are drawing
  * tolerances named below.
  */
-import { difference, intersection, lineLength, offset, offsetRound, polygon, polygonArea, pt, totalArea, union, bounds, type Polygon, type Pt } from '../geometry/index.ts';
+import { difference, intersection, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, totalArea, union, bounds, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
@@ -48,6 +48,11 @@ const TOL = {
   noStep: 0.25,
   /** Court lengths are tried down from the longest in this many steps. */
   lengthSteps: 12,
+  /** Half the width of a gap between courts that is closed, in lot depths; with blocks on the street the courts beside one another differ more in length. */
+  close: 0.25,
+  closeBeside: 0.35,
+  /** Half the depth, in lot depths, under which land beside the street holds no row of lots. */
+  shallow: 0.4,
   /** Width of the cut that separates conservation blocks across a street, as a share of its half width. */
   cut: 0.5,
 };
@@ -82,7 +87,7 @@ function slice(points: readonly Pt[], s0: number, s1: number): Pt[] {
 }
 
 /** A polygon with holes cut into pieces without (each piece is stored as one ring): split across each hole. */
-function withoutHoles(p: Polygon): Polygon[] {
+export function withoutHoles(p: Polygon): Polygon[] {
   if (!p.holes.length) return [p];
   const h = p.holes[0]!;
   const bb = bounds(p.outer);
@@ -90,6 +95,13 @@ function withoutHoles(p: Polygon): Polygon[] {
   const left = polygon([pt(bb.minX - 1, bb.minY - 1), pt(cx, bb.minY - 1), pt(cx, bb.maxY + 1), pt(bb.minX - 1, bb.maxY + 1)]);
   const right = polygon([pt(cx, bb.minY - 1), pt(bb.maxX + 1, bb.minY - 1), pt(bb.maxX + 1, bb.maxY + 1), pt(cx, bb.maxY + 1)]);
   return [...intersection([p], [left]), ...intersection([p], [right])].flatMap(withoutHoles);
+}
+
+/** The first and last station of a line inside some land, or null. */
+function stationsOf(line: readonly Pt[], land: readonly Polygon[]): [number, number] | null {
+  let lo = Infinity, hi = -Infinity;
+  for (let s = 0, total = lineLength(line); s <= total; s++) if (land.some((p) => pointInPolygon(alongLine(line, s).at, p))) { lo = Math.min(lo, s); hi = Math.max(hi, s); }
+  return hi >= lo ? [lo, hi] : null;
 }
 
 const fits = (land: Polygon[], room: Polygon[]) => totalArea(difference(land, room)) <= TOL.fit;
@@ -102,10 +114,12 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   const parks = reserved.map((p) => ({ polygon: p, use: 'park' as const }));
   const empty = (note: string): StreetLayout => ({ centrelines: [], notes: [note], openSpace: parks, tiers: { through: 0, crescents: 0, courts: 0 } });
   // Land the streets may use: the site less reserved open space. Land the nodes may use: that, kept off every feature.
-  const taken = [...reserved, ...(input.placed ?? [])];
-  const free = taken.length ? difference([input.site], taken).sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? input.site : input.site;
-  const room = features.length ? difference([free], offset(features, Math.max(0, c.featureSetback) * d)) : [free];
-  const target = Math.max(0, 1 - c.openSpaceShare) * totalArea(features.length ? difference([free], features) : [free]);
+  const free = reserved.length ? difference([input.site], reserved).sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? input.site : input.site;
+  // Blocks already placed are a group of their own: the houses keep the group gap off them.
+  const placed = input.placed ?? [];
+  const room = features.length || placed.length ? difference([free], [...offset(features, Math.max(0, c.featureSetback) * d), ...offset(placed, c.groupGap)]) : [free];
+  // The blocks count toward the built share of the land.
+  const built = totalArea(placed), target = Math.max(0, Math.max(0, 1 - c.openSpaceShare) * (totalArea(features.length ? difference([free], features) : [free])) - built);
 
   // The through street, straight between the entry points (or a court street from the only one).
   const col = proposeCollector({ site: free, collector: input.collector, bendSpacing: bendSpacing(input), sway: 0, accessPoints: input.accessPoints, court: courtEndOf(input) });
@@ -128,7 +142,9 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
 
   // Stations along the through street, from each entry inward.
   const step = 2 * d + wl;
-  const reach = twoEnded ? total / 2 : total - (spine.culDeSac ? R + d : 0);
+  // With blocks on the street, each group of houses grows up to the gap before them; from a single way in, on either side.
+  const centre = placed.length ? stationsOf(shape, offset(placed, c.groupGap + wc / 2)) : null;
+  const reachOf = (from: 0 | 1) => (!twoEnded ? total - (spine.culDeSac ? R + d : 0) : !centre ? total / 2 : from === 0 ? centre[0] : total - centre[1]);
   const start = (a: AccessPoint) => Math.max(input.junctionSpacing, a.minSpacing ?? 0, d + wl / 2);
   const lMax = 2 * input.courtLength, lMin = wc / 2 + courtEndOf(input).minStem;
   const pos = (from: 0 | 1, s: number) => (from === 0 ? s : total - s);
@@ -150,15 +166,19 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
     return null;
   };
 
-  interface Node { from: 0 | 1; access: AccessPoint; next: number; courts: Court[]; last: number; done: boolean }
-  const nodes: Node[] = ends.map((e) => ({ ...e, next: start(e.access), courts: [], last: 0, done: false }));
+  interface Node { from: 0 | 1; access: AccessPoint; next: number; courts: Court[]; last: number; first: number; done: boolean }
+  const nodes: Node[] = ends.map((e) => ({ ...e, next: start(e.access), courts: [], last: 0, first: 0, done: false }));
   const nodeLand = (): Polygon[] => {
     const parts: Polygon[] = [];
     for (const nd of nodes) {
       if (!nd.last) continue;
-      const s1 = Math.min(nd.last + wl / 2 + d, twoEnded ? total / 2 : total);
-      const along = nd.from === 0 ? slice(shape, 0, s1) : slice(shape, total - s1, total);
-      parts.push(...intersection(band(along, wc / 2 + d), room));
+      const s1 = Math.min(nd.last + wl / 2 + d, twoEnded ? Math.max(total / 2, reachOf(nd.from)) : total);
+      // Past the blocks, a group starts at its first court.
+      const s0 = centre && !twoEnded && nd.first > centre[1] ? nd.first - wl / 2 - d : 0;
+      const along = nd.from === 0 ? slice(shape, s0, s1) : slice(shape, total - s1, total - s0);
+      // Land beside the street too shallow for a row of lots stays open.
+      const beside = difference(intersection(band(along, wc / 2 + d), room), band(along, wc / 2));
+      parts.push(...intersection(band(along, wc / 2), room), ...beside.filter((p) => offset([p], -d * TOL.shallow).length));
       for (const k of nd.courts) parts.push(...k.land);
     }
     return union(parts);
@@ -170,7 +190,7 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
     const open = nodes.filter((nd) => !nd.done);
     if (!open.length || area() >= target) break;
     const nd = open.sort((x, y) => x.courts.length - y.courts.length)[0]!;
-    if (nd.next + wl / 2 + d > reach) { nd.done = true; continue; }
+    if (nd.next + wl / 2 + d > reachOf(nd.from)) { nd.done = true; continue; }
     const got = ([1, -1] as const).map((side) => courtAt(nd.from, nd.next, side)).filter((k): k is Court => !!k);
     if (!got.length) {
       // Before the first court, look further in for one; after it, the node is complete.
@@ -185,6 +205,7 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
     if (Math.abs(before - target) <= pick.gap && nd.courts.length) { nd.done = true; continue; }
     nd.courts.push(...pick.ks);
     nd.last = nd.next;
+    if (!nd.first) nd.first = nd.next;
     nd.next += step;
     if (pick.ks.length < got.length) nd.done = true;
   }
@@ -205,13 +226,16 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   streets.push(spineLine);
   for (const nd of nodes) for (const k of nd.courts) streets.push(k.line);
 
+  /** The land left open: the blocks and this land taken out. */
+  const openBut = (built: readonly Polygon[]) => difference([free], [...built, ...placed]);
   let land = nodeLand();
   if (spineBulb) land = union([...land, ...intersection([circlePolygon(spineBulb, R + d)], room)]);
   // Close the small gaps between courts and give the node open space too thin to use.
-  land = intersection(offset(offset(land, d / 4), -d / 4), room);
-  let open = difference([free], land);
+  const close = d * (placed.length ? TOL.closeBeside : TOL.close);
+  land = intersection(offset(offset(land, close), -close), room);
+  let open = openBut(land);
   const thin = open.filter((p) => !offset([p], -d / 4).length);
-  if (thin.length) { land = union([...land, ...thin]); open = difference([free], land); }
+  if (thin.length) { land = union([...land, ...thin]); open = openBut(land); }
   // So does a thin part of a larger piece (a strip between a turning circle's lots and the site edge) where that takes a
   // step out of the node's outline and leaves none: a step in the line behind the lots is a notch in one of them.
   /** Square inside corners of the node's outline along a strip, as many as their rounding would fill. */
@@ -219,7 +243,7 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   // Only a dead end is given up: a strip that links two pieces of open space stays, so neither is cut off.
   const blocks = (ps: readonly Polygon[]) => ps.filter((p) => polygonArea(p) >= (d / 4) ** 2).length;
   for (const strip of intersection(difference(open, offset(offset(open, -d / 4), d / 4 + TOL.join)), room)) {
-    const more = union([...land, strip]), left = difference([free], more);
+    const more = union([...land, strip]), left = openBut(more);
     if (stepsAt(land, strip) > TOL.noStep && stepsAt(more, strip) <= TOL.noStep && blocks(left) <= blocks(open)) { land = more; open = left; }
   }
 
@@ -239,7 +263,7 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
       if (!intersection(head, [piece]).length) continue;
       land = difference(land, head);
     }
-    open = difference([free], land);
+    open = openBut(land);
   }
 
   // Conservation blocks: cut apart along the streets (the app clips them to the blocks exactly), kept off the features.
@@ -255,6 +279,6 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   return {
     centrelines, notes,
     openSpace: [...parks, ...conservation.map((p) => ({ polygon: p, use: 'conservation' as const }))],
-    tiers: { through: 1, crescents: 0, courts: courts.length },
+    tiers: { through: 1, crescents: 0, courts: courts.length }, groups: nodes.filter((nd) => nd.courts.length).length,
   };
 }

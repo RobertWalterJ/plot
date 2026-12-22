@@ -48,6 +48,8 @@ export interface BlockSite {
   free: readonly Polygon[];
   parks: readonly Polygon[];
   lotDepth: number;
+  /** Where the blocks gather, in place of the busiest way in (the cluster style's centre). */
+  centre?: Pt;
 }
 
 /** Search settings. None is a planning standard. */
@@ -107,11 +109,12 @@ function awayFrom(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] =
   const entry = at.entries.find((e) => at.streets.some((s) => s.main && distToLine(e, s.line) < s.width)) ?? at.entries[0];
   const busy = placed.filter((p) => MAIN_ONLY.includes(p.use) && p.use !== 'school').map((p) => middle(p.polygon));
   if (ask.at) return (m) => 4 * dist(m, ask.at!);
+  if (at.centre && !busy.length) return (m) => dist(m, at.centre!);
   // Beside the shops where there are any, so the step down starts from one place.
   if (BUSY.includes(ask.use) && busy.length) return (m) => Math.min(...busy.map((b) => dist(m, b)));
   if (BUSY.includes(ask.use) && entry) return (m) => dist(m, entry);
   if (ask.use === 'school' && parks.length) return (m) => Math.min(...parks.map((p) => distToLine(m, [...p.outer, p.outer[0]!])));
-  if (ask.use === 'park' || ask.use === 'school') return (m) => dist(m, centre);
+  if (ask.use === 'park' || ask.use === 'school') return (m) => dist(m, at.centre ?? centre);
   // Kept back from the ways in, so the busy places stay open for uses that need them.
   return (m) => (at.entries.length ? -Math.min(...at.entries.map((e) => dist(m, e))) : 0);
 }

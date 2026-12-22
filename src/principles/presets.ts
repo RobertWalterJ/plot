@@ -41,7 +41,7 @@ export interface LayoutSettings {
   /** Least distance along a street between junctions on opposite sides that do not line up (m). */
   junctionSpacing: number;
   grid: { blockLength: number; orientation: 'site' | 'east-west' | number; tolerance: number };
-  cluster: { openSpaceShare: number; featureSetback: number };
+  cluster: { openSpaceShare: number; featureSetback: number; groupGap: number };
 }
 
 export const LAYOUT_DEFAULTS = (data as unknown as { layout: LayoutSettings }).layout;
