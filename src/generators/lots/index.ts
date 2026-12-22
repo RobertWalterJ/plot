@@ -166,6 +166,12 @@ export interface Lot {
    */
   pocket?: boolean;
   /**
+   * Took in street land next to it that no lot could be cut from (maintainer decision 2026-12-22: no leftover land in a
+   * block comes before the generator's own size and shape targets). The by-law minimums still hold, since the lot only
+   * gained land; its shape and size are for the person to review. Holds the reason shown to them.
+   */
+  review?: string;
+  /**
    * Has the frontage and area of two lots, but no cut tried gave two lots that both pass the gate, so it stays one lot
    * (set by the oversized-lot split). A lot changed later by a merge loses the mark.
    */
@@ -340,6 +346,7 @@ const BACK_LAND = 'Back land: no usable street frontage and no legal lot fits. U
 export const OPEN_SPACE_CANDIDATE = 'Open space candidate: fronts a street but no legal lot fits here. Use as park, landscape or walkway, or change the street layout.';
 export const BEHIND_LOTS = 'Land behind the lots, along the edge of the lot block: it joins the open space block beside it.';
 export const PENDING = 'Still working: street land with room for a lot, not yet searched for one.';
+export const JOINED_REVIEW = 'Took in street land beside it that no lot could be cut from, so no land is left over: check its shape and size.';
 export const PARKETTE = 'Parkette: the tip of a block where two streets converge, too narrow for a lot. Its streets meet at a point, so the lots beside it are through lots fenced along one street.';
 export const UNRESOLVED = 'Unresolved: fronts a street with room for a lot, but no legal lot could be cut here. Change the street layout or cut it by hand.';
 export const NO_PUBLIC_ACCESS = 'Block: wide enough for a park, but no public access (no frontage on a public street and no public walkway block to one).';
@@ -2003,6 +2010,29 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         more = true;
       } else failedAt.set(key, blockState());
     }
+    }
+    // Street land no lot could be cut from joins the lot beside it it shares the longest line with, where the join is
+    // one piece (maintainer decision 2026-12-22): a larger or irregular lot for the person to review, never left over.
+    // The lot only gains land, so its by-law minimums still hold. A block tip between converging streets stays a
+    // parkette, and a piece no lot touches stays red.
+    // Trial, off by default: the validity gate still counts the joined lot's shape as a fault, not as a lot to review.
+    if (!defer && (globalThis as any).__join) for (const r of [...rest]) {
+      r.q = despike(r.q);
+      const q = r.q;
+      if (q.outer.length < 3 || !tried(q) || parkAtNeck(q)) continue;
+      const w = tipAngle(q);
+      if (w > DEFAULT_VALIDITY_PARAMS.sideSkewDeg + 1e-9 && w < DEFAULT_VALIDITY_PARAMS.cornerFrontAngleDeg - 1e-9) continue;
+      const grown = offsetPolys([q], CRUMB_REACH);
+      const options = built[pi]!.map((b) => ({ b, touch: totalArea(intersection(grown, [b.lot.polygon])) })).filter((x) => x.touch > 0).sort((a, b) => b.touch - a.touch);
+      const home = options.find(({ b }) => {
+        const u = union([b.lot.polygon], [q]);
+        if (u.length !== 1 || u[0]!.holes.length > b.lot.polygon.holes.length) return false;
+        b.lot.polygon = despike(u[0]!); b.lot.area = polygonArea(b.lot.polygon); b.lot.merged = true; b.lot.pocket = true;
+        b.lot.review = JOINED_REVIEW;
+        return true;
+      });
+      if (!home) continue;
+      const i = rest.indexOf(r); rest.splice(i, 1); homes.splice(i, 1);
     }
     splitLarge(built[pi]!, block);
     if (input.keepGroups !== false) keepGroups(built[pi]!, block);
