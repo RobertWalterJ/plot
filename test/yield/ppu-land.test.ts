@@ -5,8 +5,8 @@ import { buildLandBudget, personsPerUnit, torontoPpuRules, computeYield, type Ta
 const kinds: TakeoutKind[] = ['natural-heritage-hazard', 'buffer', 'row', 'stormwater', 'park', 'school', 'walkway', 'reserve', 'other'];
 
 describe('land budget', () => {
-  it('lines add up to the gross area (property)', () => {
-    fc.assert(fc.property(
+  it('lines add up to the gross area (property)', async () => {
+    await fc.assert(fc.property(
       fc.double({ min: 100, max: 1e7, noNaN: true }),
       fc.array(fc.tuple(fc.constantFrom(...kinds), fc.double({ min: 0, max: 20, noNaN: true })), { maxLength: 4 }),
       fc.double({ min: 0, max: 0.3, noNaN: true }),

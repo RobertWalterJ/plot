@@ -73,8 +73,8 @@ describe('despike', () => {
   it('keeps a ring with no spike as it is', () => {
     expect(despikeRing(sq)).toEqual(sq);
   });
-  it('never changes the area (property)', () => {
-    fc.assert(fc.property(fc.integer({ min: 1, max: 20 }), fc.integer({ min: 1, max: 20 }), fc.integer({ min: 0, max: 3 }), (len, at, side) => {
+  it('never changes the area (property)', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 1, max: 20 }), fc.integer({ min: 1, max: 20 }), fc.integer({ min: 0, max: 3 }), (len, at, side) => {
       // A spike of `len` m out from the middle of one side of the square, at a point `at`/20 of the way along it.
       const t = at / 21;
       const edges = [[pt(0, 0), pt(10, 0), pt(0, -1)], [pt(10, 0), pt(10, 10), pt(1, 0)], [pt(10, 10), pt(0, 10), pt(0, 1)], [pt(0, 10), pt(0, 0), pt(-1, 0)]] as const;

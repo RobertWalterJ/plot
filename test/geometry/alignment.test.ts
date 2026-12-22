@@ -80,8 +80,8 @@ describe('fillet', () => {
     // A line that doubles straight back on itself has no arc touching both its legs: not a street.
     .filter((p) => p.every((q, i) => { const a = p[i - 1], c = p[i + 1]; return !a || !c || (q.x - a.x) * (c.y - q.y) !== (q.y - a.y) * (c.x - q.x) || (q.x - a.x) * (c.x - q.x) + (q.y - a.y) * (c.y - q.y) > 0; }));
 
-  it('property: any filleted polyline is tangent continuous, gap free, and never tighter than asked', () => {
-    fc.assert(fc.property(polyline, fc.integer({ min: 1, max: 80 }), (pts, r) => {
+  it('property: any filleted polyline is tangent continuous, gap free, and never tighter than asked', async () => {
+    await fc.assert(fc.property(polyline, fc.integer({ min: 1, max: 80 }), (pts, r) => {
       const { alignment, reduced } = fillet(pts, r);
       expect(maxTangentBreak(alignment)).toBeLessThan(1e-7);
       expect(maxGap(alignment)).toBeLessThan(1e-7);

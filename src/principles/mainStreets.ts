@@ -25,6 +25,8 @@ export const MAIN = {
   skew: Math.PI / 9,
   /** Where along the way across the site a two-bend route may turn. */
   turns: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8],
+  /** How far before an island a route round it is already clear of it, as shares of a row of lots and half a street. */
+  roundOff: [0, 0.4, 0.8],
   /** Sharpest single turn on a route (radians): more than this doubles back. */
   maxTurn: (100 * Math.PI) / 180,
   /** Spacing of junction positions tried for a further access point (m). */
@@ -155,7 +157,26 @@ function routesBetween(input: CurvilinearInput, a: Entry, b: Entry): Pt[][] {
     if (len(sub(q, p)) < throat) continue;
     out.push([a.at, p, q, b.at]);
   }
-  return out.filter(turnsOk);
+  return [...out, ...routesRound(input, a, b)].filter(turnsOk);
+}
+
+/**
+ * Routes that bend round land inside the site no street may enter (a park, a no-build area), either side of it: in
+ * square from the first point, out past the island a row of lots away, and back in square to the second.
+ */
+function routesRound(input: CurvilinearInput, a: Entry, b: Entry): Pt[][] {
+  const throat = throatOf(input), u = unit(sub(b.at, a.at)), v = left(u), room = input.collector.width / 2 + input.lotDepth, out: Pt[][] = [];
+  const at = (x: number, y: number) => add(add(a.at, u, x), v, y);
+  for (const hole of input.site.holes) {
+    if (!crossesRing(a.at, b.at, hole)) continue;
+    const xs = hole.map((q) => dot(sub(q, a.at), u)), ys = hole.map((q) => dot(sub(q, a.at), v));
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    for (const y of [Math.max(...ys) + room, Math.min(...ys) - room]) for (const early of MAIN.roundOff) {
+      const p = add(a.at, a.n, throat), q = add(b.at, b.n, throat), first = at(x0 - early * room, y), last = at(x1 + early * room, y);
+      if (dot(sub(first, p), u) > 0 && dot(sub(q, last), u) > 0) out.push([a.at, p, first, last, q, b.at]);
+    }
+  }
+  return out;
 }
 
 /**

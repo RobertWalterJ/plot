@@ -38,8 +38,8 @@ describe('Priority-Flood and D8', () => {
     for (let k = 1; k < path.length; k++) expect(path[k]!.x).toBeGreaterThanOrEqual(path[k - 1]!.x);
   });
 
-  it('leaves no interior sink, every path ends at an outlet and accumulation is conserved (property)', () => {
-    fc.assert(fc.property(
+  it('leaves no interior sink, every path ends at an outlet and accumulation is conserved (property)', async () => {
+    await fc.assert(fc.property(
       fc.integer({ min: 5, max: 24 }), fc.integer({ min: 5, max: 24 }), fc.integer(),
       (nx, ny, seed) => {
         let s = (seed >>> 0) || 1;

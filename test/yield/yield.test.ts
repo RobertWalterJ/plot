@@ -137,8 +137,8 @@ describe('quick yield', () => {
     }
   });
 
-  it('is ordered for any ranges (property)', () => {
-    fc.assert(fc.property(
+  it('is ordered for any ranges (property)', async () => {
+    await fc.assert(fc.property(
       fc.double({ min: 5000, max: 5e6, noNaN: true }),
       fc.tuple(fc.double({ min: 0, max: 40, noNaN: true }), fc.double({ min: 0, max: 40, noNaN: true }), fc.double({ min: 0, max: 40, noNaN: true })),
       fc.tuple(fc.double({ min: 5, max: 200, noNaN: true }), fc.double({ min: 5, max: 200, noNaN: true }), fc.double({ min: 5, max: 200, noNaN: true })),

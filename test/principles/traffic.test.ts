@@ -39,8 +39,8 @@ describe('traffic estimate', () => {
     expect(run(0.0005)).toMatchObject({ cutOff: 0, access: [{ id: 'w', volume: 40 }] });
     expect(run(5)).toMatchObject({ cutOff: 4, access: [{ id: 'w', volume: 0 }] });
   });
-  it('loses no trip: with roads of one class, the access points together take every trip', () => {
-    fc.assert(fc.property(fc.array(fc.record({ x: fc.integer({ min: 0, max: 200 }), y: fc.integer({ min: -30, max: 90 }), units: fc.integer({ min: 1, max: 5 }) }), { minLength: 1, maxLength: 20 }), (hs) => {
+  it('loses no trip: with roads of one class, the access points together take every trip', async () => {
+    await fc.assert(fc.property(fc.array(fc.record({ x: fc.integer({ min: 0, max: 200 }), y: fc.integer({ min: -30, max: 90 }), units: fc.integer({ min: 1, max: 5 }) }), { minLength: 1, maxLength: 20 }), (hs) => {
       const loop = [...streets, street('loop', [40, 0], [40, 80], [100, 80])];
       const r = estimateTraffic({ streets: loop, homes: hs.map((h) => ({ at: pt(h.x, h.y), units: h.units })), access: [at('w', 0, 0), at('e', 200, 0)], tripsPerHome: 10 });
       const all = 10 * hs.reduce((s, h) => s + h.units, 0);

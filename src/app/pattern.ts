@@ -9,7 +9,7 @@ import { lineLength } from '../geometry/index.ts';
 import { resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
 import { LAYOUT_DEFAULTS, type PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
-import { polygon, type Pt } from '../geometry/index.ts';
+import { polygon, type Polygon, type Pt } from '../geometry/index.ts';
 import { DEFAULTS } from './defaults.ts';
 import type { Doc, LotMix, Principles, ReservedOpenSpace, Street } from './docmodel.ts';
 
@@ -75,6 +75,12 @@ export function gridBlockLength(setting: number, typologies: LotMix['typologies'
   return n * f + crossWidth;
 }
 
+/** Land no street may enter, in any style: the survey's respected limit-line areas and the open space the person drew. Easements, widenings and kept through-ways may be crossed (SPEC 21.13). */
+export const noStreetLand = (doc: Partial<Pick<Doc, 'openSpace' | 'survey'>>): Polygon[] => [
+  ...(doc.openSpace ?? []).filter((o) => o.source === 'user' && o.use !== 'park').map((o) => polygon([...o.ring])),
+  ...constraintInputs(doc.survey).noStreets,
+];
+
 type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey'>>;
 
 /**
@@ -113,7 +119,8 @@ export function curvedStreets(
   const kept = (doc.openSpace ?? []).filter((o) => o.source === 'user');
   const reserved = kept.filter((o) => o.use === 'park').map((o) => polygon([...o.ring]));
   // Natural features the cluster style keeps whole: the person's other open space and the survey's respected regions.
-  const features = [...kept.filter((o) => o.use !== 'park').map((o) => polygon([...o.ring])), ...(doc.survey ? constraintInputs(doc.survey).holes : [])];
+  const features = [...kept.filter((o) => o.use !== 'park').map((o) => polygon([...o.ring])), ...constraintInputs(doc.survey).holes];
+  const noBuild = noStreetLand(doc);
   const r = proposeStreetLayout({
     site, collector, local, lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway,
     ...(accessPoints.length ? { accessPoints } : {}),
@@ -122,6 +129,7 @@ export function curvedStreets(
     grid: { ...layout.grid, blockLength: gridBlockLength(layout.grid.blockLength, doc.lotMix?.typologies ?? [], local.width) },
     cluster: { ...layout.cluster },
     ...(features.length ? { features } : {}),
+    ...(noBuild.length ? { noBuild } : {}),
     conservationAccessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth,
   });
   const made: ReservedOpenSpace[] = r.openSpace.slice(reserved.length).map((o) => ({ id: newId('o'), ring: o.polygon.outer, use: o.use, source: 'style' }));

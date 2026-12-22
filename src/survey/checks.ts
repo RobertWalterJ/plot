@@ -202,16 +202,19 @@ export interface ConstraintInputs {
   buildingKeepClear: Polygon[];
   noHardSurface: Polygon[];
   fixedStreets: { id: string; points: Pt[]; width: number | null }[];
+  /** Limit-line areas (top of bank, floodplain, dripline): the holes no street may enter. The others may be crossed (SPEC 21.13). */
+  noStreets: Polygon[];
 }
 
 export function constraintInputs(state: SurveyReviewState | null | undefined): ConstraintInputs {
-  const out: ConstraintInputs = { holes: [], buildingKeepClear: [], noHardSurface: [], fixedStreets: [] };
+  const out: ConstraintInputs = { holes: [], buildingKeepClear: [], noHardSurface: [], fixedStreets: [], noStreets: [] };
   if (!state) return out;
   for (const c of state.constraints) {
     if (!c.geometry || effectiveChoice(state, c).status !== 'respect') continue;
     const t = treatmentOf(state, c);
     if (t.treatment === 'ignore' || (t.treatment === 'release' && t.released)) continue;
     const region = constraintRegion(c.geometry);
+    if (c.kind === 'limit-line') out.noStreets.push(...region);
     if (CONVEYED_KINDS.includes(c.kind) || c.kind === 'limit-line') out.holes.push(...region);
     else if (c.kind === 'easement') {
       out.buildingKeepClear.push(...region);

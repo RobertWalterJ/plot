@@ -7,6 +7,7 @@ import { toParkingParams } from './params.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
 import { buildPrinciples, fixedStreetClass, surveyGeneratorInputs, type BlockJob } from './subdivide.ts';
+import { noStreetLand } from './pattern.ts';
 
 /** In Subdivision mode: regenerate roads, then lots and parking per block, in workers. */
 export function useSubdivision() {
@@ -48,12 +49,13 @@ export function useSubdivision() {
         binding,
         minBlockArea: DEFAULTS.minBlockArea,
         exclusions: sv.exclusions,
+        keepOut: noStreetLand(cur),
       }, (res) => useStore.getState().applyRoads(res.result, res.wallMs),
       (error) => useStore.getState().setSub({ status: 'error', error }));
     }, DEFAULTS.regenerateDelayMs);
     return () => clearTimeout(timer);
     // The site binding is read inside the timer; its inputs are listed here.
-  }, [on, ring, streets, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, doc.survey]);
+  }, [on, ring, streets, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, doc.survey, doc.openSpace]);
 
   // Lots and parking for the blocks that have those programs.
   const jobs = useMemo<BlockJob[]>(() => {

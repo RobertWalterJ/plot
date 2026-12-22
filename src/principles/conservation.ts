@@ -29,8 +29,9 @@ import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
 import { sharedBoundary } from '../generators/parks/access.ts';
-import { alongLine, bendSpacing, bindAll, courtEndOf, proposeCollector, renumber, type AccessPoint } from './curvilinear.ts';
+import { alongLine, bendSpacing, bindAll, courtEndOf, crossesRing, proposeCollector, renumber, type AccessPoint } from './curvilinear.ts';
 import { isEntry, NETWORK } from './boundary.ts';
+import { mainStreets } from './mainStreets.ts';
 import type { StreetLayout, StreetLayoutInput } from './hierarchy.ts';
 
 /** Drawing tolerances, not standards. */
@@ -107,7 +108,11 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
 
   // The through street, straight between the entry points (or a court street from the only one).
   const col = proposeCollector({ site: free, collector: input.collector, bendSpacing: bendSpacing(input), sway: 0, accessPoints: input.accessPoints, court: courtEndOf(input) });
-  const spine = col.centrelines[0];
+  // Straight, unless a park or no-build land stands in the way: then the best route round it.
+  const blocked = (line: readonly Pt[]) => free.holes.some((h) => line.some((q, i) => i > 0 && crossesRing(line[i - 1]!, q, h)));
+  const straight = col.centrelines[0];
+  const spine = straight && blocked(straight.points) ? mainStreets({ ...input, site: free }, 1)[0]?.[0]?.line : straight;
+  if (straight && !spine) return empty('No main street gets round the open space between the access points with lots beside it: draw one, or move an access point.');
   if (!spine) return empty(col.notes[0] ?? 'No street fits this site from the access points.');
   let shape = filletPolyline(spine.points, spine.corner ?? 0);
   const total = lineLength(shape);

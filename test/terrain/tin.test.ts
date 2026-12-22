@@ -12,8 +12,8 @@ const edges = (t: { triangles: Uint32Array }) => {
 };
 
 describe('TIN', () => {
-  it('interpolates every input point exactly (property)', () => {
-    fc.assert(fc.property(
+  it('interpolates every input point exactly (property)', async () => {
+    await fc.assert(fc.property(
       fc.uniqueArray(fc.tuple(fc.integer({ min: 0, max: 400 }), fc.integer({ min: 0, max: 400 })), { minLength: 5, maxLength: 60, selector: ([x, y]) => `${x},${y}` }),
       fc.array(fc.double({ min: 70, max: 450, noNaN: true }), { minLength: 60, maxLength: 60 }),
       (xy, zs) => {

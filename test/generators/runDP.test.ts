@@ -40,8 +40,8 @@ function oracle(p: RunProblem, ok: (a: number, b: number, k: RunKind) => boolean
 const plainCost = (gapPerM: number) => (a: number, b: number, k: RunKind | null) => (k ? -COUNT * k.lots + ((b - a) / k.lots) ** 2 * k.lots : gapPerM * (b - a));
 
 describe('solveRun: the whole-run shortest path', () => {
-  it('finds the oracle optimum, with validation done lazily (property)', () => {
-    fc.assert(fc.property(fc.integer({ min: 10, max: 34 }), fc.integer({ min: 0, max: 1000 }), fc.boolean(), (L, seed, withSemi) => {
+  it('finds the oracle optimum, with validation done lazily (property)', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 10, max: 34 }), fc.integer({ min: 0, max: 1000 }), fc.boolean(), (L, seed, withSemi) => {
       // A failing edge set from the seed: deterministic, independent of the search order.
       const ok = (a: number, b: number, k: RunKind) => ((Math.round(a * 7) * 31 + Math.round(b * 13) * 17 + k.lots + seed) % 5) !== 0;
       const p: RunProblem = { length: L, stations: grid(L, 2), kinds: withSemi ? [det, semi] : [det], cost: plainCost(COUNT / 10), switchCost: 50, validate: ok, maxRounds: 10_000 };

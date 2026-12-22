@@ -46,16 +46,16 @@ const starBlock = fc.tuple(fc.integer({ min: 5, max: 11 }), fc.array(fc.integer(
   .filter((r) => minEdgeOf(r) > 5);
 
 describe('lot cutter partitions', () => {
-  it('block cells partition convex and concave blocks', () => {
-    fc.assert(fc.property(fc.oneof(convexBlock, starBlock), (outer) => {
+  it('block cells partition convex and concave blocks', async () => {
+    await fc.assert(fc.property(fc.oneof(convexBlock, starBlock), (outer) => {
       const block: Polygon = { outer, holes: [] };
       const got = blockCells(block, ringRow(block), { ...cell, maxDepth: 40 });
       expectPartition(block, [...got.cells.map((c) => c.poly), ...got.leftover]);
     }), { numRuns: 40, seed: 8 });
   });
 
-  it('on a convex block each cell is the land nearest its own chain (the straight skeleton)', () => {
-    fc.assert(fc.property(convexBlock, (outer) => {
+  it('on a convex block each cell is the land nearest its own chain (the straight skeleton)', async () => {
+    await fc.assert(fc.property(convexBlock, (outer) => {
       const block: Polygon = { outer, holes: [] };
       const got = blockCells(block, ringRow(block), cell);
       const dist = (q: Pt, pts: readonly Pt[]) => Math.min(...pts.slice(1).map((b, i) => closestOnSegment(q, pts[i]!, b).dist));
@@ -70,8 +70,8 @@ describe('lot cutter partitions', () => {
     }), { numRuns: 30, seed: 9 });
   });
 
-  it('strips and leftover partition the block, and a strip cut at stations partitions the strip', () => {
-    fc.assert(fc.property(fc.oneof(convexBlock, starBlock), fc.array(fc.double({ min: 0.05, max: 0.95, noNaN: true }), { minLength: 1, maxLength: 5 }), (outer, at) => {
+  it('strips and leftover partition the block, and a strip cut at stations partitions the strip', async () => {
+    await fc.assert(fc.property(fc.oneof(convexBlock, starBlock), fc.array(fc.double({ min: 0.05, max: 0.95, noNaN: true }), { minLength: 1, maxLength: 5 }), (outer, at) => {
       const block: Polygon = { outer, holes: [] };
       const bs = blockStrips(block, ringRow(block), strip);
       expectPartition(block, [...bs.strips.map((x) => ({ outer: x.ring, holes: [] })), ...bs.leftover]);

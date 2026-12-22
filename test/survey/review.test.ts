@@ -257,8 +257,8 @@ describe('property: constraints stay within the survey extent', () => {
     fc.record({ type: fc.constant('text' as const), layer: fc.constant('TEXT'), text: fc.constantFrom(...labels), position: point }),
   );
 
-  it('every vertex, and every widened region within half its width, lies inside the extent', () => {
-    fc.assert(fc.property(fc.array(entity, { minLength: 1, maxLength: 24 }), (entities) => {
+  it('every vertex, and every widened region within half its width, lies inside the extent', async () => {
+    await fc.assert(fc.property(fc.array(entity, { minLength: 1, maxLength: 24 }), (entities) => {
       const input = { entities };
       const ext = surveyExtent(input)!;
       const r = reviewSurvey(input);

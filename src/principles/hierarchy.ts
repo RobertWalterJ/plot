@@ -58,6 +58,8 @@ export interface StreetLayoutInput extends CurvilinearInput {
   junctionSpacing: number;
   grid?: GridStyle;
   cluster?: ClusterStyle;
+  /** No-build land (the survey's limit-line areas, the person's own open space): no street enters it, in any style, and lots back onto it. */
+  noBuild?: readonly Polygon[];
   /** Natural features kept whole (the survey's respected regions); the cluster style keeps its nodes off them. */
   features?: readonly Polygon[];
   /** Design default: frontage or walkway width a conservation block needs for access (m; OpenSpaceParams.conservationAccessWidth). */
@@ -75,6 +77,8 @@ export interface StreetLayout extends Proposal {
 export const HIERARCHY = {
   /** Station step along a parent street when looking for crescent legs (m). */
   station: 4,
+  /** An access point within this of a part's edge is on it (m): a drawing tolerance. */
+  onEdge: 0.5,
   /** Leg positions tried inward from each end of a run of good band, over one court spacing. */
   legTries: 4,
   /** A crescent is kept when it serves at least this share of a lot depth per metre of street (the hierarchy prefers crescents to courts, so less than SEARCH.worth). */
@@ -211,9 +215,37 @@ export function proposeStreetLayout(input: StreetLayoutInput): StreetLayout {
   // No confirmed access point, no streets (SPEC 4.4): the proposer asks for one rather than inventing it.
   const gate = accessGate(input.accessPoints);
   if (gate) return { centrelines: [], notes: [gate], openSpace: (input.reserved ?? []).map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 } };
+  if (input.noBuild?.length) return aroundNoBuild(input);
   if (input.style === 'grid') return proposeGridStyle(input);
   if (input.style === 'cluster') return input.cluster ? proposeConservation(input) : proposeHierarchy(input);
   return proposeHierarchy(input);
+}
+
+/**
+ * The site less its no-build land, laid out part by part. Each part takes its streets from the access points on its own
+ * edge. A street across no-build land is a decision for the person (SPEC 21.12), so it is never drawn, only named.
+ */
+function aroundNoBuild({ noBuild, ...input }: StreetLayoutInput): StreetLayout {
+  const reserved = input.reserved ?? [], least = input.lotDepth ** 2;
+  const parts = difference([input.site], noBuild ?? []).filter((p) => polygonArea(p) >= least).sort((a, b) => polygonArea(b) - polygonArea(a));
+  const out: StreetLayout = { centrelines: [], notes: [], openSpace: reserved.map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 } };
+  const points = input.accessPoints ?? [], used = new Set<AccessPoint>();
+  for (const site of parts) {
+    const accessPoints = points.filter((a) => distToLine(a.at, [...site.outer, site.outer[0]!]) <= HIERARCHY.onEdge);
+    for (const a of accessPoints) used.add(a);
+    if (accessGate(accessPoints)) {
+      out.notes.push(`${(polygonArea(site) / 10_000).toFixed(1)} ha is cut off by no-build land and has no confirmed access point: add one on its edge, or draw a street across.`);
+      continue;
+    }
+    const r = proposeStreetLayout({ ...input, site, accessPoints });
+    out.centrelines.push(...r.centrelines);
+    out.notes.push(...r.notes);
+    out.openSpace.push(...r.openSpace.slice(reserved.length));
+    for (const k of ['through', 'crescents', 'courts'] as const) out.tiers[k] += r.tiers[k];
+  }
+  for (const a of points) if (!used.has(a)) out.notes.push(`Access point ${a.id ?? ''} is on no-build land, so no street joins it.`.replace('  ', ' '));
+  if (parts.length > 1) out.centrelines = renumber(out.centrelines);
+  return out;
 }
 
 /** Through streets, then crescents, then courts, on the site less any reserved parks. */
@@ -606,9 +638,12 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const a = gridBearing(site, g, input.accessPoints);
   // The perimeter: the outer ring of the site, a lot depth and half a street in; each park, half a street out.
   const outerOnly = polygon(site.outer);
-  const ring = offset([outerOnly], -(d + w / 2)).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
+  const inset = offset([outerOnly], -(d + w / 2)), holes = site.holes.map((h) => polygon(h));
+  // Land cut out near the edge, where the perimeter would run through it: the perimeter turns in along its side instead.
+  const cutting = holes.filter((h) => { const wide = offset([h], w / 2); return totalArea(intersection(wide, inset)) > 0 && totalArea(difference(wide, inset)) > 0; });
+  const ring = (cutting.length ? difference(inset, offset(cutting, w / 2)) : inset).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
   if (!ring || polygonArea(ring) < (2 * d + w) * (2 * d + w)) return { centrelines: [], notes: ['No grid fits this site at this lot depth: the site is too small for a perimeter street with lots on both sides.'], openSpace, tiers: { through: 0, crescents: 0, courts: 0 } };
-  const loops = [simplify(ring.outer, HIERARCHY.simplify), ...site.holes.map((h) => offset([polygon(h)], w / 2)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => simplify(h, HIERARCHY.simplify))];
+  const loops = [simplify(ring.outer, HIERARCHY.simplify), ...holes.filter((h) => !cutting.includes(h)).map((h) => offset([h], w / 2)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => simplify(h, HIERARCHY.simplify))];
   const insideLoops = difference([polygon(loops[0]!)], loops.slice(1).map((h) => polygon(h)));
   const inner = insideLoops.sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? polygon(loops[0]!);
   const local = inner.outer.map((p) => rotatePt(p, -a));

@@ -20,8 +20,8 @@ describe('earthwork, grid method', () => {
     expect(e.exportVolume).toBe(0);
   });
 
-  it('cut minus fill equals the volume of the existing surface minus the proposed one (property)', () => {
-    fc.assert(fc.property(
+  it('cut minus fill equals the volume of the existing surface minus the proposed one (property)', async () => {
+    await fc.assert(fc.property(
       fc.array(fc.tuple(fc.double({ min: 70, max: 90, noNaN: true }), fc.double({ min: 70, max: 90, noNaN: true })), { minLength: 12, maxLength: 12 }),
       (cells) => {
         const ex = mk(cells.map((c) => c[0]), 4), pr = mk(cells.map((c) => c[1]), 4);

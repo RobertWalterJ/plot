@@ -40,8 +40,8 @@ describe('grid bearings', () => {
 });
 
 describe('label placement', () => {
-  it('never reads upside down, for any line direction', () => {
-    fc.assert(fc.property(fc.double({ min: -100, max: 100, noNaN: true }), fc.double({ min: -100, max: 100, noNaN: true }), fc.boolean(), (dx, dy, above) => {
+  it('never reads upside down, for any line direction', async () => {
+    await fc.assert(fc.property(fc.double({ min: -100, max: 100, noNaN: true }), fc.double({ min: -100, max: 100, noNaN: true }), fc.boolean(), (dx, dy, above) => {
       fc.pre(Math.hypot(dx, dy) > 0.1);
       const p = placeAlong(pt(5, 5), pt(5 + dx, 5 + dy), { side: above ? 'above' : 'below', gap: 0.5, height: 1 });
       expect(p.rotation).toBeGreaterThan(-90 - 1e-9);

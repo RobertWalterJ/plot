@@ -28,6 +28,7 @@ import { clusterOpenSpace } from '../principles/openspace.ts';
 import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
 import { buildGraph, type NetLine } from '../principles/network.ts';
 import type { Mix } from '../principles/tod.ts';
+import { noStreetLand } from './pattern.ts';
 import { loadCombined } from './rulesets.ts';
 import { yieldFromLayout } from './yieldRun.ts';
 
@@ -46,6 +47,8 @@ export interface RoadsRequest {
   minBlockArea: number;
   /** Land that is not block land (SPEC 21.13): conveyed widenings and reserves, limit-line areas, through-ways. */
   exclusions?: Polygon[];
+  /** Land no street may enter (noStreetLand). */
+  keepOut?: Polygon[];
 }
 
 /** What the survey review hands the generators (SPEC 21.13), in the plain form the worker takes. */
@@ -78,6 +81,7 @@ export function computeRoads(q: RoadsRequest): RoadResult {
     resolveOptions: { settings: q.binding.settings, overrides: q.binding.overrides },
     minBlockArea: q.minBlockArea,
     exclusions: q.exclusions,
+    keepOut: q.keepOut,
   });
 }
 
@@ -560,6 +564,7 @@ export function computeScenario(doc: Doc): Measures {
     binding: bindingFor(doc, doc.zones.id),
     minBlockArea: DEFAULTS.minBlockArea,
     exclusions: sv.exclusions,
+    keepOut: noStreetLand(doc),
   });
   const zones = syncBlocks(doc.zones, doc.boundary, roads.blocks);
   const d = { ...doc, zones };

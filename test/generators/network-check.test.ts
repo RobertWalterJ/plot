@@ -67,8 +67,8 @@ describe('street network report', () => {
     const r = checkNetwork([st('M', [0, 0], [100, 0]), st('R', [100, 0], [150, 0], [150, 50], [100, 50], [100, 0])], [ENDS[0]!]);
     expect(r.deadEnds).toEqual([]);
   });
-  it('gives the same measures whatever the order, direction, place or rotation of the streets (property)', () => {
-    fc.assert(fc.property(fc.double({ min: 20, max: 95, noNaN: true }), fc.double({ min: 105, max: 180, noNaN: true }), fc.double({ min: 0, max: 6.28, noNaN: true }), fc.double({ min: -1e4, max: 1e4, noNaN: true }), (a, b, turn, shift) => {
+  it('gives the same measures whatever the order, direction, place or rotation of the streets (property)', async () => {
+    await fc.assert(fc.property(fc.double({ min: 20, max: 95, noNaN: true }), fc.double({ min: 105, max: 180, noNaN: true }), fc.double({ min: 0, max: 6.28, noNaN: true }), fc.double({ min: -1e4, max: 1e4, noNaN: true }), (a, b, turn, shift) => {
       const net = [main, st('A', [a, 0], [a, 70]), st('B', [b, 0], [b + 20, -60])];
       const move = (p: { x: number; y: number }) => ({ x: p.x * Math.cos(turn) - p.y * Math.sin(turn) + shift, y: p.x * Math.sin(turn) + p.y * Math.cos(turn) - shift });
       const moved = net.map((s) => ({ ...s, centreline: s.centreline.map(move).reverse() })).reverse();

@@ -265,7 +265,7 @@ describe('generator inputs (21.13)', () => {
     const row = id(s, 'right-of-way');
     expect(constraintInputs(setTreatment(s, row, 'keep-through-way')).holes).toHaveLength(3);
     expect(constraintInputs(setReleased(setTreatment(s, row, 'release'), row, 'AB000009')).fixedStreets).toEqual([]);
-    expect(constraintInputs(setIgnoreAll(s, true))).toEqual({ holes: [], buildingKeepClear: [], noHardSurface: [], fixedStreets: [] });
+    expect(constraintInputs(setIgnoreAll(s, true))).toEqual({ holes: [], buildingKeepClear: [], noHardSurface: [], fixedStreets: [], noStreets: [] });
   });
   it('a private road kept as a road is a hole, never a public street', () => {
     const row = id(s, 'right-of-way');

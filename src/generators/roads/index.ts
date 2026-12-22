@@ -77,6 +77,8 @@ export interface RoadInput {
    * and rights-of-way kept as through-ways. Survey facts, not standards. Reported back as `excluded`.
    */
   exclusions?: Polygon[];
+  /** Land no street may enter (no-build areas): corner rounding stops at its edge. A street drawn across it is still drawn: that is the person's choice. */
+  keepOut?: Polygon[];
 }
 
 export interface RoadSegment {
@@ -282,6 +284,8 @@ export function generateRoads(input: RoadInput): RoadResult {
   let rowUnion = union(roads.flatMap((r) => r.row), corners);
 
   // Round the right-of-way at junctions with the curb return radius (design choice held within the ruleset's range).
+  const keepOut = (input.keepOut ?? []).filter((p) => p.outer.length >= 3);
+  const rounded = (pieces: Polygon[]) => { const own = keepOut.length ? difference(pieces, keepOut) : pieces; if (own.length) rowUnion = union(rowUnion, own); };
   let cornerRadius: number | null = null;
   if (has('road.curbReturn.radius.min')) {
     const minReq = resolve(rules, 'road.curbReturn.radius.min', {}, opts);
@@ -290,14 +294,12 @@ export function generateRoads(input: RoadInput): RoadResult {
     const vMin = check(minReq, cornerRadius, 'junctions'); if (vMin) violations.push(vMin);
     const vMax = maxReq ? check(maxReq, cornerRadius, 'junctions') : null; if (vMax) violations.push(vMax);
     const widest = Math.max(0, ...roads.map((r) => r.width));
-    const pieces = cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries], cornerRadius, widest + 2 * cornerRadius);
-    if (pieces.length) rowUnion = union(rowUnion, pieces);
+    rounded(cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries], cornerRadius, widest + 2 * cornerRadius));
   }
   // Where the street line widens into a turning circle: an arc touching both, of the ruleset's radius (Toronto DIPS-5), or the corner radius where it gives none.
   const shoulder = has('road.culdesac.transition.radius.streetline') ? resolve(rules, 'road.culdesac.transition.radius.streetline', {}, opts).value : cornerRadius;
   if (shoulder && bulbs.length) {
-    const pieces = cornerPieces(site, rowUnion, bulbs.map((b) => b.centre), shoulder, Math.max(...bulbs.map((b) => b.streetLineRadius)) + 2 * shoulder);
-    if (pieces.length) rowUnion = union(rowUnion, pieces);
+    rounded(cornerPieces(site, rowUnion, bulbs.map((b) => b.centre), shoulder, Math.max(...bulbs.map((b) => b.streetLineRadius)) + 2 * shoulder));
   }
   // Open the blocks (shrink, then grow back) so slivers narrower than the
   // drawing tolerance, where a street meets the boundary at a glancing angle,
