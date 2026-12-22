@@ -462,6 +462,9 @@ interface AreaTable { total: number; at: (area: number) => number; /** Area from
 /** Spacing of the stations an area table samples (m): a search setting. */
 const AREA_STEP = 1;
 
+/** Widths a peeled lot is tried at, as multiples of its typology's least frontage: a search setting, not a standard. */
+const PEEL_WIDTHS = [1, 1.15, 1.3, 1.5, 1.75];
+
 
 function areaTable(strip: Strip, L: number): AreaTable {
   const e = stripEntry(strip);
@@ -1519,6 +1522,55 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     return false;
   };
   /**
+   * A wedge of street land, deep at one end and tapering to a point, that no run of lots fits (the run's lots all need
+   * about the same depth): one legal lot is taken off an end of its street run, its side line square to the street, as a
+   * designer starts such a piece. Narrowest lot first, so what is left can take another next round. Land left with room
+   * for a lot is cut again; the rest joins open land or a lot, or, too small for any lot, stays open land on its street
+   * (a landscape block), as such land always does. Tried last, only on land every other way failed on. Off unless the
+   * trial flag is set: on the Sample suburb it resolved no piece yet (refused as too narrow at the taper, or as a through
+   * lot at a corner), so it changes no layout until that is settled.
+   */
+  const peel = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
+    if (q.holes.length || !(globalThis as any).__peel) return false;
+    let ring = q.outer;
+    if (signedArea(ring) < 0) ring = [...ring].reverse();
+    const front = frontOf(ring);
+    if (!front) return false;
+    const L = cumulative(front).at(-1)!;
+    const strip: Strip = { chain: -1, ring, front, start: 'side', end: 'side', startBend: 0, endBend: 0 };
+    for (const ty of lone().filter((x) => mixOk([x.id]))) {
+      const k = active.indexOf(ty);
+      const w0 = relief ? Math.min(frontages[k]!, ty.targetFrontage ?? frontages[k]!) : frontages[k]!;
+      for (const f of PEEL_WIDTHS) for (const fromEnd of [false, true]) {
+        const w = w0 * f;
+        if (w >= L - 1e-6) continue;
+        const cut = cutStrip(strip, [fromEnd ? L - w : w], DEFAULT_VALIDITY_PARAMS.minEdge);
+        const RC = (globalThis as any).__rc as string[] | undefined;
+        if (!cut) { RC?.push(`peelx ${Math.round(polygonArea(q))} ${ty.id} w=${w.toFixed(1)} end=${fromEnd} nocut`); continue; }
+        const lotRing = cut.pieces[fromEnd ? 1 : 0]!, restRing = cut.pieces[fromEnd ? 0 : 1]!;
+        (globalThis as any).__why = 'ok';
+        const b = freeLot({ outer: lotRing, holes: [] }, ty, block);
+        if (!b || !settle(list, b) || fabricBad([...list, b], [b])) { RC?.push(`peelx ${Math.round(polygonArea(q))} ${ty.id} w=${w.toFixed(1)} end=${fromEnd} a=${Math.round(Math.abs(signedArea(lotRing)))} ${!b ? 'free:' + (globalThis as any).__why : !settle(list, b) ? 'settle' : 'fabric'}`); continue; }
+        const trial = [...list, b];
+        const undo: (() => void)[] = [];
+        const pieces = [{ outer: restRing, holes: [] }].filter((x) => polygonArea(x) > DUST);
+        const again = pieces.filter((x) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9);
+        const open: Polygon[] = [];
+        const ok = pieces.filter((x) => !again.includes(x)).every((piece) => homePieces([piece], trial, opens, q, undo)
+          || (strandable(piece) && (open.push(piece), true))
+          || (frontageOf(piece, rowUnion) >= openSpace.accessWidth && (open.push(piece), true)));
+        if (ok && !fabricBad(trial, trial.filter((x) => x === b || x.lot.merged))) {
+          list.push(b); tally(b, 1);
+          backOpen.push(...open, ...again);
+          (globalThis as any).__rc?.push(`peel ${Math.round(polygonArea(q))} lot ${Math.round(b.lot.area)} w=${w.toFixed(1)} again=${again.length} open=${open.length}`);
+          return true;
+        }
+        for (const z of undo.reverse()) z();
+      }
+    }
+    return false;
+  };
+  /**
    * A street-fronting piece that also runs behind lots shallower than their block (an L of land round a lot's rear
    * corner): the side lines those lots share are carried on through it, as for landlocked land, and each part off the
    * street joins the lot whose side lines bound it; the part on the street is then cut as a lot of its own. Kept only
@@ -1928,7 +1980,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (failedAt.get(key) === state) continue;
       backOpen.length = 0;
       (globalThis as any).__rc?.push(`LOOP ${Math.round(polygonArea(r.q))} holes=${r.q.holes.map((h) => Math.abs(signedArea(h)).toExponential(1)).join(",")} n=${r.q.outer.length} front=${frontageOf(r.q, rowUnion).toFixed(1)}`);
-      if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || rearShare(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest) || swing(r.q, built[pi]!, block, rest)) {
+      if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || rearShare(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest) || swing(r.q, built[pi]!, block, rest) || peel(r.q, built[pi]!, block, rest)) {
         const i = rest.indexOf(r); rest.splice(i, 1); homes.splice(i, 1);
         for (const q of backOpen) { const e = { q }; rest.push(e); homes.push({ poly: () => e.q, set: (x: Polygon) => { e.q = x; return true; } }); }
         more = true;
