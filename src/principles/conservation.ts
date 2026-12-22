@@ -39,6 +39,12 @@ const TOL = {
   fit: 1,
   /** Pieces of open space smaller than this are dropped from the list (m2). */
   speck: 1,
+  /** Overlap that keeps a strip clear of the open space it is cut from (m). */
+  join: 0.01,
+  /** Radius inside corners of a node are measured at (m). */
+  step: 2,
+  /** Share of a square inside corner taken as none. */
+  noStep: 0.25,
   /** Court lengths are tried down from the longest in this many steps. */
   lengthSteps: 12,
   /** Width of the cut that separates conservation blocks across a street, as a share of its half width. */
@@ -200,6 +206,16 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   let open = difference([free], land);
   const thin = open.filter((p) => !offset([p], -d / 4).length);
   if (thin.length) { land = union([...land, ...thin]); open = difference([free], land); }
+  // So does a thin part of a larger piece (a strip between a turning circle's lots and the site edge) where that takes a
+  // step out of the node's outline and leaves none: a step in the line behind the lots is a notch in one of them.
+  /** Square inside corners of the node's outline along a strip, as many as their rounding would fill. */
+  const stepsAt = (ps: Polygon[], strip: Polygon) => totalArea(intersection(difference(offsetRound(offsetRound(ps, TOL.step), -TOL.step), ps), offset([strip], TOL.step))) / (TOL.step ** 2 * (1 - Math.PI / 4));
+  // Only a dead end is given up: a strip that links two pieces of open space stays, so neither is cut off.
+  const blocks = (ps: readonly Polygon[]) => ps.filter((p) => polygonArea(p) >= (d / 4) ** 2).length;
+  for (const strip of intersection(difference(open, offset(offset(open, -d / 4), d / 4 + TOL.join)), room)) {
+    const more = union([...land, strip]), left = difference([free], more);
+    if (stepsAt(land, strip) > TOL.noStep && stepsAt(more, strip) <= TOL.noStep && blocks(left) <= blocks(open)) { land = more; open = left; }
+  }
 
   // Public access for each conservation block: frontage, or a trailhead at the nearest turning circle.
   const row = union([band(shape, wc / 2), ...streets.slice(1).map((s) => band(s.points, wl / 2)), ...nodes.flatMap((nd) => nd.courts.map((k) => circlePolygon(k.bulb, R))), ...(spineBulb ? [circlePolygon(spineBulb, R)] : [])].flat());

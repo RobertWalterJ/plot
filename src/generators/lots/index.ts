@@ -278,6 +278,10 @@ const RECUT_ROUNDS = 4;
 const BAND_STEP = 2;
 /** Lots beside a hemmed-in piece tried in a fresh cut with it, nearest first: a search setting. */
 const RESHARE_NEIGHBOURS = 3;
+/** Most lots taken in with a piece when its side lines are drawn afresh to the back (`relineate`): a search setting. */
+const RELINE_NEIGHBOURS = 3;
+/** Spacing of the points along the back a side line may end at (m): a search setting. */
+const REAR_STEP = 4;
 /** Half the width (m) of a tail opened off a band of lots before it is cut: well under any lot width, a search setting. */
 const BAND_OPEN = 2;
 /** A hole smaller than this (m²) inside a leftover piece is an artefact of the polygon booleans, not land of its own. */
@@ -1316,6 +1320,119 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     return best.length >= 2 ? best : null;
   };
   /**
+   * A piece no lot could be cut from is divided together with the lots beside it along the street, as a drafter
+   * would: the side lines start at points along the street and each runs back to whatever point of the true rear
+   * boundary suits it, within the side line angle limit, so the lots between them use the land up. Neighbours are taken
+   * in a few at a time, nearest first. Kept only with no fewer lots, each through the whole gate and the fabric.
+   */
+  const relineate = (piece: Polygon, list: Built[], block: number): boolean => {
+    const joinsUp = (ps: Polygon[]) => { const u = ps.length > 1 ? union(ps) : ps; return u.length === 1 && !u[0]!.holes.some((h) => Math.abs(signedArea(h)) >= LATTICE_HOLE) ? despike({ outer: u[0]!.outer, holes: [] }) : null; };
+    const ccw = (q: Polygon) => (signedArea(q.outer) < 0 ? [...q.outer].reverse() : [...q.outer]);
+    const runOf = (q: Polygon) => frontOf(ccw(q));
+    const fronting = list.map((b) => ({ b, run: runOf(b.lot.polygon) })).filter((x): x is { b: Built; run: Pt[] } => !!x.run);
+    const meets = (p: Pt, q: Pt) => len(p, q) <= LATTICE_POINT;
+    // The run of land being divided, left to right along the street: the piece where it fronts, and lots either side.
+    type Slot = { b: Built | null; run: Pt[] };
+    const own = runOf(piece);
+    const grown = offsetPolys([piece], CRUMB_REACH);
+    const starts: Slot[][] = own ? [[{ b: null, run: own }]]
+      : fronting.filter(({ b }) => totalArea(intersection(grown, [b.lot.polygon])) > 0).slice(0, RESHARE_NEIGHBOURS).map((x) => [x]);
+    const before = list.map((b) => b.lot);
+    const gap0 = gapWith([]);
+    for (const start of starts) for (let more = own ? 1 : 0; more <= RELINE_NEIGHBOURS; more++) for (let left = 0; left <= more; left++) {
+      const slots = [...start];
+      const extend = (end: 0 | 1) => {
+        const at = end ? slots.at(-1)!.run.at(-1)! : slots[0]!.run[0]!;
+        const x = fronting.find((f) => !slots.some((s) => s.b === f.b) && meets(end ? f.run[0]! : f.run.at(-1)!, at));
+        if (x) { if (end) slots.push(x); else slots.unshift(x); }
+        return !!x;
+      };
+      let whole = true;
+      for (let k = 0; k < left && whole; k++) whole = extend(0);
+      for (let k = left; k < more && whole; k++) whole = extend(1);
+      if (!whole) continue;
+      const taken = slots.flatMap((s) => (s.b ? [s.b] : []));
+      const parts = [piece, ...taken.map((b) => b.lot.polygon)], land = joinsUp(parts);
+      // Tidying the outline may not move it into the land beside it.
+      if (!land || totalArea(difference([land], parts)) >= LATTICE_CRUMB) continue;
+      const ring = ccw(land), front = frontOf(ring);
+      if (!front) continue;
+      const cum = cumulative(front), L = cum.at(-1)!;
+      if (Math.abs(L - slots.reduce((t, s) => t + cumulative(s.run).at(-1)!, 0)) > DEFAULT_VALIDITY_PARAMS.minEdge) continue;
+      const i1 = ring.indexOf(front.at(-1)!), back: Pt[] = [];
+      for (let k = 0; k <= ring.length - front.length + 1; k++) back.push(ring[(i1 + k) % ring.length]!);
+      const cumBack = cumulative(back);
+      const typeOf = (b: Built) => active.find((t) => t.id === b.lot.typology)!;
+      const fresh = lone().find((t) => mixOk([t.id])) ?? loneOrder[0]!;
+      const kinds = slots.map((s) => (s.b ? typeOf(s.b) : fresh)), kept = taken.map(typeOf);
+      const stations = slots.slice(0, -1).reduce<number[]>((a, s) => [...a, (a.at(-1) ?? 0) + cumulative(s.run).at(-1)!], []);
+      const even = (n: number) => Array.from({ length: n - 1 }, (_, k) => (L * (k + 1)) / n);
+      const tries: { at: number[]; types: Typology[] }[] = own ? [{ at: stations, types: kinds }, { at: even(kinds.length), types: kinds }, { at: even(kept.length), types: kept }] : [{ at: stations, types: kept }, { at: even(kept.length), types: kept }];
+      for (const { at, types } of tries) {
+        if (types.length < 2 || L / types.length < leastFrontage * DEFAULT_VALIDITY_PARAMS.narrowWidthShare) continue;
+        const lots = drawSides({ front, cum, back, cumBack, at, types }, block);
+        if (!lots) continue;
+        const others = list.filter((b) => !taken.includes(b));
+        if (lots.some((b) => !settle([...others, ...lots.filter((x) => x !== b)], b)) || fabricBad([...others, ...lots], lots)) continue;
+        for (const b of taken) { list.splice(list.indexOf(b), 1); tally(b, -1); }
+        list.push(...lots);
+        for (const b of lots) tally(b, 1);
+        if (mixHolds(gap0)) return true;
+        for (const b of lots) tally(b, -1);
+        for (const b of taken) tally(b, 1);
+        const was = new Map(list.concat(taken).map((b) => [b.lot, b]));
+        list.length = 0;
+        for (const l of before) list.push(was.get(l)!);
+      }
+    }
+    return false;
+  };
+  /**
+   * The best way to run side lines from the given street stations to the back of a stretch of land: each lot legal and
+   * through the gate, areas as even as they come (a path through the rear points each line can reach). Null without one.
+   */
+  const drawSides = (s: { front: Pt[]; cum: number[]; back: Pt[]; cumBack: number[]; at: number[]; types: Typology[] }, block: number): Built[] | null => {
+    const { front, cum, back, cumBack, at, types } = s;
+    const ring = [...front, ...back.slice(1, -1)];
+    const on = (line: Pt[], c: number[], x: number) => { let i = 1; while (i < c.length - 1 && c[i]! < x) i++; const t = (x - c[i - 1]!) / (c[i]! - c[i - 1]! || 1); return pt(line[i - 1]!.x + (line[i]!.x - line[i - 1]!.x) * t, line[i - 1]!.y + (line[i]!.y - line[i - 1]!.y) * t); };
+    const B = cumBack.at(-1)!, spots = [...cumBack.slice(1, -1), ...Array.from({ length: Math.floor(B / REAR_STEP) }, (_, k) => (k + 1) * REAR_STEP).filter((x) => cumBack.every((c) => Math.abs(c - x) >= DEFAULT_VALIDITY_PARAMS.minEdge))].filter((x) => x > SAME_POINT && x < B - SAME_POINT).sort((x, y) => x - y);
+    const side = (a: Pt, b: Pt, c: Pt) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    const clear = (p: Pt, q: Pt) => ring.every((a, i) => { const b = ring[(i + 1) % ring.length]!; return !(side(p, q, a) * side(p, q, b) < 0 && side(a, b, p) * side(a, b, q) < 0); });
+    const least = Math.cos((DEFAULT_VALIDITY_PARAMS.sideSkewDeg * Math.PI) / 180);
+    // A state is a side line: where it leaves the street and where it meets the back (measured on from the front's far end).
+    type State = { p: Pt; x: number; r: number; q: Pt; cost: number; lots: Built[] };
+    let states: State[] = [{ p: front[0]!, x: 0, r: B, q: front[0]!, cost: 0, lots: [] }];
+    const total = Math.abs(signedArea(ring)) / types.length;
+    for (let i = 0; i < types.length; i++) {
+      const x = at[i] ?? cum.at(-1)!, p = i < at.length ? on(front, cum, x) : front.at(-1)!;
+      let ends: { r: number; q: Pt }[] = [{ r: 0, q: p }];
+      if (i < at.length) {
+        const a = on(front, cum, Math.max(0, x - REAR_STEP / 2)), b = on(front, cum, Math.min(cum.at(-1)!, x + REAR_STEP / 2)), u = unit(pt(b.x - a.x, b.y - a.y)), nv = pt(-u.y, u.x);
+        ends = spots.map((r) => ({ r, q: on(back, cumBack, r) })).filter(({ q }) => { const l = len(p, q); return l >= minDepth && ((q.x - p.x) * nv.x + (q.y - p.y) * nv.y) / l >= least && clear(p, q); });
+      }
+      const next: State[] = [];
+      for (const { r, q } of ends) {
+        let best: State | null = null;
+        for (const st of states) {
+          if (st.r <= r) continue;
+          const raw = [st.p, ...front.filter((_, k) => cum[k]! > st.x + SAME_POINT && cum[k]! < x - SAME_POINT), p, q, ...back.filter((_, k) => cumBack[k]! > r + SAME_POINT && cumBack[k]! < st.r - SAME_POINT), st.q];
+          const outer = raw.filter((v, k) => len(v, raw[(k + 1) % raw.length]!) > SAME_POINT);
+          if (outer.length < 4) continue;
+          const area = signedArea(outer);
+          if (area < reqs.get(types[i]!.id)!.area - 1e-9 && !relief) continue;
+          const cost = st.cost + (area / total - 1) ** 2;
+          if (best && cost >= best.cost) continue;
+          const b = freeLot({ outer, holes: [] }, types[i]!, block);
+          if (b) best = { p, x, r, q, cost, lots: [...st.lots, b] };
+        }
+        if (best) next.push(best);
+      }
+      if (!next.length) return null;
+      states = next;
+    }
+    return states[0]!.lots;
+  };
+  /**
    * Street-fronting land with room for more than one lot is cut afresh as a run of lots (SPEC 7.3): as it is, else
    * squared to its street with one straight rear line; what lies beside or behind the run joins open land or a lot
    * that still passes the whole gate.
@@ -1345,6 +1462,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     }
     return along >= DEFAULT_VALIDITY_PARAMS.minEdge;
   };
+  /** Whether re-cut rows move their rear line back over land too shallow for a row behind them: one of the ways a block is divided (`doPiece`). */
+  let sharedRear = false;
   /** Depths to try a band of lots at: the design depth, the deepest, then shallower in steps down to the least legal depth,
    *  so a straight rear line can sit just inside a jagged back (the edge of conservation land, say). */
   const bandDepths = (): number[] => {
@@ -1436,12 +1555,27 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // Street runs whole, then also broken at the bends that turn in (the neck of a bulb, say), so no lot straddles one.
     const chainSets = [Infinity, CORNER_TURN].map((concaveTurn) => frontageChains(cleanOutline(q.outer), input.row, { ...settingsFor(q), concaveTurn })
       .filter((c) => cumulative(c.pts).at(-1)! >= leastFrontage - 1e-9).sort((a, b) => cumulative(b.pts).at(-1)! - cumulative(a.pts).at(-1)!));
+    /**
+     * The band `d` deep along a street run, its rear line moved back over land behind it too shallow for a row of its
+     * own (within the deepest a lot may run): a row of lots and what is behind it share one rear line, and no strip is
+     * left between them that nobody could use.
+     */
+    const toRear = (free: Polygon[], front: readonly Pt[], d: number): Polygon[] => {
+      const band = intersection(free, bufferLine(front, d)).filter((x) => polygonArea(x) > DUST);
+      if (!band.length || !sharedRear || !Number.isFinite(graceDepth) || d >= graceDepth) return band;
+      const behind = difference(free, band);
+      const rows = offsetPolys(offsetPolys(behind, -minDepth / 2), minDepth / 2 + CRUMB_REACH);
+      const thin = intersection(difference(behind, rows), bufferLine(front, graceDepth)).filter((x) => polygonArea(x) > DUST);
+      const seam = offsetPolys(band, CRUMB_REACH);
+      const joins = thin.filter((x) => totalArea(intersection([x], seam)) > 0);
+      return joins.length ? union(band, joins).filter((x) => polygonArea(x) > DUST) : band;
+    };
     for (const chains of chainSets) if (chains.length) for (const d of bandDepths()) {
       let free: Polygon[] = [q];
       const made: Built[] = [];
       const leftIn: Polygon[] = [];
       for (const c of chains) {
-        const raw = intersection(free, bufferLine(c.pts, d)).filter((x) => polygonArea(x) > DUST);
+        const raw = toRear(free, c.pts, d);
         // As it is, else with any tail too thin for a lot (the strip behind lots round a bulb, say) opened off: it stays free land.
         const biggest = (ps: Polygon[]) => ps.filter((x) => polygonArea(x) > DUST).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
         let got: { lots: Built[]; rest: Pt[][] } = { lots: [], rest: [] }, ring: Pt[] = [];
@@ -1998,7 +2132,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const doPiece = (piece: { block: number; poly: Polygon }, pi: number) => {
     const quick = input.leftovers === 'defer';
     const r0 = remnants.length, d0 = dropped, mix0 = mixNow();
-    const run = (how: Division, defer: boolean) => {
+    const run = (how: Division, defer: boolean, rear = false) => {
+      sharedRear = rear;
       built[pi] = []; remnants.length = r0; dropped = d0; mixBack(mix0);
       const chains = divide(piece, pi, how, defer);
       return { how, chains, built: built[pi]!, rem: remnants.slice(r0), dropped, mix: mixNow(), score: built[pi]!.length - badness(pi, r0) };
@@ -2009,7 +2144,11 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const first = run({}, true).score;
     const next = ways.map((how) => run(how, true)).filter((x) => x.score > first + 1e-9 && x.score >= NEAR_USUAL * usual.score).sort((x, y) => y.score - x.score)[0];
     const other = next && run(next.how, false);
-    const best = other && other.score > usual.score + 1e-9 ? other : usual;
+    let best = other && other.score > usual.score + 1e-9 ? other : usual;
+    // Then, where land is still left that no lot or park uses, the best way again with rear lines moved back over land too
+    // shallow for a row, kept where that comes out better.
+    if (best.rem.some((r) => r.kind === 'remnant' || !r.use)) { const seam = run(best.how, false, true); if (seam.score > best.score + 1e-9) best = seam; }
+    sharedRear = false;
     built[pi] = best.built; remnants.length = r0; remnants.push(...best.rem); dropped = best.dropped; mixBack(best.mix);
   };
   /** One division of a block; returns the chains that fronted lots. */
@@ -2177,8 +2316,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // it must meet every by-law rule and hold a building inside its setbacks. Only the generator's own shape and size
     // targets give way, and only for land that is truly left over: a piece the size of two typical lots is undivided land
     // and stays red. A block tip between converging streets stays a parkette; a piece no lot can take stays red.
-    /** Any part under JOIN_STRIP wide and over that length squared in area (a sharp corner alone leaves less). */
-    const hasStrip = (q: Polygon) => difference([q], offsetPolys(offsetPolys([q], -JOIN_STRIP / 2), JOIN_STRIP / 2 + CRUMB_REACH)).some((x) => polygonArea(x) > JOIN_STRIP * JOIN_STRIP);
+    /** Any part under JOIN_STRIP wide and over that length squared in area (a sharp corner alone leaves less), or two parts held together by one of any area. */
+    const hasStrip = (q: Polygon) => { const wide = offsetPolys([q], -JOIN_STRIP / 2); return wide.length > 1 || difference([q], offsetPolys(wide, JOIN_STRIP / 2 + CRUMB_REACH)).some((x) => polygonArea(x) > JOIN_STRIP * JOIN_STRIP); };
     /** The lot beside a piece that takes it, or null. The lot is changed. */
     const join = (q: Polygon): Built | null => touching(q, built[pi]!).find((b) => {
       const t = active.find((x) => x.id === b.lot.typology);
@@ -2197,14 +2336,35 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       tally(b, 1);
       return true;
     }) ?? null;
-    if (!defer) for (const r of [...rest]) {
+    const joinAll = () => { for (const r of [...rest]) {
       const q = despike(r.q);
       if (q.outer.length < 3 || !tried(q) || parkAtNeck(q)) continue;
       const w = tipAngle(q);
       if (w > DEFAULT_VALIDITY_PARAMS.sideSkewDeg + 1e-9 && w < DEFAULT_VALIDITY_PARAMS.cornerFrontAngleDeg - 1e-9) continue;
       if (!join(q)) continue;
       rest.splice(rest.indexOf(r), 1);
-    }
+    } };
+    /** Pieces held together only by a hairline of the boolean lattice (along a site edge behind a row of lots, say) become separate land, each to find its own home. True where there were any. */
+    const apart = () => {
+      let any = false;
+      for (const r of [...rest]) {
+        const wide = offsetPolys([r.q], -JOIN_STRIP / 2);
+        if (wide.length < 2) continue;
+        // Each part grows back over the land round it in turn; what is left goes to the part it makes one piece with.
+        let left = [r.q];
+        const parts = wide.flatMap((w) => { const own = intersection(offsetPolys([w], JOIN_STRIP / 2), left).sort((x, y) => polygonArea(y) - polygonArea(x)).slice(0, 1); left = difference(left, own); return own; });
+        const whole = left.filter((q) => polygonArea(q) >= LATTICE_CRUMB).every((q) => {
+          const i = parts.findIndex((x) => { const u = union([x], [q]); return u.length === 1 && u[0]!.holes.length <= x.holes.length; });
+          if (i >= 0) parts[i] = union([parts[i]!], [q])[0]!;
+          return i >= 0;
+        });
+        if (!whole || parts.length < 2) continue;
+        rest.splice(rest.indexOf(r), 1, ...parts.map((q) => ({ q })));
+        any = true;
+      }
+      return any;
+    };
+    if (!defer) { joinAll(); if (apart()) joinAll(); }
     // A lot with room for two legal lots is two lots, wherever it came from: one that took leftover land (with nothing
     // left to review), or one the group step made. Lots already refused are not tried again.
     splitLarge(built[pi]!, block, (b) => !b.lot.splitRefused);
@@ -2224,6 +2384,14 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         return true;
       });
       if (taken) rest.splice(rest.indexOf(r), 1);
+    }
+    // Land that would be left red, or with no way in, is divided with the lots beside it down to the true rear boundary.
+    if (!defer) for (const r of [...rest]) {
+      const q = despike(r.q);
+      if (q.outer.length < 3 || crumb(q) || polygonArea(q) < LATTICE_CRUMB || q.holes.length) continue;
+      const red = tried(q) ? !parkAtNeck(q) : frontageOf(q, rowUnion) < openSpace.accessWidth && !openSpaceUse(q, rowUnion, openSpace) && !backsOntoEdge(q);
+      if (!red) continue;
+      if (relineate(q, built[pi]!, block)) rest.splice(rest.indexOf(r), 1);
     }
     // A zero-width spike the joins left on a leftover outline is no land and no frontage.
     for (const r of rest) r.q = despike(r.q);
