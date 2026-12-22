@@ -927,7 +927,11 @@ try {
       await pg.waitForTimeout(300);
       await settledStyle();
       check((await pg.getByTestId(`layout-style-${style}`).getAttribute('aria-pressed')) === 'true', `the ${style} button is pressed after choosing it`);
-      nets.push(await streetsNow());
+      // No lots of the layout before are ever shown as this one's: the lots, read once settled, stay the same.
+      const settledLots = await streetsNow();
+      await pg.waitForTimeout(1500);
+      check((await streetsNow()) === settledLots && (await pg.getByTestId('results-strip').getAttribute('data-stale')) === '0', `the ${style} layout does not change after it says it is finished (${settledLots} lots)`);
+      nets.push(settledLots);
       // The validity gate (SPEC 7.3): no orphan pieces, no failing or jagged lots, in every style.
       // Leftover land and lot rules hold (the grid style keeps three pieces no lot can take, SPEC 7.3); shape faults
       // (notches, bends, width, corners, envelope, angles, hull, topology) are bounded until the run re-cut clears them.

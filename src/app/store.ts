@@ -126,6 +126,8 @@ export interface SubState {
   fabricStatus: 'idle' | 'running' | 'resolving' | 'done' | 'error';
   /** True from the moment an edit makes the lots out of date until the new ones arrive. */
   fabricStale?: boolean;
+  /** True from the moment an edit makes the streets out of date until the new ones arrive: no lots are laid on the old ones. */
+  roadsDue?: boolean;
   /** Lot outlines of blocks the running layout has finished, until its first layout arrives (SPEC Phase 14). */
   progress?: { polygon: Polygon; typology: string }[];
   error?: string;
@@ -692,8 +694,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ placingAccess: false });
     if (!p || doc.boundary.length < 3) return;
     const at = snapToBoundary(p, doc.boundary).at;
-    const externalClass = doc.streets[0]?.roadClass ?? roadClasses(defaultPresetIds(doc))[0] ?? 'local';
-    get().run('Add access point', { accessPoints: [...doc.accessPoints, { id: newId('a'), at, externalClass, movement: 'full' }] }, `access:${newId('k')}`);
+    get().run('Add access point', { accessPoints: [...doc.accessPoints, { id: newId('a'), at, externalClass: 'local', movement: 'full' }] }, `access:${newId('k')}`);
   },
   updateAccessPoint: (id, patch) => {
     const { doc } = get();
@@ -731,7 +732,7 @@ export const useStore = create<Store>((set, get) => ({
       const common = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] as ProgramKind | undefined;
       if (common) zones = { ...zones, children: zones.children.map((c) => (c.kind === 'block' && !ids.has(c.id) && !c.program ? { ...c, program: { kind: common } } : c)) };
     }
-    return { doc: zones === s.doc.zones ? s.doc : { ...s.doc, zones }, sub: { ...s.sub, status: 'done', roads: r, wallMs, error: undefined } };
+    return { doc: zones === s.doc.zones ? s.doc : { ...s.doc, zones }, sub: { ...s.sub, status: 'done', roads: r, roadsDue: false, wallMs, error: undefined } };
   }),
   setSub: (p) => set((s) => ({ sub: { ...s.sub, ...p } })),
   setTerrain: (p) => set((s) => ({ terrain: { ...s.terrain, ...p } })),

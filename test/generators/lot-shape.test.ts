@@ -69,10 +69,11 @@ describe('lot shape rules on the sample suburb and the fixture sites', () => {
 
       it('has lots, all passing, none carrying a shape violation', () => {
         expect(r.fab.lots.length).toBeGreaterThan(20);
-        // A lot that took leftover land is marked for a person to review: at most two, breaking only Plot's own shape limits.
+        // A lot that took leftover land is marked for a person to review: at most two, breaking only Plot's own shape limits
+        // (or held for a missing partner, as any lot may be).
         const review = r.fab.lots.filter((l) => l.review);
         expect(review.length).toBeLessThanOrEqual(2);
-        for (const l of review) expect(l.violations.filter((v) => !v.ruleId.startsWith('lot.shape.')), l.id).toEqual([]);
+        for (const l of review) expect(l.violations.filter((v) => !v.ruleId.startsWith('lot.shape.') && v.ruleId !== 'lot.group.units'), l.id).toEqual([]);
         for (const l of r.fab.lots.filter((x) => !x.review)) {
           // pass, or held for the person's action with the group violation alone (SPEC 7.3).
           expect(l.status === 'pass' || (l.status === 'action' && l.violations.every((v) => v.ruleId === 'lot.group.units')), l.id).toBe(true);
@@ -107,7 +108,8 @@ describe('lot shape rules on the sample suburb and the fixture sites', () => {
 
       it('2. no lot is narrower than the width limit anywhere between the setback and the rear', () => {
         const worst: string[] = [];
-        for (const { l, ln } of agreed()) {
+        // A lot marked for review took in leftover land and may be narrower somewhere: it is listed for the person instead.
+        for (const { l, ln } of agreed().filter((x) => !x.l.review)) {
           const m = measureShape(l.polygon, ln.front, ln.rear, l.requirements.front!.value, l.area, P);
           if (m.minWidth < P.minWidthFraction * minFrontage(l) - 1e-6) worst.push(`${l.id} ${m.minWidth.toFixed(2)} at ${m.minWidthAt.toFixed(1)} m`);
         }

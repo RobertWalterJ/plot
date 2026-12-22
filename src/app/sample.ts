@@ -67,11 +67,11 @@ export const SAMPLE_SUBURB_STREETS: { id: string; roadClass: string; points: Pt[
  * middle of its west and east edges. Synthetic, like the outlines.
  */
 export const SAMPLE_SUBURB_ACCESS: SiteAccess[] = [
-  { id: 'a1', at: { x: -11.02, y: 113.47 }, externalClass: 'major-local', movement: 'full' },
-  { id: 'a2', at: { x: 446.57, y: 191.12 }, externalClass: 'major-local', movement: 'full' },
+  { id: 'a1', at: { x: -11.02, y: 113.47 }, externalClass: 'collector', movement: 'full' },
+  { id: 'a2', at: { x: 446.57, y: 191.12 }, externalClass: 'collector', movement: 'full' },
 ];
 
 export const SAMPLE_SUBDIVISION_ACCESS: SiteAccess[] = [
-  { id: 'a1', at: { x: 0, y: 125 }, externalClass: 'major-local', movement: 'full' },
-  { id: 'a2', at: { x: 400, y: 125 }, externalClass: 'major-local', movement: 'full' },
+  { id: 'a1', at: { x: 0, y: 125 }, externalClass: 'collector', movement: 'full' },
+  { id: 'a2', at: { x: 400, y: 125 }, externalClass: 'collector', movement: 'full' },
 ];

@@ -10,7 +10,7 @@ import type { SiteAccess } from '../../src/app/access.ts';
 import { DEFAULT_VALIDITY_PARAMS, lotFormFaults, lotShapeFaults, lotVertices, narrowParts, rectangleFits, validityFaults } from '../../src/generators/lots/validity.ts';
 import { polygon } from '../../src/geometry/index.ts';
 import { heldFault, orphans, reviewFault, runLayout } from '../fabricChecks.ts';
-import { UNRESOLVED } from '../../src/generators/lots/index.ts';
+import { UNREACHED, UNRESOLVED } from '../../src/generators/lots/index.ts';
 
 /**
  * Unresolved pieces the cutter leaves on the nine property layouts today (target 0). 24 since the group pass went on by
@@ -64,7 +64,7 @@ describe('the validity gate holds on every layout (property)', () => {
         // Back land (SPEC 7.3: none) is bounded at one piece until the run re-cut clears it; shape faults are reported
         // by the gate and counted in the plan metrics, not asserted here.
         expect(back.length, `${where}: ${back.map((f) => f.detail).join('; ')}`).toBeLessThanOrEqual(1);
-        const failed = (x: { reason?: string }) => x.reason === UNRESOLVED;
+        const failed = (x: { reason?: string }) => x.reason === UNRESOLVED || x.reason === UNREACHED;
         expect(orphans(r).filter((p) => !r.fab.remnants.some((x) => x.polygon === p && failed(x)))).toEqual([]);
         expect(r.fab.remnants.every((x) => x.kind === 'block' || failed(x))).toBe(true);
       },

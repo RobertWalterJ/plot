@@ -25,7 +25,9 @@ import {
   add, alongLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, LINED_UP, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, SEARCH, spinePlaced, unit,
   type AccessPoint, type CurvilinearInput, type Placed, type Proposal,
 } from './curvilinear.ts';
-import { accessGate, isEntry, NETWORK } from './boundary.ts';
+import { accessGate, isEntry } from './boundary.ts';
+import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, type Entry } from './mainStreets.ts';
+import { checkNetwork } from '../generators/roads/networkCheck.ts';
 import { proposeConservation } from './conservation.ts';
 
 export type LayoutStyle = 'hierarchy' | 'grid' | 'cluster';
@@ -91,8 +93,13 @@ export const HIERARCHY = {
   perSide: 4,
   /** Collector alignments laid out in full. */
   collectorOptions: 4,
-  /** Through-street connectors from further access points: longest, as a share of the site's long side. */
-  connectorReach: 0.6,
+  /** Main street sets from the access points laid out in full. */
+  mainOptions: 4,
+  /** On a site over this area (m²) each layout takes seconds, so half the options are laid out and only the best `finished` of them are filled in. */
+  largeSite: 250000,
+  finished: 3,
+  /** Metres of frontage a metre of dead end past the longest court costs. */
+  deepCost: 2,
   /** Metres of well-fitted frontage a metre of street must earn when two networks are compared. */
   frontageCost: 1,
 } as const;
@@ -209,14 +216,36 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   const reserved = [...(input.reserved ?? [])];
   const site = developable(input.site, reserved);
   const base: CurvilinearInput = { ...input, site };
-  let best: { L: Layout; score: number; notes: string[]; tiers: StreetLayout['tiers']; open: Polygon[] } | null = null;
-  for (const offsets of collectorOffsets({ ...base, bendSpacing: bendSpacing(base), bands: { maxLotDepth: Math.max(input.lotDepth, input.maxLotDepth ?? input.lotDepth) } }, HIERARCHY.collectorOptions)) {
+  interface Laid { L: Layout; worth: number; notes: string[]; tiers: StreetLayout['tiers']; open: Polygon[] }
+  const laid: Laid[] = [];
+  const entries = entriesOf(base);
+  const large = totalArea([site]) > HIERARCHY.largeSite, half = (n: number) => (large ? Math.ceil(n / 2) : n);
+  const finish = (L: Layout) => repair(L, L.placed[0]!.shape, 2 * input.courtLength, input.junctionSpacing);
+  const consider = (L: Layout, notes: string[], through: number, open: Polygon[]) => {
+    const w = networkWorth(L, entries);
+    const added = L.placed.slice(through), courts = added.filter((p) => p.bulb).length;
+    laid.push({ L, worth: w, notes, tiers: { through, crescents: added.length - courts, courts }, open });
+  };
+  // The main streets come first, from the access points (mainStreets.ts). Swaying through streets that suit the depth of
+  // the land compete with them where they too enter square and every other point joins them square.
+  const options: { streets: Placed[]; notes: string[] }[] = mainStreets(base, half(HIERARCHY.mainOptions)).map((streets) => ({ streets, notes: [] }));
+  for (const offsets of collectorOffsets({ ...base, bendSpacing: bendSpacing(base), bands: { maxLotDepth: Math.max(input.lotDepth, input.maxLotDepth ?? input.lotDepth) } }, half(HIERARCHY.collectorOptions))) {
     const col = proposeCollector({ site, collector: input.collector, bendSpacing: bendSpacing(base), sway: input.sway, offsets, accessPoints: input.accessPoints, court: courtEndOf(input) });
-    const spine = col.centrelines[0];
-    if (!spine) continue;
+    if (!col.centrelines[0]) continue;
+    const spine = spinePlaced(col.centrelines[0], input);
+    if (options.length && !entersSquare(spine.shape, entries)) continue;
+    const L = new Layout(base);
+    L.push(spine);
+    const missed = joinEntries(L, entries);
+    if (missed && options.length) continue;
+    options.push({ streets: [...L.placed], notes: col.notes });
+  }
+  // The busier outside roads are joined by the main street wherever any option does it (SPEC 4.4).
+  const least = Math.min(...options.map((o) => classShort(o.streets[0]!.shape, entries)));
+  for (const { streets, notes } of options) {
+    if (classShort(streets[0]!.shape, entries) > least) continue;
     let L = new Layout(base);
-    L.push(spinePlaced(spine, input));
-    const notes = [...col.notes];
+    for (const p of streets) L.push(p);
     // Open space the style reserves once the through street is known (cluster greens), cut out like a reserved park.
     const more = extraReserve ? extraReserve(L) : [];
     if (more.length) {
@@ -224,37 +253,22 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
       for (const p of L.placed) next.push(p);
       L = next;
     }
-    const through = 1 + throughConnectors(L, input.accessPoints ?? []);
     for (const park of [...reserved, ...more]) parkFrontage(L, park);
-    const before = L.placed.length;
-    crescentTiers(L, input);
-    const crescents = L.placed.length - before;
-    const k = L.placed.length;
-    repair(L, L.placed[0]!.shape, 2 * input.courtLength, input.junctionSpacing);
-    const courts = L.placed.slice(k).filter((p) => p.bulb).length;
-    const score = L.score();
-    if (!best || score < best.score - 1e-6) best = { L, score, notes, tiers: { through, crescents: crescents + L.placed.slice(k).filter((p) => !p.bulb).length, courts }, open: more };
+    crescentTiers(L, input, streets.length);
+    if (!large) finish(L);
+    consider(L, notes, streets.length, more);
+    // Where nothing is cut out, side streets square to the main street compete: on some shapes the parallel bands leave
+    // land they reach. A loop from a single entrance has no straight main street to stand them on.
+    if (reserved.length || extraReserve || streets[1]?.parent === 0 && streets[1].line.id === 'X') continue;
+    const comb = layoutWithCollector(base, [], streets, !large);
+    if (comb) consider(comb.layout, notes, streets.length, []);
   }
-  // Where nothing is cut out, the through street with courts and crescents square to the long axis
-  // competes: on some shapes (an L) the parallel bands leave land the courts reach. The two are
-  // compared on frontage facing land lots fit, less the frontage lost on land no street reaches (its area over a lot
-  // depth) and the street length it costs.
-  if (!reserved.length && !extraReserve) {
-    const worth = (L: Layout) => goodFrontage(L) - totalArea(L.unserved()) / input.lotDepth - HIERARCHY.frontageCost * L.length();
-    let alt: { L: Layout; score: number; notes: string[] } | null = null;
-    for (const offsets of collectorOffsets({ ...base, bendSpacing: bendSpacing(base) }, SEARCH.collectorOptions)) {
-      const r = layoutWithCollector(base, offsets);
-      if (!r) continue;
-      const L = new Layout(base);
-      for (const p of r.layout.placed) L.push(p);
-      const score = L.score();
-      if (!alt || score < alt.score - 1e-6) alt = { L, score, notes: r.notes };
-    }
-    if (alt && (!best || worth(alt.L) > worth(best.L) + 1e-6)) {
-      const courts = alt.L.placed.filter((p) => p.bulb).length;
-      best = { ...alt, tiers: { through: 1, crescents: alt.L.placed.length - 1 - courts, courts }, open: [] };
-    }
+  if (large) {
+    const first = [...laid].sort((a, b) => b.worth - a.worth).slice(0, HIERARCHY.finished);
+    laid.length = 0;
+    for (const x of first) { finish(x.L); consider(x.L, x.notes, x.tiers.through, x.open); }
   }
+  const best = laid.reduce<Laid | null>((b, x) => (!b || x.worth > b.worth + 1e-6 ? x : b), null);
   const openSpace = [...reserved.map((p) => ({ polygon: p, use: 'park' as const }))];
   if (!best) {
     const col = proposeCollector({ site, collector: input.collector, bendSpacing: bendSpacing(base), sway: input.sway, accessPoints: input.accessPoints, court: courtEndOf(input) });
@@ -270,34 +284,16 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
 }
 
 /**
- * Every other entry point (full movement, or right-in, right-out) gets a through-street
- * connector before the crescents are laid: a local street from the access point to the
- * nearest point on a street it reaches inside the site (SPEC 4.4). Returns how many were placed.
+ * What a network is worth, in metres of street frontage lots fit well: that frontage, less what it costs in street
+ * length, land no street reaches (its area over a lot depth), four-way crossings, and homes a long way down one way in.
  */
-function throughConnectors(L: Layout, access: readonly AccessPoint[]): number {
-  const { input } = L;
-  const spine = L.placed[0]!.shape;
-  const ends = [spine[0]!, spine[spine.length - 1]!];
-  let n = 0;
-  for (const a of access.filter(isEntry)) {
-    if (ends.some((e) => len(sub(e, a.at)) < NETWORK.atAccess)) continue;
-    let bestHit: { at: Pt; pi: number; d: number } | null = null;
-    L.placed.forEach((p, pi) => {
-      const total = lineLength(p.shape);
-      for (let s = 0; s <= total; s += SEARCH.sample) {
-        const q = alongLine(p.shape, s).at, d = len(sub(q, a.at));
-        if (bestHit && d >= bestHit.d) continue;
-        if (crossesRing(add(a.at, unit(sub(q, a.at)), 1e-3), q, input.site)) continue;
-        bestHit = { at: q, pi, d };
-      }
-    });
-    const hit = bestHit as { at: Pt; pi: number; d: number } | null;
-    if (!hit) continue;
-    // Stored from the access point inward, as the binding step expects.
-    L.push({ line: { id: 'T', points: [a.at, hit.at], roadClass: input.local.roadClass }, shape: [a.at, hit.at], width: input.local.width, bulb: null, parent: hit.pi, side: 0 });
-    n++;
-  }
-  return n;
+export function networkWorth(L: Layout, entries: readonly Entry[]): number {
+  const { input } = L, d = input.lotDepth;
+  const net = checkNetwork(L.placed.map((p, i) => ({ id: String(i), centreline: p.shape, width: p.width, minRadius: null })), entries.map((e) => e.at));
+  const crossings = net.nodes.filter((n) => n.legs > 3).length;
+  // A dead end longer than the longest court is charged twice over: every home past that point has one way out.
+  const deep = net.deadEnds.reduce((s, e) => s + Math.max(0, (e.length ?? L.length()) - 2 * input.courtLength), 0);
+  return goodFrontage(L) - totalArea(L.unserved()) / d - HIERARCHY.frontageCost * L.length() - SEARCH.crossing * d * crossings - HIERARCHY.deepCost * deep;
 }
 
 /**
@@ -384,10 +380,10 @@ const bands = new WeakMap<Placed, { line: Pt[]; side: 1 | -1 }>();
  * returns, so the block between them holds two rows of lots back to back. Then, where
  * land is still unserved beyond a crescent's band, a crescent off that band, and so on.
  */
-function crescentTiers(L: Layout, input: StreetLayoutInput) {
+function crescentTiers(L: Layout, input: StreetLayoutInput, through: number) {
   const parents: { pi: number; line: Pt[]; sides: (1 | -1)[] }[] = [];
-  // The through street carries crescents both sides, even where it ends in a turning circle (a site with one entry).
-  L.placed.forEach((p, pi) => { if (pi === 0) parents.push({ pi, line: p.shape, sides: [1, -1] }); });
+  // Every through street carries crescents both sides, even where it ends in a turning circle (a site with one entry).
+  L.placed.forEach((p, pi) => { if (pi < through) parents.push({ pi, line: p.shape, sides: [1, -1] }); });
   for (let tier = 0; tier < 3 && parents.length; tier++) {
     const next: typeof parents = [];
     for (const par of parents) {
@@ -490,13 +486,14 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
           const half = Math.ceil(shape.length / 2);
           if (!L.clear({ ...c, shape: shape.slice(0, half) }, pi, [pi]) || !L.clear({ ...c, shape: shape.slice(half - 1).reverse() }, pi, [pi])) continue;
           // Quick bound first: the land it could serve at most, before the exact measure.
+          const crossed = SEARCH.crossing * d * d * [k0, k1].filter((k) => across.some((e) => len(sub(e, legAt(k))) <= LINED_UP)).length;
           const reachable = totalArea(intersection(L.unserved(), L.servedBy({ ...c, reach: max })));
           const length = lineLength(shape);
-          if (reachable - HIERARCHY.crescentWorth * d * length <= (best?.net ?? 0)) continue;
+          if (reachable - HIERARCHY.crescentWorth * d * length - crossed <= (best?.net ?? 0)) continue;
           L.push(c);
           const gain = before - totalArea(L.unserved());
           L.remove([L.placed.length - 1]);
-          const net = gain - HIERARCHY.crescentWorth * d * length;
+          const net = gain - HIERARCHY.crescentWorth * d * length - crossed;
           // The band as drawn (rounded), where it runs at its full distance from the parent: crescents off it meet it on its centreline.
           const drawn = shape.filter((q) => distToLine(q, line) >= Math.min(...Bs.slice(k0, k1 + 1)) - 1);
           if (net > 0 && (!best || net > best.net + 1e-6)) best = { net, placed: c, band: drawn.length >= 2 ? drawn : bandPts };
@@ -508,7 +505,9 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
     L.push(best.placed);
   }
   // The caller places them; take back the pushes made here so it sees them in order.
-  if (out.length) L.remove(out.map((o) => L.placed.indexOf(o.placed)));
+  // They are the last ones on the list; the search copies the list as it goes, so they are not found by identity.
+  const first = L.placed.length - out.length;
+  if (out.length) L.remove(out.map((_, i) => first + i));
   return out;
 }
 

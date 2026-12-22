@@ -121,7 +121,7 @@ const GATE_RULES = /^(lot\.frontage\.min|lot\.area\.min|lot\.shape\.|lot\.group\
 const SHAPE_RULES = /^(lot\.shape\.|lot\.group\.)/;
 
 interface GateLot { id: string; polygon: Polygon; violations: readonly { ruleId: string }[]; requirements?: { frontage?: { value: number } }; envelope?: Polygon | null; corner?: boolean; knuckle?: boolean; pocket?: boolean; review?: string; typology?: string; frontage?: number }
-interface GatePiece { polygon: Polygon; kind?: 'block' | 'remnant'; use?: string }
+interface GatePiece { polygon: Polygon; kind?: 'block' | 'remnant'; use?: string; reason?: string }
 
 /** Length of a polygon's boundary along the right-of-way (m), read as the area of a thin skin over it. */
 export function frontageLength(p: Polygon, row: readonly Polygon[]): number {
@@ -605,6 +605,9 @@ export function fabricFaults(lots: readonly GateLot[], row: readonly Polygon[], 
   return out;
 }
 
+/** Reason on land large enough for two lots that no street reaches: a failure of the street layout, shown red. */
+export const UNREACHED = 'Unresolved: land behind the lots that no street reaches, large enough for two lots. Change the street layout there.';
+
 /** Every fault in a layout; an empty list means it passes the gate. */
 export function validityFaults(input: { lots: readonly GateLot[]; remnants: readonly GatePiece[]; row: readonly Polygon[]; futureConnections?: readonly Pt[]; params?: Partial<ValidityParams>; relief?: boolean }): ValidityFault[] {
   const p = { ...DEFAULT_VALIDITY_PARAMS, ...input.params };
@@ -618,6 +621,7 @@ export function validityFaults(input: { lots: readonly GateLot[]; remnants: read
     if (r.kind !== 'block') {
       // Street land left uncut where a lot would fit is its own fault: the cutter failed there, the land is not orphaned.
       if (frontageLength(r.polygon, input.row) >= p.accessWidth) out.push({ kind: 'unresolved', ref, detail: `${polygonArea(r.polygon).toFixed(0)} m² on a street with no lot cut from it` });
+      else if (r.reason === UNREACHED) out.push({ kind: 'unresolved', ref, detail: `${polygonArea(r.polygon).toFixed(0)} m² behind the lots that no street reaches` });
       else out.push({ kind: 'orphan', ref, detail: 'a remnant with no frontage or public purpose' });
       return;
     }

@@ -6,11 +6,15 @@
  */
 import type { Pt } from '../geometry/index.ts';
 import type { AccessPoint } from '../principles/curvilinear.ts';
+import { estimateTraffic, type TrafficEstimate } from '../principles/traffic.ts';
+import { externalClassOf, type ExternalClass } from '../principles/mainStreets.ts';
+import { TRAFFIC_DEFAULTS } from '../principles/trafficDefaults.ts';
+import type { NetLine } from '../principles/network.ts';
 import { constraintRegion } from '../survey/geom.ts';
 import { effectiveChoice } from '../survey/state.ts';
 import type { SurveyReviewState } from '../survey/types.ts';
 import type { RefLayer } from './docmodel.ts';
-import { resolveIfApplicable, type LoadedRuleset, type Violation } from '../rules/index.ts';
+import { resolve, resolveIfApplicable, type LoadedRuleset, type Violation } from '../rules/index.ts';
 
 export type AccessMovement = AccessPoint['movement'];
 
@@ -18,7 +22,7 @@ export type AccessMovement = AccessPoint['movement'];
 export interface SiteAccess {
   id: string;
   at: Pt;
-  /** Road class of the external street it meets. */
+  /** Road class of the external street it meets: local, collector or arterial (`externalClassOf` reads older names). */
   externalClass: string;
   movement: AccessMovement;
   /** Least distance to the next access and to the first internal junction (m), when the person sets one (SPEC 4.4). */
@@ -29,6 +33,9 @@ export interface SiteAccess {
 export interface AccessSuggestion { key: string; at: Pt; from: string }
 
 export const MOVEMENT_LABEL: Record<AccessMovement, string> = { full: 'Full movement', 'right-in-right-out': 'Right-in, right-out', 'future-connection': 'Future connection' };
+
+/** What the menu calls each class of outside road. */
+export const EXTERNAL_LABEL: Record<ExternalClass, string> = { local: 'Local road', collector: 'Collector', arterial: 'Arterial' };
 
 /** How near a street must run to the boundary to count as abutting it (m): a drawing tolerance, not a standard. */
 const ABUT = 1.0;
@@ -57,7 +64,7 @@ export function sanitiseAccessPoints(raw: unknown): SiteAccess[] {
     return [{
       id: typeof a.id === 'string' ? a.id : `a${Math.round(a.at.x)}_${Math.round(a.at.y)}`,
       at: { x: a.at.x, y: a.at.y },
-      externalClass: typeof a.externalClass === 'string' ? a.externalClass : 'local',
+      externalClass: externalClassOf(typeof a.externalClass === 'string' ? a.externalClass : ''),
       movement: a.movement === 'right-in-right-out' || a.movement === 'future-connection' ? a.movement : 'full',
       ...(typeof a.minSpacing === 'number' && a.minSpacing > 0 ? { minSpacing: a.minSpacing } : {}),
     }];
@@ -117,6 +124,20 @@ export function checkRiroOnly(points: readonly SiteAccess[], units: number, rule
     delta: rule ? units - rule.value : -1,
     geometryRef: p.id,
   }));
+}
+
+/** Ruleset id for the most vehicles a day a local street should carry. */
+export const LOCAL_VOLUME_RULE = 'road.traffic.volume.local.max';
+
+/** The estimated traffic on the streets, from the homes on them, with an advisory for each street over the ruleset's volume. */
+export function checkTraffic(points: readonly SiteAccess[], streets: readonly NetLine[], homes: readonly { at: Pt; units: number }[], rules?: LoadedRuleset): { traffic: TrafficEstimate; violations: Violation[] } {
+  const traffic = estimateTraffic({ streets, homes, access: points, tripsPerHome: resolve(TRAFFIC_DEFAULTS, 'design.traffic.tripsPerHome').value });
+  const rule = rules?.rules.has(LOCAL_VOLUME_RULE) ? resolveIfApplicable(rules, LOCAL_VOLUME_RULE, {}) : null;
+  const violations = !rule ? [] : traffic.streets.filter((s) => s.volume > rule.value).map((s) => ({
+    ruleId: rule.ruleId, title: 'Estimated traffic is more than a local street should carry: review it as a collector, or add an access point (advisory)',
+    citation: rule.citation, comparator: 'max' as const, unit: 'count' as const, required: rule.value, provided: Math.round(s.volume), delta: Math.round(s.volume) - rule.value, geometryRef: s.id,
+  }));
+  return { traffic, violations };
 }
 
 /** Middle of the stretch of boundary that runs within ABUT of the given lines, or null. */

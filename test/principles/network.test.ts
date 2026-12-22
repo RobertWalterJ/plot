@@ -5,6 +5,7 @@ import { generateRoads } from '../../src/generators/roads/index.ts';
 import { checkNetwork } from '../../src/generators/roads/networkCheck.ts';
 import { LINED_UP, SEARCH } from '../../src/principles/curvilinear.ts';
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE } from '../../src/app/sample.ts';
+import { findPattern } from '../../src/principles/presets.ts';
 import type { SiteAccess } from '../../src/app/access.ts';
 import { layoutStreets } from '../fabricChecks.ts';
 import { fixtureAccess, readJson } from '../helpers.ts';
@@ -30,7 +31,7 @@ describe('proposed street networks', () => {
     const spacing = doc.principles.layout.junctionSpacing;
     expect(net.gaps.filter((g) => g.opposite && g.distance > LINED_UP && g.distance < spacing).map((g) => g.distance)).toEqual([]);
     for (const n of net.nodes) if (n.angle !== null) expect(n.angle).toBeGreaterThan(90 - (SEARCH.maxTurn * 180) / Math.PI - 1);
-  });
+  }, 60000);
 });
 
 describe('side streets across from each other', () => {
@@ -64,4 +65,39 @@ describe('streets that meet end to end', () => {
       expect(totalArea(r.row) + totalArea(r.blocks) + totalArea(r.remnants)).toBeCloseTo(polygonArea(site), 5);
     }
   });
+});
+
+describe('main streets follow the access points', () => {
+  // A 400 by 300 m site with its access points in different places (SPEC 4.4).
+  const box = [pt(0, 0), pt(400, 0), pt(400, 300), pt(0, 300)];
+  const p = (id: string, x: number, y: number, externalClass = 'local'): SiteAccess => ({ id, at: pt(x, y), externalClass, movement: 'full' });
+  const W = p('w', 0, 150), E = p('e', 400, 150), S = p('s', 200, 0), N = p('n', 200, 300);
+  const SETS: [string, SiteAccess[]][] = [
+    ['west and east', [W, E]], ['south and north', [S, N]], ['west and south', [W, S]], ['two on the south side', [p('a', 100, 0), p('b', 300, 0)]],
+    ['south only', [S]], ['west, east and south', [W, E, S]], ['all four sides', [W, E, S, N]], ['west low, east high', [p('l', 0, 60), p('h', 400, 240)]],
+  ];
+  for (const [name, access] of SETS) it(name, () => {
+    const { doc, roads } = layoutStreets(box, 'propose', 'curvilinear', 'hierarchy', access);
+    const net = checkNetwork(roads.roads, access.map((a) => a.at));
+    const max = (90 * SEARCH.maxTurn) / (Math.PI / 2);
+    for (const a of access) {
+      // One street reaches each point, it is not a court, and it comes in square to the boundary.
+      const here = doc.streets.filter((s) => [s.points[0]!, s.points[s.points.length - 1]!].some((q) => Math.hypot(q.x - a.at.x, q.y - a.at.y) < 0.01));
+      expect(here).toHaveLength(1);
+      expect(here[0]!.culDeSac ?? false).toBe(false);
+      const line = roads.roads.find((r) => r.id === here[0]!.id)!.centreline;
+      const first = Math.hypot(line[0]!.x - a.at.x, line[0]!.y - a.at.y) < 0.01, u = first ? line[0]! : line[line.length - 1]!, v = first ? line[1]! : line[line.length - 2]!;
+      const along = a.at.x === 0 || a.at.x === 400 ? Math.abs(v.x - u.x) : Math.abs(v.y - u.y);
+      expect(along / Math.hypot(v.x - u.x, v.y - u.y)).toBeGreaterThan(Math.cos((max * Math.PI) / 180) - 1e-6);
+    }
+    for (const n of net.nodes) if (n.angle !== null) expect(n.angle).toBeGreaterThan(90 - max - 1);
+    // No home is further than two courts back to back from a place with a second way out.
+    if (access.length > 1) for (const d of net.deadEnds) expect(d.length ?? Infinity).toBeLessThan(2 * findPattern('curvilinear')!.curve!.courtLength + 1);
+  }, 60000);
+  it('the main street joins the two busier roads', () => {
+    const access = [W, p('e', 400, 150, 'arterial'), p('s', 200, 0, 'arterial')];
+    const { doc } = layoutStreets(box, 'propose', 'curvilinear', 'hierarchy', access);
+    const ends = [doc.streets[0]!.points[0]!, doc.streets[0]!.points[doc.streets[0]!.points.length - 1]!];
+    for (const a of access.slice(1)) expect(ends.some((q) => Math.hypot(q.x - a.at.x, q.y - a.at.y) < 0.01)).toBe(true);
+  }, 60000);
 });

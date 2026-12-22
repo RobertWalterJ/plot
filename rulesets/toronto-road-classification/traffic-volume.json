@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "toronto-road-classification/traffic-volume",
+  "name": "Toronto road classification: daily traffic on a local street",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "City of Toronto Road Classification System, Summary Document",
+  "sourceVersion": "Table 1 dated January 2000; read December 2026",
+  "sourceUrl": "https://www.toronto.ca/wp-content/uploads/2018/01/950a-Road-Classification_Summary-Document.pdf",
+  "review": "Read 2026-12-22 from the PDF text and checked against the City's page About the Road Classification System, which gives the same figure (\"Less than 2,500 vehicles per day\"). The document calls these numbers a guide and not rigid.",
+  "rules": [
+    {
+      "id": "road.traffic.volume.local.max",
+      "title": "Daily traffic on a local street",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Road Classification System, Summary Document",
+        "clause": "Table 1, Road Classification Criteria (January 2000), and the text on daily motor vehicle traffic volume",
+        "text": "In classifying Toronto’s streets, a daily motor vehicle traffic volume of 2,500 (total traffic in both directions) has been used as the dividing line between local streets and collectors",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/950a-Road-Classification_Summary-Document.pdf"
+      },
+      "status": "verified",
+      "value": 2500,
+      "notes": "Every street class in the DIPS local street standards is a local street, so one value covers them. The document adds that \"These numbers are not rigid\": all the characteristics of a street are used to classify it. Plot reports it as an advisory."
+    }
+  ]
+}

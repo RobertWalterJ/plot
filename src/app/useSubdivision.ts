@@ -14,6 +14,7 @@ export function useSubdivision() {
   const liveStreets = useStore((s) => s.liveStreets);
   const live = useStore((s) => s.live);
   const roads = useStore((s) => s.sub.roads);
+  const roadsDue = useStore((s) => !!s.sub.roadsDue);
   const rev = useStore((s) => s.rulesetRev);
   const roadsRunner = useRef(createRunner());
   const fabricRunner = useRef(createRunner({ givesWay: true }));
@@ -29,13 +30,13 @@ export function useSubdivision() {
     const st = useStore.getState();
     if (!on || ring.length < 3 || polygonArea(polygon(ring)) < 1) {
       r.cancel();
-      if (on) st.setSub({ status: 'idle', roads: undefined, fabric: undefined, fabricStatus: 'idle' });
+      if (on) st.setSub({ status: 'idle', roads: undefined, fabric: undefined, fabricStatus: 'idle', roadsDue: false });
       return;
     }
     // An answer still to come for the earlier request is out of date from now on: ignore it, so the lots stay marked
     // out of date until this request's answer arrives (not only once the delay below has passed).
     r.cancel();
-    st.setSub({ fabricStale: true, progress: undefined });
+    st.setSub({ fabricStale: true, roadsDue: true, progress: undefined });
     const timer = setTimeout(() => {
       st.setSub({ status: 'running' });
       const cur = useStore.getState().doc;
@@ -74,6 +75,9 @@ export function useSubdivision() {
     const st = useStore.getState();
     const relevant = jobs.filter((j) => j.program === 'lot_fabric' || j.program === 'surface_parking' || j.program === 'open_space');
     if (!on || !roads) { r.cancel(); return; }
+    // One edit can change the streets and the lot settings together (a layout style does). Lots laid on the streets about
+    // to be replaced would be drawn under the new ones and marked as finished, so wait, and drop any answer on its way.
+    if (useStore.getState().sub.roadsDue) { r.cancel(); return; }
     if (relevant.length === 0) {
       r.cancel();
       st.setSub({ fabric: undefined, fabricStatus: 'idle', fabricStale: false });
@@ -103,7 +107,7 @@ export function useSubdivision() {
     }, DEFAULTS.regenerateDelayMs);
     return () => clearTimeout(timer);
     // jobs and the mix are tracked by content so that unrelated edits do not regenerate.
-  }, [on, roads, jobsKey, mixKey, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [on, roads, roadsDue, jobsKey, mixKey, rev]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => { roadsRunner.current.dispose(); fabricRunner.current.dispose(); }, []);
 }

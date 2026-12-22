@@ -30,7 +30,7 @@ import {
 import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/spatial.ts';
 import { lotFrontageAtSetback } from './frontage.ts';
 import { cleanRing, DEFAULT_SHAPE_PARAMS, measureShape, minInteriorAngle, type ShapeParams } from './shape.ts';
-import { DEFAULT_VALIDITY_PARAMS, fabricFaults, lotFaults, withRowReads } from './validity.ts';
+import { DEFAULT_VALIDITY_PARAMS, UNREACHED, fabricFaults, lotFaults, withRowReads } from './validity.ts';
 import { blockStrips, cutStrip, setbackMeasure, type Strip } from './cutter.ts';
 import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
@@ -342,6 +342,7 @@ const BYLAW_AGREE = 0.005;
 const FARTHEST = 1e-3;
 
 const BACK_LAND = 'Back land: no usable street frontage and no legal lot fits. Use as a park, walkway or future development block.';
+export { UNREACHED };
 /** A leftover block that fronts a street but holds no legal lot: shown to the person as an open space candidate. */
 export const OPEN_SPACE_CANDIDATE = 'Open space candidate: fronts a street but no legal lot fits here. Use as park, landscape or walkway, or change the street layout.';
 export const BEHIND_LOTS = 'Land behind the lots, along the edge of the lot block: it joins the open space block beside it.';
@@ -473,6 +474,8 @@ const AREA_STEP = 1;
 /** Share of its outline a block tip has on street (the rest is the side of the lot beside it): a shape setting, not a standard. */
 /** The generator's own lot shape rules (not by-law standards): a lot that took in leftover land may break them, for review. */
 const SHAPE_RULE = /^lot\.shape\.(?!streetFrontage)/;
+/** Two divisions of one piece of land agree when their areas differ by less than this (m²): a computing tolerance, not a standard. */
+const SAME_LAND = 0.01;
 /** Land of this many typical lots or more is undivided, not left over: it is never joined to one lot. A design setting, not a standard. */
 const JOIN_LOTS = 2;
 /** A joined lot holds no strip narrower than this (m), such as a hairline along the street in front of the lot beside it. A design setting. */
@@ -1055,6 +1058,52 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const after = minInteriorAngle(cleanRing(polygon.outer), opts.shape.minEdgeForAngle);
     if (after >= opts.shape.minAngleDeg - 1e-9) return false;
     return after < minInteriorAngle(cleanRing(x.lot.polygon.outer), opts.shape.minEdgeForAngle) - 1e-9;
+  };
+  /**
+   * A landlocked piece divided among the lots along it by carrying their side lines through it (corridorShares), as the
+   * outlines each changed lot ends up with, or null. Where a side line comes out within the least edge length of a corner
+   * already there, the points are drawn together as one, on every lot that has them, so no lot is left a short jog. Kept
+   * only where every changed lot passes the gate and the lots still cover the same land with no overlap.
+   */
+  const fanShares = (piece: Polygon, lots: readonly Built[]): { b: Built; polygon: Polygon }[] | null => {
+    const shares = corridorShares(piece, lots);
+    if (!shares || shares.length < 2) return null;
+    const now = new Map<Built, Polygon>();
+    for (const { b, part } of shares) {
+      const u = union([b.lot.polygon], part);
+      if (u.length !== 1 || u[0]!.holes.length > b.lot.polygon.holes.length) return null;
+      now.set(b, u[0]!);
+    }
+    const near = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.y - q.y);
+    const least = DEFAULT_VALIDITY_PARAMS.minEdge;
+    const land = [...lots.map((b) => b.lot.polygon), piece], area = land.reduce((t, x) => t + polygonArea(x), 0);
+    // Edges the lots had before (a street arc is drawn in short chords) are left alone: only a new one is closed up.
+    const had = (e: [Pt, Pt]) => lots.some((b) => { const o = b.lot.polygon.outer; return o.some((p, i) => { const q = o[(i + 1) % o.length]!; return (near(p, e[0]) <= SAME_POINT && near(q, e[1]) <= SAME_POINT) || (near(p, e[1]) <= SAME_POINT && near(q, e[0]) <= SAME_POINT); }); });
+    const snap = (from: Pt, to: Pt, set: Map<Built, Polygon>) => {
+      const next = new Map(set);
+      for (const b of lots) {
+        const x = set.get(b) ?? b.lot.polygon;
+        if (!x.outer.some((p) => near(p, from) <= SAME_POINT)) continue;
+        const outer = x.outer.map((p) => (near(p, from) <= SAME_POINT ? to : p)).filter((p, i, all) => near(p, all[(i + 1) % all.length]!) > SAME_POINT);
+        next.set(b, { outer, holes: x.holes });
+      }
+      return next;
+    };
+    const whole = (set: Map<Built, Polygon>) => {
+      const all = lots.map((b) => set.get(b) ?? b.lot.polygon);
+      return Math.abs(all.reduce((t, x) => t + polygonArea(x), 0) - area) < SAME_LAND && Math.abs(totalArea(union(all)) - area) < SAME_LAND;
+    };
+    const fits = (set: Map<Built, Polygon>) => [...set].every(([b, x]) => !mergeBad(b, x, b.envelope().envelope));
+    if (fits(now) && whole(now)) return [...now].map(([b, polygon]) => ({ b, polygon }));
+    let set = now;
+    for (let round = 0; round < shares.length; round++) {
+      const news = [...set.values()].flatMap(({ outer }) => outer.map((p, i): [Pt, Pt] => [p, outer[(i + 1) % outer.length]!])).filter((e) => near(e[0], e[1]) < least && !had(e));
+      const next = news.flatMap(([p, q]) => [snap(p, q, set), snap(q, p, set)]).find(whole);
+      if (!next) return null;
+      set = next;
+      if (fits(set)) return [...set].map(([b, polygon]) => ({ b, polygon }));
+    }
+    return null;
   };
   const mixOk = (add: readonly string[], remove: readonly string[] = []) => input.mixBasis !== 'units' || gapWith(add, remove) <= Math.max(MIX_GAP, gapWith([])) + 1e-9;
   /** The site mix gap is within MIX_GAP, or no worse than `before` (units basis only, as `mixOk`). */
@@ -2009,7 +2058,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       homes.splice(i, 1);
     }
     // Last resort for landlocked land (SPEC 7.3: no orphan piece): it joins the lot it shares the longest line with,
-    // whatever the growth, where the join is one piece. Area only grows, so the lot keeps its frontage and area rules; a
+    // where the join is one piece and the land is smaller than two typical lots. Area only grows, so the lot keeps its frontage and area rules; a
     // shape fault it may gain is reported by the gate rather than an orphan left.
     for (const r of [...rest]) {
       const landlocked = !crumb(r.q) && !openSpaceUse(r.q, rowUnion, openSpace) && frontageOf(r.q, rowUnion) < openSpace.accessWidth;
@@ -2026,8 +2075,21 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         homes.splice(i, 1);
         continue;
       }
+      // Several lots along it: their side lines carried on to the far edge divide it, as a person would draw it. The lots
+      // may grow past the area targets here (pocket lots, OPEN_QUESTIONS Y19), but keep every shape rule: one lot
+      // wrapped round the backs of the others is worse.
+      const fan = fanShares(r.q, built[pi]!);
+      if (fan) {
+        for (const { b, polygon } of fan) { const own = b.lot.area; b.lot.polygon = polygon; b.lot.area = polygonArea(polygon); if (b.lot.area > own + SAME_POINT) { b.lot.merged = true; b.lot.pocket = true; } }
+        const i = rest.indexOf(r);
+        rest.splice(i, 1);
+        homes.splice(i, 1);
+        continue;
+      }
       const options = built[pi]!.map((b) => ({ b, touch: totalArea(intersection(grown, [b.lot.polygon])) })).filter((x) => x.touch > 0).sort((a, b) => b.touch - a.touch);
       const home = options.find(({ b }) => {
+        // Land the size of two typical lots is undivided land, not a pocket: it stays red (OPEN_QUESTIONS Y23).
+        if (polygonArea(r.q) >= JOIN_LOTS * medianArea(b.lot.typology)) return false;
         const u = union([b.lot.polygon], [r.q]);
         if (u.length !== 1 || u[0]!.holes.length > b.lot.polygon.holes.length) return false;
         // A pocket lot (OPEN_QUESTIONS Y19): it holds land no other lot can, so the neighbour area ratio does not apply.
@@ -2135,6 +2197,10 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (use) { remnants.push({ polygon: q, kind: 'block', use, reason: use === 'park' ? 'Park block: open to a street and wide enough to use.' : 'Walkway block joining two streets.' }); continue; }
       const f = frontageOf(q, rowUnion);
       if (f < openSpace.accessWidth && backsOntoEdge(q)) { remnants.push({ polygon: q, kind: 'block', reason: BEHIND_LOTS }); continue; }
+      // Land the size of two typical lots with no way in is a failure of the streets, shown red: it is neither one lot
+      // nor open space nobody can reach (OPEN_QUESTIONS Y23).
+      const typical = active.map((t) => medianArea(t.id)).filter((m) => m > 0);
+      if (f < openSpace.accessWidth && typical.length && polygonArea(q) >= JOIN_LOTS * Math.min(...typical)) { remnants.push({ polygon: q, kind: 'remnant', reason: UNREACHED }); continue; }
       if (f >= openSpace.accessWidth) remnants.push({ polygon: q, kind: 'block', use: 'landscape', reason: OPEN_SPACE_CANDIDATE });
       else remnants.push({ polygon: q, kind: 'block', reason: usableShare(q, openSpace.parkMinWidth) >= openSpace.minUsableShare ? NO_PUBLIC_ACCESS : BACK_LAND });
     }
@@ -2219,9 +2285,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const maxMixGap = Math.max(0, ...mix.map((r) => Math.abs(r.achieved - r.target)));
   if (maxMixGap > MIX_GAP) notes.push(`The mix is ${maxMixGap.toFixed(1)} points from target: frontage runs are too short to balance typologies with these module sizes.`);
   const candidates = remnants.filter((r) => r.reason === OPEN_SPACE_CANDIDATE).length;
-  const unresolved = remnants.filter((r) => r.reason === UNRESOLVED).length;
-  if (unresolved) notes.push(`${unresolved} piece(s) of street land with room for a lot have no lot cut from them (shown as unresolved): change the street layout there, or cut them by hand.`);
-  const backLand = remnants.filter((r) => !r.use && r.reason !== UNRESOLVED && r.reason !== BEHIND_LOTS).length;
+  const unresolved = remnants.filter((r) => r.reason === UNRESOLVED || r.reason === UNREACHED).length;
+  if (unresolved) notes.push(`${unresolved} piece(s) of land with room for a lot have no lot cut from them (shown as unresolved): change the street layout there, or cut them by hand.`);
+  const backLand = remnants.filter((r) => !r.use && r.reason !== UNRESOLVED && r.reason !== UNREACHED && r.reason !== BEHIND_LOTS).length;
   const open = remnants.filter((r) => r.use === 'park' || r.use === 'walkway').length;
   if (open) notes.push(`${open} park or walkway block(s) laid out on leftover land.`);
   if (candidates) notes.push(`${candidates} block(s) front a street but hold no legal lot: open space candidates. Use them as park or landscape, or change the street layout.`);

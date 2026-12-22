@@ -9,7 +9,8 @@ import { BEHIND_LOTS, designLotDepth, FUTURE_BLOCK } from '../generators/lots/in
 import { blockDepthChecks } from '../generators/lots/blockDepth.ts';
 import { DEFAULT_VALIDITY_PARAMS, lotFailsGate, validityFaults, type ValidityFault } from '../generators/lots/validity.ts';
 import { checkConservationAccess, checkParkAccess, type ParkParcel } from '../generators/parks/access.ts';
-import { checkRiroOnly, type SiteAccess } from './access.ts';
+import type { TrafficEstimate } from '../principles/traffic.ts';
+import { checkRiroOnly, checkTraffic, type SiteAccess } from './access.ts';
 import { constraintInputs } from '../survey/checks.ts';
 import type { SurveyReviewState } from '../survey/types.ts';
 import type { MassingContext, MassingDesign, MassingResult } from '../generators/massing/index.ts';
@@ -176,6 +177,8 @@ export interface FabricResult {
   openSpace: Polygon[];
   gradient: BlockGradientOut[] | null;
   principles: PrincipleMetrics | null;
+  /** Vehicles a day on each street and at each access point, an upper estimate (SPEC 4.4). */
+  traffic?: TrafficEstimate;
 }
 
 /** Mix rows over every lot of the site, whatever group generated it (same definition as the generator). */
@@ -448,7 +451,14 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   const units = lots.reduce((s, l) => s + l.units, 0) + apartmentUnits;
   const stalls = parking.reduce((s, p) => s + (p.layout?.metrics.stalls ?? 0), 0);
   // Right-in, right-out only access is flagged in subdivision mode, never refused (SPEC 4.4).
-  if (q.access?.length) violations.push(...checkRiroOnly(q.access, units, loadCombined((q.blocks[0] ?? lotJobs[0])?.binding.presetIds ?? [])));
+  let traffic: TrafficEstimate | undefined;
+  if (q.access?.length) {
+    const rules = loadCombined((q.blocks[0] ?? lotJobs[0])?.binding.presetIds ?? []);
+    violations.push(...checkRiroOnly(q.access, units, rules));
+    // Traffic on each street against the volume for its class (SPEC 4.4).
+    const homes = [...lots.map((l) => ({ at: centroid(l.polygon.outer), units: l.units })), ...massings.map((m) => ({ at: centroid(m.polygon.outer), units: m.units }))];
+    if (pr) { const t = checkTraffic(q.access, pr.streets.filter((s) => s.kind === 'street'), homes, rules); traffic = t.traffic; violations.push(...t.violations); }
+  }
   // Street spacing against whole lot depths (SPEC 7.3): reported, the streets are never moved.
   if (pr && q.typologies.length) {
     const fabricBlocks = q.blocks.filter((b) => b.program === 'lot_fabric').map((b) => ({ id: b.id, polygon: b.polygon }));
@@ -467,7 +477,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     violations, notes,
     // A lot in relief is a deliberate request (SPEC 7.3): the gate then holds it to the shape rules only.
     validity: validityFaults({ lots, remnants, row: q.row, relief: lots.some((l) => l.status === 'relief'), futureConnections: (q.access ?? []).filter((a) => a.movement === 'future-connection').map((a) => a.at) }),
-    massings, walkways, openSpace,
+    massings, walkways, openSpace, ...(traffic ? { traffic } : {}),
     gradient: todOn ? gradient : null,
     principles: pr ? principleMetrics(q, pr, { lots, massings, lotJobs, openSpace, network, stalls, units, apartmentUnits }) : null,
   };

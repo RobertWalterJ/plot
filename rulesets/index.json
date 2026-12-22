@@ -45,7 +45,8 @@
       "kind": "engineering",
       "jurisdiction": "City of Toronto, Ontario",
       "files": [
-        "toronto-dips/local-streets.json"
+        "toronto-dips/local-streets.json",
+        "toronto-road-classification/traffic-volume.json"
       ]
     },
     {

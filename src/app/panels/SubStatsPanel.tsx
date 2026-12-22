@@ -60,6 +60,7 @@ export function SubStatsPanel() {
             <dt>Net density</dt><dd data-testid="stat-density">{fabric.metrics.unitsPerHa.toFixed(1)} units/ha</dd>
             {roads && <><dt>Gross density</dt><dd>{(fabric.metrics.units / (roads.metrics.siteArea / 10000)).toFixed(1)} units/ha</dd></>}
             <dt>Lots needing relief</dt><dd>{fabric.metrics.relief}</dd>
+            {!!fabric.traffic?.streets.length && <><dt>Busiest street</dt><dd data-testid="stat-traffic">about {Math.round(Math.max(...fabric.traffic.streets.map((s) => s.volume)) / 50) * 50} vehicles a day, upper estimate</dd></>}
           </dl>
           <h3>Mix: achieved against target</h3>
           <table className="req" data-testid="mix-table">
