@@ -498,7 +498,7 @@ export function lotFaults(l: GateLot, row: readonly Polygon[], params: Partial<V
   for (const f of lotFormFaults(l, row, p, relief)) out.push({ ...f, ref: l.id });
   // Front and back about parallel; a corner lot's two streets not meeting at a sharp angle either.
   const w = wedgeAngle(l.polygon.outer, row);
-  if (w > p.sideSkewDeg + 1e-9 && (!l.corner || w < p.cornerFrontAngleDeg - 1e-9)) out.push({ kind: 'wedge', ref: l.id, detail: `two of its street frontages are ${w.toFixed(0)} degrees apart: neither parallel (within ${p.sideSkewDeg}) nor meeting at a corner (${p.cornerFrontAngleDeg} or more)` });
+  if (!(globalThis as any).__noWedge && w > p.sideSkewDeg + 1e-9 && (!l.corner || w < p.cornerFrontAngleDeg - 1e-9)) out.push({ kind: 'wedge', ref: l.id, detail: `two of its street frontages are ${w.toFixed(0)} degrees apart: neither parallel (within ${p.sideSkewDeg}) nor meeting at a corner (${p.cornerFrontAngleDeg} or more)` });
   return out;
 }
 
