@@ -24,7 +24,7 @@
  * share, setback and access width are design inputs; the other numbers are drawing
  * tolerances named below.
  */
-import { difference, intersection, lineLength, offset, polygon, polygonArea, pt, totalArea, union, bounds, type Polygon, type Pt } from '../geometry/index.ts';
+import { difference, intersection, lineLength, offset, offsetRound, polygon, polygonArea, pt, totalArea, union, bounds, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
@@ -129,7 +129,9 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
       const l = lMax - ((lMax - lMin) * k) / TOL.lengthSteps;
       if (l < lMin) break;
       const end = add(at, n, l), bulb = add(at, n, Math.max(wc / 2, l - R));
-      const land = union([...band([at, add(at, n, Math.max(wc / 2, l - R))], wl / 2 + d), circlePolygon(bulb, R + d)]);
+      // The stem's band and the bulb's ring, joined with a curve of one lot depth where the ring stands out from the
+      // band, so the lots' rear line runs round the bulb with no step in it.
+      const land = offsetRound(offsetRound(union([...band([at, add(at, n, Math.max(wc / 2, l - R))], wl / 2 + d), circlePolygon(bulb, R + d)]), d), -d);
       if (!fits(land, room)) continue;
       return { line: { id: 'K', roadClass: input.local.roadClass, points: [at, end], corner: 0, culDeSac: true }, land, bulb, dir: n };
     }
