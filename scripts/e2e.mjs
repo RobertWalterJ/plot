@@ -1687,7 +1687,7 @@ try {
     check(/Park [\d,]+ m3 [\d,]+ m3 .*(catch basin|street)/.test(said), 'a park is graded, with its cut, fill and drainage');
     check(/Berms use \d+ m3/.test(said), 'the berms of a planted park are in its fill');
     check(errs.length === 0, `no page errors grading a park (${errs.join('; ')})`);
-    await pg.screenshot({ path: `${SHOTS}/p17-park-grading.png` });
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/p17-park-grading.png` });
     await ctx.close();
   }
 } catch (err) {
