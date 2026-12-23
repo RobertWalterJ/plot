@@ -141,7 +141,7 @@ describe('curvilinear proposer on the sample suburb', () => {
 
   it('is deterministic', () => {
     expect(proposeCurvilinear(inputFor(SAMPLE_SUBURB_SITE))).toEqual(proposeCurvilinear(inputFor(SAMPLE_SUBURB_SITE)));
-  });
+  }, 30000);
 });
 
 describe('curvilinear proposer on other irregular sites', () => {

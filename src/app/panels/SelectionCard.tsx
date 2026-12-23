@@ -1,4 +1,5 @@
 import { BlockParking } from './BlockParking.tsx';
+import { BlockMix } from './BlockMix.tsx';
 import { BlockPlanting } from './BlockPlanting.tsx';
 import { centroid, polygonArea, type Pt } from '../../geometry/index.ts';
 import { lineLength } from '../../geometry/index.ts';
@@ -125,13 +126,14 @@ export function SelectionCard() {
                   <dt>Visitor spaces</dt><dd>{placed.town.visitors} of {placed.town.visitorsNeeded}</dd>
                   <dt>Shared green</dt><dd>{Math.round(placed.town.greenArea)} m{'\u00b2'}</dd>
                 </dl>
-                {placed.homes > placed.town.homes && <p className="small">The rows drawn hold {placed.town.homes} homes, fewer than the {placed.homes} you entered.</p>}
+                {placed.homes > placed.town.homes + (placed.flats?.homes ?? 0) && <p className="small">{placed.mix ? 'The buildings' : 'The rows'} drawn hold {placed.town.homes + (placed.flats?.homes ?? 0)} homes, fewer than the {placed.homes} you entered.</p>}
                 {placed.town.notes.map((n) => <p className="small" key={n}>{n}</p>)}
               </div>
             )}
             {placed?.walk && (placed.walk.gaps.length
               ? <p className="small" data-testid="card-walks">{placed.walk.gaps.join(' ')}</p>
               : <dl className="facts"><dt>Walks</dt><dd data-testid="card-walks">All joined to the street</dd></dl>)}
+            {placed && <BlockMix key={`${placed.id}-mix`} id={placed.id} use={placed.use} report={placed.mix} />}
             {placed && <BlockParking key={placed.id} block={placed} />}
             {placed && <BlockPlanting key={`${placed.id}-planting`} block={placed} />}
             {placed && (
@@ -168,6 +170,7 @@ export function SelectionCard() {
                 {BLOCK_PROGRAMS.map((p) => <option key={p} value={p}>{PROGRAM_LABELS[p]}</option>)}
               </select>
             </label>
+            {block!.program?.kind === 'lot_fabric' && <BlockMix key={`${block!.id}-mix`} id={block!.id} report={fabric?.blockMix?.[block!.id]} />}
           </>
         )}
         {hasDetails && (

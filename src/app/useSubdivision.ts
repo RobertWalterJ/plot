@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
 import { walk } from '../core/zones.ts';
 import { DEFAULTS } from './defaults.ts';
-import { bindingFor, centrelinesOf } from './docmodel.ts';
+import { bindingFor, blockMixOf, centrelinesOf } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
@@ -66,10 +66,11 @@ export function useSubdivision() {
       polygon: node.geometry,
       program: node.program?.kind,
       binding: bindingFor(doc, node.id),
+      ...(blockMixOf(node) ? { mix: blockMixOf(node)! } : {}),
     }));
   }, [on, doc]);
 
-  const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding])), [jobs]);
+  const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding, j.mix])), [jobs]);
   const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.survey, doc.planned, doc.brief, doc.nearbyHomes]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.survey, doc.planned, doc.brief, doc.nearbyHomes]);
 
   useEffect(() => {

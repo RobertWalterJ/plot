@@ -2,6 +2,7 @@
  * The saved project shape and the pure edits made to it. The store wraps
  * these in undoable commands; keeping them here makes them testable.
  */
+import { cleanMix, type BlockMix } from '../principles/blockParts.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { mainRowType } from '../principles/mainRows.ts';
 import { sanitiseBrief, sanitisePlanned, type BriefItem, type PlannedBlock } from './brief.ts';
@@ -363,7 +364,9 @@ export function syncBlocks(root: ZoneNode, boundary: Ring, blocks: readonly Poly
     if (!matched) return zone('block', name, g, { source: 'generated' });
     const keepId = !claimed.has(matched.id);
     claimed.add(matched.id);
-    return { ...matched, id: keepId ? matched.id : newId('b'), name, geometry: g, children: keepId ? matched.children : [] };
+    // A share holds on both sides of a new street; a number of homes stays with one of them, or it would be asked for twice.
+    const program = !keepId && blockMixOf(matched)?.basis === 'count' ? { ...matched.program!, params: { ...matched.program!.params, mix: undefined } } : matched.program;
+    return { ...matched, ...(program ? { program } : {}), id: keepId ? matched.id : newId('b'), name, geometry: g, children: keepId ? matched.children : [] };
   });
   const geometry = siteGeometry(boundary);
   const candidate: ZoneNode = { ...root, geometry, children: [...next, ...rest] };
@@ -374,6 +377,11 @@ export function syncBlocks(root: ZoneNode, boundary: Ring, blocks: readonly Poly
 
 export const setProgram = (root: ZoneNode, id: string, kind: ProgramKind | null): ZoneNode =>
   updateNode(root, id, (n) => ({ ...n, program: kind ? { kind, params: n.program?.params } : undefined }));
+
+/** A lot block's own lot mix, where the person set one. */
+export const blockMixOf = (n: Pick<ZoneNode, 'program'>): BlockMix | undefined => (n.program?.kind === 'lot_fabric' ? cleanMix(n.program.params?.mix) : undefined);
+export const setBlockMix = (root: ZoneNode, id: string, mix: BlockMix | undefined): ZoneNode =>
+  updateNode(root, id, (n) => { if (!n.program) return n; const { mix: _, ...params } = n.program.params ?? {}; return { ...n, program: { ...n.program, params: { ...params, ...(mix ? { mix } : {}) } } }; });
 
 /** Give every block the same program. */
 export const setAllBlocks = (root: ZoneNode, kind: ProgramKind | null): ZoneNode => ({

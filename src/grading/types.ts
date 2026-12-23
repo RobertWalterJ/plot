@@ -4,6 +4,7 @@
  * Ontario Land Surveyor prepares the topographic survey. All lengths are
  * metres in a projected CRS and elevations are metres.
  */
+import type { GradingPark } from './parkGrade.ts';
 import type { Polygon, Pt } from '../geometry/index.ts';
 import type { Violation } from '../rules/index.ts';
 
@@ -32,6 +33,8 @@ export interface GradingLayout {
   roads: readonly GradingRoad[];
   /** Rear lanes: public land behind the lots and no lot's frontage. Centrelines run from street line to street line. */
   lanes?: readonly (GradingRoad & { polygon: readonly Polygon[] })[];
+  /** Parks, graded to meet the streets and lots round them. */
+  parks?: readonly GradingPark[];
 }
 
 /** City of Toronto lot drainage codes. BS and R are accepted as overrides but modelled as FS. FL is Plot's own: a lot on a rear lane, which sheds water to the street in front and to the lane behind. */

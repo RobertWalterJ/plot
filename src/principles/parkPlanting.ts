@@ -12,13 +12,18 @@ export interface ParkPlanting { trees: Plant[]; beds: Polygon[]; shrubs: Pt[]; b
 /** Drawing choices: how deep the planted edge is, as a share of the park's width and at most (m), and trunks off the park's own line (m). */
 const RIM_SHARE = 0.22, RIM_MOST = 16, OFF_LINE = 2;
 
+/** How deep the planted edge of a park is (m). */
+const rimOf = (park: Polygon) => { const b = bounds(park.outer); return Math.max(OFF_LINE + 1, Math.min(RIM_MOST, Math.min(Math.sqrt(polygonArea(park)), b.maxX - b.minX, b.maxY - b.minY) * RIM_SHARE)); };
+/** The open middle of a park: what is inside its planted edge. */
+export const openMiddle = (park: Polygon): Polygon[] => offset([park], -rimOf(park));
+
 export function plantPark(input: { park: Polygon; streets: readonly BesideStreet[]; params?: PlantParams; /** Ground to leave open: paths, play and fields. */ keep?: readonly Polygon[] }): ParkPlanting {
   const { park, streets, params: p = plantParams(), keep = [] } = input, area = difference(offset([park], -OFF_LINE), keep), o = park.outer, b = bounds(o), c0 = centroid(o);
   const sides = o.map((a, i) => ({ a, b: o[(i + 1) % o.length]! })).filter((s) => Math.hypot(s.a.x - s.b.x, s.a.y - s.b.y) > 0.5);
   const roadOf = (q: Pt) => streets.find((r) => nearest(q, r.points) < r.width / 2 + 1.5), sided = sides.map((s) => ({ ...s, road: roadOf(pt((s.a.x + s.b.x) / 2, (s.a.y + s.b.y) / 2)) }));
   const corners = sided.flatMap((s, i) => (s.road && sided[(i + 1) % sided.length]!.road && sided[(i + 1) % sided.length]!.road !== s.road ? [s.b] : []));
   // The width of the park, as the square of the same area, sets how deep the planted edge is.
-  const across = Math.min(Math.sqrt(polygonArea(park)), b.maxX - b.minX, b.maxY - b.minY), rim = Math.max(OFF_LINE + 1, Math.min(RIM_MOST, across * RIM_SHARE));
+  const across = Math.min(Math.sqrt(polygonArea(park)), b.maxX - b.minX, b.maxY - b.minY), rim = rimOf(park);
 
   const main = [...streets].sort((x, y) => y.width - x.width)[0], berms: Berm[] = [], long = 3 * p['gap.least'];
   if (main) {

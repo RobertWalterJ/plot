@@ -10,7 +10,7 @@
  * A P.Eng. must design and seal the final grading plan; an Ontario Land
  * Surveyor prepares the topographic survey. Nothing here is a design.
  */
-import { closestOnSegment, offset, pointInPolygon, polygonArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { bounds, closestOnSegment, offset, pointInPolygon, polygonArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { combineRulesets, type LoadedRuleset, type ResolveOptions } from '../rules/index.ts';
 import { inletCatchments, rasterizeLandUse, type InletCatchment, type LandUsePolygon } from '../stormwater/catchments.ts';
 import { runoffCoefficient } from '../stormwater/rational.ts';
@@ -24,7 +24,8 @@ import { runChecks } from './checks.ts';
 import { balanceRoads } from './balance.ts';
 import { earthwork, earthworkByRegion, type EarthworkResult } from './earthwork.ts';
 import { designLots, type DNode } from './lotDesign.ts';
-import { houseFootprint, lotFrame, rowSegments } from './lotFrame.ts';
+import { houseFootprint, lotFrame, rowSegments, STREET_EDGE_TOLERANCE } from './lotFrame.ts';
+import { gradePark, type ParkEdge, type ParkGrading, type ParkSurface } from './parkGrade.ts';
 import { RuleBook } from './rulebook.ts';
 import { nearestRoadElevation, profileRoad, reconcileJunctions, refreshProfile, roadJunctions, roadViolations } from './roadProfile.ts';
 import type {
@@ -83,6 +84,8 @@ export interface GradeSiteResult {
   roads: RoadProfile[];
   lots: LotGrading[];
   swales: SwaleResult[];
+  /** Each park graded, in the order given. A park too small for a surface of its own is left out. */
+  parks: ParkGrading[];
   spotElevations: SpotElevation[];
   inlets: (Inlet & { source: string })[];
   proposed: { tin: Tin; grid: Grid; drainage: DrainageAnalysis; burned: Grid };
@@ -193,9 +196,13 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
     ...[...layout.row, ...laneLand].map((p) => ({ polygon: p, landUse: 'densePaved' })),
     ...layout.lots.map((l) => ({ polygon: l.polygon, landUse: useOf(l.kind) })),
   ];
-  const landUse = rasterizeLandUse(existingGrid, layers, fallbackUse);
-  const graded = new Uint8Array(landUse.codes.length);
-  for (let c = 0; c < graded.length; c++) graded[c] = landUse.codes[c] !== 0 ? 1 : 0;
+  const parks = layout.parks ?? [];
+  const landUse = rasterizeLandUse(existingGrid, [...parks.map((k) => ({ polygon: k.polygon, landUse: 'park' })), ...layers], fallbackUse);
+  const built0 = rasterizeLandUse(existingGrid, layers.map((l) => ({ ...l, landUse: 'built' })), 'none').codes;
+  const parkOf = rasterizeLandUse(existingGrid, parks.map((k, i) => ({ polygon: k.polygon, landUse: String(i) })), 'none').codes;
+  /** Lots, streets and lanes: what the street levels are balanced over. `graded` adds the parks, which balance themselves. */
+  const developed = Uint8Array.from(built0, (v) => (v ? 1 : 0));
+  const graded = Uint8Array.from(built0, (v, c) => (v || parkOf[c] ? 1 : 0));
 
   // ---- design and proposed TIN for a set of road profiles ---------------------------------------------
   const lotPolys = layout.lots.map((l) => l.polygon);
@@ -216,7 +223,7 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
     if (!Number.isNaN(zz)) tieIn.push({ x, y, z: zz });
   }
   const nodePt = (n: DNode): Pt3 => ({ x: n.x, y: n.y, z: n.z });
-  const build = (profs: RoadProfile[]) => {
+  const build = (profs: RoadProfile[], withParks = false) => {
     const streetZ = streetLevel(profs), lp = laneProfiles(profs);
     // A lane is paved from edge to edge unless the road standard gives it a narrower pavement.
     const laneZ = (x: number, y: number): number => {
@@ -237,9 +244,29 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
       points.push(...v);
       breaklines.push(v);
     }
+    // The streets are set with the parks as they are now; their own ground takes its place once a park is graded.
+    const inPlace = points.length;
     points.push(...tieIn);
-    const tin = buildTin({ points, breaklines });
-    return { design, tin, surface: sampleTinToGrid(tin, template) };
+    let tin = buildTin({ points, breaklines });
+    const made: { index: number; surface: ParkSurface }[] = [];
+    if (withParks && parks.length) {
+      const first = tin, spotPins = pins.filter((p): p is Extract<Pin, { kind: 'spot' }> => p.kind === 'spot');
+      const beside = (ps: readonly Polygon[], q: Pt) => ps.some((p) => [p.outer, ...p.holes].some((r) => r.some((a, i) => closestOnSegment(q, a, r[(i + 1) % r.length]!).dist <= STREET_EDGE_TOLERANCE)));
+      const near = (ps: readonly Polygon[], k: Polygon) => { const b = bounds(k.outer); return ps.filter((p) => { const o = bounds(p.outer); return o.minX < b.maxX + 1 && o.maxX > b.minX - 1 && o.minY < b.maxY + 1 && o.maxY > b.minY - 1; }); };
+      parks.forEach((park, index) => {
+        const byStreet = near(layout.row, park.polygon), byLane = near(laneLand, park.polygon), byLot = near(lotPolys, park.polygon);
+        const edge = (q: Pt): ParkEdge => (beside(byStreet, q) ? { z: streetZ(q.x, q.y), kind: 'street' } : beside(byLane, q) ? { z: laneZ(q.x, q.y), kind: 'street' }
+          : beside(byLot, q) ? { z: elevationAt(first, q.x, q.y), kind: 'lot' } : { z: ground(q.x, q.y), kind: 'ground' });
+        const surface = gradePark({ park, edge, ground, pins: spotPins, fillPerCut: params.fillPerCut ?? 1, spacing: cell });
+        if (surface) { made.push({ index, surface }); points.push(...surface.points); breaklines.push(...surface.breaklines); }
+      });
+      if (made.length) {
+        const kept = new Set(made.map((m) => m.index)), covered = offset(parks.filter((_, i) => kept.has(i)).map((k) => k.polygon), buffer);
+        points.splice(inPlace, tieIn.length, ...tieIn.filter((q) => !covered.some((p) => pointInPolygon(q, p))));
+        tin = buildTin({ points, breaklines });
+      }
+    }
+    return { design, tin, made, surface: sampleTinToGrid(tin, template) };
   };
 
   // ---- balance cut and fill by moving each street up or down as a whole ---------------------------------
@@ -254,13 +281,13 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
     return best;
   };
   const region = new Int16Array(graded.length).fill(-1);
-  for (let c = 0; c < graded.length; c++) if (graded[c]) region[c] = nearestRoad(cellX(existingGrid, c % existingGrid.nx), cellY(existingGrid, Math.floor(c / existingGrid.nx)));
+  for (let c = 0; c < graded.length; c++) if (developed[c]) region[c] = nearestRoad(cellX(existingGrid, c % existingGrid.nx), cellY(existingGrid, Math.floor(c / existingGrid.nx)));
   const fpc = params.fillPerCut ?? 1;
   let balance: BalanceSummary | null = null;
   if (params.balanceEarthwork !== false && profiled.length > 0 && layout.lots.length > 0) {
     const bal = balanceRoads({
       roadIds: layout.roads.map((r) => r.id), fixed: new Set(profiled.filter((r) => r.pinned).map((r) => r.profile.roadId)),
-      trial: (sh) => earthworkByRegion(existingGrid, build(profilesFor(sh)).surface, graded, region, layout.roads.length),
+      trial: (sh) => earthworkByRegion(existingGrid, build(profilesFor(sh)).surface, developed, region, layout.roads.length),
       fillPerCut: fpc, maxShift: params.maxRoadShift ?? 1.5, tolerance: params.balanceTolerance ?? 0.03, maxIterations: params.balanceIterations ?? 8,
     });
     profiles = profilesFor(bal.shifts);
@@ -273,7 +300,7 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
     if (bal.limited.length) notes.push(`Street ${bal.limited.join(', ')} reached the shift limit and cut and fill there are not balanced.`);
   }
   profiles.forEach((prof, i) => { if (prof.stations.some((q) => Number.isFinite(q.existing))) violations.push(...roadViolations(prof, rb, layout.roads[i]!)); });
-  const built = build(profiles);
+  const built = build(profiles, true);
   if (lanes.length) {
     const lp = laneProfiles(profiles);
     lp.forEach((p, i) => { if (p.stations.some((q) => Number.isFinite(q.existing))) violations.push(...roadViolations(p, rb, lanes[i]!)); });
@@ -306,6 +333,7 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
     for (const k of design.rearCorners) { const n = design.registry.nodes.get(k)!; inlets.push({ id: `RYCB-${inlets.length + 1}`, x: n.x, y: n.y, z: n.z, source: 'rear yard catch basin at a rear swale low point' }); }
     for (const prof of profiles) for (const p of prof.lowPoints) inlets.push({ id: `CB-${prof.roadId}-${inlets.length + 1}`, x: p.x, y: p.y, source: 'road low point' });
   }
+  if (params.autoInlets !== false) for (const { index, surface } of built.made) for (const q of surface.basins) inlets.push({ id: `CB-${parks[index]!.id}-${inlets.length + 1}`, x: q.x, y: q.y, z: q.z, source: 'park catch basin' });
   for (const q of params.inlets ?? []) inlets.push({ ...q, source: 'user' });
   const inletCells: { id: string; cell: number }[] = [];
   for (const q of inlets) {
@@ -318,13 +346,19 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
 
   // ---- checks ---------------------------------------------------------------------------------
   const checks = runChecks({
-    rb, tin, design, grid: burned, accumulation: proposedDrainage.accumulation, depressions: proposedDrainage.depressions, graded, existing: ground,
+    rb, tin, design, grid: burned, accumulation: proposedDrainage.accumulation, depressions: proposedDrainage.depressions, graded: developed, existing: ground,
     site: layout.site ? { outer: layout.site.outer } : undefined,
   });
   violations.push(...checks.violations);
 
   // ---- earthwork --------------------------------------------------------------------------------
   const work = earthwork(existingGrid, surfaceGrid, graded, params.fillPerCut ?? 1, rb.value('excessSoil.registryNotice.volume.max'));
+
+  const parkOut: ParkGrading[] = built.made.map(({ index, surface }) => {
+    let cut = 0, fill = 0;
+    for (let c = 0; c < parkOf.length; c++) { const d = parkOf[c] === index + 1 && !developed[c] ? work.difference[c]! : NaN; if (d > 0) fill += d * cell * cell; else if (d < 0) cut -= d * cell * cell; }
+    return { ...surface.report, cut, fill };
+  });
 
   // ---- stormwater ------------------------------------------------------------------------------
   const preT = rb.value('stormwater.release.preReturnPeriod'), postT = rb.value('stormwater.release.postReturnPeriod');
@@ -375,11 +409,16 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
   for (const n of design.registry.nodes.values()) if (n.role === 'ridge') spots.push({ x: n.x, y: n.y, z: n.z, kind: 'swale high point', ref: n.key });
   for (const prof of profiles) for (const s of prof.stations) spots.push({ x: s.x, y: s.y, z: s.z, kind: 'road centreline', ref: prof.roadId });
 
+  for (const { surface } of built.made) {
+    for (const q of surface.report.spots) spots.push({ x: q.x, y: q.y, z: q.z, kind: q.kind, ref: surface.report.id });
+    for (const q of surface.basins) spots.push({ x: q.x, y: q.y, z: q.z, kind: 'catch basin', ref: surface.report.id });
+  }
+
   const lotsOut = design.lots.map((l) => l.grading);
   return {
     disclaimer: GRADING_DISCLAIMER,
     existing: { grid: existingGrid, drainage: existingDrainage, planningOnly },
-    roads: profiles, lots: lotsOut, swales: checks.swales, spotElevations: spots, inlets,
+    roads: profiles, lots: lotsOut, parks: parkOut, swales: checks.swales, spotElevations: spots, inlets,
     proposed: { tin, grid: surfaceGrid, drainage: proposedDrainage, burned },
     retainingWalls: checks.retainingWalls, balance, violations, notChecked: [...rb.notChecked.values()], earthwork: work,
     stormwater: { catchments, storage, postC, gradedArea, estimate: true },

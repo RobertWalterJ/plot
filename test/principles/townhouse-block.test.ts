@@ -73,6 +73,11 @@ describe('townhouse block', () => {
     }), { numRuns: 80 });
   });
 
+  it('keeps every home on a turned block where a row fits exactly', () => {
+    const homes = (turn: number) => { const g = make(40, 32, 0, turn, true, false); return townhouseBlock({ block: g.block, form: 'stackedTownhouse', streets: g.streets, params: P })?.homes; };
+    expect(homes(4.022635060372303)).toBe(homes(0));
+  });
+
   it('gives visitors a space and homes a shared green, and says what is short', () => {
     for (const form of FORMS) {
       const g = make(85, 96, 0, 0, true, false), plan = townhouseBlock({ block: g.block, form, streets: g.streets, params: P })!;

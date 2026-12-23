@@ -25,12 +25,13 @@ import type { ConstraintStatus, PdfItemState, PdfReviewResult, SurveyReviewResul
 import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referenceFromImport, rotateGeorefAbout, shiftPolygon, surveyOrigin, type SurveyPreview } from './georefTools.ts';
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
 import { applyHouseStyle, applyPattern, blocksOnStreets, curvedStreets, gridStreets } from './pattern.ts';
+import { cleanMix, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
 import { cleanParking, editItem, removeItem, splitBlock, type BriefItem } from './brief.ts';
 import type { BlockUse } from '../principles/blocks.ts';
 import { HOUSE_STYLES, findPattern } from '../principles/presets.ts';
 import { DEFAULTS } from './defaults.ts';
-import { defaultPresetIds } from './docmodel.ts';
+import { defaultPresetIds, setBlockMix } from './docmodel.ts';
 import {
   addStreet, freshDoc, migrateDoc, moveStreetNode, programForMode, removeStreet, removeStreetNode, replaceStreet, setAllBlocks, setOverride,
   setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Principles, type Street,
@@ -338,6 +339,8 @@ interface Store {
   setPlannedUse: (id: string, use: BlockUse) => void;
   /** The parking of one placed block; null gives it back to Plot. */
   setPlannedParking: (id: string, patch: ParkingEdit | null) => void;
+  /** A block's own building or lot mix; null goes back to the block's use, or to its share of the site's mix. */
+  setBlockMix: (id: string, mix: BlockMix | null) => void;
   /** Makes a lot a park block, which counts as parkland conveyed. */
   parkFromLot: (id: string) => void;
   startPlacingBlock: (what: { item: string } | { block: string } | { lid: string }) => void;
@@ -770,6 +773,11 @@ export const useStore = create<Store>((set, get) => ({
   },
   setPlannedParking: (id, patch) => {
     get().run('Block parking', { planned: get().doc.planned.map((p) => { if (p.id !== id) return p; const { parking, ...rest } = p, next = patch && cleanParking({ ...parking, ...patch }); return next ? { ...rest, parking: next } : rest; }) }, `planned-parking:${id}`);
+  },
+  setBlockMix: (id, mix) => {
+    const { doc } = get(), next = cleanMix(mix), key = `block-mix:${id}`;
+    if (doc.planned.some((p) => p.id === id)) get().run('Building mix', { planned: doc.planned.map((p) => { if (p.id !== id) return p; const { mix: _, ...rest } = p; return next ? { ...rest, mix: next } : rest; }) }, key);
+    else get().editZones('Lot mix', (z) => setBlockMix(z, id, next), key);
   },
   setPlannedUse: (id, use) => { get().run('Block use', splitBlock(get().doc, id, newId('b'), { use }), `planned-use:${id}`); },
   parkFromLot: (id) => {

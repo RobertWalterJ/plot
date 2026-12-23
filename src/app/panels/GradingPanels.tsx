@@ -192,7 +192,20 @@ export function GradingCheck() {
               Street levels were moved to balance cut and fill ({r.balance.shifts.filter((q) => Math.abs(q.shift) >= 0.005).map((q) => `${q.roadId} ${q.shift < 0 ? 'down' : 'up'} ${Math.abs(q.shift).toFixed(2)} m`).join(', ')}). Grades are unchanged. Before balancing: cut {fmt.n0(r.balance.before.cut)} m3, fill {fmt.n0(r.balance.before.fill)} m3.
             </p>
           )}
-          <p className="muted small" data-testid="earthwork-scope">Covers the lots, streets and lanes, from existing ground to finished ground. Not counted: basements, topsoil stripping, road base, ponds, parks and other blocks. Basement soil alone can be more than the rest.</p>
+          {r.parks.length > 0 && (
+            <table className="req" data-testid="park-grading">
+              <thead><tr><th>Park</th><th>Cut</th><th>Fill</th><th>Drains to</th></tr></thead>
+              <tbody>{r.parks.map((k, i) => (
+                <Fragment key={k.id}>
+                  <tr><td>{k.id}</td><td className="num">{fmt.n0(k.cut)} m3</td><td className="num">{fmt.n0(k.fill)} m3</td>
+                    <td>{k.basins.length === 0 ? 'street or lower ground' : `${k.basins.length} catch ${k.basins.length === 1 ? 'basin' : 'basins'}${k.drains === 'both' ? ' and street' : ''}`}</td></tr>
+                  {k.notes.map((n) => <tr key={n} data-testid={`park-grading-note-${i}`}><td colSpan={4} className="muted small">{n}</td></tr>)}
+                </Fragment>
+              ))}</tbody>
+            </table>
+          )}
+          {r.parks.some((k) => k.bermEarth > 0) && <p className="muted small">Berms use {fmt.n0(r.parks.reduce((s, k) => s + k.bermEarth, 0))} m3 of the parks' fill.</p>}
+          <p className="muted small" data-testid="earthwork-scope">Covers the lots, streets, lanes and parks, from existing ground to finished ground. Not counted: basements, topsoil stripping, road base, ponds and other blocks. Basement soil alone can be more than the rest.</p>
           <p className="muted small" data-testid="excess-soil-note">{e.excessSoilNote}</p>
 
           <h3>Water balance (estimate)</h3>

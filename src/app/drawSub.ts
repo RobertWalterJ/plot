@@ -51,6 +51,9 @@ export function landFill(C: Colours, use: LandUse | undefined): string {
   }
 }
 
+/** What a row in a block of several kinds is: ordinary, stacked or back-to-back. */
+export const rowUse = (r: { form?: string; backToBack?: boolean }): LandUse => (r.backToBack ? 'back_to_back_townhouse' : r.form === 'stackedTownhouse' ? 'stacked_townhouse' : 'condo_townhouse');
+
 /** A tier of an apartment block: darker (toward the ink) the higher it goes. */
 export const tierFill = (C: Colours, k: number) => mixHex(C.apartment, C.ink, Math.min(0.6, 0.12 * k));
 
@@ -326,7 +329,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, b.plan.doors, v, C.ink);
   }
 
-  for (const { town: t, use, land } of s.placed ?? []) if (t) {
+  for (const { town: t, use, land, flats, mix } of s.placed ?? []) if (t) {
     // Private and landscaped yards are paler than the shared green, which reads as a park does.
     fillPolys(g, t.yard, v, mixHex(C.open, C.bg, 0.65));
     fillPolys(g, t.green, v, landFill(C, 'park'));
@@ -336,17 +339,18 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.strokeStyle = C.outline;
     drawCrossings(g, t.crossings, v, C.walkway);
     if (v.scale >= DEFAULTS.doorScale) for (const q of t.stalls) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
-    for (const u of t.rows.flatMap((r) => r.units)) {
-      fillPolys(g, [u], v, landFill(C, use));
+    for (const { u, kind } of t.rows.flatMap((r) => r.units.map((u) => ({ u, kind: mix ? rowUse(r) : use })))) {
+      fillPolys(g, [u], v, landFill(C, kind));
       g.beginPath();
       ringPath(g, u.outer, v);
       g.stroke();
     }
-    drawPlanting(g, land, v, C);
+    // A block that also has apartments is planted once, with them below.
+    if (!flats) drawPlanting(g, land, v, C);
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.rows.flatMap((r) => r.doors), v, C.ink);
   }
 
-  for (const { shops, flats, use, land } of s.placed ?? []) for (const t of [shops ?? flats]) if (t) {
+  for (const { shops, flats, town, use, land } of s.placed ?? []) for (const t of [shops ?? flats]) if (t) {
     fillPolys(g, t.yard, v, mixHex(C.open, C.bg, 0.65));
     fillPolys(g, t.parking, v, C.parking);
     fillPolys(g, t.accessible, v, mixHex(C.parking, C.access, 0.45));
@@ -356,7 +360,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     drawCrossings(g, t.crossings, v, C.walkway);
     if (v.scale >= DEFAULTS.doorScale) for (const q of [...t.stalls, ...t.accessAisles, ...(t.loading ? [t.loading] : []), ...(t.waste ? [t.waste] : [])]) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
     for (const u of t.buildings.flatMap((b) => b.units)) {
-      fillPolys(g, [u], v, landFill(C, use));
+      fillPolys(g, [u], v, landFill(C, town ? 'apartment' : use));
       g.beginPath();
       ringPath(g, u.outer, v);
       g.stroke();

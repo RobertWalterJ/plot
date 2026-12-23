@@ -13,7 +13,7 @@ import { colours, type Colours } from './theme.ts';
 import type { GradingShow } from './uiStore.ts';
 
 /** The spot kinds worth showing on the plan. Lot corners and road centrelines are the rest of the surface. */
-export const SPOT_KINDS_SHOWN = new Set(['lot corner', 'swale high point', 'road centreline']);
+export const SPOT_KINDS_SHOWN = new Set(['lot corner', 'swale high point', 'road centreline', 'park', 'berm top', 'catch basin']);
 /** Spots appear from this many pixels per metre, so a zoomed-out plan stays quiet. */
 export const SPOT_SCALE = 5;
 
@@ -159,7 +159,7 @@ export function nearestSpot(r: GradeSiteResult, p: Pt, within: number): number {
 }
 
 /** Spot kinds in the order they win a place when labels collide. */
-const SPOT_PRIORITY = ['swale high point', 'road centreline', 'lot corner'];
+const SPOT_PRIORITY = ['catch basin', 'berm top', 'swale high point', 'park', 'road centreline', 'lot corner'];
 
 export function drawGrading(g: CanvasRenderingContext2D, sc: GradingScene, view: View): void {
   const K = colours();
@@ -173,6 +173,20 @@ export function drawGrading(g: CanvasRenderingContext2D, sc: GradingScene, view:
     const cv = cached(r, `cm:${K.typology.join('')}`, () => catchmentCanvas(r, K));
     drawRaster(g, cv, r.proposed.grid, view, 0.7);
   }
+
+  // The finished ground of each park: a line every contour, heavier each metre, and its catch basins.
+  g.save();
+  g.lineJoin = 'round'; g.strokeStyle = K.contour;
+  for (const k of r.parks) {
+    for (const c of k.contours) {
+      const whole = Math.abs(c.elevation - Math.round(c.elevation)) < 1e-6;
+      g.lineWidth = whole ? 1.4 : 0.7; g.globalAlpha = whole ? 0.95 : 0.7;
+      g.beginPath(); c.points.forEach((p, i) => { const q = worldToScreen(p, view); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); }); g.stroke();
+    }
+    g.globalAlpha = 1; g.fillStyle = K.bg; g.lineWidth = 1.2;
+    for (const p of k.basins) { const q = worldToScreen(p, view); g.fillRect(q.x - 3.5, q.y - 3.5, 7, 7); g.strokeRect(q.x - 3.5, q.y - 3.5, 7, 7); g.beginPath(); g.moveTo(q.x - 3.5, q.y - 3.5); g.lineTo(q.x + 3.5, q.y + 3.5); g.moveTo(q.x + 3.5, q.y - 3.5); g.lineTo(q.x - 3.5, q.y + 3.5); g.stroke(); }
+  }
+  g.restore();
 
   // The selection card is HTML over the canvas: keep labels out from under it.
   const lotsById = new Map(sc.lots.map((l) => [l.id, l]));

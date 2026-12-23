@@ -26,7 +26,12 @@ export type TownhouseParams = Record<(typeof KEYS)[number], number>;
 export const townhouseParams = (rules: LoadedRuleset = TOWNHOUSE_DEFAULTS): TownhouseParams =>
   Object.fromEntries(KEYS.map((k) => [k, resolve(rules, `design.townhouse.${k}`).value])) as TownhouseParams;
 
-export interface TownhouseRow { polygon: Polygon; /** One for each width of the row, or two back to back. */ units: Polygon[]; homes: number; /** True for the row on the public street. */ street: boolean; /** Homes on both faces, sharing the wall between. */ backToBack?: true; /** The front door of each home at the ground: a point on the face, and the way out of it. */ doors: { at: Pt; out: Pt }[] }
+/** The kind of home in a row, where a block holds more than one: ordinary townhouses or stacked ones. */
+export type RowForm = 'condoTownhouse' | 'stackedTownhouse';
+/** How much of the rows take one form: a share (0 to 1) of the homes or of the length of the rows, or a number of homes. */
+export interface RowMix { basis: 'homes' | 'frontage' | 'count'; form: RowForm; amount: number }
+
+export interface TownhouseRow { polygon: Polygon; /** Ordinary or stacked homes; left out for a back-to-back building. */ form?: RowForm; /** One for each width of the row, or two back to back. */ units: Polygon[]; homes: number; /** True for the row on the public street. */ street: boolean; /** Homes on both faces, sharing the wall between. */ backToBack?: true; /** The front door of each home at the ground: a point on the face, and the way out of it. */ doors: { at: Pt; out: Pt }[] }
 
 export interface TownhousePlan {
   rows: TownhouseRow[];
@@ -54,7 +59,7 @@ export interface TownhousePlan {
   notes: string[];
 }
 
-export interface TownhouseInput { block: Polygon; form: TownhouseForm; streets: readonly BesideStreet[]; params: TownhouseParams }
+export interface TownhouseInput { block: Polygon; form: TownhouseForm; streets: readonly BesideStreet[]; params: TownhouseParams; /** Ordinary and stacked rows on the same lanes; `form` is then condoTownhouse. */ mix?: RowMix; /** The street the rows face; the widest beside the block where left out. */ front?: BesideStreet }
 
 interface Span { a: number; b: number }
 interface Box { x0: number; x1: number; y0: number; y1: number }
@@ -132,6 +137,47 @@ export function townhouseDepths(form: TownhouseForm, p: TownhouseParams, most = 
   return out.slice(0, most);
 }
 
+/** A row this much too long still fits (m): the geometry library rounds to a millionth, which a turned block meets several times over. */
+const FITS = 1e-5;
+/** Homes for each width of a row. */
+const perForm = (kind: RowForm, p: TownhouseParams) => (kind === 'stackedTownhouse' ? p['homes.stackedTownhouse'] : 1);
+const ROW_FORMS = ['condoTownhouse', 'stackedTownhouse'] as const;
+const mostIn = (kind: RowForm, p: TownhouseParams) => Math.min(p['units.row'], Math.floor((p['length.row'] + 1e-6) / p[`width.${kind}`]));
+
+/** A run of land for a row, and how many buildings stand on it. */
+interface Run { i: number; x: Span; k: number }
+/** Buildings a run takes where forms are mixed: two at least where they fit, so both kinds can stand on it. */
+function buildingsIn(x: Span, p: TownhouseParams): number {
+  const long = x.b - x.a, end = p['distance.end'], least = p['units.rowMin'] * Math.max(...ROW_FORMS.map((k) => p[`width.${k}`])), most = Math.min(...ROW_FORMS.map((k) => mostIn(k, p) * p[`width.${k}`]));
+  const room = Math.floor((long + end + 1e-6) / (least + end));
+  return room < 1 ? 0 : Math.min(room, Math.max(2, Math.ceil((long + end - 1e-6) / (most + end))));
+}
+
+/** Which buildings are stacked, so the block comes as near what was asked as whole buildings allow. The row on the street is stacked first. */
+function chooseForms(runs: readonly Run[], mix: RowMix, p: TownhouseParams) {
+  type Option = { buildings: { m: number; uw: number; form: RowForm }[]; homes: number; stacked: number; long: number; stackedLong: number; order: number };
+  const options = runs.map((r): Option[] => Array.from({ length: 2 ** r.k }, (_, bits) => {
+    const list = Array.from({ length: r.k }, (_, j) => { const form = ROW_FORMS[(bits >> j) & 1]!; return { m: p['units.rowMin'], uw: p[`width.${form}`], form, most: mostIn(form, p) }; });
+    const used = () => list.reduce((t, b) => t + b.m * b.uw, 0) + (r.k - 1) * p['distance.end'];
+    // One home at a time, to the building with most room left.
+    for (;;) { const left = r.x.b - r.x.a - used() + FITS, b = list.filter((q) => q.m < q.most && q.uw <= left).sort((x, y) => x.m / x.most - y.m / y.most)[0]; if (!b) break; b.m++; }
+    const sum = (f: (b: (typeof list)[number]) => number, only = false) => list.reduce((t, b) => t + (only && b.form !== 'stackedTownhouse' ? 0 : f(b)), 0), homes = (b: (typeof list)[number]) => b.m * perForm(b.form, p), long = (b: (typeof list)[number]) => b.m * b.uw;
+    return { buildings: list.map(({ m, uw, form }) => ({ m, uw, form })), homes: sum(homes), stacked: sum(homes, true), long: sum(long), stackedLong: sum(long, true), order: r.i * sum(homes, true) + list.filter((b, j) => j > 0 && b.form !== list[j - 1]!.form).length };
+  }));
+  const pick = options.map(() => 0);
+  const score = () => {
+    const at = options.map((o, i) => o[pick[i]!]!), t = (f: (o: Option) => number) => at.reduce((x, o) => x + f(o), 0), homes = t((o) => o.homes), stacked = t((o) => o.stacked);
+    const long = t((o) => o.long), stackedLong = t((o) => o.stackedLong), own = mix.form === 'stackedTownhouse' ? stacked : homes - stacked, ownLong = mix.form === 'stackedTownhouse' ? stackedLong : long - stackedLong;
+    const gap = Math.abs((mix.basis === 'count' ? own - mix.amount : mix.basis === 'homes' ? own - mix.amount * homes : ((ownLong - mix.amount * long) / long) * homes) / homes);
+    return gap - 1e-4 * homes / runs.length + 1e-6 * t((o) => o.order);
+  };
+  for (let best = Infinity, better = true, n = 0; better && n < 8; n++) {
+    better = false;
+    options.forEach((o, i) => { let keep = pick[i]!; o.forEach((_, k) => { pick[i] = k; const v = score(); if (v < best - 1e-12) { best = v; keep = k; better = true; } }); pick[i] = keep; });
+  }
+  return runs.map((r, i) => ({ i: r.i, x: r.x, buildings: options[i]![pick[i]!]!.buildings }));
+}
+
 /** Lay a townhouse block out on the widest street beside it. Null where no street passes it or no row fits. */
 export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
   const { block, form, params: p } = input, o = block.outer;
@@ -139,7 +185,7 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
   const on = (s: BesideStreet, q: Pt) => nearest(q, s.points) < s.width / 2 + 1.5;
   const beside = input.streets.filter((s) => o.some((a, i) => { const b = o[(i + 1) % o.length]!; return Math.hypot(b.x - a.x, b.y - a.y) > p['width.condoTownhouse'] && on(s, mid(a, b)); }));
   const c = pt(o.reduce((s, q) => s + q.x, 0) / o.length, o.reduce((s, q) => s + q.y, 0) / o.length);
-  const front = [...beside].sort((a, b) => b.width - a.width || nearest(c, a.points) - nearest(c, b.points))[0];
+  const front = input.front ?? [...beside].sort((a, b) => b.width - a.width || nearest(c, a.points) - nearest(c, b.points))[0];
   if (!front) return null;
   const f = frontOf(block, front.points, front.points[0]!);
   const world = (x: number, y: number) => pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y);
@@ -179,6 +225,7 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
   const inset = offset([block], -end);
   const buildable = strips.length && !rearStreet ? difference(inset, strips) : inset;
 
+  const mix = form === 'condoTownhouse' ? input.mix : undefined;
   const w = p[`width.${form}`], perWidth = form === 'stackedTownhouse' ? p['homes.stackedTownhouse'] : 1;
   // The rows the bay comes out of: those facing the first green, one then the other, so it opens to one larger green.
   const common = s.bands.length > 1 ? 1 : 0, second = s.bands[2] && form !== 'backToBackTownhouse' ? 2 : s.bands[2]?.double ? 2 : common;
@@ -194,6 +241,39 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
     const pw = p['width.path'];
     const taken: Span[][] = s.lanes.map(() => []);
     const lanePart: (Span | null)[] = s.lanes.map(() => null);
+    /** The buildings of one run of a band, end to end. */
+    const emit = (i: number, x: Span, list: readonly { m: number; uw: number; form?: RowForm }[]) => {
+      const band = s.bands[i]!, first = !band.double && s.lanes[band.lanes[0]!]! > band.y, onLane = band.yard > 0 && !rearStreet;
+      // Start at the end nearest the drive, so what is left over is at the lot line.
+      const total = list.reduce((t, b) => t + b.m * b.uw, 0) + (list.length - 1) * end;
+      let at = drive && x.a < centre ? x.b - total : x.a;
+      list.forEach(({ m, uw, form: kind }, j) => {
+        // A shallower building keeps the line of front doors; its driveways are that much longer.
+        const deepRow = kind ? p[`depth.${kind}`] : band.depth, y0 = first ? band.y : band.y + band.depth - deepRow, y1 = y0 + deepRow;
+        const half = deepRow / (band.double ? 2 : 1), units = Array.from({ length: m * (band.double ? 2 : 1) }, (_, k) => { const q = k % m, y = y0 + (k >= m ? half : 0); return rect(at + q * uw, at + (q + 1) * uw, y, y + half); });
+        // Doors face the street or the green; a row with private yards behind it has them on the lane, beside the garage.
+        const faces = band.double ? [-1, 1] : [first || onLane ? -1 : 1];
+        const doors = units.slice(0, m).flatMap((_, q) => faces.map((k) => { const x = at + (q + 0.5) * uw, y = k < 0 ? y0 : y1; return { at: world(x, y), out: pt(f.n.x * k, f.n.y * k) }; }));
+        // A walk from each door to the street or to the path along the green; a door on a lane opens to the driveway.
+        for (const k of faces) {
+          const y = k < 0 ? band.y : band.y + band.depth, g = s.greens.find((q) => Math.abs((k < 0 ? q.y1 : q.y0) - y) < HAIR && q.y1 < depth - 1);
+          const to = k < 0 && i === 0 ? f.lead - 1 : g ? (g.y0 + g.y1) / 2 : k > 0 && rearStreet && i === s.bands.length - 1 ? deep + 1 : null;
+          if (to !== null) for (let q = 0; q < m; q++) { const x = at + (q + 0.5) * uw; fronts.push(rect(x - pw / 2, x + pw / 2, Math.min(y, to), Math.max(y, to))); }
+        }
+        rows.push({ polygon: rect(at, at + m * uw, y0, y1), units, homes: m * (band.double ? 2 : kind ? perForm(kind, p) : perWidth), street: i === 0, ...(band.double ? {} : { form: kind ?? (form === 'stackedTownhouse' ? form : 'condoTownhouse') }), ...(band.double ? { backToBack: true } : {}), doors });
+        for (const li of band.lanes) {
+          const ly = s.lanes[li]!, above = ly > band.y, a0 = above ? y1 : ly + lane, a1 = above ? ly : y0;
+          for (let q = 0; q < m; q++) { const cx = at + (q + 0.5) * uw; pads.push(rect(cx - p['width.driveway'] / 2, cx + p['width.driveway'] / 2, a0, a1)); }
+          taken[li]!.push({ a: at, b: at + m * uw, ...{ above } } as Span & { above: boolean });
+          const was = lanePart[li];
+          lanePart[li] = { a: Math.min(was?.a ?? Infinity, at), b: Math.max(was?.b ?? -Infinity, at + m * uw) };
+        }
+        if (band.drives) for (let q = 0; q < m; q++) { const cx = at + (q + 0.5) * uw; pads.push(rect(cx - p['width.driveway'] / 2, cx + p['width.driveway'] / 2, f.lead - 1, band.y)); }
+        at += m * uw;
+        if (j < list.length - 1) { gaps.push(way(band, i, at + end / 2)); at += end; }
+      });
+    };
+    const runs: Run[] = [];
     s.bands.forEach((band, i) => {
       const block0 = [...(drive ? [{ a: drive.a - end, b: drive.b + end }] : []), ...(bays.has(i) ? [bays.get(i)!] : [])];
       const spans = spanAt(band.y, band.y + band.depth, buildable).flatMap((x) => cut(x, block0));
@@ -202,40 +282,15 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
       const uw = band.double || form !== 'backToBackTownhouse' ? w : p['width.condoTownhouse'];
       const most = Math.min(p['units.row'], Math.floor((p['length.row'] + 1e-6) / uw));
       for (const x of held) {
+        if (mix) { const forms = buildingsIn(x, p); if (forms) runs.push({ i, x, k: forms }); continue; }
         let k = 1, n = 0;
-        for (; k < 50; k++) { n = Math.floor((x.b - x.a - (k - 1) * end + 1e-6) / uw); if (n <= k * most) break; }
+        for (; k < 50; k++) { n = Math.floor((x.b - x.a - (k - 1) * end + FITS) / uw); if (n <= k * most) break; }
         if (n < p['units.rowMin']) continue;
-        // Start at the end nearest the drive, so what is left over is at the lot line.
-        const total = n * uw + (k - 1) * end;
-        let at = drive && x.a < centre ? x.b - total : x.a, given = 0;
-        for (let j = 0; j < k; j++) {
-          const m = Math.round(((j + 1) * n) / k) - given;
-          given += m;
-          const half = band.depth / (band.double ? 2 : 1), units = Array.from({ length: m * (band.double ? 2 : 1) }, (_, k) => { const q = k % m, y = band.y + (k >= m ? half : 0); return rect(at + q * uw, at + (q + 1) * uw, y, y + half); });
-          // Doors face the street or the green; a row with private yards behind it has them on the lane, beside the garage.
-          const first = !band.double && s.lanes[band.lanes[0]!]! > band.y, onLane = band.yard > 0 && !rearStreet;
-          const faces = band.double ? [-1, 1] : [first || onLane ? -1 : 1];
-          const doors = units.slice(0, m).flatMap((_, q) => faces.map((k) => { const x = at + (q + 0.5) * uw, y = k < 0 ? band.y : band.y + band.depth; return { at: world(x, y), out: pt(f.n.x * k, f.n.y * k) }; }));
-          // A walk from each door to the street or to the path along the green; a door on a lane opens to the driveway.
-          for (const k of faces) {
-            const y = k < 0 ? band.y : band.y + band.depth, g = s.greens.find((q) => Math.abs((k < 0 ? q.y1 : q.y0) - y) < HAIR && q.y1 < depth - 1);
-            const to = k < 0 && i === 0 ? f.lead - 1 : g ? (g.y0 + g.y1) / 2 : k > 0 && rearStreet && i === s.bands.length - 1 ? deep + 1 : null;
-            if (to !== null) for (let q = 0; q < m; q++) { const x = at + (q + 0.5) * uw; fronts.push(rect(x - pw / 2, x + pw / 2, Math.min(y, to), Math.max(y, to))); }
-          }
-          rows.push({ polygon: rect(at, at + m * uw, band.y, band.y + band.depth), units, homes: m * (band.double ? 2 : perWidth), street: i === 0, ...(band.double ? { backToBack: true } : {}), doors });
-          for (const li of band.lanes) {
-            const ly = s.lanes[li]!, above = ly > band.y, y0 = above ? band.y + band.depth : ly + lane, y1 = above ? ly : band.y;
-            for (let q = 0; q < m; q++) { const cx = at + (q + 0.5) * uw; pads.push(rect(cx - p['width.driveway'] / 2, cx + p['width.driveway'] / 2, y0, y1)); }
-            taken[li]!.push({ a: at, b: at + m * uw, ...{ above } } as Span & { above: boolean });
-            const was = lanePart[li];
-            lanePart[li] = { a: Math.min(was?.a ?? Infinity, at), b: Math.max(was?.b ?? -Infinity, at + m * uw) };
-          }
-          if (band.drives) for (let q = 0; q < m; q++) { const cx = at + (q + 0.5) * uw; pads.push(rect(cx - p['width.driveway'] / 2, cx + p['width.driveway'] / 2, f.lead - 1, band.y)); }
-          at += m * uw;
-          if (j < k - 1) { gaps.push(way(band, i, at + end / 2)); at += end; }
-        }
+        let given = 0;
+        emit(i, x, Array.from({ length: k }, (_, j) => { const m = Math.round(((j + 1) * n) / k) - given; given += m; return { m, uw }; }));
       }
     });
+    if (mix) for (const r of chooseForms(runs, mix, p)) emit(r.i, r.x, r.buildings);
     if (!rows.length) return null;
     const homes = rows.reduce((t, r) => t + r.homes, 0);
     // Lanes reach the homes on them, the drive, and any side street.

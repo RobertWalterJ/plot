@@ -1125,6 +1125,19 @@ try {
       await pg.getByTestId('planting-favour').selectOption('');
       await settledBlocks();
       check((await count()) === was && (await trees()) === planted, 'planting first gives the same layout back');
+      // The building mix of one block: apartments beside stacked townhouses, reported against what was asked, and taken back.
+      await pg.getByTestId('brief-use').nth(1).selectOption('stacked_townhouse');
+      await settledBlocks();
+      await pg.getByTestId('card-mix').locator('summary').click();
+      await pg.getByTestId('mix-part-apartment').fill('50');
+      await settledBlocks();
+      const mixed = await pg.getByTestId('mix-report').innerText();
+      check(/Stacked townhouses 50% [1-9]/.test(mixed.replace(/\s+/g, ' ')) && /Apartments 50% [1-9]/.test(mixed.replace(/\s+/g, ' ')) && /1 placed/.test(await pg.getByTestId('brief-status').nth(1).innerText()), `a block takes a mix of buildings and says what it got (${mixed.replace(/\s+/g, ' ')})`);
+      await pg.mouse.move(1200, 860);
+      await pg.screenshot({ path: `${SHOTS}/p17-mix.png` });
+      await pg.getByTestId('mix-reset').click();
+      await settledBlocks();
+      check((await pg.getByTestId('mix-report').count()) === 0, 'resetting the mix gives the block one kind of building again');
     }
     await pg.keyboard.press('Escape');
     check(errs.length === 0, `no page errors in the block list (${errs.join('; ')})`);
@@ -1296,6 +1309,7 @@ try {
     check(Math.abs(after - (before + 0.35)) < 0.006, `the pinned level is held by the next run (${before} to ${after})`);
     await pg.screenshot({ path: `${SHOTS}/ui-grading.png` });
     await pg.getByTestId('ffe-unpin').click();
+    if (await pg.getByTestId('park-grading').count()) check(/catch basin|street/.test(await text('park-grading')), `each park is graded, with its cut, fill and drainage (${(await text('park-grading')).replace(/\s+/g, ' ')})`);
     await pg.getByTestId('grading-ground-cutfill').click();
     check((await pg.getByTestId('cutfill-legend').count()) === 1, 'the cut and fill map has a legend');
     await pg.getByTestId('grading-ground-none').click();

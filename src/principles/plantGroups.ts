@@ -174,6 +174,8 @@ export interface Berm {
   /** From the foot up, one every contour interval. */
   contours: Polygon[];
   height: number;
+  /** Its top, a short curved line. */
+  crest: Pt[];
   /** Earth in it (m3), above the ground it stands on. */
   volume: number;
 }
@@ -192,7 +194,7 @@ export function bermAt(c: Pt, along: Pt, room: readonly Polygon[], p: PlantParam
     for (let z = step; z < h - 1e-6; z += step) { contours.push(at(z)); levels.push(z); }
     levels.push(h);
     const areas = levels.map((z) => polygonArea(at(z))), volume = levels.slice(1).reduce((s, z, i) => s + ((areas[i]! + areas[i + 1]!) / 2) * (z - levels[i]!), 0);
-    return { base, contours: [base, ...contours], height: h, volume };
+    return { base, contours: [base, ...contours], height: h, crest: spine, volume };
   }
   return null;
 }

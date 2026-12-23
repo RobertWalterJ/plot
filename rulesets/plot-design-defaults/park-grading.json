@@ -1,0 +1,91 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/park-grading",
+  "name": "Plot design defaults: grading of parks",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 14, Phase 17",
+  "sourceVersion": "SPEC.md Phase 17, December 2026. See rulesets/OPEN_QUESTIONS.md item Y49.",
+  "review": "Adjustable defaults, two from a municipal guideline, read December 2026. Advice, not law; a licensed engineer designs the final grading.",
+  "rules": [
+    {
+      "id": "design.parkGrade.slope.least",
+      "title": "Park grading: least fall so grass drains",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 23, landform",
+        "text": "Least slope for drainage: 2 percent.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.parkGrade.slope.mowed",
+      "title": "Park grading: steepest mowed slope",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 23, landform",
+        "text": "Mowed slopes no steeper than 25 percent (4 to 1).",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 25
+    },
+    {
+      "id": "design.parkGrade.slope.open",
+      "title": "Park grading: steepest slope in the open middle",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: grading of parks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y49",
+        "text": "Plot suggestion, so the open middle can be played on and walked across. Kitchener prefers 5 percent at most on a community trail, which is where the number comes from; no municipal limit for open lawn was found."
+      },
+      "status": "open-question",
+      "value": 5
+    },
+    {
+      "id": "design.parkGrade.lot.fall",
+      "title": "Park grading: width beside a lot line that falls away from it",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: grading of parks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y49",
+        "text": "Plot suggestion: water in the park runs away from the yards beside it."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.parkGrade.basin.fill",
+      "title": "Park grading: fill used to reach a drain before a catch basin is placed",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: grading of parks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y49",
+        "text": "Plot suggestion. Flat land would otherwise be raised a long way to drain to the street."
+      },
+      "status": "open-question",
+      "value": 0.3
+    },
+    {
+      "id": "design.parkGrade.contour",
+      "title": "Park grading: height between two contours",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: grading of parks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y49",
+        "text": "Plot suggestion: 0.25 m shows a low berm."
+      },
+      "status": "open-question",
+      "value": 0.25
+    }
+  ]
+}

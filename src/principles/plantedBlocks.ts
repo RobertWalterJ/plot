@@ -57,6 +57,34 @@ export function plantedMain(g: Ground & { rows: RowStandards | null; walk: numbe
   return { plan: withLand(best.plan, best.land), land: best.land, cost: bare && { spaces: bare.stalls.length - best.plan.stalls.length, homes: 0, floor: 0 } };
 }
 
+/** The parts of one block put back together: its rows as one plan, and its planting as one. */
+export function joinTown(plans: readonly TownhousePlan[]): TownhousePlan | null {
+  const all = <K extends 'rows' | 'parking' | 'walkways' | 'crossings' | 'stalls' | 'widths' | 'green' | 'yard'>(k: K) => plans.flatMap((p) => p[k] as unknown[]) as TownhousePlan[K], sum = (k: 'homes' | 'visitors' | 'visitorsNeeded' | 'greenArea' | 'greenNeeded') => plans.reduce((s, p) => s + p[k], 0);
+  if (plans.length < 2) return plans[0] ?? null;
+  return {
+    rows: all('rows'), parking: all('parking'), walkways: all('walkways'), crossings: all('crossings'), stalls: all('stalls'), widths: all('widths'), green: all('green'), yard: all('yard'),
+    homes: sum('homes'), visitors: sum('visitors'), visitorsNeeded: sum('visitorsNeeded'), greenArea: sum('greenArea'), greenNeeded: sum('greenNeeded'), deadEnd: Math.max(...plans.map((p) => p.deadEnd)), notes: [...new Set(plans.flatMap((p) => p.notes))],
+  };
+}
+
+/** Counts and areas add up over the parts; for a share or a distance the part farthest from its rule speaks for the block. */
+export function joinLand(lands: readonly { land: BlockLandscape; area: number }[]): BlockLandscape {
+  if (lands.length === 1) return lands[0]!.land;
+  const all = <T>(f: (l: BlockLandscape) => readonly T[]) => lands.flatMap((x) => f(x.land)), whole = lands.reduce((s, x) => s + x.area, 0);
+  const items = [...new Set(all((l) => l.checks.map((c) => c.item)))];
+  return {
+    yard: all((l) => l.yard), walkways: all((l) => l.walkways), patio: lands.find((x) => x.land.patio)?.land.patio ?? null, racks: all((l) => l.racks), trees: all((l) => l.trees), hedges: all((l) => l.hedges), beds: all((l) => l.beds), shrubs: all((l) => l.shrubs), berms: all((l) => l.berms),
+    seatWalls: all((l) => l.seatWalls), planters: all((l) => l.planters), snow: all((l) => l.snow), amenity: all((l) => l.amenity), soft: lands.reduce((s, x) => s + x.land.soft, 0), hard: lands.reduce((s, x) => s + x.land.hard, 0),
+    checks: items.map((item) => {
+      const own = lands.flatMap((x) => x.land.checks.filter((c) => c.item === item).map((c) => ({ c, area: x.area }))), first = own.find((x) => x.c.status === 'below')?.c ?? own.find((x) => x.c.required !== null)?.c ?? own[0]!.c;
+      if (own.length === 1) return first;
+      if (item === 'share') return { ...first, provided: own.reduce((s, x) => s + x.c.provided * x.area, 0) / whole };
+      if (first.unit === 'm' || first.unit === '%' || item === 'run') { const least = first.sense === 'least'; return own.map((x) => x.c).filter((c) => (c.required === null) === (first.required === null)).sort((a, b) => (least ? a.provided - (a.required ?? 0) - b.provided + (b.required ?? 0) : b.provided - (b.required ?? 0) - a.provided + (a.required ?? 0)))[0]!; }
+      return { ...first, provided: own.reduce((s, x) => s + x.c.provided, 0), required: first.required === null ? null : own.reduce((s, x) => s + (x.c.required ?? 0), 0) };
+    }),
+  };
+}
+
 export function plantedTown(g: Ground, rules: PlantingRules, own: TownhousePlan): { plan: TownhousePlan; land: BlockLandscape } {
   const plan = joined(rules, own)!;
   const c = TOWNHOUSE_DEFAULTS.rules.get('design.townhouse.amenity')!.rule.citation;

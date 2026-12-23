@@ -9,11 +9,12 @@ import { bounds, intersection, polygon, polygonArea, totalArea, union, type Poly
 import { detectArcs } from '../drafting/curves.ts';
 import type { SiteBuilding, SitePlanSheetInput, StatRow } from '../drafting/sitePlanSheet.ts';
 import { placeholderStreetName } from '../drafting/subdivisionPlan.ts';
-import { townhouseForm, townhouseParams } from '../principles/townhouseBlock.ts';
+import { townhouseForm, townhouseParams, type TownhouseForm } from '../principles/townhouseBlock.ts';
 import { shopsParams } from '../principles/shopsBlock.ts';
 import type { FabricResult, PlacedBrief } from './subdivide.ts';
 
 const PLANTS = plantParams();
+const FORM_NAMES: Record<TownhouseForm, string> = { condoTownhouse: 'townhouse', stackedTownhouse: 'stacked', backToBackTownhouse: 'back-to-back' };
 
 /** The blocks with a layout to draw a site plan of. */
 export const siteBlocks = (fabric: Pick<FabricResult, 'placed'>): PlacedBrief[] => (fabric.placed ?? []).filter((b) => b.town || b.plan || b.shops || b.flats);
@@ -32,14 +33,16 @@ function beside(points: readonly Pt[], ring: readonly Pt[]): Pt[] {
 export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: readonly Pt[]; width: number }[]): SitePlanSheetInput {
   const area = polygonArea(b.polygon), clause = 'layout default', f1 = (v: number) => v.toFixed(1);
   const streets = roads.flatMap((r, i) => { const part = beside(r.centreline, b.polygon.outer); return part.length > 5 ? [{ name: placeholderStreetName(i), centreline: part, width: r.width }] : []; });
-  const buildings: SiteBuilding[] = b.town
-    ? b.town.rows.map((r, i) => ({ id: `row${i + 1}`, footprint: r.polygon, units: r.units, doors: r.doors, label: [`BUILDING ${i + 1}`, `${r.homes} HOMES`] }))
+  const rowsOf: SiteBuilding[] = (b.town?.rows ?? []).map((r, i) => ({ id: `row${i + 1}`, footprint: r.polygon, units: r.units, doors: r.doors, label: [`BUILDING ${i + 1}`, `${r.homes} ${b.mix && r.backToBack ? 'BACK-TO-BACK ' : b.mix && r.form === 'stackedTownhouse' ? 'STACKED ' : ''}HOMES`] }));
+  const blocksOf: SiteBuilding[] = b.town && !b.flats
+    ? []
     : b.shops ? b.shops.buildings.map((x, i) => ({ id: `s${i + 1}`, footprint: x.polygon, units: x.units, use: 'Shops' }))
     : b.flats ? b.flats.buildings.map((x, i) => ({ id: `a${i + 1}`, footprint: x.polygon, use: x.front ? 'Homes with shops below' : 'Homes' }))
     : b.plan!.buildings.map((x, i) => ({ id: `b${i + 1}`, footprint: x.polygon, use: x.front ? 'Shops with homes above' : 'Homes' }));
   const doorsOn = (f: Polygon, ds: readonly { at: Pt; out: Pt }[]) => ds.filter((d) => intersection([polygon([{ x: d.at.x - 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y + 0.05 }, { x: d.at.x - 0.05, y: d.at.y + 0.05 }])], [f]).length > 0);
-  if (!b.town) for (const x of buildings) x.doors = doorsOn(x.footprint, (b.shops ?? b.flats ?? b.plan!).doors);
-  const shops = b.shops, flats = b.flats, lot = shops ?? flats, land = b.land, inside = b.town ?? lot ?? b.plan!;
+  for (const x of blocksOf) x.doors = doorsOn(x.footprint, (b.shops ?? b.flats ?? b.plan!).doors);
+  const buildings = [...rowsOf, ...blocksOf];
+  const shops = b.shops, flats = b.flats, lot = shops ?? flats, land = b.land, whole = [b.town, lot, b.plan].filter((x) => !!x), inside = { parking: whole.flatMap((x) => x.parking), walkways: whole.flatMap((x) => x.walkways), crossings: whole.flatMap((x) => x.crossings) };
   const built = totalArea(buildings.map((x) => x.footprint)), paved = totalArea(inside.parking);
   const rows: StatRow[] = [
     ...(b.homes ? [{ item: 'Dwelling units', clause: 'derived', provided: String(b.homes), unit: 'units' }, { item: 'Net density', clause: 'derived', provided: f1(b.homes / (area / 10_000)), unit: 'units/ha' }] : []),
@@ -47,13 +50,13 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     { item: 'Driveways, lanes and parking', clause: 'derived', provided: f1((100 * paved) / area), unit: '%' },
     ...(b.floor ? [{ item: 'Shop floor area', clause: 'derived', provided: b.floor.toFixed(0), unit: 'm2' }] : []),
   ];
-  const t = b.town, form = townhouseForm(b.use);
-  if (t && form) {
+  const t = b.town, forms = !t ? [] : b.mix ? [...new Set(t.rows.map((r): TownhouseForm => (r.backToBack ? 'backToBackTownhouse' : r.form ?? 'condoTownhouse')))] : [townhouseForm(b.use)].filter((x) => !!x);
+  if (t && forms.length) {
     const p = townhouseParams(), note = 'the zoning of the site governs';
     rows.push(
       { item: 'Visitor parking', clause, required: String(t.visitorsNeeded), provided: String(t.visitors), unit: 'spaces', note },
       { item: 'Shared green', clause, required: `MIN ${t.greenNeeded.toFixed(0)}`, provided: t.greenArea.toFixed(0), unit: 'm2', note },
-      { item: 'Width of a home', clause, provided: p[`width.${form}`].toFixed(2), unit: 'm' },
+      ...forms.map((form) => ({ item: forms.length > 1 ? `Width of a home, ${FORM_NAMES[form]}` : 'Width of a home', clause, provided: p[`width.${form}`].toFixed(2), unit: 'm' })),
     );
   }
   if (lot) {
@@ -73,9 +76,9 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     sidewalks: inside.walkways,
     crossings: inside.crossings.flatMap(crossingBars),
     driveways: union(inside.parking),
-    landscape: t ? [...t.green, ...t.yard] : inside.yard,
-    ...((lot ?? b.plan)?.stalls.length ? { spaces: { label: 'Parking space', stalls: (lot ?? b.plan)!.stalls } } : {}),
+    landscape: whole.flatMap((x) => [...('green' in x ? x.green : []), ...x.yard]),
     ...(land ? { planting: { trees: land.trees.map((t) => ({ at: { x: t.x, y: t.y }, radius: (PLANTS[`${t.kind}.width`] / 2) * DEFAULTS.crownShare, kind: t.kind === 'evergreen' || t.kind === 'small' ? t.kind : 'deciduous' as const })), beds: land.beds, shrubs: land.shrubs, contours: land.berms.flatMap((b) => b.contours), seats: land.seatWalls, planters: land.planters, hedges: land.hedges, snow: land.snow, racks: land.racks, ...(land.patio ? { patio: land.patio } : {}), ...((lot ?? b.plan)?.waste ? { waste: (lot ?? b.plan)!.waste! } : {}) } } : {}),
-    ...(t ? { spaces: { label: 'Visitor parking space', stalls: t.stalls }, widths: t.widths } : {}),
+    ...(whole.some((x) => x.stalls.length) ? { spaces: { label: t && !lot ? 'Visitor parking space' : 'Parking space', stalls: whole.flatMap((x) => x.stalls) } } : {}),
+    ...(t ? { widths: t.widths } : {}),
   };
 }

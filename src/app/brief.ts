@@ -7,6 +7,7 @@ import { polygon, polygonArea, type Polygon, type Pt, type Ring } from '../geome
 import { mainStreetDepth, mainStreetParams } from '../principles/mainStreet.ts';
 import { townhouseDepths, townhouseForm, townhouseParams } from '../principles/townhouseBlock.ts';
 import { BLOCK_USES, type BlockAsk, type BlockUse, type PlacedBlock } from '../principles/blocks.ts';
+import { cleanMix, isMixUse, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
 import { TRAFFIC_DEFAULTS } from '../principles/trafficDefaults.ts';
 import { loadRuleset, resolve } from '../rules/index.ts';
@@ -31,7 +32,7 @@ export interface BriefItem {
 }
 
 /** A block placed for the brief. */
-export interface PlannedBlock { id: string; item: string; use: BlockUse; ring: Ring; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit }
+export interface PlannedBlock { id: string; item: string; use: BlockUse; ring: Ring; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit; /** The person's own building mix; blank, the block is all of its use. */ mix?: BlockMix }
 
 export const BLOCK_LABELS: Record<BlockUse, string> = {
   commercial: 'Shops', mixed_use: 'Mixed use', apartment: 'Apartments', stacked_townhouse: 'Stacked townhouses', back_to_back_townhouse: 'Back-to-back townhouses',
@@ -134,13 +135,13 @@ export function cleanParking(raw: unknown): ParkingEdit | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
-/** Blocks placed again keep the parking the person set: the first block of an item takes the first one's, and so on. */
+/** Blocks placed again keep the parking and the building mix the person set: the first block of an item takes the first one's, and so on. */
 export function keepParking(before: readonly PlannedBlock[], after: readonly PlannedBlock[]): PlannedBlock[] {
   const nth = (list: readonly PlannedBlock[], i: number) => list.slice(0, i).filter((q) => q.item === list[i]!.item).length;
   return after.map((b, i) => {
-    if (b.parking || before.some((q) => q.id === b.id)) return b;
+    if (b.parking || b.mix || before.some((q) => q.id === b.id)) return b;
     const was = before.filter((q) => q.item === b.item && q.use === b.use)[nth(after, i)];
-    return was?.parking ? { ...b, parking: was.parking } : b;
+    return was?.parking || was?.mix ? { ...b, ...(was.parking ? { parking: was.parking } : {}), ...(was.mix ? { mix: was.mix } : {}) } : b;
   });
 }
 
@@ -205,6 +206,9 @@ export function shopDemand(floor: number, onSite: number, personsPerHome: number
   return { floor, homes, low, high, outside, level, text: local + rest + store };
 }
 
+/** A block with a use. A mix goes with homes: a use that holds no other buildings drops it. */
+const used = ({ mix, ...p }: PlannedBlock, use: BlockUse): PlannedBlock => ({ ...p, use, ...(mix && isMixUse(use) ? { mix } : {}) });
+
 type BriefState = { brief: BriefItem[]; planned: PlannedBlock[] };
 
 /** Change an item: its blocks follow a new use, and blocks past a smaller count are given up. */
@@ -212,7 +216,7 @@ export function editItem(s: BriefState, id: string, patch: Partial<Omit<BriefIte
   const brief = s.brief.map((b) => (b.id === id ? { ...b, ...patch } : b)), item = brief.find((b) => b.id === id);
   if (!item) return s;
   let n = 0;
-  return { brief, planned: s.planned.flatMap((p) => (p.item !== id ? [p] : n++ < item.count ? [{ ...p, use: item.use }] : [])) };
+  return { brief, planned: s.planned.flatMap((p) => (p.item !== id ? [p] : n++ < item.count ? [used(p, item.use)] : [])) };
 }
 
 export const removeItem = (s: BriefState, id: string): BriefState => ({ brief: s.brief.filter((b) => b.id !== id), planned: s.planned.filter((p) => p.item !== id) });
@@ -227,7 +231,7 @@ export function splitBlock(s: BriefState, id: string, own: string, patch: Partia
   const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(homes ? { homes } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}) };
   const next: BriefItem = { ...base, ...holds, ...patch, id: key, count: 1 };
   const brief = alone ? s.brief.map((b) => (b.id === item.id ? next : b)) : [...s.brief.map((b) => (b.id === item.id ? { ...b, count: b.count - 1 } : b)), next];
-  return { brief, planned: s.planned.map((p) => (p.id === id ? { ...p, item: key, use: next.use } : p)) };
+  return { brief, planned: s.planned.map((p) => (p.id === id ? { ...used(p, next.use), item: key } : p)) };
 }
 
 const isUse = (u: unknown): u is BlockUse => (BLOCK_USES as readonly unknown[]).includes(u);
@@ -248,6 +252,6 @@ export function sanitisePlanned(raw: unknown): PlannedBlock[] {
   return raw.flatMap((x): PlannedBlock[] => {
     const p = x as Partial<PlannedBlock> | null;
     if (!p || typeof p.id !== 'string' || typeof p.item !== 'string' || !isUse(p.use) || !Array.isArray(p.ring) || p.ring.length < 3 || !p.ring.every(isPt)) return [];
-    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}) }];
+    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}), ...(isMixUse(p.use) && cleanMix(p.mix) ? { mix: cleanMix(p.mix)! } : {}) }];
   });
 }

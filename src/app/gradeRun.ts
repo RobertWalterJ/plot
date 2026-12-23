@@ -7,10 +7,12 @@
 import { polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { combineRulesets, loadRuleset, startCustomRuleset, type LoadedRuleset } from '../rules/index.ts';
 import { housesOf } from '../principles/houses.ts';
+import { openMiddle } from '../principles/parkPlanting.ts';
+import { plantParams } from '../principles/plantGroups.ts';
 import type { FabricResult } from './subdivide.ts';
 import type { HardSurface } from '../grading/gradeSite.ts';
 import { lidFeatures } from '../stormwater/lid.ts';
-import { gradeSite, type GradeSiteResult, type GradingLayout, type GradingLot, type GradingRoad } from '../grading/index.ts';
+import { gradeSite, type GradeSiteResult, type GradingLayout, type GradingLot, type GradingPark, type GradingRoad } from '../grading/index.ts';
 import {
   analyseDrainage, buildTin, contourLevels, downstream, gridBounds, makeGrid, sampleGrid, slopeAspect, tinContours, tinToGrid, cellX, cellY,
   type Grid, type TerrainWarning, type Tin,
@@ -143,6 +145,7 @@ export interface GradingLayoutInput {
   row: Polygon[];
   roads: GradingRoad[];
   lanes?: GradingLayout['lanes'];
+  parks?: GradingPark[];
   /** Hard surface as the layout draws it, for the water balance. */
   hard?: HardSurface;
   site: Polygon;
@@ -191,7 +194,7 @@ export function computeGrading(q: GradingRequest): GradingRun {
     return { result: null, warnings: warnings.sort(bySeverity), ...base };
   }
   if (warnings.some((w) => w.severity === 'blocking')) return { result: null, warnings: warnings.sort(bySeverity), ...base };
-  const layout: GradingLayout & { site: Polygon } = { lots: q.layout.lots, row: q.layout.row, roads: q.layout.roads, ...(q.layout.lanes ? { lanes: q.layout.lanes } : {}), site: q.layout.site };
+  const layout: GradingLayout & { site: Polygon } = { lots: q.layout.lots, row: q.layout.row, roads: q.layout.roads, ...(q.layout.lanes ? { lanes: q.layout.lanes } : {}), ...(q.layout.parks?.length ? { parks: q.layout.parks } : {}), site: q.layout.site };
   const s = q.settings;
   let result: GradeSiteResult;
   try {
@@ -227,10 +230,18 @@ export function hardSurface(fabric: Pick<FabricResult, 'lots' | 'placed'>): Hard
   for (const b of fabric.placed ?? []) {
     if (b.plan) out.blocks += area([...b.plan.buildings.map((x) => x.polygon), ...b.plan.parking, ...b.plan.walkways, ...placesOf(b)]);
     else if (b.shops ?? b.flats) { const x = (b.shops ?? b.flats)!; out.blocks += area([...x.buildings.map((y) => y.polygon), ...x.parking, ...x.walkways, ...placesOf(b)]); }
-    else if (b.town) out.blocks += area([...b.town.rows.map((r) => r.polygon), ...b.town.parking, ...b.town.walkways]);
-    else if (!SOFT.includes(b.use)) out.uncounted.push(b.label);
+    if (b.town) out.blocks += area([...b.town.rows.map((r) => r.polygon), ...b.town.parking, ...b.town.walkways]);
+    if (!b.plan && !b.shops && !b.flats && !b.town && !SOFT.includes(b.use)) out.uncounted.push(b.label);
   }
   return out;
+}
+
+/** The parks of a layout, with the berms planted on them. One the person placed keeps its label. */
+export function parksOf(fabric: Pick<FabricResult, 'remnants' | 'parkPlanting' | 'placed'>): GradingPark[] {
+  const bermStep = plantParams()['berm.contour'], left = fabric.remnants.filter((r) => r.use === 'park'), named = left.map((r) => (r.planned && fabric.placed?.find((b) => b.id === r.planned)?.label) || '');
+  return left.map((r, i) => ({
+    id: named[i] ? (named.indexOf(named[i]!) === i ? named[i]! : `${named[i]} ${i + 1}`) : `Open space ${named.slice(0, i + 1).filter((n) => !n).length}`, polygon: r.polygon, open: openMiddle(r.polygon), berms: fabric.parkPlanting?.[i]?.berms.map(({ base, contours, height, crest }) => ({ base, contours, height, crest })) ?? [], bermStep,
+  }));
 }
 
 /** The pieces of a layout that grading reads, from the generators' results. */
@@ -241,12 +252,14 @@ export function gradingLayoutFrom(
   /** Class the road standards know rear lanes by. */
   laneClass = 'laneway',
   hard?: HardSurface,
+  parks: GradingPark[] = [],
 ): GradingLayoutInput {
   return {
     site,
     lots: fabric.lots.map((l) => ({ id: l.id, polygon: l.polygon, envelope: l.envelope, kind: l.kind, frontage: l.frontage })),
     row: [...roads.row],
     ...(hard ? { hard } : {}),
+    ...(parks.length ? { parks } : {}),
     roads: roads.roads.map((r) => ({ id: r.id, roadClass: r.roadClass, centreline: r.centreline, width: r.width })),
     ...(fabric.lanes?.length ? { lanes: fabric.lanes.map((l) => ({ id: l.id, roadClass: laneClass, centreline: l.centreline, width: l.width, polygon: l.polygon })) } : {}),
   };

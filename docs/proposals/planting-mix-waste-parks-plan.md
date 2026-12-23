@@ -1,6 +1,6 @@
 # Plan: planting in groups, building mix, waste and loading, parks
 
-**Status: approved December 2026. Step 1 (planting) is built; steps 2 to 4 are not.** The research behind it is kept out of this repository (reference only). Values reach Plot through rulesets, each with its municipality, status, page and link.
+**Status: approved December 2026. Steps 1 (planting) and 2 (building mix) are built; steps 3 and 4 are not.** The research behind it is kept out of this repository (reference only). Values reach Plot through rulesets, each with its municipality, status, page and link.
 
 ## Why
 Spacing, soil and tree counts are limits to check. `planLandscape` uses them as a pattern: a row at 12 m along every side of the block and a 10 m grid round the edge of each lawn. Scored with the study's grid test (1 is a perfect grid; 0.4 is its suggested limit) on test blocks, all trees included:
@@ -31,6 +31,8 @@ These include parking rows, which may stay regular. Townhouse blocks were not sc
 **Accept when:** the grid test passes on every test shape; the tree count by the parking is no lower than today; a small edit leaves distant groups in place; before and after pictures of one park, one townhouse block and one plaza are shown.
 
 ## 2. Building mix of each block
+
+**Built, December 2026.** See SPEC Phase 17.
 - A block may hold its own mix: a share of homes, of frontage or a count, for detached, semi-detached and townhouse lots, or condominium, stacked and back-to-back rows in one townhouse block, and apartments beside townhouses.
 - Blank means the block takes its share of the site's mix. The card reports asked against drawn, and why a share could not be met.
 - Few house models in one plan and every lot buildable still hold.
@@ -62,7 +64,7 @@ These include parking rows, which may stay regular. Townhouse blocks were not sc
 6. **Checks that never fail.** Planting rules in force only show "below" today. They become violations, guidelines become warnings, and draft or not confirmed rows become notes.
 7. **Parkland law.** Plot already holds the Planning Act sections. They stay, because the study read a city's summary.
 8. **Space.** The truck approach and turnaround are larger than the 3 m waste pad drawn today, so some blocks will lose parking or homes. This will be measured before it becomes the default.
-9. **Berms and grading.** Berms are drawn with contours and their volume reported. They are not in the site's cut and fill until Phase 12.
+9. **Berms and grading.** Berms are drawn with contours and their volume reported. Settled in December 2026: parks are now graded with the site and their berms counted in its cut and fill. Berms inside building blocks are not, because those blocks are not graded yet.
 
 ## Not known, left blank
 Tree spacing inside a group and planter sizes with seats (no Ontario number), enclosure size for a plaza, and waste rules for Guelph, Ottawa, Oshawa and Whitby.
