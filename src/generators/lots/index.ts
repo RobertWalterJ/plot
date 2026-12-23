@@ -124,6 +124,8 @@ export interface LotInput {
   exclusions?: Polygon[];
   /** Regions that constrain buildings, not lots (SPEC 21.13): easements and kept rights-of-way. Lots run over them; building envelopes keep off. */
   buildingKeepClear?: Polygon[];
+  /** Rear lanes beside the blocks (SPEC 7.5). A lot line along one is known as such from the first cut, so lots are judged by whether a lane home, with its garage on the lane, stands on them. */
+  lanes?: readonly { id: string; polygon: readonly Polygon[] }[];
   /** The person's lot line roles (SPEC 4.5): each replaces the role `lotLineRoles` gives the edge of that lot whose middle is at `at`. */
   lotLineOverrides?: LotLineOverride[];
 }
@@ -132,7 +134,7 @@ export interface LotInput {
 export interface LotLineOverride { lot: string; at: Pt; role: LotLineRole }
 
 /** A lot line with its role and the setback applied to it (SPEC 7.4). `auto` is the role before any override. */
-export interface LotLine { a: Pt; b: Pt; role: LotLineRole; auto: LotLineRole; setback: number; open: boolean }
+export interface LotLine { a: Pt; b: Pt; role: LotLineRole; auto: LotLineRole; setback: number; open: boolean; /** The rear lane this line runs along (SPEC 7.5). */ lane?: string }
 
 /** How near an override's point must lie to an edge's middle to name that edge (m): a drafting tolerance, not a standard. */
 export const OVERRIDE_MATCH = 0.05;
@@ -177,6 +179,8 @@ export interface Lot {
    * (set by the oversized-lot split). A lot changed later by a merge loses the mark.
    */
   splitRefused?: boolean;
+  /** The rear lane behind the lot. */
+  lane?: string;
   units: number;
   /** Merged with a neighbour that fell below a minimum, or took in a leftover piece. */
   merged: boolean;
@@ -247,6 +251,7 @@ export interface LotResult {
 
 /** Options carried through lot building: the ruleset resolve options and the shape tolerances. */
 type BuildOpts = ResolveOptions & {
+  lanes?: LotInput['lanes'];
   shape: ShapeParams;
   /** Right-of-way polygons, to confirm a front lot line really faces a street. */
   row: Polygon[];
@@ -596,7 +601,7 @@ export interface LotStep { done: number; lots: { polygon: Polygon; typology: str
 export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> {
   const { rules, mode, typologies } = input;
   const keepClear = (input.buildingKeepClear ?? []).filter((p) => p.outer.length >= 3);
-  const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row, ...(keepClear.length ? { keepClear: polygonIndex(keepClear) } : {}) };
+  const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row, ...(input.lanes?.length ? { lanes: input.lanes } : {}), ...(keepClear.length ? { keepClear: polygonIndex(keepClear) } : {}) };
   const openSpace: OpenSpaceParams = { ...DEFAULT_OPEN_SPACE_PARAMS, ...input.openSpace };
   const notes: string[] = [];
   const rowUnion = union(input.row);
@@ -618,7 +623,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const minDepth = frontSet + DEFAULT_VALIDITY_PARAMS.buildDepth + rearSet;
   const graceDepth = Number.isFinite(maxDepth) ? maxDepth + ORPHAN_DEPTH_GRACE * (Number.isFinite(targetDepth) ? targetDepth : 0) : Infinity;
   const cornerExtra = cornerWidening(active, rules, opts) + designDefault('design.lot.cornerExtra');
-  const driveway = designDefault('design.lot.drivewayFrontage');
+  // None where the block has a rear lane: its garages open there, and no driveway crosses the street front.
+  let driveway = designDefault('design.lot.drivewayFrontage');
+  const drivewayAtStreet = driveway, besideLane = (poly: Polygon) => (input.lanes ?? []).filter((l) => totalArea(intersection(offsetPolys([poly], ON_LANE), [...l.polygon])) > 0);
   const widest = designDefault('design.lot.maxWidthFactor');
   const limitRatio = DEFAULT_VALIDITY_PARAMS.neighbourArea;
   const wallTurn = designDefault('design.lot.sharedWallTurn');
@@ -1239,9 +1246,10 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   };
   /**
    * A lot measured from a free polygon: its longest run on a street is its front, and a front that turns a street corner
-   * makes a corner lot. `through`: a second run on a street, apart from the first. Not judged. Null with no front to read.
+   * makes a corner lot. `through`: a second run on a street, apart from the first. `wall`: the lot line its house shares
+   * with the lot beside it. Not judged. Null with no front to read.
    */
-  const measureFree = (poly: Polygon, t: Typology, block: number, oneStreet = false): { b: Built; through: boolean } | null => {
+  const measureFree = (poly: Polygon, t: Typology, block: number, oneStreet = false, wall?: { p: Pt; d: Pt }): { b: Built; through: boolean } | null => {
     let ring = poly.outer;
     if (signedArea(ring) < 0) ring = [...ring].reverse();
     const n = ring.length;
@@ -1267,7 +1275,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const heading = (p: Pt, q: Pt) => Math.atan2(q.y - p.y, q.x - p.x);
     const turned = front.length > 2 ? Math.abs(Math.atan2(Math.sin(heading(front[front.length - 2]!, front[front.length - 1]!) - heading(front[0]!, front[1]!)), Math.cos(heading(front[front.length - 2]!, front[front.length - 1]!) - heading(front[0]!, front[1]!)))) : 0;
     const corner = turned >= CORNER_TURN;
-    const b = buildLot({ outer: ring, holes: poly.holes }, { t, width: runLen(best), group: 0, openStart: true, openEnd: true }, front, [front[0]!, before], [front[front.length - 1]!, after], corner, block, rules, mode, opts, measureSetback);
+    const onWall = (q: Pt) => !!wall && Math.abs((q.x - wall.p.x) * wall.d.y - (q.y - wall.p.y) * wall.d.x) <= SAME_POINT;
+    const b = buildLot({ outer: ring, holes: poly.holes }, { t, width: runLen(best), group: 0, openStart: !(onWall(front[0]!) && onWall(before)), openEnd: !(onWall(front[front.length - 1]!) && onWall(after)) }, front, [front[0]!, before], [front[front.length - 1]!, after], corner, block, rules, mode, opts, measureSetback);
     // A short lot on two streets: its two side lines meet at its inside corner, so the two streets together read as no
     // width at all. It fronts one of them, as every corner lot does, and flanks the other.
     if (oneStreet && corner && !through && b.lot.violations.some((v) => v.ruleId === 'lot.frontage.min')) {
@@ -1281,8 +1290,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     return { b, through };
   };
   /** A lot from a free polygon, legal and through the whole gate, or null. */
-  const freeLot = (poly: Polygon, t: Typology, block: number, oneStreet = false): Built | null => {
-    const m = measureFree(poly, t, block, oneStreet);
+  const freeLot = (poly: Polygon, t: Typology, block: number, oneStreet = false, wall?: { p: Pt; d: Pt }): Built | null => {
+    const m = measureFree(poly, t, block, oneStreet, wall);
     if (!m) return null;
     const { b, through } = m;
     // A through lot is not made here.
@@ -2256,13 +2265,47 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     }
   };
 
+  /** Whether no house in the library stands on a lot that is not already left for the person. */
+  const isBare = (b: Built) => { if (b.lot.review || b.lot.status === 'action') return false; const e = b.envelope(); return !takesHouse({ ...b.lot, envelope: e.envelope, lines: e.lines }); };
+  /**
+   * Half of a semi-detached pair can land on a corner of the site where its shared wall keeps every house from reaching
+   * the street. The pair then moves one lot along and the detached lot beside it takes the corner: as many lots of each type.
+   */
+  const pairOffCorner = (list: Built[], block: number) => {
+    const detached = active.find((t) => t.kind === 'detached');
+    if (!detached) return;
+    for (const x of [...list]) {
+      const semi = active.find((t) => t.id === x.lot.typology);
+      if (semi?.kind !== 'semi-detached' || !list.includes(x) || !isBare(x)) continue;
+      const shared = x.envelope().lines.filter((l) => l.role === 'interiorSide' && !l.open);
+      const mates = list.filter((y) => y !== x && y.lot.typology === semi.id && shared.some((l) => distToRow(pt((l.a.x + l.b.x) / 2, (l.a.y + l.b.y) / 2), [y.lot.polygon]) <= SAME_POINT));
+      const lone = freeLot(x.lot.polygon, detached, block);
+      if (mates.length !== 1 || !lone || isBare(lone)) continue;
+      const mate = mates[0]!;
+      search: for (const next of list.filter((y) => y.lot.typology === detached.id && besideLot(mate.lot, y.lot))) {
+        const u = union([mate.lot.polygon, next.lot.polygon]);
+        if (u.length !== 1 || u[0]!.holes.length) continue;
+        for (const c of cuts({ ...mate, lot: { ...mate.lot, polygon: u[0]! } }, SHARES)) {
+          const h = halves(u[0]!, c.p, c.d), one = h && freeLot(h[0], semi, block, false, c), two = one && freeLot(h[1], semi, block, false, c);
+          if (!one || !two || isBare(one) || isBare(two)) continue;
+          const made = [lone, one, two], after = [...list.filter((y) => y !== x && y !== mate && y !== next), ...made];
+          if (uneven(after, made) || fabricBad(after, made)) continue;
+          for (const y of [x, mate, next]) tally(y, -1);
+          for (const y of made) tally(y, 1);
+          list.splice(0, list.length, ...after);
+          break search;
+        }
+      }
+    }
+  };
+
   /** How bad a block's division is, in lots: land no lot or park uses counts by the lots it could have held, and lots left for the person count too. */
   const badness = (pi: number, from: number): number => {
     const areas = built[pi]!.map((b) => b.lot.area).sort((a, b) => a - b), typical = Math.max(leastArea, areas[areas.length >> 1] ?? 0);
     const waste = remnants.slice(from).filter((r) => r.kind === 'remnant' || !r.use).reduce((a, r) => a + polygonArea(r.polygon), 0);
     const faults = fabricFaults(built[pi]!.map((b, i) => ({ ...b.lot, id: `k${i}` })), input.row).filter((f) => f.kind !== 'through-lots' && !f.review).length;
     // A lot no house fits is as bad as one left for the person: it is one.
-    const bare = built[pi]!.filter((b) => { if (b.lot.review || b.lot.status === 'action') return false; const e = b.envelope(); return !takesHouse({ ...b.lot, envelope: e.envelope, lines: e.lines }); }).length;
+    const bare = built[pi]!.filter(isBare).length;
     return (WASTE_WEIGHT * waste) / typical + FAULT_WEIGHT * faults + bare + built[pi]!.filter((b) => b.lot.review || b.lot.status === 'action').length;
   };
   /**
@@ -2274,6 +2317,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const rowsAndOthers = active.some((t) => t.kind === 'townhouse') && active.some((t) => t.kind !== 'townhouse');
   const doPiece = (piece: { block: number; poly: Polygon }, pi: number) => {
     const quick = input.leftovers === 'defer';
+    driveway = besideLane(piece.poly).length ? 0 : drivewayAtStreet;
     const r0 = remnants.length, d0 = dropped, mix0 = mixNow();
     type Way = Division & { bends?: typeof onBends };
     const run = (how: Way, defer: boolean, rear = false) => {
@@ -2283,7 +2327,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       return { how, chains, built: built[pi]!, rem: remnants.slice(r0), dropped, mix: mixNow(), score: built[pi]!.length - badness(pi, r0) };
     };
     const usual = run({}, quick);
-    if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) return;
+    if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) { if (usual.built.length - usual.score >= 1) pairOffCorner(built[pi]!, piece.block); return; }
     const ways: Way[] = [{ shortKeeps: true }, { bentRear: true }, ...(rowsAndOthers ? [{ bends: 'mix' as const }, { bends: 'detached' as const }] : []), ...(usual.chains.length > 1 && usual.chains.length <= FEW_STREETS ? usual.chains.map((without) => ({ without })) : [])];
     const first = run({}, true).score;
     const next = ways.map((how) => run(how, true)).filter((x) => x.score > first + 1e-9 && x.score >= NEAR_USUAL * usual.score).sort((x, y) => y.score - x.score)[0];
@@ -2294,6 +2338,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     if (best.rem.some((r) => r.kind === 'remnant' || !r.use)) { const seam = run(best.how, false, true); if (seam.score > best.score + 1e-9) best = seam; }
     sharedRear = false; onBends = undefined;
     built[pi] = best.built; remnants.length = r0; remnants.push(...best.rem); dropped = best.dropped; mixBack(best.mix);
+    pairOffCorner(built[pi]!, piece.block);
   };
   /** One division of a block; returns the chains that fronted lots. */
   const divide = ({ block, poly }: { block: number; poly: Polygon }, pi: number, how: Division, defer: boolean): number[] => {
@@ -2634,7 +2679,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // A block reads the blocks before it only through the mix tally and, by typology, their lots' count, frontage and
     // areas (the mix checks and the median lot area), so those are part of the key.
     const before = active.map((t) => { const l = built.slice(0, pi).flat().filter((b) => b.lot.typology === t.id); return [l.length, l.reduce((a, b) => a + b.lot.frontage, 0), l.map((b) => b.lot.area).sort((x, y) => x - y)]; });
-    const key = `${ctxKey}#${block}#${polyText(poly)}#${JSON.stringify([[...achieved], before])}`;
+    const beside = besideLane(poly).map((l) => l.id + l.polygon.map(polyText).join());
+    const key = `${ctxKey}#${block}#${polyText(poly)}#${beside.join()}#${JSON.stringify([[...achieved], before])}`;
     const found = cache.get<Built, Remnant>(key);
     const hit = found.find((e) => nearEdges(edges, e.zones) === e.rowSig);
     if (!hit && found.length) cache.streetMisses++;
@@ -2917,9 +2963,11 @@ function buildLot(
       const m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
       const o = overrides.find((x) => Math.hypot(x.at.x - m.x, x.at.y - m.y) <= OVERRIDE_MATCH);
       const role = o?.role ?? auto;
-      if (role === 'front' || role === 'secondFront') frontEdges.push([a, b]);
+      // Building depth is measured from the street the lot fronts, so the house on a through lot stands there and not at the far street.
+      if (role === 'front') frontEdges.push([a, b]);
       const d = setbackFor[role](open);
-      out.push({ a, b, role, auto, setback: d, open });
+      const lane = role === 'front' ? undefined : opts.lanes?.find((l) => l.polygon.some((g) => g.outer.some((q, i) => closestOnSegment(m, q, g.outer[(i + 1) % g.outer.length]!).dist < ON_LANE)))?.id;
+      out.push({ a, b, role, auto, setback: d, open, ...(lane ? { lane } : {}) });
       if (d > 0) bands.push(...bufferLine(extendSeg(a, b, d), d));
     }
     let env = bands.length ? difference([poly], bands) : [poly];
@@ -2945,6 +2993,9 @@ function buildLot(
     },
   };
 }
+
+/** How near a lot line lies to a lane to run along it (m). A drawing tolerance. */
+const ON_LANE = 0.05;
 
 /** The role of a lot line, which sets its setback. One function assigns them, so a user override can replace it later. */
 export type LotLineRole = 'front' | 'secondFront' | 'exteriorSide' | 'interiorSide' | 'rear';

@@ -53,6 +53,8 @@ export interface GisSource {
   /** The house on each lot that takes one. */
   houses?: readonly House[];
   walkways?: MidblockResult['walkways'];
+  /** Rear lanes, public right-of-way. */
+  lanes?: readonly { id: string; centreline: readonly Pt[]; polygon: readonly Polygon[]; width: number }[];
   openSpace?: readonly Polygon[];
   massings?: readonly (MassingResult & { block?: number })[];
   parking?: ParkingLayout;
@@ -144,13 +146,17 @@ export function buildGisLayers(src: GisSource): GisLayerSet {
         attrs: { lot: no.get(h.lot)!, model: h.model, front: h.elevation, garage: h.garageSide, cars: h.cars, entrance: h.entrance, storeys: h.storeys, width: h.width, depth: h.depth, floor_area: h.floorArea },
       }))));
       add(polyLayer('driveways', 'Driveways (concept)', [F('lot', 'integer', 'lot number'), F('area', 'real', 'm2')],
-        homes.map((h) => ({ geometry: multiPolygon([h.driveway], map), attrs: { lot: no.get(h.lot)!, area: polygonArea(h.driveway) } }))));
+        homes.flatMap((h) => (h.driveway ? [{ geometry: multiPolygon([h.driveway], map), attrs: { lot: no.get(h.lot)!, area: polygonArea(h.driveway) } }] : []))));
     }
     const rem = [...src.lots.remnants.map((x) => ({ p: x.polygon, why: x.reason, use: x.use ?? '' })), ...(src.roads?.remnants ?? []).map((p) => ({ p, why: 'Block remnant', use: '' }))];
     add(polyLayer('remnants', 'Remnants', [F('reason', 'string'), F('use', 'string'), F('area', 'real', 'm2')],
       rem.map((x) => ({ geometry: multiPolygon([x.p], map), attrs: { reason: x.why, use: x.use, area: polygonArea(x.p) } }))));
   }
 
+  if (src.lanes?.length) {
+    add(polyLayer('lanes', 'Rear lanes', [F('id', 'string'), F('width', 'real', 'm'), F('length', 'real', 'm'), F('area', 'real', 'm2')],
+      src.lanes.map((l) => ({ geometry: multiPolygon([...l.polygon], map), attrs: { id: l.id, width: l.width, length: lineLength(l.centreline), area: sumArea(l.polygon) } }))));
+  }
   if (src.walkways?.length) {
     add(polyLayer('walkways', 'Walkways', [F('id', 'string'), F('area', 'real', 'm2'), F('length', 'real', 'm')],
       src.walkways.map((w) => ({ geometry: multiPolygon(w.polygon, map), attrs: { id: w.id, area: sumArea(w.polygon), length: lineLength(w.centreline) } }))));

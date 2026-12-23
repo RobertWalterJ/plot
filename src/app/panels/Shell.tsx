@@ -528,7 +528,7 @@ export function Legend() {
       ...(fabric?.parking.length ? [['Parking', 'var(--fill-parking)'] as [string, string]] : []),
       ...(fabric?.openSpace.length ? [['Open space', 'var(--fill-open)'] as [string, string]] : []),
       ...(fabric?.walkways.length ? [['Walkway', 'var(--fill-walk)'] as [string, string]] : []),
-      ['Street', 'var(--fill-road)'],
+      [fabric?.lanes.length ? 'Street and lane' : 'Street', 'var(--fill-road)'],
       ...uses.map((u): [string, string] => [LAND_LABELS[u], landFill(C, u)]),
       ...(fabric?.remnants.some((r) => !r.use) ? [['Leftover land', 'var(--fill-remnant)'] as [string, string]] : []),
     ];

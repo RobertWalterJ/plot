@@ -1,0 +1,102 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/lanes",
+  "name": "Plot design defaults: rear lanes",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 7.5, Rear lanes",
+  "sourceVersion": "SPEC.md section 7.5, December 2026. See rulesets/OPEN_QUESTIONS.md item Y39.",
+  "review": "Every value is a design default for maintainer review, not a by-law or engineering standard. The lane's width comes from the road standards where they have a lane class.",
+  "rules": [
+    {
+      "id": "design.lane.width",
+      "title": "Rear lane right-of-way",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: rear lanes",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y39",
+        "text": "Used only where the road standards loaded have no lane class, and shown as the person's own input. Lanes on the plans reviewed are 6 to 7.5 m wide."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.lane.lotDepth.min",
+      "title": "Least lot depth beside a lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: rear lanes",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y39",
+        "text": "Room for a front yard of about 6 m, a porch, a short house of 9.4 to 11.5 m, a 6 m back yard and a garage of its own at the lane. A block that would leave shallower lots takes no lane. Where the by-law asks for a smaller front yard, a smaller depth can work."
+      },
+      "status": "open-question",
+      "value": 31
+    },
+    {
+      "id": "design.lane.lotDepth.target",
+      "title": "Lot depth beside a lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Lane blocks in Cornell, Markham, measured from York Region open data (reviewed as precedent, December 2026)",
+        "clause": "Lot depth",
+        "text": "Lots backing onto a lane are about 33 m deep. The grid is spaced for this depth on both sides of each lane."
+      },
+      "status": "open-question",
+      "value": 33
+    },
+    {
+      "id": "design.lane.lotDepth.max",
+      "title": "Greatest lot depth beside a lane",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: rear lanes",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y39",
+        "text": "Past this a lane would leave land behind the lots that no yard needs; the block is better split by a street."
+      },
+      "status": "open-question",
+      "value": 45
+    },
+    {
+      "id": "design.lane.length.min",
+      "title": "Shortest lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: rear lanes",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y39",
+        "text": "Shorter than this a lane serves only a few homes on each side for its two openings on the streets."
+      },
+      "status": "open-question",
+      "value": 40
+    },
+    {
+      "id": "design.lane.maxSkew",
+      "title": "Lane angle to the street",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: rear lanes",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y39",
+        "text": "A lane meets the street at each end within this angle of square, so drivers can see both ways and the corner lots keep their shape."
+      },
+      "status": "open-question",
+      "value": 25
+    },
+    {
+      "id": "design.lane.maxTurn",
+      "title": "Turn along a lane",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: rear lanes",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y39",
+        "text": "A lane follows a gently curved block, but turns no more than this from end to end: past it a vehicle cannot see along the lane."
+      },
+      "status": "open-question",
+      "value": 45
+    }
+  ]
+}

@@ -300,7 +300,7 @@ export function insertMidblockConnections(input: MidblockInput): MidblockResult 
 }
 
 /** Along a ray from an inside point: how far it first leaves the polygon, and the unit direction of the edge there. */
-function rayExit(poly: Polygon, p: Pt, d: Pt): { t: number; edge: Pt } | null {
+export function rayExit(poly: Polygon, p: Pt, d: Pt): { t: number; edge: Pt } | null {
   let best: { t: number; edge: Pt } | null = null;
   for (const r of [poly.outer, ...poly.holes]) {
     for (let i = 0; i < r.length; i++) {

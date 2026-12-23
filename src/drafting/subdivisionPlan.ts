@@ -1,3 +1,4 @@
+import { drawLanes, laneRow, type PlanLane } from './lanes.ts';
 import { roomiest } from './lotKit.ts';
 import { bounds, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
@@ -28,6 +29,8 @@ export interface SubdivisionPlanInput {
   /** Blocks to outline; defaults to the road result's blocks. */
   blocks?: Polygon[];
   walkways?: MidblockResult['walkways'];
+  /** Rear lanes, public right-of-way like the streets. */
+  lanes?: readonly PlanLane[];
   openSpace?: Polygon[];
   massings?: MassingResult[];
   title?: TitleFields;
@@ -69,7 +72,7 @@ export interface SubdivisionPlan { drawing: Drawing; schedule: LandUseSchedule; 
 const sumArea = (ps: readonly Polygon[]) => ps.reduce((s, p) => s + coordArea(p), 0);
 
 /** The land use schedule: every area is computed from coordinates, and the total is the site area. */
-export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'roads' | 'lots' | 'walkways' | 'openSpace' | 'typologyLabels'>): LandUseSchedule {
+export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'roads' | 'lots' | 'walkways' | 'lanes' | 'openSpace' | 'typologyLabels'>): LandUseSchedule {
   const siteArea = coordArea(input.site);
   const pct = (a: number) => (siteArea > 0 ? (100 * a) / siteArea : 0);
   const rows: LandUseRow[] = [];
@@ -99,6 +102,8 @@ export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'road
     rows.push({ key, label, count, units: null, area, percent: pct(area) });
   };
   rows.push({ key: 'streets', label: 'Streets', count: null, units: null, area: streets, percent: pct(streets) });
+  const lane = laneRow(input.lanes);
+  if (lane) rows.push({ key: 'lanes', label: lane.label, count: lane.count, units: null, area: lane.area, percent: pct(lane.area) });
   if (open.length) add('open', 'Open space blocks', open.length, open);
   if (walk.length) add('walkways', 'Walkway blocks', input.walkways!.length, walk);
   if (cons.length) add('conservation', 'Conservation blocks', cons.length, cons);
@@ -217,6 +222,8 @@ export function subdivisionPlan(input: SubdivisionPlanInput): SubdivisionPlan {
       s.text('roadLabels', { x: m.x + (ox / ol) * off, y: m.y + (oy / ol) * off }, rec.id, s.mm(TEXT_MM.small), { align: 'center' });
     }
   });
+
+  drawLanes(s, input.lanes, s.mm(TEXT_MM.small));
 
   // Lots: closed polygons, labels, frontage dimension, envelope.
   const rowSegs = segsOf(roads.row);

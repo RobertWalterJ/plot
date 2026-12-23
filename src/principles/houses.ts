@@ -9,12 +9,12 @@
  */
 import data from '../../rulesets/plot-design-defaults/houses.json' with { type: 'json' };
 import models from './houseModels.json' with { type: 'json' };
-import { intersection, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { closestOnSegment, intersection, lineLength, pointInPolygon, signedArea, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import type { Lot } from '../generators/lots/index.ts';
 import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
 
 export const HOUSE_DEFAULTS: LoadedRuleset = loadRuleset(data);
-const KEYS = ['garage.single', 'garage.narrow', 'garage.double', 'garage.depth', 'garage.doubleLot', 'entry.width', 'entry.narrow', 'porch.width', 'drive.length', 'drive.inset', 'slide.max', 'slide.step', 'models.min', 'sizes.detached', 'sizes.attached', 'plans.main', 'plans.other', 'repeat.of', 'repeat.max', 'fronts.max', 'elevation.distance', 'width.townInside'] as const;
+const KEYS = ['garage.single', 'garage.narrow', 'garage.double', 'garage.depth', 'garage.doubleLot', 'entry.width', 'entry.narrow', 'porch.width', 'drive.length', 'drive.inset', 'slide.max', 'slide.step', 'models.min', 'sizes.detached', 'sizes.attached', 'plans.main', 'plans.other', 'repeat.of', 'repeat.max', 'fronts.max', 'elevation.distance', 'width.townInside', 'lane.garage.depth', 'lane.garage.width', 'lane.garage.setback', 'lane.yard'] as const;
 export type HouseParams = Record<(typeof KEYS)[number], number>;
 export const houseParams = (rules: LoadedRuleset = HOUSE_DEFAULTS): HouseParams => Object.fromEntries(KEYS.map((k) => [k, resolve(rules, `design.house.${k}`).value])) as HouseParams;
 
@@ -45,13 +45,16 @@ export interface House {
   footprint: Polygon;
   garage: Polygon;
   porch: Polygon;
-  driveway: Polygon;
+  /** None on a rear lane, where the garage opens straight onto it. */
+  driveway: Polygon | null;
+  /** The garage opens on the street, or stands apart from the house and opens on the rear lane. */
+  access: 'street' | 'lane';
   door: { at: Pt; out: Pt };
   /** Whether the entrance is in the front wall or, on a corner lot, in the wall facing the other street. */
   entrance: 'front' | 'side';
   /** The way the garage door and front wall look: toward the street. */
   facing: Pt;
-  /** From the front lot line to the front of the house and to the garage door (m). */
+  /** From the front lot line to the front of the house (m), and from the street, or the lane where the garage opens on one, to the garage door. */
   setback: number;
   garageSetback: number;
 }
@@ -81,11 +84,12 @@ const WIDE_FRONT = 8;
 /** Two lines this close to parallel (cosine, about 1.5 degrees) run the same way. A drawing tolerance. */
 const EVEN = 0.99965;
 
-interface Plan { id: string; name: string; at?: number; /** The depth of a short plan (m), outside the measured range, and the least width it is built at. */ depth?: number; widthFrom?: number; entry: number; porch: number; rearStep: number; rearShare: number }
+interface Plan { id: string; name: string; at?: number; /** The depth of a short plan (m), outside the measured range, and the least width it is built at. */ depth?: number; widthFrom?: number; /** For a lot on a rear lane. */ lane?: boolean; entry: number; porch: number; rearStep: number; rearShare: number }
 interface Corner { from: number; length: number; depth: number }
 interface Depths { upTo: number; from: number; to: number }
 interface Type { storeys: number; widths: readonly number[]; depths: readonly Depths[]; models: readonly Plan[] }
 const DETACHED: Type = models.detached;
+const laneType = (kind: string): Type => (kind === 'detached' ? models.lane.detached : models.lane.attached);
 const typeOf = (kind: string): Type => (kind === 'detached' ? DETACHED : kind === 'townhouse' ? models.town : models.semi);
 /** The depths measured for homes of a type and width (m), or null past the widest one measured. */
 export const depthRange = (kind: string, width: number): readonly [number, number] | null => { const d = typeOf(kind).depths.find((x) => width <= x.upTo + 1e-9); return d ? [d.from, d.to] : null; };
@@ -108,9 +112,21 @@ function slice(ring: readonly Pt[], y: number): [number, number] | null {
 }
 
 /** A plan as drawn: x from 0 to the width, y from the front of the porch or garage back, with the garage on the left (low x). */
-interface Shape { ring: Pt[]; width: number; depth: number; /** From the front of the porch or garage to the rear wall. */ reach: number; /** Where the garage door, the entrance wall and the porch front stand. */ garageAt: number; entryAt: number; porchAt: number; porch: number; garage: number; cars: 1 | 2; /** Widths by depth: from y0 to y1 the house and its porch run from x0 to x1. */ bands: { y0: number; y1: number; x0: number; x1: number }[]; /** The porch cut into the side wall away from the garage, by its distance back. */ side?: { y0: number; y1: number; depth: number } }
+interface Shape { /** Whether the garage opens on a lane. */ lane: boolean; ring: Pt[]; width: number; depth: number; /** From the front of the porch or garage to the rear wall. */ reach: number; /** Where the garage door, the entrance wall and the porch front stand. */ garageAt: number; entryAt: number; porchAt: number; porch: number; garage: number; cars: 1 | 2; /** Widths by depth: from y0 to y1 the house and its porch run from x0 to x1. */ bands: { y0: number; y1: number; x0: number; x1: number }[]; /** The porch cut into the side wall away from the garage, by its distance back. */ side?: { y0: number; y1: number; depth: number } }
+
+/** A lane home: the porch across the front, no garage in it and nothing else on the street side. */
+function laneShape(width: number, type: Type, plan: Plan, p: HouseParams, corner?: Corner): Shape | null {
+  const range = type.depths.find((x) => width <= x.upTo + 1e-9);
+  if (!range || width < (plan.widthFrom ?? 0)) return null;
+  const cut = corner && width >= p['entry.width'] + corner.depth ? corner : undefined, e = cut ? 0 : plan.porch;
+  const depth = plan.depth ?? range.from + (range.to - range.from) * (plan.at ?? 0), rear = e + depth, r = plan.rearStep, cutAt = width * (1 - plan.rearShare), porch = Math.min(width, p['porch.width']);
+  const ring = [pt(0, e), pt(width, e), ...(cut ? [pt(width, e + cut.from), pt(width - cut.depth, e + cut.from), pt(width - cut.depth, e + cut.from + cut.length), pt(width, e + cut.from + cut.length)] : []), ...(r ? [pt(width, rear - r), pt(cutAt, rear - r), pt(cutAt, rear)] : [pt(width, rear)]), pt(0, rear)];
+  const bands = [...(e ? [{ y0: 0, y1: e, x0: width - porch, x1: width }] : []), { y0: e, y1: rear - r, x0: 0, x1: width }, ...(r ? [{ y0: rear - r, y1: rear, x0: 0, x1: cutAt }] : [])];
+  return { lane: true, ring, width, depth, reach: rear, garageAt: Infinity, entryAt: e, porchAt: 0, porch, garage: 0, cars: 1, bands, ...(cut ? { side: { y0: e + cut.from, y1: e + cut.from + cut.length, depth: cut.depth } } : {}) };
+}
 
 function shapeOf(width: number, type: Type, plan: Plan, frontage: number, p: HouseParams, corner?: Corner): Shape | null {
+  if (plan.lane) return laneShape(width, type, plan, p, corner);
   const cars = frontage >= p['garage.doubleLot'] && width >= p['garage.double'] + p['entry.width'] ? 2 : 1, slim = type !== DETACHED && width < p['garage.single'] + p['entry.width'];
   const garage = cars === 2 ? p['garage.double'] : slim ? p['garage.narrow'] : p['garage.single'];
   const range = type.depths.find((x) => width <= x.upTo + 1e-9);
@@ -129,7 +145,7 @@ function shapeOf(width: number, type: Type, plan: Plan, frontage: number, p: Hou
   }
   const back = Math.max(g, e);
   bands.push({ y0: back, y1: rear - r, x0: 0, x1: width }, ...(r ? [{ y0: rear - r, y1: rear, x0: 0, x1: cutAt }] : []));
-  return { ring, width, depth, reach: rear, garageAt: g, entryAt: e, porchAt: q, porch, garage, cars, bands, ...(cut ? { side: { y0: e + cut.from, y1: e + cut.from + cut.length, depth: cut.depth } } : {}) };
+  return { lane: false, ring, width, depth, reach: rear, garageAt: g, entryAt: e, porchAt: q, porch, garage, cars, bands, ...(cut ? { side: { y0: e + cut.from, y1: e + cut.from + cut.length, depth: cut.depth } } : {}) };
 }
 const areaOf = (s: Shape) => s.bands.reduce((a, b) => a + (b.y1 - b.y0) * (b.x1 - b.x0), 0);
 
@@ -150,7 +166,7 @@ function room(env: readonly Pt[], s: Shape, y: number, flip: boolean): [number, 
 }
 
 interface Box { x0: number; x1: number; y0: number; y1: number }
-interface Site { lot: HouseLot; /** The envelope's size in each frame, to pass over plans it cannot hold. */ boxes: Box[]; area: number; start: Pt; end: Pt; frames: Frame[]; envs: Pt[][]; /** Where the lot starts behind the street, for the driveway, in each frame. */ base: number[]; /** The front yard. */ setback: number; party: { left: boolean; right: boolean }; streetSide?: Side; streetWall: boolean; /** How many of the frames, from the first, run along a shared wall. */ walls: number; /** Whether its shared walls run the same way, so one house can stand on them all. */ parallel: boolean }
+interface Site { lot: HouseLot; /** The whole front lot line in each frame, round any bend: what a driveway can reach. */ street: [Pt, Pt][][]; /** The envelope's size in each frame, to pass over plans it cannot hold. */ boxes: Box[]; area: number; start: Pt; end: Pt; frames: Frame[]; envs: Pt[][]; /** The front lot line in each frame, for the yard and the driveway ahead of the house. */ ahead: [Pt, Pt][][]; /** The front yard. */ setback: number; party: { left: boolean; right: boolean }; streetSide?: Side; streetWall: boolean; /** How many of the frames, from the first, run along a shared wall. */ walls: number; /** Whether its shared walls run the same way, so one house can stand on them all. */ parallel: boolean }
 
 function siteOf(lot: HouseLot): Site | null {
   const front = lot.lines.filter((l) => l.role === 'front');
@@ -189,10 +205,24 @@ function siteOf(lot: HouseLot): Site | null {
   const frames = use.map((n): Frame => ({ o: mid, t: pt(n.y, -n.x), n }));
   const envs = frames.map((f) => lot.envelope!.outer.map((p) => toFrame(f, p)));
   const boxes = envs.map((e): Box => ({ x0: Math.min(...e.map((q) => q.x)), x1: Math.max(...e.map((q) => q.x)), y0: Math.min(...e.map((q) => q.y)), y1: Math.max(...e.map((q) => q.y)) }));
-  return { lot, start, end, frames, envs, boxes, area: polygonArea(lot.envelope), setback: Math.max(...front.map((l) => l.setback)), base: frames.map((f, i) => Math.max(...(use[i] === alone ? [most] : level).flatMap((l) => [toFrame(f, l.a).y, toFrame(f, l.b).y]))), party, streetSide, streetWall, walls: use.filter((d) => walls.includes(d)).length, parallel };
+  return { lot, street: frames.map((f) => run.map((l): [Pt, Pt] => [toFrame(f, l.a), toFrame(f, l.b)])), start, end, frames, envs, boxes, area: polygonArea(lot.envelope), setback: Math.max(...front.map((l) => l.setback)), ahead: frames.map((f, i) => (use[i] === alone ? [most] : level).map((l): [Pt, Pt] => [toFrame(f, l.a), toFrame(f, l.b)])), party, streetSide, streetWall, walls: use.filter((d) => walls.includes(d)).length, parallel };
 }
 
-interface Spot { shape: Shape; frame: number; y: number; x: number; flip: boolean }
+/** How far back the front lot line lies ahead of a house from x0 to x1: round a bend only the part in front of the house counts, not the ends of the lot. */
+function lineAhead(line: readonly [Pt, Pt][], x0 = -Infinity, x1 = Infinity): number {
+  let y = -Infinity;
+  for (const [a, b] of line) {
+    const [p, q] = a.x <= b.x ? [a, b] : [b, a];
+    if (q.x < x0 || p.x > x1) continue;
+    const at = (x: number) => (q.x - p.x < 1e-9 ? Math.max(p.y, q.y) : p.y + ((q.y - p.y) * (Math.min(q.x, Math.max(p.x, x)) - p.x)) / (q.x - p.x));
+    y = Math.max(y, at(x0), at(x1));
+  }
+  return y > -Infinity ? y : lineAhead(line);
+}
+const nearestAhead = (line: readonly [Pt, Pt][]) => Math.min(...line.flatMap(([a, b]) => [a.y, b.y]));
+
+interface Spot { shape: Shape; /** The driveway, in the frame, where it is not straight out from the garage door. */ drive?: Pt[]; frame: number; y: number; x: number; flip: boolean; /** The garage on the lane. */ rear?: Rear }
+interface Rear { garage: Polygon; cars: 1 | 2; /** From the lane to the garage door (m). */ setback: number }
 
 /** Whether a house stands clear of any land cut out of the middle of its envelope (an easement, a corner left over). */
 function clearOfHoles(site: Site, { shape, frame, y, x, flip }: Spot): boolean {
@@ -203,26 +233,62 @@ function clearOfHoles(site: Site, { shape, frame, y, x, flip }: Spot): boolean {
   return parts.every((q) => holes.every((h) => totalArea(intersection([q], [polygon([...h])])) < CLEAR));
 }
 
+/** How much of a straight driveway's width may miss the front line (m), and how far apart the places an angled one may meet the street are tried (m). Search settings. */
+const DRIVE_MISS = 0.6, DRIVE_STEP = 1;
+/**
+ * The way from the garage door to the street: straight out where the front lot line lies ahead of the door, else at an
+ * angle to the nearest stretch of the front line, over the lot's own land and clear of the house. Null where there is none:
+ * on a lot in the inside corner of a street, the land straight ahead of the door can be the neighbour's.
+ */
+function driveWay(site: Site, { shape, frame, y, x, flip }: Spot, p: HouseParams): 'straight' | Pt[] | null {
+  if (shape.lane) return 'straight';
+  const i = p['drive.inset'], X = (v: number) => x + (flip ? shape.width - v : v), [d0, d1] = [X(i), X(shape.garage - i)].sort((a, b) => a - b) as [number, number], door = y + shape.garageAt, street = site.street[frame]!;
+  const ahead = street.reduce((s, [a, b]) => s + (Math.min(a.y, b.y) < door ? Math.max(0, Math.min(d1, Math.max(a.x, b.x)) - Math.max(d0, Math.min(a.x, b.x))) : 0), 0);
+  if (ahead >= d1 - d0 - DRIVE_MISS) return 'straight';
+  // Points along the whole front line, to try each stretch as wide as the door, or as the line where it is narrower.
+  const pts = [street[0]![0], ...street.map((s) => s[1])], total = lineLength(pts), least = p['garage.narrow'] - 2 * i;
+  if (total < least) return null;
+  const along = (s: number): Pt => { let left = s; for (let k = 1; k < pts.length; k++) { const l = Math.hypot(pts[k]!.x - pts[k - 1]!.x, pts[k]!.y - pts[k - 1]!.y); if (left <= l || k === pts.length - 1) return pt(pts[k - 1]!.x + ((pts[k]!.x - pts[k - 1]!.x) * Math.min(1, left / (l || 1))), pts[k - 1]!.y + ((pts[k]!.y - pts[k - 1]!.y) * Math.min(1, left / (l || 1)))); left -= l; } return pts[0]!; };
+  const own = [polygon(site.lot.polygon.outer.map((q) => toFrame(site.frames[frame]!, q)))], house = [polygon(shape.ring.map((q) => pt(X(q.x), y + q.y)))];
+  const ways: { ring: Pt[]; far: number; wide: number }[] = [];
+  // As wide as the door first; one car wide where the front line has no room for more, as beside an inside corner of the street.
+  for (const wide of [Math.min(d1 - d0, total), least]) for (let k = 0, last = total - wide; k <= Math.ceil(last / DRIVE_STEP); k++) {
+    const s = Math.min(k * DRIVE_STEP, last);
+    const l = along(s), r = along(s + wide);
+    if (Math.max(l.y, r.y) > door) continue;
+    // Its edges do not cross: of the two ways round, the one that encloses more. A stretch that runs straight away from the door has no left and right.
+    const round = [[l, r], [r, l]].map(([u, v]) => [pt(d0, door), u!, v!, pt(d1, door)]).sort((u, v) => Math.abs(signedArea(v)) - Math.abs(signedArea(u)));
+    ways.push({ ring: round[0]!, far: Math.hypot((l.x + r.x) / 2 - (d0 + d1) / 2, (l.y + r.y) / 2 - door), wide });
+  }
+  return ways.sort((a, b) => b.wide - a.wide || a.far - b.far).find(({ ring, far }) => {
+    const g = polygon(signedArea(ring) < 0 ? [...ring].reverse() : ring), area = polygonArea(g);
+    return area / far >= least - DRIVE_MISS && totalArea(intersection([g], own)) >= area - CLEAR && totalArea(intersection([g], house)) < CLEAR;
+  })?.ring ?? null;
+}
+
 /** The nearest place to the street a plan fits, or null. */
 function fit(site: Site, shape: Shape, garage: Side, p: HouseParams): Spot | null {
   const flip = garage === 'right';
   let best: Spot | null = null;
   if (areaOf(shape) > site.area + 1) return null;
   site.envs.forEach((env, i) => {
-    const b = site.boxes[i]!, top = b.y0, from = Math.max(top, site.base[i]! + Math.max(site.setback, p['drive.length'] - shape.garageAt));
+    const b = site.boxes[i]!, top = b.y0, back = Math.max(site.setback, p['drive.length'] - shape.garageAt), from = Math.max(top, nearestAhead(site.ahead[i]!) + back), last = Math.max(top, lineAhead(site.ahead[i]!) + back) + p['slide.max'];
     if (shape.width > b.x1 - b.x0 + HAIR) return;
-    for (let y = from; y <= from + p['slide.max'] + 1e-9 && y + shape.reach <= b.y1 + HAIR * 2; y += p['slide.step']) {
+    for (let y = from; y <= last + 1e-9 && y + shape.reach <= b.y1 + HAIR * 2; y += p['slide.step']) {
       // Going back only pays when it is clearly nearer the street than the place already found.
       if (best && y > best.y - p['slide.step'] - 1e-9) return;
       const r = room(env, shape, y, flip);
       if (!r) continue;
       const { party, streetSide } = site, lone = party.left !== party.right;
       // A shared wall stands on its line. A corner house keeps its extra yard on the street side.
-      const x = lone ? (party.left ? r[0] : r[1]) : streetSide ? (streetSide === 'left' ? r[1] : r[0]) : (r[0] + r[1]) / 2;
-      const spot = { shape, frame: i, y, x, flip };
-      if (!clearOfHoles(site, spot)) continue;
-      best = spot;
-      return;
+      // Else it stands in the middle, or against a side yard where only that lets the driveway reach the street.
+      for (const x of lone ? [party.left ? r[0] : r[1]] : streetSide ? [streetSide === 'left' ? r[1] : r[0]] : [(r[0] + r[1]) / 2, r[0], r[1]]) {
+        if (y < lineAhead(site.ahead[i]!, x, x + shape.width) + back - HAIR) continue;
+        const spot: Spot = { shape, frame: i, y, x, flip }, way = driveWay(site, spot, p);
+        if (!way || !clearOfHoles(site, spot)) continue;
+        best = way === 'straight' ? spot : { ...spot, drive: way };
+        return;
+      }
     }
   });
   return best;
@@ -242,14 +308,16 @@ function fitJoined(site: Site, type: Type, plan: Plan, widest: number, garage: S
   if (!size) return null;
   site.envs.forEach((env, i) => {
     if (best && best.frame < site.walls && i >= site.walls) return;
-    const b = site.boxes[i]!, from = Math.max(b.y0, site.base[i]! + Math.max(site.setback, p['drive.length'] - size.garageAt));
-    for (let y = from; y <= from + p['slide.max'] + 1e-9 && y + size.reach <= b.y1 + HAIR * 2; y += p['slide.step']) {
+    const b = site.boxes[i]!, top = b.y0, back = Math.max(site.setback, p['drive.length'] - size.garageAt), from = Math.max(top, nearestAhead(site.ahead[i]!) + back), last = Math.max(top, lineAhead(site.ahead[i]!) + back) + p['slide.max'];
+    for (let y = from; y <= last + 1e-9 && y + size.reach <= b.y1 + HAIR * 2; y += p['slide.step']) {
       const width = Math.min(widest, Math.floor(widthAt(env, y, size.reach) * 100) / 100);
       if (best && width <= best.shape.width + p['slide.step']) continue;
       const shape = shapeOf(width, type, plan, site.lot.frontage, p, corner), r = shape && room(env, shape, y, garage === 'right');
       if (!shape || !r) continue;
-      const spot = { shape, frame: i, y, x: site.party.left ? r[0] : site.party.right ? r[1] : (r[0] + r[1]) / 2, flip: garage === 'right' };
-      if (clearOfHoles(site, spot)) best = spot;
+      const spot: Spot = { shape, frame: i, y, x: site.party.left ? r[0] : site.party.right ? r[1] : (r[0] + r[1]) / 2, flip: garage === 'right' };
+      if (y < lineAhead(site.ahead[i]!, spot.x, spot.x + width) + back - HAIR) continue;
+      const way = driveWay(site, spot, p);
+      if (way && clearOfHoles(site, spot)) best = way === 'straight' ? spot : { ...spot, drive: way };
     }
   });
   return best;
@@ -259,7 +327,7 @@ function fitJoined(site: Site, type: Type, plan: Plan, widest: number, garage: S
 const READ_BACK = 1;
 /** The width between the side yards where the house begins: the by-law's, so a lot that widens behind its front takes an ordinary house, not a wider one. */
 function widthBetweenYards(site: Site): number {
-  const c = slice(site.envs[0]!, Math.max(site.boxes[0]!.y0, site.base[0]! + site.setback) + READ_BACK);
+  const c = slice(site.envs[0]!, Math.max(site.boxes[0]!.y0, lineAhead(site.ahead[0]!) + site.setback) + READ_BACK);
   return c ? c[1] - c[0] : 0;
 }
 
@@ -267,35 +335,81 @@ const other = (s: Side): Side => (s === 'left' ? 'right' : 'left');
 const near = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y) < MEET;
 
 /** Lots of one type on the plan share a list. */
-const typeKey = (lot: HouseLot) => `${lot.kind} ${lot.typology ?? ''}`;
+const typeKey = (t: Tried) => `${t.site!.lot.kind} ${t.site!.lot.typology ?? ''}${t.type.models[0]!.lane ? ' lane' : ''}`;
 
 /** One place a house could stand, by lot, width, plan and garage side. Kept with the lot, so a drag tries again only the lots it changed. */
-interface Tried { site: Site | null; room: number; spots: Map<string, Spot | null> }
+interface Tried { site: Site | null; type: Type; room: number; spots: Map<string, Spot | null> }
 const tried = new WeakMap<HouseParams, WeakMap<HouseLot, Tried>>();
 function lotOf(lot: HouseLot, p: HouseParams): Tried {
   let of = tried.get(p);
   if (!of) tried.set(p, (of = new WeakMap()));
   let t = of.get(lot);
-  if (!t) { const site = siteOf(lot); of.set(lot, (t = { site, room: site ? widthBetweenYards(site) : 0, spots: new Map() })); }
+  if (!t) { const site = siteOf(lot); of.set(lot, (t = { site, type: typeOf(lot.kind), room: site ? widthBetweenYards(site) : 0, spots: new Map() }));
+    // A lot on a lane takes only a lane home: no garage in the house and no driveway on the street.
+    if (lot.lines.some((l) => l.lane)) t.type = laneType(lot.kind);
+  }
   return t;
 }
 /** Where a plan stands on a lot, or null. An attached home may come out narrower than `width`. */
 function tryPlan(t: Tried, plan: Plan, width: number, garage: Side, p: HouseParams): Spot | null {
   const key = `${plan.id} ${width} ${garage}`, had = t.spots.get(key);
   if (had !== undefined) return had;
-  const site = t.site!, { lot, streetSide } = site, type = typeOf(lot.kind), corner = site.streetWall ? models.corner : undefined, cap = lot.requirements?.coverage ? (lot.requirements.coverage.value / 100) * polygonArea(lot.polygon) : Infinity;
+  const site = t.site!, { lot, streetSide } = site, { type } = t, corner = site.streetWall ? models.corner : undefined, cap = lot.requirements?.coverage ? (lot.requirements.coverage.value / 100) * polygonArea(lot.polygon) : Infinity;
   const shape = lot.kind === 'detached' ? shapeOf(width, type, plan, lot.frontage, p, corner) : null;
   const spot = lot.kind !== 'detached' ? fitJoined(site, type, plan, width, garage, p, corner) : shape && areaOf(shape) <= cap ? fit(site, shape, garage, p) ?? (streetSide ? null : fit(site, shape, other(garage), p)) : null, got = spot && areaOf(spot.shape) <= cap ? spot : null;
-  t.spots.set(key, got);
-  return got;
+  let put = got;
+  if (got?.shape.lane) {
+    const rear = rearGarage(site, got, garage, p);
+    put = rear && areaOf(got.shape) + polygonArea(rear.garage) <= cap ? { ...got, rear } : null;
+  }
+  t.spots.set(key, put);
+  return put;
+}
+
+/** The space between two outlines that do not overlap (m), or 0 where one stands in the other. */
+function apart(a: readonly Pt[], b: readonly Pt[]): number {
+  if (a.some((p) => pointInPolygon(p, polygon([...b]))) || b.some((p) => pointInPolygon(p, polygon([...a])))) return 0;
+  const one = (from: readonly Pt[], to: readonly Pt[]) => Math.min(...from.flatMap((p) => to.map((q, i) => closestOnSegment(p, q, to[(i + 1) % to.length]!).dist)));
+  return Math.min(one(a, b), one(b, a));
+}
+
+/** The garage of a lane home: a building of its own that opens straight onto the lane, past the back yard. Null where it does not fit. */
+function rearGarage(site: Site, spot: Spot, side: Side, p: HouseParams): Rear | null {
+  const { lot } = site, { shape } = spot, f = site.frames[spot.frame]!, all = lot.lines.filter((l) => l.lane), back = all.filter((l) => l.role === 'rear'), lane = back.length ? back : all;
+  const at = (q: Pt) => toWorld(f, pt(spot.x + (spot.flip ? shape.width - q.x : q.x), spot.y + q.y)), rect = (to: (q: Pt) => Pt, x0: number, y0: number, x1: number, y1: number) => polygon([pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)].map(to));
+  // Square to the lane, looking into the lot.
+  const long = lane.reduce((m, l) => (Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y) > Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y) ? l : m)), t = unit(long.a, long.b), n = pt(-t.y, t.x), k: Frame = { o: long.a, t, n };
+  const own = lot.polygon.outer.map((q) => toFrame(k, q)), near = p['lane.garage.setback'], far = near + p['lane.garage.depth'];
+  const a = slice(own, near + HAIR), b = slice(own, far - HAIR), lines = lane.flatMap((l) => [toFrame(k, l.a).x, toFrame(k, l.b).x]);
+  if (!a || !b) return null;
+  const lo = Math.max(a[0], b[0], Math.min(...lines)), hi = Math.min(a[1], b[1], Math.max(...lines)), mid = (lo + hi) / 2;
+  // The garage keeps the lot's side yards, and the yard to a street that runs off from the lane; a shared line has none.
+  const yard = (s: 1 | -1) => Math.max(0, ...lot.lines.filter((l) => {
+    const p = toFrame(k, l.a), q = toFrame(k, l.b);
+    return !l.lane && l.role !== 'rear' && (l.role !== 'front' || Math.abs(q.y - p.y) > Math.abs(q.x - p.x)) && (p.x + q.x - 2 * mid) * s > 0;
+  }).map((l) => l.setback));
+  const x0 = lo + yard(-1), x1 = hi - yard(1), cars = x1 - x0 >= p['lane.garage.width'] - HAIR ? 2 : 1, g = cars === 2 ? p['lane.garage.width'] : x1 - x0 >= p['garage.single'] ? p['garage.single'] : p['garage.narrow'];
+  if (x1 - x0 < g - HAIR) return null;
+  // On a rear lane the garage stands on the wanted side of the lot, seen from the street. On a lane along the side of a
+  // corner lot it goes to the back. Where it does not fit there, or a corner is cut off it, the other end is tried.
+  const west = toFrame(f, toWorld(k, pt(x0, far))).x < toFrame(f, toWorld(k, pt(x1, far))).x, deep = (x: number) => toFrame(f, toWorld(k, pt(x, far))).y;
+  const first = back.length ? west === (side === 'left') : Math.abs(deep(x0) - deep(x1)) > 1 ? deep(x0) > deep(x1) : yard(-1) < yard(1), house = shape.ring.map(at);
+  for (const from of first ? [x0, x1 - g] : [x1 - g, x0]) {
+    const garage = rect((q) => toWorld(k, q), from, near, from + g, far);
+    if (apart(garage.outer, house) >= p['lane.yard'] - HAIR && totalArea(intersection([garage], [lot.polygon])) >= polygonArea(garage) - CLEAR) return { garage, cars, setback: near };
+  }
+  return null;
 }
 
 /** Whether any house in the library stands on a lot inside its yards. The lot cutter asks this of the lots it makes. */
 export function takesHouse(lot: HouseLot, p: HouseParams = DEFAULTS): boolean {
   if (!HOUSE_KINDS.includes(lot.kind)) return true;
-  const t = lotOf(lot, p), type = typeOf(lot.kind);
-  if (!t.site) return false;
-  const widths = lot.kind === 'detached' ? type.widths.filter((w) => w <= t.room + HAIR).concat(type.widths.filter((w) => w > t.room + HAIR)) : [p['width.townInside']], side: Side = t.site.streetSide ? other(t.site.streetSide) : 'left';
+  const t = lotOf(lot, p);
+  return t.site !== null && takesAny(t, p);
+}
+function takesAny(t: Tried, p: HouseParams): boolean {
+  const { type } = t, { lot } = t.site!;
+  const widths = lot.kind === 'detached' ? type.widths.filter((w) => w <= t.room + HAIR).concat(type.widths.filter((w) => w > t.room + HAIR)) : [p['width.townInside']], side: Side = t.site!.streetSide ? other(t.site!.streetSide) : 'left';
   // The short plans stand in the most places, so they are asked first.
   return [...type.models].sort((a, b) => (a.depth ?? 99) - (b.depth ?? 99)).some((m) => widths.some((w) => tryPlan(t, m, w, side, p)));
 }
@@ -309,10 +423,10 @@ type Offer = Map<number, Plan[]>;
  */
 function offersFor(lots: readonly Tried[], p: HouseParams): Map<string, Offer> {
   const groups = new Map<string, Tried[]>();
-  for (const t of lots) if (t.site && !(t.site.party.left && t.site.party.right)) { const k = typeKey(t.site.lot); groups.set(k, [...(groups.get(k) ?? []), t]); }
+  for (const t of lots) if (t.site && !(t.site.party.left && t.site.party.right)) { const k = typeKey(t); groups.set(k, [...(groups.get(k) ?? []), t]); }
   const out = new Map<string, Offer>();
   for (const [key, group] of groups) {
-    const { kind } = group[0]!.site!.lot, type = typeOf(kind), most = p[kind === 'detached' ? 'sizes.detached' : 'sizes.attached'], fits = new Map<number, number>();
+    const { type } = group[0]!, { kind } = group[0]!.site!.lot, most = p[kind === 'detached' ? 'sizes.detached' : 'sizes.attached'], fits = new Map<number, number>();
     const widest = (t: Tried, ws: readonly number[]) => ws.filter((x) => x <= t.room + HAIR).pop();
     for (const t of group) { const w = widest(t, type.widths); if (w !== undefined) fits.set(w, (fits.get(w) ?? 0) + 1); }
     let best: number[] = [], least = Infinity;
@@ -359,8 +473,8 @@ export function placeHouses(lots: readonly HouseLot[], p: HouseParams = DEFAULTS
     const garage: Side = streetSide ? other(streetSide) : lone ? (party.left ? 'left' : 'right') : beside && prev ? (prev.garage === other(beside) ? beside : other(beside)) : 'right';
     // Homes that share a wall share a plan.
     const first = beside && prev && party[beside] ? prev.plan : turn++;
-    const type = typeOf(lot.kind), usual = type.models.filter((m) => !m.depth), spare = type.models.filter((m) => m.depth), inside = party.left && party.right;
-    const found: { spot: Spot; plan: Plan }[] = [], offer = inside ? undefined : offers.get(typeKey(lot)), size = offer && [...offer.keys()];
+    const { type } = here, usual = type.models.filter((m) => !m.depth), spare = type.models.filter((m) => m.depth), inside = party.left && party.right;
+    const found: { spot: Spot; plan: Plan }[] = [], offer = inside ? undefined : offers.get(typeKey(here)), size = offer && [...offer.keys()];
     const put = (plan: Plan, width: number, exact: boolean) => {
       if (found.length >= p['models.min'] || found.some((f) => f.plan === plan)) return;
       const spot = tryPlan(here, plan, width, garage, p);
@@ -390,20 +504,21 @@ export function placeHouses(lots: readonly HouseLot[], p: HouseParams = DEFAULTS
     if (found.length < p['models.min']) out.few.push(lot.id);
     if (pick.plan.depth) out.short.push(lot.id);
     if (size && !size.includes(Math.round(pick.spot.shape.width * 100) / 100)) out.odd.push(lot.id);
-    const { shape, frame, y, x, flip } = pick.spot, f = site.frames[frame]!, cut = shape.side, facing = pt(-f.n.x, -f.n.y);
+    const { shape, frame, y, x, flip } = pick.spot, f = site.frames[frame]!, cut = shape.side, back = pick.spot.rear, line = lineAhead(site.ahead[frame]!, x, x + shape.width), facing = pt(-f.n.x, -f.n.y);
     const at = (q: Pt) => toWorld(f, pt(x + (flip ? shape.width - q.x : q.x), y + q.y));
     const box = (x0: number, y0: number, x1: number, y1: number) => polygon([pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)].map(at));
-    const i = p['drive.inset'], g = shape.garage, reach = y + shape.garageAt - Math.min(...lot.polygon.outer.map((q) => toFrame(f, q).y)) + 1;
-    const strips = intersection([box(i, shape.garageAt - reach, g - i, shape.garageAt)], [lot.polygon]).sort((a, b) => polygonArea(b) - polygonArea(a));
+    const i = p['drive.inset'], g = shape.garage, reach = back ? 0 : y + shape.garageAt - Math.min(...lot.polygon.outer.map((q) => toFrame(f, q).y)) + 1;
+    const strips = back ? [] : intersection([box(i, shape.garageAt - reach, g - i, shape.garageAt)], [lot.polygon]).sort((a, b) => polygonArea(b) - polygonArea(a));
     const side: Side = flip ? 'right' : 'left';
     placed.push({ at: centre, look: `${model}${look}` });
     const walls = Math.abs(polygonArea(polygon(shape.ring))), mainFloor = walls - g * p['garage.depth'];
+    const porchOut = back ? box(shape.width - shape.porch, 0, shape.width, shape.entryAt) : box(g, shape.porchAt, g + shape.porch, shape.entryAt), porchMid = back ? shape.width - shape.porch / 2 : g + shape.porch / 2;
     out.houses.push({
-      lot: lot.id, model, name: pick.plan.name, elevation: String.fromCharCode(65 + look), garageSide: side, cars: shape.cars, width: shape.width, depth: shape.depth, storeys: type.storeys, mainFloor, floorArea: mainFloor + (type.storeys - 1) * walls,
-      footprint: polygon(shape.ring.map(at)), garage: box(0, shape.garageAt, g, shape.garageAt + p['garage.depth']), porch: cut ? box(shape.width - cut.depth, cut.y0, shape.width, cut.y1) : box(g, shape.porchAt, g + shape.porch, shape.entryAt),
-      driveway: strips[0] ?? box(i, 0, g - i, shape.garageAt),
-      door: cut ? { at: at(pt(shape.width - cut.depth, (cut.y0 + cut.y1) / 2)), out: flip ? pt(-f.t.x, -f.t.y) : f.t } : { at: at(pt(g + shape.porch / 2, shape.entryAt)), out: facing },
-      entrance: cut ? 'side' : 'front', facing, setback: y - site.base[frame]!, garageSetback: y + shape.garageAt - site.base[frame]!,
+      lot: lot.id, model, name: pick.plan.name, elevation: String.fromCharCode(65 + look), garageSide: side, cars: back?.cars ?? shape.cars, access: back ? 'lane' : 'street', width: shape.width, depth: shape.depth, storeys: type.storeys, mainFloor, floorArea: mainFloor + (type.storeys - 1) * walls,
+      footprint: polygon(shape.ring.map(at)), garage: back?.garage ?? box(0, shape.garageAt, g, shape.garageAt + p['garage.depth']), porch: cut ? box(shape.width - cut.depth, cut.y0, shape.width, cut.y1) : porchOut,
+      driveway: back ? null : pick.spot.drive ? polygon((signedArea(pick.spot.drive) < 0 ? [...pick.spot.drive].reverse() : pick.spot.drive).map((q) => toWorld(f, q))) : strips[0] ?? box(i, 0, g - i, shape.garageAt),
+      door: cut ? { at: at(pt(shape.width - cut.depth, (cut.y0 + cut.y1) / 2)), out: flip ? pt(-f.t.x, -f.t.y) : f.t } : { at: at(pt(porchMid, shape.entryAt)), out: facing },
+      entrance: cut ? 'side' : 'front', facing, setback: y - line, garageSetback: back?.setback ?? y + shape.garageAt - line,
     });
     prev = { site, garage: side, plan: Math.max(0, usual.indexOf(pick.plan)) };
   }

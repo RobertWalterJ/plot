@@ -4,6 +4,7 @@ import { effectiveBinding, find, type ProgramKind, type ZoneNode } from '../../c
 import type { ComplianceMode } from '../../rules/index.ts';
 import { defaultPresetIds, overrideSource } from '../docmodel.ts';
 import { loadCombined } from '../rulesets.ts';
+import { patchPrinciples } from '../pattern.ts';
 import { useStore } from '../store.ts';
 
 export const PROGRAM_LABELS: Record<string, string> = {
@@ -30,6 +31,7 @@ export function ZonePanel() {
   const st = useStore.getState;
 
   const node = find(doc.zones, selectedId)?.node ?? doc.zones;
+  const lanes = doc.principles.lanes;
   const isSite = node.id === doc.zones.id;
   const rows: { node: ZoneNode; depth: number }[] = [];
   const visit = (n: ZoneNode, depth: number) => { rows.push({ node: n, depth }); n.children.forEach((c) => visit(c, depth + 1)); };
@@ -83,6 +85,10 @@ export function ZonePanel() {
             {BLOCK_PROGRAMS.map((p) => <option key={p} value={p}>{PROGRAM_LABELS[p]}</option>)}
           </select>
         </label>
+      )}
+      {node.kind === 'block' && node.program?.kind === 'lot_fabric' && (
+        <label className="check"><input type="checkbox" checked={lanes.blocks[node.id] ?? lanes.on} data-testid="block-lane"
+          onChange={(e) => st().setPrinciples('Rear lane', patchPrinciples(doc.principles, 'lanes', { blocks: { ...lanes.blocks, [node.id]: e.target.checked } }), `lane:${node.id}`)} /> Rear lane</label>
       )}
       <label className="field">
         <span>Compliance mode{isSite ? '' : ` (inherits ${MODES.find((m) => m.value === inheritedMode)?.label ?? inheritedMode} from the site)`}</span>

@@ -29,6 +29,7 @@
  * - bearings on a draft plan are not shown; a reference bearing note is a
  *   placeholder for the surveyor.
  */
+import { drawLanes, laneRow, type PlanLane } from './lanes.ts';
 import { bounds, bufferLine, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { LotResult } from '../generators/lots/index.ts';
@@ -105,6 +106,7 @@ export interface DraftPlanSheetInput {
   lots: LotResult;
   blocks?: Polygon[];
   walkways?: MidblockResult['walkways'];
+  lanes?: readonly PlanLane[];
   openSpace?: Polygon[];
   title?: { project?: string; date?: string; sheet?: string; drawnBy?: string; firm?: string; fileNo?: string; owner?: string };
   legal?: LegalDescription;
@@ -211,6 +213,8 @@ export function draftLandUse(input: DraftPlanSheetInput, blocks: BlockEntry[]): 
   };
   add('open', 'Park or open space', 'OPEN SPACE', blocks.filter((b) => b.purpose === 'OPEN SPACE').map((b) => b.poly), blocks.filter((b) => b.purpose === 'OPEN SPACE').length);
   add('streets', 'Roads', null, input.roads.row, null);
+  const lane = laneRow(input.lanes);
+  if (lane) rows.push({ key: 'lanes', label: lane.label, count: lane.count, units: null, area: lane.area, percent: pct(lane.area) });
   add('walkways', 'Other: walkways', 'WALKWAY', blocks.filter((b) => b.purpose === 'WALKWAY').map((b) => b.poly), blocks.filter((b) => b.purpose === 'WALKWAY').length);
   for (const use of new Set(blocks.filter((b) => b.use).map((b) => b.purpose))) {
     const own = blocks.filter((b) => b.use && b.purpose === use);
@@ -311,7 +315,8 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
       s.text('roadLabels', { x: m.x + (ox / ol) * s.mm(5), y: m.y + (oy / ol) * s.mm(5) }, rec.id, hD * 1.2, { align: 'center' });
     }
   });
-  legend.add({ id: 'centre', label: 'STREET CENTRELINE', swatch: { kind: 'line', layer: 'roadCentre' } });
+  drawLanes(s, input.lanes, hD * 1.3);
+  legend.add({ id: 'centre', label: input.lanes?.length ? 'STREET OR LANE CENTRELINE' : 'STREET CENTRELINE', swatch: { kind: 'line', layer: 'roadCentre' } });
 
   // Lots.
   const rowSegs = segsOf(input.roads.row);

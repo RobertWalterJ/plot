@@ -166,22 +166,36 @@
   "gS": {
    "name": "Sample suburb, grid",
    "lots": 189,
-   "counts": {},
+   "counts": {
+    "depth": 1
+   },
    "metrics": {
-    "merged": 0.021164021164021163,
-    "mergedOld": 0.021164021164021163,
+    "merged": 0.010582010582010581,
+    "mergedOld": 0.010582010582010581,
     "backLand": 0,
     "red": 0,
-    "oversized": 13,
+    "oversized": 11,
     "irregular": 0,
-    "openLotSized": 0,
+    "openLotSized": 1,
     "splittable": 0,
-    "potentiallySplittable": 0,
+    "potentiallySplittable": 2,
     "action": 0,
     "orphans": 0,
-    "ms": 4388
+    "ms": 13369
    },
-   "entries": []
+   "entries": [
+    {
+     "cause": "depth",
+     "at": [
+      78.4,
+      77.3
+     ],
+     "area": 452,
+     "frontage": 72.9,
+     "depth": 14.1,
+     "minDepth": 25.5
+    }
+   ]
   },
   "cS": {
    "name": "Sample suburb, cluster",

@@ -25,15 +25,16 @@ export type Layout = ReturnType<typeof runLayout>;
 /** Milliseconds per stage of runLayout, for the timing harness (scripts/timing.ts). */
 export interface StageTimes { streets: number; roads: number; fabric: number }
 /** Options for runLayout: stage times to fill in, and whether the leftover search runs (SPEC Phase 14). */
-export interface RunOptions { times?: StageTimes; leftovers?: 'resolve' | 'defer'; cache?: LotCache; ownMix?: boolean }
+export interface RunOptions { times?: StageTimes; leftovers?: 'resolve' | 'defer'; cache?: LotCache; ownMix?: boolean; /** Rear lanes on for the whole layout (SPEC 7.5). */ lanes?: boolean }
 
 /** The streets of a layout, as proposed or given, and the rights-of-way drawn from them: runLayout without its lots. */
-export function layoutStreets(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], { times }: RunOptions = {}) {
+export function layoutStreets(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], { times, lanes }: RunOptions = {}) {
   let doc: Doc = freshDoc();
   doc = { ...doc, mode: 'subdivision', boundary: site, engineeringId: 'toronto-dips/local-streets', streets: [], zones: makeRoot(site, 'subdivision'), accessPoints: accessPoints.map((a) => ({ ...a, at: { ...a.at } })) };
   const preset = patternId ? findPattern(patternId) : undefined;
   if (preset) doc = { ...doc, ...applyPattern(doc, preset) };
   if (style) doc = { ...doc, principles: { ...doc.principles, layout: { ...doc.principles.layout, style } } };
+  if (lanes) doc = { ...doc, principles: { ...doc.principles, lanes: { ...doc.principles.lanes, on: true } } };
   let notes: string[] = [];
   if (streets === 'propose') {
     if (!preset) throw new Error('Proposing streets needs a pattern');

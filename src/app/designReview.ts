@@ -17,7 +17,7 @@ const RULES = loadRuleset(data);
 export interface ReviewItem { id: string; ok: boolean; text: string; source: Citation }
 
 type ReviewDoc = Pick<Doc, 'streets' | 'accessPoints'>;
-type ReviewFabric = Pick<FabricResult, 'lots' | 'massings' | 'placed' | 'walkways' | 'remnants' | 'openSpace'>;
+type ReviewFabric = Pick<FabricResult, 'lots' | 'massings' | 'placed' | 'walkways' | 'remnants' | 'openSpace'> & Partial<Pick<FabricResult, 'lanes'>>;
 
 /** Spacing of the points tested along an edge, how near a street line counts as on it, and the least length that counts as a frontage (m). Drawing tolerances, not standards. */
 const STEP = 4, ON = 0.5, LEAST = 12;
@@ -96,6 +96,11 @@ export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly
     if (again.length) say('lots.house', false, `The same house would repeat too often on ${plural(again.length, 'lot')}: ${name(again)}.`);
     if (h.houses.length) say('lots.house', true, `${plural(h.houses.length, 'house')} from ${plural(plans, 'plan')}.`);
     if (apart.length) say('lots.house', false, `${plural(apart.length, 'attached home')} cannot share a whole wall, because the side lot lines are not parallel: ${name(apart)}.`);
+  }
+
+  if (fabric.lanes?.length) {
+    const served = new Set(fabric.lanes.map((l) => l.zone)), there = fabric.lots.filter((l) => served.has(l.blockId)), off = there.filter((l) => !l.lane);
+    say('lots.lane', !off.length, off.length ? `${plural(off.length, 'lot')} in a lane block ${off.length === 1 ? 'does' : 'do'} not reach the lane, so ${off.length === 1 ? 'its driveway crosses' : 'their driveways cross'} the street front: ${off.slice(0, 6).map((l) => l.number).join(', ')}${off.length > 6 ? ` and ${off.length - 6} more` : ''}.` : `${plural(there.length, 'home')} on ${plural(fabric.lanes.length, 'rear lane')}: every garage opens on the lane, and no driveway crosses the street front there.`);
   }
 
   const green = [...parks, ...ponds.map((b) => b.polygon)];

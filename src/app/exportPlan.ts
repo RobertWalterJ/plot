@@ -133,7 +133,7 @@ export function buildExport(src: ExportSource, s: ExportSettings): ExportPlan {
   const make = (scale: number): { drawing: Drawing; schedule?: LandUseSchedule } => {
     if (src.mode === 'parking') return { drawing: buildSitePlan({ boundary: src.boundary, layout: src.layout, title, scale, surveyNotes: src.surveyNotes }) };
     const p = subdivisionPlan({
-      site: src.site, roads: src.roads, lots: lotResultOf(src.fabric), walkways: src.fabric.walkways, openSpace: src.fabric.openSpace,
+      site: src.site, roads: src.roads, lots: lotResultOf(src.fabric), walkways: src.fabric.walkways, lanes: src.fabric.lanes, openSpace: src.fabric.openSpace,
       massings: src.fabric.massings, title, scale, typologyLabels: src.typologyLabels, surveyNotes: src.surveyNotes,
     });
     return { drawing: p.drawing, schedule: p.schedule };

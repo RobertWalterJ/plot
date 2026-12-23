@@ -41,6 +41,7 @@ export const SETTINGS: { label: string; keywords?: string; reveal: Reveal }[] = 
   { label: 'Target frontage', keywords: 'flex relief slider detached semi townhouse', reveal: { step: 3, more: 'layout', focus: 'target-detached' } },
   { label: 'Street grid spacing', keywords: 'propose grid angle', reveal: { step: 3, more: 'layout', focus: 'grid-x' } },
   { label: 'Mid-block connections: maximum block length', keywords: 'walkway principle', reveal: { step: 3, more: 'layout', focus: 'pr-midblock' } },
+  { label: 'Rear lanes: garages at the back', keywords: 'laneway alley principle', reveal: { step: 3, more: 'layout', focus: 'pr-lanes' } },
   { label: 'Cluster open space: share of site', keywords: 'principle conservation', reveal: { step: 3, more: 'layout', focus: 'pr-cluster' } },
   { label: 'Transit-oriented gradient: core and edge distance', keywords: 'tod station apartment', reveal: { step: 3, more: 'layout', focus: 'pr-tod' } },
   { label: 'Apartment massing: floor to floor height', keywords: 'storey', reveal: { step: 3, more: 'layout', focus: 'ms-ftf' } },
@@ -129,9 +130,9 @@ export function buildCommands(): Command[] {
   add('Layout', 'Add a proposed street grid', () => { const c = st().doc.streets[0]?.roadClass ?? 'local'; st().proposeStreetGrid('add', c); });
   add('Layout', 'Place the station', () => { ui().setStep(3); st().startPlacingStation(); }, { keywords: 'transit tod' });
   add('Layout', 'Clear the station', () => st().placeStation(null));
-  const principle = (label: string, section: 'midblock' | 'cluster' | 'tod', on: boolean) =>
-    add('Layout', `${label}: ${on ? 'on' : 'off'}`, () => { const p = st().doc.principles; st().setPrinciples('Principles', patchPrinciples(p, section, { on } as never), `pr:${section}:on`); }, { keywords: `principle ${section} ${section === 'tod' ? 'transit station' : section === 'midblock' ? 'walkway block length' : 'open space conservation'}` });
-  for (const on of [true, false]) { principle('Mid-block connections', 'midblock', on); principle('Cluster open space', 'cluster', on); principle('Transit-oriented gradient', 'tod', on); }
+  const principle = (label: string, section: 'midblock' | 'lanes' | 'cluster' | 'tod', on: boolean) =>
+    add('Layout', `${label}: ${on ? 'on' : 'off'}`, () => { const p = st().doc.principles; st().setPrinciples('Principles', patchPrinciples(p, section, { on } as never), `pr:${section}:on`); }, { keywords: `principle ${section} ${section === 'tod' ? 'transit station' : section === 'lanes' ? 'rear lane laneway garage' : section === 'midblock' ? 'walkway block length' : 'open space conservation'}` });
+  for (const on of [true, false]) { principle('Mid-block connections', 'midblock', on); principle('Rear lanes', 'lanes', on); principle('Cluster open space', 'cluster', on); principle('Transit-oriented gradient', 'tod', on); }
   for (const p of PROGRAMS) add('Layout', `Set every block to: ${p.label}`, () => st().assignAllBlocks(p.kind), { keywords: 'program zone' });
   add('Layout', 'Leave every block unassigned', () => st().assignAllBlocks(null));
   for (const m of [['as-of-right', 'As of right'], ['flex', 'Flex within zoning'], ['relief', 'Relief / variance']] as const) {

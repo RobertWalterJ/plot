@@ -34,6 +34,7 @@ export function gisLayerSet(doc: Doc, src: ExportSource): GisLayerSet {
     lots: { lots: f.lots, remnants: f.remnants },
     houses: housesOf(f.lots).houses.filter((h) => f.lots.find((l) => l.id === h.lot)?.status !== 'action'),
     walkways: f.walkways,
+    lanes: f.lanes,
     openSpace: f.openSpace,
     massings: f.massings,
     typologyLabels: src.typologyLabels,

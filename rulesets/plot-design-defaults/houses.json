@@ -292,6 +292,58 @@
       },
       "status": "open-question",
       "value": 9
+    },
+    {
+      "id": "design.house.lane.garage.depth",
+      "title": "Depth of a garage at the lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Lane blocks in Cornell, Markham, measured from open map data (reviewed as precedent, December 2026)",
+        "clause": "Garages at the rear lane",
+        "text": "Garages at the lane are 7.0 to 7.3 m deep, roof edge to roof edge."
+      },
+      "status": "open-question",
+      "value": 7
+    },
+    {
+      "id": "design.house.lane.garage.width",
+      "title": "Width of a two-car garage at the lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Lane blocks in Cornell, Markham, measured from open map data (reviewed as precedent, December 2026)",
+        "clause": "Garages at the rear lane",
+        "text": "Garages at the lane are 5.6 to 6.8 m wide, roof edge to roof edge."
+      },
+      "status": "open-question",
+      "value": 5.6
+    },
+    {
+      "id": "design.house.lane.garage.setback",
+      "title": "Garage to the lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Lane blocks in Cornell, Markham, measured from open map data (reviewed as precedent, December 2026)",
+        "clause": "Garages at the rear lane",
+        "text": "Garages at the lane stand 0.3 to 0.5 m from the lane line. Zoning by-laws differ on this; the one that governs comes first."
+      },
+      "status": "open-question",
+      "value": 0.5
+    },
+    {
+      "id": "design.house.lane.yard",
+      "title": "House to garage at the lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Lane blocks in Cornell, Markham, measured from open map data (reviewed as precedent, December 2026)",
+        "clause": "Yard between house and garage",
+        "text": "The yard between the house and its garage is 6.0 to 6.9 m deep."
+      },
+      "status": "open-question",
+      "value": 6
     }
   ]
 }

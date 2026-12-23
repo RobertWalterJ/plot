@@ -45,5 +45,33 @@
       { "id": "3", "name": "Compact", "at": 0, "entry": 1.6, "porch": 1.6, "rearStep": 0, "rearShare": 0 },
       { "id": "4", "name": "Short", "depth": 9.4, "entry": 1.5, "porch": 1.5, "rearStep": 0, "rearShare": 0 }
     ]
+  },
+  "lane": {
+    "about": "Homes on a rear lane: the front door is on the street, and the garage is a building of its own that opens straight onto the lane, past the back yard. There is no garage in the house and no driveway. Depths are roof outlines of 15.4 to 16.5 m measured in Cornell, Markham, less an assumed 0.5 m of eaves front and back. A model with a `depth` is a short one, shallower than any measured.",
+    "credit": ["Map data from OpenStreetMap contributors (ODbL)."],
+    "detached": {
+      "storeys": 2,
+      "widths": [5.4, 6, 6.6, 7.3, 7.9, 8.4, 8.9, 9.5, 10, 10.6, 11.3, 12.2, 13.1, 13.7],
+      "depths": [{ "upTo": 14, "from": 14.4, "to": 15.5, "source": "lots 8 to 11 m wide in Cornell, Markham" }],
+      "models": [
+        { "id": "L1", "name": "Porch and yard", "lane": true, "at": 0.5, "entry": 0, "porch": 1.8, "rearStep": 0, "rearShare": 0 },
+        { "id": "L2", "name": "Breakfast room", "lane": true, "at": 1, "entry": 0, "porch": 1.6, "rearStep": 1.8, "rearShare": 0.45 },
+        { "id": "L3", "name": "Compact", "lane": true, "at": 0, "entry": 0, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+        { "id": "L4", "name": "Short", "lane": true, "depth": 11.5, "entry": 0, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+        { "id": "L5", "name": "Wide and short", "lane": true, "depth": 9.4, "widthFrom": 7.3, "entry": 0, "porch": 1.5, "rearStep": 0, "rearShare": 0 }
+      ]
+    },
+    "attached": {
+      "storeys": 3,
+      "widths": [5.7, 6.1, 6.6, 7.1, 7.6],
+      "depths": [{ "upTo": 9, "from": 14.4, "to": 15.5, "source": "lots 6 m wide in Cornell, Markham; three storeys as in rear-lane townhouse plans in Oakville" }],
+      "models": [
+        { "id": "L1", "name": "Porch and yard", "lane": true, "at": 0.5, "entry": 0, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+        { "id": "L2", "name": "Breakfast room", "lane": true, "at": 1, "entry": 0, "porch": 1.5, "rearStep": 1.5, "rearShare": 0.45 },
+        { "id": "L3", "name": "Compact", "lane": true, "at": 0, "entry": 0, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+        { "id": "L4", "name": "Short", "lane": true, "depth": 11.5, "entry": 0, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+        { "id": "L5", "name": "Very short", "lane": true, "depth": 9.4, "entry": 0, "porch": 1.5, "rearStep": 0, "rearShare": 0 }
+      ]
+    }
   }
 }

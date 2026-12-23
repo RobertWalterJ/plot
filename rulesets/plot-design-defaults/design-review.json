@@ -123,6 +123,19 @@
       },
       "status": "open-question",
       "value": 0
+    },
+    {
+      "id": "design.review.lots.lane",
+      "title": "Lots in a lane block that do not reach the lane",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot SPEC.md section 7.5",
+        "clause": "7.5 Rear lanes",
+        "text": "On a block with a rear lane every garage opens onto the lane and no driveway crosses the street front. A lot there that does not reach the lane needs a driveway on the street."
+      },
+      "status": "open-question",
+      "value": 0
     }
   ]
 }

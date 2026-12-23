@@ -182,7 +182,7 @@ export function Canvas() {
     if (sheetDrawing) return drawingSegments(sheetDrawing);
     const f = subMode ? sub.fabric : undefined, rings: (readonly Pt[])[] = [doc.boundary];
     if (f) {
-      rings.push(...f.lots.map((l) => l.polygon.outer), ...f.remnants.map((r) => r.polygon.outer), ...f.massings.map((m) => m.polygon.outer), ...f.openSpace.map((p) => p.outer), ...f.walkways.flatMap((w) => w.polygon.map((p) => p.outer)));
+      rings.push(...f.lots.map((l) => l.polygon.outer), ...f.remnants.map((r) => r.polygon.outer), ...f.massings.map((m) => m.polygon.outer), ...f.openSpace.map((p) => p.outer), ...f.walkways.flatMap((w) => w.polygon.map((p) => p.outer)), ...f.lanes.flatMap((l) => l.polygon.map((p) => p.outer)));
       for (const b of f.placed ?? []) rings.push(...(b.plan || b.town ? (blockSitePlan(b, []).buildings ?? []).map((x) => x.footprint.outer) : []));
     }
     if (subMode) for (const p of sub.roads?.row ?? []) rings.push(p.outer, ...p.holes);
@@ -381,6 +381,7 @@ export function Canvas() {
                   flexLots, highlight: new Set(highlight), isolate: isolateSet,
                   showNumbers: showNumbers && viewId !== 'grading', showEnvelopes, showCentrelines, showBlockLabels, showHouses, hoverBlock,
                   walkways: sub.fabric?.walkways ?? [],
+                  lanes: sub.fabric?.lanes ?? [],
                   openSpace: sub.fabric?.openSpace ?? [],
                   massings: sub.fabric?.massings ?? [],
                   gradient: sub.fabric?.gradient ?? null,

@@ -67,6 +67,8 @@ export interface StreetLayoutInput extends CurvilinearInput {
   /** Least distance along a street between two junctions on opposite sides that do not line up (m): a design spacing (rulesets/OPEN_QUESTIONS.md). */
   junctionSpacing: number;
   grid?: GridStyle;
+  /** Rear lanes on: the lane and the lots beside it (m), for the grid to space its blocks by. */
+  lanes?: { width: number; lotDepth: number; least: number; most: number };
   cluster?: ClusterStyle;
   /** No-build land (the survey's limit-line areas, the person's own open space): no street enters it, in any style, and lots back onto it. */
   noBuild?: readonly Polygon[];
@@ -805,9 +807,22 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const site = developable(input.site, reserved);
   const openSpace = reserved.map((p) => ({ polygon: p, use: 'park' as const }));
   if (!g || !(g.blockLength > 0)) return { centrelines: [], notes: ['No block length is set for the grid.'], openSpace, tiers: { through: 0, crescents: 0, courts: 0 } };
-  const d = input.lotDepth, w = input.local.width;
+  const w = input.local.width, own = gridBearing(site, g, input.accessPoints);
+  // With rear lanes the blocks inside the perimeter are two lane lots and the lane deep, and half of the wider through street (SPEC 7.5).
+  const ln = input.lanes, more = ln ? ln.width + w + Math.max(0, input.collector.width - w) / 2 : 0, band = ln ? [2 * ln.lotDepth + more, 2 * ln.least + more, 2 * ln.most + more] as const : null;
+  // Where they do not go evenly into the site, the lots round its edge give up a little depth.
+  const goes = (bearing: number, depth: number, least: number) => {
+    const at = offset([polygon(site.outer.map((p) => rotatePt(p, -bearing)))], -(depth + w / 2)).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
+    if (!at || !band) return false;
+    const b = bounds(at.outer), span = b.maxY - b.minY, n = Math.max(1, Math.round(span / band[0]));
+    return [n, n + 1, n - 1].some((k) => k >= 1 && span / k >= least - 1e-6 && span / k <= band[2]);
+  };
+  const give = [0, 1 / 3, 2 / 3, 1].map((k) => input.lotDepth * (1 - k * SEARCH.squeeze));
+  // Where no depth works on the grid's own bearing, the rows run the other way, unless the person set the bearing.
+  const bearings = band && typeof g.orientation !== 'number' ? [own, own + Math.PI / 2] : [own];
+  const rows = band ? bearings.flatMap((b) => { const x = give.find((k) => goes(b, k, band[0])) ?? give.find((k) => goes(b, k, band[1])); return x === undefined ? [] : [{ b, d: x }]; })[0] : undefined;
+  const a = rows?.b ?? own, d = rows?.d ?? input.lotDepth;
   const max = Math.max(d, input.maxLotDepth ?? d);
-  const a = gridBearing(site, g, input.accessPoints);
   // The perimeter: the outer ring of the site, a lot depth and half a street in; each park, half a street out.
   const outerOnly = polygon(site.outer);
   const inset = offset([outerOnly], -(d + w / 2)), holes = site.holes.map((h) => polygon(h));
@@ -828,7 +843,7 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
     for (const k of [n, n + 1, n - 1, n + 2]) if (k >= 1 && span / k >= lo && span / k <= hi) return span / k;
     return span / n;
   };
-  const across = fit(bb.maxY - bb.minY, 2 * d + w, 2 * d * (1 - SEARCH.squeeze) + w, 2 * max + w);
+  const across = band ? fit(bb.maxY - bb.minY, ...band) : fit(bb.maxY - bb.minY, 2 * d + w, 2 * d * (1 - SEARCH.squeeze) + w, 2 * max + w);
   const along = fit(bb.maxX - bb.minX, g.blockLength, g.blockLength * (1 - SEARCH.squeeze), g.blockLength * (1 + SEARCH.squeeze));
   const out: Centreline[] = [];
   const lines: { kind: 'long' | 'cross'; at: number; u: Pt; v: Pt }[] = [];
@@ -861,7 +876,7 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const centrelines = bound.centrelines.map((c, i) => ({ ...c, id: c.futureConnection ? `F${i + 1}` : `G${i + 1}` }));
   return {
     centrelines,
-    notes: bound.notes,
+    notes: band && !rows ? [...bound.notes, 'This site does not divide into rows deep enough for lots on both sides of a lane, so the grid is laid out without room for lanes.'] : bound.notes,
     openSpace,
     tiers: { through: centrelines.filter((c) => c.roadClass === input.collector.roadClass).length, crescents: loops.length, courts: centrelines.filter((c) => c.culDeSac).length },
   };

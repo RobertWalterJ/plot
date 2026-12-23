@@ -2,6 +2,7 @@
  * The saved project shape and the pure edits made to it. The store wraps
  * these in undoable commands; keeping them here makes them testable.
  */
+import { laneLimit } from '../principles/lanes.ts';
 import { sanitiseBrief, sanitisePlanned, type BriefItem, type PlannedBlock } from './brief.ts';
 import { intersection, polygon, polygonArea, totalArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { MixBasis, Typology } from '../generators/lots/index.ts';
@@ -54,6 +55,8 @@ export interface Principles {
   pattern: string | null;
   grid: { spacingX: number; spacingY: number; angle: number };
   midblock: { on: boolean; maxBlockLength: number; walkwayWidth: number };
+  /** Rear lanes (SPEC 7.5): on for the layout, a width used only where the road standards have no lane class, and the blocks set by hand. */
+  lanes: { on: boolean; width: number; blocks: Record<string, boolean> };
   cluster: { on: boolean; share: number };
   tod: {
     on: boolean;
@@ -88,6 +91,7 @@ export function defaultPrinciples(): Principles {
     pattern: null,
     grid: { spacingX: base.streets.spacing[0], spacingY: base.streets.spacing[1], angle: base.streets.angle ?? 0 },
     midblock: { on: false, ...DEFAULTS.principles.midblock },
+    lanes: { on: false, width: laneLimit('width'), blocks: {} },
     cluster: { on: false, share: DEFAULTS.principles.clusterShare },
     tod: {
       on: false, station: null,
@@ -108,6 +112,7 @@ export function mergePrinciples(r: Partial<Principles> | undefined): Principles 
     pattern: r.pattern ?? null,
     grid: { ...b.grid, ...r.grid },
     midblock: { ...b.midblock, ...r.midblock },
+    lanes: { ...b.lanes, ...r.lanes, blocks: { ...r.lanes?.blocks } },
     cluster: { ...b.cluster, ...r.cluster },
     tod: { ...b.tod, ...r.tod },
     massing: { ...b.massing, ...r.massing },

@@ -55,7 +55,7 @@ function make(viewId: ViewId, src: ExportSource, s: ExportSettings, o: SheetOpti
     const lots = lotResultOf(src.fabric);
     if (viewId === 'draft-plan') {
       const r = buildDraftPlanSheet({
-        plain, site: src.site, roads: src.roads, lots, walkways: src.fabric.walkways, openSpace: src.fabric.openSpace,
+        plain, site: src.site, roads: src.roads, lots, walkways: src.fabric.walkways, lanes: src.fabric.lanes, openSpace: src.fabric.openSpace,
         blockUnits: Object.fromEntries((src.fabric.placed ?? []).map((b) => [b.id, b.homes])),
         title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet }, typologyLabels: src.typologyLabels, lotTable: o.lotTable, surveyNotes: src.surveyNotes,
       });
@@ -66,7 +66,7 @@ function make(viewId: ViewId, src: ExportSource, s: ExportSettings, o: SheetOpti
     }
     if (viewId === 'registered-plan') {
       const r = buildRegisteredPlanSheet({
-        plain, site: src.site, roads: src.roads, lots, walkways: src.fabric.walkways, openSpace: src.fabric.openSpace,
+        plain, site: src.site, roads: src.roads, lots, walkways: src.fabric.walkways, lanes: src.fabric.lanes, openSpace: src.fabric.openSpace,
         lroDivision: o.lroDivision || undefined, purposeLabels: o.purposeLabels, areaLabels: o.purposeLabels ? 'inline' : 'none', title: { date: t.date }, surveyNotes: src.surveyNotes,
       });
       return {

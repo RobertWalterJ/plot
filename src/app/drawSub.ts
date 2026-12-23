@@ -77,6 +77,8 @@ export interface SubScene {
   selectedStreet?: string;
   violatedLots: boolean;
   walkways: { id: string; centreline: { x: number; y: number }[]; polygon: Polygon[] }[];
+  /** Rear lanes, drawn as street. */
+  lanes: { centreline: { x: number; y: number }[]; polygon: Polygon[] }[];
   openSpace: Polygon[];
   massings: PlacedMassing[];
   gradient: BlockGradientOut[] | null;
@@ -206,13 +208,14 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.strokeStyle = C.outline;
     for (const h of homes) {
       const base = C.typology[(s.typologyIndex.get(seen.get(h.lot)!.typology) ?? 0) % C.typology.length]!;
-      fillPolys(g, [h.driveway], v, C.parking);
+      if (h.driveway) fillPolys(g, [h.driveway], v, C.parking);
       fillPolys(g, [h.footprint], v, mixHex(base, C.bg, 0.8));
       fillPolys(g, [h.garage], v, mixHex(base, C.bg, 0.5));
       fillPolys(g, [h.porch], v, C.bg);
       g.beginPath();
       ringPath(g, h.footprint.outer, v);
       ringPath(g, h.porch.outer, v);
+      if (h.access === 'lane') ringPath(g, h.garage.outer, v);
       g.stroke();
     }
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, homes.map((h) => h.door), v, C.ink);
@@ -368,6 +371,20 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.beginPath();
     (s.smooth?.get(street.id) ?? street.points).forEach((p, i) => { const q = worldToScreen(p, v); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
     g.stroke();
+  }
+
+  // Rear lanes as streets, with their centrelines when those are on.
+  for (const l of s.lanes) {
+    fillPolys(g, l.polygon, v, C.road);
+    g.lineWidth = 0.7;
+    g.strokeStyle = C.outline;
+    for (const p of l.polygon) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+    if (!s.showCentrelines) continue;
+    g.setLineDash([8, 4]);
+    g.beginPath();
+    l.centreline.forEach((p, i) => { const q = worldToScreen(p, v); if (i === 0) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); });
+    g.stroke();
+    g.setLineDash([]);
   }
 
   // Walkways as paths.

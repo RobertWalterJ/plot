@@ -42,6 +42,7 @@
  * - division numbers for the LRO come from the input; the names table is from
  *   O. Reg. 549/20 and 550/20 as quoted in the report.
  */
+import { drawLanes, type PlanLane } from './lanes.ts';
 import { bounds, pointInPolygon, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { LotResult } from '../generators/lots/index.ts';
@@ -95,6 +96,7 @@ export interface RegisteredPlanSheetInput {
   roads: RoadResult;
   lots: LotResult;
   walkways?: MidblockResult['walkways'];
+  lanes?: readonly PlanLane[];
   openSpace?: Polygon[];
   legal?: LegalDescription & { localMunicipality?: string };
   /** Land registry division number, e.g. 66; the plan number box reads "PLAN 66M-____". */
@@ -488,7 +490,8 @@ function drawBody(
     const w2 = r.width / 2;
     s.dim('dims', { x: m.x - n.x * w2, y: m.y - n.y * w2 }, { x: m.x + n.x * w2, y: m.y + n.y * w2 }, 0, hB, fmt2(r.width));
   });
-  legend.add({ id: 'centre', label: 'STREET CENTRELINE', swatch: { kind: 'line', layer: 'roadCentre' } });
+  drawLanes(s, input.lanes, hD);
+  legend.add({ id: 'centre', label: input.lanes?.length ? 'STREET OR LANE CENTRELINE' : 'STREET CENTRELINE', swatch: { kind: 'line', layer: 'roadCentre' } });
 
   // Lot and block numbers with areas.
   const rowSegs = segsOf(input.roads.row);

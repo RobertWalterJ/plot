@@ -1,5 +1,7 @@
 import { useStore } from '../store.ts';
+import { bindingFor } from '../docmodel.ts';
 import { patchPrinciples } from '../pattern.ts';
+import { laneStandard } from '../rulesets.ts';
 
 function Num({ label, value, onChange, testid, step = 'any' }: { label: string; value: number | null | undefined; onChange: (v: number | null) => void; testid?: string; step?: string }) {
   return (
@@ -14,8 +16,8 @@ export function PrinciplesPanel() {
   const doc = useStore((s) => s.doc);
   const placing = useStore((s) => s.placingStation);
   const st = useStore.getState;
-  const p = doc.principles;
-  const set = <K extends 'midblock' | 'cluster' | 'tod' | 'massing' | 'metrics'>(section: K, patch: Partial<(typeof p)[K]>) =>
+  const p = doc.principles, standard = laneStandard(bindingFor(doc, doc.zones.id).presetIds);
+  const set = <K extends 'midblock' | 'lanes' | 'cluster' | 'tod' | 'massing' | 'metrics'>(section: K, patch: Partial<(typeof p)[K]>) =>
     st().setPrinciples('Principles', patchPrinciples(p, section, patch), `pr:${section}:${Object.keys(patch).join(',')}`);
   const mixNum = (which: 'coreMix' | 'edgeMix', id: string, v: number | null) => set('tod', { [which]: { ...p.tod[which], [id]: v ?? 0 } });
 
@@ -29,6 +31,15 @@ export function PrinciplesPanel() {
           <Num label="Max block length (m)" value={p.midblock.maxBlockLength} onChange={(v) => set('midblock', { maxBlockLength: v ?? 0 })} testid="pr-maxblock" />
           <Num label="Walkway width (m)" value={p.midblock.walkwayWidth} onChange={(v) => set('midblock', { walkwayWidth: v ?? 0 })} testid="pr-walkway" />
         </div>
+      )}
+
+      <label className="check"><input type="checkbox" checked={p.lanes.on} onChange={(e) => set('lanes', { on: e.target.checked })} data-testid="pr-lanes" /> Rear lanes</label>
+      {p.lanes.on && (
+        <>
+          <p className="muted small">Homes front the streets on both sides of the block and their garages open onto the lane between them, with no driveways. Lots round the edge of the site keep their garages at the street. Select a block to turn its lane off.</p>
+          <button onClick={() => st().setLayoutStyle('grid')} title="Replace the streets with a grid whose blocks are deep enough for a lane" data-testid="lanes-grid">Lay out a grid for lanes</button>
+          {standard ? <p className="muted small" data-testid="lane-width">{standard.width} m wide, from the road standards.</p> : <Num label="Lane width (m), user input" value={p.lanes.width} onChange={(v) => { if (v) set('lanes', { width: v }); }} testid="pr-lane-width" />}
+        </>
       )}
 
       <label className="check"><input type="checkbox" checked={p.cluster.on} onChange={(e) => set('cluster', { on: e.target.checked })} data-testid="pr-cluster" /> Cluster open space</label>

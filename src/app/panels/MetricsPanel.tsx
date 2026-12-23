@@ -6,6 +6,7 @@ const pct = (n: number) => `${n.toFixed(1)}%`;
 export function MetricsPanel() {
   const m = useStore((s) => s.sub.fabric?.principles);
   const walkways = useStore((s) => s.sub.fabric?.walkways.length ?? 0);
+  const lanes = useStore((s) => s.sub.fabric?.lanes.length ?? 0);
   const radii = useStore((s) => s.doc.principles.metrics.walkshedRadii);
   const station = useStore((s) => s.doc.principles.tod.station);
   const maxBlock = useStore((s) => s.doc.principles.midblock.maxBlockLength);
@@ -25,6 +26,7 @@ export function MetricsPanel() {
         <dt>Route directness{station ? ' to station' : ''}</dt><dd data-testid="m-directness">{m.directness === null ? (station ? 'No route' : 'Place a station') : m.directness.toFixed(2)}</dd>
         <dt>Block faces within {maxBlock} m</dt><dd data-testid="m-faces">{pct(m.faces.percent)} ({m.faces.compliant} of {m.faces.total})</dd>
         <dt>Mid-block connections</dt><dd data-testid="m-walkways">{walkways}</dd>
+        {lanes > 0 && <><dt>Rear lanes</dt><dd data-testid="m-lanes">{lanes}</dd></>}
         <dt>Longest block face</dt><dd>{Math.round(m.faces.maxLength)} m</dd>
         <dt>Site in common open space</dt><dd data-testid="m-open">{pct(m.openSpaceShare * 100)}</dd>
         <dt>Lots within {parkRadius} m of open space</dt><dd data-testid="m-park">{m.parkShare === null ? 'No open space' : pct(m.parkShare * 100)}</dd>

@@ -59,8 +59,8 @@ export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric
   const blocks = doc.zones.children.filter((c) => c.kind === 'block');
   const area = (kind: string) => blocks.filter((b) => b.program?.kind === kind).reduce((a, b) => a + polygonArea(b.geometry), 0);
   const takeouts: TakeoutInput[] = [];
-  const rowArea = sumArea(roads.row);
-  if (rowArea > 0) takeouts.push({ kind: 'row', area: { value: rowArea, from: 'layout', ref: 'rights-of-way' } });
+  const rowArea = sumArea(roads.row) + fabric.lanes.reduce((a, l) => a + sumArea(l.polygon), 0);
+  if (rowArea > 0) takeouts.push({ kind: 'row', area: { value: rowArea, from: 'layout', ref: fabric.lanes.length ? 'rights-of-way and lanes' : 'rights-of-way' } });
   const walk = fabric.walkways.reduce((a, w) => a + sumArea(w.polygon), 0);
   if (walk > 0) takeouts.push({ kind: 'walkway', area: { value: walk, from: 'layout', ref: 'mid-block walkways' } });
   // Park blocks the street layout reserved or the lot fabric laid out count as park land (parkland audit); landscape

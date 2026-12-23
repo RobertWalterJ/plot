@@ -17,7 +17,7 @@
  *
  * Pure functions, metres. Settings named below are geometric or search settings; planning limits come from the caller.
  */
-import { closestOnSegment, difference, polygonArea, pt, union, type Polygon, type Pt } from '../../geometry/index.ts';
+import { bounds, closestOnSegment, difference, intersection, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../../geometry/index.ts';
 import { cellsOf, cleanOutline, collapseShortEdges, frontageChains, straightenWalls, type CellSettings, type Chain } from './cells.ts';
 
 /** Coordinates are rounded to the boolean lattice (Clipper's six decimals), so pieces cut here join exactly. */
@@ -28,6 +28,10 @@ const SNAP = 1e-3;
 const SMOOTH_SAMPLES = 8;
 /** Two cells' copies of one wall corner lie within this (m): the cell lattice. */
 const WALL_MATCH = 0.05;
+/** The line between two streets has turned to run along one of them where it gains less depth than this share of its length: a search setting. */
+const RUNS_ALONG = 0.2;
+/** The share of a corner lot's side that the rounding of the street corner may take: a search setting. */
+const CORNER_SHARE = 0.25;
 /** Spacing of the samples that measure a strip at its setback (m): a search setting. */
 const MEASURE_STEP = 0.25;
 /** Side lot lines meeting the back closer than this along it (m) leave no lot between them: a drawing tolerance. */
@@ -263,18 +267,41 @@ function project(pts: readonly Pt[], q: Pt): number {
   return at;
 }
 
-/** The far end of the line two cells share from a corner point `c`: the point of `ring`, also a point of `other`, farthest from c. */
-function wallEnd(ring: readonly Pt[], other: readonly Pt[], c: Pt): Pt {
+/**
+ * The far end of the line two cells share from a corner point `c`: the point of `ring`, also a point of `other`, farthest
+ * from c. Where that is `beyond`, the next corner along the street (the two streets meet at both ends of the block, and
+ * the line between them runs from one corner to the other), it is where the line has turned to run along the street instead.
+ */
+function wallEnd(ring: readonly Pt[], other: readonly Pt[], c: Pt, beyond: Pt): Pt {
   // The cells' lattice may leave a shared corner a few millimetres apart in the two rings, and a crumb beside it.
   const shared = (q: Pt) => other.some((o) => len(o, q) <= WALL_MATCH);
   if (!ring.some((q) => len(q, c) <= WALL_MATCH && shared(q))) return c;
   let last = c, far = WALL_MATCH;
   for (const q of ring) if (shared(q) && len(q, c) > far) { far = len(q, c); last = q; }
-  return last;
+  if (len(last, beyond) > WALL_MATCH || last === c) return last;
+  const wall = ring.filter(shared).map((q) => ({ q, d: closestOnSegment(q, c, beyond).dist })).sort((x, y) => len(x.q, c) - len(y.q, c));
+  return wall.find((w, k) => w.d > WALL_MATCH && wall.slice(k + 1).every((v) => v.d - w.d <= RUNS_ALONG * len(v.q, w.q)))?.q ?? last;
 }
 
 /** Length of a cell's ring along a chain, area over it: the cell's mean depth (m). */
 const meanDepth = (poly: Polygon, chain: Chain) => polygonArea(poly) / Math.max(1e-9, cumulative(chain.pts).at(-1)!);
+
+/**
+ * The mean depth of a cell behind the middle of its street's longest straight, past the corners (m), or 0 where that is
+ * shorter than a row is deep. A street that curls round the ends of a block has little land behind its bends, and the
+ * street across the block loses its corners to it, so either one's mean depth over its whole length reads too shallow
+ * for the row its straight has room for.
+ */
+function middleDepth(poly: Polygon, chain: Chain, corner: number): number {
+  let k = 0;
+  for (let i = 1; i + 1 < chain.pts.length; i++) if (len(chain.pts[i]!, chain.pts[i + 1]!) > len(chain.pts[k]!, chain.pts[k + 1]!)) k = i;
+  const a = chain.pts[k]!, b = chain.pts[k + 1]!, L = len(a, b), width = L - 2 * corner;
+  if (width < corner) return 0;
+  const u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L }, box = bounds(poly.outer), far = box.maxX - box.minX + box.maxY - box.minY;
+  // The block lies to the left of its street line.
+  const at = (s: number, d: number): Pt => ({ x: a.x + u.x * s - u.y * d, y: a.y + u.y * s + u.x * d });
+  return totalArea(intersection([poly], [{ outer: [at(corner, 0), at(L - corner, 0), at(L - corner, far), at(corner, far)], holes: [] }])) / width;
+}
 
 /**
  * A block's frontage strips (steps 1 to 3 above). The strips and the leftover land partition the block exactly
@@ -303,7 +330,8 @@ export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSet
     const cellOf = new Map(cells.cells.map((c) => [c.chain, c]));
     const depthOf = (i: number) => { const c = cellOf.get(i); return c ? meanDepth(c.poly, chains[i]!) : 0; };
     const weak = active.filter((i) => lengthOf[i]! < s.minFrontage || depthOf(i) < s.minDepth);
-    if (!weak.length) break;
+    // Every street that reads too shallow has room for a row behind its straight: they all keep their lots.
+    if (weak.every((i) => lengthOf[i]! >= s.minFrontage && cellOf.has(i) && middleDepth(cellOf.get(i)!.poly, chains[i]!, s.minDepth) >= s.minDepth)) break;
     // The shallowest goes first; the cells are found again without it.
     const out = weak.sort((a, b) => depthOf(a) - depthOf(b) || lengthOf[a]! - lengthOf[b]!)[0]!;
     // Never the last chain of a block: a block with one street keeps it.
@@ -323,8 +351,13 @@ export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSet
   }));
   // A cell that does not reach its own street (a lattice crumb) fronts nothing: its land is leftover.
   for (let k = strips.length - 1; k >= 0; k--) if (strips[k]!.front.length < 2) strips.splice(k, 1);
+  // Where the same two streets meet at both corners of the block, the line between them starts and ends on the street, and
+  // drawn straight it would lie along the street and take the whole row behind it.
+  const round = chains.some((c, i) => active.includes(i) && c.start.kind === 'corner' && c.end.kind === 'corner' && c.start.other === c.end.other && c.start.other !== i && active.includes(c.start.other));
   // Corner squares between two chains that both front lots go to the longer chain (step 3).
   const byChain = new Map(strips.map((x) => [x.chain, x]));
+  // Each corner is read from the cells as they were found, whichever corner of the block is settled first.
+  const found = new Map(strips.map((x) => [x, { ring: x.ring, front: x.front }]));
   for (const i of active) {
     const c = chains[i]!;
     const j = c.end.other;
@@ -354,14 +387,17 @@ export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSet
     // The longer chain keeps the corner; the other gives up its piece out to the foot of the wall's far end.
     const iKeeps = (lengthOf[i]! >= lengthOf[j]!) !== !!how.shortKeeps;
     const keep = iKeeps ? si : sj, give = iKeeps ? sj : si;
-    const T = wallEnd(give.ring, keep.ring, corner);
+    const T = wallEnd(found.get(give)!.ring, found.get(keep)!.ring, corner, found.get(give)!.front.at(iKeeps ? -1 : 0)!);
     if (key(T) === key(corner)) { keep[iKeeps ? 'end' : 'start'] = 'corner'; give[iKeeps ? 'start' : 'end'] = 'side'; continue; }
     const gl = cumulative(give.front).at(-1)!;
     const station = project(give.front, T); // arc length along the giving strip's front
     const footLen = iKeeps ? station : gl - station;
-    // Only a clean street corner: the giving street straight out to the foot, which lies within the corner reach.
-    const near = give.front.filter((q) => { const a = project(give.front, q); return iKeeps ? a <= station + 1e-9 : a >= station - 1e-9; });
-    const ends = iKeeps ? [give.front[0]!, stationPoint(give.front, station)] : [stationPoint(give.front, station), give.front[give.front.length - 1]!];
+    // Only a clean street corner: the giving street straight out to the foot, which lies within the corner reach. Where
+    // the same two streets meet at the block's other corner too, the rounding of the corner itself does not count: the
+    // line between them has no other way out, and one that ran on to the street would take the giving street's whole row.
+    const twice = round && chains[i]!.start.other === j, from = twice ? footLen * CORNER_SHARE : 0;
+    const near = give.front.filter((q) => { const a = project(give.front, q); return iKeeps ? a >= from && a <= station + 1e-9 : a <= gl - from && a >= station - 1e-9; });
+    const ends = iKeeps ? [stationPoint(give.front, from), stationPoint(give.front, station)] : [stationPoint(give.front, station), stationPoint(give.front, gl - from)];
     const bent = near.some((q) => closestOnSegment(q, ends[0]!, ends[1]!).dist > s.straightTolerance);
     if (!bent && footLen <= s.cornerReach && join(keep, give, iKeeps, station)) continue;
     // Else the line between the two cells stays, if it is near enough square to both streets. A line further off
@@ -380,7 +416,7 @@ export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSet
   }
   // Short edges between strips (cell lattice steps, near-duplicate points) are collapsed, the same in every strip.
   // The lines between strips are made straight where the strips still partition the block (one rear line, straight side walls).
-  const tidy = collapseShortEdges(straightenWalls(strips.map((x) => x.ring), outline, how.bentRear ? s.straightTolerance : s.rearTolerance, s.straightTolerance, how.bentRear ? s.straightTolerance : Infinity), outline, s.minEdge);
+  const tidy = collapseShortEdges(straightenWalls(strips.map((x) => x.ring), outline, how.bentRear ? s.straightTolerance : s.rearTolerance, s.straightTolerance, how.bentRear || round ? s.straightTolerance : Infinity), outline, s.minEdge);
   const fronts = strips.map((x, k) => {
     const ring = tidy[k]!, i0 = ring.findIndex((q) => key(q) === key(x.front[0]!)), last = key(x.front[x.front.length - 1]!);
     if (i0 < 0) return null;

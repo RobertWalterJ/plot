@@ -21,7 +21,7 @@ export function SitingPlan({ lot, house }: { lot: Lot; house: House }) {
       <svg viewBox={`0 0 ${WIDTH} ${high.toFixed(0)}`} role="img" aria-label={`Siting plan of lot ${lot.number}`}>
         <polygon className="siting-lot" points={ring(lot.polygon.outer)} />
         {lot.envelope && <polygon className="siting-envelope" points={ring(lot.envelope.outer)} />}
-        <polygon className="siting-drive" points={ring(house.driveway.outer)} />
+        {house.driveway && <polygon className="siting-drive" points={ring(house.driveway.outer)} />}
         <polygon className="siting-house" points={ring(house.footprint.outer)} />
         <polygon className="siting-garage" points={ring(house.garage.outer)} />
         <polygon className="siting-porch" points={ring(house.porch.outer)} />

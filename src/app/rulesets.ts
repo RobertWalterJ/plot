@@ -1,5 +1,5 @@
 import index from '../../rulesets/index.json';
-import { combineRulesets, loadRuleset, type LoadedRuleset } from '../rules/index.ts';
+import { combineRulesets, loadRuleset, resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
 import { loadCustoms, type CustomEntry, type RulesetKind } from './customRulesets.ts';
 
 export interface Preset {
@@ -75,6 +75,15 @@ export function loadCombined(ids: string[]): LoadedRuleset {
 }
 
 /** The road classes the engineering ruleset knows (the enum on the right-of-way rule's input). */
+/** What road standards call a rear lane. */
+export const LANE_CLASSES = ['rear-lane', 'laneway'];
+/** The rear lane's right-of-way in the road standards, or null where they have no lane class. */
+export function laneStandard(presetIds: string[]): { roadClass: string; width: number } | null {
+  const rules = loadCombined(presetIds), roadClass = roadClasses(presetIds).find((c) => LANE_CLASSES.includes(c));
+  const width = roadClass ? resolveIfApplicable(rules, 'road.row.width', { roadClass })?.value : undefined;
+  return width ? { roadClass: roadClass!, width } : null;
+}
+
 export function roadClasses(presetIds: string[]): string[] {
   try {
     const rule = loadCombined(presetIds).rules.get('road.row.width')?.rule;

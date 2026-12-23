@@ -58,7 +58,7 @@ Data and services
 
 - Map tiles, when the user switches the map on: (c) OpenStreetMap contributors, data under the Open Database License (ODbL). Attribution is always shown on the map and on any sheet or export that includes the basemap. A user-supplied tile template carries the attribution the user enters.
 - Rulesets transcribe public municipal and provincial documents with a citation on every value; see the source field of each ruleset file.
-- House widths and depths in src/principles/houseModels.json and rulesets/plot-design-defaults/houses.json are Plot's own figures, set from measurements of open building footprint data. Contains information licensed under the Open Government Licence - City of Guelph. Contains City of Brampton open data (CC BY). No footprint from either set is included.
+- House widths and depths in src/principles/houseModels.json and rulesets/plot-design-defaults/houses.json are Plot's own figures, set from measurements of open building footprint data. Contains information licensed under the Open Government Licence - City of Guelph. Contains City of Brampton open data (CC BY). The lane block sizes in rulesets/plot-design-defaults/lanes.json and houses.json are set from measurements of York Region open data (parcels and building outlines). No footprint or parcel from any set is included.
 - Fixtures are synthetic unless fixtures/README.md names an open data source and its licence.
 
 Methods

@@ -11,6 +11,8 @@ import { LAYOUT_DEFAULTS, type PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
 import { bufferLine, difference, offset, polygon, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { DEFAULTS } from './defaults.ts';
+import { laneLimit } from '../principles/lanes.ts';
+import { LANE_CLASSES } from './rulesets.ts';
 import { BLOCK_LABELS, blockAsks, plannedFrom, shopSupport, type PlannedBlock } from './brief.ts';
 import { PPU_CATEGORY } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
@@ -161,6 +163,8 @@ export function curvedStreets(
   collector.width = cw; local.width = lw;
   const lotDepth = designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
   const bulb = rules.rules.has('road.culdesac.radius.streetline') ? resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: local.roadClass }) : undefined;
+  // The grid is spaced for its lanes (SPEC 7.5). The other styles keep their depth, and a lane goes where one fits.
+  const ln = doc.principles?.lanes, lanes = ln?.on ? { width: rowWidth(rules, classes.find((x) => LANE_CLASSES.includes(x)) ?? '') ?? ln.width, lotDepth: laneLimit('lotDepth.target'), least: laneLimit('lotDepth.min'), most: laneLimit('lotDepth.max') } : undefined;
   const site = polygon([...doc.boundary]);
   const toStreets = (cs: { points: Pt[]; roadClass: string; corner?: number; culDeSac?: boolean; futureConnection?: boolean }[]): Street[] =>
     cs.map((x) => ({ id: newId('s'), points: x.points, roadClass: x.roadClass, ...(x.corner !== undefined ? { corner: x.corner } : {}), ...(x.culDeSac ? { culDeSac: true } : {}), ...(x.futureConnection ? { futureConnection: true } : {}) }));
@@ -182,7 +186,7 @@ export function curvedStreets(
   const noBuild = noStreetLand(doc);
   const asks = blockAsks(doc.brief ?? [], supportHere(doc));
   const r = proposeStreetLayout({
-    site, collector, local, lotDepth, spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway,
+    site, collector, local, lotDepth, ...(lanes ? { lanes } : {}), spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway,
     ...(accessPoints.length ? { accessPoints } : {}),
     ...(doc.maxLotDepth ? { maxLotDepth: doc.maxLotDepth } : {}),
     style: layout.style, junctionSpacing: layout.junctionSpacing, reserved,
