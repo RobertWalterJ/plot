@@ -22,8 +22,8 @@ type ReviewFabric = Pick<FabricResult, 'lots' | 'massings' | 'placed' | 'walkway
 const STEP = 4, ON = 0.5, LEAST = 12;
 
 /** Points along the outline of a block, with the side each is on. A side runs on through bends too slight to be a corner. */
-function edgePoints(p: Polygon): { at: Pt; side: number }[] {
-  const o = p.outer, n = o.length, out: { at: Pt; side: number }[] = [];
+function edgePoints(p: Polygon): { at: Pt; side: number; length: number }[] {
+  const o = p.outer, n = o.length, out: { at: Pt; side: number; length: number }[] = [];
   const dir = (i: number) => { const a = o[i % n]!, b = o[(i + 1) % n]!; return Math.atan2(b.y - a.y, b.x - a.x); };
   const turn = (i: number) => Math.abs(Math.atan2(Math.sin(dir(i) - dir(i + n - 1)), Math.cos(dir(i) - dir(i + n - 1))));
   const first = Math.max(0, o.findIndex((_, i) => turn(i) > Math.PI / 6));
@@ -31,7 +31,7 @@ function edgePoints(p: Polygon): { at: Pt; side: number }[] {
   for (let k = 0; k < n; k++) {
     const i = (first + k) % n, a = o[i]!, b = o[(i + 1) % n]!, l = Math.hypot(b.x - a.x, b.y - a.y), m = Math.max(1, Math.round(l / STEP));
     if (k && turn(i) > Math.PI / 6) side++;
-    for (let j = 0; j < m; j++) { const t = (j + 0.5) / m; out.push({ at: { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, side }); }
+    for (let j = 0; j < m; j++) { const t = (j + 0.5) / m; out.push({ at: { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, side, length: l / m }); }
   }
   return out;
 }
@@ -41,11 +41,11 @@ export function streetEdges(p: Polygon, streets: ReviewDoc['streets'], row: read
   const near = offset([...row], ON), pts = edgePoints(p), by = new Map<string, number>(), sides = new Map<number, { all: number; on: number }>();
   for (const q of pts) {
     const s = sides.get(q.side) ?? { all: 0, on: 0 };
-    s.all++;
+    s.all += q.length;
     if (near.some((r) => pointInPolygon(q.at, r))) {
-      s.on++;
+      s.on += q.length;
       const street = [...streets].map((x) => ({ id: x.id, d: distToLine(q.at, x.points) })).sort((a, b) => a.d - b.d)[0];
-      if (street) by.set(street.id, (by.get(street.id) ?? 0) + STEP);
+      if (street) by.set(street.id, (by.get(street.id) ?? 0) + q.length);
     }
     sides.set(q.side, s);
   }

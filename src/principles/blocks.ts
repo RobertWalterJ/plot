@@ -6,7 +6,7 @@
  * main street first and the side streets are laid round it; in a grid it takes whole neighbouring street blocks.
  *
  * Shops go beside the busiest way in, then mixed use, apartments and townhouses in turn, so height and traffic step down
- * toward the houses. A park goes toward the middle of the site and a school beside a park. A rough location from the
+ * toward the houses. A park goes toward the middle of the site, on two streets where it can, and a school beside a park. A rough location from the
  * person comes first. A place is judged by its distance from where the use wants to be and by the land it would strand:
  * strips too thin for a row of lots. A block that fits nowhere is reported, never dropped in silence. Pure functions;
  * sizes are arguments (rulesets/plot-design-defaults/blocks.json).
@@ -70,6 +70,10 @@ export const BLOCK_SEARCH = {
   step: 6,
   /** Metres of distance one square lot depth of stranded land is worth. */
   strand: 1200,
+  /** Metres of distance a park or pond open to no second street, and to a street along less than half its edge, is worth. */
+  hidden: 160,
+  /** Least length of edge that counts as fronting a street (m), and the spacing it is measured at. */
+  fronting: 12, sample: 3,
   /** How far off the asked area a block may be, as a share. */
   area: 0.01,
   /** Metres of distance a front this many times longer or shorter than the depth is worth. */
@@ -148,6 +152,27 @@ export function placeBlocks(at: BlockSite, asks: readonly BlockAsk[]): { placed:
   return { placed, missed };
 }
 
+/** Uses meant to be seen from the street, on two sides or along half their edge. */
+const OPEN: readonly BlockUse[] = ['park', 'stormwater'];
+
+/** How far a block is from being open to two streets, or to a street along half its edge: 0 when it is, 1 when no street touches it. */
+export function hidden(at: Pick<BlockSite, 'streets'>, p: Polygon): number {
+  const S = BLOCK_SEARCH, ring = p.outer, on = new Map<BlockStreet, number>(), b = bounds(ring);
+  const near = at.streets.filter((s) => { const c = bounds([...s.line]), r = s.width / 2 + 1; return c.minX - r < b.maxX && c.maxX + r > b.minX && c.minY - r < b.maxY && c.maxY + r > b.minY; });
+  let around = 0, faced = 0;
+  ring.forEach((a, i) => {
+    const q = ring[(i + 1) % ring.length]!, l = dist(a, q), n = Math.max(1, Math.round(l / S.sample));
+    around += l;
+    for (let k = 0; k < n; k++) {
+      const m = pt(a.x + ((q.x - a.x) * (k + 0.5)) / n, a.y + ((q.y - a.y) * (k + 0.5)) / n);
+      const s = near.find((x) => distToLine(m, x.line) < x.width / 2 + 0.5);
+      if (s) { on.set(s, (on.get(s) ?? 0) + l / n); faced += l / n; }
+    }
+  });
+  const sides = [...on.values()].filter((l) => l >= S.fronting).length;
+  return 1 - Math.min(1, Math.max(sides / 2, (2 * faced) / around));
+}
+
 interface Place { cost: number; polygon: Polygon }
 
 /** What a place strands, as metres of distance: strips too thin for a row of lots. */
@@ -168,7 +193,10 @@ function bestPlace(at: BlockSite, free: readonly Polygon[], ask: BlockAsk, away:
       const cheap = cheapCost(ask, away, c);
       // Stranding only adds cost, so a place already dearer than the best needs no cutting.
       if (cheap >= top()) continue;
-      const cost = cheap + stranded(land, c.polygon, d, before);
+      // A park goes where people see it, unless the person said where it goes.
+      const shut = OPEN.includes(ask.use) && !ask.at ? BLOCK_SEARCH.hidden * hidden(at, c.polygon) : 0;
+      if (cheap + shut >= top()) continue;
+      const cost = cheap + shut + stranded(land, c.polygon, d, before);
       if (cost < top()) best = { cost, polygon: c.polygon };
     }
   }

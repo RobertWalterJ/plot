@@ -12,7 +12,7 @@ December 2026. The design guides, community plans, engineering standards, site p
 | 15 m between facing fronts; rows of at most 8 homes and 52 m | Brampton 2015, pp. 17, 20, 25 | `rulesets/plot-design-defaults/townhouse-block.json` |
 | Design review on the Check step: homes on one way in, park frontage, walk to a park, lots backing onto parks and ponds, pond frontage, school frontage and the park beside it | Hamilton C.15; Brampton Design Guidelines Part B; Brampton Subdivision Design Manual; Ottawa, Building Better and Smarter Suburbs | `src/app/designReview.ts` |
 
-The design review reports. It does not yet move anything: the layout can still put a park where it fronts one street.
+The design review reports. The layout acts on one of its points so far: a park or pond in the block list goes where it is open to two streets, or to a street along half its edge, when the person gives no location and it costs little distance from the middle.
 
 ## Not built, ranked by effect on a layout
 
@@ -20,7 +20,7 @@ The design review reports. It does not yet move anything: the layout can still p
 
 | # | Gap | What the sources say | Plans | State in Plot |
 |---|---|---|---|---|
-| 1 | Parks placed for the walk to them | A park within 400 m of homes; two streets or the longest side on one; at T junctions, to end a view (Ottawa; Brampton B2) | 8 | Placed toward the middle only when asked for. The review measures the result |
+| 1 | Parks placed for the walk to them | A park within 400 m of homes; two streets or the longest side on one; at T junctions, to end a view (Ottawa; Brampton B2) | 8 | Placed when asked for, toward the middle and on two streets where it can (Bradford West Gwillimbury: parkettes on 2 sides or 50% of the perimeter; Kitchener: at least 2; Milton, draft: 2 sides or 50%). Not yet placed for the walk or to end a view |
 | 2 | Edges that face out | No rear lots on parks, natural heritage or ponds; window streets or dual frontage along arterials (Brampton B; Ottawa) | 2 | Counted, not avoided. Dual frontage is in SPEC 7.1 only |
 | 3 | A green network | Linear parks and paths join parks, ponds, schools and natural edges, laid out before streets | 7 | SPEC 22.5 only |
 | 4 | Several neighbourhoods on a large site | Each walk-sized, with its own centre, park and school | 5 | One centre. Not in SPEC before this review |

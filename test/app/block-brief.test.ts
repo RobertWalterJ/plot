@@ -10,7 +10,7 @@ import { bindingFor, centrelinesOf, defaultPresetIds, type Doc } from '../../src
 import { blocksOnStreets, curvedStreets } from '../../src/app/pattern.ts';
 import { loadCombined, roadClasses } from '../../src/app/rulesets.ts';
 import { OPEN_SPACE_CANDIDATE } from '../../src/generators/lots/index.ts';
-import { BLOCK_SEARCH } from '../../src/principles/blocks.ts';
+import { BLOCK_SEARCH, hidden } from '../../src/principles/blocks.ts';
 import { SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE } from '../../src/app/sample.ts';
 import { computeFabric, computeRoads } from '../../src/app/subdivide.ts';
 import { yieldFromLayout } from '../../src/app/yieldRun.ts';
@@ -193,4 +193,32 @@ describe('shop floor against demand', () => {
     expect(shopDemand(2000, 200, 2.5, 5000)!.level).toBe('local');
     expect(shopDemand(0, 200, 2.5, 0)).toBeNull();
   });
+});
+
+describe('parks and ponds in the open', () => {
+  const box = (x: number, y: number, w: number, h: number) => polygon([{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }]);
+  const street = (y: number) => ({ line: [{ x: -200, y }, { x: 200, y }], width: 20, main: false });
+  it('counts a block as open on two streets, or along half its edge on one', () => {
+    const p = box(0, 10, 50, 80);
+    expect(hidden({ streets: [street(0), street(100)] }, p)).toBe(0);
+    expect(hidden({ streets: [street(0)] }, p)).toBeCloseTo(0.5, 6);
+    expect(hidden({ streets: [street(-50)] }, p)).toBe(1);
+  });
+
+  for (const [name, brief] of [['a park and a pond', [item('p', 'park', { area: 4000 }), item('s', 'stormwater', { area: 5000 })]], ['two parks', [item('p', 'park', { area: 3000 }), item('q', 'park', { area: 3000 })]]] as const) {
+    it(`${name}: open to the street, a plain shape, and no land left over beside them`, () => {
+      const { fab, roads } = lay('hierarchy', [...brief]);
+      expect(fab.placed).toHaveLength(2);
+      const streets = roads.roads.map((r) => ({ line: r.centreline, width: r.width, main: false }));
+      for (const b of fab.placed!) {
+        // Two streets, or most of half the edge: a park along the main street has its long side on it.
+        expect(hidden({ streets }, b.polygon)).toBeLessThan(0.4);
+        const o = b.polygon.outer, round = o.reduce((s, a, i) => s + dist(a, o[(i + 1) % o.length]!), 0);
+        expect((4 * Math.PI * polygonArea(b.polygon)) / round ** 2).toBeGreaterThan(0.45);
+      }
+      expect(fab.remnants.filter((r) => !r.use).map((r) => Math.round(polygonArea(r.polygon)))).toEqual([]);
+      const all = [...fab.lots.map((l) => l.polygon), ...fab.remnants.map((r) => r.polygon)];
+      expect(Math.abs(all.reduce((s, p) => s + polygonArea(p), 0) - totalArea(union(all)))).toBeLessThan(1e-3);
+    }, 60_000);
+  }
 });

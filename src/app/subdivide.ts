@@ -256,6 +256,16 @@ const PLANNED_HAIR = 0.005;
 const RESERVED_HAIRLINE = 0.05;
 /** The widest lattice gap bridged when such a piece joins its block (m): a drawing tolerance. */
 const RESERVED_BRIDGE = 1e-3;
+/** Two pieces as one, over a lattice gap between them where plain union leaves them apart; the largest piece first. */
+function bridged(a: Polygon, b: Polygon, others: readonly Polygon[] = []): Polygon[] {
+  const u = union([a], [b]);
+  if (u.length < 2) return u;
+  // Only the land within reach of both is filled, and none that belongs to anything else.
+  const both = intersection(offset([a], RESERVED_BRIDGE), offset([b], RESERVED_BRIDGE));
+  return union([a, b], others.length ? difference(both, others) : both).sort((x, y) => polygonArea(y) - polygonArea(x));
+}
+/** A strip of street frontage this thin (half its width, m) beside a placed block is the block's, where they share at least the length below (m). Drawing tolerances. */
+const FRONT_HAIR = 0.15, FRONT_LEAST = 1;
 /** Area a join may leave apart as lattice dust (m2): a drawing tolerance, a tenth of the partition tolerance. */
 const RESERVED_LOSS = 1e-7;
 /** Fewer lots than this on the land beside a placed block, some of them poor, and the block takes the land. A design setting. */
@@ -324,6 +334,24 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
       return false;
     }).map((poly) => ({ ...j, polygon: poly })));
   }
+  // The front of a placed block was cut to the streets before they were drawn exactly, so on a gentle bend it can stop a
+  // hand short of the street line. That strip is the block's, not a tail on the lot beside it.
+  const placedNow = remnants.filter((r) => r.planned);
+  if (placedNow.length) lotJobs = lotJobs.flatMap((j) => {
+    const core = offset(offset([j.polygon], -FRONT_HAIR), FRONT_HAIR);
+    if (!core.length) return [j];
+    const taken: Polygon[] = [];
+    // Only right beside the block, and only what has a width: rounding leaves threads along the whole street face.
+    for (const s of difference([j.polygon], core)) for (const b of placedNow) for (const near of intersection([s], offset([b.polygon], 2 * FRONT_HAIR))) {
+      const strip = intersection(offset(offset([near], -PLANNED_HAIR), PLANNED_HAIR), [near])[0];
+      if (!strip || totalArea(intersection(offset([strip], RESERVED_HAIRLINE), [b.polygon])) / RESERVED_HAIRLINE < FRONT_LEAST) continue;
+      const u = bridged(b.polygon, strip);
+      if (!u.length || totalArea(u.slice(1)) > RESERVED_LOSS || u[0]!.holes.length > b.polygon.holes.length) continue;
+      b.polygon = u[0]!;
+      taken.push(strip);
+    }
+    return taken.length ? difference([j.polygon], taken).map((polygon) => ({ ...j, polygon })) : [j];
+  });
   // Walkways across the blocks (SPEC section 9), once the parks they may lead to are cut out.
   let walkLines: NetLine[] = [];
   if (pr?.midblock && lotJobs.length) {
@@ -364,8 +392,10 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const grown = offset([land], RESERVED_HAIRLINE);
     return [...asked.keys()].map((x) => ({ x, touch: totalArea(intersection(grown, [x.polygon])) / RESERVED_HAIRLINE })).filter((h) => h.touch >= DEFAULT_VALIDITY_PARAMS.minEdge).sort((a, b) => b.touch - a.touch).map((h) => h.x);
   };
+  /** Everything on the plan but these two pieces. */
+  const othersOf = (a: Polygon, b: Polygon) => [...q.row, ...lots.map((l) => l.polygon), ...walkways.flatMap((w) => w.polygon), ...remnants.map((r) => r.polygon).filter((p) => p !== a && p !== b)];
   const joinBlock = (land: Polygon, most: number, less = BLOCK_SQUARE): boolean => beside(land).some((x) => {
-    const u = union([x.polygon], [land]).sort((a, b) => polygonArea(b) - polygonArea(a)), whole = u[0];
+    const u = bridged(x.polygon, land, othersOf(x.polygon, land)), whole = u[0];
     if (!whole || totalArea(u.slice(1)) > RESERVED_LOSS || whole.holes.length > x.polygon.holes.length) return false;
     if (polygonArea(whole) > asked.get(x)! * most || fullness(whole) < fullness(x.polygon) - less) return false;
     x.polygon = whole;
@@ -445,7 +475,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const grown = offset([r.polygon], BEHIND_REACH);
     const home = remnants.map((o) => ({ o, touch: o !== r && o.kind === 'block' && o.use && OPEN_LAND.includes(o.use) ? totalArea(intersection(grown, [o.polygon])) : 0 }))
       .filter((x) => x.touch > 0).sort((a, b) => b.touch - a.touch)
-      .find(({ o }) => { const u = union([o.polygon], [r.polygon]); if (u.length !== 1) return false; o.polygon = u[0]!; return true; });
+      .find(({ o }) => { const u = bridged(o.polygon, r.polygon, othersOf(o.polygon, r.polygon)); if (!u.length || totalArea(u.slice(1)) > RESERVED_LOSS) return false; o.polygon = u[0]!; return true; });
     if (home) remnants.splice(i, 1);
     else remnants[i] = { ...r, kind: 'remnant', reason: 'Land behind the lots with no open space block beside it to join: give it to a lot or a block by hand.' };
   }
