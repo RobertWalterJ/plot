@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { difference, intersection, polygon, polygonArea, pt, totalArea, type Pt } from '../../src/geometry/index.ts';
 import { defaultPresetId, loadCombined } from '../../src/app/rulesets.ts';
 import { rowStandards } from '../../src/generators/parking/index.ts';
-import { shopsBlock, shopsParams, type ShopsPlan } from '../../src/principles/shopsBlock.ts';
+import { shopsBlock, shopsParams, type ParkingEdit, type ShopsPlan } from '../../src/principles/shopsBlock.ts';
 
 const P = shopsParams();
 /** A block beside a street along y = 0 (20 m wide), its far side leaning, turned by an angle; a side street at x = 0 on request. */
@@ -81,7 +81,7 @@ describe('shops block', () => {
     const small = lay(22, 24, 139)!, strip = lay(75, 60, 900)!, plaza = lay(100, 100, 2400)!;
     expect(small.form).toBe('corner');
     expect(small.stalls).toHaveLength(0);
-    expect(small.notes.join(' ')).toMatch(/no parking of its own/);
+    expect(small.notes.join(' ')).toMatch(/no parking on the block/);
     expect(strip.form).toBe('strip');
     expect(strip.buildings).toHaveLength(1);
     expect(plaza.form).toBe('plaza');
@@ -98,5 +98,49 @@ describe('shops block', () => {
 
   it('is null off the street', () => {
     expect(shopsBlock({ ...make(60, 60), streets: [], floor: 500, params: P })).toBeNull();
+  });
+
+  describe('the parking of one block, set by the person', () => {
+    const g = make(90, 80), run = (edit: ParkingEdit, floor = 900, w = 90, d = 80, corner = true) => shopsBlock({ ...make(w, d, 0, 0, corner), floor, params: P, parking: LAW, edit })!;
+    const lanes = (p: ShopsPlan) => difference(p.parking, [...p.stalls, ...p.accessAisles, ...(p.loading ? [p.loading] : [])]).filter((q) => polygonArea(q) > 1);
+    it('draws the number of spaces asked for, more or fewer than the rate, and says when it is fewer', () => {
+      for (const spaces of [20, 45, 70]) {
+        const p = run({ spaces });
+        expect(p.stalls).toHaveLength(spaces);
+        expect(p.floor).toBeCloseTo(900, 0);
+        expect(p.accessible.length).toBeGreaterThan(0);
+        expect(/fewer than the 45/.test(p.notes.join(' '))).toBe(spaces < 45);
+      }
+    });
+    it('says how many fit where the number does not', () => {
+      const p = run({ spaces: 900 });
+      expect(p.editNotes.join(' ')).toBe(`The block has room for ${p.stalls.length} parking spaces, short of 900.`);
+    });
+    it('goes behind or beside, off the front or the side street', () => {
+      const front = polygon([pt(0, 10), pt(90, 10), pt(90, 12), pt(0, 12)]), crosses = (p: ShopsPlan) => totalArea(intersection(p.parking, [front])) > 1;
+      const beside = run({ place: 'beside' }, 400), behind = run({ place: 'behind' }, 400), off = run({ drive: 'front' }), side = run({ drive: 'side' });
+      expect([beside.place, behind.place, off.drive, side.drive]).toEqual(['beside', 'behind', 'front', 'side']);
+      expect([crosses(beside), crosses(off), crosses(side)]).toEqual([true, true, false]);
+      for (const p of [beside, behind, off, side]) { expect(p.editNotes).toEqual([]); expect(lanes(p)).toHaveLength(1); }
+    });
+    it('keeps the rest and says so where a setting does not fit', () => {
+      const p = run({ drive: 'side', spaces: 30 }, 700, 90, 80, false);
+      expect(p.sideStreet).toBe(false);
+      expect(p.stalls).toHaveLength(30);
+      expect(p.editNotes).toEqual(['The parking cannot be reached from a side street here.']);
+    });
+    it('draws no parking for none', () => {
+      const p = run({ spaces: 0 }, 600);
+      expect([p.stalls.length, totalArea(p.parking), p.place]).toEqual([0, 0, 'none']);
+      expect(p.floor).toBeCloseTo(600, 0);
+    });
+    it('still accounts for the whole block', async () => {
+      await fc.assert(fc.property(fc.record({ spaces: fc.option(fc.integer({ min: 0, max: 200 }), { nil: undefined }), place: fc.constantFrom(undefined, 'behind' as const, 'beside' as const), drive: fc.constantFrom(undefined, 'front' as const, 'side' as const), floor: fc.double({ min: 100, max: 3000, noNaN: true }) }), (a) => {
+        const p = run(a, a.floor), parts = [...p.buildings.map((b) => b.polygon), ...p.parking, ...p.walkways, ...p.yard];
+        expect(totalArea(difference([g.block], parts))).toBeLessThan(1e-2);
+        expect(Math.abs(parts.reduce((s, q) => s + polygonArea(q), 0) - polygonArea(g.block))).toBeLessThan(1e-2);
+        if (a.spaces !== undefined && !p.editNotes.length) expect(p.stalls).toHaveLength(a.spaces);
+      }), { numRuns: 120 });
+    });
   });
 });

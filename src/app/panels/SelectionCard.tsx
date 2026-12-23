@@ -1,3 +1,4 @@
+import { BlockParking } from './BlockParking.tsx';
 import { centroid, polygonArea, type Pt } from '../../geometry/index.ts';
 import { lineLength } from '../../geometry/index.ts';
 import type { ProgramKind } from '../../core/zones.ts';
@@ -127,6 +128,7 @@ export function SelectionCard() {
                 {placed.town.notes.map((n) => <p className="small" key={n}>{n}</p>)}
               </div>
             )}
+            {placed && <BlockParking key={placed.id} block={placed} />}
             {placed && (
               <>
                 <label className="field"><span>Use</span>

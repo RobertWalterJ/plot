@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { intersection, offset, polygon, polygonArea, totalArea, union, type Polygon } from '../../src/geometry/index.ts';
-import { blockAsks, blockHomes, uncounted, briefReport, editItem, openFronts, shopSupport, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
+import { blockAsks, blockHomes, cleanParking, keepParking, sanitisePlanned, uncounted, briefReport, editItem, openFronts, shopSupport, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
 import { blockSitePlan, siteBlocks } from '../../src/app/blockSitePlan.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import { hardSurface } from '../../src/app/gradeRun.ts';
@@ -248,4 +248,25 @@ describe('a shops block in a plan', () => {
     expect(h.blocks).toBeCloseTo(polygonArea(b.polygon) - totalArea(p.yard), 0);
     expect(h.uncounted).toEqual([]);
   });
+});
+
+describe('editing the parking of a placed block', () => {
+  const planned = [{ id: 'a', item: 'sh', use: 'commercial' as const, ring: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }] }, { id: 'b', item: 'sh', use: 'commercial' as const, ring: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }], parking: { spaces: 12, place: 'beside' as const } }];
+  it('reads back what it saves, and drops what is not valid', () => {
+    expect(sanitisePlanned(JSON.parse(JSON.stringify(planned)))).toEqual(planned);
+    expect(sanitisePlanned([{ ...planned[0], parking: { spaces: -3, place: 'under', drive: 'side' } }])[0]!.parking).toEqual({ drive: 'side' });
+    expect(cleanParking({})).toBeUndefined();
+  });
+  it('goes with the block when the blocks are placed again', () => {
+    const again = planned.map(({ parking: _p, ...b }, i) => ({ ...b, id: `n${i}` }));
+    expect(keepParking(planned, again).map((b) => b.parking)).toEqual([undefined, { spaces: 12, place: 'beside' }]);
+    // A block that keeps its id has just been given back to Plot, so nothing returns to it.
+    expect(keepParking(planned, planned.map(({ parking: _p, ...b }) => b)).map((b) => b.parking)).toEqual([undefined, undefined]);
+  });
+  it('reaches the plan', () => {
+    const { doc, roads } = laid('grid'), edited = { ...doc, planned: doc.planned.map((p) => (p.use === 'apartment' ? { ...p, parking: { spaces: 20 } } : p)) };
+    const fab = computeFabric(fabricRequest(edited, roads)), b = fab.placed!.find((x) => x.use === 'apartment')!;
+    expect(b.flats!.stalls).toHaveLength(20);
+    expect(fab.notes.join(' ')).toMatch(/Apartments?[^:]*: 20 parking spaces, fewer than the \d+ the homes and shops need/);
+  }, 60_000);
 });

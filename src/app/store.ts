@@ -25,7 +25,8 @@ import type { ConstraintStatus, PdfItemState, PdfReviewResult, SurveyReviewResul
 import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referenceFromImport, rotateGeorefAbout, shiftPolygon, surveyOrigin, type SurveyPreview } from './georefTools.ts';
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
 import { applyHouseStyle, applyPattern, blocksOnStreets, curvedStreets, gridStreets } from './pattern.ts';
-import { editItem, removeItem, splitBlock, type BriefItem } from './brief.ts';
+import type { ParkingEdit } from '../principles/shopsBlock.ts';
+import { cleanParking, editItem, removeItem, splitBlock, type BriefItem } from './brief.ts';
 import type { BlockUse } from '../principles/blocks.ts';
 import { HOUSE_STYLES, findPattern } from '../principles/presets.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -335,6 +336,8 @@ interface Store {
   /** Fit the brief's blocks on the streets as they are, every one or one item's. */
   placeBrief: () => void;
   setPlannedUse: (id: string, use: BlockUse) => void;
+  /** The parking of one placed block; null gives it back to Plot. */
+  setPlannedParking: (id: string, patch: ParkingEdit | null) => void;
   /** Makes a lot a park block, which counts as parkland conveyed. */
   parkFromLot: (id: string) => void;
   startPlacingBlock: (what: { item: string } | { block: string } | { lid: string }) => void;
@@ -764,6 +767,9 @@ export const useStore = create<Store>((set, get) => ({
     const r = blocksOnStreets({ ...doc, ...levelsOf(get()) }, loadCombined(defaultPresetIds(doc)));
     set({ message: r.notes.join(' '), selection: {} });
     get().run('Place blocks', { planned: r.planned }, `brief-place:${newId('k')}`);
+  },
+  setPlannedParking: (id, patch) => {
+    get().run('Block parking', { planned: get().doc.planned.map((p) => { if (p.id !== id) return p; const { parking, ...rest } = p, next = patch && cleanParking({ ...parking, ...patch }); return next ? { ...rest, parking: next } : rest; }) }, `planned-parking:${id}`);
   },
   setPlannedUse: (id, use) => { get().run('Block use', splitBlock(get().doc, id, newId('b'), { use }), `planned-use:${id}`); },
   parkFromLot: (id) => {

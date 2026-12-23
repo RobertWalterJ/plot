@@ -23,7 +23,7 @@ welcome.
 
 ## Status
 
-**All six phases built (December 2026).** Every ruleset value still awaits review against the by-law. What works:
+**In development (December 2026).** The first phases are built; hand edits to lots, live dragging, full site plan mode and PDF import are not ([SPEC section 14](SPEC.md)). Every ruleset value still awaits review against the by-law. What works:
 
 - A browser editor (`npm run dev`): draw a site boundary node by node with
   snapping and numeric edge entry, or import DXF or GeoJSON. Pick the by-law,

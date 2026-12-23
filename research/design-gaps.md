@@ -26,10 +26,10 @@ The design review reports. The layout acts on one of its points so far: a park o
 | 3 | A green network | Linear parks and paths join parks, ponds, schools and natural edges, laid out before streets | 7 | SPEC 22.5 only |
 | 4 | Several neighbourhoods on a large site | Each walk-sized, with its own centre, park and school | 5 | One centre. Not in SPEC before this review |
 | 5 | Response to what is next door | Density and height step down beside existing houses; strips buffer highways and industry | 5 | The gradient uses the station and shops only |
-| 6 | Rear lanes for freehold lots | Lane lots front parks, schools and collectors (Brampton B; Cornell) | 4 | SPEC 7.5, not built. Private lanes inside townhouse blocks are built |
+| 6 | Rear lanes for freehold lots | Lane lots front parks, schools and collectors (Brampton B; Cornell) | 4 | SPEC 7.5, built for the grid style; hierarchy and cluster styles still to do |
 | 7 | Junction and access spacing by road class | Pickering 200, 60 and 40 m by class; SDG Counties 60 m, T intersections preferred; York 400 m on regional roads; Halton 250 to 400 m full, 115 m right-in right-out | n/a | One spacing for local streets |
 | 8 | Daylight triangles by class pair | Hamilton 4.5, 9 and 12 m; Markham 5, 10 and 15 m; Brampton 5, 7.5 and 15 m; corner rounding 5 m (Pickering), 9 m (SDG Counties) | n/a | Toronto corner rounding only |
-| 9 | Driveway placement | Pairs; 6 m between single driveways; 15 m from intersections; clear of walkways and T junctions (Brampton; Markham); 1.0 m between driveways, shared ones 6 m (Pickering) | n/a | Not modelled for lots |
+| 9 | Driveway placement | Pairs; 6 m between single driveways; 15 m from intersections; clear of walkways and T junctions (Brampton; Markham); 1.0 m between driveways, shared ones 6 m (Pickering) | n/a | Built with the houses (SPEC 7.6): paired, and corner ones kept from the intersection |
 | 10 | Pond placement | Low point, beside a park or natural edge; not beside an elementary school (Brampton manual) | 5 | Placed by area. The review measures frontage |
 | 11 | Block size by style | About 80 by 150 m, up to 250 m with a walkway part way (Brampton); 150 to 250 m (Ottawa) | 7 | One longest-block setting |
 | 12 | Larger lots where they count | Corners, block ends, park fronts and view ends; end lots turned to face the side street | n/a | Corner lots only |

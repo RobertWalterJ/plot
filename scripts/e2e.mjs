@@ -1091,6 +1091,29 @@ try {
     check(/1 placed/.test(await pg.getByTestId('brief-status').nth(1).innerText()), 'a placed block becomes shops and stays placed');
     await pg.mouse.move(1200, 860);
     await pg.screenshot({ path: `${SHOTS}/p17-shops.png` });
+    // The parking of one block, edited from its card: the same layout reruns, and undo takes it back.
+    {
+      const box = await pg.getByTestId('canvas').boundingBox();
+      let found = false;
+      for (let y = box.y + 140; y < box.y + box.height - 120 && !found; y += 28) for (let x = box.x + 700; x < box.x + box.width - 60 && !found; x += 28) {
+        await pg.mouse.click(x, y);
+        found = (await pg.getByTestId('card-parking').count()) > 0;
+      }
+      check(found, 'a shops or apartment block shows its parking on its card');
+      const count = async () => Number((await pg.getByTestId('parking-count').innerText()).split(' ')[0]), was = await count();
+      await pg.getByTestId('card-parking').locator('summary').click();
+      await pg.getByTestId('parking-spaces').fill('9');
+      await settledBlocks();
+      check((await count()) === 9 && was !== 9, `the block is drawn again with the spaces asked for (${was} to ${await count()})`);
+      await pg.getByTestId('parking-spaces').fill('');
+      await settledBlocks();
+      check(await pg.getByTestId('parking-place').isVisible(), 'clearing the spaces leaves the parking settings open');
+      await pg.getByTestId('parking-place').selectOption('behind');
+      await settledBlocks();
+      await pg.getByTestId('parking-reset').click();
+      await settledBlocks();
+      check((await count()) === was, 'resetting the parking gives it back to Plot');
+    }
     await pg.keyboard.press('Escape');
     check(errs.length === 0, `no page errors in the block list (${errs.join('; ')})`);
     await ctx.close();

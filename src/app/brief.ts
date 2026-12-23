@@ -7,6 +7,7 @@ import { polygon, polygonArea, type Polygon, type Pt, type Ring } from '../geome
 import { mainStreetDepth, mainStreetParams } from '../principles/mainStreet.ts';
 import { townhouseDepths, townhouseForm, townhouseParams } from '../principles/townhouseBlock.ts';
 import { BLOCK_USES, type BlockAsk, type BlockUse, type PlacedBlock } from '../principles/blocks.ts';
+import type { ParkingEdit } from '../principles/shopsBlock.ts';
 import { TRAFFIC_DEFAULTS } from '../principles/trafficDefaults.ts';
 import { loadRuleset, resolve } from '../rules/index.ts';
 import { estimatePond, type PondEstimate } from '../stormwater/pondSize.ts';
@@ -30,7 +31,7 @@ export interface BriefItem {
 }
 
 /** A block placed for the brief. */
-export interface PlannedBlock { id: string; item: string; use: BlockUse; ring: Ring }
+export interface PlannedBlock { id: string; item: string; use: BlockUse; ring: Ring; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit }
 
 export const BLOCK_LABELS: Record<BlockUse, string> = {
   commercial: 'Shops', mixed_use: 'Mixed use', apartment: 'Apartments', stacked_townhouse: 'Stacked townhouses', back_to_back_townhouse: 'Back-to-back townhouses',
@@ -121,6 +122,25 @@ export function blockAsks(brief: readonly BriefItem[], support?: number, siteAre
     // Townhouse rows fill some depths and leave land idle at others.
     const form = townhouseForm(b.use), fits = form ? townhouseDepths(form, townhouseParams()) : undefined;
     return Array.from({ length: b.count }, () => ({ item: b.id, use: b.use, area, ...(fits ? { fits } : {}), ...(depth ? { depth, through: depth - main['setback.rear'] } : {}), ...(frontage ? { frontage } : {}), ...(b.at ? { at: b.at } : {}) }));
+  });
+}
+
+/** A parking setting read back or typed in: only what is valid, or undefined where nothing is set. */
+export function cleanParking(raw: unknown): ParkingEdit | undefined {
+  const p = (raw ?? {}) as ParkingEdit, out: ParkingEdit = {
+    ...(Number.isFinite(p.spaces) && p.spaces! >= 0 ? { spaces: Math.round(p.spaces!) } : {}),
+    ...(p.place === 'behind' || p.place === 'beside' ? { place: p.place } : {}), ...(p.drive === 'front' || p.drive === 'side' ? { drive: p.drive } : {}),
+  };
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Blocks placed again keep the parking the person set: the first block of an item takes the first one's, and so on. */
+export function keepParking(before: readonly PlannedBlock[], after: readonly PlannedBlock[]): PlannedBlock[] {
+  const nth = (list: readonly PlannedBlock[], i: number) => list.slice(0, i).filter((q) => q.item === list[i]!.item).length;
+  return after.map((b, i) => {
+    if (b.parking || before.some((q) => q.id === b.id)) return b;
+    const was = before.filter((q) => q.item === b.item && q.use === b.use)[nth(after, i)];
+    return was?.parking ? { ...b, parking: was.parking } : b;
   });
 }
 
@@ -228,6 +248,6 @@ export function sanitisePlanned(raw: unknown): PlannedBlock[] {
   return raw.flatMap((x): PlannedBlock[] => {
     const p = x as Partial<PlannedBlock> | null;
     if (!p || typeof p.id !== 'string' || typeof p.item !== 'string' || !isUse(p.use) || !Array.isArray(p.ring) || p.ring.length < 3 || !p.ring.every(isPt)) return [];
-    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })) }];
+    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}) }];
   });
 }

@@ -67,6 +67,10 @@ function target(): Target | null {
       { id: 'use', label: 'Change use', sub: BLOCK_USES.map((u) => ({ id: `use-${u}`, label: BLOCK_LABELS[u], on: u === b.use, run: () => st().setPlannedUse(b.id, u) })) },
       { id: 'move', label: 'Move block', run: () => st().startPlacingBlock({ block: b.id }) },
     ];
+    if (b.shops ?? b.flats) {
+      const place = doc.planned.find((p) => p.id === b.id)?.parking?.place;
+      items.push({ id: 'parking', label: 'Parking', sub: ([['Plot decides', undefined], ['Behind the building', 'behind'], ['Beside the building', 'beside']] as const).map(([label, v]) => ({ id: `parking-${v ?? 'auto'}`, label, on: place === v, run: () => st().setPlannedParking(b.id, { place: v }) })) });
+    }
     if (f && siteBlocks(f).some((x) => x.id === b.id)) items.unshift({ id: 'site-plan', label: 'Open its site plan', run: () => openSitePlan(b.id) });
     return { title: b.label, detail: [area, b.homes > 0 ? `${b.homes} homes` : '', b.floor > 0 ? `${areaText(b.floor)} of shops` : ''].filter(Boolean).join(', '), ring: r.polygon.outer, items };
   }

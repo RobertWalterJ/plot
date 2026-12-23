@@ -34,7 +34,7 @@ import { BLOCK_SEARCH, type BlockUse } from '../principles/blocks.ts';
 import { townhouseBlock, townhouseForm, townhouseParams, type TownhousePlan } from '../principles/townhouseBlock.ts';
 import { mainStreetOn, mainStreetParams, shopFronts, type MainStreetPlan } from '../principles/mainStreet.ts';
 import { apartmentBlock, apartmentParams, type ApartmentPlan } from '../principles/apartmentBlock.ts';
-import { shopsBlock, shopsParams, type ShopsPlan } from '../principles/shopsBlock.ts';
+import { shopsBlock, shopsParams, type ParkingEdit, type ShopsPlan } from '../principles/shopsBlock.ts';
 import { BLOCK_LABELS, blockHomes, blockLoad, openFronts, shopSupport, shopsBlockFloor } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
 import type { LandUse } from '../generators/lots/index.ts';
@@ -122,7 +122,7 @@ export interface PrinciplesRequest {
   nearbyHomes?: number;
   cluster: { share: number } | null;
   /** Open space reserved before streets and lots (SPEC 22.6): lots keep off it and it is labelled a park or landscape block. */
-  reserved?: { polygon: Polygon; use: LandUse; /** The brief's block: its label and what the person says it holds. */ planned?: { id: string; label: string; homes?: number; floor?: number; students?: number } }[];
+  reserved?: { polygon: Polygon; use: LandUse; /** The brief's block: its label and what the person says it holds. */ planned?: { id: string; label: string; homes?: number; floor?: number; students?: number; parking?: ParkingEdit } }[];
   tod: { coreDistance: number; edgeDistance: number; apartmentDistance?: number; coreMix: Mix; edgeMix: Mix } | null;
   /** Placed by the user; used for TOD and for the walkshed and directness metrics. */
   station: Pt | null;
@@ -603,16 +603,23 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     if (!r.planned || !own) return [];
     const beside = pr!.streets.flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : [])), form = townhouseForm(r.use);
     const town = form ? townhouseBlock({ block: own.polygon, form, streets: beside, params: townhouseParams() }) : null;
-    const lay = (open?: number) => (r.use === 'mixed_use' ? mainStreetOn(own.polygon, beside, (q.access ?? []).map((a) => a.at), mainStreetParams(), open) : null);
+    // Shops need shop buildings, not live-work units, so a floor the person asks for carries those buildings farther along the street.
+    const std = mainStreetParams(), around = own.polygon.outer.reduce((s, a, i, o) => s + Math.hypot(a.x - o[(i + 1) % o.length]!.x, a.y - o[(i + 1) % o.length]!.y), 0);
+    let core = std['length.core'];
+    const lay = (open?: number) => (r.use === 'mixed_use' ? mainStreetOn(own.polygon, beside, (q.access ?? []).map((a) => a.at), { ...std, 'length.core': core }, open) : null);
+    let full = lay();
+    while (full && r.planned.floor && full.shops < r.planned.floor && core < around / 2) { core += std['length.building'] / 2; full = lay(); }
+    if (full && r.planned.floor && full.shops < r.planned.floor * 0.98) notes.push(`${r.planned.label}: The block has room for ${Math.round(full.shops)} m² of shops on its street, short of ${Math.round(r.planned.floor)} m².`);
     const law = (q.blocks[0] ?? lotJobs[0])?.binding;
     const parking = law && (r.use === 'commercial' || r.use === 'apartment') ? rowStandards({ rules: loadCombined(law.presetIds), params: { ...q.parkingParams, use: 'other' }, mode: law.mode, resolveOptions: { settings: law.settings, overrides: law.overrides } }) : null;
-    const ground = { parking, block: own.polygon, streets: beside, entries: (q.access ?? []).map((a) => a.at) }, d = pr!.massing.design;
+    const ground = { parking, edit: r.planned.parking, block: own.polygon, streets: beside, entries: (q.access ?? []).map((a) => a.at) }, d = pr!.massing.design;
     const shops = r.use === 'commercial' ? shopsBlock({ ...ground, floor: r.planned.floor ?? shopsBlockFloor(polygonArea(own.polygon)), params: shopsParams() }) : null;
     const flats = r.use === 'apartment' ? apartmentBlock({ ...ground, homes: r.planned.homes ?? blockHomes(r.use, polygonArea(own.polygon)), shops: r.planned.floor ?? 0, params: apartmentParams(), shopsParams: shopsParams(), efficiency: d.efficiency, averageUnitArea: d.averageUnitArea, shopShare: mainStreetParams()['share.shop'] }) : null;
-    if (flats && (r.planned.homes || r.planned.floor)) notes.push(...flats.notes.map((n) => `${r.planned!.label}: ${n}`));
+    if (flats && (r.planned.homes || r.planned.floor || r.planned.parking)) notes.push(...flats.notes.map((n) => `${r.planned!.label}: ${n}`));
+    for (const n of (shops ?? flats)?.editNotes ?? []) notes.push(`${r.planned.label}: ${n}`);
     // Plot's own estimate gives way to what the block holds; a floor the person gave is theirs, so say where it does not fit.
-    if (shops && r.planned.floor) notes.push(...shops.notes.map((n) => `${r.planned!.label}: ${n}`));
-    return [{ use: r.use, planned: r.planned, polygon: own.polygon, town, shops, flats, lay, full: lay() }];
+    if (shops && (r.planned.floor || r.planned.parking)) notes.push(...shops.notes.map((n) => `${r.planned!.label}: ${n}`));
+    return [{ use: r.use, planned: r.planned, polygon: own.polygon, town, shops, flats, lay, full }];
   });
   const homesIn = (p: MainStreetPlan) => {
     const d = pr!.massing.design;
@@ -788,7 +795,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
         : [{ polygon: polygon(o.ring), use: o.use }])),
       ...(doc.planned ?? []).map((b, n) => {
         const i = doc.brief.find((x) => x.id === b.item);
-        return { polygon: blocks[n]!, use: b.use, planned: { id: b.id, label: BLOCK_LABELS[b.use], ...(i?.homes ? { homes: i.homes } : {}), ...(i?.floor ? { floor: i.floor } : {}), ...(i?.students ? { students: i.students } : {}) } };
+        return { polygon: blocks[n]!, use: b.use, planned: { id: b.id, label: BLOCK_LABELS[b.use], ...(b.parking ? { parking: b.parking } : {}), ...(i?.homes ? { homes: i.homes } : {}), ...(i?.floor ? { floor: i.floor } : {}), ...(i?.students ? { students: i.students } : {}) } };
       }),
     ],
     tod: p.tod.on ? { coreDistance: p.tod.coreDistance, edgeDistance: p.tod.edgeDistance, apartmentDistance: p.tod.apartmentDistance ?? undefined, coreMix: p.tod.coreMix, edgeMix: p.tod.edgeMix } : null,

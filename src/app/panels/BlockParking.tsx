@@ -1,0 +1,43 @@
+import { useState } from 'react';
+import { useStore } from '../store.ts';
+import type { PlacedBrief } from '../subdivide.ts';
+
+const n0 = (v: number) => Math.round(v).toLocaleString('en-CA');
+
+/** The parking of a shops or apartment block: what is drawn, and the person's own settings. The layout reruns on each. */
+export function BlockParking({ block }: { block: PlacedBrief }) {
+  const own = useStore((s) => s.doc.planned.find((p) => p.id === block.id)?.parking), set = useStore((s) => s.setPlannedParking), lot = block.shops ?? block.flats;
+  // Open while the person works in it, even when a box is cleared to type a new number.
+  const [open, setOpen] = useState(!!own);
+  if (!lot) return null;
+  const notes = [...lot.editNotes, ...(own ? lot.notes : [])];
+  return (
+    <div data-testid="card-parking">
+      <dl className="facts">
+        <dt>Parking</dt><dd data-testid="parking-count">{n0(lot.stalls.length)} spaces, {n0(lot.spacesNeeded)} needed</dd>
+        <dt>Accessible</dt><dd>{lot.accessible.length}</dd>
+      </dl>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>Edit parking</summary>
+        <label className="field"><span>Spaces</span>
+          <input type="number" min={0} step={1} value={own?.spaces ?? ''} placeholder={String(lot.stalls.length)} data-testid="parking-spaces"
+            onChange={(e) => set(block.id, { spaces: e.target.value === '' ? undefined : Number(e.target.value) })} />
+        </label>
+        <label className="field"><span>Position</span>
+          <select value={own?.place ?? ''} data-testid="parking-place" onChange={(e) => set(block.id, { place: (e.target.value || undefined) as 'behind' | undefined })}>
+            <option value="">Plot decides</option><option value="behind">Behind the building</option><option value="beside">Beside the building</option>
+          </select>
+        </label>
+        {(lot.sideStreet || own?.drive) && (
+          <label className="field"><span>Drive from</span>
+            <select value={own?.drive ?? ''} data-testid="parking-drive" onChange={(e) => set(block.id, { drive: (e.target.value || undefined) as 'front' | undefined })}>
+              <option value="">Plot decides</option><option value="front">Front street</option><option value="side">Side street</option>
+            </select>
+          </label>
+        )}
+        {own && <div className="row"><button onClick={() => set(block.id, null)} data-testid="parking-reset">Reset parking</button></div>}
+      </details>
+      {notes.map((n) => <p className="small" key={n} data-testid="parking-note">{n}</p>)}
+    </div>
+  );
+}

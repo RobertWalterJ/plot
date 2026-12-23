@@ -26,7 +26,7 @@ export interface ApartmentPlan extends Omit<ShopsPlan, 'floor' | 'form'> {
   spacesNeeded: number;
 }
 
-export interface ApartmentInput extends Pick<ShopsInput, 'block' | 'streets' | 'entries' | 'parking'> {
+export interface ApartmentInput extends Pick<ShopsInput, 'block' | 'streets' | 'entries' | 'parking' | 'edit'> {
   homes: number;
   /** Shop floor wanted on the ground floor (m2). */
   shops: number;
@@ -46,20 +46,21 @@ export function apartmentBlock(q: ApartmentInput): ApartmentPlan | null {
     // The shops need the ground floor to themselves, so a low building with many shops is long.
     const footprint = Math.max((q.homes * each + ground) / storeys, ground), need = q.homes * p['parking.home'] + q.shops / perShop;
     const plan = shopsBlock({
-      block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, floor: footprint,
+      block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: q.edit, floor: footprint,
       params: { ...q.shopsParams, 'setback.street': p['setback.street'], 'setback.houses': p.strip, 'depth.building': p.depth, 'width.unit': p['length.least'], 'parking.floor': footprint / need, 'corner.floor': 0 },
       bars: { longest: p['length.most'], apart: p['distance.buildings'], clear: p['setback.houses'], shops: ground },
     });
     if (!plan) continue;
     const front = totalArea(plan.buildings.flatMap((b) => b.front ?? [])), shops = front * q.shopShare;
-    const room = Math.floor((plan.floor * storeys - front) / each + 1e-6), parked = Math.floor((plan.stalls.length - shops / perShop) / p['parking.home'] + 1e-6), homes = Math.max(0, Math.min(q.homes, room, parked));
+    const room = Math.floor((plan.floor * storeys - front) / each + 1e-6), parked = q.edit?.spaces !== undefined ? Infinity : Math.floor((plan.stalls.length - shops / perShop) / p['parking.home'] + 1e-6), homes = Math.max(0, Math.min(q.homes, room, parked));
     if (homes < 1 || (best && homes <= best.homes)) continue;
     const { floor: _floor, form: _form, ...rest } = plan;
     best = { ...rest, buildings: plan.buildings.map((b) => ({ ...b, units: [b.polygon] })), storeys, homes, shops, spacesNeeded: Math.ceil(homes * p['parking.home'] + shops / perShop - 1e-6), notes: [] };
     if (homes >= q.homes && shops >= q.shops * 0.98) break;
   }
   if (!best) return null;
-  if (best.homes < q.homes) best.notes.push(`The block has room for ${best.homes} homes with surface parking, short of ${q.homes}. More would need parking under the building.`);
+  if (q.edit?.spaces !== undefined && best.stalls.length < best.spacesNeeded) best.notes.push(`${best.stalls.length} parking spaces, fewer than the ${best.spacesNeeded} the homes and shops need.`);
+  if (best.homes < q.homes) best.notes.push(`The block has room for ${best.homes} homes${q.edit?.spaces === undefined ? ' with surface parking' : ''}, short of ${q.homes}.${q.edit?.spaces === undefined ? ' More would need parking under the building.' : ''}`);
   if (best.shops < q.shops * 0.98) best.notes.push(`The ground floor at the street has room for ${Math.round(best.shops)} m² of shops, short of ${Math.round(q.shops)} m².`);
   return best;
 }

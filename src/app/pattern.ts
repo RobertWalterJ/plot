@@ -14,7 +14,7 @@ import { bufferLine, difference, offset, polygon, polygonArea, type Polygon, typ
 import { DEFAULTS } from './defaults.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { LANE_CLASSES } from './rulesets.ts';
-import { BLOCK_LABELS, blockAsks, plannedFrom, shopSupport, type PlannedBlock } from './brief.ts';
+import { BLOCK_LABELS, blockAsks, keepParking, plannedFrom, shopSupport, type PlannedBlock } from './brief.ts';
 import { PPU_CATEGORY } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
 import { blocksBetween, OPEN_USES, type StreetedSite } from '../principles/hierarchy.ts';
@@ -163,7 +163,7 @@ export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: st
   const one = houses.length ? group() : blocksBetween(street([]), asks);
   const two = houses.length ? blocksBetween(street([...houses, ...one.placed.map((b) => b.polygon)]), asks.filter(isOpen)) : { placed: [], missed: [] };
   const r = { placed: [...one.placed, ...two.placed], missed: [...one.missed, ...two.missed] };
-  return { planned: [...kept, ...plannedFrom(r.placed, () => newId('p'))], notes: missedNote(r.missed) };
+  return { planned: keepParking(doc.planned ?? [], [...kept, ...plannedFrom(r.placed, () => newId('p'))]), notes: missedNote(r.missed) };
 }
 
 type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes'>> & {
@@ -227,5 +227,5 @@ export function curvedStreets(
   });
   const made: ReservedOpenSpace[] = r.openSpace.slice(reserved.length).map((o) => ({ id: newId('o'), ring: o.polygon.outer, use: o.use, source: 'style' }));
   const notes = bulb || layout.style === 'grid' ? r.notes : [...r.notes, 'No turning circle standard is loaded, so court ends stay square.'];
-  return { streets: toStreets(r.centrelines), notes: [...notes, ...missedNote(r.missed ?? [])], openSpace: [...kept, ...made], planned: plannedFrom(r.blocks ?? [], () => newId('p')) };
+  return { streets: toStreets(r.centrelines), notes: [...notes, ...missedNote(r.missed ?? [])], openSpace: [...kept, ...made], planned: keepParking(doc.planned ?? [], plannedFrom(r.blocks ?? [], () => newId('p'))) };
 }

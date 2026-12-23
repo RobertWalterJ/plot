@@ -518,7 +518,7 @@ From the sample of 30 public draft plans (`research/plan-conventions.md`). The n
 
 ## 12. Out of scope for v1 (explicitly)
 
-- Grading, servicing design, stormwater calculations (placeholder SWM blocks only).
+- Servicing design and final engineering. Preliminary grading, water balance and pond sizing are in scope (section 19).
 - Lighting photometrics (pole placement and spacing only).
 - Architectural floor plans or unit layouts.
 - Cost estimating and pro formas (a simple yield export is enough; pro forma could be a later module).
@@ -580,17 +580,35 @@ From the sample of 30 public draft plans (`research/plan-conventions.md`). The n
 
 Each phase ends with something usable. Do not start a phase until the previous one's acceptance criteria pass.
 
-**Revised order (decided 2026-12-21).** Plot is meant to be worked by dragging: the person moves a block edge, a street or a lot line and sees what it does at once, with undo (section 24). The full generator takes seconds to minutes on an 11 ha test site, so the order from here is:
+**Revised order (decided 2026-12-21, updated 2026-12-23 after an audit of this plan against the code).** Plot is meant to be worked by dragging: the person moves a block edge, a street or a lot line and sees what it does at once, with undo (section 24). Phase 16 and most of Phase 17 were built first. The generator is well advanced; the hands-on editing is not. The order from here is:
 
-1. **Phase 14, speed foundation:** the generator becomes incremental, cached and measured.
-2. **Phase 13, hand edits to lots:** local edits within the drag budget.
-3. **Phase 15, dragging with live implications and undo:** blocks and streets.
-4. **Phase 16, terrain read before streets.**
-5. **Phase 17, block programs, block access, pond and parkland estimates.**
-   - **Shops where they work.** Built: standalone shops, small plazas, and shops below apartments. Next: hand edits to a block's parking, and shops below stacked or back-to-back townhouses (precedents still to find).
-   - **Then a focus and clarity pass, before hand edits (Phase 13).** Every panel, note and warning is reviewed: redundant and wordy text is cut, detail moves behind More or Why, and fewer controls show at once.
-6. **Phase 18, imagery underlay and assisted tracing.**
-7. Then the phases still open in their earlier order (7b, 8, 9, 10, 11 and 12, and the unfinished parts of 7a and 7c), with Steps 2 to 7 of the cutter redesign (docs/proposals/decision.md) taken where they serve speed or the open failure classes.
+1. **Finish Phase 17:** a block's parking edited by hand (built), the building mix of each block, proposed and movable entry points, and the parkland slider.
+2. **A text pass only:** wordy notes and warnings are cut. Panels are not rearranged yet, because the next phases change them.
+3. **Finish Phase 14, speed foundation:** independent blocks, a pool of workers, quick rejection checks, sites of 60 ha, and a fresh measurement of the slowdown since the bend rules.
+4. **Phase 13, hand edits to lots, then Phase 15, dragging with live results and undo.**
+5. **The main focus and clarity pass.** Every panel, note and warning is reviewed: detail moves behind More or Why, and fewer controls show at once, at desktop and phone widths, in light and dark. It comes here because Phases 13 and 15 settle the main way of working, and an earlier pass would be redone.
+6. **Phase 7d (zoning in use) and Phase 9 (park system), then Phase 12 (site plan mode),** the largest piece of interface still open.
+7. **Phases 8, 10, 11 and 18.**
+8. **A short final clarity and accessibility pass before release.**
+
+Generator work that does not change the panels fits between these steps: lot quality (7a, 7c), rear lanes in the hierarchy and cluster styles (7b), Steps 2 to 7 of the cutter redesign (docs/proposals/decision.md), streets that follow contours, and basement and pond excavation.
+
+**Placed in the plan by the audit.** These were agreed or noted but had no phase:
+
+| Item | Phase |
+|---|---|
+| Parks and busy edges: streets along them, not rear lots; back yards kept from facing them | 17 |
+| Several neighbourhoods on a large site, a connected green network, a step down beside existing houses | 17 |
+| Concept zoning by area target (within 2%, convex and concave sites), concept stage only | 17 |
+| Mixed use block: rear parking drawn and counted by the parking rules; grocery plaza with a loading dock; shops below stacked or back-to-back townhouses once a precedent is found | 17 |
+| Irregular grids and the lot faults known there with lanes on | 7b, 7c |
+| Pie-lot width measured where each town's by-law says; Brampton tested against 270-2004, with 14-2026 as a warning until confirmed | 7d |
+| Municipal road standards beyond Toronto | 7d |
+| Open space quality score for clusters; parkettes counted against parkland still owed | 9 |
+| Front walks to doors, a control for the number of house models, driveways pinched at angled corners | 13 |
+| Comparison figures: street length per lot, conventional yield, connected open space | 15 |
+| Draft plan label crowding, door symbols, mailboxes, snow storage and transformers | 10, 12 |
+| The block panel checked at phone width | Main clarity pass |
 
 ### Phase 0: Ruleset foundation (before any UI)
 - Define the ruleset JSON Schema, including conditional rules (angle-dependent aisle widths) and citations.
@@ -725,7 +743,7 @@ The order of Phases 7 to 12 is the one approved after the four studies of public
 - **Accept when:** the default display shows arrows with percent and no code letters outside the Toronto ruleset; each runoff coefficient method reports an area and C table; a block gets corner spots and one arrow; an overland route is drawn at a sag with an outlet.
 
 ### Phase 12: Site plan mode
-- Stages S1 to S5 (entry and "Plan this block"; buildings, envelope and statistics; circulation, truck paths, loading and waste; parking, bicycle, amenity and landscape; sheet set) in section 20.9, with the layout rules and statistics forms added to section 20 after the best-practice study. Not started.
+- Stages S1 to S5 (entry and "Plan this block"; buildings, envelope and statistics; circulation, truck paths, loading and waste; parking, bicycle, amenity and landscape; sheet set) in section 20.9, with the layout rules and statistics forms added to section 20 after the best-practice study. Only the sheet of one laid-out block exists (`blockSitePlan.ts`); the editable mode is not started.
 - **Dependencies:** `three` and `earcut`, loaded on demand; `suncalc` for shadow studies; turning paths built from a ruleset (section 17).
 
 
@@ -799,7 +817,7 @@ The order of Phases 7 to 12 is the one approved after the four studies of public
 - **Townhouse blocks are laid out inside (December 2026).** Condominium, stacked and back-to-back blocks are drawn with a row on the street, garages on a private lane, visitor spaces, a shared green and rows of at most 8 homes and 52 m (`principles/townhouseBlock.ts`, OPEN_QUESTIONS Y35). Homes left blank are counted from the rows drawn. The block takes a depth that rows fill.
 - **Shops blocks are laid out inside (December 2026).** The first building stands at the street from the end nearest the way in, with parking behind it, or beside it in a shallow block. Where the floor needs more, a second building at the back faces the same parking: a small plaza. The drive uses a side street where there is one, and a 4 m planted strip faces the neighbours. Sizes, accessible spaces and islands come from the surface parking generator's rules (`rowStandards`); its perimeter loop is not used, since on these courts it costs a third or more of the spaces. The floor drawn never passes one parking space for each 20 m². A corner shop of up to 139 m² may stand with no parking. A floor the person gives is kept, and the plan says where the block cannot hold it (`principles/shopsBlock.ts`, OPEN_QUESTIONS Y44).
 - **Apartment blocks are laid out inside, with shops below on request (December 2026).** Bars 18 m deep and at most 70 m long stand at the street, 15 m apart and 7.5 m off the neighbours, with surface parking behind on the shops block's layout. Storeys start at 4 and rise to 6 only where the homes do not fit. The homes drawn never pass what the spaces can serve, at 1.2 a home and one for each 20 m² of shops; the plan says when a number the person gave does not fit. Shops are off until the person gives a floor, and take the ground floor from the end nearest the way in (`principles/apartmentBlock.ts`, OPEN_QUESTIONS Y45).
-- **Parking in a block will be editable (planned, after the shop types).** The person sets the spaces or rate, the side the parking is on and the street its drive uses, and later drags its edges. The same layout reruns on every edit, so sizes, accessible spaces and islands stay right.
+- **A block's parking can be edited (built December 2026).** On the card of a shops or apartment block the person sets the number of spaces, whether the parking is behind or beside the building, and the street its drive uses. The same layout runs again on every edit, so sizes, accessible spaces and islands stay right. A setting that does not fit is kept and said, and the rest still hold. Fewer spaces than the rate asks for are drawn and flagged. The settings are saved with the block, stay with it when blocks are placed again, and undo. **Next:** the edges of the parking dragged by hand (Phase 15), and the parking of a mixed use block.
 - **Main street rows on a rear lane (December 2026).** A setting under Rear lanes. Where a lane runs through a block with its long side on the main street, the main street half takes rows of 7 to 12 narrow homes, each on its own lot 6.2 m wide or more, with a wider lot at each end. Garages stand on the lane with no driveways, and other homes always back onto the far side of the lane, so no lane has one side only. The main street is the widest class of street drawn, where there is a narrower one too. The rows come from the street, not the housing mix, so the mix table lists them beside it, and their homes count as townhouses. Every row home is a home. The person may make a number of them live-work units, with a work space in the front 9 m of the ground floor, from the shops already placed outward, else from the way in off the busiest outside road. A live-work unit suits an office, studio or salon: it has no customer parking or loading, so it counts as a home and never toward shop floor. Shops belong in a shops block, a mixed use block, or below apartments or stacked townhouses. A block can be left out by hand. Front yards follow the zoning loaded, which may hold the rows further back than main streets usually have. Dimensions and sources: `rulesets/plot-design-defaults/main-rows.json`, OPEN_QUESTIONS Y43. The hierarchy and cluster styles rarely give a block deep enough for a lane, so rows come with the grid laid out for lanes. Still to build: end lots shaped for a corner shop, and shops below stacked townhouses.
 - **Design review (December 2026).** The Check step holds the plan against municipal design guidance, each line with its source (`app/designReview.ts`, OPEN_QUESTIONS Y36). It is advice and never a violation.
 - **Houses on lots (December 2026).** Every freehold lot takes a house, garage and driveway from a short list of plans, and lots no plan fits are named in the design review (section 7.6).
@@ -808,7 +826,7 @@ The order of Phases 7 to 12 is the one approved after the four studies of public
 - **Stormwater pond estimate** on large sites: drainage area times a storage rate from a cited municipal criterion in a ruleset (or the person's entry until one is transcribed), placed at a low point (Phase 16) and labelled as an estimate. **Built (December 2026):** `stormwater/pondSize.ts`, from the Ontario manual's wet pond tables, for a pond left without a size in the block list (docs/METHODS.md, section 9). Flood storage is counted only where the person gives it.
 - **Parkland:** a slider between land and cash-in-lieu within what the ruleset allows (section 22 and the parkland rulesets), with a caution on small sites where land dedication is rarely taken; the land budget and yield follow the slider.
 - **Accept when:** each program places and reports on the 10 ha fixture; every generated block has an entry point meeting the clearance rules or a stated reason it has none; the pond estimate reports its area, rate and citation; moving the parkland slider changes the land budget and yield by the expected amounts.
-- Not started.
+- **Status (December 2026): mostly built.** Open: the building mix of each block, proposed and movable entry points, the parkland slider, main street buildings on plan sheets, and the items the audit placed here (start of section 14).
 
 ### Phase 18: Imagery underlay and assisted tracing
 - **Why.** Section 24: a person may start from an aerial image rather than a survey.
@@ -1029,7 +1047,7 @@ From a review of 45 public Ontario grading, drainage area and servicing plans (`
 ### 19.8 Gaps found in review (2026-12-23)
 
 - **Low impact development has its entry (built December 2026).** The Analyse step lists rain gardens or bioswales, infiltration trenches, soakaway pits, underground tanks, rooftop storage and green roofs, each with the person's own dimensions and no defaults (`stormwater/lid.ts`). Sized features are drawn to scale on the mock-up and the grading view. Only features that keep water on the site count toward the water balance: rooftop storage, and a tank whose water is not reused, hold a storm back and let it go. **Suggested places** come with a reason and no size: the low side of parks, the low end of rear lanes, and boulevards beside corner lots where no driveway crosses. Still to build: LID on the grading sheet (which does not exist yet) and on a block's site plan, the release rate of rooftop drains, and soil and groundwater limits.
-- **What the two estimates cover (December 2026).** Cut and fill compares existing with finished ground over the lots, streets and lanes. It leaves out basements, topsoil, road base, ponds, parks and other blocks, and the panel says so. The water balance counts the houses, garages and driveways drawn, blocks laid out for townhouses or a main street, and the whole right-of-way; a block with no layout yet (apartments, shops, a school) is named as not counted. Still to build: basement and pond excavation in cut and fill, and the paved share of the right-of-way.
+- **What the two estimates cover (December 2026).** Cut and fill compares existing with finished ground over the lots, streets and lanes. It leaves out basements, topsoil, road base, ponds, parks and other blocks, and the panel says so. The water balance counts the houses, garages and driveways drawn, blocks laid out for townhouses, a main street, shops or apartments, and the whole right-of-way; a block with no layout (a school) is named as not counted. Still to build: basement and pond excavation in cut and fill, and the paved share of the right-of-way.
 - **Rear lanes are graded (built December 2026).** A lane has its own profile, held at the street lines where it meets them and following the ground between, with a catch basin at any sag. A lot on a lane (type FL, Plot's own code) drains to the street in front and to the lane behind, with no rear swale, rear yard basin or driveway test. The lane counts in cut and fill and as hard surface. Not modelled: the garage pad, whose floor follows the lane, and lane cross-section and drainage design.
 - **Terrain shapes the streets (built, Phase 16).** Lots still take no account of slope beyond the grading checks.
 

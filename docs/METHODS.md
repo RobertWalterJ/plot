@@ -44,8 +44,8 @@ Used where the person gives no figures of their own.
 
 **Mixed use.** The block is laid out first (SPEC Phase 17), then:
 
-- shop floor = ground floor behind the open shop fronts x 0.8 (the rest is lobby, stairs and service) + half the ground floor of each live-work unit that opens; section 1 says how many open
-- homes = upper floors and the ground floor with no shop x efficiency / average home size, plus one for each live-work unit or townhouse
+- shop floor = ground floor behind the open shop fronts x 0.8 (the rest is lobby, stairs and service); section 1 says how many open
+- homes = upper floors and the ground floor with no shop x efficiency / average home size, plus one for each live-work unit. A live-work unit is a home with a work space, never shop floor, so a floor the person asks for carries the shop buildings farther along the street: live-work units suit an office, studio or salon (OPEN_QUESTIONS Y43)
 
 Efficiency and average home size are the project's own massing settings (0.8 and 70 m² to start). Building dimensions and their sources are in `plot-design-defaults/main-street.json`. **Left out:** a parking check. Open question Y29.
 

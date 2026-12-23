@@ -26,7 +26,7 @@ export interface MainStreetBuilding {
   kind: 'mixed_use' | 'live_work';
   polygon: Polygon;
   storeys: number;
-  /** Shop fronts the building has room for on the street; one for a live-work unit. */
+  /** Shop fronts the building has room for on the street; one for a live-work unit, which is a home with a work space and holds no shop. */
   fronts: number;
   /** Floor area of shops and services in the fronts that are open (m2). */
   shops: number;
@@ -141,9 +141,7 @@ export function mainStreetBlock(input: MainStreetInput): MainStreetPlan | null {
       const t = trim(x, x + n * unit, p['setback.liveWork'], p['setback.liveWork'] + p['depth.liveWork'], unit), k = t ? Math.floor((t.b - t.a + 1e-6) / unit) : 0;
       for (let i = 0; i < k; i++) {
         const c = whole(rect(t!.a + i * unit, t!.a + (i + 1) * unit, p['setback.liveWork'], p['setback.liveWork'] + p['depth.liveWork']));
-        // Past the open fronts a live-work unit is a townhouse.
-        const work = left > 0 ? 0.5 : 0;
-        if (c) { left -= work ? 1 : 0; buildings.push({ kind: 'live_work', polygon: c, storeys: p['storeys.liveWork'], fronts: 1, shops: polygonArea(c) * work, homes: polygonArea(c) * (p['storeys.liveWork'] - work * 2), ...(work ? { front: c } : {}) }); }
+        if (c) buildings.push({ kind: 'live_work', polygon: c, storeys: p['storeys.liveWork'], fronts: 1, shops: 0, homes: polygonArea(c) * p['storeys.liveWork'], front: c });
       }
       x += n * unit;
     }
