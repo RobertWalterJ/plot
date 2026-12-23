@@ -22,19 +22,27 @@ const arb = fc.record({ w: fc.double({ min: 30, max: 110, noNaN: true }), h: fc.
 
 describe('the ground of a park', () => {
   it('has a level everywhere, meets its edges, and drains from every point to an edge or a catch basin', () => {
-    fc.assert(fc.property(arb, (a) => {
+    return fc.assert(fc.property(arb, (a) => {
       const { r, edge, berm } = run(a.w, a.h, land(a.fall, a.dir, a.roll), a.lots, a.street, a.berm), flat = r.points.filter((q) => !berm || !pointInPolygon(q, offset([berm.base], 0.01)[0]!));
       expect(r.points.every((q) => Number.isFinite(q.z))).toBe(true);
       // Points stand on a square grid: from each, some neighbour, edge or basin is lower by the least fall.
       const step = Math.min(...flat.slice(1).map((q) => Math.hypot(q.x - flat[0]!.x, q.y - flat[0]!.y)));
+      // A grid point right at a berm's foot is still ground that water can cross.
+      const grid = r.points.filter((q) => [q.x - flat[0]!.x, q.y - flat[0]!.y].every((d) => Math.abs(d / step - Math.round(d / step)) < 1e-6) && !(berm && pointInPolygon(q, berm.base)));
       const rim = Array.from({ length: 400 }, (_, i) => { const t = (i % 100) / 100; return [pt(t * a.w, 0), pt(a.w, t * a.h), pt(t * a.w, a.h), pt(0, t * a.h)][i >> 7 > 3 ? 3 : Math.floor(i / 100)]!; }).map((q) => ({ ...q, z: edge(q).z }));
       for (const q of flat) {
         if (r.basins.some((s) => Math.hypot(s.x - q.x, s.y - q.y) < 0.01)) continue;
         const down = (s: { x: number; y: number; z: number }, reach: number) => { const d = Math.hypot(s.x - q.x, s.y - q.y); return d > 0.01 && d < reach && q.z - s.z >= (P['slope.least'] / 100) * d - 1e-3; };
-        expect(flat.some((s) => down(s, 1.5 * step)) || rim.some((s) => down(s, 2.2 * step)), `${q.x},${q.y}`).toBe(true);
+        expect(grid.some((s) => down(s, 1.5 * step)) || rim.some((s) => down(s, 2.2 * step)), `${q.x},${q.y}`).toBe(true);
       }
     }), { numRuns: 25 });
   }, 90000);
+
+  it('gives land a berm cuts off from the street its own catch basin', () => {
+    const { r } = run(30.073441, 30, () => 100, false, 0, true);
+    expect(r.points.every((q) => Number.isFinite(q.z))).toBe(true);
+    expect(r.basins.some((q) => q.y > 12)).toBe(true);
+  });
 
   it('balances its own cut and fill, berms included, unless the edges hold it', () => {
     const { r, berm } = run(90, 80, land(0.03, 1, 0.3), false, 0, true), step = 2;

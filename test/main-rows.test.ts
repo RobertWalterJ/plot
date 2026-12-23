@@ -18,7 +18,7 @@ const again = (l: Layout, lanes: object) => { const doc = { ...l.doc, principles
 describe('which land takes a row', () => {
   const street = [{ points: [pt(-200, -10), pt(400, -10)], width: 20 }];
   it('counts only the edge on the main street, wherever the block stands and however long it is', () => {
-    fc.assert(fc.property(fc.double({ min: 20, max: 200, noNaN: true }), fc.double({ min: 0, max: 100, noNaN: true }), (w, x) => {
+    return fc.assert(fc.property(fc.double({ min: 20, max: 200, noNaN: true }), fc.double({ min: 0, max: 100, noNaN: true }), (w, x) => {
       expect(mainFront(rect(x, 0, x + w, 33), street)).toBeCloseTo(w, 6);
       expect(mainFront(rect(x, 5, x + w, 38), street)).toBe(0);
     }));

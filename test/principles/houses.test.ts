@@ -31,7 +31,7 @@ const square = (h: House) => { const r = h.footprint.outer, n = r.length; return
 
 describe('houses on lots', () => {
   it('keeps every house square and inside its envelope, its garage door back from the street and its driveway on the lot', () => {
-    fc.assert(fc.property(fc.double({ min: 7, max: 22, noNaN: true }), fc.double({ min: 22, max: 50, noNaN: true }), fc.double({ min: -2, max: 9, noNaN: true }), fc.constantFrom('detached', 'semi-detached', 'townhouse'), fc.constantFrom('open', 'shared', 'street'), fc.integer({ min: 25, max: 60 }), (w, d, spread, kind, left, coverage) => {
+    return fc.assert(fc.property(fc.double({ min: 7, max: 22, noNaN: true }), fc.double({ min: 22, max: 50, noNaN: true }), fc.double({ min: -2, max: 9, noNaN: true }), fc.constantFrom('detached', 'semi-detached', 'townhouse'), fc.constantFrom('open', 'shared', 'street'), fc.integer({ min: 25, max: 60 }), (w, d, spread, kind, left, coverage) => {
       const l = lot('a', 0, w, d, { kind, spread, coverage, left: left as 'open', right: kind === 'townhouse' ? 'shared' : 'open' }), r = placeHouses([l]);
       expect(r.houses.length + r.none.length).toBe(1);
       for (const h of r.houses) {

@@ -109,7 +109,7 @@ describe('rear lanes on the 10 ha grid (Phase 7b)', () => {
 describe('a lane through any block', () => {
   it('splits a four-sided block in two with nothing lost, or says why not', () => {
     const j = fc.double({ min: -6, max: 6, noNaN: true });
-    fc.assert(fc.property(fc.double({ min: 45, max: 220, noNaN: true }), fc.double({ min: 40, max: 110, noNaN: true }), j, j, j, j, (w, d, a, b, c, e) => {
+    return fc.assert(fc.property(fc.double({ min: 45, max: 220, noNaN: true }), fc.double({ min: 40, max: 110, noNaN: true }), j, j, j, j, (w, d, a, b, c, e) => {
       const block = polygon([pt(0, a), pt(w, b), pt(w + e, d + c), pt(e, d)]), row = difference(offset([block], 20), [block]);
       const { lanes, none } = insertLanes({ blocks: [block], row, width: 6 });
       expect(lanes.length + none.length).toBe(1);

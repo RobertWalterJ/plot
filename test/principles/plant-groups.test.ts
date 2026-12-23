@@ -18,7 +18,7 @@ describe('planting in groups', () => {
   });
 
   it('never repeats itself above the limit, keeps every spacing, and plants uneven numbers', () => {
-    fc.assert(fc.property(fc.integer({ min: 12, max: 90 }), fc.integer({ min: 3, max: 60 }), fc.integer({ min: -500, max: 500 }), (w, d, x) => {
+    return fc.assert(fc.property(fc.integer({ min: 12, max: 90 }), fc.integer({ min: 3, max: 60 }), fc.integer({ min: -500, max: 500 }), (w, d, x) => {
       const land = box(w, d, x, x / 2), groups = plantGroups({ area: [land], trees: [], place: any, between: 17, params: P }), all = groups.flat();
       expect(gridScore(all)).toBeLessThanOrEqual(P['grid.most']);
       for (const [i, t] of all.entries()) { expect(pointInPolygon(t, land)).toBe(true); for (const u of all.slice(0, i)) expect(Math.hypot(t.x - u.x, t.y - u.y)).toBeGreaterThan(apart(P, t.kind, u.kind) - 1e-6); }

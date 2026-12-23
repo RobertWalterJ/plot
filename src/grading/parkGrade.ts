@@ -116,8 +116,8 @@ export function gradePark({ park, edge, ground, params: p = parkGradeParams(), p
   const dished = (want: Float64Array, basins: readonly number[]) => (basins.length ? Float64Array.from(cells, (c, k) => basins.reduce((v, s) => Math.min(v, want[s]! - p['basin.fill'] + gentle * dist(c, cells[s]!)), want[k]!)) : want);
   /** The level beside a lot line that water must stay below. */
   const yard = Float64Array.from(cells, (c) => rim.reduce((v, e) => (e.kind === 'lot' && dist(c, e) <= p['lot.fall'] + step ? Math.min(v, e.z) : v), Infinity));
-  /** How far a point stands above what is wanted: raised past the limit, or above the yard beside it. */
-  const over = (z: Float64Array, want: Float64Array, k: number) => (cells[k]!.berm ? 0 : Math.max(z[k]! - want[k]! - p['basin.fill'], z[k]! - Math.max(yard[k]!, want[k]!)));
+  /** How far a point stands above what is wanted: raised past the limit, or above the yard beside it. Infinite where no outlet is reached. */
+  const over = (z: Float64Array, want: Float64Array, k: number) => (cells[k]!.berm ? 0 : z[k] === Infinity ? Infinity : Math.max(z[k]! - want[k]! - p['basin.fill'], z[k]! - Math.max(yard[k]!, want[k]!)));
   /** The lowest surface no lower than `want` that falls to an outlet everywhere, by the shortest way round the berms. */
   const drained = (level: Float64Array, basins: readonly number[]) => {
     const want = dished(level, basins);
