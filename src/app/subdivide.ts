@@ -36,7 +36,8 @@ import { townhouseBlock, townhouseForm, townhouseParams, type TownhousePlan } fr
 import { mainStreetOn, mainStreetParams, shopFronts, type MainStreetInput, type MainStreetPlan } from '../principles/mainStreet.ts';
 import { apartmentParams, type ApartmentPlan } from '../principles/apartmentBlock.ts';
 import { shopsParams, type ParkingEdit, type ShopsPlan } from '../principles/shopsBlock.ts';
-import { landscapeParams, townRules, type BlockLandscape, type LandscapeUse } from '../principles/blockLandscape.ts';
+import { plantingViolations, landscapeParams, townRules, type BlockLandscape, type LandscapeUse } from '../principles/blockLandscape.ts';
+import { plantPark, type ParkPlanting } from '../principles/parkPlanting.ts';
 import { plantedFlats, plantedMain, plantedShops, plantedTown, type PlantingCost } from '../principles/plantedBlocks.ts';
 import { BLOCK_LABELS, blockHomes, blockLoad, openFronts, shopSupport, shopsBlockFloor } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
@@ -236,6 +237,8 @@ export interface FabricResult {
   /** Rear lanes: public right-of-way behind the lots, and no lot's frontage. */
   lanes: PlacedLane[];
   openSpace: Polygon[];
+  /** The planting of each park block. */
+  parkPlanting?: ParkPlanting[];
   gradient: BlockGradientOut[] | null;
   principles: PrincipleMetrics | null;
   /** Vehicles a day on each street and at each access point, estimated from the homes (SPEC 4.4). */
@@ -635,7 +638,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     for (const n of (shops ?? flats)?.editNotes ?? []) notes.push(`${r.planned.label}: ${n}`);
     // Plot's own estimate gives way to what the block holds; a floor the person gave is theirs, so say where it does not fit.
     if (shops && (r.planned.floor || r.planned.parking)) notes.push(...shops.notes.map((n) => `${r.planned!.label}: ${n}`));
-    return [{ use: r.use, planned: r.planned, polygon: own.polygon, town: rowed?.plan ?? null, shops, flats, court, full, beside, done: shopped ?? housed ?? (rowed && { ...rowed, cost: null }) }];
+    return [{ use: r.use, planned: r.planned, polygon: own.polygon, town: rowed?.plan ?? null, shops, flats, court, full, beside, townPlanting: planting.town, done: shopped ?? housed ?? (rowed && { ...rowed, cost: null }) }];
   });
   /** The walks of a laid-out block, with public walkways joined on, and what they reach. */
   const walked = <T extends { walkways: Polygon[]; yard: Polygon[]; green?: Polygon[]; crossings?: Crossing[] }>(b: (typeof inPlan)[number], lay: T, width: number, more: Partial<Parameters<typeof walkReport>[0]>): { lay: T; walk: WalkReport } => {
@@ -665,6 +668,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const main = b.full ? b.court(open[mains.indexOf(b)]) : null, plan = main?.plan ?? null, done = main ?? b.done;
     const homes = homesOf(b, plan), floor = floorOf(b) ?? plan?.shops ?? 0, students = b.planned.students ?? 0, walks = walksOf(b, plan);
     for (const n of walks.walk?.gaps ?? []) notes.push(`${b.planned.label}: ${n}`);
+    if (done) violations.push(...plantingViolations(done.land, b.townPlanting, { id: b.planned.id, label: b.planned.label }));
     return {
       id: b.planned.id, use: b.use, label: b.planned.label, polygon: b.polygon, homes, floor, students,
       trips: blockLoad({ use: b.use as BlockUse, homes, floor, students }).trips,
@@ -694,6 +698,9 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     ...openSpace.map((p, i) => ({ id: `open-${i + 1}`, polygon: p, label: `Open space ${i + 1}` })),
     ...q.blocks.filter((b) => b.program === 'open_space').map((b) => ({ id: b.id, polygon: b.polygon, label: b.name })),
   ];
+  // Parks are planted once the lots are settled: the first quick layout leaves them plain.
+  const roadsBeside = (pr?.streets ?? []).flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : []));
+  const parkPlanting = q.leftovers === 'defer' ? [] : remnants.filter((r) => r.use === 'park').map((r) => plantPark({ park: r.polygon, streets: roadsBeside, keep: walkways.flatMap((w) => w.polygon) }));
   // Conservation blocks need public access too (SPEC 22.1), at the conservation access width.
   const conservation = remnants.filter((r) => r.use === 'conservation').map((r, i) => ({ id: `conservation-${i + 1}`, polygon: r.polygon, label: `Conservation block ${i + 1}` }));
   if (conservation.length) violations.push(...checkConservationAccess({ blocks: conservation, publicRow: q.row, walkways: publicWalkways, accessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth }));
@@ -730,7 +737,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     }
   }
   return {
-    lots, remnants, ...(placed.length ? { placed } : {}), ...(liveWork.length ? { liveWork } : {}), mix, maxMixGap,
+    lots, remnants, ...(parkPlanting.length ? { parkPlanting } : {}), ...(placed.length ? { placed } : {}), ...(liveWork.length ? { liveWork } : {}), mix, maxMixGap,
     metrics: {
       lots: lots.length, units, lotBlockArea, lotArea: lots.reduce((s, l) => s + l.area, 0),
       unitsPerHa: lotBlockArea ? units / (lotBlockArea / 10000) : 0,

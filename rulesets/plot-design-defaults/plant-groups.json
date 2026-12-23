@@ -1,0 +1,498 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/plant-groups",
+  "name": "Plot design defaults: planting in groups",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 14, Phase 17",
+  "sourceVersion": "SPEC.md Phase 17, December 2026. See rulesets/OPEN_QUESTIONS.md item Y48.",
+  "review": "Adjustable defaults from municipal guidelines and built plans, read December 2026. Advice, not law.",
+  "rules": [
+    {
+      "id": "design.plants.large.width",
+      "title": "Planting in groups: canopy width of a large tree",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 17, spread by size",
+        "text": "Small under 8 m, medium 8 to 14 m, large 14 m or more. Plot takes one width in each range.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 14
+    },
+    {
+      "id": "design.plants.large.least",
+      "title": "Planting in groups: least distance between large trees",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 17, spacing by size",
+        "text": "8.0 to 15.0 m centre to centre. A guideline.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 8
+    },
+    {
+      "id": "design.plants.large.most",
+      "title": "Planting in groups: most distance to the next large tree of a group",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion: the lower half of the Oakville range. No municipality found sets a spacing inside a group."
+      },
+      "status": "open-question",
+      "value": 11
+    },
+    {
+      "id": "design.plants.large.soil",
+      "title": "Planting in groups: soil for one large tree (m3)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 24, soil volume by size",
+        "text": "24, 15 and 8 m3 for a large, medium and small tree, not shared; 45, 30 and 15 recommended.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 24
+    },
+    {
+      "id": "design.plants.large.bed",
+      "title": "Planting in groups: narrowest bed for one large tree",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 19, bed width by size",
+        "text": "3.0, 2.5 and 2.0 m for a large, medium and small tree.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 3.0
+    },
+    {
+      "id": "design.plants.medium.width",
+      "title": "Planting in groups: canopy width of a medium tree",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 17, spread by size",
+        "text": "Small under 8 m, medium 8 to 14 m, large 14 m or more. Plot takes one width in each range.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.plants.medium.least",
+      "title": "Planting in groups: least distance between medium trees",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 17, spacing by size",
+        "text": "6.0 to 12.0 m centre to centre. A guideline.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.plants.medium.most",
+      "title": "Planting in groups: most distance to the next medium tree of a group",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion: the lower half of the Oakville range. No municipality found sets a spacing inside a group."
+      },
+      "status": "open-question",
+      "value": 9
+    },
+    {
+      "id": "design.plants.medium.soil",
+      "title": "Planting in groups: soil for one medium tree (m3)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 24, soil volume by size",
+        "text": "24, 15 and 8 m3 for a large, medium and small tree, not shared; 45, 30 and 15 recommended.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 15
+    },
+    {
+      "id": "design.plants.medium.bed",
+      "title": "Planting in groups: narrowest bed for one medium tree",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 19, bed width by size",
+        "text": "3.0, 2.5 and 2.0 m for a large, medium and small tree.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 2.5
+    },
+    {
+      "id": "design.plants.small.width",
+      "title": "Planting in groups: canopy width of a small tree",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 17, spread by size",
+        "text": "Small under 8 m, medium 8 to 14 m, large 14 m or more. Plot takes one width in each range.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.plants.small.least",
+      "title": "Planting in groups: least distance between small trees",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 17, spacing by size",
+        "text": "4.0 to 7.5 m centre to centre. A guideline.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 4
+    },
+    {
+      "id": "design.plants.small.most",
+      "title": "Planting in groups: most distance to the next small tree of a group",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion: the lower half of the Oakville range. No municipality found sets a spacing inside a group."
+      },
+      "status": "open-question",
+      "value": 5.5
+    },
+    {
+      "id": "design.plants.small.soil",
+      "title": "Planting in groups: soil for one small tree (m3)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 24, soil volume by size",
+        "text": "24, 15 and 8 m3 for a large, medium and small tree, not shared; 45, 30 and 15 recommended.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 8
+    },
+    {
+      "id": "design.plants.small.bed",
+      "title": "Planting in groups: narrowest bed for one small tree",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 19, bed width by size",
+        "text": "3.0, 2.5 and 2.0 m for a large, medium and small tree.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 2.0
+    },
+    {
+      "id": "design.plants.evergreen.width",
+      "title": "Planting in groups: canopy width of a grown evergreen",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion. No Ontario number was found."
+      },
+      "status": "open-question",
+      "value": 7
+    },
+    {
+      "id": "design.plants.evergreen.least",
+      "title": "Planting in groups: least distance between evergreen trees",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion."
+      },
+      "status": "open-question",
+      "value": 4
+    },
+    {
+      "id": "design.plants.evergreen.most",
+      "title": "Planting in groups: most distance to the next evergreen tree of a group",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion: no Ontario number was found."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.plants.evergreen.soil",
+      "title": "Planting in groups: soil for one evergreen tree (m3)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion: as a medium tree."
+      },
+      "status": "open-question",
+      "value": 15
+    },
+    {
+      "id": "design.plants.evergreen.bed",
+      "title": "Planting in groups: narrowest bed for one evergreen tree",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion: as a medium tree."
+      },
+      "status": "open-question",
+      "value": 2.5
+    },
+    {
+      "id": "design.plants.gap.least",
+      "title": "Planting in groups: open ground between two groups",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion: 12 to 25 m of open ground between groups in a park, from built plans."
+      },
+      "status": "open-question",
+      "value": 12
+    },
+    {
+      "id": "design.plants.grid.most",
+      "title": "Planting in groups: most a planting outside a formal row may repeat the same spacing",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion. The share of gaps between near neighbours that repeat the two most common ones: 1 is a grid."
+      },
+      "status": "open-question",
+      "value": 0.4
+    },
+    {
+      "id": "design.plants.bed.grow",
+      "title": "Planting in groups: how far a bed reaches past the trunks it joins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion. Mississauga asks for shrubs in continuous beds, with no number."
+      },
+      "status": "open-question",
+      "value": 2.2
+    },
+    {
+      "id": "design.plants.shrub.curb",
+      "title": "Planting in groups: shrubs from a curb beside parking",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 19",
+        "text": "0.6 m from a curb beside parking.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 0.6
+    },
+    {
+      "id": "design.plants.shrub.spacing",
+      "title": "Planting in groups: distance between shrubs",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Markham, Trees for Tomorrow Streetscape Manual",
+        "clause": "PDF p. 33",
+        "text": "Low shrubs and ground cover 0.3 to 1.0 m. Taller shrubs stand farther apart: 1.2 m is a Plot suggestion.",
+        "url": "https://markhammuseum.ca/sites/default/files/2024-06/tree-scape-manual.pdf"
+      },
+      "status": "open-question",
+      "value": 1.2
+    },
+    {
+      "id": "design.plants.corner.clear",
+      "title": "Planting in groups: trees from the corner of two streets",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "p. 19",
+        "text": "7.0 m from a stop sign. Plot measures from the corner of the block, as no sign is drawn.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 7
+    },
+    {
+      "id": "design.plants.base.width",
+      "title": "Planting in groups: bed along the foot of an apartment building",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion: 2 to 3 m, from built plans."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.plants.berm.height",
+      "title": "Planting in groups: most height of a berm",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Mississauga, Site Plan Application Manual and Landscape Manual (August 2026)",
+        "clause": "PDF p. 38",
+        "text": "1.0 m where it screens parking, service or loading. Clarington gives the same; Aurora asks for under 1 m along streets.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2026/08/24115141/Site-Plan-Application-Manual-and-Landscape-Manual.pdf"
+      },
+      "status": "open-question",
+      "value": 1
+    },
+    {
+      "id": "design.plants.berm.least",
+      "title": "Planting in groups: lowest berm worth drawing",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion. Narrower land takes shrubs instead."
+      },
+      "status": "open-question",
+      "value": 0.4
+    },
+    {
+      "id": "design.plants.berm.slope",
+      "title": "Planting in groups: run for each metre of rise on a berm",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Mississauga, Site Plan Application Manual and Landscape Manual (August 2026)",
+        "clause": "PDF p. 38",
+        "text": "33 percent (3 to 1) at most. Oakville gives the same for planted slopes.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2026/08/24115141/Site-Plan-Application-Manual-and-Landscape-Manual.pdf"
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.plants.berm.contour",
+      "title": "Planting in groups: height between two contours",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion."
+      },
+      "status": "open-question",
+      "value": 0.25
+    },
+    {
+      "id": "design.plants.seat.width",
+      "title": "Planting in groups: width of the top of a seat wall",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto standard drawing T-603.046, Concrete seat wall with stone coping",
+        "clause": "T-603.046",
+        "text": "0.45 m wide and 0.46 m high.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2023/09/97de-ecs-specs-roadwd-T-603.046-Rev0-Sep2023.pdf"
+      },
+      "status": "open-question",
+      "value": 0.45
+    },
+    {
+      "id": "design.plants.seat.length",
+      "title": "Planting in groups: length of a seat wall",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion. No Ontario number was found."
+      },
+      "status": "open-question",
+      "value": 4
+    },
+    {
+      "id": "design.plants.planter.length",
+      "title": "Planting in groups: length of a planter on a patio",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion. No Ontario size was found for a planter with a seat."
+      },
+      "status": "open-question",
+      "value": 1.5
+    },
+    {
+      "id": "design.plants.planter.width",
+      "title": "Planting in groups: width of a planter on a patio",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: planting in groups",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "Plot suggestion. No Ontario size was found."
+      },
+      "status": "open-question",
+      "value": 0.6
+    },
+    {
+      "id": "design.plants.evergreen.park",
+      "title": "Planting in groups: evergreen share of the trees in a park",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Ottawa, Park Development Manual, 2nd edition",
+        "clause": "PDF pp. 84 and 86, sample plans",
+        "text": "10 of 42 and 15 of 55 park trees are evergreen in two sample plans: 24 and 27 percent.",
+        "url": "https://documents.ottawa.ca/sites/default/files/documents/park_development_manual_en.pdf"
+      },
+      "status": "open-question",
+      "value": 0.25
+    }
+  ]
+}

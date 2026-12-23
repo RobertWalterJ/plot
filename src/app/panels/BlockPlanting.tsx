@@ -12,11 +12,14 @@ export function BlockPlanting({ block }: { block: PlacedBrief }) {
   const favour = useStore((s) => s.doc.planned.find((p) => p.id === block.id)?.parking?.favour), set = useStore((s) => s.setPlannedParking), { land, cost } = block;
   if (!land) return null;
   const share = land.checks.find((c) => c.item === 'share')!, below = land.checks.filter((c) => c.status === 'below');
+  const evergreen = land.trees.filter((t) => t.kind === 'evergreen').length;
   const took = cost ? [...some(cost.spaces, 'space', 'spaces'), ...some(cost.homes, 'home', 'homes'), ...some(cost.floor, 'm\u00b2 of shops', 'm\u00b2 of shops')] : [];
   return (
     <div data-testid="card-planting">
       <dl className="facts">
         <dt>Trees</dt><dd data-testid="planting-trees">{land.trees.length}</dd>
+        {evergreen > 0 && <><dt>Evergreen</dt><dd>{evergreen}</dd></>}
+        {land.berms.length > 0 && <><dt>Berms</dt><dd>{land.berms.length} ({n(land.berms.reduce((s, b) => s + b.volume, 0))}{'\u00a0m\u00b3'})</dd></>}
         <dt>Planted</dt><dd>{n(share.provided)}%</dd>
         {took.length > 0 && <><dt>Given up for planting</dt><dd data-testid="planting-cost">{took.join(', ')}</dd></>}
       </dl>

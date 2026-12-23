@@ -121,8 +121,8 @@ export interface SitePlanSheetInput {
   widths?: { a: Pt; b: Pt }[];
   /** Extra soft landscape areas; the parking layout's landscape is drawn too. */
   landscape?: Polygon[];
-  /** Trees, hedges and the paved places among them. Trees are drawn at one size. */
-  planting?: { trees: Pt[]; hedges: Polygon[]; snow: Polygon[]; racks: Polygon[]; patio?: Polygon; waste?: Polygon };
+  /** Trees, beds, berms, hedges and the paved places among them. A tree carries the radius it is drawn at. */
+  planting?: { trees: { at: Pt; radius: number; kind: 'deciduous' | 'evergreen' | 'small' }[]; beds: Polygon[]; shrubs: Pt[]; contours: Polygon[]; seats: Polygon[]; planters: Polygon[]; hedges: Polygon[]; snow: Polygon[]; racks: Polygon[]; patio?: Polygon; waste?: Polygon };
   /** Further statistics rows (zoning values the user enters, GFA by use, and so on). */
   extraRows?: StatRow[];
   tgs?: boolean | TgsRow[];
@@ -175,9 +175,13 @@ export interface SitePlanSheetInfo {
 }
 
 /** The radius a tree is drawn at (m): a symbol, not the size of the tree. */
-const TREE_RADIUS = 2.2;
 const f2 = (v: number) => v.toFixed(2);
 const reqText = (cmp: 'min' | 'max', v: number) => `${cmp === 'min' ? 'MIN' : 'MAX'} ${f2(v)}`;
+
+type Pen = { circle: (layer: 'planting', c: Pt, r: number) => void; line: (layer: 'planting', a: Pt, b: Pt) => void };
+const treeSymbol = (s: Pen, c: Pt, r: number) => { s.circle('planting', c, r); s.line('planting', { x: c.x - r / 5, y: c.y }, { x: c.x + r / 5, y: c.y }); s.line('planting', { x: c.x, y: c.y - r / 5 }, { x: c.x, y: c.y + r / 5 }); };
+const evergreenSymbol = (s: Pen, c: Pt, r: number) => { for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, at = (k: number, t: number) => ({ x: c.x + k * Math.cos(t), y: c.y + k * Math.sin(t) }); s.line('planting', c, at(r, a)); s.line('planting', at(r, a), at(r * 0.6, a + Math.PI / 10)); s.line('planting', at(r * 0.6, a + Math.PI / 10), at(r, a + Math.PI / 5)); } };
+const smallTreeSymbol = (s: Pen, c: Pt, r: number) => { s.circle('planting', c, r); s.circle('planting', c, r * 0.5); };
 
 function ringEdges(r: Pt[]): [Pt, Pt][] { return r.map((a, i) => [a, r[(i + 1) % r.length]!]); }
 
@@ -373,15 +377,26 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
     legend.add({ id: 'space', label: input.spaces.label.toUpperCase(), swatch: { kind: 'outline', layer: 'parkStalls' } });
   }
   if (input.planting) {
-    const { trees, hedges, snow, racks, patio, waste } = input.planting, r = TREE_RADIUS;
+    const { trees, hedges, snow, racks, patio, waste } = input.planting, { beds, shrubs, contours, seats, planters } = input.planting;
     for (const p of hedges) { s.polygon('planting', p); hatchPolygon(s, 'hatchPlanting', p, mm(0.8), 45); }
     if (hedges.length) legend.add({ id: 'hedge', label: 'HEDGE OR SCREEN', swatch: { kind: 'hatch', layer: 'hatchPlanting', outline: 'planting', angle: 45 } });
     for (const p of snow) { s.polygon('envelopes', p); s.text('envelopes', labelPoint(p), 'SNOW', hL * 0.8, { align: 'center' }); }
     if (snow.length) legend.add({ id: 'snow', label: 'SNOW STORAGE (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
     for (const p of [...racks, ...(patio ? [patio] : [])]) s.polygon('sidewalks', p);
     for (const [p, text] of [[racks[0], 'BIKES'], [patio, 'PATIO'], [waste, 'WASTE']] as const) if (p) { s.polygon('sidewalks', p); s.text('sidewalks', ringCentroidLocal(p.outer), text, hL * 0.7, { align: 'center' }); }
-    for (const t of trees) { s.circle('planting', t, r); s.line('planting', { x: t.x - r / 4, y: t.y }, { x: t.x + r / 4, y: t.y }); s.line('planting', { x: t.x, y: t.y - r / 4 }, { x: t.x, y: t.y + r / 4 }); }
-    if (trees.length) legend.add({ id: 'tree', label: 'PROPOSED TREE', swatch: { kind: 'symbol', layer: 'planting', draw: (sh, c, size) => { sh.circle('planting', c, size * 0.4); } } });
+    for (const p of beds) { s.polygon('planting', p); hatchPolygon(s, 'hatchPlanting', p, mm(1.4), 0); }
+    if (beds.length) legend.add({ id: 'bed', label: 'PLANTING BED, GROUND COVER', swatch: { kind: 'hatch', layer: 'hatchPlanting', outline: 'planting', angle: 0 } });
+    for (const c of shrubs) s.circle('planting', c, 0.4);
+    if (shrubs.length) legend.add({ id: 'shrub', label: 'SHRUB', swatch: { kind: 'symbol', layer: 'planting', draw: (sh, c, size) => { sh.circle('planting', c, size * 0.15); } } });
+    for (const p of contours) s.polygon('envelopes', p);
+    if (contours.length) legend.add({ id: 'berm', label: 'BERM CONTOUR, 0.25 m (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
+    for (const p of [...seats, ...planters]) s.polygon('sidewalks', p);
+    if (seats.length) legend.add({ id: 'seat', label: 'SEAT WALL', swatch: { kind: 'outline', layer: 'sidewalks' } });
+    if (planters.length) legend.add({ id: 'planter', label: 'PLANTER', swatch: { kind: 'outline', layer: 'sidewalks' } });
+    // One symbol for each kind: a cross at the trunk, spokes to the edge, or a second ring.
+    const symbol = { deciduous: treeSymbol, evergreen: evergreenSymbol, small: smallTreeSymbol }, names = { deciduous: 'DECIDUOUS TREE', evergreen: 'EVERGREEN TREE', small: 'SMALL FLOWERING TREE' };
+    for (const t of trees) symbol[t.kind](s, t.at, t.radius);
+    for (const k of ['deciduous', 'evergreen', 'small'] as const) if (trees.some((t) => t.kind === k)) legend.add({ id: `tree-${k}`, label: names[k], swatch: { kind: 'symbol', layer: 'planting', draw: (sh, c, size) => symbol[k](sh, c, size * 0.4) } });
   }
   for (const w of input.widths ?? []) s.dim('dims', w.a, w.b, 0, hB, f2(distance(w.a, w.b)));
 

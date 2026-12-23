@@ -3,7 +3,7 @@ import { defaultPresetId, loadCombined } from '../../src/app/rulesets.ts';
 import { rowStandards } from '../../src/generators/parking/index.ts';
 import { closestOnSegment, difference, intersection, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../../src/geometry/index.ts';
 import { apartmentParams } from '../../src/principles/apartmentBlock.ts';
-import { landscapeParams, planLandscape, plantingRoom, townRules, type BlockLandscape } from '../../src/principles/blockLandscape.ts';
+import { plantingViolations, landscapeParams, planLandscape, plantingRoom, townRules, type BlockLandscape } from '../../src/principles/blockLandscape.ts';
 import { walkReport, type Crossing, type WalkInput } from '../../src/principles/blockWalks.ts';
 import { mainStreetOn, mainStreetParams } from '../../src/principles/mainStreet.ts';
 import { plantedFlats, plantedMain, plantedShops, plantedTown, type PlantingCost, type PlantingRules } from '../../src/principles/plantedBlocks.ts';
@@ -12,6 +12,7 @@ import { townhouseBlock, townhouseParams, type TownhouseForm } from '../../src/p
 import { loadRuleset } from '../../src/rules/index.ts';
 import milton from '../../rulesets/block-planting/milton.json' with { type: 'json' };
 import oakville from '../../rulesets/block-planting/oakville.json' with { type: 'json' };
+import { apart, gridScore, plantParams } from '../../src/principles/plantGroups.ts';
 
 const LAW = rowStandards({ rules: loadCombined([defaultPresetId('zoning'), defaultPresetId('accessibility')]), mode: 'as-of-right', params: { stallAngles: [90], perimeterStrip: 3, islandEvery: 10, islandWidth: 2.5, use: 'other', parkingZone: 'none' } })!;
 const P = landscapeParams(), PLAIN: PlantingRules = { params: P, town: {} };
@@ -34,6 +35,8 @@ const KINDS: [string, (g: Site) => Laid | null][] = [
 const SITES = [45, 60, 80, 110, 150].flatMap((w) => [35, 45, 60, 75, 95, 120].flatMap((d) => [true, false].flatMap((corner) => [0, -6].flatMap((lean) => [false, true].map((back) => ({ name: `${w} x ${d}, corner ${corner}, lean ${lean}, back ${back}`, g: make(w, d, corner, lean, back) }))))));
 const toEdge = (q: Pt, p: Polygon) => Math.min(...[p.outer, ...p.holes].flatMap((r) => r.map((a, i) => closestOnSegment(q, a, r[(i + 1) % r.length]!).dist)));
 
+const G = plantParams();
+
 describe('planting inside a laid-out block', () => {
   it.each(KINDS)('covers the block once, keeps every walk joined and gives every tree its room: %s', (_, lay) => {
     let plans = 0, trees = 0;
@@ -52,9 +55,16 @@ describe('planting inside a laid-out block', () => {
         expect(Math.min(Infinity, ...p.parking.map((q) => toEdge(t, q))), name).toBeGreaterThan(P['tree.paving'] - 1e-3);
         expect(Math.min(Infinity, ...p.bodies.map((q) => toEdge(t, q))), name).toBeGreaterThan(P['tree.building'] - 1e-3);
         expect(Math.min(Infinity, ...paved.map((q) => toEdge(t, q))), name).toBeGreaterThan(P['tree.walk'] - 1e-3);
-        for (const u of L.trees.slice(0, i)) expect(Math.hypot(t.x - u.x, t.y - u.y), name).toBeGreaterThan(P['tree.spacing.least'] - 1e-3);
+        for (const u of L.trees.slice(0, i)) expect(Math.hypot(t.x - u.x, t.y - u.y), name).toBeGreaterThan(apart(G, t.kind, u.kind) - 1e-3);
       }
-      expect(L.trees.length * P['tree.soil'], name).toBeLessThanOrEqual(totalArea(soft) * P['soil.depth'] + 1e-6);
+      expect(L.trees.reduce((s, t) => s + G[`${t.kind}.soil`], 0), name).toBeLessThanOrEqual(totalArea(soft) * P['soil.depth'] + 1e-6);
+      // Only the parking may have rows: everything else is in groups, never a grid (SPEC Phase 17).
+      expect(gridScore(L.trees.filter((t) => !t.row)), name).toBeLessThanOrEqual(G['grid.most']);
+      for (const t of L.trees) if (t.row) expect(Math.min(...p.parking.map((q) => toEdge(t, q))), name).toBeLessThan(P['strip.street'] + 2);
+      const drawn = [...L.beds, ...L.seatWalls, ...L.berms.map((b) => b.base)];
+      expect(totalArea(difference(drawn, soft)), name).toBeLessThan(0.05);
+      expect(totalArea(intersection(L.beds, [...L.snow, ...L.hedges, ...L.seatWalls])), name).toBeLessThan(0.05);
+      if (L.patio) expect(totalArea(difference(L.planters, [L.patio])), name).toBeLessThan(0.05);
       // Hedges, snow and shared space are on open land, and snow is on nothing else.
       expect(totalArea(difference([...L.hedges, ...L.snow, ...L.amenity], soft)), name).toBeLessThan(0.05);
       expect(totalArea(intersection(L.snow, [...L.hedges, ...L.amenity])), name).toBeLessThan(0.05);
@@ -87,6 +97,13 @@ describe('planting inside a laid-out block', () => {
       expect(c.source).toContain('Milton');
       expect(p.land.checks.find((x) => x.item === 'share')).toMatchObject({ required: 15, basis: 'by-law' });
     }
+    // A rule in force the block falls short of fails the design, with the rule it broke; a guideline does not.
+    const hard = { ...town, 'share.min': { ...town['share.min']!, value: 99 } }, low = shops(g, 2500, { params: P, town: hard })!.land, v = plantingViolations(low, hard, { id: 'b1', label: 'Shops' });
+    expect(v).toHaveLength(1);
+    expect(v[0]).toMatchObject({ ruleId: 'planting.share.min', required: 99, geometryRef: 'b1', unit: 'percent' });
+    expect(v[0]!.delta).toBeCloseTo(v[0]!.provided - 99);
+    expect(v[0]!.citation.document).toContain('Milton');
+    expect(plantingViolations(low, {}, { id: 'b1', label: 'Shops' })).toEqual([]);
     const plain = shops(g, 2500)!.land.checks;
     expect(plain.find((x) => x.item === 'share')).toMatchObject({ required: null, status: 'none', source: 'No rule found' });
     expect(plain.find((x) => x.item === 'run')).toMatchObject({ required: null, status: 'none' });

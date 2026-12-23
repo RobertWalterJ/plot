@@ -1,6 +1,8 @@
 import type { BlockLandscape } from '../principles/blockLandscape.ts';
+import type { ParkPlanting } from '../principles/parkPlanting.ts';
+import { plantParams, type Berm, type Plant } from '../principles/plantGroups.ts';
 import { crossingBars, type Crossing } from '../principles/blockWalks.ts';
-import { centroid, labelPoint, type Polygon } from '../geometry/index.ts';
+import { type Pt, centroid, labelPoint, type Polygon } from '../geometry/index.ts';
 import { PENDING } from '../generators/lots/index.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { BLOCK_LABELS } from './brief.ts';
@@ -60,6 +62,7 @@ export interface SubScene {
   remnants: { polygon: Polygon; use?: LandUse; reason?: string }[];
   /** Blocks placed for the brief: labelled, with the buildings of a mixed use block. */
   placed?: PlacedBrief[];
+  parkPlanting?: ParkPlanting[];
   parking: BlockParking[];
   row: Polygon[];
   streets: Street[];
@@ -112,7 +115,39 @@ function drawCrossings(g: CanvasRenderingContext2D, crossings: readonly Crossing
   if (v.scale >= DEFAULTS.doorScale) fillPolys(g, crossings.flatMap(crossingBars), v, fill);
 }
 
-/** The planting and paved places of a block, over its open land and under its doors: shared space, snow, hedges, patio, bicycle racks, then trees. */
+const PLANTS = plantParams();
+/** The radius a tree is drawn at (m). */
+const crown = (t: Plant) => (PLANTS[`${t.kind}.width`] / 2) * DEFAULTS.crownShare;
+
+/** Trees, beds and berms. Shade trees are open circles, evergreens pointed stars, small flowering trees rose circles, shrubs dots, ground cover the tint of the bed. */
+function drawGreenery(g: CanvasRenderingContext2D, land: { trees: readonly Plant[]; beds: readonly Polygon[]; shrubs: readonly Pt[]; berms: readonly Berm[] }, v: View, C: Colours) {
+  const near = v.scale >= DEFAULTS.doorScale, circle = (c: { x: number; y: number }, r: number) => { g.moveTo(c.x + r, c.y); g.arc(c.x, c.y, r, 0, 2 * Math.PI); };
+  g.save();
+  const full = g.globalAlpha;
+  fillPolys(g, land.beds, v, mixHex(C.open, C.natural, 0.35));
+  g.strokeStyle = mixHex(C.natural, C.ink, 0.2);
+  g.lineWidth = 0.6;
+  g.setLineDash([5, 3]);
+  for (const q of land.berms.flatMap((b) => b.contours)) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
+  g.setLineDash([]);
+  if (near) { g.fillStyle = mixHex(C.natural, C.ink, 0.15); g.beginPath(); for (const s of land.shrubs) circle(worldToScreen(s, v), 0.4 * v.scale); g.fill(); }
+  const tint = { large: C.natural, medium: C.natural, small: mixHex(C.commercial, C.bg, 0.25), evergreen: mixHex(C.natural, C.ink, 0.45) };
+  for (const t of land.trees) {
+    const c = worldToScreen(t, v), r = crown(t) * v.scale;
+    g.beginPath();
+    if (t.kind === 'evergreen' && r > 2) for (let i = 0; i < 20; i++) { const a = (i * Math.PI) / 10, k = i % 2 ? r * 0.62 : r; g[i ? 'lineTo' : 'moveTo'](c.x + k * Math.cos(a), c.y + k * Math.sin(a)); }
+    else circle(c, r);
+    g.closePath();
+    g.fillStyle = g.strokeStyle = tint[t.kind];
+    g.globalAlpha = full * (t.kind === 'evergreen' || t.kind === 'small' ? 0.7 : 0.4);
+    g.fill();
+    g.globalAlpha = full;
+    if (near) { g.lineWidth = 0.8; g.stroke(); g.beginPath(); circle(c, Math.max(0.8, 0.2 * v.scale)); g.fill(); }
+  }
+  g.restore();
+}
+
+/** The planting and paved places of a block, over its open land and under its doors: shared space, snow, hedges, patio, bicycle racks, then the greenery. */
 function drawPlanting(g: CanvasRenderingContext2D, land: BlockLandscape | undefined, v: View, C: Colours) {
   if (!land) return;
   fillPolys(g, land.amenity, v, landFill(C, 'park'));
@@ -126,14 +161,8 @@ function drawPlanting(g: CanvasRenderingContext2D, land: BlockLandscape | undefi
     for (const q of land.snow) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
     g.setLineDash([]);
   }
-  // Canopies are drawn at one size, not the size of any tree.
-  g.save();
-  g.globalAlpha *= 0.7;
-  g.fillStyle = C.natural;
-  g.beginPath();
-  for (const t of land.trees) { const c = worldToScreen(t, v), r = DEFAULTS.treeRadius * v.scale; g.moveTo(c.x + r, c.y); g.arc(c.x, c.y, r, 0, 2 * Math.PI); }
-  g.fill();
-  g.restore();
+  drawGreenery(g, land, v, C);
+  if (v.scale >= DEFAULTS.doorScale) { fillPolys(g, land.planters, v, C.natural); fillPolys(g, land.seatWalls, v, C.ink); }
 }
 
 function drawDoors(g: CanvasRenderingContext2D, doors: readonly { at: { x: number; y: number }; out: { x: number; y: number } }[], v: View, ink: string) {
@@ -273,6 +302,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.setLineDash([]);
   }
 
+  for (const p of s.parkPlanting ?? []) drawGreenery(g, p, v, C);
   for (const b of s.placed ?? []) if (b.plan) {
     fillPolys(g, b.plan.yard, v, mixHex(C.open, C.bg, 0.65));
     fillPolys(g, b.plan.parking, v, C.parking);

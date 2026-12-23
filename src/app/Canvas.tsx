@@ -370,6 +370,7 @@ export function Canvas() {
                   lots: sub.fabric?.lots ?? [],
                   remnants: sub.fabric?.remnants ?? [],
                   placed: sub.fabric?.placed ?? [],
+                  parkPlanting: sub.fabric?.parkPlanting ?? [],
                   liveWork: sub.fabric?.liveWork ?? [],
                   parking: sub.fabric?.parking ?? [],
                   row: sub.roads?.row ?? [],

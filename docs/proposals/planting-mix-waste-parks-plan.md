@@ -1,6 +1,6 @@
 # Plan: planting in groups, building mix, waste and loading, parks
 
-**Status: proposed December 2026, not started.** The research behind it is kept out of this repository (reference only). Values reach Plot through rulesets, each with its municipality, status, page and link.
+**Status: approved December 2026. Step 1 (planting) is built; steps 2 to 4 are not.** The research behind it is kept out of this repository (reference only). Values reach Plot through rulesets, each with its municipality, status, page and link.
 
 ## Why
 Spacing, soil and tree counts are limits to check. `planLandscape` uses them as a pattern: a row at 12 m along every side of the block and a 10 m grid round the edge of each lawn. Scored with the study's grid test (1 is a perfect grid; 0.4 is its suggested limit) on test blocks, all trees included:
@@ -46,6 +46,11 @@ These include parking rows, which may stay regular. Townhouse blocks were not sc
 ## 4. Parks
 - Types and sizes by municipality; where there is none, Ottawa's, and the screen says so.
 - Program that fits the size, then one loop path, trail links, then planting in groups.
+- **Sports fields and courts, each with its run-off and setbacks:** cricket (full, league, community, a one-direction strip, a batting cage), ball diamonds by age, soccer by size, football, tennis, pickleball, basketball. The field and its run-off keep paths and trees out; the setback to homes, roads and property lines is checked.
+- **Shared fields:** a cricket outfield may lie over two soccer fields, with the wicket turned between them so it is clear of both. Diamonds may share an outfield. The land is counted once.
+- **Direction:** the person can turn a field. The sources disagree on which way a diamond should face, so direction never fails a design.
+- **Pizza ovens and tandoors:** an option the person adds, never placed by Plot. Then 3.04 m from anything that burns and from tree canopies, and 30 m from homes, are checked.
+- **Status holds here too:** Toronto's cricket sizes are drafts and are notes only; Oshawa's cricket size and the size of a public tandoor were not found and stay blank.
 - Ponds and protected land are never counted as parkland. The ledger already says this; a test will hold it.
 
 ## Conflicts with what is in Plot

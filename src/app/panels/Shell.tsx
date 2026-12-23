@@ -555,6 +555,7 @@ export function Legend() {
             <button className={colour === 'status' ? 'on' : ''} aria-pressed={colour === 'status'} onClick={() => setLotColour('status')} data-testid="colour-status">Compliance</button>
           </div>
           {fabric?.placed?.some((b) => b.town) && <p className="muted small">Triangle: front door.</p>}
+          {(fabric?.parkPlanting || fabric?.placed?.some((b) => b.land)) && <p className="muted small" data-testid="legend-trees">Trees: circle for shade, star for evergreen, rose for flowering. Dashed rings: berm.</p>}
           {fabric?.lots.some((l) => l.review) && <p className="muted small">Blue dashes: lot to review.</p>}
           {colour === 'status' && <p className="muted small">Plain: passes. One hatch: flex. Cross-hatch: relief.</p>}
           <h3>On the plan</h3>

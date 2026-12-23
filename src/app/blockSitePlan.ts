@@ -2,6 +2,8 @@
  * The site plan of one block of a subdivision: its buildings, homes, front doors, lanes, visitor spaces, walkways and
  * greens, with the figures the layout was drawn to. The draft plan shows the same block as a number, a use and an area.
  */
+import { plantParams } from '../principles/plantGroups.ts';
+import { DEFAULTS } from './defaults.ts';
 import { crossingBars } from '../principles/blockWalks.ts';
 import { bounds, intersection, polygon, polygonArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { detectArcs } from '../drafting/curves.ts';
@@ -10,6 +12,8 @@ import { placeholderStreetName } from '../drafting/subdivisionPlan.ts';
 import { townhouseForm, townhouseParams } from '../principles/townhouseBlock.ts';
 import { shopsParams } from '../principles/shopsBlock.ts';
 import type { FabricResult, PlacedBrief } from './subdivide.ts';
+
+const PLANTS = plantParams();
 
 /** The blocks with a layout to draw a site plan of. */
 export const siteBlocks = (fabric: Pick<FabricResult, 'placed'>): PlacedBrief[] => (fabric.placed ?? []).filter((b) => b.town || b.plan || b.shops || b.flats);
@@ -71,7 +75,7 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     driveways: union(inside.parking),
     landscape: t ? [...t.green, ...t.yard] : inside.yard,
     ...((lot ?? b.plan)?.stalls.length ? { spaces: { label: 'Parking space', stalls: (lot ?? b.plan)!.stalls } } : {}),
-    ...(land ? { planting: { trees: land.trees, hedges: land.hedges, snow: land.snow, racks: land.racks, ...(land.patio ? { patio: land.patio } : {}), ...((lot ?? b.plan)?.waste ? { waste: (lot ?? b.plan)!.waste! } : {}) } } : {}),
+    ...(land ? { planting: { trees: land.trees.map((t) => ({ at: { x: t.x, y: t.y }, radius: (PLANTS[`${t.kind}.width`] / 2) * DEFAULTS.crownShare, kind: t.kind === 'evergreen' || t.kind === 'small' ? t.kind : 'deciduous' as const })), beds: land.beds, shrubs: land.shrubs, contours: land.berms.flatMap((b) => b.contours), seats: land.seatWalls, planters: land.planters, hedges: land.hedges, snow: land.snow, racks: land.racks, ...(land.patio ? { patio: land.patio } : {}), ...((lot ?? b.plan)?.waste ? { waste: (lot ?? b.plan)!.waste! } : {}) } } : {}),
     ...(t ? { spaces: { label: 'Visitor parking space', stalls: t.stalls }, widths: t.widths } : {}),
   };
 }

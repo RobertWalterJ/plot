@@ -39,9 +39,9 @@
       "unit": "m",
       "comparator": "min",
       "citation": {
-        "document": "City of Brampton Zoning By-law 14-2026, zone R3L",
-        "clause": "landscaped strip abutting a low-density zone",
-        "text": "3 m. Not confirmed: the by-law is under appeal."
+        "document": "Plot design defaults: apartments",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y48",
+        "text": "3 m, a Plot choice. Brampton By-law 14-2026 gives the same beside a low-density zone, but it is under appeal, so it is not a rule here."
       },
       "status": "open-question",
       "value": 3

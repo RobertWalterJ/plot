@@ -133,20 +133,6 @@
       "value": 6
     },
     {
-      "id": "design.landscape.tree.spacing.lawn",
-      "title": "Block landscape: trees in open lawn, spacing",
-      "unit": "m",
-      "comparator": "max",
-      "citation": {
-        "document": "Markham Trees for Tomorrow Streetscape Manual",
-        "clause": "s. 5.0",
-        "text": "Trees at most 10 m apart. A guideline.",
-        "url": "https://markhammuseum.ca/sites/default/files/2024-06/tree-scape-manual.pdf"
-      },
-      "status": "open-question",
-      "value": 10
-    },
-    {
       "id": "design.landscape.island.width",
       "title": "Block landscape: planted island in a row of parking, width",
       "unit": "m",
