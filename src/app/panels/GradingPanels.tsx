@@ -192,6 +192,7 @@ export function GradingCheck() {
               Street levels were moved to balance cut and fill ({r.balance.shifts.filter((q) => Math.abs(q.shift) >= 0.005).map((q) => `${q.roadId} ${q.shift < 0 ? 'down' : 'up'} ${Math.abs(q.shift).toFixed(2)} m`).join(', ')}). Grades are unchanged. Before balancing: cut {fmt.n0(r.balance.before.cut)} m3, fill {fmt.n0(r.balance.before.fill)} m3.
             </p>
           )}
+          <p className="muted small" data-testid="earthwork-scope">Covers the lots, streets and lanes, from existing ground to finished ground. Not counted: basements, topsoil stripping, road base, ponds, parks and other blocks. Basement soil alone can be more than the rest.</p>
           <p className="muted small" data-testid="excess-soil-note">{e.excessSoilNote}</p>
 
           <h3>Water balance (estimate)</h3>
@@ -199,7 +200,7 @@ export function GradingCheck() {
             <Row label="To retain" value={r.waterBalance.requiredVolume === null ? 'not computed' : `${fmt.n1(r.waterBalance.requiredVolume)} m3`} fig="required" why={why} testId="wb-required" />
             <Row label="Provided by LID" value={`${fmt.n1(r.waterBalance.providedByLid)} m3`} fig="retention" why={why} testId="wb-provided" />
           </tbody></table>
-          {r.waterBalance.notes.slice(0, 2).map((n, i) => <p key={i} className="muted small">{n}</p>)}
+          {r.waterBalance.notes.map((n, i) => <p key={i} className="muted small">{n}</p>)}
         </>
       )}
       <More id="grading-settings" label="Grading settings">

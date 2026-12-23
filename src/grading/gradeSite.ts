@@ -60,7 +60,20 @@ export interface GradeSiteInput {
     roadImperviousShare?: number;
     /** Driveway area per lot with a house (m2). Default 0 (not included). */
     drivewayAreaPerLot?: number;
+    /** Hard surface worked out from the layout itself (m2), in place of the envelopes and the area per lot. */
+    hard?: HardSurface;
   };
+}
+
+/** Hard surface off the streets (m2), as the layout draws it. */
+export interface HardSurface {
+  /** Houses, porches and detached garages. */
+  roofs: number;
+  driveways: number;
+  /** Buildings, parking and walkways of blocks with a layout of their own. */
+  blocks: number;
+  /** Blocks that will hold buildings but have no layout yet, so nothing is counted for them. */
+  uncounted: string[];
 }
 
 export interface GradeSiteResult {
@@ -343,10 +356,14 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
   const rowArea = [...layout.row, ...laneLand].reduce((s, p) => s + polygonArea(p), 0);
   const roofArea = frames.reduce((s, f) => s + (f.house ? polygonArea({ outer: f.house, holes: [] }) : 0), 0);
   const drives = (wb.drivewayAreaPerLot ?? 0) * frames.filter((f) => f.house).length;
-  const impervious = roofArea + drives + rowArea * (wb.roadImperviousShare ?? 1);
+  const offStreet = wb.hard ? wb.hard.roofs + wb.hard.driveways + wb.hard.blocks : roofArea + drives;
+  const impervious = offStreet + rowArea * (wb.roadImperviousShare ?? 1);
   const siteArea = layout.site ? polygonArea(layout.site) : gradedArea;
   const water = waterBalanceEstimate(rb, { siteArea, imperviousArea: impervious, lid: wb.lid, perviousRetentionDepth: wb.perviousRetentionDepth });
-  water.notes.push(`Impervious area counts house footprints (the building envelope unless houses are given), ${wb.drivewayAreaPerLot ? 'driveways as given' : 'no driveways'}, and ${Math.round((wb.roadImperviousShare ?? 1) * 100)}% of the right-of-way.`);
+  if (wb.hard) {
+    water.notes.push(`Impervious area counts the houses, garages and driveways drawn, the buildings and parking of blocks laid out, and ${Math.round((wb.roadImperviousShare ?? 1) * 100)}% of the right-of-way.`);
+    if (wb.hard.uncounted.length) water.notes.push(`Not counted, because it has no layout yet: ${wb.hard.uncounted.join(', ')}. The volume to retain will be larger.`);
+  } else water.notes.push(`Impervious area counts house footprints (the building envelope unless houses are given), ${wb.drivewayAreaPerLot ? 'driveways as given' : 'no driveways'}, and ${Math.round((wb.roadImperviousShare ?? 1) * 100)}% of the right-of-way.`);
 
   // ---- spot elevations ---------------------------------------------------------------------------
   const spots: SpotElevation[] = [];

@@ -6,6 +6,9 @@
  */
 import { polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { combineRulesets, loadRuleset, startCustomRuleset, type LoadedRuleset } from '../rules/index.ts';
+import { housesOf } from '../principles/houses.ts';
+import type { FabricResult } from './subdivide.ts';
+import type { HardSurface } from '../grading/gradeSite.ts';
 import { lidFeatures } from '../stormwater/lid.ts';
 import { gradeSite, type GradeSiteResult, type GradingLayout, type GradingLot, type GradingRoad } from '../grading/index.ts';
 import {
@@ -140,6 +143,8 @@ export interface GradingLayoutInput {
   row: Polygon[];
   roads: GradingRoad[];
   lanes?: GradingLayout['lanes'];
+  /** Hard surface as the layout draws it, for the water balance. */
+  hard?: HardSurface;
   site: Polygon;
 }
 
@@ -191,7 +196,7 @@ export function computeGrading(q: GradingRequest): GradingRun {
   let result: GradeSiteResult;
   try {
     result = gradeSite({
-    existing: surface.existing, planningOnly: surface.planningOnly, layout, rules: gradingRules(s.standardIds), pins: s.pins, ...(s.lid.length ? { waterBalance: { lid: lidFeatures(s.lid) } } : {}),
+    existing: surface.existing, planningOnly: surface.planningOnly, layout, rules: gradingRules(s.standardIds), pins: s.pins, waterBalance: { ...(s.lid.length ? { lid: lidFeatures(s.lid) } : {}), ...(q.layout.hard ? { hard: q.layout.hard } : {}) },
     params: {
       gridCell: s.gridCell, ffeAboveGround: s.ffeAboveGround, fillPerCut: s.fillPerCut,
       ...(s.basementFloorToFirstFloor !== null ? { basementFloorToFirstFloor: s.basementFloorToFirstFloor } : {}),
@@ -206,6 +211,24 @@ export function computeGrading(q: GradingRequest): GradingRun {
   return { result, warnings: warnings.sort(bySeverity), ...base };
 }
 
+/** Uses with no buildings or paving to speak of. */
+const SOFT: readonly string[] = ['park', 'landscape', 'conservation', 'stormwater'];
+
+/** Hard surface off the streets: the houses, garages and driveways drawn, and the blocks laid out. A lot no house plan fits keeps its envelope. */
+export function hardSurface(fabric: Pick<FabricResult, 'lots' | 'placed'>): HardSurface {
+  const area = (ps: readonly Polygon[]) => ps.reduce((s, p) => s + polygonArea(p), 0), { houses } = housesOf(fabric.lots), housed = new Set(houses.map((h) => h.lot));
+  const out: HardSurface = {
+    roofs: houses.reduce((s, h) => s + area([h.footprint, h.porch, ...(h.access === 'lane' ? [h.garage] : [])]), 0) + fabric.lots.reduce((s, l) => s + (housed.has(l.id) || !l.envelope ? 0 : polygonArea(l.envelope)), 0),
+    driveways: houses.reduce((s, h) => s + (h.driveway ? polygonArea(h.driveway) : 0), 0), blocks: 0, uncounted: [],
+  };
+  for (const b of fabric.placed ?? []) {
+    if (b.plan) out.blocks += area([...b.plan.buildings.map((x) => x.polygon), ...b.plan.parking, ...b.plan.walkways]);
+    else if (b.town) out.blocks += area([...b.town.rows.map((r) => r.polygon), ...b.town.parking, ...b.town.walkways]);
+    else if (!SOFT.includes(b.use)) out.uncounted.push(b.label);
+  }
+  return out;
+}
+
 /** The pieces of a layout that grading reads, from the generators' results. */
 export function gradingLayoutFrom(
   site: Polygon,
@@ -213,11 +236,13 @@ export function gradingLayoutFrom(
   roads: { row: readonly Polygon[]; roads: readonly { id: string; roadClass: string; centreline: Pt[]; width: number }[] },
   /** Class the road standards know rear lanes by. */
   laneClass = 'laneway',
+  hard?: HardSurface,
 ): GradingLayoutInput {
   return {
     site,
     lots: fabric.lots.map((l) => ({ id: l.id, polygon: l.polygon, envelope: l.envelope, kind: l.kind, frontage: l.frontage })),
     row: [...roads.row],
+    ...(hard ? { hard } : {}),
     roads: roads.roads.map((r) => ({ id: r.id, roadClass: r.roadClass, centreline: r.centreline, width: r.width })),
     ...(fabric.lanes?.length ? { lanes: fabric.lanes.map((l) => ({ id: l.id, roadClass: laneClass, centreline: l.centreline, width: l.width, polygon: l.polygon })) } : {}),
   };
