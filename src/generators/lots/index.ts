@@ -31,7 +31,7 @@ import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/sp
 import { lotFrontageAtSetback } from './frontage.ts';
 import { cleanRing, DEFAULT_SHAPE_PARAMS, measureShape, minInteriorAngle, type ShapeParams } from './shape.ts';
 import { DEFAULT_VALIDITY_PARAMS, UNREACHED, fabricFaults, lotFaults, withRowReads } from './validity.ts';
-import { blockStrips, cutStrip, setbackMeasure, type Division, type Strip } from './cutter.ts';
+import { blockStrips, cutStrip, setbackMeasure, sideAt, type Division, type Strip } from './cutter.ts';
 import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
 import { designDefault } from './designDefaults.ts';
@@ -458,7 +458,7 @@ const DEPTH_SAMPLES = [0.2, 0.35, 0.5, 0.65, 0.8];
  * is emptied when it grows past `STRIP_MEMO_LIMIT` entries.
  */
 const STRIP_MEMO_LIMIT = 20000;
-const stripMemo = new Map<string, { depth?: number | null; areas?: Map<number, AreaTable> }>();
+const stripMemo = new Map<string, { depth?: number | null; areas?: Map<number, AreaTable>; turns?: { turns: number[]; step: number } }>();
 const stripKey = (s: Strip) => {
   const t = (r: readonly Pt[]) => r.map((v) => `${v.x},${v.y}`).join(';');
   return `${t(s.ring)}|${t(s.front)}|${s.start}|${s.end}|${s.startBend}|${s.endBend}|${s.smooth ?? ''}`;
@@ -485,8 +485,35 @@ function stripDepth(strip: Strip, fallback: number): number {
   return e.depth === null ? fallback : Math.min(fallback, e.depth);
 }
 
+/**
+ * How far the side lot lines of a strip turn (degrees) between two stations along its front (m): the angle between the
+ * two most apart of the lines drawn from there. Homes that share walls need it near nothing (design.lot.sharedWallTurn).
+ */
+function turnBetween(strip: Strip, from: number, to: number): number {
+  const e = stripEntry(strip);
+  if (!e.turns) {
+    const cum = cumulative(strip.front), L = cum.at(-1)!, count = Math.max(1, Math.ceil(L / TURN_STEP));
+    const turns: number[] = [];
+    let was = 0, sum = 0;
+    for (let k = 0; k <= count; k++) {
+      const n = sideAt(strip, cum, (L * k) / count).n, h = Math.atan2(n.y, n.x);
+      if (k) { let d = h - was; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); sum += d; }
+      was = h;
+      turns.push((sum * 180) / Math.PI);
+    }
+    e.turns = { turns, step: L / count || 1 };
+  }
+  const { turns, step } = e.turns, last = turns.length - 1;
+  let lo = Infinity, hi = -Infinity;
+  for (let k = Math.max(0, Math.floor(from / step + 1e-6)); k <= Math.min(last, Math.ceil(to / step - 1e-6)); k++) { lo = Math.min(lo, turns[k]!); hi = Math.max(hi, turns[k]!); }
+  return hi > lo ? hi - lo : 0;
+}
+
 /** Area of a strip from its start to a side lot line at each station (m²), and its inverse. */
 interface AreaTable { total: number; at: (area: number) => number; /** Area from the strip's start to station `s` (m²). */ of: (s: number) => number }
+
+/** Spacing of the stations the turn of a strip's side lot lines is read at (m): a search setting. */
+const TURN_STEP = 0.5;
 
 /** Spacing of the stations an area table samples (m): a search setting. */
 const AREA_STEP = 1;
@@ -591,6 +618,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const driveway = designDefault('design.lot.drivewayFrontage');
   const widest = designDefault('design.lot.maxWidthFactor');
   const limitRatio = DEFAULT_VALIDITY_PARAMS.neighbourArea;
+  const wallTurn = designDefault('design.lot.sharedWallTurn');
 
   // Blocks, less any pinned lots and land that is not lot land.
   const pieces: { block: number; poly: Polygon }[] = [];
@@ -626,20 +654,31 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     }
     return slots;
   };
-  const fill = (avail: number, sizing: Sizing[]): Slot[] => {
+  /**
+   * Lots along a strip, each run taking the typology furthest behind its share. `straight` says whether a townhouse row
+   * between two places along the run (m) would have parallel shared walls: where it would not, as round a turning
+   * circle, the row is shorter or another typology is taken.
+   */
+  const fill = (avail: number, sizing: Sizing[], straight: (from: number, to: number) => boolean = () => true): Slot[] => {
     const tally = new Map(achieved);
     const slots: Slot[] = [];
     let s = 0, group = 0;
     for (;;) {
-      const remaining = avail - s;
       const total = [...tally.values()].reduce((a, v) => a + v, 0);
       const deficit = (t: Typology) => (target.get(t.id) ?? 0) - (total ? (tally.get(t.id) ?? 0) / total : 0);
-      const pick = sizing.filter((z) => moduleFor(z, remaining) > 0).sort((x, y) => deficit(y.typology) - deficit(x.typology))[0];
+      // The row's walls may end up as far as one lot along from here, once the spare frontage is shared out.
+      const room = (z: Sizing, at: number) => {
+        const most = moduleFor(z, avail - at);
+        if (z.typology.kind !== 'townhouse') return most;
+        for (let n = most; n > 0 && n >= (z.typology.unitsPerRow?.min ?? 3); n--) if (straight(at + z.width, at + n * z.width)) return n;
+        return 0;
+      };
+      const pick = sizing.filter((z) => room(z, s) > 0).sort((x, y) => deficit(y.typology) - deficit(x.typology))[0];
       if (!pick) break;
       // A run of RUN_MIN lots or more, in whole modules; a run shorter than that only where the rest of the strip is.
       let n = 0;
       while (n < RUN_MIN) {
-        const m = moduleFor(pick, remaining - n * pick.width);
+        const m = room(pick, s + n * pick.width);
         if (m <= 0) break;
         for (let k = 0; k < m; k++) {
           const detached = pick.typology.kind === 'detached';
@@ -686,36 +725,72 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const areas = areaTable(strip, L);
     const canSkip = [strip.start !== 'side', strip.end !== 'side'];
     const variants: [boolean, boolean][] = [[false, false], [true, false], [false, true], [true, true]].filter(([a, b]) => (!a || canSkip[0]) && (!b || canSkip[1])) as [boolean, boolean][];
-    let budget = ATTEMPT_BUDGET;
-    for (const skip of variants) {
-      let slots = fill(meas.length - eS - eE, sizing);
-      while (slots.length > (skip[0] ? 1 : 0) + (skip[1] ? 1 : 0)) {
-        const N = slots.length;
-        // Equal division first; a lot that fails takes more of the run's spare frontage (an end lot by a curb return or
-        // a neck usually needs it), as long as every lot keeps its typology width. Then one lot fewer.
-        const extra = slots.map(() => 0);
-        let got: { lots: Built[]; rest: Pt[][] } | { at: number; by: number } | 'too-wide' | null = null;
-        for (let tries = 0; tries <= N + WIDEN_TRIES && budget-- > 0; tries++) {
-          got = attempt(strip, slots, meas, areas, eS, eE, extra, skip, cumF, block, holes);
-          if (!got || got === 'too-wide' || 'lots' in got) break;
-          extra[got.at]! += got.by;
-        }
-        if ((globalThis as any).__rcOn) (globalThis as any).__rc.push(`  solve N=${N} skip=${skip} L=${meas.length.toFixed(1)} depth=${depth.toFixed(1)} got=${got === null ? 'null' : got === 'too-wide' ? 'too-wide' : 'lots' in got ? 'lots' : 'at' + got.at}`);
-        if (got === 'too-wide') break;
-        if (got && 'lots' in got) {
-          for (const b of got.lots) {
-            const sl = b.lot;
-            achieved.set(sl.typology, (achieved.get(sl.typology) ?? 0) + (input.mixBasis === 'frontage' ? sl.frontage : 1));
+    /** The first division that passes, with as many lots as allow it: the typologies in runs by their share, townhouse rows kept to `straight` stretches where given. */
+    const divided = (kinds: Sizing[], straight?: (from: number, to: number) => boolean): { lots: Built[]; rest: Pt[][] } | null => {
+      let budget = ATTEMPT_BUDGET;
+      for (const skip of variants) {
+        let slots = fill(meas.length - eS - eE, kinds, straight);
+        while (slots.length > (skip[0] ? 1 : 0) + (skip[1] ? 1 : 0)) {
+          const N = slots.length;
+          // Equal division first; a lot that fails takes more of the run's spare frontage (an end lot by a curb return or
+          // a neck usually needs it), as long as every lot keeps its typology width. Then one lot fewer.
+          const extra = slots.map(() => 0);
+          let got: { lots: Built[]; rest: Pt[][] } | { at: number; by: number } | { bent: number } | 'too-wide' | null = null;
+          for (let tries = 0; tries <= N + WIDEN_TRIES && budget-- > 0; tries++) {
+            got = attempt(strip, slots, meas, areas, eS, eE, extra, skip, cumF, block, holes, !!straight);
+            if (!got || got === 'too-wide' || !('at' in got)) break;
+            extra[got.at]! += got.by;
           }
-          return got;
+          if ((globalThis as any).__rcOn) (globalThis as any).__rc.push(`  solve N=${N} skip=${skip} L=${meas.length.toFixed(1)} depth=${depth.toFixed(1)} got=${got === null ? 'null' : got === 'too-wide' ? got : 'lots' in got ? 'lots' : 'at' in got ? 'at' + got.at : 'bent'}`);
+          if (got === 'too-wide') break;
+          if (got && 'lots' in got) return got;
+          if (budget <= 0) return null;
+          // A townhouse row the spread left on a bend gives its place to other homes, or goes where there are none.
+          const row = got && 'bent' in got ? got.bent : null;
+          if (row !== null) { slots = unrowed(slots, row, kinds); continue; }
+          slots = fewer(slots);
+          dropped++;
         }
-        if (budget <= 0) return none;
-        slots = fewer(slots);
-        dropped++;
       }
-    }
-    return none;
+      return null;
+    };
+    const take = (got: { lots: Built[]; rest: Pt[][] } | null) => {
+      for (const b of got?.lots ?? []) achieved.set(b.lot.typology, (achieved.get(b.lot.typology) ?? 0) + weight(b));
+      return got ?? none;
+    };
+    const towns = sizing.filter((z) => z.typology.kind === 'townhouse');
+    if (!towns.length || turnBetween(strip, 0, L) <= wallTurn) return take(divided(sizing));
+    // The street bends, so the side lot lines fan out. Townhouse rows stand only where it is straight enough for their
+    // shared walls to be parallel, and the bend takes the other homes. Lots that fan suit detached houses best, so those
+    // alone are used where they make as many lots; else the other homes without townhouses, where they make more. Where
+    // townhouses are all there is, a row goes round the bend, for the design review to flag.
+    const others = sizing.filter((z) => !towns.includes(z));
+    if (!others.length) return take(divided(sizing));
+    const straight = (from: number, to: number) => turnBetween(strip, meas.toS(eS + from), meas.toS(eS + to)) <= wallTurn;
+    const mixed = divided(sizing, straight);
+    // Where no mix of them passes, the strip is better cut in parts (`splitParts`) than filled with a few wide lots.
+    if (!mixed) return none;
+    const single = others.filter((z) => z.typology.kind === 'detached');
+    const apart = single.length ? divided(single) : null;
+    // Neither may cost the site its mix: a row that would stand on a straight stretch is given up only while the mix stays near its target.
+    const rows = mixed.lots.some((b) => b.lot.kind === 'townhouse'), limit = Math.max(MIX_GAP, mixGapOf(mixed.lots)) + 1e-9;
+    if (onBends === 'mix') return take(mixed);
+    if (onBends === 'detached' && apart) return take(apart);
+    const keeps = (x: { lots: Built[] }) => !rows || mixGapOf(x.lots) <= limit;
+    if (apart && apart.lots.length >= mixed.lots.length && keeps(apart)) return take(apart);
+    const pairs = divided(others);
+    return take(pairs && pairs.lots.length > mixed.lots.length && keeps(pairs) ? pairs : mixed);
   };
+  /** What a strip that bends takes while a block is divided another way (`doPiece`): the typology mix, or detached houses; unset, whichever makes most lots. */
+  let onBends: 'mix' | 'detached' | undefined;
+  /** How far the site mix is from its target (percentage points) with these lots added to those made so far. */
+  const mixGapOf = (lots: readonly Built[]): number => {
+    const sum = new Map(achieved);
+    for (const b of lots) sum.set(b.lot.typology, (sum.get(b.lot.typology) ?? 0) + weight(b));
+    const all = active.reduce((x, t) => x + (sum.get(t.id) ?? 0), 0) || 1;
+    return 100 * Math.max(0, ...active.map((t) => Math.abs((sum.get(t.id) ?? 0) / all - (target.get(t.id) ?? 0))));
+  };
+  const weight = (b: Built) => (input.mixBasis === 'frontage' ? b.lot.frontage : 1);
 
   /**
    * A strip no division of which passes is split at the middle of its frontage, and each part tried on its own. A part
@@ -775,7 +850,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   /**
    * One division of a strip: lots of their typology widths, each with an equal share of the spare frontage plus its
    * `extra` (m, at the setback). The lots if all pass the gate; else the first lot that fails and how much wider to try it, null if
-   * the division itself fails, or 'too-wide' where the lots would be wider than the design allows.
+   * the division itself fails, 'too-wide' where the lots would be wider than the design allows, or the townhouse row that stands on a bend.
    */
   /**
    * Lots already built and checked in this run, by everything buildLot reads (SPEC Phase 14): the search cuts the same
@@ -792,7 +867,25 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     if (!c) { c = { built: buildLot(poly, sl, front, startSide, endSide, corner, block, rules, mode, opts, measureSetback), faults: new Map() }; checked.set(key, c); }
     return { b: lotCopy(c.built), c };
   };
-  const attempt = (strip: Strip, slots: Slot[], meas: ReturnType<typeof setbackMeasure>, areas: AreaTable, eS: number, eE: number, extra: number[], skip: readonly [boolean, boolean], cumF: number[], block: number, holes: Pt[][]): { lots: Built[]; rest: Pt[][] } | { at: number; by: number } | null | 'too-wide' => {
+  /** The first townhouse row (its group) whose shared walls are not parallel, with the lots divided at these stations; null if none. */
+  const bentRow = (strip: Strip, slots: readonly Slot[], stations: readonly number[]): number | null => {
+    for (let k = 0; k < slots.length; k++) {
+      if (slots[k]!.t.kind !== 'townhouse' || !slots[k]!.openStart) continue;
+      let end = k;
+      while (!slots[end]!.openEnd && end + 1 < slots.length) end++;
+      if (end - k >= 2 && turnBetween(strip, stations[k]!, stations[end - 1]!) > wallTurn) return slots[k]!.group;
+    }
+    return null;
+  };
+  /** The run with a townhouse row's place given to homes that stand apart or in pairs, as many as its width holds. */
+  const unrowed = (slots: readonly Slot[], row: number, kinds: readonly Sizing[]): Slot[] => {
+    const at = slots.findIndex((x) => x.group === row), old = slots.filter((x) => x.group === row), wide = old.reduce((s, x) => s + x.width, 0);
+    const made = fill(wide, kinds.filter((z) => z.typology.kind !== 'townhouse'));
+    const out = [...slots.slice(0, at), ...made.map((x) => ({ ...x, group: slots.length + x.group + row + 1 })), ...slots.slice(at + old.length)];
+    const ids = new Map<number, number>();
+    return out.map((x) => { if (!ids.has(x.group)) ids.set(x.group, ids.size); return { ...x, group: ids.get(x.group)! }; });
+  };
+  const attempt = (strip: Strip, slots: Slot[], meas: ReturnType<typeof setbackMeasure>, areas: AreaTable, eS: number, eE: number, extra: number[], skip: readonly [boolean, boolean], cumF: number[], block: number, holes: Pt[][], keepStraight: boolean): { lots: Built[]; rest: Pt[][] } | { at: number; by: number } | { bent: number } | null | 'too-wide' => {
     const N = slots.length;
     const spare = meas.length - eS - eE - slots.reduce((s, x) => s + x.width, 0);
     if (spare < -1e-9) { RCD('   null: spare'); return null; }
@@ -822,6 +915,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     }
     if (us.some((x, k) => x - (k ? us[k - 1]! : 0) < least[k]! - 1e-6) || (N > 1 && meas.length - us[N - 2]! < least[N - 1]! - 1e-6)) { RCD('   null: stations'); return null; }
     const stations = us.map((x) => meas.toS(x));
+    const bent = keepStraight ? bentRow(strip, slots, stations) : null;
+    if (bent !== null) return { bent };
     const cut = cutStrip(strip, stations, DEFAULT_VALIDITY_PARAMS.minEdge);
     if (!cut) { RCD('   null: cutStrip'); return null; }
     const L = cumF[cumF.length - 1]!;
@@ -940,6 +1035,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       }
       const need = k.lots * k.minWidth + (a <= 1e-9 ? eS : 0) + (b >= Lu - 1e-9 ? eE : 0);
       if (b - a < need - 1e-9) return Infinity;
+      // A townhouse row's shared walls are near a lot in from each end: none where the street turns between them.
+      if (k.lots > 2 && b - a > 2 * k.maxWidth && turnBetween(strip, sAt(a + k.maxWidth), sAt(b - k.maxWidth)) > wallTurn) return Infinity;
       const ref = sizeOf.get(k.id)!.width * depth || 1;
       const ar = aAt(b) - aAt(a);
       return -RUN_COUNT * k.lots + bandWeight * outside(a, b, k.id) + k.lots * (ar / k.lots / ref) ** 2;
@@ -953,6 +1050,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       for (let i = 1; i < k.lots; i++) inner.push(areas.at(A0 + ((A1 - A0) * i) / k.lots));
       const cuts = [...(sa > 1e-6 ? [sa] : []), ...inner, ...(sb < L - 1e-6 ? [sb] : [])];
       if (cuts.some((x, i) => i && x <= cuts[i - 1]! + 1e-6)) return null;
+      if (t.kind === 'townhouse' && inner.length > 1 && turnBetween(strip, inner[0]!, inner.at(-1)!) > wallTurn) return null;
       const cut = cutStrip(strip, cuts, DEFAULT_VALIDITY_PARAMS.minEdge);
       if (!cut) return null;
       const off = sa > 1e-6 ? 1 : 0;
@@ -2168,18 +2266,20 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * beats the usual way cut as quickly, is then finished. The way with the most lots less its badness is kept, the
    * usual one on a tie. The first pass of a drag (`leftovers: 'defer'`) keeps to the usual way.
    */
+  const rowsAndOthers = active.some((t) => t.kind === 'townhouse') && active.some((t) => t.kind !== 'townhouse');
   const doPiece = (piece: { block: number; poly: Polygon }, pi: number) => {
     const quick = input.leftovers === 'defer';
     const r0 = remnants.length, d0 = dropped, mix0 = mixNow();
-    const run = (how: Division, defer: boolean, rear = false) => {
-      sharedRear = rear;
+    type Way = Division & { bends?: typeof onBends };
+    const run = (how: Way, defer: boolean, rear = false) => {
+      sharedRear = rear; onBends = how.bends;
       built[pi] = []; remnants.length = r0; dropped = d0; mixBack(mix0);
       const chains = divide(piece, pi, how, defer);
       return { how, chains, built: built[pi]!, rem: remnants.slice(r0), dropped, mix: mixNow(), score: built[pi]!.length - badness(pi, r0) };
     };
     const usual = run({}, quick);
     if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) return;
-    const ways: Division[] = [{ shortKeeps: true }, { bentRear: true }, ...(usual.chains.length > 1 && usual.chains.length <= FEW_STREETS ? usual.chains.map((without) => ({ without })) : [])];
+    const ways: Way[] = [{ shortKeeps: true }, { bentRear: true }, ...(rowsAndOthers ? [{ bends: 'mix' as const }, { bends: 'detached' as const }] : []), ...(usual.chains.length > 1 && usual.chains.length <= FEW_STREETS ? usual.chains.map((without) => ({ without })) : [])];
     const first = run({}, true).score;
     const next = ways.map((how) => run(how, true)).filter((x) => x.score > first + 1e-9 && x.score >= NEAR_USUAL * usual.score).sort((x, y) => y.score - x.score)[0];
     const other = next && run(next.how, false);
@@ -2187,7 +2287,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // Then, where land is still left that no lot or park uses, the best way again with rear lines moved back over land too
     // shallow for a row, kept where that comes out better.
     if (best.rem.some((r) => r.kind === 'remnant' || !r.use)) { const seam = run(best.how, false, true); if (seam.score > best.score + 1e-9) best = seam; }
-    sharedRear = false;
+    sharedRear = false; onBends = undefined;
     built[pi] = best.built; remnants.length = r0; remnants.push(...best.rem); dropped = best.dropped; mixBack(best.mix);
   };
   /** One division of a block; returns the chains that fronted lots. */

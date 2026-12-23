@@ -3,7 +3,7 @@
  * Runs inside the worker; kept free of browser APIs so tests can call it.
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
-import { centroid, difference, intersection, offset, polygon, polygonArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { centroid, difference, intersection, offset, polygon, polygonArea, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
@@ -256,13 +256,16 @@ const PLANNED_HAIR = 0.005;
 const RESERVED_HAIRLINE = 0.05;
 /** The widest lattice gap bridged when such a piece joins its block (m): a drawing tolerance. */
 const RESERVED_BRIDGE = 1e-3;
+/** A hole this small where two pieces join is rounding, not land (m2): well under the partition tolerance of a finished plan. */
+const SPECK = 1e-5;
+const noSpecks = (p: Polygon): Polygon => (p.holes.some((h) => Math.abs(signedArea(h)) < SPECK) ? { outer: p.outer, holes: p.holes.filter((h) => Math.abs(signedArea(h)) >= SPECK) } : p);
 /** Two pieces as one, over a lattice gap between them where plain union leaves them apart; the largest piece first. */
 function bridged(a: Polygon, b: Polygon, others: readonly Polygon[] = []): Polygon[] {
   const u = union([a], [b]);
-  if (u.length < 2) return u;
+  if (u.length < 2) return u.map(noSpecks);
   // Only the land within reach of both is filled, and none that belongs to anything else.
   const both = intersection(offset([a], RESERVED_BRIDGE), offset([b], RESERVED_BRIDGE));
-  return union([a, b], others.length ? difference(both, others) : both).sort((x, y) => polygonArea(y) - polygonArea(x));
+  return union([a, b], others.length ? difference(both, others) : both).map(noSpecks).sort((x, y) => polygonArea(y) - polygonArea(x));
 }
 /** A strip of street frontage this thin (half its width, m) beside a placed block is the block's, where they share at least the length below (m). Drawing tolerances. */
 const FRONT_HAIR = 0.15, FRONT_LEAST = 1;

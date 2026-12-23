@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { difference, polygonArea, pt, totalArea, type Pt } from '../../src/geometry/index.ts';
 import { generateRoads } from '../../src/generators/roads/index.ts';
-import { loadRuleset } from '../../src/rules/index.ts';
+import { generateLots, type Typology } from '../../src/generators/lots/index.ts';
+import { designDefault } from '../../src/generators/lots/designDefaults.ts';
+import { combineRulesets, loadRuleset } from '../../src/rules/index.ts';
 import { readJson } from '../helpers.ts';
 
 const rules = loadRuleset(readJson('rulesets/toronto-dips/local-streets.json'));
@@ -48,4 +50,39 @@ describe('turning circle (DIPS-5)', () => {
     expect(t.bulbs.map((b) => [b.temporary, b.streetLineRadius, b.curbRadius])).toEqual([[true, 15, 12.5]]);
     expect(R).toBe(15.25);
   });
+});
+
+describe('homes round a turning circle (OPEN_QUESTIONS Y38)', () => {
+  const both = combineRulesets(loadRuleset(readJson('rulesets/toronto-569-2013/residential-zones.json')), rules);
+  const site = { outer: box(0, 0, 420, 220), holes: [] as Pt[][] };
+  const roads = generateRoads({ site, rules, centrelines: [{ ...main, points: [pt(0, 10), pt(420, 10)] }, court] });
+  const bulb = roads.bulbs[0]!;
+  const town: Typology = { id: 'town', kind: 'townhouse', zone: 'RT', share: 30, unitsPerRow: { min: 3, max: 6 } };
+  const others: Typology[] = [{ id: 'detached', kind: 'detached', zone: 'RD', share: 40 }, { id: 'semi', kind: 'semi-detached', zone: 'RS', share: 30 }];
+  const cut = (typologies: Typology[]) => generateLots({ blocks: roads.blocks, row: roads.row, typologies, mixBasis: 'units', rules: both, mode: 'as-of-right', maxLotDepth: 45, lotDepth: 32 });
+  const onCircle = (r: ReturnType<typeof cut>) => r.lots.filter((l) => l.polygon.outer.filter((p) => Math.abs(Math.hypot(p.x - bulb.centre.x, p.y - bulb.centre.y) - bulb.streetLineRadius) < 0.05).length >= 2);
+  const mixed = cut([...others, town]);
+
+  it('are detached or in pairs, never a townhouse row, while rows still stand on the straight', () => {
+    expect(onCircle(mixed).length).toBeGreaterThan(5);
+    expect(onCircle(mixed).filter((l) => l.kind === 'townhouse')).toEqual([]);
+    expect(mixed.lots.filter((l) => l.kind === 'townhouse').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('share walls within the design limit of parallel in every row', () => {
+    for (const l of mixed.lots.filter((x) => x.kind === 'townhouse')) {
+      const walls = l.lines.filter((x) => x.role === 'interiorSide' && !x.open).map((x) => Math.atan2(x.b.y - x.a.y, x.b.x - x.a.x));
+      for (const u of walls) for (const v of walls) expect((Math.abs(Math.sin(u - v)) * 180) / Math.PI).toBeLessThanOrEqual(designDefault('design.lot.sharedWallTurn') + 0.05);
+    }
+  });
+
+  it('leave no gap or overlap between the lots and the land left over', () => {
+    const all = [...mixed.lots.map((l) => l.polygon), ...mixed.remnants.map((x) => x.polygon)];
+    expect(Math.abs(totalArea(all) - totalArea(roads.blocks))).toBeLessThan(1e-3);
+    expect(totalArea(difference(roads.blocks, all))).toBeLessThan(1e-3);
+  });
+
+  it('still go round it where townhouses are all that is asked for', () => {
+    expect(onCircle(cut([{ ...town, share: 100 }])).length).toBeGreaterThan(5);
+  }, 60000);
 });

@@ -166,6 +166,17 @@ function backOf(strip: Strip): Pt[] | null {
   return back;
 }
 
+/** Where a side lot line leaves the street at a station along a strip's front, and the way it runs (`n`). */
+export function sideAt(strip: Strip, cum: readonly number[], s: number): ReturnType<typeof stationAt> {
+  const F = strip.front, st = stationAt(F, cum, s);
+  if (!strip.smooth) return st;
+  let nx = 0, ny = 0;
+  for (let k = -SMOOTH_SAMPLES; k <= SMOOTH_SAMPLES; k++) { const m = stationAt(F, cum, s + (strip.smooth * k) / SMOOTH_SAMPLES).n; nx += m.x; ny += m.y; }
+  const nl = Math.hypot(nx, ny);
+  if (nl > 1e-9) st.n = pt(nx / nl, ny / nl);
+  return st;
+}
+
 /**
  * Cut a strip at stations along its front (arc lengths, increasing, strictly inside): a side lot line from each station
  * along the inward normal to the first point it meets on the strip's back. The pieces, in order along the front, with
@@ -180,13 +191,7 @@ export function cutStrip(strip: Strip, stations: readonly number[], snapBack = S
   const sides: { s: number; P: Pt; Q: Pt; t: number; seg: number; fseg: number; fvertex: number }[] = [];
   for (const s of stations) {
     if (s <= 1e-6 || s >= L - 1e-6) return null;
-    const st = stationAt(F, cum, s);
-    if (strip.smooth) {
-      let nx = 0, ny = 0;
-      for (let k = -SMOOTH_SAMPLES; k <= SMOOTH_SAMPLES; k++) { const m = stationAt(F, cum, s + (strip.smooth * k) / SMOOTH_SAMPLES).n; nx += m.x; ny += m.y; }
-      const nl = Math.hypot(nx, ny);
-      if (nl > 1e-9) st.n = pt(nx / nl, ny / nl);
-    }
+    const st = sideAt(strip, cum, s);
     // Nearest hit on the back.
     let best: { t: number; at: number; seg: number; q: Pt } | null = null;
     for (let i = 0; i + 1 < B.length; i++) {

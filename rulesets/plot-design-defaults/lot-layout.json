@@ -242,6 +242,19 @@
       "value": 15
     },
     {
+      "id": "design.lot.sharedWallTurn",
+      "title": "Turn between the shared walls of a townhouse row",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y38",
+        "text": "The side lot lines the homes of a street townhouse row share are within this angle of parallel, so each home can stand wall to wall with the next. Round a turning circle they fan out, and other homes go there."
+      },
+      "status": "open-question",
+      "value": 1.5
+    },
+    {
       "id": "design.lot.depthGrace",
       "title": "Depth past the maximum lot depth a lot may run to reach the rear line or the site boundary",
       "unit": "ratio",
