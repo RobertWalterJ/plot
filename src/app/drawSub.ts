@@ -209,8 +209,10 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       fillPolys(g, [h.driveway], v, C.parking);
       fillPolys(g, [h.footprint], v, mixHex(base, C.bg, 0.8));
       fillPolys(g, [h.garage], v, mixHex(base, C.bg, 0.5));
+      fillPolys(g, [h.porch], v, C.bg);
       g.beginPath();
       ringPath(g, h.footprint.outer, v);
+      ringPath(g, h.porch.outer, v);
       g.stroke();
     }
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, homes.map((h) => h.door), v, C.ink);

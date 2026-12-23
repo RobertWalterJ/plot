@@ -1,9 +1,10 @@
 import { polygonArea } from '../../geometry/index.ts';
-import type { LotLineRole } from '../../generators/lots/index.ts';
+import { DEFAULT_OPEN_SPACE_PARAMS, openSpaceUse, type LotLineRole } from '../../generators/lots/index.ts';
 import { housesOf } from '../../principles/houses.ts';
 import { LINE_ROLE_LABEL, LINE_ROLE_SHORT } from '../drawAccess.ts';
 import { useStore } from '../store.ts';
 import { More } from './More.tsx';
+import { SitingPlan } from './SitingPlan.tsx';
 
 const ROLES = Object.keys(LINE_ROLE_LABEL) as LotLineRole[];
 
@@ -16,6 +17,7 @@ export function LotDetail() {
   const lots = useStore((s) => s.sub.fabric?.lots);
   const remIndex = useStore((s) => s.selection.remnant);
   const rem = useStore((s) => (remIndex === undefined ? undefined : s.sub.fabric?.remnants[remIndex]));
+  const row = useStore((s) => s.sub.roads?.row);
   const select = useStore((s) => s.select);
   if (!lot && rem) {
     return (
@@ -28,6 +30,8 @@ export function LotDetail() {
   }
   if (!lot) return null;
   const plan = lots ? housesOf(lots) : undefined, house = plan?.houses.find((h) => h.lot === lot.id);
+  // A lot no house fits, or one held for the person, may be better as a small park: only if it opens to a street and is wide enough to use.
+  const parkette = (!house || lot.status === 'action') && row ? openSpaceUse(lot.polygon, row, DEFAULT_OPEN_SPACE_PARAMS) === 'park' : false;
   const provided: Record<string, number> = { frontage: lot.frontage, area: lot.area };
   return (
     <section className="panel" aria-label="Lot" data-testid="lot-detail">
@@ -40,11 +44,18 @@ export function LotDetail() {
         <dt>Units</dt><dd>{lot.units}</dd>
         <dt>Corner lot</dt><dd data-testid="lot-corner">{lot.corner ? 'Yes' : 'No'}</dd>
         {lot.status !== 'action' && <><dt>House</dt><dd data-testid="lot-house">{house
-          ? <>{house.name}, front {house.elevation}, {house.width.toFixed(1)} x {house.depth.toFixed(1)} m; {house.cars}-car garage on the {house.garageSide}, {house.garageSetback.toFixed(1)} m from the front lot line{plan!.apart.includes(lot.id) ? '. The side lot lines are not parallel, so it cannot share its whole wall' : ''}{plan!.few.includes(lot.id) ? '. Only one of the house plans fits' : ''}</>
+          ? <>{house.name}, front {house.elevation}, {house.width.toFixed(1)} x {house.depth.toFixed(1)} m, {house.storeys} storeys, about {Math.round(house.floorArea / 5) * 5} m² of floor; {house.cars}-car garage on the {house.garageSide}, {house.garageSetback.toFixed(1)} m from the front lot line{plan!.apart.includes(lot.id) ? '. The side lot lines are not parallel, so it cannot share its whole wall' : ''}{plan!.short.includes(lot.id) ? '. The lot is shallow, so this is a short plan, less deep than any measured' : ''}{plan!.few.includes(lot.id) ? '. Only one of the house plans fits' : ''}</>
           : 'None of the house plans fit. Look at the shape of this lot'}</dd></>}
         {lot.merged && <><dt>Merged</dt><dd data-testid="lot-merged">Merged with a short neighbour</dd></>}
         <dt>Status</dt><dd>{lot.status === 'pass' ? 'Passes' : 'Relief needed'}</dd>
       </dl>
+      {parkette && (
+        <div className="row">
+          <button onClick={() => useStore.getState().parkFromLot(lot.id)} data-testid="lot-to-park">Make it a parkette</button>
+          <span className="muted small">It opens to a street, is wide enough to use, and counts toward parkland.</span>
+        </div>
+      )}
+      {house && lot.status !== 'action' && <More id="siting" label="Siting plan"><SitingPlan lot={lot} house={house} /></More>}
       {lot.lines.length > 0 && (
         <p className="small" data-testid="lot-lines-summary">
           Lot lines: {lot.lines.map((l, i) => <span key={i} title={LINE_ROLE_LABEL[l.role]}>{i ? ', ' : ''}{LINE_ROLE_SHORT[l.role]}{l.role !== l.auto ? '*' : ''} {fmt(Math.round(l.setback * 100) / 100)} m</span>)}

@@ -5,6 +5,7 @@ import { exportGeoPackage } from '../io/gpkgWrite.ts';
 import { layerSetToGeoJson } from '../io/geojsonLayers.ts';
 import { buildGisLayers, type GisLayerSet } from '../io/gisLayers.ts';
 import { writeShapefileBundle } from '../io/shpWrite.ts';
+import { housesOf } from '../principles/houses.ts';
 import type { Doc } from './docmodel.ts';
 import { useStore } from './store.ts';
 import type { ExportFile, ExportSource } from './exportPlan.ts';
@@ -31,6 +32,7 @@ export function gisLayerSet(doc: Doc, src: ExportSource): GisLayerSet {
     site: src.site,
     roads: src.roads,
     lots: { lots: f.lots, remnants: f.remnants },
+    houses: housesOf(f.lots).houses.filter((h) => f.lots.find((l) => l.id === h.lot)?.status !== 'action'),
     walkways: f.walkways,
     openSpace: f.openSpace,
     massings: f.massings,

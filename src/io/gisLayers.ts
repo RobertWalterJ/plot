@@ -14,6 +14,7 @@
 import type { Polygon, Pt } from '../geometry/index.ts';
 import { polygonArea, lineLength } from '../geometry/index.ts';
 import type { ParkingLayout } from '../generators/parking/types.ts';
+import type { House } from '../principles/houses.ts';
 import type { Lot, LotResult } from '../generators/lots/index.ts';
 import type { MassingResult } from '../generators/massing/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
@@ -49,6 +50,8 @@ export interface GisSource {
   site?: Polygon;
   roads?: Pick<RoadResult, 'roads' | 'row' | 'blocks' | 'remnants'>;
   lots?: Pick<LotResult, 'lots' | 'remnants'>;
+  /** The house on each lot that takes one. */
+  houses?: readonly House[];
   walkways?: MidblockResult['walkways'];
   openSpace?: readonly Polygon[];
   massings?: readonly (MassingResult & { block?: number })[];
@@ -131,6 +134,18 @@ export function buildGisLayers(src: GisSource): GisLayerSet {
     }))), { typologies: seen });
     add(polyLayer('lot_envelopes', 'Building envelopes', [F('lot', 'integer', 'lot number'), F('area', 'real', 'm2')],
       lots.filter((l) => l.envelope).map((l) => ({ geometry: multiPolygon([l.envelope!], map), attrs: { lot: l.number, area: polygonArea(l.envelope!) } }))));
+    if (src.houses?.length) {
+      const no = new Map(lots.map((l) => [l.id, l.number])), homes = src.houses.filter((h) => no.has(h.lot));
+      add(polyLayer('houses', 'Houses (concept)', [
+        F('lot', 'integer', 'lot number'), F('model', 'string', 'house plan'), F('front', 'string', 'front of the house: A, B or C'), F('garage', 'string', 'side seen from the street'), F('cars', 'integer'),
+        F('entrance', 'string', 'front or side'), F('storeys', 'integer'), F('width', 'real', 'm'), F('depth', 'real', 'm, porch left out'), F('floor_area', 'real', 'm2, an estimate'),
+      ], homes.map((h) => ({
+        geometry: multiPolygon([h.footprint], map),
+        attrs: { lot: no.get(h.lot)!, model: h.model, front: h.elevation, garage: h.garageSide, cars: h.cars, entrance: h.entrance, storeys: h.storeys, width: h.width, depth: h.depth, floor_area: h.floorArea },
+      }))));
+      add(polyLayer('driveways', 'Driveways (concept)', [F('lot', 'integer', 'lot number'), F('area', 'real', 'm2')],
+        homes.map((h) => ({ geometry: multiPolygon([h.driveway], map), attrs: { lot: no.get(h.lot)!, area: polygonArea(h.driveway) } }))));
+    }
     const rem = [...src.lots.remnants.map((x) => ({ p: x.polygon, why: x.reason, use: x.use ?? '' })), ...(src.roads?.remnants ?? []).map((p) => ({ p, why: 'Block remnant', use: '' }))];
     add(polyLayer('remnants', 'Remnants', [F('reason', 'string'), F('use', 'string'), F('area', 'real', 'm2')],
       rem.map((x) => ({ geometry: multiPolygon([x.p], map), attrs: { reason: x.why, use: x.use, area: polygonArea(x.p) } }))));

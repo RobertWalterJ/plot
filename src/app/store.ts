@@ -315,6 +315,8 @@ interface Store {
   /** Fit the brief's blocks on the streets as they are, every one or one item's. */
   placeBrief: () => void;
   setPlannedUse: (id: string, use: BlockUse) => void;
+  /** Makes a lot a park block, which counts as parkland conveyed. */
+  parkFromLot: (id: string) => void;
   startPlacingBlock: (what: { item: string } | { block: string }) => void;
   placeBlockAt: (p: Pt) => void;
   /** Add one block of a use to the list and place it near a point. */
@@ -727,6 +729,13 @@ export const useStore = create<Store>((set, get) => ({
     get().run('Place blocks', { planned: r.planned }, `brief-place:${newId('k')}`);
   },
   setPlannedUse: (id, use) => { get().run('Block use', splitBlock(get().doc, id, newId('b'), { use }), `planned-use:${id}`); },
+  parkFromLot: (id) => {
+    const { doc, sub } = get(), lot = sub.fabric?.lots.find((l) => l.id === id);
+    if (!lot) return;
+    const item = { id: newId('b'), use: 'park' as const, count: 1, area: Math.round(lot.area) };
+    set({ selection: {} });
+    get().run('Lot to parkette', { brief: [...doc.brief, item], planned: [...doc.planned, { id: newId('b'), item: item.id, use: 'park', ring: lot.polygon.outer }] }, `lot-park:${newId('k')}`);
+  },
   startPlacingBlock: (placingBlock) => set({ placingBlock, placingStation: false, placingAccess: false, streetDraft: null, drawing: null, message: '' }),
   placeBlockAt: (at) => {
     const { doc, placingBlock: what } = get();

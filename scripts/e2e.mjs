@@ -231,6 +231,9 @@ try {
   await page.getByTestId('selection-details').click();
   await page.waitForSelector('[data-testid="details-card"] [data-testid="lot-detail"]', { timeout: 5000 });
   check(true, 'Details opens the full lot table with its clauses');
+  await page.getByTestId('more-siting').click();
+  check(/^Lot \d+ \| .+ x \d+\.\d$/i.test((await page.getByTestId('house-label').innerText()).trim()) && (await page.locator('[data-testid="siting-measures"] tbody tr').count()) >= 5, 'the siting plan labels the house and gives its distances to the lot lines');
+  await page.getByTestId('more-siting').click();
   await page.keyboard.press('Escape');
   check((await page.getByTestId('details-card').count()) === 0, 'Esc closes the details first');
   check((await page.getByTestId('selection-card').count()) === 1, 'the selection stays after the details close');

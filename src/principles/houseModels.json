@@ -1,19 +1,49 @@
 {
-  "about": "Plot's own house plans. Widths and depths follow houses measured in Guelph and Brampton open data (December 2026); no builder's plan is copied. Depth is the whole house in metres. A plan's front step is how far the garage door stands behind the front of the house; its rear step is how far one rear corner is cut in, over a share of the width. A spare plan is used only where no other fits: shallow, for a short lot; one with a from value is not used under that width.",
+  "about": "Plot's own house plans; no builder's plan is copied. Sizes are metres between outside wall faces, porch left out. The range of depths for each width comes from 52 builder floor plans in Oakville and Ottawa and 19 in Ottawa, King and Mississauga, scaled from the printed garage size (December 2026): precedents, not standards. A model's `at` is how far along that range its depth is. `entry` is how far the entrance wall stands behind the garage front, or ahead of it below 0. `porch` is the porch depth in front of the entrance wall. `rearStep` is how far one rear corner is cut in, over `rearShare` of the width. A model with a `depth` is a short one, shallower than any plan measured: it is used only where no other fits, and the lot is listed.",
   "credit": ["Contains information licensed under the Open Government Licence, City of Guelph.", "City of Brampton open data, building footprints and driveways (CC BY)."],
-  "detached": [
-    { "width": 5.4, "depth": 15 }, { "width": 6, "depth": 15.4 }, { "width": 6.6, "depth": 15.8 }, { "width": 7.2, "depth": 16 },
-    { "width": 7.9, "depth": 16.3 }, { "width": 8.6, "depth": 16.8 }, { "width": 9.5, "depth": 16.9 }, { "width": 10.5, "depth": 17 },
-    { "width": 11.6, "depth": 17 }, { "width": 12.9, "depth": 17 }
-  ],
-  "semi": { "depth": 16.5 },
-  "town": { "depth": 16 },
-  "plans": [
-    { "id": "1", "name": "Front step", "shorter": 0, "frontStep": 2, "rearStep": 0, "rearShare": 0 },
-    { "id": "2", "name": "Front and rear steps", "shorter": 0, "frontStep": 1.2, "rearStep": 2, "rearShare": 0.45 },
-    { "id": "3", "name": "Plain", "shorter": 1.5, "frontStep": 0.6, "rearStep": 0, "rearShare": 0 },
-    { "id": "4", "name": "Compact", "shorter": 3, "frontStep": 1.6, "rearStep": 0, "rearShare": 0 },
-    { "id": "5", "name": "Shallow", "shorter": 5, "frontStep": 0.6, "rearStep": 0, "rearShare": 0, "spare": true },
-    { "id": "6", "name": "Wide and shallow", "shorter": 7, "frontStep": 0.6, "rearStep": 0, "rearShare": 0, "spare": true, "from": 9.5 }
-  ]
+  "detached": {
+    "storeys": 2,
+    "widths": [5.4, 6, 6.6, 7.3, 7.9, 8.4, 8.9, 9.5, 10, 10.6, 11.3, 12.2, 13.1, 13.7],
+    "depths": [
+      { "upTo": 8.1, "from": 12.3, "to": 13.4, "source": "30 ft lots; nothing narrower than 7.3 m was measured" },
+      { "upTo": 9.7, "from": 13.4, "to": 17, "source": "35, 36 and 38 ft lots" },
+      { "upTo": 11, "from": 15.4, "to": 18.4, "source": "41 ft lots" },
+      { "upTo": 12.9, "from": 13.3, "to": 18.6, "source": "45 ft lots" },
+      { "upTo": 14, "from": 13.5, "to": 20.4, "source": "50 and 52 ft lots" }
+    ],
+    "models": [
+      { "id": "1", "name": "Porch beside the garage", "at": 0.5, "entry": 1.5, "porch": 1.8, "rearStep": 0, "rearShare": 0 },
+      { "id": "2", "name": "Breakfast room", "at": 0.7, "entry": 0.8, "porch": 1.6, "rearStep": 1.8, "rearShare": 0.45 },
+      { "id": "3", "name": "Front room forward", "at": 0.3, "entry": -1.2, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+      { "id": "4", "name": "Compact", "at": 0, "entry": 1, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+      { "id": "5", "name": "Garage set back", "at": 0.6, "entry": -0.6, "porch": 1.8, "rearStep": 1.2, "rearShare": 0.55 },
+      { "id": "6", "name": "Short", "depth": 11.5, "entry": 1.5, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+      { "id": "7", "name": "Wide and short", "depth": 9.4, "widthFrom": 9.5, "entry": 1.5, "porch": 1.5, "rearStep": 0, "rearShare": 0 }
+    ]
+  },
+  "corner": { "about": "A corner house with room for it has its entrance in the side wall that faces the other street, in a porch cut into that wall. `from` is how far the porch stands behind the front wall.", "from": 2.4, "length": 3, "depth": 1.5 },
+  "semi": {
+    "widths": [5.7, 6.1, 6.6, 7.1, 7.6],
+    "storeys": 2,
+    "depths": [{ "upTo": 9, "from": 16.4, "to": 17.9, "source": "26 ft lots" }],
+    "models": [
+      { "id": "1", "name": "Garage set back", "at": 0.3, "entry": -1.9, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+      { "id": "2", "name": "Front room forward", "at": 0, "entry": -1.2, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+      { "id": "3", "name": "Breakfast room", "at": 0.7, "entry": -1.5, "porch": 1.6, "rearStep": 1.5, "rearShare": 0.45 },
+      { "id": "4", "name": "Short", "depth": 14, "entry": -1.2, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+      { "id": "5", "name": "Very short", "depth": 11.5, "entry": 1.5, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+      { "id": "6", "name": "Wide and short", "depth": 9.4, "widthFrom": 6.6, "entry": 1.5, "porch": 1.5, "rearStep": 0, "rearShare": 0 }
+    ]
+  },
+  "town": {
+    "widths": [5.8, 6.1, 6.6, 7.2],
+    "storeys": 2,
+    "depths": [{ "upTo": 9, "from": 11.8, "to": 16, "source": "street townhouses, 25 ft lots in Oakville and lots of unstated width in Ottawa" }],
+    "models": [
+      { "id": "1", "name": "Garage forward", "at": 0.6, "entry": 1.3, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+      { "id": "2", "name": "Garage forward, short", "at": 0.3, "entry": 1, "porch": 1.5, "rearStep": 0, "rearShare": 0 },
+      { "id": "3", "name": "Compact", "at": 0, "entry": 1.6, "porch": 1.6, "rearStep": 0, "rearShare": 0 },
+      { "id": "4", "name": "Short", "depth": 9.4, "entry": 1.5, "porch": 1.5, "rearStep": 0, "rearShare": 0 }
+    ]
+  }
 }

@@ -8,32 +8,6 @@
   "review": "How a house sits on a lot: garage, entrance, driveway and variety. Measured from built houses and read from guidelines, which are not by-law standards. The yards, building length and lot coverage always come from the zoning ruleset.",
   "rules": [
     {
-      "id": "design.house.share.inside",
-      "title": "House width as a share of lot frontage",
-      "unit": "ratio",
-      "comparator": "max",
-      "citation": {
-        "document": "City of Guelph open data, building footprints matched to lots (5,700 detached houses in plans registered 1998 to 2021), measured December 2026",
-        "clause": "regular lots, median",
-        "text": "The house fills about 85 percent of the lot width on lots from 9 to 15 m."
-      },
-      "status": "open-question",
-      "value": 0.86
-    },
-    {
-      "id": "design.house.share.corner",
-      "title": "House width as a share of a corner lot's frontage",
-      "unit": "ratio",
-      "comparator": "max",
-      "citation": {
-        "document": "City of Guelph open data, building footprints matched to lots (5,700 detached houses in plans registered 1998 to 2021), measured December 2026",
-        "clause": "corner lots, median",
-        "text": "A corner lot is about 4.2 m wider than a regular lot with a house of the same width; the median house is 10.6 m wide on a 15.8 m lot."
-      },
-      "status": "open-question",
-      "value": 0.72
-    },
-    {
       "id": "design.house.garage.single",
       "title": "Single garage, outside width",
       "unit": "m",
@@ -45,6 +19,19 @@
       },
       "status": "open-question",
       "value": 3.55
+    },
+    {
+      "id": "design.house.garage.narrow",
+      "title": "Single garage on a narrow attached home, outside width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Builder floor plans, Oakville and Ottawa, 2019 to 2025 (52 plans reviewed as precedent)",
+        "clause": "street townhouses",
+        "text": "Printed inside garage width of 3.05 m on the narrower townhouses, plus walls."
+      },
+      "status": "open-question",
+      "value": 3.35
     },
     {
       "id": "design.house.garage.double",
@@ -97,6 +84,32 @@
       },
       "status": "open-question",
       "value": 2
+    },
+    {
+      "id": "design.house.entry.narrow",
+      "title": "Room for the front door beside a narrow garage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot SPEC.md section 7.6",
+        "clause": "Phase 17",
+        "text": "A door, a side light and the wall on a home too narrow for the usual porch. Plot's own figure."
+      },
+      "status": "open-question",
+      "value": 1.8
+    },
+    {
+      "id": "design.house.porch.width",
+      "title": "Widest porch",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Builder floor plans, Oakville and Ottawa, 2019 to 2025 (52 plans reviewed as precedent)",
+        "clause": "front porches",
+        "text": "Porches are about 2 to 4 m wide and 1.5 to 2.0 m deep. The depth of each porch is in houseModels.json."
+      },
+      "status": "open-question",
+      "value": 4
     },
     {
       "id": "design.house.drive.length",
@@ -164,6 +177,97 @@
       "value": 2
     },
     {
+      "id": "design.house.sizes.detached",
+      "title": "House widths used for one detached lot type across a plan",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Guelph and City of Brampton open data, building footprints, measured December 2026",
+        "clause": "repeated footprints",
+        "text": "One lot width usually takes 3 to 5 repeated footprints, and the top 5 cover most of its houses. Three widths leave one each for ordinary, corner and irregular lots; each width comes in the plans of houseModels.json."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.house.sizes.attached",
+      "title": "House widths used for one attached lot type across a plan",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Guelph and City of Brampton open data, building footprints, measured December 2026",
+        "clause": "repeated footprints",
+        "text": "Semi-detached homes come in about 3 repeated footprints and townhouses in 2 or 3. A home between two others is as wide as its lot and is not counted."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.house.plans.main",
+      "title": "House plans offered at the most common width of a lot type",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Guelph and City of Brampton open data, building footprints, measured December 2026",
+        "clause": "repeated footprints",
+        "text": "3 to 5 repeated footprints are usual on one lot width."
+      },
+      "status": "open-question",
+      "value": 4
+    },
+    {
+      "id": "design.house.plans.other",
+      "title": "House plans offered at each other width of a lot type",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Guelph and City of Brampton open data, building footprints, measured December 2026",
+        "clause": "repeated footprints",
+        "text": "The top 5 footprints cover most houses on one lot width. The less common widths take fewer plans."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.house.repeat.max",
+      "title": "Times one house, plan and front together, may appear in that row",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Municipality of Clarington, General Architectural Design Guidelines (2011)",
+        "clause": "repetition",
+        "text": "The same house no more than three times in a row of ten."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.house.repeat.of",
+      "title": "Houses in a row looked at for repetition",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington, General Architectural Design Guidelines (2011)",
+        "clause": "repetition",
+        "text": "The same house no more than three times in a row of ten."
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.house.fronts.max",
+      "title": "Fronts drawn for one house plan",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot SPEC.md section 7.6",
+        "clause": "Phase 17",
+        "text": "Builders usually offer a plan with three fronts (A, B and C). A street that would need a fourth is listed for review."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
       "id": "design.house.elevation.distance",
       "title": "Distance between two identical fronts",
       "unit": "m",
@@ -175,32 +279,6 @@
       },
       "status": "open-question",
       "value": 45
-    },
-    {
-      "id": "design.house.width.semi",
-      "title": "Semi-detached: widest home",
-      "unit": "m",
-      "comparator": "max",
-      "citation": {
-        "document": "City of Guelph open data, building footprints matched to lots (5,700 detached houses in plans registered 1998 to 2021), measured December 2026",
-        "clause": "semi-detached homes, median",
-        "text": "Semi-detached homes are about 7.1 m wide and 16.5 m deep."
-      },
-      "status": "open-question",
-      "value": 7.6
-    },
-    {
-      "id": "design.house.width.town",
-      "title": "Street townhouse: widest home",
-      "unit": "m",
-      "comparator": "max",
-      "citation": {
-        "document": "City of Guelph open data, building footprints matched to lots (5,700 detached houses in plans registered 1998 to 2021), measured December 2026",
-        "clause": "townhouse homes, median",
-        "text": "Townhouse homes are about 6.6 m wide and 16 m deep."
-      },
-      "status": "open-question",
-      "value": 7.2
     },
     {
       "id": "design.house.width.townInside",

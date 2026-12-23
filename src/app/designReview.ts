@@ -5,7 +5,7 @@
 import data from '../../rulesets/plot-design-defaults/design-review.json' with { type: 'json' };
 import { centroid, offset, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
 import { sharedBoundary } from '../generators/parks/access.ts';
-import { housesOf } from '../principles/houses.ts';
+import { housesOf, repeated } from '../principles/houses.ts';
 import { distToLine } from '../principles/curvilinear.ts';
 import { walkDistances } from '../principles/metrics.ts';
 import { buildGraph, type NetLine } from '../principles/network.ts';
@@ -89,6 +89,12 @@ export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly
     const h = housesOf(fabric.lots), held = new Set(freehold.map((l) => l.id)), name = (ids: string[]) => { const n = fabric.lots.filter((l) => ids.includes(l.id)).map((l) => l.number); return `${n.slice(0, 6).join(', ')}${n.length > 6 ? ` and ${n.length - 6} more` : ''}`; };
     const none = h.none.filter((id) => held.has(id)), apart = h.apart.filter((id) => held.has(id));
     say('lots.house', !none.length, none.length ? `No house plan fits ${plural(none.length, 'lot')}: ${name(none)}.` : 'Every lot takes a house plan inside its yards.');
+    const short = h.short.filter((id) => held.has(id));
+    if (short.length) say('lots.house', false, `${plural(short.length, 'shallow lot')} ${short.length === 1 ? 'takes' : 'take'} only a short house, less deep than any plan measured: ${name(short)}.`);
+    const few = h.few.filter((id) => held.has(id) && !short.includes(id)), again = repeated(h.houses).filter((id) => held.has(id)), plans = new Set(h.houses.map((x) => x.model)).size;
+    if (few.length) say('lots.house', false, `${plural(few.length, 'lot')} ${few.length === 1 ? 'takes' : 'take'} only one house plan, which leaves a builder no choice: ${name(few)}.`);
+    if (again.length) say('lots.house', false, `The same house would repeat too often on ${plural(again.length, 'lot')}: ${name(again)}.`);
+    if (h.houses.length) say('lots.house', true, `${plural(h.houses.length, 'house')} from ${plural(plans, 'plan')}.`);
     if (apart.length) say('lots.house', false, `${plural(apart.length, 'attached home')} cannot share a whole wall, because the side lot lines are not parallel: ${name(apart)}.`);
   }
 

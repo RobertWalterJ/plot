@@ -110,8 +110,8 @@ const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: nu
   { key: 'c10', minLots: 80, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 2, maxReview: 1 },
   { key: 'gS', minLots: 190, maxMerged: 0.0158, maxMergedOld: 0.0158, maxBackLand: 0.0, maxRed: 0, maxOversized: 11, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1, known: ['through-lots'] },
   { key: 'cS', minLots: 90, maxMerged: 0.0445, maxMergedOld: 0.0445, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1 },
-  { key: 'rect', minLots: 120, maxMerged: 0.0750, maxMergedOld: 0.0750, maxBackLand: 0.0, maxRed: 0, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
-  { key: 'trap', minLots: 108, maxMerged: 0.1019, maxMergedOld: 0.1019, maxBackLand: 0.0, maxRed: 0, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0, known: ['through-lots'] },
+  { key: 'rect', minLots: 120, maxMerged: 0.0750, maxMergedOld: 0.0750, maxBackLand: 0.0, maxRed: 0, maxOversized: 7, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 3 },
+  { key: 'trap', minLots: 108, maxMerged: 0.1019, maxMergedOld: 0.1019, maxBackLand: 0.0, maxRed: 0, maxOversized: 5, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 7, known: ['through-lots'] },
 ];
 
 // PLOT_SITES=cS,gS runs only those sites, so the file can be split over several processes. Unset, every site runs.

@@ -30,11 +30,12 @@ import {
 import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/spatial.ts';
 import { lotFrontageAtSetback } from './frontage.ts';
 import { cleanRing, DEFAULT_SHAPE_PARAMS, measureShape, minInteriorAngle, type ShapeParams } from './shape.ts';
-import { DEFAULT_VALIDITY_PARAMS, UNREACHED, fabricFaults, lotFaults, withRowReads } from './validity.ts';
+import { DEFAULT_VALIDITY_PARAMS, UNREACHED, distToRow, fabricFaults, lotFaults, withRowReads } from './validity.ts';
 import { blockStrips, cutStrip, setbackMeasure, sideAt, type Division, type Strip } from './cutter.ts';
 import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
 import { designDefault } from './designDefaults.ts';
+import { takesHouse } from '../../principles/houses.ts';
 import { blockZones, LotCache, nearEdges, polyText, rowEdges as rowEdgeTexts, rulesKey } from './pieceCache.ts';
 
 export { LotCache };
@@ -356,6 +357,8 @@ export { UNREACHED };
 export const OPEN_SPACE_CANDIDATE = 'Open space candidate: fronts a street but no legal lot fits here. Use as park, landscape or walkway, or change the street layout.';
 export const BEHIND_LOTS = 'Land behind the lots, along the edge of the lot block: it joins the open space block beside it.';
 export const PENDING = 'Still working: street land with room for a lot, not yet searched for one.';
+export const DEEP_REVIEW = 'Runs past the maximum depth to take land behind the lots beside it: check its shape and size.';
+export const NO_HOUSE_REVIEW = 'No house plan fits inside its yards: change its lines, its type, or join it to a lot beside it.';
 export const JOINED_REVIEW = 'Took in street land beside it that no lot could be cut from, so no land is left over: check its shape and size.';
 export const PARKETTE = 'Parkette: the tip of a block where two streets converge, too narrow for a lot. Its streets meet at a point, so the lots beside it are through lots fenced along one street.';
 export const UNRESOLVED = 'Unresolved: fronts a street with room for a lot, but no legal lot could be cut here. Change the street layout or cut it by hand.';
@@ -2258,7 +2261,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const areas = built[pi]!.map((b) => b.lot.area).sort((a, b) => a - b), typical = Math.max(leastArea, areas[areas.length >> 1] ?? 0);
     const waste = remnants.slice(from).filter((r) => r.kind === 'remnant' || !r.use).reduce((a, r) => a + polygonArea(r.polygon), 0);
     const faults = fabricFaults(built[pi]!.map((b, i) => ({ ...b.lot, id: `k${i}` })), input.row).filter((f) => f.kind !== 'through-lots' && !f.review).length;
-    return (WASTE_WEIGHT * waste) / typical + FAULT_WEIGHT * faults + built[pi]!.filter((b) => b.lot.review || b.lot.status === 'action').length;
+    // A lot no house fits is as bad as one left for the person: it is one.
+    const bare = built[pi]!.filter((b) => { if (b.lot.review || b.lot.status === 'action') return false; const e = b.envelope(); return !takesHouse({ ...b.lot, envelope: e.envelope, lines: e.lines }); }).length;
+    return (WASTE_WEIGHT * waste) / typical + FAULT_WEIGHT * faults + bare + built[pi]!.filter((b) => b.lot.review || b.lot.status === 'action').length;
   };
   /**
    * A block divided the usual way and, where that leaves bad land or lots for the person to settle, the other ways
@@ -2666,6 +2671,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         b.lot.lines = r.lines;
         if (r.keptClear) b.lot.keptClear = true;
         Object.assign(b.lot.requirements, r.extra);
+        if (!b.lot.review && b.lot.merged && Number.isFinite(maxDepth) && b.lot.polygon.outer.some((v) => distToRow(v, input.row) > maxDepth * (1 + ORPHAN_DEPTH_GRACE))) b.lot.review = DEEP_REVIEW;
+        if (!b.lot.review && b.lot.status !== 'action' && !takesHouse(b.lot)) b.lot.review = NO_HOUSE_REVIEW;
       }
     });
   }
@@ -3129,7 +3136,7 @@ function usableShare(p: Polygon, w: number): number {
  * use over most of its area and opens onto a street; a walkway joins two
  * separate street frontages at a usable width. Otherwise null.
  */
-function openSpaceUse(p: Polygon, row: Polygon[], o: OpenSpaceParams): 'park' | 'walkway' | null {
+export function openSpaceUse(p: Polygon, row: Polygon[], o: OpenSpaceParams): 'park' | 'walkway' | null {
   const r = p.outer, n = r.length;
   const on = r.map((a, i) => fronts(a, r[(i + 1) % n]!, row));
   const frontage = r.reduce((sum, a, i) => sum + (on[i] ? len(a, r[(i + 1) % n]!) : 0), 0);

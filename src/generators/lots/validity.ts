@@ -184,7 +184,7 @@ const rowEdgeBoxes = new WeakMap<readonly Polygon[], Float64Array>();
  * Distance from a point to the nearest outer edge of the right-of-way. Edges whose bounding box is already farther
  * than the nearest found are skipped, so the answer is the same as measuring every edge.
  */
-function distToRow(q: Pt, row: readonly Polygon[]): number {
+export function distToRow(q: Pt, row: readonly Polygon[]): number {
   let e = rowEdgeBoxes.get(row);
   if (!e) {
     const list: number[] = [];

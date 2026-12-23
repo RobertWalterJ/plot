@@ -1,7 +1,8 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { difference, intersection, polygon, polygonArea, pt, totalArea, type Pt } from '../../src/geometry/index.ts';
-import { houseParams, housesOf, placeHouses, type House, type HouseLot } from '../../src/principles/houses.ts';
+import { houseLabel, sitingMeasures } from '../../src/principles/siting.ts';
+import { depthRange, houseParams, housesOf, repeated, takesHouse, placeHouses, type House, type HouseLot } from '../../src/principles/houses.ts';
 import { MEASUREMENT_SITES } from '../measurementSites.ts';
 
 const P = houseParams();
@@ -24,7 +25,7 @@ function lot(id: string, x: number, w: number, depth: number, o: { kind?: string
   } as unknown as HouseLot;
 }
 const row = (n: number, w: number, depth = 33) => Array.from({ length: n }, (_, i) => lot(`l${i}`, i * w, w, depth));
-const outside = (h: House, l: HouseLot) => totalArea(difference([h.footprint], [l.envelope!]));
+const outside = (h: House, l: HouseLot) => totalArea(difference([h.footprint, h.porch], [l.envelope!]));
 /** Every corner of a house is a right angle. */
 const square = (h: House) => { const r = h.footprint.outer, n = r.length; return r.every((b, i) => { const a = r[(i + n - 1) % n]!, c = r[(i + 1) % n]!; return Math.abs((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)) < 1e-6 * Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - b.x, c.y - b.y) + 1e-6; }); };
 
@@ -40,6 +41,15 @@ describe('houses on lots', () => {
         expect(h.garageSetback).toBeGreaterThanOrEqual(P['drive.length'] - 1e-6);
         expect(totalArea(difference([h.driveway], [l.polygon]))).toBeLessThan(1e-3);
         expect(totalArea(difference([h.garage], [h.footprint]))).toBeLessThan(1e-3);
+        // The porch stands before the entrance wall, off the house, and never behind the garage door.
+        expect(totalArea(intersection([h.porch], [h.footprint]))).toBeLessThan(1e-3);
+        const ahead = (ring: readonly Pt[]) => Math.max(...ring.map((q) => q.x * h.door.out.x + q.y * h.door.out.y));
+        expect(ahead(h.porch.outer)).toBeGreaterThanOrEqual(ahead(h.garage.outer) - 1e-6);
+        // Wall to wall, the depth is one measured for homes of its type and width, or the lot is listed.
+        const range = depthRange(kind, h.width)!;
+        if (!r.short.includes('a')) { expect(h.depth).toBeGreaterThanOrEqual(range[0] - 1e-9); expect(h.depth).toBeLessThanOrEqual(range[1] + 1e-9); }
+        else expect(h.depth).toBeLessThan(range[0]);
+        expect(h.mainFloor).toBeCloseTo(polygonArea(h.footprint) - polygonArea(h.garage), 6);
       }
     }), { numRuns: 300 });
   });
@@ -65,6 +75,64 @@ describe('houses on lots', () => {
     }));
   });
 
+  it('makes a house as wide as the by-law yards leave room for, in the sizes builders draw', () => {
+    // 30, 36 and 41 ft lots, with 1.2 m yards both sides here: the widest listed plan between them.
+    expect([9.14, 10.97, 12.5].map((w) => placeHouses([lot('a', 0, w, 40)]).houses[0]!.width)).toEqual([6.6, 8.4, 10]);
+    // A lot that widens behind its front takes the house its front would.
+    expect(placeHouses([lot('a', 0, 12, 34, { spread: 8 })]).houses[0]!.width).toBeLessThanOrEqual(12 - 2.4 + 3.5);
+  });
+
+  it('draws a short list from the library for each plan, and still houses every lot', () => {
+    // Forty lots of every width from 9 to 17 m: a wide library, a few models used.
+    const lots = Array.from({ length: 40 }, (_, i) => lot(`l${i}`, i * 60, 9 + ((i * 7) % 33) / 4, 36)), r = placeHouses(lots), p = houseParams();
+    expect(r.none).toEqual([]);
+    expect(new Set(r.houses.map((h) => h.width)).size).toBeLessThanOrEqual(p['sizes.detached'] + 1);
+    expect(new Set(r.houses.map((h) => h.model)).size).toBeLessThanOrEqual(p['plans.main'] + p['plans.other'] * (p['sizes.detached'] - 1) + 2);
+    // Every lot is asked whether a house stands on it; a sliver says no.
+    expect(takesHouse(lots[0]!)).toBe(true);
+    expect(takesHouse(lot('x', 0, 5, 36))).toBe(false);
+    expect(takesHouse(lot('x', 0, 12, 18))).toBe(false);
+  });
+
+  it('puts the entrance of a corner house in the wall that faces the other street, where it has the width', () => {
+    for (const side of ['left', 'right'] as const) {
+      const l = lot('a', 0, 16, 36, { [side]: 'street' }), h = placeHouses([l]).houses[0]!;
+      expect([h.entrance, h.garageSide]).toEqual(['side', side === 'left' ? 'right' : 'left']);
+      expect(h.door.out.x * (side === 'left' ? -1 : 1)).toBeCloseTo(1, 6);
+      expect(totalArea(difference([h.porch], [l.envelope!]))).toBeLessThan(1e-3);
+      // Label and siting plan: the garage by hand, and no distance under its yard.
+      expect(houseLabel(h, 7)).toMatch(side === 'left' ? /^Lot 7 \| .* \| Elev A \| REV \| 2-car R \| / : /^Lot 7 \| .* \| Elev A \| 2-car L \| /);
+      const m = sitingMeasures(l, h);
+      expect(m.map((x) => x.id)).toEqual(['wall', 'garage', 'left', 'right', 'rear']);
+      for (const x of m) if (x.required !== undefined) expect(x.value).toBeGreaterThanOrEqual(x.required - 1e-3);
+      const by = Object.fromEntries(m.map((x) => [x.id, x]));
+      expect(by.left!.to.x).toBeCloseTo(0, 6);
+      expect(by.right!.to.x).toBeCloseTo(16, 6);
+      expect(by.garage!.value).toBeCloseTo(h.garageSetback, 6);
+    }
+    expect(placeHouses([lot('a', 0, 12, 36, { left: 'street' })]).houses[0]!.entrance).toBe('front');
+  });
+
+  it('gives each distance the yard of the line it was measured to', () => {
+    // The street side is a side line and then a stretch that counts as a second front, with a deeper yard.
+    const l = lot('a', 0, 16, 36, { left: 'street' }), side = l.lines.find((x) => x.role === 'exteriorSide')!, cut = pt(side.a.x, 4);
+    (l as unknown as { lines: unknown }).lines = l.lines.flatMap((x) => (x !== side ? [x] : [{ ...x, a: side.a.y > side.b.y ? side.a : cut, b: side.a.y > side.b.y ? cut : side.b }, { ...x, role: 'secondFront', setback: 6, a: side.a.y > side.b.y ? cut : side.a, b: side.a.y > side.b.y ? side.b : cut }]));
+    expect(sitingMeasures(l, placeHouses([l]).houses[0]!).find((m) => m.id === 'left')!.required).toBe(4.5);
+  });
+
+  it('lists a house that repeats too often in a row', () => {
+    const row = Array.from({ length: 12 }, (_, i) => ({ lot: `l${i}`, model: 'm', elevation: i < 4 ? 'A' : String.fromCharCode(65 + (i % 3)) }) as unknown as House);
+    expect(repeated(row)).toContain('l3');
+    expect(repeated(row.slice(0, 3))).toEqual([]);
+    expect(repeated([{ ...row[0]!, elevation: 'D' }])).toEqual(['l0']);
+  });
+
+  it('stands clear of land cut out of the middle of the envelope', () => {
+    const l = lot('a', 0, 16, 40), hole = [pt(7, 15), pt(7, 17), pt(9, 17), pt(9, 15)];
+    (l as unknown as { envelope: unknown }).envelope = { outer: l.envelope!.outer, holes: [hole] };
+    for (const h of placeHouses([l]).houses) expect(totalArea(intersection([h.footprint, h.porch], [polygon([...hole])]))).toBeLessThan(0.02);
+  });
+
   it('keeps a corner garage away from the other street', () => {
     expect(placeHouses([lot('a', 0, 16, 33, { left: 'street' })]).houses[0]!.garageSide).toBe('right');
     expect(placeHouses([lot('a', 0, 16, 33, { right: 'street' })]).houses[0]!.garageSide).toBe('left');
@@ -81,7 +149,8 @@ describe('houses on lots', () => {
 
   it('says so when no plan fits, when only one does, and when shared walls splay', () => {
     expect(placeHouses([lot('a', 0, 12, 20)]).none).toEqual(['a']);
-    expect(placeHouses([lot('a', 0, 9, 25, { kind: 'semi-detached', right: 'shared' })])).toMatchObject({ none: [], few: ['a'] });
+    expect(placeHouses([lot('a', 0, 12, 25.4)]).short).toEqual(['a']);
+    expect(placeHouses([lot('a', 0, 9, 23.5, { kind: 'semi-detached', right: 'shared' })])).toMatchObject({ none: [], few: ['a'] });
     expect(placeHouses([lot('a', 0, 7, 33, { kind: 'townhouse', left: 'shared', right: 'shared', spread: 3 })]).apart).toEqual(['a']);
   });
 

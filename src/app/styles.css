@@ -116,6 +116,18 @@ legend { color: var(--faint); padding: 0 4px; }
 .note.error { border-style: solid; border-width: 1.5px; font-weight: 500; }
 .note.error::before { content: 'CHECK  '; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.08em; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0; }
+.siting { margin: 8px 0; }
+.siting svg { display: block; width: 100%; max-width: 340px; margin: 6px 0; }
+.siting-value { font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.siting-lot { fill: var(--fill-detached); fill-opacity: 0.35; stroke: var(--outline); stroke-width: 1.2; }
+.siting-envelope { fill: none; stroke: var(--faint); stroke-dasharray: 4 3; stroke-width: 0.8; }
+.siting-drive { fill: var(--fill-parking); fill-opacity: 0.5; }
+.siting-house { fill: var(--bg); stroke: var(--outline); stroke-width: 1.4; }
+.siting-garage { fill: var(--fill-parking); fill-opacity: 0.35; stroke: var(--outline); stroke-width: 0.8; }
+.siting-porch { fill: var(--bg); stroke: var(--outline); stroke-width: 0.8; }
+.siting-door { stroke: var(--outline); stroke-width: 2.5; }
+.siting-dim { stroke: var(--red); stroke-width: 0.9; }
+.siting-text { fill: var(--ink); font: 10px var(--font-mono); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
 .facts dt { color: var(--faint); }
 .facts dd { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 .list { list-style: none; padding: 0; margin: 4px 0; }
