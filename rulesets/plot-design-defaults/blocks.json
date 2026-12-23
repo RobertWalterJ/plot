@@ -54,7 +54,7 @@
       "citation": {
         "document": "Plot design defaults: blocks",
         "clause": "Plot design default, see OPEN_QUESTIONS Y33",
-        "text": "75 homes for each net hectare, a low-rise building with its own parking. Search extracts of the Urban Hamilton Official Plan secondary plan density chart give 60 to 75 for low-rise apartments and stacked townhouses (Medium Density 2), and of a 2020 Ottawa planning report 77 for a proposal of 188 such homes. Neither document has been read."
+        "text": "75 homes for each net hectare, a low-rise building with its own parking. Within the 50 to 80 units per net hectare Markham sets for stacked townhouses and apartments of 2 to 6 storeys (Angus Glen and Berczy Glen Secondary Plans, Residential Mid Rise II, read December 2026). Other municipalities are compared in docs/METHODS.md, section 2."
       },
       "status": "open-question",
       "value": 75

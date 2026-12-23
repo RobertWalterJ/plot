@@ -49,25 +49,32 @@ Used where the person gives no figures of their own.
 
 Efficiency and average home size are the project's own massing settings (0.8 and 70 m² to start). Building dimensions and their sources are in `plot-design-defaults/main-street.json`. **Left out:** a parking check. Open question Y29.
 
-**Apartments.** Homes = area of the block x 75 homes a net hectare (`design.block.homes.apartment`), rounded. That is a low-rise building with its own parking. Ontario figures for the kinds of land that hold low-rise apartments. All but the Saugeen Shores plan come from search extracts of documents not yet read:
+**Apartments.** Homes = area of the block x 75 homes a net hectare (`design.block.homes.apartment`), rounded. That is a low-rise building with its own parking. Ontario figures for the kinds of land that hold low-rise apartments. Read in the documents themselves:
+
+| Source | Buildings | Homes a hectare |
+|---|---|---|
+| Markham, Berczy Glen and Angus Glen secondary plans, Residential Mid Rise II | Stacked townhouses and apartments, 2 to 6 storeys | 50 to 80 net |
+| Markham, the same plans, Residential Mid Rise I | Townhouses to apartments, 2 to 4 storeys | 40 to 70 net |
+| Clarington, staff report PDS-044-21, proposed medium density local corridor | 4 to 6 storeys | at least 40 net |
+| Collingwood, former Official Plan, medium density (staff report PDA2025-08) | Houses to apartments | 20 to 55 gross |
+| Saugeen Shores, Water and Wastewater Master Servicing Plan Update (2025), Table 3.2 | Apartments, assumed for servicing | 100, basis not stated |
+
+Collingwood's 2024 Official Plan limits mid-rise buildings by floor space (3.5 times the net land), not by homes. From search extracts only, the documents not read:
 
 | Source | Homes a hectare |
 |---|---|
 | Hamilton, secondary plan density chart, Medium Density 2 | 60 to 75 net |
 | Ottawa, planning report, September 2020: 188 low-rise apartments and stacked townhouses | 77 net |
-| Oshawa, Medium Density II (basis not stated) | 60 to 85 |
+| Oshawa, Medium Density II | 60 to 85, basis not stated |
 | Clarington, draft Soper Hills Secondary Plan, medium density | at least 60 net |
 | Clarington, Southeast Courtice, medium density regional corridor | 85 net on average, at least 60 |
-| Markham, Berczy Glen and Angus Glen secondary plans (designations not confirmed) | 40 to 70 and 50 to 80 net |
-| Collingwood, former Official Plan, high density (the 2024 plan was under appeal in 2025) | 55 to 120, partly gross |
 | Saugeen Shores, R4 zone, apartments: most allowed, from a news report | 90 gross |
-| Saugeen Shores, Water and Wastewater Master Servicing Plan Update (2025), Table 3.2, apartments: assumed for servicing (read) | 100, basis not stated |
 
-Net and gross are not the same measure, so the rows are a guide and not a scale.
+75 is inside Markham's range for stacked townhouses and apartments, and a little over its most for buildings of 4 storeys or fewer. Net and gross are not the same measure, so the rows are a guide and not a scale.
 
 Three stacked and back-to-back townhouse projects in Toronto's guideline case studies (read; 167, 196 and 148 homes) work out to 132, 90 and 115, with underground parking and city lots, so they are a ceiling here and not a default. **Worked example.** 0.6 ha holds 45 homes: 303 vehicle trips a day, and local demand for 28 m² of shops by the spending method. **Left out:** storeys, parking and the zone's own limits; a taller building holds far more. Townhouse blocks (condominium, stacked, back-to-back) are not estimated and count once the person enters their homes. Open question Y33.
 
-[Saugeen Shores servicing plan](https://media-002-ca.cdn.govstack.com/saugeenshores-016-ca/media/zajbpisb/w-ww-master-plan-report-1.pdf); [Toronto case studies](https://www.toronto.ca/wp-content/uploads/2018/06/98ff-City-Planning-Appendices-Townhouse-and-Low-Rise-Apartment-Guidelines-Case-Studies-7.0.pdf).
+[Markham, Angus Glen](https://www.markham.ca/sites/default/files/economic-development-business/official-plan-2014/MOP2014_AngusGlenSP_July2024OfficeConsolidation.pdf) (8.2.2.2.3, 8.2.2.3.3); [Markham, Berczy Glen](https://www.markham.ca/sites/default/files/economic-development-business/official-plan-2014/MOP2014_BerczyGlenSP_July2024OfficeConsolidation.pdf); [Clarington PDS-044-21](https://weblink.clarington.net/weblink/0/edoc/364085/PDS-044-21.pdf); [Collingwood PDA2025-08](https://www.collingwood.ca/media/file/pda2025-08-site-plan-approval11283-hwy-26-terrazzo-finalpdf); [Saugeen Shores servicing plan](https://media-002-ca.cdn.govstack.com/saugeenshores-016-ca/media/zajbpisb/w-ww-master-plan-report-1.pdf); [Toronto case studies](https://www.toronto.ca/wp-content/uploads/2018/06/98ff-City-Planning-Appendices-Townhouse-and-Low-Rise-Apartment-Guidelines-Case-Studies-7.0.pdf).
 
 ## 3. Traffic on the streets
 
