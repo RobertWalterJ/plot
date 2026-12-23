@@ -24,6 +24,7 @@ import { DEFAULTS } from './defaults.ts';
 import { bindingFor, centrelinesOf, siteGeometry, syncBlocks, type Doc } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { patternLayout } from '../principles/layout.ts';
+import { joinLinks, walkReport, type Crossing, type WalkReport } from '../principles/blockWalks.ts';
 import { blockFaces, insertMidblockConnections, type CourtEnd, type WalkwayReason } from '../principles/midblock.ts';
 import { insertLanes, laneLimit, NO_LANE, type Lane } from '../principles/lanes.ts';
 import { clusterOpenSpace } from '../principles/openspace.ts';
@@ -203,6 +204,8 @@ export interface PlacedBrief {
   shops?: ShopsPlan;
   /** The buildings and parking of an apartment block. */
   flats?: ApartmentPlan;
+  /** What the walks inside the block join to the street, and what they do not. */
+  walk?: WalkReport;
 }
 
 export interface FabricResult {
@@ -619,8 +622,23 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     for (const n of (shops ?? flats)?.editNotes ?? []) notes.push(`${r.planned.label}: ${n}`);
     // Plot's own estimate gives way to what the block holds; a floor the person gave is theirs, so say where it does not fit.
     if (shops && (r.planned.floor || r.planned.parking)) notes.push(...shops.notes.map((n) => `${r.planned!.label}: ${n}`));
-    return [{ use: r.use, planned: r.planned, polygon: own.polygon, town, shops, flats, lay, full }];
+    return [{ use: r.use, planned: r.planned, polygon: own.polygon, town, shops, flats, lay, full, beside }];
   });
+  /** Where the public walkways across the blocks end at a placed block. */
+  const walkEnds = (block: Polygon) => walkways.flatMap((w) => intersection(offset(w.polygon, 0.2), [block]).filter((c) => polygonArea(c) > 0.05).map((c) => centroid(c.outer)));
+  /** The walks of a laid-out block, with public walkways joined on, and what they reach. */
+  const walked = <T extends { walkways: Polygon[]; yard: Polygon[]; green?: Polygon[]; crossings?: Crossing[] }>(b: (typeof inPlan)[number], lay: T, width: number, more: Partial<Parameters<typeof walkReport>[0]>): { lay: T; walk: WalkReport } => {
+    const at = { block: b.polygon, streets: b.beside, links: walkEnds(b.polygon) }, own = joinLinks(lay, { ...at, width });
+    return { lay: own, walk: walkReport({ ...at, walkways: own.walkways, crossings: own.crossings, doors: [], ...more }) };
+  };
+  const walksOf = (b: (typeof inPlan)[number], plan: MainStreetPlan | null): Pick<PlacedBrief, 'plan' | 'shops' | 'flats' | 'town' | 'walk'> => {
+    const at = (d: readonly { at: Pt }[]) => d.map((x) => x.at), path = shopsParams()['width.walk'];
+    if (plan) { const r = walked(b, plan, path, { doors: at(plan.doors), bays: plan.bays }); return { plan: r.lay, walk: r.walk }; }
+    if (b.shops) { const r = walked(b, b.shops, path, { doors: at(b.shops.doors), bays: b.shops.bays, accessible: b.shops.accessible }); return { shops: r.lay, walk: r.walk }; }
+    if (b.flats) { const r = walked(b, b.flats, path, { doors: at(b.flats.doors), bays: b.flats.bays, accessible: b.flats.accessible }); return { flats: r.lay, walk: r.walk }; }
+    if (b.town) { const r = walked(b, b.town, townhouseParams()['width.path'], { doors: b.town.rows.flatMap((x) => at(x.doors)), shared: b.town.parking }); return { town: { ...r.lay, greenArea: totalArea(r.lay.green) }, walk: r.walk }; }
+    return {};
+  };
   const homesIn = (p: MainStreetPlan) => {
     const d = pr!.massing.design;
     return Math.floor((p.buildings.filter((b) => b.kind === 'mixed_use').reduce((s, b) => s + b.homes, 0) * d.efficiency) / d.averageUnitArea) + p.liveWork;
@@ -634,11 +652,12 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   const mains = inPlan.filter((b) => b.full), open = openFronts(mains.map((b) => ({ fronts: shopFronts(b.full!), ...(b.planned.floor ? { floor: b.planned.floor } : {}) })), most - shopsElsewhere);
   const placed: PlacedBrief[] = inPlan.map((b) => {
     const plan = b.full ? b.lay(open[mains.indexOf(b)]) : null;
-    const homes = homesOf(b, plan), floor = floorOf(b) ?? plan?.shops ?? 0, students = b.planned.students ?? 0;
+    const homes = homesOf(b, plan), floor = floorOf(b) ?? plan?.shops ?? 0, students = b.planned.students ?? 0, walks = walksOf(b, plan);
+    for (const n of walks.walk?.gaps ?? []) notes.push(`${b.planned.label}: ${n}`);
     return {
       id: b.planned.id, use: b.use, label: b.planned.label, polygon: b.polygon, homes, floor, students,
       trips: blockLoad({ use: b.use as BlockUse, homes, floor, students }).trips,
-      estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' ? b.planned.floor === undefined : b.planned.homes === undefined && homes > 0, ...(plan ? { plan } : {}), ...(b.shops ? { shops: b.shops } : {}), ...(b.flats ? { flats: b.flats } : {}), ...(b.town ? { town: b.town } : {}),
+      estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' ? b.planned.floor === undefined : b.planned.homes === undefined && homes > 0, ...walks,
     };
   });
 

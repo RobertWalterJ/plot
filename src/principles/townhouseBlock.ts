@@ -12,6 +12,7 @@
 import data from '../../rulesets/plot-design-defaults/townhouse-block.json' with { type: 'json' };
 import { difference, intersection, offset, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
+import type { Crossing } from './blockWalks.ts';
 import { frontOf, nearest, type BesideStreet } from './mainStreet.ts';
 
 export const TOWNHOUSE_DEFAULTS: LoadedRuleset = loadRuleset(data);
@@ -32,6 +33,8 @@ export interface TownhousePlan {
   /** Lanes, the drive from the street, driveways and visitor spaces. */
   parking: Polygon[];
   walkways: Polygon[];
+  /** Marked crossings of the lanes, which are part of `parking`. */
+  crossings: Crossing[];
   /** The visitor spaces, which are part of `parking`. */
   stalls: Polygon[];
   /** Widths to dimension on a site plan: across each lane, and across each green between facing fronts. */
@@ -54,6 +57,7 @@ export interface TownhousePlan {
 export interface TownhouseInput { block: Polygon; form: TownhouseForm; streets: readonly BesideStreet[]; params: TownhouseParams }
 
 interface Span { a: number; b: number }
+interface Box { x0: number; x1: number; y0: number; y1: number }
 interface Band { y: number; depth: number; /** Lanes the garages open to, by index. */ lanes: number[]; double: boolean; /** Depth of rear yard behind it. */ yard: number; /** Homes facing the street have their own driveways to it. */ drives?: boolean }
 interface Stack { bands: Band[]; lanes: number[]; greens: { y0: number; y1: number }[] }
 
@@ -178,8 +182,16 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
   const w = p[`width.${form}`], perWidth = form === 'stackedTownhouse' ? p['homes.stackedTownhouse'] : 1;
   // The rows the bay comes out of: those facing the first green, one then the other, so it opens to one larger green.
   const common = s.bands.length > 1 ? 1 : 0, second = s.bands[2] && form !== 'backToBackTownhouse' ? 2 : s.bands[2]?.double ? 2 : common;
+  /** A path between two buildings of a row, from the street or the green in front to the walk on the lane behind. */
+  const way = (band: Band, i: number, x: number): Box => {
+    const ys = band.lanes.map((l) => s.lanes[l]!), ends = [band.y, band.y + band.depth, ...ys, ...ys.map((y) => y + walk), ...(i === 0 ? [f.lead - 1] : [])];
+    for (const g of s.greens) if (g.y1 < depth - 1 && (Math.abs(g.y1 - band.y) < HAIR || Math.abs(g.y0 - band.y - band.depth) < HAIR)) ends.push((g.y0 + g.y1) / 2);
+    if (rearStreet && i === s.bands.length - 1) ends.push(deep + 1);
+    return { x0: x - p['width.path'] / 2, x1: x + p['width.path'] / 2, y0: Math.min(...ends), y1: Math.max(...ends) };
+  };
   const build = (bays: ReadonlyMap<number, Span>) => {
-    const rows: TownhouseRow[] = [], pads: Polygon[] = [], gaps: Polygon[] = [];
+    const rows: TownhouseRow[] = [], pads: Polygon[] = [], gaps: Box[] = [], fronts: Polygon[] = [];
+    const pw = p['width.path'];
     const taken: Span[][] = s.lanes.map(() => []);
     const lanePart: (Span | null)[] = s.lanes.map(() => null);
     s.bands.forEach((band, i) => {
@@ -204,6 +216,12 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
           const first = !band.double && s.lanes[band.lanes[0]!]! > band.y, onLane = band.yard > 0 && !rearStreet;
           const faces = band.double ? [-1, 1] : [first || onLane ? -1 : 1];
           const doors = units.slice(0, m).flatMap((_, q) => faces.map((k) => { const x = at + (q + 0.5) * uw, y = k < 0 ? band.y : band.y + band.depth; return { at: world(x, y), out: pt(f.n.x * k, f.n.y * k) }; }));
+          // A walk from each door to the street or to the path along the green; a door on a lane opens to the driveway.
+          for (const k of faces) {
+            const y = k < 0 ? band.y : band.y + band.depth, g = s.greens.find((q) => Math.abs((k < 0 ? q.y1 : q.y0) - y) < HAIR && q.y1 < depth - 1);
+            const to = k < 0 && i === 0 ? f.lead - 1 : g ? (g.y0 + g.y1) / 2 : k > 0 && rearStreet && i === s.bands.length - 1 ? deep + 1 : null;
+            if (to !== null) for (let q = 0; q < m; q++) { const x = at + (q + 0.5) * uw; fronts.push(rect(x - pw / 2, x + pw / 2, Math.min(y, to), Math.max(y, to))); }
+          }
           rows.push({ polygon: rect(at, at + m * uw, band.y, band.y + band.depth), units, homes: m * (band.double ? 2 : perWidth), street: i === 0, ...(band.double ? { backToBack: true } : {}), doors });
           for (const li of band.lanes) {
             const ly = s.lanes[li]!, above = ly > band.y, y0 = above ? band.y + band.depth : ly + lane, y1 = above ? ly : band.y;
@@ -214,7 +232,7 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
           }
           if (band.drives) for (let q = 0; q < m; q++) { const cx = at + (q + 0.5) * uw; pads.push(rect(cx - p['width.driveway'] / 2, cx + p['width.driveway'] / 2, f.lead - 1, band.y)); }
           at += m * uw;
-          if (j < k - 1) { gaps.push(rect(at + end / 2 - p['width.path'] / 2, at + end / 2 + p['width.path'] / 2, band.y, band.y + band.depth)); at += end; }
+          if (j < k - 1) { gaps.push(way(band, i, at + end / 2)); at += end; }
         }
       }
     });
@@ -252,14 +270,26 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
       ...(s.lanes[s.lanes.length - 1]! < last.y && depth - last.y - last.depth - keep > pad ? [rect(near - 1, far + 1, last.y + last.depth + keep, deep + 1)] : []),
       ...(s.bands.length === 1 ? s.greens.map((g) => rect(near - 1, far + 1, g.y0, g.y1)) : []),
     ];
-    const paths = [...gaps, ...lanes.map((l) => rect(l.a, l.b, l.y, l.y + walk)), ...(drive ? [rect(drive.a - walk, drive.a, f.lead - 1, driveEnd)] : []), ...inner.map((g) => rect(near - 1, far + 1, (g.y0 + g.y1) / 2 - p['width.path'] / 2, (g.y0 + g.y1) / 2 + p['width.path'] / 2))];
+    const paths = [...gaps.map((q) => rect(q.x0, q.x1, q.y0, q.y1)), ...fronts, ...lanes.map((l) => rect(l.a, l.b, l.y, l.y + walk)), ...(drive ? [rect(drive.a - walk, drive.a, f.lead - 1, driveEnd)] : []), ...inner.map((g) => rect(near - 1, far + 1, (g.y0 + g.y1) / 2 - p['width.path'] / 2, (g.y0 + g.y1) / 2 + p['width.path'] / 2))];
     const walkways = difference(intersection(paths, [block]), [...bodies, ...paved]);
+    // Where a path crosses a lane, or the walk on a lane crosses the drive, the crossing is marked on the paving.
+    const over = (x0: number, x1: number, y0: number, y1: number, along: boolean): Crossing[] => {
+      const polygon = rect(x0, x1, y0, y1);
+      if (totalArea(intersection([polygon], [block])) < 0.98 * polygonArea(polygon)) return [];
+      return [{ polygon, from: along ? world(x0, (y0 + y1) / 2) : world((x0 + x1) / 2, y0), to: along ? world(x1, (y0 + y1) / 2) : world((x0 + x1) / 2, y1), width: along ? y1 - y0 : x1 - x0 }];
+    };
+    const crossings = lanes.flatMap((l) => [
+      ...gaps.filter((q) => q.y0 < l.y + walk && q.y1 > l.y + lane && q.x0 > l.a && q.x1 < l.b).flatMap((q) => over(q.x0, q.x1, l.y + walk, l.y + lane, false)),
+      ...(drive ? [...(l.y + lane < driveEnd - 1 ? over(drive.a - walk, drive.a, l.y + walk, l.y + lane, false) : []), ...(l.b > drive.b + 1 && l.a < drive.a ? over(drive.a, drive.b, l.y, l.y + walk, true) : [])] : []),
+    ]);
+    // The path along a green goes on across the drive.
+    if (drive) for (const g of s.greens) if (g.y1 < depth - 1 && g.y1 < driveEnd) crossings.push(...over(drive.a, drive.b, (g.y0 + g.y1) / 2 - pw / 2, (g.y0 + g.y1) / 2 + pw / 2, true));
     const green = zone.length ? difference(intersection(union(zone), [block]), [...bodies, ...paved, ...walkways]) : [];
     const greenArea = totalArea(green);
     const dead = Math.max(0, ...lanes.map((l) => { const q = open[l.i]!, outs = [...(q.a ? [l.a] : []), ...(q.b ? [l.b] : []), ...(drive ? [centre] : [])]; return outs.length ? Math.max(q.a ? 0 : Math.min(...outs) - l.a, q.b ? 0 : l.b - Math.max(...outs)) : l.b - l.a; }));
     const across1 = (x: number, y0: number, y1: number) => ({ a: world(x, y0), b: world(x, y1) });
     const widths = [...lanes.map((l) => across1((l.a + l.b) / 2 + (l.b - l.a) * 0.3, l.y + walk, l.y + lane)), ...inner.map((g) => across1(centre + (across.b - across.a) * 0.3, g.y0, g.y1))];
-    return { rows, paved, stalls, widths, walkways, green, homes, visitors: stalls.length, needed, greenArea, greenNeeded: homes * p.amenity, dead };
+    return { rows, paved, stalls, widths, walkways, crossings, green, homes, visitors: stalls.length, needed, greenArea, greenNeeded: homes * p.amenity, dead };
   };
 
   // The bay grows a home at a time, from the drive or the middle, until the spaces and the green are there.
@@ -281,7 +311,7 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
   if (best.dead > p['length.deadEnd']) notes.push(`A lane runs ${Math.round(best.dead)} m with one way out: a turnaround is needed past ${p['length.deadEnd']} m.`);
   if (form === 'backToBackTownhouse' && !best.rows.some((r) => r.backToBack)) notes.push(`The block is too shallow for a back-to-back building: it needs about ${Math.ceil(townhouseDepths(form, p, 1)[0]!)} m.`);
   const yard = difference([block], [...best.rows.map((r) => r.polygon), ...best.paved, ...best.walkways, ...best.green]);
-  return { rows: best.rows, parking: best.paved, stalls: best.stalls, widths: best.widths, walkways: best.walkways, green: best.green, yard, homes: best.homes, visitors: best.visitors, visitorsNeeded: best.needed, greenArea: best.greenArea, greenNeeded: best.greenNeeded, deadEnd: best.dead, notes };
+  return { rows: best.rows, parking: best.paved, stalls: best.stalls, widths: best.widths, walkways: best.walkways, crossings: best.crossings, green: best.green, yard, homes: best.homes, visitors: best.visitors, visitorsNeeded: best.needed, greenArea: best.greenArea, greenNeeded: best.greenNeeded, deadEnd: best.dead, notes };
 }
 
 /** Area of the block no part of the plan accounts for, and area counted twice (m2): both are zero in a sound plan. */

@@ -1,3 +1,4 @@
+import { crossingBars, type Crossing } from '../principles/blockWalks.ts';
 import { centroid, labelPoint, type Polygon } from '../geometry/index.ts';
 import { PENDING } from '../generators/lots/index.ts';
 import type { LandUse } from '../generators/lots/index.ts';
@@ -105,6 +106,11 @@ export interface SubScene {
 }
 
 /** Front doors: a solid triangle outside the face, pointing in, as on a site plan. */
+/** The bars of marked crossings, once they are large enough to read. */
+function drawCrossings(g: CanvasRenderingContext2D, crossings: readonly Crossing[], v: View, fill: string) {
+  if (v.scale >= DEFAULTS.doorScale) fillPolys(g, crossings.flatMap(crossingBars), v, fill);
+}
+
 function drawDoors(g: CanvasRenderingContext2D, doors: readonly { at: { x: number; y: number }; out: { x: number; y: number } }[], v: View, ink: string) {
   g.fillStyle = ink;
   g.beginPath();
@@ -257,6 +263,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       ringPath(g, x.polygon.outer, v);
       g.stroke();
     }
+    if (v.scale >= DEFAULTS.doorScale) drawDoors(g, b.plan.doors, v, C.ink);
   }
 
   for (const { town: t, use } of s.placed ?? []) if (t) {
@@ -267,6 +274,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     fillPolys(g, t.walkways, v, C.walkway);
     g.lineWidth = 0.7;
     g.strokeStyle = C.outline;
+    drawCrossings(g, t.crossings, v, C.walkway);
     if (v.scale >= DEFAULTS.doorScale) for (const q of t.stalls) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
     for (const u of t.rows.flatMap((r) => r.units)) {
       fillPolys(g, [u], v, landFill(C, use));
@@ -284,6 +292,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     fillPolys(g, t.walkways, v, C.walkway);
     g.lineWidth = 0.7;
     g.strokeStyle = C.outline;
+    drawCrossings(g, t.crossings, v, C.walkway);
     if (v.scale >= DEFAULTS.doorScale) for (const q of [...t.stalls, ...t.accessAisles, ...(t.loading ? [t.loading] : [])]) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
     for (const u of t.buildings.flatMap((b) => b.units)) {
       fillPolys(g, [u], v, landFill(C, use));
@@ -292,6 +301,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       g.stroke();
     }
     if (flats) fillPolys(g, t.buildings.flatMap((b) => b.front ?? []), v, landFill(C, 'commercial'));
+    if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.doors, v, C.ink);
   }
 
   if (v.scale >= DEFAULTS.envelopeScale && s.showEnvelopes !== false) {

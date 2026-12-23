@@ -2,7 +2,8 @@
  * The site plan of one block of a subdivision: its buildings, homes, front doors, lanes, visitor spaces, walkways and
  * greens, with the figures the layout was drawn to. The draft plan shows the same block as a number, a use and an area.
  */
-import { bounds, polygonArea, totalArea, union, type Pt } from '../geometry/index.ts';
+import { crossingBars } from '../principles/blockWalks.ts';
+import { bounds, intersection, polygon, polygonArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { detectArcs } from '../drafting/curves.ts';
 import type { SiteBuilding, SitePlanSheetInput, StatRow } from '../drafting/sitePlanSheet.ts';
 import { placeholderStreetName } from '../drafting/subdivisionPlan.ts';
@@ -32,6 +33,8 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     : b.shops ? b.shops.buildings.map((x, i) => ({ id: `s${i + 1}`, footprint: x.polygon, units: x.units, use: 'Shops' }))
     : b.flats ? b.flats.buildings.map((x, i) => ({ id: `a${i + 1}`, footprint: x.polygon, use: x.front ? 'Homes with shops below' : 'Homes' }))
     : b.plan!.buildings.map((x, i) => ({ id: `b${i + 1}`, footprint: x.polygon, use: x.front ? 'Shops with homes above' : 'Homes' }));
+  const doorsOn = (f: Polygon, ds: readonly { at: Pt; out: Pt }[]) => ds.filter((d) => intersection([polygon([{ x: d.at.x - 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y + 0.05 }, { x: d.at.x - 0.05, y: d.at.y + 0.05 }])], [f]).length > 0);
+  if (!b.town) for (const x of buildings) x.doors = doorsOn(x.footprint, (b.shops ?? b.flats ?? b.plan!).doors);
   const shops = b.shops, flats = b.flats, lot = shops ?? flats, inside = b.town ?? lot ?? b.plan!;
   const built = totalArea(buildings.map((x) => x.footprint)), paved = totalArea(inside.parking);
   const rows: StatRow[] = [
@@ -58,6 +61,7 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     curves: roads.flatMap((r) => detectArcs(r.centreline).map((c) => ({ centre: c.centre, radii: [c.radius - r.width / 2, c.radius + r.width / 2] }))),
     boundary: b.polygon, buildings, streets, extraRows: rows,
     sidewalks: inside.walkways,
+    ...(b.plan ? {} : { crossings: (b.town ?? lot!).crossings.flatMap(crossingBars) }),
     driveways: union(inside.parking),
     landscape: t ? [...t.green, ...t.yard] : inside.yard,
     ...(lot?.stalls.length ? { spaces: { label: 'Parking space', stalls: lot.stalls } } : {}),

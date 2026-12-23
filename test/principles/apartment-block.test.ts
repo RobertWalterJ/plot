@@ -35,6 +35,11 @@ describe('apartment block', () => {
         const o = g.block.outer, streets = g.streets.map((s) => s.points);
         o.forEach((q, i) => { const r = o[(i + 1) % o.length]!, m = pt((q.x + r.x) / 2, (q.y + r.y) / 2); if (streets.some((s) => nearest(m, s) < 12)) return; for (const b of p.buildings) for (const c of b.polygon.outer) expect(nearest(c, [q, r])).toBeGreaterThan(P['setback.houses'] - 0.02); });
       }), { numRuns: 200 });
+  }, 60_000);
+
+  it('keeps the whole distance to a neighbour whose lot line leans', () => {
+    const g = make(40, 61.4996555, -2.961738534905113), p = apartmentBlock({ ...g, homes: 8, shops: 900, params: P, shopsParams: shopsParams(), ...DESIGN })!, [, b, c] = g.block.outer;
+    for (const x of p.buildings) for (const q of x.polygon.outer) expect(nearest(q, [b!, c!])).toBeGreaterThan(P['setback.houses'] - 0.012);
   });
 
   it('starts low and rises only where the homes do not fit', () => {

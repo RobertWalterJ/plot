@@ -128,6 +128,9 @@ export function SelectionCard() {
                 {placed.town.notes.map((n) => <p className="small" key={n}>{n}</p>)}
               </div>
             )}
+            {placed?.walk && (placed.walk.gaps.length
+              ? <p className="small" data-testid="card-walks">{placed.walk.gaps.join(' ')}</p>
+              : <dl className="facts"><dt>Walks</dt><dd data-testid="card-walks">All joined to the street</dd></dl>)}
             {placed && <BlockParking key={placed.id} block={placed} />}
             {placed && (
               <>

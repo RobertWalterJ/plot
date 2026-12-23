@@ -1100,6 +1100,7 @@ try {
         found = (await pg.getByTestId('card-parking').count()) > 0;
       }
       check(found, 'a shops or apartment block shows its parking on its card');
+      check(/joined to the street/.test(await pg.getByTestId('card-walks').innerText()), 'every entrance, accessible space and parking bay of the block has a walk to the street');
       const count = async () => Number((await pg.getByTestId('parking-count').innerText()).split(' ')[0]), was = await count();
       await pg.getByTestId('card-parking').locator('summary').click();
       await pg.getByTestId('parking-spaces').fill('9');

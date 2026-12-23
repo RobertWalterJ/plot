@@ -42,6 +42,10 @@ export interface MainStreetPlan {
   parking: Polygon[];
   /** Walkways between the buildings. */
   walkways: Polygon[];
+  /** The door of each shop front and each live-work unit. */
+  doors: { at: Pt; out: Pt }[];
+  /** The parking behind the buildings, as one bay. */
+  bays: Polygon[];
   /** Front setback, rear yard and other open land. */
   yard: Polygon[];
   /** Share of the front lined with buildings. */
@@ -86,13 +90,17 @@ export function frontOf(block: Polygon, street: readonly Pt[], junction: Pt) {
   const l = Math.hypot(b.x - a.x, b.y - a.y), u = pt((b.x - a.x) / l, (b.y - a.y) / l);
   let n = pt(-u.y, u.x);
   if (o.reduce((s, p) => s + dot(pt(p.x - a.x, p.y - a.y), n), 0) < 0) n = pt(-n.x, -n.y);
+  // Where the front bends inward, the line moves back to its innermost point, so a setback is kept along all of it. The
+  // short sides of a rounded corner do not count.
+  const y = (p: Pt) => dot(pt(p.x - a.x, p.y - a.y), n), bend = Math.max(0, ...row.filter((s) => { const w = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y); return w > 5 && Math.abs(dot(pt(s.b.x - s.a.x, s.b.y - s.a.y), u)) / w > 0.99; }).flatMap((s) => [y(s.a), y(s.b)]));
+  a = pt(a.x + n.x * bend, a.y + n.y * bend);
   // On a bend the block may bulge past the line between the ends; start at its foremost point so nothing is left in front.
   return { a, u, n, length: l, lead: Math.min(...o.map((p) => dot(pt(p.x - a.x, p.y - a.y), n))) };
 }
 
 /** Lay a main street block out: buildings to the street, parking and lane behind. Null where the block is too short or shallow. */
-export function mainStreetBlock(input: MainStreetInput): MainStreetPlan | null {
-  const { block, params: p } = input, f = frontOf(block, input.street, input.junction);
+export function mainStreetBlock(input: MainStreetInput, reserve = 0): MainStreetPlan | null {
+  const { block, params: p } = input, f = frontOf(block, input.street, input.junction), length = f.length - reserve;
   const rect = (x0: number, x1: number, y0: number, y1: number) => {
     const q = (x: number, y: number) => pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y);
     return polygon([q(x0, y0), q(x1, y0), q(x1, y1), q(x0, y1)]);
@@ -116,14 +124,20 @@ export function mainStreetBlock(input: MainStreetInput): MainStreetPlan | null {
   const sideStreet = (x: number) => { const q = pt(f.a.x + f.u.x * x + f.n.x * (back + court) / 2, f.a.y + f.u.y * x + f.n.y * (back + court) / 2); return (input.others ?? []).some((o) => nearest(q, o) < 16); };
   const fromSide = sideStreet(near) || sideStreet(far);
   const drive = p['width.drive'], unit = p['width.liveWork'];
-  const buildings: MainStreetBuilding[] = [], walkways: Polygon[] = [];
+  const buildings: MainStreetBuilding[] = [], walkways: Polygon[] = [], doors: MainStreetPlan['doors'] = [];
+  /** The ground between a building and the street is paved, and each front has its door on it. */
+  const forecourt = (a: number, b: number, y: number, n: number) => {
+    walkways.push(...inside(rect(a, b, f.lead - 1, y)));
+    for (let i = 0; i < n; i++) { const x = a + ((b - a) * (i + 0.5)) / n; doors.push({ at: pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y), out: pt(-f.n.x, -f.n.y) }); }
+  };
   let x = 0, driveAt: number | null = null, first = true, left = input.open ?? Infinity;
-  while (x < f.length - unit) {
-    if (!fromSide && driveAt === null && x >= p['spacing.drive']) { driveAt = x; x += drive; continue; }
+  let passages = 0, last = 0;
+  while (x < length - unit) {
+    if (!fromSide && driveAt === null && x >= p['spacing.drive']) { driveAt = x; x += drive; last = x; continue; }
     // A stretch too short for anything past it takes the rest, so no gap is left at the end.
-    const core = Math.min(p['length.core'], f.length);
+    const core = Math.min(p['length.core'], length);
     if (x < core && core - x >= 2 * p['width.shop']) {
-      const to = Math.min(x + p['length.building'], f.length - core < 2 * unit ? f.length : core);
+      const to = Math.min(x + p['length.building'], length - core < 2 * unit ? length : core);
       const t = trim(x, to, p['setback.mixed'], back, 2 * p['width.shop']);
       if (t) {
         const area = polygonArea(t.polygon), storeys = first ? p['storeys.corner'] : p['storeys.mixed'];
@@ -131,27 +145,35 @@ export function mainStreetBlock(input: MainStreetInput): MainStreetPlan | null {
         const front = share < 1 ? intersection([rect(t.a, t.a + (t.b - t.a) * share, p['setback.mixed'], back)], [t.polygon])[0] : t.polygon;
         left -= open;
         buildings.push({ kind: 'mixed_use', polygon: t.polygon, storeys, fronts, shops: area * p['share.shop'] * share, homes: area * (storeys - share), ...(open && front ? { front } : {}) });
+        forecourt(t.a, t.b, p['setback.mixed'], fronts);
         first = false;
+        last = t.b;
       }
       x = to;
     } else {
       // A row of live-work units, broken where a building would be.
-      const n = Math.min(Math.floor((f.length - x + 1e-6) / unit), Math.floor(p['length.building'] / unit));
+      const n = Math.min(Math.floor((length - x + 1e-6) / unit), Math.floor(p['length.building'] / unit));
       if (n < 1) break;
       const t = trim(x, x + n * unit, p['setback.liveWork'], p['setback.liveWork'] + p['depth.liveWork'], unit), k = t ? Math.floor((t.b - t.a + 1e-6) / unit) : 0;
       for (let i = 0; i < k; i++) {
         const c = whole(rect(t!.a + i * unit, t!.a + (i + 1) * unit, p['setback.liveWork'], p['setback.liveWork'] + p['depth.liveWork']));
+        if (c) forecourt(t!.a + i * unit, t!.a + (i + 1) * unit, p['setback.liveWork'], 1);
         if (c) buildings.push({ kind: 'live_work', polygon: c, storeys: p['storeys.liveWork'], fronts: 1, shops: 0, homes: polygonArea(c) * p['storeys.liveWork'], front: c });
       }
+      if (k) last = t!.a + k * unit;
       x += n * unit;
     }
     // A walkway to the parking, where more follows.
-    if (f.length - x > unit + p['width.passage']) {
+    if (length - x > unit + p['width.passage']) {
       if (!fromSide && driveAt === null && x >= p['spacing.drive']) continue;
       walkways.push(...inside(rect(x, x + p['width.passage'], f.lead, back)));
-      x += p['width.passage'];
+      x += p['width.passage']; passages++;
     }
   }
+  // Where the buildings would close the whole front, the last one gives up room for a walk to the parking behind.
+  const pass = reserve ? inside(rect(last, last + p['width.passage'], f.lead, back)) : [];
+  if (reserve) walkways.push(...pass);
+  else if (!passages) { const open = mainStreetBlock(input, p['width.passage']); if (open) return open; }
   if (!buildings.length) return null;
   const bodies = buildings.map((b) => b.polygon);
   let parking = inside(rect(near - 1, far + 1, back, court));
@@ -161,7 +183,7 @@ export function mainStreetBlock(input: MainStreetInput): MainStreetPlan | null {
   if (driveAt !== null) parking = [...parking, ...inside(rect(driveAt, driveAt + drive, f.lead, back))];
   const yard = difference([block], [...bodies, ...parking, ...walkways]);
   const lined = buildings.reduce((s, b) => s + polygonArea(b.polygon) / (b.kind === 'mixed_use' ? p['depth.mixed'] : p['depth.liveWork']), 0);
-  return { buildings, parking, walkways, yard, built: Math.min(1, lined / f.length), shops: buildings.reduce((s, b) => s + b.shops, 0), liveWork: buildings.filter((b) => b.kind === 'live_work').length };
+  return { buildings, parking, walkways, doors, bays: difference(parking, driveAt !== null ? [rect(driveAt, driveAt + drive, f.lead - 1, back)] : []).filter((q) => polygonArea(q) > 1), yard, built: Math.min(1, lined / f.length), shops: buildings.reduce((s, b) => s + b.shops, 0), liveWork: buildings.filter((b) => b.kind === 'live_work').length };
 }
 
 /** A street beside a block: its line and right-of-way width. */

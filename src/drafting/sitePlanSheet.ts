@@ -110,6 +110,8 @@ export interface SitePlanSheetInput {
   buildings?: SiteBuilding[];
   streets?: ExistingStreet[];
   sidewalks?: Polygon[];
+  /** The bars of marked crossings, drawn on the driveways. */
+  crossings?: Polygon[];
   driveways?: Polygon[];
   /** Parking spaces drawn on the driveways, with what they are for. */
   spaces?: { label: string; stalls: Polygon[] };
@@ -348,6 +350,8 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   if (soft.length) legend.add({ id: 'soft', label: 'SOFT LANDSCAPE', swatch: input.plain ? { kind: 'outline', layer: 'planting' } : { kind: 'hatch', layer: 'hatchPlanting', outline: 'planting', angle: 135 } });
   for (const p of input.sidewalks ?? []) { s.polygon('sidewalks', p); legend.add({ id: 'walk', label: 'SIDEWALK / WALKWAY', swatch: { kind: 'outline', layer: 'sidewalks' } }); }
   for (const p of input.driveways ?? []) { s.polygon('driveways', p); legend.add({ id: 'drive', label: 'DRIVEWAY', swatch: { kind: 'outline', layer: 'driveways' } }); }
+
+  for (const p of input.crossings ?? []) { s.polygon('sidewalks', p); legend.add({ id: 'crossing', label: 'MARKED CROSSING', swatch: { kind: 'outline', layer: 'sidewalks' } }); }
 
   // Parking.
   if (input.parking) {

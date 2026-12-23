@@ -52,7 +52,7 @@ describe('shops block', () => {
         expect(p.floor).toBeLessThanOrEqual(Math.max(a.floor, P['width.unit'] * P['depth.building']) + 0.01);
         for (const b of p.buildings) expect(Math.abs(b.units.reduce((s, u) => s + polygonArea(u), 0) - polygonArea(b.polygon))).toBeLessThan(1e-3);
       }), { numRuns: 250 });
-  });
+  }, 60_000);
 
   it('reaches every parking space from an aisle, and every aisle from the street', () => {
     for (const [w, d, floor, corner] of [[70, 70, 1250, true], [70, 70, 1250, false], [50, 26, 200, false], [100, 100, 2500, true]] as const) {

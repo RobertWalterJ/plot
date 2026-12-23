@@ -32,7 +32,9 @@ const localSpec = { roadClass: 'minor-local', width: 16.5, minRadius: 40 };
 function expectTiling(r: { row: Polygon[]; blocks: Polygon[]; remnants: Polygon[] }, s: Polygon, tol = 1e-4) {
   const parts = [...r.blocks, ...r.remnants];
   // Areas add up exactly (no boolean operation involved), which rules out gaps and overlaps together.
-  expect(Math.abs(totalArea(r.row) + totalArea(parts) - polygonArea(s))).toBeLessThan(tol);
+  // Rounding adds up along the edge cut: at most half a lattice step (0.5e-6 m) for each metre of right-of-way line.
+  const edge = r.row.flatMap((p) => [p.outer, ...p.holes]).reduce((t, h) => t + h.reduce((q, c, i) => q + Math.hypot(c.x - h[(i + 1) % h.length]!.x, c.y - h[(i + 1) % h.length]!.y), 0), 0);
+  expect(Math.abs(totalArea(r.row) + totalArea(parts) - polygonArea(s))).toBeLessThan(Math.max(tol, 0.5e-6 * edge));
   // The pieces themselves are cut on a 1e-6 m lattice, so a shared edge can show a few 1e-6 m2 of rounding when intersected.
   expect(totalArea(intersection(r.row, parts))).toBeLessThan(1e-4);
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) expect(totalArea(intersection([parts[i]!], [parts[j]!]))).toBeLessThan(1e-4);
@@ -169,6 +171,11 @@ describe('street ends and corners', () => {
     expect(rad.provided).toBeLessThan(100);
     expect(rad.delta).toBeCloseTo(rad.provided - 100, 9);
     expect(r.unchecked.map((u) => u.ruleId)).not.toContain('road.centreline.radius.min');
+  });
+
+  it('tiles a sharp bend to within the lattice', () => {
+    const r = generateRoads({ site: block, centrelines: [{ id: 'S0', roadClass: 'minor-local', points: [pt(256, 175), pt(262, 239), pt(137, 94)], corner: 0, culDeSac: false }], rules: dips });
+    expectTiling(r, block);
   });
 
   it('property: blocks, remnants and right-of-way tile the site, with curves, bulbs and corners', async () => {
