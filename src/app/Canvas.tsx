@@ -370,7 +370,8 @@ export function Canvas() {
                   lots: sub.fabric?.lots ?? [],
                   remnants: sub.fabric?.remnants ?? [],
                   placed: sub.fabric?.placed ?? [],
-                  parkPlanting: sub.fabric?.parkPlanting ?? [],
+                  // Graded, a berm is in the ground's own contours: the planting's outline of it would double them.
+                  parkPlanting: viewId === 'grading' && grade.run?.result ? (sub.fabric?.parkPlanting ?? []).map((p) => ({ ...p, berms: [] })) : sub.fabric?.parkPlanting ?? [],
                   liveWork: sub.fabric?.liveWork ?? [],
                   parking: sub.fabric?.parking ?? [],
                   row: sub.roads?.row ?? [],

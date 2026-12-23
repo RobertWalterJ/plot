@@ -4,7 +4,7 @@
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
 import { despike, centroid, closestOnSegment, difference, intersection, offset, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
-import { DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
+import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
 import { blockDepthChecks } from '../generators/lots/blockDepth.ts';
@@ -765,9 +765,10 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     ...openSpace.map((p, i) => ({ id: `open-${i + 1}`, polygon: p, label: `Open space ${i + 1}` })),
     ...q.blocks.filter((b) => b.program === 'open_space').map((b) => ({ id: b.id, polygon: b.polygon, label: b.name })),
   ];
-  // Parks are planted once the lots are settled: the first quick layout leaves them plain.
+  // Parks are planted once the lots are settled: a first quick layout with land still to search leaves them plain.
+  // With nothing to search there is no second run, so that first layout plants them.
   const roadsBeside = (pr?.streets ?? []).flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : []));
-  const parkPlanting = q.leftovers === 'defer' ? [] : remnants.filter((r) => r.use === 'park').map((r) => plantPark({ park: r.polygon, streets: roadsBeside, keep: walkways.flatMap((w) => w.polygon) }));
+  const parkPlanting = q.leftovers === 'defer' && remnants.some((r) => r.reason === PENDING) ? [] : remnants.filter((r) => r.use === 'park').map((r) => plantPark({ park: r.polygon, streets: roadsBeside, keep: walkways.flatMap((w) => w.polygon) }));
   // Conservation blocks need public access too (SPEC 22.1), at the conservation access width.
   const conservation = remnants.filter((r) => r.use === 'conservation').map((r, i) => ({ id: `conservation-${i + 1}`, polygon: r.polygon, label: `Conservation block ${i + 1}` }));
   if (conservation.length) violations.push(...checkConservationAccess({ blocks: conservation, publicRow: q.row, walkways: publicWalkways, accessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth }));

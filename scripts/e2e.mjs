@@ -1309,7 +1309,6 @@ try {
     check(Math.abs(after - (before + 0.35)) < 0.006, `the pinned level is held by the next run (${before} to ${after})`);
     await pg.screenshot({ path: `${SHOTS}/ui-grading.png` });
     await pg.getByTestId('ffe-unpin').click();
-    if (await pg.getByTestId('park-grading').count()) check(/catch basin|street/.test(await text('park-grading')), `each park is graded, with its cut, fill and drainage (${(await text('park-grading')).replace(/\s+/g, ' ')})`);
     await pg.getByTestId('grading-ground-cutfill').click();
     check((await pg.getByTestId('cutfill-legend').count()) === 1, 'the cut and fill map has a legend');
     await pg.getByTestId('grading-ground-none').click();
@@ -1671,6 +1670,26 @@ try {
   check(stored.every((k) => k.startsWith('plot:')), `storage keys are prefixed (${stored.join(', ')})`);
   check(errors.length === 0, `no console errors ${errors.join(' | ')}`);
 
+  // Phase 17: a park is planted in the first layout and graded with the site.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });
+    const pg = await ctx.newPage(); await guardNetwork(pg, {});
+    const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(url); await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const settled = async () => { await pg.waitForTimeout(400); await pg.waitForFunction(() => { const e = document.querySelector('[data-testid="results-strip"]'); return e?.getAttribute('data-stale') === '0' && e?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 60000 }); };
+    await pg.getByTestId('empty-sample').click(); await settled();
+    await pg.getByTestId('brief-add').selectOption('park'); await pg.getByTestId('brief-propose').click(); await settled();
+    await go1(pg); await pg.getByTestId('topo-input').setInputFiles('fixtures/topo-synthetic.dxf'); await settled();
+    await go5(pg);
+    if ((await pg.getByTestId('layout-grading').getAttribute('aria-pressed')) !== 'true') await pg.getByTestId('layout-grading').click();
+    await pg.waitForSelector('[data-testid="park-grading"]', { timeout: 40000 });
+    const said = (await pg.getByTestId('grading-check').innerText()).replace(/\s+/g, ' ');
+    check(/Park [\d,]+ m3 [\d,]+ m3 .*(catch basin|street)/.test(said), 'a park is graded, with its cut, fill and drainage');
+    check(/Berms use \d+ m3/.test(said), 'the berms of a planted park are in its fill');
+    check(errs.length === 0, `no page errors grading a park (${errs.join('; ')})`);
+    await pg.screenshot({ path: `${SHOTS}/p17-park-grading.png` });
+    await ctx.close();
+  }
 } catch (err) {
   fail(String(err?.stack ?? err));
   if (process.env.E2E_FAIL_SHOT) { try { await page.screenshot({ path: process.env.E2E_FAIL_SHOT }); } catch { /* page gone */ } }
