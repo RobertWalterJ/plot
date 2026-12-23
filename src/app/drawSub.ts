@@ -65,6 +65,8 @@ export interface SubScene {
   smooth?: Map<string, { x: number; y: number }[]>;
   /** Turning circles, drawn at the curb radius. */
   bulbs?: { centre: { x: number; y: number }; curbRadius: number; temporary?: boolean }[];
+  /** Work spaces of the live-work units in main street rows. */
+  liveWork?: readonly { lot: string; polygon: Polygon }[];
   typologyIndex: Map<string, number>;
   colourBy: LotColour;
   selectedLot?: string;
@@ -204,12 +206,15 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   // A house on each lot: a pale tint of the lot's own colour, so the lot still reads first, with its garage in between. None on a lot held for the person.
   if (s.showHouses && v.scale >= DEFAULTS.houseScale && lots.length) {
     const seen = new Map(lots.filter((l) => l.status !== 'action').map((l) => [l.id, l])), homes = housesOf(s.lots).houses.filter((h) => seen.has(h.lot));
+    const work = new Map((s.liveWork ?? []).map((x) => [x.lot, x.polygon]));
     g.lineWidth = 0.7;
     g.strokeStyle = C.outline;
     for (const h of homes) {
       const base = C.typology[(s.typologyIndex.get(seen.get(h.lot)!.typology) ?? 0) % C.typology.length]!;
       if (h.driveway) fillPolys(g, [h.driveway], v, C.parking);
       fillPolys(g, [h.footprint], v, mixHex(base, C.bg, 0.8));
+      const at = work.get(h.lot);
+      if (at) fillPolys(g, [at], v, landFill(C, 'mixed_use'));
       fillPolys(g, [h.garage], v, mixHex(base, C.bg, 0.5));
       fillPolys(g, [h.porch], v, C.bg);
       g.beginPath();

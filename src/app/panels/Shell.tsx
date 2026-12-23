@@ -6,7 +6,7 @@ import { resolveLotColour, useStore } from '../store.ts';
 import { STEPS, LAST_STEP, useUi, type Step } from '../uiStore.ts';
 import { newMeasure } from '../measure.ts';
 import { viewsFor, viewById } from '../views.ts';
-import { bindingFor } from '../docmodel.ts';
+import { bindingFor, planTypes } from '../docmodel.ts';
 import { BylawPanel } from './BylawPanel.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
 import { MetricsPanel } from './MetricsPanel.tsx';
@@ -508,7 +508,7 @@ export function ResultsStrip({ inline = false }: { inline?: boolean }) {
 export function Legend() {
   const mode = useStore((s) => s.doc.mode);
   const doc = useStore((s) => s.doc);
-  const typologies = useStore((s) => s.doc.lotMix.typologies);
+  const typologies = planTypes(doc);
   const fabric = useStore((s) => s.sub.fabric);
   const layout = useStore((s) => s.gen.result?.options[s.optionIndex]);
   const choice = useStore((s) => s.lotColour);
@@ -528,6 +528,7 @@ export function Legend() {
     ? [['Stall', 'var(--bg)'], ['Accessible', 'var(--fill-access)'], ['Aisle', 'var(--fill-road)'], ['Landscape', 'var(--fill-open)']]
     : [
       ...typologies.map((t, i): [string, string] => [t.label ?? t.id, typologyFill(i)]),
+      ...(fabric?.liveWork?.length ? [['Live-work space', landFill(C, 'mixed_use')] as [string, string]] : []),
       ...(fabric?.massings.length ? [['Apartments', 'var(--fill-apt)'] as [string, string]] : []),
       ...(fabric?.parking.length ? [['Parking', 'var(--fill-parking)'] as [string, string]] : []),
       ...(fabric?.openSpace.length ? [['Open space', 'var(--fill-open)'] as [string, string]] : []),

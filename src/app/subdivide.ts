@@ -36,6 +36,9 @@ import { mainStreetOn, mainStreetParams, shopFronts, type MainStreetPlan } from 
 import { BLOCK_LABELS, blockHomes, blockLoad, openFronts, shopSupport, shopsBlockFloor } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
 import type { LandUse } from '../generators/lots/index.ts';
+import { roadRank } from '../principles/mainStreets.ts';
+import { housesOf } from '../principles/houses.ts';
+import { MAIN_ROW_ID, mainRowType, takesRows, workSpace } from '../principles/mainRows.ts';
 import { laneStandard, loadCombined } from './rulesets.ts';
 import { PPU_CATEGORY, yieldFromLayout } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
@@ -99,6 +102,8 @@ export interface BlockJob {
   polygon: Polygon;
   program: ProgramKind | undefined;
   binding: Binding;
+  /** Half of a lane block on a main street, which takes main street rows. */
+  rows?: boolean;
 }
 
 /** Planning principles for one run (SPEC section 9); a null section is off. */
@@ -108,7 +113,7 @@ export interface PrinciplesRequest {
   streets: NetLine[];
   midblock: { maxBlockLength: number; walkwayWidth: number } | null;
   /** Rear lanes (SPEC 7.5): the lane's right-of-way and whether every block that can takes one. A block's own choice comes first. */
-  lanes?: { width: number; all: boolean; blocks: Record<string, boolean> };
+  lanes?: { width: number; all: boolean; blocks: Record<string, boolean>; /** Main street rows on: the streets they line. */ rows?: { streets: { points: readonly Pt[]; width: number }[]; /** Blocks set by hand. */ blocks: Record<string, boolean>; /** Live-work units asked for. */ liveWork: number } };
   /** The turning circles, which walkways may link onward. */
   courtEnds?: CourtEnd[];
   /** Homes outside the site that count toward local shop demand. */
@@ -199,6 +204,8 @@ export interface FabricResult {
   remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** The placed block of the brief this is. */ planned?: string }[];
   /** Blocks placed for the brief: what each holds, and the layout of a mixed use block. */
   placed?: PlacedBrief[];
+  /** Live-work units in main street rows: the lot, the work space's floor area (m2) and the part of the house it takes. */
+  liveWork?: { lot: string; floor: number; polygon: Polygon }[];
   mix: MixRow[];
   maxMixGap: number;
   metrics: { lots: number; units: number; lotBlockArea: number; lotArea: number; unitsPerHa: number; relief: number; action: number };
@@ -389,6 +396,11 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   if (lanes.length) {
     const strips = lanes.flatMap((l) => l.band);
     lotJobs = lotJobs.flatMap((j) => difference([j.polygon], strips).filter((p) => polygonArea(p) > 1e-6).map((polygon) => ({ ...j, polygon })));
+    const rows = pr?.lanes?.rows;
+    if (rows) {
+      const by = offset(strips, 1);
+      lotJobs = lotJobs.map((j) => ((rows.blocks[j.id] ?? true) && takesRows(j.polygon, rows.streets) && totalArea(intersection([j.polygon], by)) > 0 ? { ...j, rows: true } : j));
+    }
     // Where a walkway crosses a lane, the crossing is lane.
     for (const w of walkways) w.polygon = difference(w.polygon, strips);
   }
@@ -404,7 +416,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   const lotInput = (jobs: readonly BlockJob[]) => {
     const b = jobs[0]!.binding;
     return {
-      blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules: loadCombined(b.presetIds), mode: b.mode,
+      blocks: jobs.map((j) => j.polygon), row: q.row, typologies: jobs[0]!.rows ? [mainRowType(q.typologies)] : q.typologies, mixBasis: q.mixBasis, rules: loadCombined(b.presetIds), mode: b.mode,
       resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio,
       exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), lotLineOverrides: q.lotLineOverrides, cache,
       openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && OPEN_LAND.includes(r.use)).map((r) => r.polygon),
@@ -442,14 +454,14 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
 
   // Lot blocks that share a binding are solved together, so the mix balances across them.
   const groups = new Map<string, BlockJob[]>();
-  const groupKey = (b: BlockJob) => (q.ownMix ? `${b.id}|${bindingKey(b.binding)}` : bindingKey(b.binding));
+  const groupKey = (b: BlockJob) => `${b.rows ? 'rows|' : ''}${q.ownMix ? `${b.id}|` : ''}${bindingKey(b.binding)}`;
   for (const b of lotJobs) groups.set(groupKey(b), [...(groups.get(groupKey(b)) ?? []), b]);
   if (groups.size && q.typologies.length === 0) notes.push('Add at least one typology to the mix to generate lots.');
   for (const jobs of q.typologies.length ? groups.values() : []) {
-    const b = jobs[0]!.binding;
+    const b0 = jobs[0]!, b = b0.binding;
     const rules = loadCombined(b.presetIds);
     const resolveOptions = { settings: b.settings, overrides: b.overrides };
-    if (!todOn) {
+    if (!todOn || b0.rows) {
       const res: LotResult = yield* lotSteps({
         ...lotInput(jobs), startNumber: lots.length + 1, leftovers: q.leftovers,
       });
@@ -594,6 +606,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   };
   const homesOf = (b: (typeof inPlan)[number], plan: MainStreetPlan | null) => b.planned.homes ?? (plan ? homesIn(plan) : b.town?.homes ?? blockHomes(b.use, polygonArea(b.polygon)));
   // Shops are sized to what the homes would support, unless the person gives a floor. The rest of the ground floor is homes.
+  const rowLots = lots.filter((l) => l.typology === MAIN_ROW_ID);
   const most = inPlan.some((b) => b.use === 'mixed_use' || b.use === 'commercial') ? shopFloorSupported(q, lots, massings, inPlan.map((b) => ({ use: b.use, homes: homesOf(b, b.full) }))) : 0;
   const floorOf = (b: (typeof inPlan)[number]) => b.planned.floor ?? (b.use === 'commercial' ? shopsBlockFloor(polygonArea(b.polygon)) : undefined);
   const shopsElsewhere = inPlan.reduce((s, b) => s + (b.full ? 0 : floorOf(b) ?? 0), 0);
@@ -607,6 +620,20 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
       estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' ? b.planned.floor === undefined : b.planned.homes === undefined && homes > 0, ...(plan ? { plan } : {}), ...(b.town ? { town: b.town } : {}),
     };
   });
+
+  // Live-work units in the main street rows: as many as the person asks for, from the shops already placed outward, else
+  // from the way in off the busiest outside road. They are homes with a work space, so they take none of the shop demand.
+  const liveWork: NonNullable<FabricResult['liveWork']> = [];
+  if (rowLots.length) {
+    const wanted = pr!.lanes!.rows!.liveWork, mine = new Set(rowLots.map((l) => l.id)), at = rowLots.map((l) => centroid(l.polygon.outer));
+    const homes = wanted ? housesOf(lots).houses.filter((h) => mine.has(h.lot)).flatMap((h) => { const polygon = workSpace(h); return polygon ? [{ lot: h.lot, polygon, floor: polygonArea(polygon), at: centroid(h.footprint.outer) }] : []; }) : [];
+    const gap = (p: Pt) => Math.min(...at.map((q) => Math.hypot(q.x - p.x, q.y - p.y)));
+    const beside = placed.filter((b) => b.floor > 0).map((b) => centroid(b.polygon.outer)), open = (q.access ?? []).filter((a) => a.movement === 'full' || a.movement === 'right-in-right-out'), top = Math.max(...open.map((a) => roadRank(a.externalClass))), ways = open.filter((a) => roadRank(a.externalClass) === top).map((a) => a.at);
+    const from = [...(beside.length ? beside : ways)].sort((a, b) => gap(a) - gap(b))[0] ?? at[0]!;
+    const far = (p: Pt) => Math.hypot(p.x - from.x, p.y - from.y);
+    for (const h of homes.sort((a, b) => far(a.at) - far(b.at)).slice(0, wanted)) liveWork.push({ lot: h.lot, floor: h.floor, polygon: h.polygon });
+    if (liveWork.length < wanted) notes.push(`The main street rows have ${liveWork.length} homes that can be live-work, fewer than the ${wanted} asked for.`);
+  } else if (pr?.lanes?.rows) notes.push(pr.lanes.rows.streets.length ? 'No main street rows fit: they need a block with a rear lane and its long side on the main street. A grid laid out for lanes has them.' : 'No main street rows: every street here is the same class, so none is the main street.');
 
   // Every park needs public access (SPEC 22.1): park blocks the lot fabric made, cluster open space and open space blocks.
   const publicWalkways = [...walkways.flatMap((w) => w.polygon), ...remnants.filter((r) => r.use === 'walkway').map((r) => r.polygon)];
@@ -624,6 +651,8 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   }
 
   const { mix, maxMixGap } = siteMix(lots, q.typologies, q.mixBasis);
+  // The rows come from the street, not the mix, so they stand beside it.
+  if (rowLots.length) mix.push({ typology: MAIN_ROW_ID, target: 0, achieved: 0, units: rowLots.reduce((s, l) => s + l.units, 0), lots: rowLots.length, frontage: rowLots.reduce((s, l) => s + l.frontage, 0), beside: true });
   const apartmentUnits = massings.reduce((s, m) => s + m.units, 0);
   const units = lots.reduce((s, l) => s + l.units, 0) + apartmentUnits;
   const stalls = parking.reduce((s, p) => s + (p.layout?.metrics.stalls ?? 0), 0);
@@ -649,7 +678,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     }
   }
   return {
-    lots, remnants, ...(placed.length ? { placed } : {}), mix, maxMixGap,
+    lots, remnants, ...(placed.length ? { placed } : {}), ...(liveWork.length ? { liveWork } : {}), mix, maxMixGap,
     metrics: {
       lots: lots.length, units, lotBlockArea, lotArea: lots.reduce((s, l) => s + l.area, 0),
       unitsPerHa: lotBlockArea ? units / (lotBlockArea / 10000) : 0,
@@ -671,6 +700,7 @@ function shopFloorSupported(q: FabricRequest, lots: readonly PlacedLot[], massin
   const kinds = new Map(q.typologies.map((t) => [t.id, t.kind])), ppu = { kind: 'ruleset' as const, rules: torontoPpuRules() };
   const persons = (kind: string) => personsPerUnit(ppu, PPU_CATEGORY[kind] ?? PPU_CATEGORY.detached!)?.value ?? 0;
   let homes = 0, people = 0;
+  kinds.set(MAIN_ROW_ID, 'townhouse');
   const add = (n: number, kind: string) => { homes += n; people += n * persons(kind); };
   for (const l of lots) add(l.units, kinds.get(l.typology) ?? 'detached');
   for (const m of massings) add(m.units, 'apartment');
@@ -711,6 +741,12 @@ function principleMetrics(
   };
 }
 
+/** The main streets of a plan: the widest class drawn, where there is a narrower one too. */
+export const mainStreetsOf = (roads: Pick<RoadResult, 'roads'>): { points: Pt[]; width: number }[] => {
+  const widths = roads.roads.map((r) => r.width), wide = Math.max(...widths);
+  return widths.some((w) => w < wide - 1e-6) ? roads.roads.filter((r) => r.width >= wide - 1e-6).map((r) => ({ points: r.centreline, width: r.width })) : [];
+};
+
 /** The principles a project's settings ask for, in the plain form the worker takes. */
 export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest {
   const p = doc.principles;
@@ -728,7 +764,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
     ...(doc.nearbyHomes ? { nearbyHomes: doc.nearbyHomes } : {}),
     streets: roads.roads.map((r) => ({ id: r.id, points: r.centreline, kind: 'street' as const, width: r.width })),
     midblock: p.midblock.on ? { maxBlockLength: p.midblock.maxBlockLength, walkwayWidth: p.midblock.walkwayWidth } : null,
-    ...(p.lanes.on || Object.values(p.lanes.blocks).some(Boolean) ? { lanes: { width: laneStandard(bindingFor(doc, doc.zones.id).presetIds)?.width ?? p.lanes.width, all: p.lanes.on, blocks: p.lanes.blocks } } : {}),
+    ...(p.lanes.on || Object.values(p.lanes.blocks).some(Boolean) ? { lanes: { width: laneStandard(bindingFor(doc, doc.zones.id).presetIds)?.width ?? p.lanes.width, all: p.lanes.on, blocks: p.lanes.blocks, ...(p.lanes.rows ? { rows: { streets: mainStreetsOf(roads), blocks: p.lanes.rowBlocks, liveWork: p.lanes.liveWork } } : {}) } } : {}),
     courtEnds: roads.bulbs.map((b) => ({ at: b.centre, radius: b.fittedStreetLineRadius })),
     cluster: p.cluster.on ? { share: p.cluster.share } : null,
     reserved: [

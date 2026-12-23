@@ -3,6 +3,7 @@
  * these in undoable commands; keeping them here makes them testable.
  */
 import { laneLimit } from '../principles/lanes.ts';
+import { mainRowType } from '../principles/mainRows.ts';
 import { sanitiseBrief, sanitisePlanned, type BriefItem, type PlannedBlock } from './brief.ts';
 import { intersection, polygon, polygonArea, totalArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { MixBasis, Typology } from '../generators/lots/index.ts';
@@ -56,7 +57,7 @@ export interface Principles {
   grid: { spacingX: number; spacingY: number; angle: number };
   midblock: { on: boolean; maxBlockLength: number; walkwayWidth: number };
   /** Rear lanes (SPEC 7.5): on for the layout, a width used only where the road standards have no lane class, and the blocks set by hand. */
-  lanes: { on: boolean; width: number; blocks: Record<string, boolean> };
+  lanes: { on: boolean; width: number; blocks: Record<string, boolean>; /** Main street rows (SPEC Phase 17) on the lane blocks beside a main street, the blocks set by hand, and how many of the homes are live-work units. */ rows: boolean; rowBlocks: Record<string, boolean>; liveWork: number };
   cluster: { on: boolean; share: number };
   tod: {
     on: boolean;
@@ -91,7 +92,7 @@ export function defaultPrinciples(): Principles {
     pattern: null,
     grid: { spacingX: base.streets.spacing[0], spacingY: base.streets.spacing[1], angle: base.streets.angle ?? 0 },
     midblock: { on: false, ...DEFAULTS.principles.midblock },
-    lanes: { on: false, width: laneLimit('width'), blocks: {} },
+    lanes: { on: false, width: laneLimit('width'), blocks: {}, rows: false, rowBlocks: {}, liveWork: 0 },
     cluster: { on: false, share: DEFAULTS.principles.clusterShare },
     tod: {
       on: false, station: null,
@@ -112,7 +113,7 @@ export function mergePrinciples(r: Partial<Principles> | undefined): Principles 
     pattern: r.pattern ?? null,
     grid: { ...b.grid, ...r.grid },
     midblock: { ...b.midblock, ...r.midblock },
-    lanes: { ...b.lanes, ...r.lanes, blocks: { ...r.lanes?.blocks } },
+    lanes: { ...b.lanes, ...r.lanes, blocks: { ...r.lanes?.blocks }, rowBlocks: { ...r.lanes?.rowBlocks } },
     cluster: { ...b.cluster, ...r.cluster },
     tod: { ...b.tod, ...r.tod },
     massing: { ...b.massing, ...r.massing },
@@ -417,6 +418,9 @@ export function addTypology(mix: LotMix, kind: Typology['kind']): LotMix {
   const t: Typology = { id: newId('t'), kind, label, zone: zoneCode, share: 10, ...(kind === 'townhouse' ? { unitsPerRow: { min: 3, max: 6 }, individualDriveway: true } : {}) };
   return { ...mix, typologies: [...mix.typologies, t] };
 }
+
+/** Every home type a plan can hold: the mix, then the main street rows where they are on. */
+export const planTypes = (doc: Pick<Doc, 'lotMix'> & Partial<Pick<Doc, 'principles'>>): Typology[] => [...doc.lotMix.typologies, ...(doc.principles?.lanes.rows ? [mainRowType(doc.lotMix.typologies)] : [])];
 
 export const removeTypology = (mix: LotMix, id: string): LotMix => ({ ...mix, typologies: mix.typologies.filter((t) => t.id !== id) });
 

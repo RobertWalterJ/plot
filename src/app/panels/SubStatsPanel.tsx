@@ -1,3 +1,4 @@
+import { planTypes } from '../docmodel.ts';
 import { Fragment, useMemo } from 'react';
 import { PENDING } from '../../generators/lots/index.ts';
 import { polygonArea } from '../../geometry/index.ts';
@@ -29,7 +30,7 @@ export function SubStatsPanel() {
   const sub = useStore((s) => s.sub);
   const { roads, fabric } = sub;
   const byProgram = useMemo(() => areaByProgram(doc.zones), [doc.zones]);
-  const label = (id: string) => doc.lotMix.typologies.find((t) => t.id === id)?.label ?? id;
+  const label = (id: string) => planTypes(doc).find((t) => t.id === id)?.label ?? id;
   const notes = [...(roads?.notes ?? []), ...(fabric?.notes ?? []), ...(fabric?.parking.flatMap((p) => p.notes.map((n) => `${p.name}: ${n}`)) ?? [])];
   const violations = [...(roads?.violations ?? []), ...(fabric?.violations ?? [])];
 
@@ -71,8 +72,8 @@ export function SubStatsPanel() {
                 <tr key={m.typology} data-testid="mix-row">
                   <td><span className="swatch" style={{ background: typologyFill(i) }} /> {label(m.typology)}</td>
                   <td>{m.lots}</td><td>{m.units}</td>
-                  <td>{pct(m.target)}</td><td>{pct(m.achieved)}</td>
-                  <td>{(m.achieved - m.target >= 0 ? '+' : '') + (m.achieved - m.target).toFixed(1)}</td>
+                  {m.beside ? <td colSpan={3} className="muted">beside the mix</td> : <><td>{pct(m.target)}</td><td>{pct(m.achieved)}</td>
+                  <td>{(m.achieved - m.target >= 0 ? '+' : '') + (m.achieved - m.target).toFixed(1)}</td></>}
                 </tr>
               ))}
             </tbody>

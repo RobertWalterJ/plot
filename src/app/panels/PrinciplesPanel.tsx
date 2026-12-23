@@ -16,6 +16,7 @@ export function PrinciplesPanel() {
   const doc = useStore((s) => s.doc);
   const placing = useStore((s) => s.placingStation);
   const st = useStore.getState;
+  const work = useStore((s) => s.sub.fabric?.liveWork);
   const p = doc.principles, standard = laneStandard(bindingFor(doc, doc.zones.id).presetIds);
   const set = <K extends 'midblock' | 'lanes' | 'cluster' | 'tod' | 'massing' | 'metrics'>(section: K, patch: Partial<(typeof p)[K]>) =>
     st().setPrinciples('Principles', patchPrinciples(p, section, patch), `pr:${section}:${Object.keys(patch).join(',')}`);
@@ -39,6 +40,14 @@ export function PrinciplesPanel() {
           <p className="muted small">Homes front the streets on both sides of the block and their garages open onto the lane between them, with no driveways. Lots round the edge of the site keep their garages at the street. Select a block to turn its lane off.</p>
           <button onClick={() => st().setLayoutStyle('grid')} title="Replace the streets with a grid whose blocks are deep enough for a lane" data-testid="lanes-grid">Lay out a grid for lanes</button>
           {standard ? <p className="muted small" data-testid="lane-width">{standard.width} m wide, from the road standards.</p> : <Num label="Lane width (m), user input" value={p.lanes.width} onChange={(v) => { if (v) set('lanes', { width: v }); }} testid="pr-lane-width" />}
+          <label className="check"><input type="checkbox" checked={p.lanes.rows} onChange={(e) => set('lanes', { rows: e.target.checked })} data-testid="pr-rows" /> Main street rows</label>
+          {p.lanes.rows && (
+            <>
+              <p className="muted small">Narrow homes along the main street, with garages on the lane. Select a block to turn its row off.</p>
+              <Num label="Live-work units" value={p.lanes.liveWork} step="1" onChange={(v) => set('lanes', { liveWork: Math.max(0, Math.round(v ?? 0)) })} testid="pr-live-work" />
+              {!!work?.length && <p className="muted small" data-testid="live-work-note">{`${work.length} live-work unit${work.length === 1 ? '' : 's'}, about ${Math.round(work.reduce((s, b) => s + b.floor, 0) / work.length)} m\u00b2 of work space each. Counted as homes, not shops. Check that the zoning allows them.`}</p>}
+            </>
+          )}
         </>
       )}
 

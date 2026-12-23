@@ -90,6 +90,10 @@ export function ZonePanel() {
         <label className="check"><input type="checkbox" checked={lanes.blocks[node.id] ?? lanes.on} data-testid="block-lane"
           onChange={(e) => st().setPrinciples('Rear lane', patchPrinciples(doc.principles, 'lanes', { blocks: { ...lanes.blocks, [node.id]: e.target.checked } }), `lane:${node.id}`)} /> Rear lane</label>
       )}
+      {node.kind === 'block' && node.program?.kind === 'lot_fabric' && lanes.rows && (lanes.blocks[node.id] ?? lanes.on) && (
+        <label className="check"><input type="checkbox" checked={lanes.rowBlocks[node.id] ?? true} data-testid="block-row"
+          onChange={(e) => st().setPrinciples('Main street rows', patchPrinciples(doc.principles, 'lanes', { rowBlocks: { ...lanes.rowBlocks, [node.id]: e.target.checked } }), `row:${node.id}`)} /> Row along the main street, where it has one</label>
+      )}
       <label className="field">
         <span>Compliance mode{isSite ? '' : ` (inherits ${MODES.find((m) => m.value === inheritedMode)?.label ?? inheritedMode} from the site)`}</span>
         <select value={node.rules?.mode ?? (isSite ? 'as-of-right' : '')} onChange={(e) => st().assignZoneMode(node.id, (e.target.value || undefined) as ComplianceMode | undefined)} data-testid="mode-select">

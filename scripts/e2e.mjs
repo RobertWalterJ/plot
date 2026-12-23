@@ -395,6 +395,24 @@ try {
   check((await page.getByTestId('house-style-lane').getAttribute('aria-pressed')) === 'false', 'one undo takes the house style off');
   await settled();
 
+  // Main street rows go with the lanes and the grid laid out for them (SPEC Phase 17), and come off again with undo.
+  await go(3);
+  await more('layout');
+  await page.getByTestId('pr-lanes').check();
+  await page.getByTestId('lanes-grid').click();
+  await settled();
+  await page.getByTestId('pr-rows').check();
+  await settled();
+  await page.getByTestId('pr-live-work').fill('4');
+  await page.waitForSelector('[data-testid="live-work-note"]', { timeout: 30000 });
+  check(/^4 live-work units/.test(await page.getByTestId('live-work-note').innerText()), 'main street rows take the live-work units asked for');
+  await settled();
+  // In a number field Ctrl+Z undoes the typing, so leave it first.
+  await page.getByTestId('pr-live-work').blur();
+  for (let i = 0; i < 4 && (await page.getByTestId('pr-lanes').isChecked()); i++) await page.keyboard.press('Control+z');
+  check((await page.getByTestId('pr-lanes').isChecked()) === false, 'undo takes the rows, the grid and the lanes off');
+  await settled();
+
   // TOD preset, then a station.
   const unitsBeforeTod = await unitsOf();
   await go(3);

@@ -1,4 +1,5 @@
 /** GIS exports of the current result: GeoPackage, Shapefiles in one zip, and GeoJSON in longitude and latitude. */
+import { planTypes } from './docmodel.ts';
 import { polygon } from '../geometry/index.ts';
 import { isGeoreferenced } from '../geo/crs.ts';
 import { exportGeoPackage } from '../io/gpkgWrite.ts';
@@ -15,7 +16,7 @@ export const GIS_KINDS: GisKind[] = ['gpkg', 'shp', 'geojson-lonlat'];
 
 /** The layers of the current result, in the project's coordinate system. */
 export function gisLayerSet(doc: Doc, src: ExportSource): GisLayerSet {
-  const typologyOrder = doc.lotMix.typologies.map((t) => t.id);
+  const typologyOrder = planTypes(doc).map((t) => t.id);
   if (src.mode === 'parking') {
     return buildGisLayers({ georef: doc.georef, site: polygon(doc.boundary), parking: src.layout });
   }

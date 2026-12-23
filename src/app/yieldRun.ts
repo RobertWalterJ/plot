@@ -12,7 +12,7 @@ import {
 } from '../yield/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { Doc } from './docmodel.ts';
-import { defaultPresetIds } from './docmodel.ts';
+import { defaultPresetIds, planTypes } from './docmodel.ts';
 import { mergeRulesets, problemsOf } from './customRulesets.ts';
 import { fmt } from './gradingReport.ts';
 import { loadCombined, presetJson } from './rulesets.ts';
@@ -77,7 +77,7 @@ export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric
   for (const m of fabric.massings) aptBlocks.set(m.blockId, m.polygon);
   const residential = fabric.lots.reduce((a, l) => a + l.area, 0) + sumArea([...aptBlocks.values()]) + sumArea(homeBlocks.map((b) => b.polygon));
 
-  const typ = new Map(doc.lotMix.typologies.map((t) => [t.id, t]));
+  const typ = new Map(planTypes(doc).map((t) => [t.id, t]));
   const rows: UnitMixRow[] = [];
   for (const m of fabric.mix) {
     if (m.units <= 0) continue;

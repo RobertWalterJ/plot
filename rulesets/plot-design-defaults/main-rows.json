@@ -1,0 +1,76 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/main-rows",
+  "name": "Plot design defaults: main street rows",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 14, Phase 17",
+  "sourceVersion": "SPEC.md Phase 17, December 2026. See rulesets/OPEN_QUESTIONS.md item Y43.",
+  "review": "Rows of narrow homes along a main street, each on its own lot, with garages on a public rear lane and live-work units where the person asks for them. Measured on one street, so a precedent and never a standard; the zoning of the site governs.",
+  "rules": [
+    {
+      "id": "design.mainRow.width",
+      "title": "Row lot: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City open mapping measured for Plot (December 2026): Bur Oak Avenue, Cornell, Markham",
+        "clause": "York Region open data, parcels and buildings; one project's own number",
+        "text": "Lots inside a row are 6.2 m wide."
+      },
+      "status": "open-question",
+      "value": 6.2
+    },
+    {
+      "id": "design.mainRow.depth",
+      "title": "Row lot: depth",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City open mapping measured for Plot (December 2026): Bur Oak Avenue, Cornell, Markham",
+        "clause": "York Region open data, parcels and buildings; one project's own number",
+        "text": "Lots run 32.0 to 33.4 m from the street line to the lane, 33.0 m at the middle."
+      },
+      "status": "open-question",
+      "value": 33
+    },
+    {
+      "id": "design.mainRow.homes.min",
+      "title": "Homes in a row, fewest",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City open mapping measured for Plot (December 2026): Bur Oak Avenue, Cornell, Markham",
+        "clause": "York Region open data, parcels and buildings; one project's own number",
+        "text": "Rows hold 7 to 12 homes and run 43 to 74 m."
+      },
+      "status": "open-question",
+      "value": 7
+    },
+    {
+      "id": "design.mainRow.homes.max",
+      "title": "Homes in a row, most",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City open mapping measured for Plot (December 2026): Bur Oak Avenue, Cornell, Markham",
+        "clause": "York Region open data, parcels and buildings; one project's own number",
+        "text": "Rows hold 7 to 12 homes and run 43 to 74 m."
+      },
+      "status": "open-question",
+      "value": 12
+    },
+    {
+      "id": "design.mainRow.work.depth",
+      "title": "Live-work unit: depth of the work space from the street",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: main street rows",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y43",
+        "text": "Plot takes the front 9 m of the ground floor as the work space and leaves the rest for the stair, storage and the way to the garage."
+      },
+      "status": "open-question",
+      "value": 9
+    }
+  ]
+}

@@ -206,6 +206,8 @@ export interface MixRow {
   units: number;
   lots: number;
   frontage: number;
+  /** Lots outside the mix (main street rows): no target and no share. */
+  beside?: boolean;
 }
 
 /**

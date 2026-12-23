@@ -1,3 +1,4 @@
+import { planTypes } from './docmodel.ts';
 import { polygon } from '../geometry/index.ts';
 import type { ParkingLayout } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
@@ -23,7 +24,7 @@ export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric
     if (!roads || !fabric) return null;
     return {
       mode: 'subdivision', site: polygon(doc.boundary), roads, fabric,
-      typologyLabels: Object.fromEntries(doc.lotMix.typologies.map((t) => [t.id, t.label ?? t.id])), ...surveyNotes,
+      typologyLabels: Object.fromEntries(planTypes(doc).map((t) => [t.id, t.label ?? t.id])), ...surveyNotes,
     };
   }
   return layout ? { mode: 'parking', boundary: polygon(doc.boundary), layout, ...surveyNotes } : null;

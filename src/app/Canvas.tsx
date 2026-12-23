@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Circle, Layer, Line, Shape, Stage } from 'react-konva';
 import type Konva from 'konva';
 import { pointInRing, type Pt } from '../geometry/index.ts';
-import { bindingFor, moveStreetNode } from './docmodel.ts';
+import { bindingFor, moveStreetNode, planTypes } from './docmodel.ts';
 import { DEFAULTS } from './defaults.ts';
 import { drawScene, screenToWorld, worldToScreen } from './draw.ts';
 import { chooseBasemap, drawBasemap, onTileLoaded, visibleTiles } from './basemap.ts';
@@ -370,12 +370,13 @@ export function Canvas() {
                   lots: sub.fabric?.lots ?? [],
                   remnants: sub.fabric?.remnants ?? [],
                   placed: sub.fabric?.placed ?? [],
+                  liveWork: sub.fabric?.liveWork ?? [],
                   parking: sub.fabric?.parking ?? [],
                   row: sub.roads?.row ?? [],
                   streets,
                   smooth,
                   bulbs: sub.roads?.bulbs,
-                  typologyIndex: new Map(doc.lotMix.typologies.map((t, i) => [t.id, i])),
+                  typologyIndex: new Map(planTypes(doc).map((t, i) => [t.id, i])),
                   colourBy: lotColour,
                   selectedLot: selection.lot,
                   selectedRemnant: selection.remnant,

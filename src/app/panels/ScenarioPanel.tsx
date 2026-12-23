@@ -1,3 +1,4 @@
+import { planTypes } from '../docmodel.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { compare, type Measures } from '../../core/scenarios.ts';
 import { createRunner } from '../runner.ts';
@@ -31,7 +32,7 @@ export function ScenarioPanel() {
   const ready = chosen.length >= 2 && chosen.every((s) => typeof results[s.id] === 'object');
   const errors = chosen.map((s) => results[s.id]).filter((r): r is string => typeof r === 'string');
   const rows = ready ? compare(chosen.map((s) => results[s.id] as Measures)) : [];
-  const labels = new Map((chosen[0]?.snapshot.lotMix.typologies ?? []).map((t) => [`units: ${t.id}`, `units: ${t.label ?? t.id}`]));
+  const labels = new Map((chosen[0] ? planTypes(chosen[0].snapshot) : []).map((t) => [`units: ${t.id}`, `units: ${t.label ?? t.id}`]));
   const toggle = (id: string) => st().setCompare(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 
   return (

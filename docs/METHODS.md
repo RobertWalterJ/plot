@@ -76,6 +76,8 @@ Three stacked and back-to-back townhouse projects in Toronto's guideline case st
 
 **Townhouse blocks.** Plot draws the rows, lanes, visitor spaces and shared green inside the block and counts the homes drawn (`src/principles/townhouseBlock.ts`; dimensions and sources in `rulesets/plot-design-defaults/townhouse-block.json`, OPEN_QUESTIONS Y35). The densities below size the block when the person gives a number of homes, and give the count where no rows fit:
 
+**Main street rows.** Each home is a townhouse on its own lot and counts as one, a live-work unit included. Its work space is the front 9 m of the house drawn on that lot (`src/principles/mainRows.ts`) and is reported on its own. **Left out:** the work space is not in the shop floor, the jobs or the trips, and whether the zone allows the work use is not checked. Open question Y43.
+
 | Block | Homes a net hectare | Why |
 |---|---|---|
 | Condominium townhouses (private road) | 45 | Two Richmond Hill staff reports: 44 and 44.9, basis not stated. Markham Mid Rise I allows 40 to 70 net |
