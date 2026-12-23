@@ -1,0 +1,108 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "loading/oakville",
+  "name": "Town of Oakville: loading spaces",
+  "jurisdiction": "Town of Oakville, Ontario",
+  "document": "Town of Oakville Zoning By-law 2014-014",
+  "sourceVersion": "Part 5, read December 2026",
+  "review": "Loading spaces south of Dundas Street, read by a separate research session; not yet checked by a person. North of Dundas Street, By-law 2009-189 applies and also requires none for shops or homes.",
+  "rules": [
+    {
+      "id": "loading.count.space",
+      "title": "Loading space: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'shops' for shop floor, 'homes' for apartments. Other kinds have no case, so no rule."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "unit": "m2",
+          "description": "Shop floor area."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes in the building."
+        }
+      ],
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Part 5, PDF p. 14",
+        "text": "None required.",
+        "url": "https://www.oakville.ca/getmedia/b7368bd8-945e-4ee5-ba57-4b6f12d41cd6/zoning-by-law-2014-014-part-05-parking.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'shops'",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes'",
+          "value": 0
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "loading.space.length",
+      "title": "Loading space: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Part 5, PDF p. 14",
+        "text": "3.5 x 12.0 m, where one is provided.",
+        "url": "https://www.oakville.ca/getmedia/b7368bd8-945e-4ee5-ba57-4b6f12d41cd6/zoning-by-law-2014-014-part-05-parking.pdf"
+      },
+      "value": 12,
+      "status": "transcribed"
+    },
+    {
+      "id": "loading.space.width",
+      "title": "Loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Part 5, PDF p. 14",
+        "text": "3.5 x 12.0 m, where one is provided.",
+        "url": "https://www.oakville.ca/getmedia/b7368bd8-945e-4ee5-ba57-4b6f12d41cd6/zoning-by-law-2014-014-part-05-parking.pdf"
+      },
+      "value": 3.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "loading.space.height",
+      "title": "Loading space: vertical clearance",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Part 5, PDF p. 14",
+        "text": "4.2 m.",
+        "url": "https://www.oakville.ca/getmedia/b7368bd8-945e-4ee5-ba57-4b6f12d41cd6/zoning-by-law-2014-014-part-05-parking.pdf"
+      },
+      "value": 4.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "loading.homes",
+      "title": "Loading space: distance from a Residential zone",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Part 5, PDF p. 14",
+        "text": "7.5 m from a Residential zone.",
+        "url": "https://www.oakville.ca/getmedia/b7368bd8-945e-4ee5-ba57-4b6f12d41cd6/zoning-by-law-2014-014-part-05-parking.pdf"
+      },
+      "value": 7.5,
+      "status": "transcribed"
+    }
+  ]
+}

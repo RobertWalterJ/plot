@@ -6,6 +6,8 @@
  * a street where there is one, or keeps a rear yard and has its doors on the lane. A sidewalk runs along each lane and out to the street. A back-to-back
  * building in a shallow block faces the street on one side and a lane on the other. Lanes run out to a side street, or meet one drive from the front.
  * Visitor parking and a shared green take homes out of an inside row, never the row on the street.
+ * With waste rules, lanes with no side street at both ends join in a loop a collection truck can drive, corners are
+ * rounded for it, each home gets a set-out spot, and stacked homes get shared bins at the end of a drive.
  *
  * Every dimension comes from rulesets/plot-design-defaults/townhouse-block.json, with its source. Pure functions.
  */
@@ -14,6 +16,8 @@ import { difference, intersection, offset, polygon, polygonArea, pt, totalArea, 
 import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
 import type { Crossing } from './blockWalks.ts';
 import { frontOf, nearest, type BesideStreet } from './mainStreet.ts';
+import { cornerRadius } from './truckRoute.ts';
+import { BIN, binsFor, truckOf, type Enclosure, type HomeBins, type WasteRoom, type WasteRules } from './waste.ts';
 
 export const TOWNHOUSE_DEFAULTS: LoadedRuleset = loadRuleset(data);
 
@@ -55,17 +59,23 @@ export interface TownhousePlan {
   greenNeeded: number;
   /** The longest stretch of lane with one way out (m). */
   deadEnd: number;
+  /** Room for waste collection, where waste rules were given. */
+  collection?: WasteRoom;
   /** What the layout does not meet, in plain words. */
   notes: string[];
 }
 
-export interface TownhouseInput { block: Polygon; form: TownhouseForm; streets: readonly BesideStreet[]; params: TownhouseParams; /** Ordinary and stacked rows on the same lanes; `form` is then condoTownhouse. */ mix?: RowMix; /** The street the rows face; the widest beside the block where left out. */ front?: BesideStreet }
+export interface TownhouseInput { block: Polygon; form: TownhouseForm; streets: readonly BesideStreet[]; params: TownhouseParams; /** Ordinary and stacked rows on the same lanes; `form` is then condoTownhouse. */ mix?: RowMix; /** The street the rows face; the widest beside the block where left out. */ front?: BesideStreet; /** Leave room for waste collection. */ waste?: WasteRules }
 
 interface Span { a: number; b: number }
+/** A drive from the street to the last lane, and the side its walk is on. */
+interface Drive extends Span { side: 'a' | 'b' }
 interface Box { x0: number; x1: number; y0: number; y1: number }
 interface Band { y: number; depth: number; /** Lanes the garages open to, by index. */ lanes: number[]; double: boolean; /** Depth of rear yard behind it. */ yard: number; /** Homes facing the street have their own driveways to it. */ drives?: boolean }
 interface Stack { bands: Band[]; lanes: number[]; greens: { y0: number; y1: number }[] }
 
+/** The floor a cart takes (m2), from the Halton guide: a drawing size, not a rule. */
+const CART = 0.8;
 /** Drawing tolerance (m), not a standard. */
 const HAIR = 0.01;
 
@@ -73,7 +83,7 @@ const HAIR = 0.01;
 const cut = (s: Span, out: readonly Span[]): Span[] => out.reduce<Span[]>((r, o) => r.flatMap((x) => (o.b <= x.a || o.a >= x.b ? [x] : [{ a: x.a, b: o.a }, { a: o.b, b: x.b }].filter((y) => y.b - y.a > 1e-6))), [s]);
 
 /** Rows, lanes and greens from the street back, as many as the depth takes. The depth left over widens one green, or the rear yard. */
-function stack(depth: number, form: TownhouseForm, p: TownhouseParams, rear: number, rearStreet: boolean): Stack | null {
+function stack(depth: number, form: TownhouseForm, p: TownhouseParams, rear: number, rearStreet: boolean, behind: number = p.strip): Stack | null {
   const back = form === 'backToBackTownhouse', d = back ? p['depth.condoTownhouse'] : p[`depth.${form}`], a = p['depth.driveway'], lane = p['width.lane'] + p['width.laneWalk'], facing = p['distance.facing'];
   const pair = 2 * d + 2 * a + lane, front = p['setback.front'];
   const bands: Band[] = [], lanes: number[] = [], greens: Stack['greens'] = [];
@@ -94,8 +104,8 @@ function stack(depth: number, form: TownhouseForm, p: TownhouseParams, rear: num
     const n = Math.floor((depth - front - rear + facing + 1e-6) / (pair + facing));
     let left = depth - front - rear - n * pair - (n - 1) * facing;
     // One more row fits with its lane at the back, against other land.
-    const more = !rearStreet && left + rear >= facing + d + a + lane + p.strip;
-    if (more) left += rear - facing - d - a - lane - p.strip;
+    const more = !rearStreet && left + rear >= facing + d + a + lane + behind;
+    if (more) left += rear - facing - d - a - lane - behind;
     let y = front;
     for (let i = 0; i < n; i++) {
       row(y, [lanes.length]); lanes.push(y + d + a); y += d + 2 * a + lane;
@@ -117,7 +127,7 @@ function stack(depth: number, form: TownhouseForm, p: TownhouseParams, rear: num
     }
   }
   // One row on the street, its lane behind.
-  if (depth < front + d + a + lane + p.strip) return null;
+  if (depth < front + d + a + lane + behind) return null;
   row(front, [0]); lanes.push(front + d + a);
   greens.push({ y0: front + d + a + lane, y1: depth });
   return { bands, lanes, greens };
@@ -178,8 +188,24 @@ function chooseForms(runs: readonly Run[], mix: RowMix, p: TownhouseParams) {
   return runs.map((r, i) => ({ i: r.i, x: r.x, buildings: options[i]![pick[i]!]!.buildings }));
 }
 
+/** How the lanes are reached: from side streets alone, by a drive in the middle, or by one at each end a side street does not serve. */
+type Access = 'centre' | 'ends';
+
 /** Lay a townhouse block out on the widest street beside it. Null where no street passes it or no row fits. */
 export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
+  const plan = layOut(input), w = input.waste;
+  if (!plan || !w || !plan.collection?.shared) return plan;
+  // One enclosure at the end of a middle drive may be too few: a drive at each end has room for two.
+  const lifted = binsFor(plan.collection.shared, w).lifted, room = (q: TownhousePlan) => q.collection!.enclosures.reduce((s, e) => s + e.bins.length, 0);
+  if (room(plan) >= lifted) return plan;
+  const other = layOut(input, 'ends');
+  return other && room(other) >= binsFor(other.collection!.shared, w).lifted ? other : plan;
+}
+
+/** The room behind the last lane an enclosure takes: the bins, the strip for bulky items, and planting to screen it (m). */
+const behindLane = (w: WasteRules, p: TownhouseParams) => w.value['enclosure.depth'] + w.value['enclosure.bulky'] + p['setback.front'] / 2;
+
+function layOut(input: TownhouseInput, ask?: Access): TownhousePlan | null {
   const { block, form, params: p } = input, o = block.outer;
   const mid = (a: Pt, b: Pt) => pt((a.x + b.x) / 2, (a.y + b.y) / 2);
   const on = (s: BesideStreet, q: Pt) => nearest(q, s.points) < s.width / 2 + 1.5;
@@ -207,7 +233,8 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
   const centre = (across.a + across.b) / 2, column = intersection([rect(centre - 0.5, centre + 0.5, -5, deep + 5)], [block]);
   const depth = Math.max(...column.flatMap((q) => q.outer.map((v) => local(v).y)), 0);
   const rearStreet = street(centre, centre, depth, depth);
-  const keep = rearStreet ? p['setback.front'] : p['setback.rear'], s = stack(depth, form, p, keep, rearStreet);
+  const keep = rearStreet ? p['setback.front'] : p['setback.rear'], waste = input.waste, sharing = !!waste && (form === 'stackedTownhouse' || !!input.mix);
+  const s = (sharing ? stack(depth, form, p, keep, rearStreet, Math.max(p.strip, behindLane(waste!, p))) : null) ?? stack(depth, form, p, keep, rearStreet);
   if (!s) return null;
 
   // The sidewalk is on the street side of each lane; `lane` is the two together.
@@ -216,8 +243,24 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
   const open = s.lanes.map((y, i) => { const l = laneSpan[i]; return l ? { a: street(l.a, l.a, y + mid0, y + mid0), b: street(l.b, l.b, y + mid0, y + mid0) } : { a: false, b: false }; });
   // A drive from the front where a lane has no side street, or runs too far from the one it has.
   const needs = s.lanes.some((_, i) => { const l = laneSpan[i], q = open[i]!; return !l || (!q.a && !q.b) || (q.a !== q.b && l.b - l.a > p['length.deadEnd']); });
-  const drive: Span | null = needs ? { a: centre - half, b: centre + half } : null;
   const driveEnd = s.lanes[s.lanes.length - 1]! + lane;
+  const truck = waste ? truckOf(waste) : null, R = truck ? cornerRadius(truck, p['width.lane']) : 0;
+  const middle: Drive = { a: centre - half, b: centre + half, side: 'a' }, drives: Drive[] = [];
+  if (!waste) { if (needs) drives.push(middle); } else {
+    // A truck may not back out of a lane, so each end no side street opens gets a drive, and the lanes make a loop. Where
+    // homes share bins the truck needs only one long straight drive to them, and turns in the lanes either side of it.
+    const openA = open.every((q) => q.a), openB = open.every((q) => q.b), whole = longest(spanAt(p['setback.front'], driveEnd, [block])), room = whole ? whole.b - whole.a : 0;
+    const left: Drive | undefined = whole && { a: whole.a + p.strip, b: whole.a + p.strip + p['width.lane'], side: 'b' }, right: Drive | undefined = whole && { a: whole.b - p.strip - p['width.lane'], b: whole.b - p.strip, side: 'a' };
+    // A row of the fewest homes has to fit between the two, and the truck has to get round.
+    const loops = room >= 2 * (p.strip + p['width.lane']) + Math.max(2 * R, 2 * end + p['units.rowMin'] * p['width.condoTownhouse']), arms = room / 2 >= truck!.radius + truck!.length / 2 + 1;
+    if (ask === 'ends' && left && right && loops) drives.push(left, right);
+    else if (openA && openB) { if (sharing) drives.push(middle); }
+    else if (openA && right && room > 2 * p['width.lane'] + p.strip) drives.push(right);
+    else if (openB && left && room > 2 * p['width.lane'] + p.strip) drives.push(left);
+    else if (left && right && loops && !(form === 'stackedTownhouse' && arms)) drives.push(left, right);
+    else drives.push(middle);
+  }
+  const drive = drives.includes(middle) ? middle : null, firstDrive = drives[0], lastDrive = drives[drives.length - 1];
 
   // Homes keep clear of the lot lines: more beside a street than beside a neighbour.
   const sides = o.flatMap((a, i) => { const b = o[(i + 1) % o.length]!; return beside.some((r) => r !== front && on(r, mid(a, b))) ? [[a, b] as const] : []; });
@@ -236,8 +279,10 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
     if (rearStreet && i === s.bands.length - 1) ends.push(deep + 1);
     return { x0: x - p['width.path'] / 2, x1: x + p['width.path'] / 2, y0: Math.min(...ends), y1: Math.max(...ends) };
   };
+  /** Where the front lot line is at x: the front may lean or bend. */
+  const frontAt = (x: number) => { const hit = intersection([rect(x - 0.05, x + 0.05, f.lead - 1, deep + 1)], [block]); return Math.min(...hit.flatMap((q) => q.outer.map((v) => local(v).y))); };
   const build = (bays: ReadonlyMap<number, Span>) => {
-    const rows: TownhouseRow[] = [], pads: Polygon[] = [], gaps: Box[] = [], fronts: Polygon[] = [];
+    const rows: TownhouseRow[] = [], pads: Polygon[] = [], pads0: { x: number; pad: Box; curb: number; up: boolean; face: number; deep: number; street?: true }[] = [], gaps: Box[] = [], fronts: Polygon[] = [];
     const pw = p['width.path'];
     const taken: Span[][] = s.lanes.map(() => []);
     const lanePart: (Span | null)[] = s.lanes.map(() => null);
@@ -261,21 +306,22 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
           if (to !== null) for (let q = 0; q < m; q++) { const x = at + (q + 0.5) * uw; fronts.push(rect(x - pw / 2, x + pw / 2, Math.min(y, to), Math.max(y, to))); }
         }
         rows.push({ polygon: rect(at, at + m * uw, y0, y1), units, homes: m * (band.double ? 2 : kind ? perForm(kind, p) : perWidth), street: i === 0, ...(band.double ? {} : { form: kind ?? (form === 'stackedTownhouse' ? form : 'condoTownhouse') }), ...(band.double ? { backToBack: true } : {}), doors });
+        const perHome = (kind ?? form) !== 'stackedTownhouse';
         for (const li of band.lanes) {
           const ly = s.lanes[li]!, above = ly > band.y, a0 = above ? y1 : ly + lane, a1 = above ? ly : y0;
-          for (let q = 0; q < m; q++) { const cx = at + (q + 0.5) * uw; pads.push(rect(cx - p['width.driveway'] / 2, cx + p['width.driveway'] / 2, a0, a1)); }
+          for (let q = 0; q < m; q++) { const cx = at + (q + 0.5) * uw; pads.push(rect(cx - p['width.driveway'] / 2, cx + p['width.driveway'] / 2, a0, a1)); if (perHome) pads0.push({ x: cx, pad: { x0: cx - p['width.driveway'] / 2, x1: cx + p['width.driveway'] / 2, y0: a0, y1: a1 }, curb: above ? a1 : a0, up: !above, face: above ? a0 : a1, deep: half }); }
           taken[li]!.push({ a: at, b: at + m * uw, ...{ above } } as Span & { above: boolean });
           const was = lanePart[li];
           lanePart[li] = { a: Math.min(was?.a ?? Infinity, at), b: Math.max(was?.b ?? -Infinity, at + m * uw) };
         }
-        if (band.drives) for (let q = 0; q < m; q++) { const cx = at + (q + 0.5) * uw; pads.push(rect(cx - p['width.driveway'] / 2, cx + p['width.driveway'] / 2, f.lead - 1, band.y)); }
+        if (band.drives) for (let q = 0; q < m; q++) { const cx = at + (q + 0.5) * uw; pads.push(rect(cx - p['width.driveway'] / 2, cx + p['width.driveway'] / 2, f.lead - 1, band.y)); if (perHome) pads0.push({ x: cx, pad: { x0: cx - p['width.driveway'] / 2, x1: cx + p['width.driveway'] / 2, y0: 0, y1: band.y }, curb: 0, up: true, face: band.y, deep: half, street: true }); }
         at += m * uw;
         if (j < list.length - 1) { gaps.push(way(band, i, at + end / 2)); at += end; }
       });
     };
     const runs: Run[] = [];
     s.bands.forEach((band, i) => {
-      const block0 = [...(drive ? [{ a: drive.a - end, b: drive.b + end }] : []), ...(bays.has(i) ? [bays.get(i)!] : [])];
+      const block0 = [...drives.map((d) => ({ a: d.a - end, b: d.b + end })), ...(bays.has(i) ? [bays.get(i)!] : [])];
       const spans = spanAt(band.y, band.y + band.depth, buildable).flatMap((x) => cut(x, block0));
       // A rear yard has to be there behind the row.
       const held = band.yard ? spans.flatMap((x) => { const ok = spanAt(band.y, band.y + band.depth + band.yard - 0.01, [block]); return ok.map((k) => ({ a: Math.max(k.a, x.a), b: Math.min(k.b, x.b) })).filter((k) => k.b > k.a); }) : spans;
@@ -298,23 +344,77 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
       const l = laneSpan[i], part = lanePart[i];
       if (!l) return [];
       let a = part?.a ?? Infinity, b = part?.b ?? -Infinity;
-      if (drive) { a = Math.min(a, drive.a); b = Math.max(b, drive.b); }
+      for (const d of drives) { a = Math.min(a, d.a); b = Math.max(b, d.b); }
       for (const [k, bay] of bays) if (s.bands[k]!.lanes.includes(i)) { a = Math.min(a, bay.a); b = Math.max(b, bay.b); }
       if (!(b > a)) return [];
       if (open[i]!.a) a = l.a - 5; else a = Math.max(a, l.a);
       if (open[i]!.b) b = l.b + 5; else b = Math.min(b, l.b);
       return [{ i, y, a, b }];
     });
-    const needed = Math.ceil(homes * p.visitor - 1e-9), stalls: Polygon[] = [], sw = p['stall.width'], sl = p['stall.length'];
+    const needed = Math.ceil(homes * p.visitor - 1e-9), stalls: Polygon[] = [], stallBoxes: Box[] = [], sw = p['stall.width'], sl = p['stall.length'];
     // Visitor spaces in any stretch of lane with no home on it, the shared bay first.
     const places = lanes.flatMap(({ i, y, a, b }) => [true, false].flatMap((above) => {
       const y0 = above ? y - sl : y + lane, y1 = y0 + sl;
-      const homesHere = (taken[i] as (Span & { above: boolean })[]).filter((t) => t.above === above).map((t) => ({ a: t.a - 1, b: t.b + 1 }));
-      const keep = [...homesHere, ...(drive ? [{ a: drive.a - Math.max(walk, 1.5), b: drive.b + 1.5 }] : [])];
+      const homesHere = (taken[i] as (Span & { above: boolean })[]).filter((t) => t.above === above).map((t) => ({ a: t.a - (waste ? 1.5 : 1), b: t.b + (waste ? 1.5 : 1) }));
+      const keep = [...homesHere, ...drives.map((d) => ({ a: d.a - Math.max(walk, 1.5, R), b: d.b + Math.max(1.5, R) }))];
       return spanAt(y0, y1, offset([block], -1.5)).flatMap((x) => cut({ a: Math.max(x.a, a + (open[i]!.a ? 8 : 0)), b: Math.min(x.b, b - (open[i]!.b ? 8 : 0)) }, keep)).filter((x) => x.b - x.a >= 2 * sw).map((x) => ({ ...x, y0, y1, inBay: [...bays].some(([k, bay]) => s.bands[k]!.lanes.includes(i) && x.b > bay.a && x.a < bay.b) }));
     })).sort((x, y) => Number(y.inBay) - Number(x.inBay) || y.b - y.a - (x.b - x.a));
-    for (const x of places) for (let v = x.a; v + sw <= x.b + 1e-6 && stalls.length < needed; v += sw) stalls.push(rect(v, v + sw, x.y0, x.y1));
-    const paved = intersection(union([...lanes.map((l) => rect(l.a, l.b, l.y + walk, l.y + lane)), ...(drive ? [rect(drive.a, drive.b, f.lead - 1, driveEnd)] : []), ...pads, ...stalls]), [block]);
+    for (const x of places) for (let v = x.a; v + sw <= x.b + 1e-6 && stalls.length < needed; v += sw) { stalls.push(rect(v, v + sw, x.y0, x.y1)); stallBoxes.push({ x0: v, x1: v + sw, y0: x.y0, y1: x.y1 }); }
+    // Where a lane meets a drive, the curb is rounded for the truck and the walk follows the curb round.
+    const corners = R ? lanes.flatMap((l) => drives.flatMap((d) => [{ x: d.a, dx: -1, on: l.a < d.a - R }, { x: d.b, dx: 1, on: l.b > d.b + R }].filter((q) => q.on).flatMap((q) => [{ ...q, y: l.y + walk, dy: -1 }, ...(l.y + lane < driveEnd - 1 ? [{ ...q, y: l.y + lane, dy: 1 }] : [])]))) : [];
+    const arc = (q: (typeof corners)[number], r: number) => Array.from({ length: 13 }, (_, k) => { const t = (k / 12) * (Math.PI / 2); return world(q.x + q.dx * (R - r * Math.sin(t)), q.y + q.dy * (R - r * Math.cos(t))); });
+    const curbs = corners.map((q) => polygon([world(q.x, q.y), ...arc(q, R)])), rounds = corners.map((q) => polygon([...arc(q, R), ...arc(q, R - walk).reverse()]));
+    // A set-out spot for each home beside its driveway, on the side with room for it.
+    const homeBins: HomeBins[] = [], setouts: Polygon[] = [], enclosures: Enclosure[] = [];
+    const meets = (u: Box, v: Box) => u.x0 < v.x1 - HAIR && v.x0 < u.x1 - HAIR && u.y0 < v.y1 - HAIR && v.y0 < u.y1 - HAIR;
+    if (waste) {
+      const w1 = waste.value['home.setout.length'], w2 = waste.value['home.setout.width'], hard = [...pads0.map((q) => q.pad), ...stallBoxes];
+      const rounded = (b: Box) => corners.some((q) => { const u = [(b.x0 - q.x) * q.dx, (b.x1 - q.x) * q.dx], v = [(b.y0 - q.y) * q.dy, (b.y1 - q.y) * q.dy]; const x = Math.min(...u), y = Math.min(...v); return Math.max(...u) > HAIR && Math.max(...v) > HAIR && x < R && y < R && Math.hypot(R - x, R - y) > R - walk; });
+      const free = (b: Box) => !hard.some((q) => meets(q, b)) && !rounded(b) && totalArea(difference([rect(b.x0, b.x1, b.y0, b.y1)], [block])) < 1e-6;
+      const choices = pads0.map((h) => {
+        const away = [...drives].sort((p1, p2) => Math.abs(p1.a - h.x) - Math.abs(p2.a - h.x))[0], first = away && away.a > h.x ? -1 : 1, side = p['width.driveway'] / 2;
+        const spots = [[w1, w2], [w2, w1]].flatMap(([long, deepTo]) => [first, -first].map((k): Box => ({ x0: k > 0 ? h.x + side : h.x - side - long!, x1: k > 0 ? h.x + side + long! : h.x - side, y0: h.up ? h.curb : h.curb - deepTo!, y1: h.up ? h.curb + deepTo! : h.curb })));
+        return { h, open: spots.filter(free) };
+      });
+      // A home with no place left moves the neighbour that took it to another of its own, where it has one.
+      const spot: (Box | null)[] = choices.map(() => null);
+      const place = (i: number, seen: Set<number>): boolean => {
+        seen.add(i);
+        const tries = choices[i]!.open.map((b) => ({ b, by: spot.flatMap((q, k) => (q && k !== i && meets(q, b) ? [k] : [])) })).sort((u, v) => u.by.length - v.by.length);
+        for (const { b, by } of tries) {
+          if (!by.length) { spot[i] = b; return true; }
+          const k = by[0]!, was = spot[k]!;
+          if (by.length > 1 || seen.has(k)) continue;
+          spot[i] = b; spot[k] = null;
+          // Each place of the home without one is tried afresh; the neighbours it moves are each moved once.
+          if (place(k, seen.size === 1 ? new Set(seen) : seen)) return true;
+          spot[i] = null; spot[k] = was;
+        }
+        return false;
+      };
+      choices.forEach((_, i) => place(i, new Set()));
+      for (const [i, { h }] of choices.entries()) {
+        const at = spot[i]!;
+        if (at) setouts.push(rect(at.x0, at.x1, at.y0, at.y1));
+        // Storage is at the back of the garage, past the car.
+        const s1 = waste.value['home.storage.length'], s2 = waste.value['home.storage.width'], fitsIn = p['depth.driveway'] + s2 <= h.deep && s1 <= p['width.driveway'], y0 = h.up ? h.face + p['depth.driveway'] : h.face - p['depth.driveway'] - s2;
+        homeBins.push({ storage: fitsIn ? rect(h.x - s1 / 2, h.x + s1 / 2, y0, y0 + s2) : null, setout: at && setouts[setouts.length - 1]!, at: at && world((at.x0 + at.x1) / 2, (at.y0 + at.y1) / 2), ...(h.street ? { street: true as const } : {}) });
+      }
+      // Shared bins at the end of a drive, so the drive is the straight way up to them.
+      const sharedHomes = rows.reduce((t, r) => t + (r.form === 'stackedTownhouse' ? r.homes : 0), 0), bins = binsFor(sharedHomes, waste), each = waste.value['enclosure.bins'], v = waste.value;
+      const from = [...drives].sort((p1, p2) => Math.abs(p1.a - centre) - Math.abs(p2.a - centre));
+      let left = bins.lifted, carts = bins.carts;
+      for (const d of from) {
+        if (left <= 0) break;
+        // Carts stand in what a second bin leaves free, else in a bay beside the bins.
+        const n = Math.min(left, each), bw = v['enclosure.width'] / each, deepTo = v['enclosure.depth'], free = (each - n) * bw * deepTo, extra = Math.max(0, Math.ceil((carts * CART - free) / deepTo / 0.1) * 0.1), wide = v['enclosure.width'] + extra, m = (d.a + d.b) / 2, x0 = m - v['enclosure.width'] / 2, y0 = driveEnd, y1 = y0 + deepTo + v['enclosure.bulky'];
+        const pad = rect(x0, x0 + wide, y0, y1);
+        if (extra > end || totalArea(difference([pad], [block])) > 1e-6 || rows.some((r) => totalArea(intersection([r.polygon], [pad])) > 1e-6)) continue;
+        enclosures.push({ pad, bulky: rect(x0, x0 + wide, y0 + deepTo, y1), bins: Array.from({ length: n }, (_, k) => { const c = x0 + (k + 0.5) * bw; return rect(c - BIN.width / 2, c + BIN.width / 2, y0 + (deepTo - BIN.depth) / 2, y0 + (deepTo + BIN.depth) / 2); }), approach: rect(x0, x0 + v['enclosure.width'], y0 - v['approach.length'], y0), face: world(m, y0), heading: f.n });
+        left -= n; carts = 0;
+      }
+    }
+    const paved = intersection(union([...lanes.map((l) => rect(l.a, l.b, l.y + walk, l.y + lane)), ...drives.map((d) => rect(d.a, d.b, f.lead - 1, driveEnd)), ...curbs, ...difference(pads, rounds), ...stalls, ...setouts, ...enclosures.map((e) => e.pad)]), [block]);
     const bodies = rows.map((r) => r.polygon);
     // The shared green: between facing fronts and behind the visitor spaces, not the private yards at the back.
     const inner = s.greens.filter((g) => g.y1 < depth - 1), pad = p['depth.driveway'], last = s.bands[s.bands.length - 1]!;
@@ -325,7 +425,7 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
       ...(s.lanes[s.lanes.length - 1]! < last.y && depth - last.y - last.depth - keep > pad ? [rect(near - 1, far + 1, last.y + last.depth + keep, deep + 1)] : []),
       ...(s.bands.length === 1 ? s.greens.map((g) => rect(near - 1, far + 1, g.y0, g.y1)) : []),
     ];
-    const paths = [...gaps.map((q) => rect(q.x0, q.x1, q.y0, q.y1)), ...fronts, ...lanes.map((l) => rect(l.a, l.b, l.y, l.y + walk)), ...(drive ? [rect(drive.a - walk, drive.a, f.lead - 1, driveEnd)] : []), ...inner.map((g) => rect(near - 1, far + 1, (g.y0 + g.y1) / 2 - p['width.path'] / 2, (g.y0 + g.y1) / 2 + p['width.path'] / 2))];
+    const paths = [...gaps.map((q) => rect(q.x0, q.x1, q.y0, q.y1)), ...fronts, ...lanes.map((l) => rect(l.a, l.b, l.y, l.y + walk)), ...drives.map((d) => (d.side === 'a' ? rect(d.a - walk, d.a, f.lead - 1, driveEnd) : rect(d.b, d.b + walk, f.lead - 1, driveEnd))), ...rounds, ...inner.map((g) => rect(drives.length > 1 ? firstDrive!.a : near - 1, drives.length > 1 ? lastDrive!.b : far + 1, (g.y0 + g.y1) / 2 - p['width.path'] / 2, (g.y0 + g.y1) / 2 + p['width.path'] / 2))];
     const walkways = difference(intersection(paths, [block]), [...bodies, ...paved]);
     // Where a path crosses a lane, or the walk on a lane crosses the drive, the crossing is marked on the paving.
     const over = (x0: number, x1: number, y0: number, y1: number, along: boolean): Crossing[] => {
@@ -335,16 +435,16 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
     };
     const crossings = lanes.flatMap((l) => [
       ...gaps.filter((q) => q.y0 < l.y + walk && q.y1 > l.y + lane && q.x0 > l.a && q.x1 < l.b).flatMap((q) => over(q.x0, q.x1, l.y + walk, l.y + lane, false)),
-      ...(drive ? [...(l.y + lane < driveEnd - 1 ? over(drive.a - walk, drive.a, l.y + walk, l.y + lane, false) : []), ...(l.b > drive.b + 1 && l.a < drive.a ? over(drive.a, drive.b, l.y, l.y + walk, true) : [])] : []),
+      ...drives.flatMap((d) => { const x = d.side === 'a' ? d.a - R - walk : d.b + R; return [...(l.y + lane < driveEnd - 1 ? over(x, x + walk, l.y + walk, l.y + lane, false) : []), ...(l.b > d.b + 1 && l.a < d.a ? over(d.a, d.b, R ? l.y + walk - R - walk : l.y, R ? l.y + walk - R : l.y + walk, true) : [])]; }),
     ]);
     // The path along a green goes on across the drive.
-    if (drive) for (const g of s.greens) if (g.y1 < depth - 1 && g.y1 < driveEnd) crossings.push(...over(drive.a, drive.b, (g.y0 + g.y1) / 2 - pw / 2, (g.y0 + g.y1) / 2 + pw / 2, true));
+    for (const d of drives) for (const g of s.greens) if (g.y1 < depth - 1 && g.y1 < driveEnd) crossings.push(...over(d.a, d.b, (g.y0 + g.y1) / 2 - pw / 2, (g.y0 + g.y1) / 2 + pw / 2, true));
     const green = zone.length ? difference(intersection(union(zone), [block]), [...bodies, ...paved, ...walkways]) : [];
     const greenArea = totalArea(green);
-    const dead = Math.max(0, ...lanes.map((l) => { const q = open[l.i]!, outs = [...(q.a ? [l.a] : []), ...(q.b ? [l.b] : []), ...(drive ? [centre] : [])]; return outs.length ? Math.max(q.a ? 0 : Math.min(...outs) - l.a, q.b ? 0 : l.b - Math.max(...outs)) : l.b - l.a; }));
+    const dead = Math.max(0, ...lanes.map((l) => { const q = open[l.i]!, outs = [...(q.a ? [l.a] : []), ...(q.b ? [l.b] : []), ...drives.flatMap((d) => [d.a, d.b])]; return outs.length ? Math.max(q.a ? 0 : Math.min(...outs) - l.a, q.b ? 0 : l.b - Math.max(...outs)) : l.b - l.a; }));
     const across1 = (x: number, y0: number, y1: number) => ({ a: world(x, y0), b: world(x, y1) });
     const widths = [...lanes.map((l) => across1((l.a + l.b) / 2 + (l.b - l.a) * 0.3, l.y + walk, l.y + lane)), ...inner.map((g) => across1(centre + (across.b - across.a) * 0.3, g.y0, g.y1))];
-    return { rows, paved, stalls, widths, walkways, crossings, green, homes, visitors: stalls.length, needed, greenArea, greenNeeded: homes * p.amenity, dead };
+    return { rows, paved, stalls, widths, walkways, crossings, green, homes, visitors: stalls.length, needed, greenArea, greenNeeded: homes * p.amenity, dead, ...(waste ? { collection: { homes: homeBins, shared: rows.reduce((t, r) => t + (r.form === 'stackedTownhouse' ? r.homes : 0), 0), enclosures, pavement: intersection(union([...lanes.map((l) => rect(l.a, l.b, l.y + walk, l.y + lane)), ...drives.map((d) => rect(d.a, d.b, f.lead - 1, driveEnd)), ...curbs]), [block]), gates: [...drives.map((d) => ({ at: world((d.a + d.b) / 2, frontAt((d.a + d.b) / 2)), in: f.n })), ...lanes.flatMap((l) => { const y = l.y + mid0, q = open[l.i]!, sp = laneSpan[l.i]!; return [...(q.a ? [{ at: world(sp.a, y), in: f.u }] : []), ...(q.b ? [{ at: world(sp.b, y), in: pt(-f.u.x, -f.u.y) }] : [])]; })], turns: drive ? lanes.filter((l) => l.a < drive.a && l.b > drive.b).map((l) => ({ at: world(centre, l.y + mid0), along: f.u, head: waste.value['turn.head'] })) : [], axis: f.u, width: p['width.lane'] } satisfies WasteRoom } : {}) };
   };
 
   // The bay grows a home at a time, from the drive or the middle, until the spaces and the green are there.
@@ -366,7 +466,7 @@ export function townhouseBlock(input: TownhouseInput): TownhousePlan | null {
   if (best.dead > p['length.deadEnd']) notes.push(`A lane runs ${Math.round(best.dead)} m with one way out: a turnaround is needed past ${p['length.deadEnd']} m.`);
   if (form === 'backToBackTownhouse' && !best.rows.some((r) => r.backToBack)) notes.push(`The block is too shallow for a back-to-back building: it needs about ${Math.ceil(townhouseDepths(form, p, 1)[0]!)} m.`);
   const yard = difference([block], [...best.rows.map((r) => r.polygon), ...best.paved, ...best.walkways, ...best.green]);
-  return { rows: best.rows, parking: best.paved, stalls: best.stalls, widths: best.widths, walkways: best.walkways, crossings: best.crossings, green: best.green, yard, homes: best.homes, visitors: best.visitors, visitorsNeeded: best.needed, greenArea: best.greenArea, greenNeeded: best.greenNeeded, deadEnd: best.dead, notes };
+  return { rows: best.rows, parking: best.paved, stalls: best.stalls, widths: best.widths, walkways: best.walkways, crossings: best.crossings, green: best.green, yard, homes: best.homes, visitors: best.visitors, visitorsNeeded: best.needed, greenArea: best.greenArea, greenNeeded: best.greenNeeded, deadEnd: best.dead, ...(best.collection ? { collection: best.collection } : {}), notes };
 }
 
 /** Area of the block no part of the plan accounts for, and area counted twice (m2): both are zero in a sound plan. */

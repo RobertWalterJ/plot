@@ -96,7 +96,7 @@ export interface LandscapeInput {
   town: TownRules;
   lay: {
     bodies: readonly Polygon[]; parking: readonly Polygon[]; walkways: readonly Polygon[]; green?: readonly Polygon[]; yard: readonly Polygon[];
-    stalls: readonly Polygon[]; loading?: Polygon | null; waste?: Polygon | null; doors: readonly { at: Pt; out: Pt }[]; islandTrees?: readonly Pt[]; longestRun?: number; /** The buildings that need a bicycle rack; every one with a door where left out. */ racksFor?: readonly Polygon[];
+    stalls: readonly Polygon[]; loading?: Polygon | null; moreLoading?: readonly Polygon[]; waste?: Polygon | null; doors: readonly { at: Pt; out: Pt }[]; islandTrees?: readonly Pt[]; longestRun?: number; /** The buildings that need a bicycle rack; every one with a door where left out. */ racksFor?: readonly Polygon[];
   };
   homes: number;
   /** Shops on the ground floor, for a patio. */
@@ -185,7 +185,7 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
   }
 
   // Landform: a low berm between the parking and a street, where the land is wide enough for its slopes.
-  const pads = [...lay.stalls, ...(lay.loading ? [lay.loading] : [])], berms: Berm[] = [];
+  const pads = [...lay.stalls, ...(lay.loading ? [lay.loading] : []), ...(lay.moreLoading ?? [])], berms: Berm[] = [];
   if (!input.rowsOnly && pads.length && roadside.length) {
     const room = difference(offset(yard, -BY), [...amenity, ...offset(paved, BY)]), long = 2 * g['gap.least'];
     for (const s of roadside) {

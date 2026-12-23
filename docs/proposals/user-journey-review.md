@@ -69,3 +69,10 @@ Plot can say which plan a layout points to, as a suggestion to confirm with the 
 | Stormwater pond | Size from the estimate, beside a park | Low ground, access for upkeep, open edge to a street |
 
 **Ponds beside parks.** The default is to place a pond next to a park, with a street or path along the water, so the open view is longer. A pond is still not counted as parkland unless the municipality's rule says so.
+
+**Representative first, precise when needed.** The same plan serves two purposes, and the person can move from one to the other at any time.
+
+- **Representative.** No municipality is needed. Plot uses its defaults and gives a believable example of what a site could hold. Results are labelled as an example.
+- **Precise.** The person picks a municipality, and its rules replace the defaults where Plot has them. Anything they type for the site, such as a figure from a pre-consultation letter, replaces both.
+- **Always shown:** which of the three each number came from, and which rules were not found, so a precise test fit never rests on a default without saying so.
+- **Any municipality.** One that Plot has no rules for starts from the defaults and can be filled in by hand. Rules are data, so adding a town needs no change to the program. First to check and complete: Toronto, Hamilton, Grand Valley, Clarington, Richmond Hill, Vaughan and Kitchener.

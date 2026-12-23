@@ -1,0 +1,99 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "loading/mississauga",
+  "name": "City of Mississauga: loading spaces",
+  "jurisdiction": "City of Mississauga, Ontario",
+  "document": "City of Mississauga Zoning By-law 0225-2007, Part 3",
+  "sourceVersion": "Office consolidation, January 2026",
+  "review": "Loading spaces for shops and apartments. Values under appeal or not confirmed are shown as notes and never fail a plan.",
+  "rules": [
+    {
+      "id": "loading.count.space",
+      "title": "Loading space: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'shops' for shop floor, 'homes' for apartments. Other kinds have no case, so no rule."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "unit": "m2",
+          "description": "Shop floor area."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes in the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Mississauga Zoning By-law 0225-2007, Part 3",
+        "clause": "PDF pp. 24 and 25",
+        "text": "Shops: 250 m2 or less none; to 2,350 one; to 7,500 two; to 14,000 three; then one more for every 9,300. Apartments: one for each building with 30 homes or more.",
+        "url": "https://www7.mississauga.ca/Departments/PB/ZoneBylaw/DZBR1/Part%203.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'shops' && floor <= 250",
+          "value": 0
+        },
+        {
+          "when": "use == 'shops' && floor <= 2350",
+          "value": 1
+        },
+        {
+          "when": "use == 'shops' && floor <= 7500",
+          "value": 2
+        },
+        {
+          "when": "use == 'shops' && floor <= 14000",
+          "value": 3
+        },
+        {
+          "when": "use == 'homes' && homes < 30",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes' && homes >= 30",
+          "value": 1
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "loading.space.length",
+      "title": "Loading space: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Mississauga Zoning By-law 0225-2007, Part 3",
+        "clause": "PDF p. 25",
+        "text": "3.5 x 9.0 m.",
+        "url": "https://www7.mississauga.ca/Departments/PB/ZoneBylaw/DZBR1/Part%203.pdf"
+      },
+      "value": 9,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "loading.space.width",
+      "title": "Loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Mississauga Zoning By-law 0225-2007, Part 3",
+        "clause": "PDF p. 25",
+        "text": "3.5 x 9.0 m.",
+        "url": "https://www7.mississauga.ca/Departments/PB/ZoneBylaw/DZBR1/Part%203.pdf"
+      },
+      "value": 3.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    }
+  ]
+}

@@ -80,7 +80,7 @@ export interface Principles {
     labelUnits: number | null;
   };
   metrics: { walkshedRadii: number[]; parkRadius: number };
-  /** The municipality whose planting rules the blocks are checked against (rulesets/block-planting), or null for the defaults alone. */
+  /** The municipality whose planting, waste and loading rules the blocks are checked against (`towns` in rulesets/index.json), or null for the defaults alone. */
   planting: string | null;
   /** Street layout style for Propose streets (SPEC 6.1): hierarchy, grid or cluster, with their settings. */
   layout: LayoutSettings;

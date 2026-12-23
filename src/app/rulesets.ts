@@ -15,13 +15,16 @@ export interface Preset {
 
 const files = import.meta.glob('../../rulesets/*/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 
-/** Planting rules of municipalities, for the blocks of a brief: kept apart from the zoning presets, since they hold nothing else. */
-export const PLANTING_TOWNS: { id: string; name: string }[] = Object.values(files).flatMap((f) => { const r = f as { id: string; jurisdiction: string }; return r.id.startsWith('block-planting/') ? [{ id: r.id, name: r.jurisdiction.split(',')[0]! }] : []; }).sort((a, b) => a.name.localeCompare(b.name));
-export function loadPlanting(id: string | null): LoadedRuleset | null {
-  const f = id && Object.values(files).find((x) => (x as { id: string }).id === id);
-  if (!f) return null;
-  let r = cache.get(id);
-  if (!r) cache.set(id, (r = loadRuleset(f)));
+/** What each municipality's rules and guides ask of a laid-out block: planting, waste collection and loading, each a ruleset of its own where one was found. */
+export interface Town { id: string; name: string; planting?: string; waste?: string; loading?: string }
+export const TOWNS: Town[] = [...(index.towns as Town[])].sort((a, b) => a.name.localeCompare(b.name));
+/** A town by its id, or by the planting ruleset older projects saved in its place. */
+export const townOf = (id: string | null | undefined): Town | null => TOWNS.find((t) => id && (t.id === id || t.planting === id)) ?? null;
+export function loadTown(id: string | null | undefined, part: 'planting' | 'waste' | 'loading'): LoadedRuleset | null {
+  const own = townOf(id)?.[part], f = own && Object.values(files).find((x) => (x as { id: string }).id === own);
+  if (!own || !f) return null;
+  let r = cache.get(own);
+  if (!r) cache.set(own, (r = loadRuleset(f)));
   return r;
 }
 

@@ -1,0 +1,71 @@
+/**
+ * What waste collection asks of a laid-out block (SPEC Phase 17): the truck and its route, storage and a set-out spot for
+ * a home with its own door, shared bins behind an enclosure for stacked homes and apartments.
+ *
+ * Values come from the collector's guide for the town chosen (rulesets/waste-collection), else from the defaults in
+ * rulesets/plot-design-defaults/waste.json. Every one is a guideline, not law: one not met is a warning. Pure functions.
+ */
+import data from '../../rulesets/plot-design-defaults/waste.json' with { type: 'json' };
+import type { Polygon, Pt } from '../geometry/index.ts';
+import { loadRuleset, type LoadedRuleset } from '../rules/index.ts';
+import type { TruckSize } from './truckRoute.ts';
+
+export const WASTE_DEFAULTS: LoadedRuleset = loadRuleset(data);
+
+const KEYS = ['route.width', 'route.radius', 'route.slope', 'route.reverse', 'route.clear', 'route.clearBins', 'turn.head', 'turn.width', 'turn.circle', 'truck.length', 'truck.width', 'home.storage.length', 'home.storage.width', 'home.setout.length', 'home.setout.width', 'home.reach', 'shared.garbage', 'shared.compacted', 'shared.recycling', 'shared.carts', 'shared.cartsUnder', 'enclosure.width', 'enclosure.depth', 'enclosure.bulky', 'enclosure.apron', 'enclosure.bins', 'approach.length', 'approach.slope', 'walk.most'] as const;
+export type WasteKey = (typeof KEYS)[number];
+export interface WasteRules {
+  value: Record<WasteKey, number>;
+  /** Where each value is written, and whether it is the town's own. */
+  source: Record<WasteKey, { text: string; url?: string; own: boolean }>;
+}
+export function wasteRules(town: LoadedRuleset | null = null): WasteRules {
+  const value = {} as WasteRules['value'], source = {} as WasteRules['source'];
+  for (const k of KEYS) {
+    const own = town?.rules.get(`waste.${k}`)?.rule, r = own ?? WASTE_DEFAULTS.rules.get(`design.waste.${k}`)!.rule;
+    value[k] = r.value!;
+    source[k] = { text: `${r.citation.document}, ${r.citation.clause}`, ...(r.citation.url ? { url: r.citation.url } : {}), own: !!own };
+  }
+  return { value, source };
+}
+export const truckOf = (r: WasteRules): TruckSize => ({ length: r.value['truck.length'], width: r.value['truck.width'], radius: r.value['route.radius'], reverse: r.value['route.reverse'] });
+
+/** Shared bins for a number of homes: lifted bins, and carts where recycling is still in carts. */
+export interface BinCount { garbage: number; recycling: number; carts: number; lifted: number }
+export function binsFor(homes: number, r: WasteRules, compacted = false): BinCount {
+  if (homes <= 0) return { garbage: 0, recycling: 0, carts: 0, lifted: 0 };
+  const garbage = Math.ceil(homes / r.value[compacted ? 'shared.compacted' : 'shared.garbage'] - 1e-9), carts = homes < r.value['shared.cartsUnder'] ? Math.ceil(homes / r.value['shared.carts'] - 1e-9) : 0, recycling = carts ? 0 : Math.ceil(homes / r.value['shared.recycling'] - 1e-9);
+  return { garbage, recycling, carts, lifted: garbage + recycling };
+}
+
+/** The size a front-end bin is drawn at (m), from the Durham guide: a drawing size, not a rule. */
+export const BIN = { width: 2, depth: 2.1 };
+
+/** A home with its own door: where its bins are kept, and where they stand on collection day. Null where there is no room. */
+export interface HomeBins { storage: Polygon | null; setout: Polygon | null; /** The middle of the set-out spot. */ at: Pt | null; /** Set out on the public street, not on a lane. */ street?: true }
+export interface Enclosure {
+  /** Walls round the bins and the strip for bulky items: a paved pad, part of the paved area. */
+  pad: Polygon;
+  /** The part for bulky items; none for shops. */
+  bulky: Polygon | null;
+  bins: Polygon[];
+  /** The straight approach, kept clear of parking, buildings and trees. */
+  approach: Polygon;
+  /** The middle of the gates, and the way the truck faces there. */
+  face: Pt;
+  heading: Pt;
+}
+/** What a layout leaves for collection. */
+export interface WasteRoom {
+  homes: HomeBins[];
+  /** Homes that share bins. */
+  shared: number;
+  enclosures: Enclosure[];
+  /** The pavement the truck may use, and where it comes in. */
+  pavement: Polygon[];
+  gates: { at: Pt; in: Pt }[];
+  turns: { at: Pt; along: Pt; head: number }[];
+  axis: Pt;
+  /** The least width of the lanes and aisles (m). */
+  width: number;
+}

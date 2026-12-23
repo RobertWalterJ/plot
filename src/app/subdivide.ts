@@ -3,7 +3,7 @@
  * Runs inside the worker; kept free of browser APIs so tests can call it.
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
-import { despike, centroid, closestOnSegment, difference, intersection, offset, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { bounds, despike, centroid, closestOnSegment, difference, intersection, offset, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
@@ -39,6 +39,8 @@ import { apartmentBlock, apartmentParams, type ApartmentPlan } from '../principl
 import { shopsParams, type ParkingEdit, type ShopsPlan } from '../principles/shopsBlock.ts';
 import { plantingRoom, plantingViolations, landscapeParams, townRules, type BlockLandscape, type LandscapeUse } from '../principles/blockLandscape.ts';
 import { plantPark, type ParkPlanting } from '../principles/parkPlanting.ts';
+import { wasteRules, type WasteRules } from '../principles/waste.ts';
+import { checkWaste, joinWaste, loadingNeeds, loadsToDraw, wasteViolations, type BlockWaste, type LoadQuery } from '../principles/wasteChecks.ts';
 import { joinLand, joinTown, plantedFlats, plantedMain, plantedShops, plantedTown, type PlantingCost, type PlantingRules } from '../principles/plantedBlocks.ts';
 import { BLOCK_LABELS, blockHomes, blockLoad, openFronts, shopSupport, shopsBlockFloor } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
@@ -46,7 +48,7 @@ import type { LandUse } from '../generators/lots/index.ts';
 import { roadRank } from '../principles/mainStreets.ts';
 import { housesOf } from '../principles/houses.ts';
 import { MAIN_ROW_ID, mainRowType, takesRows, workSpace } from '../principles/mainRows.ts';
-import { laneStandard, loadCombined, loadPlanting } from './rulesets.ts';
+import { laneStandard, loadCombined, loadTown, townOf } from './rulesets.ts';
 import { PPU_CATEGORY, yieldFromLayout } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
 
@@ -136,7 +138,7 @@ export interface PrinciplesRequest {
   massing: { design: MassingDesign; context: MassingContext };
   /** Face length the 'percent compliant' metric is measured against (m). */
   maxBlockLength: number;
-  /** The municipality whose planting rules blocks are checked against (rulesets/block-planting). */
+  /** The municipality whose planting, waste and loading rules blocks are checked against (`towns` in rulesets/index.json). */
   planting?: string | null;
   walkshedRadii: number[];
   parkRadius: number;
@@ -219,6 +221,9 @@ export interface PlacedBrief {
   /** The planting and paved places of a laid-out block, with the check of each, and what the planting cost. */
   land?: BlockLandscape;
   cost?: PlantingCost;
+  /** Waste collection and loading, checked, and what room for the truck cost. */
+  waste?: BlockWaste;
+  wasteCost?: PlantingCost;
 }
 
 export interface FabricResult {
@@ -636,26 +641,30 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   }
   /** Where the public walkways across the blocks end at a placed block. */
   const walkEnds = (block: Polygon) => walkways.flatMap((w) => intersection(offset(w.polygon, 0.2), [block]).filter((c) => polygonArea(c) > 0.05).map((c) => centroid(c.outer)));
+  /** Lanes as wide as the collector's guide asks, where that is wider. */
+  const laneFor = (w: WasteRules | null) => { const p = townhouseParams(); return w ? { ...p, 'width.lane': Math.max(p['width.lane'], w.value['route.width']) } : p; };
   /** A block with a building mix: each part laid out and planted by its own generator, then put back together as one block. Null where nothing fits. */
-  const mixedBlock = (block: Polygon, use: MixUse, mix: BlockMix, homes: number | undefined, streets: BesideStreet[], book: ReturnType<typeof loadPlanting>, flatsOn: (piece: Polygon, homes?: number) => Parameters<typeof apartmentBlock>[0], planting: PlantingRules) => {
-    const p = townhouseParams(), rulesOf = (u: MixUse) => (book ? townRules(book, u === 'apartment' ? 'apartment' : 'townhouse') : {}), flatRules = { ...planting, town: rulesOf('apartment') }, townPlants = { ...planting, town: rulesOf('condo_townhouse') };
-    const split = blockParts({ block, use, mix, ...(homes ? { homes } : {}), streets, entries: (q.access ?? []).map((a) => a.at), params: p, flats: (piece, n) => apartmentBlock({ ...flatsOn(piece, n), room: plantingRoom(flatRules.params, flatRules.town, { every: 0 }) })?.homes ?? null });
+  const mixedBlock = (block: Polygon, use: MixUse, mix: BlockMix, homes: number | undefined, streets: BesideStreet[], book: ReturnType<typeof loadTown>, waste: WasteRules | null, flatsOn: (piece: Polygon, homes?: number) => Parameters<typeof apartmentBlock>[0], planting: PlantingRules) => {
+    const p = laneFor(waste), rulesOf = (u: MixUse) => (book ? townRules(book, u === 'apartment' ? 'apartment' : 'townhouse') : {}), flatRules = { ...planting, town: rulesOf('apartment') }, townPlants = { ...planting, town: rulesOf('condo_townhouse') };
+    const split = blockParts({ block, use, mix, ...(homes ? { homes } : {}), streets, entries: (q.access ?? []).map((a) => a.at), params: p, ...(waste ? { waste } : {}), flats: (piece, n) => apartmentBlock({ ...flatsOn(piece, n), room: plantingRoom(flatRules.params, flatRules.town, { every: 0 }) })?.homes ?? null });
     if (!split) return null;
     const drawn = new Map<string, { homes: number; long: number }>(), add = (u: string, v: { homes: number; long: number }) => { const at = drawn.get(u); drawn.set(u, { homes: v.homes + (at?.homes ?? 0), long: v.long + (at?.long ?? 0) }); };
     const towns: TownhousePlan[] = [], lands: { land: BlockLandscape; area: number }[] = [], faults: { land: BlockLandscape; rules: typeof planting.town }[] = [], bare: Polygon[] = [];
-    let flats: ApartmentPlan | null = null, cost: PlantingCost | null = null;
+    let flats: ApartmentPlan | null = null, cost: PlantingCost | null = null, wasteCost: PlantingCost | null = null;
     const front = (piece: BlockPart) => { const at = (piece.front ?? split.front).points; return frontOf(piece.polygon, at, at[0]!).length; };
     for (const part of split.parts) {
       if (part.use === 'apartment') {
         const r = plantedFlats(flatsOn(part.polygon, part.homes), flatRules);
         if (!r) { bare.push(part.polygon); continue; }
-        flats = r.plan; cost = r.cost; lands.push({ land: r.land, area: polygonArea(part.polygon) }); faults.push({ land: r.land, rules: flatRules.town });
+        flats = r.plan; cost = r.cost; wasteCost = r.wasteCost; lands.push({ land: r.land, area: polygonArea(part.polygon) }); faults.push({ land: r.land, rules: flatRules.town });
         add('apartment', { homes: r.plan.homes, long: front(part) });
         continue;
       }
-      const own = layPart(part, split.front, streets, p);
+      const own = layPart(part, split.front, streets, p, waste);
       if (!own) { bare.push(part.polygon); continue; }
       const r = plantedTown({ block: part.polygon, streets }, townPlants, own), tally = rowTally(own, p), all = [...tally.values()].reduce((s, v) => s + v.long, 0) || 1;
+      const without = waste && layPart(part, split.front, streets, p);
+      if (without) wasteCost = { spaces: (wasteCost?.spaces ?? 0) + without.visitors - own.visitors, homes: (wasteCost?.homes ?? 0) + without.homes - own.homes, floor: 0 };
       towns.push(r.plan); lands.push({ land: r.land, area: polygonArea(part.polygon) }); faults.push({ land: r.land, rules: townPlants.town });
       // Rows stand several deep, so a part's length of street is shared by its rows.
       for (const [u, v] of tally) add(u, { homes: v.homes, long: split.parts.length > 1 ? (front(part) * v.long) / all : v.long });
@@ -664,7 +673,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     // A part nothing fits on is open land of the block, never lost from it.
     const joined = joinTown(towns), town = joined && bare.length ? { ...joined, yard: [...joined.yard, ...bare] } : joined;
     if (flats && !town && bare.length) flats = { ...flats, yard: [...flats.yard, ...bare] };
-    return { town, flats, land: joinLand(lands), cost, faults, report: mixReport(mix, use, MIX_USES, drawn, (u) => BLOCK_LABELS[u as BlockUse], DEFAULTS.mixTolerance, 'buildings') };
+    return { town, flats, rooms: towns.flatMap((t) => (t.collection ? [{ room: t.collection, doors: t.rows.flatMap((r) => r.doors.map((d) => d.at)), homes: t.homes }] : [])), land: joinLand(lands), cost, wasteCost, faults, report: mixReport(mix, use, MIX_USES, drawn, (u) => BLOCK_LABELS[u as BlockUse], DEFAULTS.mixTolerance, 'buildings') };
   };
   // Joining pieces to a placed block can leave its outline running out along a line and straight back: no land, but no line cuts it cleanly.
   for (const r of remnants) if (r.planned) r.polygon = despike(r.polygon);
@@ -675,7 +684,8 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const beside = pr!.streets.flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : [])), form = townhouseForm(r.use);
     // A mix of nothing but the block's own use is the block as it would be anyway.
     const mix = r.planned.mix && isMixUse(r.use) && MIX_USES.some((u) => u !== r.use && r.planned!.mix!.parts[u]) ? r.planned.mix : null;
-    const town = form && !mix ? townhouseBlock({ block: own.polygon, form, streets: beside, params: townhouseParams() }) : null;
+    const wasteBook = wasteRules(loadTown(pr!.planting, 'waste')), loadBook = loadTown(pr!.planting, 'loading'), waste = r.planned.parking?.truck === 'none' ? null : wasteBook;
+    const town = form && !mix ? townhouseBlock({ block: own.polygon, form, streets: beside, params: laneFor(waste), ...(waste ? { waste } : {}) }) : null;
     // Shops need shop buildings, not live-work units, so a floor the person asks for carries those buildings farther along the street.
     const std = mainStreetParams(), around = own.polygon.outer.reduce((s, a, i, o) => s + Math.hypot(a.x - o[(i + 1) % o.length]!.x, a.y - o[(i + 1) % o.length]!.y), 0);
     let core = std['length.core'];
@@ -686,20 +696,21 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const law = (q.blocks[0] ?? lotJobs[0])?.binding;
     const parking = law && (r.use === 'commercial' || r.use === 'apartment' || r.use === 'mixed_use') ? rowStandards({ rules: loadCombined(law.presetIds), params: { ...q.parkingParams, use: 'other' }, mode: law.mode, resolveOptions: { settings: law.settings, overrides: law.overrides } }) : null;
     const ground = { parking, edit: r.planned.parking, block: own.polygon, streets: beside, entries: (q.access ?? []).map((a) => a.at) }, d = pr!.massing.design;
-    const book = loadPlanting(pr!.planting ?? null), kind: LandscapeUse = r.use === 'commercial' || r.use === 'mixed_use' || r.use === 'apartment' ? r.use : 'townhouse', planting = { params: landscapeParams(), town: book ? townRules(book, kind) : {}, join: <T extends { walkways: Polygon[]; yard: Polygon[]; green?: Polygon[]; crossings?: Crossing[] }>(t: T): T => joinLinks(t, { block: own.polygon, streets: beside, links: walkEnds(own.polygon), width: kind === 'townhouse' ? townhouseParams()['width.path'] : shopsParams()['width.walk'] }) };
-    const shopped = r.use === 'commercial' ? plantedShops({ ...ground, floor: r.planned.floor ?? shopsBlockFloor(polygonArea(own.polygon)), params: shopsParams() }, planting) : null, shops = shopped?.plan ?? null;
-    const flatsOn = (piece: Polygon, homes = blockHomes('apartment', polygonArea(piece))) => ({ ...ground, block: piece, homes, shops: r.planned!.floor ?? 0, params: apartmentParams(), shopsParams: shopsParams(), efficiency: d.efficiency, averageUnitArea: d.averageUnitArea, shopShare: mainStreetParams()['share.shop'] });
-    const mixed = mix && isMixUse(r.use) ? mixedBlock(own.polygon, r.use, mix, r.planned.homes, beside, book, flatsOn, planting) : null;
+    const book = loadTown(pr!.planting, 'planting'), kind: LandscapeUse = r.use === 'commercial' || r.use === 'mixed_use' || r.use === 'apartment' ? r.use : 'townhouse', planting = { params: landscapeParams(), town: book ? townRules(book, kind) : {}, join: <T extends { walkways: Polygon[]; yard: Polygon[]; green?: Polygon[]; crossings?: Crossing[] }>(t: T): T => joinLinks(t, { block: own.polygon, streets: beside, links: walkEnds(own.polygon), width: kind === 'townhouse' ? townhouseParams()['width.path'] : shopsParams()['width.walk'] }) };
+    const size = shopsParams(), dock = { length: size['loading.length'], width: size['loading.width'] }, needs = (use: LoadQuery['use'], floor: number, homes: number) => loadingNeeds(loadBook, { use, floor, homes }), loadsFor = (use: LoadQuery['use'], floor: number, homes: number) => { const l = loadsToDraw(needs(use, floor, homes), dock); return l ? { loads: l } : {}; };
+    const shopped = r.use === 'commercial' ? plantedShops({ ...ground, floor: r.planned.floor ?? shopsBlockFloor(polygonArea(own.polygon)), params: size, ...loadsFor('shops', r.planned.floor ?? shopsBlockFloor(polygonArea(own.polygon)), 0), waste: waste && { rules: waste, homes: 0 } }, planting) : null, shops = shopped?.plan ?? null;
+    const flatsOn = (piece: Polygon, homes = blockHomes('apartment', polygonArea(piece))) => ({ ...ground, ...loadsFor('homes', 0, homes), waste, block: piece, homes, shops: r.planned!.floor ?? 0, params: apartmentParams(), shopsParams: shopsParams(), efficiency: d.efficiency, averageUnitArea: d.averageUnitArea, shopShare: mainStreetParams()['share.shop'] });
+    const mixed = mix && isMixUse(r.use) ? mixedBlock(own.polygon, r.use, mix, r.planned.homes, beside, book, waste, flatsOn, planting) : null;
     if (mix && !mixed) notes.push(`${r.planned.label}: The mix asked for does not fit this block, so it is left without buildings.`);
     const housed = r.use === 'apartment' && !mix ? plantedFlats(flatsOn(own.polygon, r.planned.homes), planting) : null, flats = mixed ? mixed.flats : housed?.plan ?? null;
-    const rowed = town && plantedTown({ block: own.polygon, streets: beside }, planting, town), size = shopsParams();
+    const rowed = town && plantedTown({ block: own.polygon, streets: beside }, planting, town), plain = town && waste ? townhouseBlock({ block: own.polygon, form: form!, streets: beside, params: laneFor(null) }) : null;
     /** A main street block with its rear parking and planting. */
-    const court = (open?: number) => plantedMain({ block: own.polygon, streets: beside, rows: parking, walk: size['width.walk'], loading: { length: size['loading.length'], width: size['loading.width'] }, ...(r.planned!.parking ? { edit: r.planned!.parking } : {}) }, planting, (c) => lay(open, c));
+    const court = (open?: number) => plantedMain({ block: own.polygon, streets: beside, rows: parking, walk: size['width.walk'], loads: loadsFor('shops', r.planned!.floor ?? full?.shops ?? 0, 0).loads ?? [dock], ...(r.planned!.parking ? { edit: r.planned!.parking } : {}) }, planting, (c) => lay(open, c));
     if (flats && (r.planned.homes || r.planned.floor || r.planned.parking)) notes.push(...flats.notes.map((n) => `${r.planned!.label}: ${n}`));
     for (const n of (shops ?? flats)?.editNotes ?? []) notes.push(`${r.planned.label}: ${n}`);
     // Plot's own estimate gives way to what the block holds; a floor the person gave is theirs, so say where it does not fit.
     if (shops && (r.planned.floor || r.planned.parking)) notes.push(...shops.notes.map((n) => `${r.planned!.label}: ${n}`));
-    return [{ use: r.use, planned: r.planned, polygon: own.polygon, town: mixed ? mixed.town : rowed?.plan ?? null, shops, flats, court, full, beside, faults: mixed?.faults ?? null, mix: mixed?.report ?? null, townPlanting: planting.town, done: mixed ?? shopped ?? housed ?? (rowed && { ...rowed, cost: null }) }];
+    return [{ use: r.use, planned: r.planned, polygon: own.polygon, town: mixed ? mixed.town : rowed?.plan ?? null, shops, flats, court, full, beside, faults: mixed?.faults ?? null, mix: mixed?.report ?? null, townPlanting: planting.town, waste: { rules: wasteBook, off: !waste, book: loadBook, needs }, rooms: mixed?.rooms ?? null, done: mixed ?? shopped ?? housed ?? (rowed && { ...rowed, cost: null, wasteCost: plain && { spaces: plain.visitors - town!.visitors, homes: plain.homes - town!.homes, floor: 0 } }) }];
   });
   /** The walks of a laid-out block, with public walkways joined on, and what they reach. */
   const walked = <T extends { walkways: Polygon[]; yard: Polygon[]; green?: Polygon[]; crossings?: Crossing[] }>(b: (typeof inPlan)[number], lay: T, width: number, more: Partial<Parameters<typeof walkReport>[0]>): { lay: T; walk: WalkReport } => {
@@ -730,9 +741,26 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   const floorOf = (b: (typeof inPlan)[number]) => b.planned.floor ?? (b.use === 'commercial' ? b.shops?.floor ?? shopsBlockFloor(polygonArea(b.polygon)) : undefined);
   const shopsElsewhere = inPlan.reduce((s, b) => s + (b.full ? 0 : floorOf(b) ?? 0), 0);
   const mains = inPlan.filter((b) => b.full), open = openFronts(mains.map((b) => ({ fronts: shopFronts(b.full!), ...(b.planned.floor ? { floor: b.planned.floor } : {}) })), most - shopsElsewhere);
+  // Collection is checked once the land is settled: the truck's route takes longer to find than the block does to draw.
+  const settled = !(q.leftovers === 'defer' && remnants.some((r) => r.reason === PENDING));
+  const collectionOf = (b: (typeof inPlan)[number], walks: Pick<PlacedBrief, 'plan' | 'shops' | 'flats' | 'town'>, floor: number, homes: number): BlockWaste | undefined => {
+    const { rules, off, book, needs } = b.waste, town = townOf(pr!.planting)?.name ?? null, box = bounds(b.polygon.outer), FAR = 60;
+    if (!settled || off) return undefined;
+    const near = [...lots.map((l) => l.polygon), ...inPlan.filter((x) => x !== b && x.use !== 'commercial' && (x.town || x.flats)).map((x) => x.polygon)].filter((h) => { const o = bounds(h.outer); return o.minX < box.maxX + FAR && o.maxX > box.minX - FAR && o.minY < box.maxY + FAR && o.maxY > box.minY - FAR; });
+    const at = { rules, town, loadingRules: book, near }, out: BlockWaste[] = [];
+    for (const t of b.rooms ?? (walks.town?.collection ? [{ room: walks.town.collection, doors: walks.town.rows.flatMap((r) => r.doors.map((d) => d.at)), homes: walks.town.homes }] : [])) out.push(checkWaste({ ...at, room: t.room, use: 'townhouse', homes: t.homes, doors: t.doors, loading: [], needs: null }));
+    const lot = walks.shops ?? walks.flats ?? walks.plan;
+    if (lot?.collection) {
+      const use = walks.shops ? 'shops' as const : walks.flats ? 'apartment' as const : 'mixed' as const, docks = [...(lot.loading ? [lot.loading] : []), ...(lot.moreLoading ?? [])];
+      out.push(checkWaste({ ...at, room: lot.collection, use, homes: use === 'shops' ? 0 : homes, doors: use === 'apartment' ? lot.doors.map((d) => d.at) : [], pads: walks.plan?.waste ? [centroid(walks.plan.waste.outer)] : [], loading: docks, needs: needs(use === 'apartment' ? 'homes' : 'shops', floor, homes) }));
+    }
+    return out.length ? joinWaste(out) : undefined;
+  };
   const placed: PlacedBrief[] = inPlan.map((b) => {
     const main = b.full ? b.court(open[mains.indexOf(b)]) : null, plan = main?.plan ?? null, done = main ?? b.done;
     const homes = homesOf(b, plan), floor = floorOf(b) ?? plan?.shops ?? 0, students = b.planned.students ?? 0, walks = walksOf(b, plan);
+    const waste = collectionOf(b, walks, floor, homes), wasteCost = b.done?.wasteCost;
+    if (waste) violations.push(...wasteViolations(waste, { id: b.planned.id, label: b.planned.label }));
     for (const n of walks.walk?.gaps ?? []) notes.push(`${b.planned.label}: ${n}`);
     if (b.faults) violations.push(...b.faults.flatMap((f) => plantingViolations(f.land, f.rules, { id: b.planned.id, label: b.planned.label })));
     else if (done) violations.push(...plantingViolations(done.land, b.townPlanting, { id: b.planned.id, label: b.planned.label }));
@@ -740,7 +768,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
       id: b.planned.id, use: b.use, label: b.planned.label, polygon: b.polygon, homes, floor, students,
       trips: blockLoad({ use: b.use as BlockUse, homes, floor, students }).trips,
       estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' ? b.planned.floor === undefined : b.planned.homes === undefined && homes > 0, ...walks, ...(b.mix ? { mix: b.mix } : {}),
-      ...(done ? { land: done.land } : {}), ...(done?.cost ? { cost: done.cost } : {}),
+      ...(done ? { land: done.land } : {}), ...(done?.cost ? { cost: done.cost } : {}), ...(waste ? { waste } : {}), ...(waste && wasteCost ? { wasteCost } : {}),
     };
   });
 

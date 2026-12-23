@@ -1,3 +1,4 @@
+import type { BlockWaste } from '../principles/wasteChecks.ts';
 import type { BlockLandscape } from '../principles/blockLandscape.ts';
 import type { ParkPlanting } from '../principles/parkPlanting.ts';
 import { plantParams, type Berm, type Plant } from '../principles/plantGroups.ts';
@@ -168,6 +169,29 @@ function drawPlanting(g: CanvasRenderingContext2D, land: BlockLandscape | undefi
   if (v.scale >= DEFAULTS.doorScale) { fillPolys(g, land.planters, v, C.natural); fillPolys(g, land.seatWalls, v, C.ink); }
 }
 
+/** Bins, set-out spots and the way the collection truck goes: its path as a dashed line in the ground it covers. */
+function drawWaste(g: CanvasRenderingContext2D, w: BlockWaste, v: View, C: Colours) {
+  g.save();
+  fillPolys(g, w.swept, v, `${mixHex(C.access, C.parking, 0.35)}55`);
+  g.lineWidth = 1;
+  g.strokeStyle = C.access;
+  g.setLineDash([6, 4]);
+  g.beginPath();
+  w.route.forEach((p, i) => { const q = worldToScreen(p, v); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); });
+  g.stroke();
+  g.setLineDash([]);
+  const bin = mixHex(C.ink, C.bg, 0.35);
+  fillPolys(g, w.room.enclosures.map((e) => e.pad), v, mixHex(C.walkway, C.ink, 0.12));
+  fillPolys(g, w.room.enclosures.flatMap((e) => e.bins), v, bin);
+  fillPolys(g, w.room.homes.flatMap((h) => (h.setout ? [h.setout] : [])), v, bin);
+  g.lineWidth = 0.8;
+  g.strokeStyle = C.ink;
+  for (const e of w.room.enclosures) for (const p of [e.pad, ...e.bins]) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+  g.lineWidth = 0.5;
+  for (const h of w.room.homes) if (h.storage) { g.beginPath(); ringPath(g, h.storage.outer, v); g.stroke(); }
+  g.restore();
+}
+
 function drawDoors(g: CanvasRenderingContext2D, doors: readonly { at: { x: number; y: number }; out: { x: number; y: number } }[], v: View, ink: string) {
   g.fillStyle = ink;
   g.beginPath();
@@ -314,7 +338,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.lineWidth = 0.7;
     g.strokeStyle = C.outline;
     drawCrossings(g, b.plan.crossings, v, C.walkway);
-    if (v.scale >= DEFAULTS.doorScale) for (const q of [...b.plan.stalls, ...b.plan.accessAisles, ...(b.plan.loading ? [b.plan.loading] : []), ...(b.plan.waste ? [b.plan.waste] : [])]) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
+    if (v.scale >= DEFAULTS.doorScale) for (const q of [...b.plan.stalls, ...b.plan.accessAisles, ...(b.plan.loading ? [b.plan.loading] : []), ...(b.plan.moreLoading ?? []), ...(b.plan.waste ? [b.plan.waste] : [])]) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
     g.lineWidth = 0.8;
     for (const x of b.plan.buildings) {
       // Homes behind and past the shop fronts; the shops stand out at the street.
@@ -358,7 +382,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.lineWidth = 0.7;
     g.strokeStyle = C.outline;
     drawCrossings(g, t.crossings, v, C.walkway);
-    if (v.scale >= DEFAULTS.doorScale) for (const q of [...t.stalls, ...t.accessAisles, ...(t.loading ? [t.loading] : []), ...(t.waste ? [t.waste] : [])]) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
+    if (v.scale >= DEFAULTS.doorScale) for (const q of [...t.stalls, ...t.accessAisles, ...(t.loading ? [t.loading] : []), ...(t.moreLoading ?? []), ...(t.waste ? [t.waste] : [])]) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
     for (const u of t.buildings.flatMap((b) => b.units)) {
       fillPolys(g, [u], v, landFill(C, town ? 'apartment' : use));
       g.beginPath();
@@ -369,6 +393,8 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     drawPlanting(g, land, v, C);
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.doors, v, C.ink);
   }
+
+  if (v.scale >= DEFAULTS.doorScale) for (const b of s.placed ?? []) if (b.waste) drawWaste(g, b.waste, v, C);
 
   if (v.scale >= DEFAULTS.envelopeScale && s.showEnvelopes !== false) {
     g.setLineDash([3, 2]);

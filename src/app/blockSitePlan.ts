@@ -62,7 +62,7 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
   if (lot) {
     const need = flats ? flats.spacesNeeded : shops!.form === 'corner' ? undefined : Math.ceil(shops!.floor / shopsParams()['parking.floor'] - 1e-6);
     rows.push(...(flats ? [{ item: 'Storeys', clause, provided: String(flats.storeys), unit: '' }] : []), { item: 'Parking', clause, ...(need !== undefined ? { required: String(need) } : {}), provided: String(lot.stalls.length), unit: 'spaces', note: 'the zoning of the site governs' },
-      { item: 'Accessible parking', clause, provided: String(lot.accessible.length), unit: 'spaces' }, { item: 'Loading', clause, provided: lot.loading ? '1' : '0', unit: 'spaces' });
+      { item: 'Accessible parking', clause, provided: String(lot.accessible.length), unit: 'spaces' }, { item: 'Loading', clause, provided: String((lot.loading ? 1 : 0) + (lot.moreLoading?.length ?? 0)), unit: 'spaces' });
   }
   if (b.plan?.stalls.length) rows.push({ item: 'Parking', clause, provided: String(b.plan.stalls.length), unit: 'spaces', note: 'the zoning of the site governs' });
   // A by-law or guideline where one was found; otherwise the figure drawn, with no requirement made up.
@@ -70,6 +70,7 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     const show = (v: number) => (c.unit === 'm' ? v.toFixed(1) : v.toFixed(0));
     return { item: c.label, clause: c.basis === 'none' ? 'no rule found' : c.basis, ...(c.required === null ? {} : { required: `${c.sense === 'least' ? 'MIN' : 'MAX'} ${show(c.required)}` }), provided: show(c.provided), unit: c.unit === 'm\u00b2' ? 'm2' : c.unit, ...(c.basis === 'none' ? {} : { note: c.source }) };
   }));
+  if (b.waste) rows.push(...b.waste.checks.filter((c) => c.status !== 'note' && c.item !== 'loading').map((c): StatRow => ({ item: c.label, clause: c.basis, provided: c.status === 'meets' ? 'MET' : 'NOT MET', unit: '', note: c.source })));
   return {
     curves: roads.flatMap((r) => detectArcs(r.centreline).map((c) => ({ centre: c.centre, radii: [c.radius - r.width / 2, c.radius + r.width / 2] }))),
     boundary: b.polygon, buildings, streets, extraRows: rows,
@@ -80,5 +81,6 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     ...(land ? { planting: { trees: land.trees.map((t) => ({ at: { x: t.x, y: t.y }, radius: (PLANTS[`${t.kind}.width`] / 2) * DEFAULTS.crownShare, kind: t.kind === 'evergreen' || t.kind === 'small' ? t.kind : 'deciduous' as const })), beds: land.beds, shrubs: land.shrubs, contours: land.berms.flatMap((b) => b.contours), seats: land.seatWalls, planters: land.planters, hedges: land.hedges, snow: land.snow, racks: land.racks, ...(land.patio ? { patio: land.patio } : {}), ...((lot ?? b.plan)?.waste ? { waste: (lot ?? b.plan)!.waste! } : {}) } } : {}),
     ...(whole.some((x) => x.stalls.length) ? { spaces: { label: t && !lot ? 'Visitor parking space' : 'Parking space', stalls: whole.flatMap((x) => x.stalls) } } : {}),
     ...(t ? { widths: t.widths } : {}),
+    ...(b.waste ? { collection: { route: b.waste.route, enclosures: b.waste.room.enclosures.map((e) => ({ pad: e.pad, bins: e.bins })), setouts: b.waste.room.homes.flatMap((h) => (h.setout ? [h.setout] : [])), storage: b.waste.room.homes.flatMap((h) => (h.storage ? [h.storage] : [])), loading: whole.flatMap((x) => ('stalls' in x && 'loading' in x ? [...(x.loading ? [x.loading] : []), ...(x.moreLoading ?? [])] : [])) } } : {}),
   };
 }

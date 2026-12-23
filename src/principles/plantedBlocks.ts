@@ -12,6 +12,7 @@ import type { MainStreetPlan, MainStreetInput, BesideStreet } from './mainStreet
 import { shopsBlock, type ParkingEdit, type ShopsInput, type ShopsPlan } from './shopsBlock.ts';
 import { TOWNHOUSE_DEFAULTS, type TownhousePlan } from './townhouseBlock.ts';
 import type { Polygon } from '../geometry/index.ts';
+import type { WasteRoom } from './waste.ts';
 
 type Open = { yard: Polygon[]; walkways: Polygon[]; green?: Polygon[]; crossings?: Crossing[] };
 export interface PlantingRules {
@@ -22,35 +23,38 @@ export interface PlantingRules {
 const joined = <T extends Open>(r: PlantingRules, plan: T | null): T | null => (plan && r.join ? r.join(plan) : plan);
 /** What the planting took, against the same block with parking favoured. */
 export interface PlantingCost { spaces: number; homes: number; floor: number }
+/** What room for the collection truck took, against the same block without it. Spaces past the number needed are not counted. */
+const took = (a: { spaces: number; homes: number; floor: number } | null, b: { spaces: number; homes: number; floor: number } | null): PlantingCost | null => a && b && { spaces: a.spaces - b.spaces, homes: a.homes - b.homes, floor: Math.round(a.floor - b.floor) };
 type Ground = { block: Polygon; streets: readonly BesideStreet[] };
 
-const planted = <T extends { yard: Polygon[]; walkways: Polygon[] }>(g: Ground, use: LandscapeUse, r: PlantingRules, plan: T, lay: Parameters<typeof planLandscape>[0]['lay'], more: { homes: number; shops: boolean; green?: Parameters<typeof planLandscape>[0]['green']; rowsOnly?: boolean }): BlockLandscape =>
-  planLandscape({ block: g.block, use, streets: g.streets, params: r.params, town: r.town, lay, ...more });
+const planted = <T extends { yard: Polygon[]; walkways: Polygon[] }>(g: Ground, use: LandscapeUse, r: PlantingRules, plan: T, lay: Parameters<typeof planLandscape>[0]['lay'], more: { homes: number; shops: boolean; green?: Parameters<typeof planLandscape>[0]['green']; rowsOnly?: boolean }, room?: WasteRoom): BlockLandscape =>
+  planLandscape({ block: g.block, use, streets: g.streets, params: r.params, town: r.town, lay: { ...lay, ...(room?.enclosures.length ? { waste: room.enclosures[0]!.pad } : {}) }, ...more });
 /** The plan with the open land and walks the planting left it. */
 const withLand = <T extends { yard: Polygon[]; walkways: Polygon[] }>(plan: T, land: BlockLandscape): T => ({ ...plan, yard: land.yard, walkways: land.walkways });
 
-export function plantedShops(input: ShopsInput, rules: PlantingRules, withCost = true): { plan: ShopsPlan; land: BlockLandscape; cost: PlantingCost | null } | null {
-  const favour = input.edit?.favour, lay = (every: number, f = favour) => joined(rules, shopsBlock({ ...input, room: plantingRoom(rules.params, rules.town, { every, ...(f ? { favour: f } : {}) }) }));
-  const best = withTrees(lay, (p, rowsOnly = false) => planted(input, 'commercial', rules, p, { ...p, bodies: p.buildings.map((b) => b.polygon) }, { homes: 0, shops: true, rowsOnly }), !favour);
+export function plantedShops(input: ShopsInput, rules: PlantingRules, withCost = true): { plan: ShopsPlan; land: BlockLandscape; cost: PlantingCost | null; wasteCost: PlantingCost | null } | null {
+  const favour = input.edit?.favour, lay = (every: number, f = favour, waste = input.waste) => joined(rules, shopsBlock({ ...input, waste: waste ?? null, room: plantingRoom(rules.params, rules.town, { every, ...(f ? { favour: f } : {}) }) }));
+  const best = withTrees(lay, (p, rowsOnly = false) => planted(input, 'commercial', rules, p, { ...p, bodies: p.buildings.map((b) => b.polygon) }, { homes: 0, shops: true, rowsOnly }, p.collection), !favour);
   if (!best) return null;
   const bare = withCost && !favour ? lay(0, 'parking') : null;
-  return { plan: withLand(best.plan, best.land), land: best.land, cost: bare && { spaces: bare.stalls.length - best.plan.stalls.length, homes: 0, floor: Math.round(bare.floor - best.plan.floor) } };
+  const sum = (p: ShopsPlan | null) => p && { spaces: Math.min(p.stalls.length, Math.ceil(p.floor / input.params['parking.floor'] - 1e-6)), homes: 0, floor: p.floor };
+  return { plan: withLand(best.plan, best.land), land: best.land, cost: bare && { spaces: bare.stalls.length - best.plan.stalls.length, homes: 0, floor: Math.round(bare.floor - best.plan.floor) }, wasteCost: withCost && input.waste ? took(sum(lay(0, favour, null)), sum(lay(0))) : null };
 }
 
-export function plantedFlats(input: Parameters<typeof apartmentBlock>[0], rules: PlantingRules): { plan: ApartmentPlan; land: BlockLandscape; cost: PlantingCost | null } | null {
-  const favour = input.edit?.favour, lay = (every: number, homes: number, f = favour) => joined(rules, apartmentBlock({ ...input, room: plantingRoom(rules.params, rules.town, { homes, every, ...(f ? { favour: f } : {}) }) }));
-  const grow = (homes: number) => withTrees((every) => lay(every, homes), (p, rowsOnly = false) => planted(input, 'apartment', rules, p, { ...p, bodies: p.buildings.map((b) => b.polygon) }, { homes: p.homes, shops: p.buildings.some((b) => b.front), rowsOnly }), !favour);
+export function plantedFlats(input: Parameters<typeof apartmentBlock>[0], rules: PlantingRules): { plan: ApartmentPlan; land: BlockLandscape; cost: PlantingCost | null; wasteCost: PlantingCost | null } | null {
+  const favour = input.edit?.favour, lay = (every: number, homes: number, f = favour, waste = input.waste) => joined(rules, apartmentBlock({ ...input, waste: waste ?? null, room: plantingRoom(rules.params, rules.town, { homes, every, ...(f ? { favour: f } : {}) }) }));
+  const grow = (homes: number) => withTrees((every) => lay(every, homes), (p, rowsOnly = false) => planted(input, 'apartment', rules, p, { ...p, bodies: p.buildings.map((b) => b.polygon) }, { homes: p.homes, shops: p.buildings.some((b) => b.front), rowsOnly }, p.collection), !favour);
   // Open land already there may hold the shared space; only where it does not does the building give way to it.
   let best = grow(0);
   if (best && best.land.checks.some((c) => c.item === 'amenity' && c.status === 'below') && (!favour || rules.town['amenity.home'])) best = grow(best.plan.homes) ?? best;
   if (!best) return null;
-  const bare = favour ? null : lay(0, 0, 'parking');
-  return { plan: withLand(best.plan, best.land), land: best.land, cost: bare && { spaces: bare.stalls.length - best.plan.stalls.length, homes: bare.homes - best.plan.homes, floor: 0 } };
+  const bare = favour ? null : lay(0, 0, 'parking'), sum = (p: ApartmentPlan | null) => p && { spaces: Math.min(p.stalls.length, p.spacesNeeded), homes: p.homes, floor: p.shops };
+  return { plan: withLand(best.plan, best.land), land: best.land, cost: bare && { spaces: bare.stalls.length - best.plan.stalls.length, homes: bare.homes - best.plan.homes, floor: 0 }, wasteCost: input.waste ? took(sum(lay(0, 0, favour, null)), sum(lay(0, 0))) : null };
 }
 
 /** The parking court of a main street block, with or without room for trees. */
-export function plantedMain(g: Ground & { rows: RowStandards | null; walk: number; loading: { length: number; width: number }; edit?: ParkingEdit }, rules: PlantingRules, lay: (court?: MainStreetInput['court']) => MainStreetPlan | null): { plan: MainStreetPlan; land: BlockLandscape; cost: PlantingCost | null } | null {
-  const favour = g.edit?.favour, court = (every: number, f = favour): MainStreetInput['court'] | undefined => (g.rows ? { rows: g.rows, walk: g.walk, loading: g.loading, room: plantingRoom(rules.params, rules.town, { every, ...(f ? { favour: f } : {}) }) } : undefined);
+export function plantedMain(g: Ground & { rows: RowStandards | null; walk: number; loads: readonly { length: number; width: number }[]; edit?: ParkingEdit }, rules: PlantingRules, lay: (court?: MainStreetInput['court']) => MainStreetPlan | null): { plan: MainStreetPlan; land: BlockLandscape; cost: PlantingCost | null } | null {
+  const favour = g.edit?.favour, court = (every: number, f = favour): MainStreetInput['court'] | undefined => (g.rows ? { rows: g.rows, walk: g.walk, loads: g.loads, room: plantingRoom(rules.params, rules.town, { every, ...(f ? { favour: f } : {}) }) } : undefined);
   const best = withTrees((every) => joined(rules, lay(court(every))), (p, rowsOnly = false) => planted(g, 'mixed_use', rules, p, { ...p, bodies: p.buildings.map((b) => b.polygon), racksFor: p.buildings.filter((b) => b.kind === 'mixed_use').map((b) => b.polygon) }, { homes: 0, shops: p.shops > 0, rowsOnly }), !favour && !!g.rows);
   if (!best) return null;
   const bare = favour || !g.rows ? null : lay(court(0, 'parking'));
@@ -88,6 +92,6 @@ export function joinLand(lands: readonly { land: BlockLandscape; area: number }[
 export function plantedTown(g: Ground, rules: PlantingRules, own: TownhousePlan): { plan: TownhousePlan; land: BlockLandscape } {
   const plan = joined(rules, own)!;
   const c = TOWNHOUSE_DEFAULTS.rules.get('design.townhouse.amenity')!.rule.citation;
-  const land = planted(g, 'townhouse', rules, plan, { ...plan, bodies: plan.rows.map((r) => r.polygon), doors: plan.rows.flatMap((r) => r.doors) }, { homes: plan.homes, shops: false, green: { area: totalArea(plan.green), needed: plan.greenNeeded, source: `${c.document}, ${c.clause}` } });
+  const land = planted(g, 'townhouse', rules, plan, { ...plan, bodies: plan.rows.map((r) => r.polygon), doors: plan.rows.flatMap((r) => r.doors) }, { homes: plan.homes, shops: false, green: { area: totalArea(plan.green), needed: plan.greenNeeded, source: `${c.document}, ${c.clause}` } }, plan.collection);
   return { plan: withLand(plan, land), land };
 }

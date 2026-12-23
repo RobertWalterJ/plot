@@ -1,0 +1,205 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "loading/clarington",
+  "name": "Municipality of Clarington: loading spaces",
+  "jurisdiction": "Municipality of Clarington, Ontario",
+  "document": "Municipality of Clarington Zoning By-law 84-63",
+  "sourceVersion": "Consolidation read December 2026",
+  "review": "Loading spaces for shops and apartments, read from the consolidated by-law by a separate research session; not yet checked by a person.",
+  "rules": [
+    {
+      "id": "loading.count.space",
+      "title": "Loading space: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'shops' for shop floor, 'homes' for apartments. Other kinds have no case, so no rule."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "unit": "m2",
+          "description": "Shop floor area."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes in the building."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "PDF pp. 58 and 59",
+        "text": "Up to 300 m2: one space of 3 x 7.5 m; 301 to 1,000: one of 4 x 11 m; 1,001 to 7,000: two; over 7,000: three. Apartments: 1 to 90 dwelling units: one space of 4 x 11 m; 91 or more: two.",
+        "url": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'shops' && floor <= 300",
+          "value": 0
+        },
+        {
+          "when": "use == 'shops' && floor <= 1000",
+          "value": 1
+        },
+        {
+          "when": "use == 'shops' && floor <= 7000",
+          "value": 2
+        },
+        {
+          "when": "use == 'shops' && floor > 7000",
+          "value": 3
+        },
+        {
+          "when": "use == 'homes' && homes < 1",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes' && homes <= 90",
+          "value": 1
+        },
+        {
+          "when": "use == 'homes' && homes > 90",
+          "value": 2
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "loading.count.small",
+      "title": "Small loading space: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'shops' for shop floor, 'homes' for apartments. Other kinds have no case, so no rule."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "unit": "m2",
+          "description": "Shop floor area."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes in the building."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "PDF p. 59",
+        "text": "Up to 300 m2: one space of 3 x 7.5 m; 301 to 1,000: one of 4 x 11 m; 1,001 to 7,000: two; over 7,000: three.",
+        "url": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'shops' && floor <= 0",
+          "value": 0
+        },
+        {
+          "when": "use == 'shops' && floor <= 300",
+          "value": 1
+        },
+        {
+          "when": "use == 'shops' && floor > 300",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes'",
+          "value": 0
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "loading.space.length",
+      "title": "Loading space: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "PDF p. 58",
+        "text": "4 x 11 m.",
+        "url": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+      },
+      "value": 11,
+      "status": "transcribed"
+    },
+    {
+      "id": "loading.space.width",
+      "title": "Loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "PDF p. 58",
+        "text": "4 x 11 m.",
+        "url": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+      },
+      "value": 4,
+      "status": "transcribed"
+    },
+    {
+      "id": "loading.space.height",
+      "title": "Loading space: vertical clearance",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "PDF p. 58",
+        "text": "5 m.",
+        "url": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+      },
+      "value": 5,
+      "status": "transcribed"
+    },
+    {
+      "id": "loading.small.length",
+      "title": "Small loading space: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "PDF p. 59",
+        "text": "3 x 7.5 m.",
+        "url": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+      },
+      "value": 7.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "loading.small.width",
+      "title": "Small loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "PDF p. 59",
+        "text": "3 x 7.5 m.",
+        "url": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+      },
+      "value": 3,
+      "status": "transcribed"
+    },
+    {
+      "id": "loading.aisle",
+      "title": "Aisle to a loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "PDF p. 59",
+        "text": "6 m.",
+        "url": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "waste-collection/hamilton",
+  "name": "City of Hamilton: waste collection",
+  "jurisdiction": "City of Hamilton, Ontario",
+  "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+  "sourceVersion": "June 2026",
+  "review": "Guidelines of the collector, not law. A value not met is a warning.",
+  "rules": [
+    {
+      "id": "waste.route.width",
+      "title": "Truck route: road width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+        "clause": "s. 3.1.3",
+        "text": "6.0 m two-way, 3.0 m one-way.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.radius",
+      "title": "Truck route: turning radius at the centre line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+        "clause": "s. 3.1.3",
+        "text": "12 m at the centre line.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
+      },
+      "value": 12,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.slope",
+      "title": "Truck route: slope",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+        "clause": "s. 3.1.3",
+        "text": "No steeper than 8%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
+      },
+      "value": 8,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.clear",
+      "title": "Truck route: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+        "clause": "s. 3.1.3",
+        "text": "4.4 m clear.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
+      },
+      "value": 4.4,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.shared.garbage",
+      "title": "Homes for each loose garbage bin",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+        "clause": "Tables 7 and 8",
+        "text": "6 cubic yard bins of loose garbage: one for every 34 homes (3 yards 17, 4 yards 22).",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
+      },
+      "value": 34,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.walk.most",
+      "title": "Walk from a home to the bins",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+        "clause": "s. 3.4.1.1",
+        "text": "100 m at most there and back.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
+      },
+      "value": 50,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document. The rule is a round trip of 100 m, entered here as 50 m one way."
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { BlockParking } from './BlockParking.tsx';
 import { BlockMix } from './BlockMix.tsx';
 import { BlockPlanting } from './BlockPlanting.tsx';
+import { BlockWaste } from './BlockWaste.tsx';
 import { centroid, polygonArea, type Pt } from '../../geometry/index.ts';
 import { lineLength } from '../../geometry/index.ts';
 import type { ProgramKind } from '../../core/zones.ts';
@@ -136,6 +137,7 @@ export function SelectionCard() {
             {placed && <BlockMix key={`${placed.id}-mix`} id={placed.id} use={placed.use} report={placed.mix} />}
             {placed && <BlockParking key={placed.id} block={placed} />}
             {placed && <BlockPlanting key={`${placed.id}-planting`} block={placed} />}
+            {placed && <BlockWaste key={`${placed.id}-waste`} block={placed} />}
             {placed && (
               <>
                 <label className="field"><span>Use</span>

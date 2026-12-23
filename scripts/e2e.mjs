@@ -1125,6 +1125,16 @@ try {
       await pg.getByTestId('planting-favour').selectOption('');
       await settledBlocks();
       check((await count()) === was && (await trees()) === planted, 'planting first gives the same layout back');
+      // Waste and loading: each check has a source, and the room kept for the truck can be given back.
+      await pg.getByTestId('card-waste').locator('summary').click();
+      const wasteText = await pg.getByTestId('card-waste').innerText();
+      check(/Collection vehicle route: /.test(wasteText) && /guideline, /.test(wasteText) && /Select a municipality/.test(wasteText), 'a laid-out block has its waste collection checked, with sources, and says loading needs a municipality');
+      await pg.getByTestId('waste-truck').selectOption('none');
+      await settledBlocks();
+      check(/Not provided/.test(await pg.getByTestId('waste-status').innerText()), 'the room kept for the collection truck can be given back');
+      await pg.getByTestId('waste-truck').selectOption('');
+      await settledBlocks();
+      check((await count()) === was, 'keeping room for the truck gives the same layout back');
       // The building mix of one block: apartments beside stacked townhouses, reported against what was asked, and taken back.
       await pg.getByTestId('brief-use').nth(1).selectOption('stacked_townhouse');
       await settledBlocks();

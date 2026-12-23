@@ -151,6 +151,32 @@
       "value": 1.8
     },
     {
+      "id": "design.shops.length.building",
+      "title": "Commercial building: length before a mid-block pedestrian connection to the parking",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Retail Design Manual (2019, background file 157291)",
+        "clause": "2.2",
+        "text": "Well-lit walkways or mid-block connections between or through buildings approximately every 50 m."
+      },
+      "status": "open-question",
+      "value": 50
+    },
+    {
+      "id": "design.shops.width.passage",
+      "title": "Mid-block pedestrian connection: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y44",
+        "text": "The same width as beside mixed use buildings (design.mainStreet.width.passage)."
+      },
+      "status": "open-question",
+      "value": 4
+    },
+    {
       "id": "design.shops.corner.floor",
       "title": "Corner shop: largest floor with no parking of its own",
       "unit": "m2",

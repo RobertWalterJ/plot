@@ -1,6 +1,6 @@
 # Plan: planting in groups, building mix, waste and loading, parks
 
-**Status: approved December 2026. Steps 1 (planting) and 2 (building mix) are built; steps 3 and 4 are not.** The research behind it is kept out of this repository (reference only). Values reach Plot through rulesets, each with its municipality, status, page and link.
+**Status: approved December 2026. Steps 1 (planting), 2 (building mix) and 3 (waste and loading) are built; step 4 is not.** The research behind it is kept out of this repository (reference only). Values reach Plot through rulesets, each with its municipality, status, page and link.
 
 ## Why
 Spacing, soil and tree counts are limits to check. `planLandscape` uses them as a pattern: a row at 12 m along every side of the block and a 10 m grid round the edge of each lawn. Scored with the study's grid test (1 is a perfect grid; 0.4 is its suggested limit) on test blocks, all trees included:

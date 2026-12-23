@@ -1,0 +1,161 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "waste-collection/durham",
+  "name": "Region of Durham: waste collection",
+  "jurisdiction": "Region of Durham, Ontario",
+  "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+  "sourceVersion": "July 2024",
+  "review": "Guidelines of the collector, not law. A value not met is a warning.",
+  "rules": [
+    {
+      "id": "waste.route.width",
+      "title": "Truck route: road width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 10",
+        "text": "6.5 m from curb face to curb face.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 6.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.radius",
+      "title": "Truck route: turning radius at the centre line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF pp. 10 and 23",
+        "text": "13.0 m to the curb face; the T drawing has 13 m at the centre line.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 13,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.clear",
+      "title": "Truck route: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 10",
+        "text": "7.0 m clear along the whole route.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 7,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.clearBins",
+      "title": "Clear height over the bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 10",
+        "text": "7.0 m clear along the whole route.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 7,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.turn.head",
+      "title": "T turnaround: length of the head",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 23",
+        "text": "T turnaround: head 32 m by 5 m, 13 m curves, 6.5 m stem.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 32,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.turn.width",
+      "title": "T turnaround: width of the head",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 23",
+        "text": "T turnaround: head 32 m by 5 m.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.turn.circle",
+      "title": "Turning circle: radius",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 24",
+        "text": "Cul-de-sac radius of 13 m to the face of curb.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 13,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.truck.length",
+      "title": "Collection truck: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 19",
+        "text": "Front-end truck: 10 m long, 3.15 m wide.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 10,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.truck.width",
+      "title": "Collection truck: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 19",
+        "text": "Front-end truck: 10 m long, 3.15 m wide.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 3.15,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.approach.length",
+      "title": "Straight approach to the bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 10",
+        "text": "18.0 m straight approach.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 18,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    }
+  ]
+}

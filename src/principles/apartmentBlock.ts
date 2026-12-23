@@ -5,6 +5,7 @@
  * Storeys start low and rise only where the homes do not fit. The homes drawn never pass what the spaces can serve.
  * Every dimension comes from rulesets/plot-design-defaults/apartment-block.json, with its source. Pure functions.
  */
+import type { WasteRules } from './waste.ts';
 import data from '../../rulesets/plot-design-defaults/apartment-block.json' with { type: 'json' };
 import { totalArea } from '../geometry/index.ts';
 import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
@@ -26,11 +27,13 @@ export interface ApartmentPlan extends Omit<ShopsPlan, 'floor' | 'form'> {
   spacesNeeded: number;
 }
 
-export interface ApartmentInput extends Pick<ShopsInput, 'block' | 'streets' | 'entries' | 'parking' | 'edit' | 'room'> {
+export interface ApartmentInput extends Pick<ShopsInput, 'block' | 'streets' | 'entries' | 'parking' | 'edit' | 'room' | 'loads'> {
   homes: number;
   /** Shop floor wanted on the ground floor (m2). */
   shops: number;
   params: ApartmentParams;
+  /** Leave room for a collection truck and shared bins. */
+  waste?: WasteRules | null;
   /** Sizes shared with a shops block: loading, walks and the spaces shops need. */
   shopsParams: ShopsParams;
   /** Design choices: share of a floor that is homes, the average home (m2), and the share of the ground floor behind a shop front that is shop. */
@@ -46,7 +49,7 @@ export function apartmentBlock(q: ApartmentInput): ApartmentPlan | null {
     // The shops need the ground floor to themselves, so a low building with many shops is long.
     const footprint = Math.max((q.homes * each + ground) / storeys, ground), need = q.homes * p['parking.home'] + q.shops / perShop;
     const plan = shopsBlock({
-      block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: q.edit, room: q.room, floor: footprint,
+      block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: q.edit, room: q.room, ...(q.loads ? { loads: q.loads } : {}), ...(q.waste ? { waste: { rules: q.waste, homes: q.homes } } : {}), floor: footprint,
       params: { ...q.shopsParams, 'setback.street': p['setback.street'], 'setback.houses': p.strip, 'depth.building': p.depth, 'width.unit': p['length.least'], 'parking.floor': footprint / need, 'corner.floor': 0 },
       bars: { longest: p['length.most'], apart: p['distance.buildings'], clear: p['setback.houses'], shops: ground },
     });
@@ -55,7 +58,7 @@ export function apartmentBlock(q: ApartmentInput): ApartmentPlan | null {
     const room = Math.floor((plan.floor * storeys - front) / each + 1e-6), parked = q.edit?.spaces !== undefined ? Infinity : Math.floor((plan.stalls.length - shops / perShop) / p['parking.home'] + 1e-6), homes = Math.max(0, Math.min(q.homes, room, parked));
     if (homes < 1 || (best && homes <= best.homes)) continue;
     const { floor: _floor, form: _form, ...rest } = plan;
-    best = { ...rest, buildings: plan.buildings.map((b) => ({ ...b, units: [b.polygon] })), storeys, homes, shops, spacesNeeded: Math.ceil(homes * p['parking.home'] + shops / perShop - 1e-6), notes: [] };
+    best = { ...rest, ...(rest.collection ? { collection: { ...rest.collection, shared: homes } } : {}), buildings: plan.buildings.map((b) => ({ ...b, units: [b.polygon] })), storeys, homes, shops, spacesNeeded: Math.ceil(homes * p['parking.home'] + shops / perShop - 1e-6), notes: [] };
     if (homes >= q.homes && shops >= q.shops * 0.98) break;
   }
   if (!best) return null;

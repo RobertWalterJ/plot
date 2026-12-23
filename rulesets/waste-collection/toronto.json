@@ -1,0 +1,161 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "waste-collection/toronto",
+  "name": "City of Toronto: waste collection",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+  "sourceVersion": "May 2023",
+  "review": "Guidelines of the collector, not law. A value not met is a warning.",
+  "rules": [
+    {
+      "id": "waste.route.width",
+      "title": "Truck route: road width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "PDF p. 32",
+        "text": "6 m at the street, 4.5 m inside the site.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document. The wider value is used for the whole route."
+    },
+    {
+      "id": "waste.route.radius",
+      "title": "Truck route: turning radius at the centre line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "PDF p. 21",
+        "text": "9.5 m inside and 14 m outside.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 11.75,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document. Entered as the line midway between the two."
+    },
+    {
+      "id": "waste.route.slope",
+      "title": "Truck route: slope",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "PDF p. 32",
+        "text": "No steeper than 8%.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 8,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.reverse",
+      "title": "Truck route: longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "PDF p. 31",
+        "text": "Enter and leave going forward; reverse no more than one truck length.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 10,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document. Entered as the 10 m truck used for the test."
+    },
+    {
+      "id": "waste.route.clearBins",
+      "title": "Clear height over the bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "PDF p. 29",
+        "text": "6.1 m clear over a Type G space.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 6.1,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.home.storage.length",
+      "title": "Bin storage for a home with its own door: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "PDF p. 21",
+        "text": "1 m by 3 m and 1.5 m high, in the garage or screened at the front.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 3,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.home.storage.width",
+      "title": "Bin storage for a home with its own door: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "PDF p. 21",
+        "text": "1 m by 3 m and 1.5 m high, in the garage or screened at the front.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 1,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.walk.most",
+      "title": "Walk from a home to the bins",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "PDF p. 22",
+        "text": "No more than 100 m from storage to the set-out spot, with no stairs.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 100,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.room.first",
+      "title": "Waste room: first 50 homes",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "PDF p. 27",
+        "text": "25 m2 for the first 50 homes, 0.26 m2 for each extra, 10 m2 for bulky items and 1 m2 for every 100 homes.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 25,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.room.each",
+      "title": "Waste room: each home past 50",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "PDF p. 27",
+        "text": "25 m2 for the first 50 homes, 0.26 m2 for each extra.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 0.26,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    }
+  ]
+}

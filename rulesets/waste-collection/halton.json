@@ -1,0 +1,116 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "waste-collection/halton",
+  "name": "Region of Halton: waste collection",
+  "jurisdiction": "Region of Halton, Ontario",
+  "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+  "sourceVersion": "2014",
+  "review": "Guidelines of the collector, not law. A value not met is a warning.",
+  "rules": [
+    {
+      "id": "waste.route.width",
+      "title": "Truck route: road width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "PDF p. 20",
+        "text": "6 m wide.",
+        "url": "https://halton.ca/Repository/Development-Design-Guidelines-for-Source-Separatio"
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.radius",
+      "title": "Truck route: turning radius at the centre line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "PDF p. 20",
+        "text": "13 m at the centre line.",
+        "url": "https://halton.ca/Repository/Development-Design-Guidelines-for-Source-Separatio"
+      },
+      "value": 13,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.clear",
+      "title": "Truck route: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "PDF p. 20",
+        "text": "7.5 m clear.",
+        "url": "https://halton.ca/Repository/Development-Design-Guidelines-for-Source-Separatio"
+      },
+      "value": 7.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.clearBins",
+      "title": "Clear height over the bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "PDF p. 20",
+        "text": "7.5 m clear.",
+        "url": "https://halton.ca/Repository/Development-Design-Guidelines-for-Source-Separatio"
+      },
+      "value": 7.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.home.setout.length",
+      "title": "Set-out spot for a home: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "PDF p. 21",
+        "text": "A set-out area 2.5 m square, no more than 2.0 m from the road.",
+        "url": "https://halton.ca/Repository/Development-Design-Guidelines-for-Source-Separatio"
+      },
+      "value": 2.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.home.setout.width",
+      "title": "Set-out spot for a home: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "PDF p. 21",
+        "text": "A set-out area 2.5 m square, no more than 2.0 m from the road.",
+        "url": "https://halton.ca/Repository/Development-Design-Guidelines-for-Source-Separatio"
+      },
+      "value": 2.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.approach.length",
+      "title": "Straight approach to the bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "PDF p. 23",
+        "text": "18 m straight approach to the collection point.",
+        "url": "https://halton.ca/Repository/Development-Design-Guidelines-for-Source-Separatio"
+      },
+      "value": 18,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    }
+  ]
+}

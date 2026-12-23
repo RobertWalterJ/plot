@@ -1,0 +1,445 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/waste",
+  "name": "Plot design defaults: waste collection",
+  "jurisdiction": "Ontario, general",
+  "document": "Region of Peel manual, used where a town has no value of its own",
+  "sourceVersion": "December 2026",
+  "review": "The fullest guide found. Used where no town is chosen, or where the town has no value; the interface says which.",
+  "rules": [
+    {
+      "id": "design.waste.route.width",
+      "title": "Truck route: road width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 23",
+        "text": "Private road with truck collection: 6.0 m wide.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.route.radius",
+      "title": "Truck route: turning radius at the centre line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 23",
+        "text": "Turning radius of 13 m at the centre line.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 13,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.route.slope",
+      "title": "Truck route: slope",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 23",
+        "text": "No steeper than 8%.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 8,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.route.reverse",
+      "title": "Truck route: longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF pp. 16 and 23",
+        "text": "No reverse longer than 15 m, never onto a public road and never while turning.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 15,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.route.clear",
+      "title": "Truck route: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 26",
+        "text": "4.4 m clear along the route.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 4.4,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.route.clearBins",
+      "title": "Clear height over the bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 26",
+        "text": "7.5 m clear over the bins.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 7.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.turn.head",
+      "title": "T turnaround: length of the head",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 42",
+        "text": "T turnaround: head 31 m by 6 m, 13 m curves, no parking in it. The drawing is not to scale.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 31,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.turn.width",
+      "title": "T turnaround: width of the head",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 42",
+        "text": "T turnaround: head 31 m by 6 m.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.turn.circle",
+      "title": "Turning circle: radius",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 41",
+        "text": "Cul-de-sac radius of 13 m, no parking in it.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 13,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.home.storage.length",
+      "title": "Bin storage for a home with its own door: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 25",
+        "text": "2.5 m by 1.5 m in the garage, side yard or rear yard.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 2.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.home.storage.width",
+      "title": "Bin storage for a home with its own door: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 25",
+        "text": "2.5 m by 1.5 m in the garage, side yard or rear yard.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 1.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.home.setout.length",
+      "title": "Set-out spot for a home: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 25",
+        "text": "3 m by 1 m at the curb beside the driveway, one for each home, not on the sidewalk.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 3,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.home.setout.width",
+      "title": "Set-out spot for a home: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 25",
+        "text": "3 m by 1 m at the curb beside the driveway, one for each home, not on the sidewalk.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 1,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.shared.garbage",
+      "title": "Homes for each loose garbage bin",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 27",
+        "text": "6 cubic yard bins of loose garbage: one for every 36 homes (3 yards 18, 4 yards 24).",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 36,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.shared.compacted",
+      "title": "Homes for each compacted garbage bin",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 27",
+        "text": "4 cubic yard bins of compacted garbage: one for every 72 homes (3 yards 54).",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 72,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.shared.recycling",
+      "title": "Homes for each recycling bin",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 28",
+        "text": "6 cubic yard recycling bins: one for every 90 homes (3 yards 45, 4 yards 60).",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 90,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.shared.carts",
+      "title": "Homes for each recycling cart",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 28",
+        "text": "Under 60 homes: one recycling cart for every 7 homes.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 7,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.shared.cartsUnder",
+      "title": "Homes at which recycling moves from carts to bins",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 32",
+        "text": "Carts for recycling under 60 homes, bins at 60 or more.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 60,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.enclosure.width",
+      "title": "Bin enclosure: width for two bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 44",
+        "text": "Two bins behind two gates: 6 m wide and 3 m deep.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.enclosure.depth",
+      "title": "Bin enclosure: depth",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 44",
+        "text": "Two bins behind two gates: 6 m wide and 3 m deep.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 3,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.enclosure.bulky",
+      "title": "Bin enclosure: strip for bulky items behind the bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 44",
+        "text": "A strip 1.66 m deep behind the bins for bulky items, 10 m2.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 1.66,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document. Page 18 of the manual says 10 cubic metres."
+    },
+    {
+      "id": "design.waste.enclosure.apron",
+      "title": "Bin enclosure: concrete apron outside the gates",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 18",
+        "text": "A concrete apron at least 1.5 m outside the gates.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 1.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.enclosure.bins",
+      "title": "Bins in one enclosure",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 44",
+        "text": "Drawn for two front-end bins.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 2,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.approach.length",
+      "title": "Straight approach to the bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 30",
+        "text": "18 m straight, head-on approach, the width of the enclosure.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 18,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.approach.slope",
+      "title": "Straight approach: slope",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 30",
+        "text": "The approach and the pad level to 2%.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 2,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.walk.most",
+      "title": "Walk from a home to the bins",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 27",
+        "text": "Under 100 m from every home.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 100,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.truck.length",
+      "title": "Collection truck: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 19",
+        "text": "Front-end truck: 10 m long, 3.15 m wide, 4.2 m high; 12.36 m long and 6.9 m high lifting a bin.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 10,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.truck.width",
+      "title": "Collection truck: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 19",
+        "text": "Front-end truck: 10 m long, 3.15 m wide, 4.2 m high.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 3.15,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "design.waste.home.reach",
+      "title": "Truck to a set-out spot",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot suggestion",
+        "clause": "Suggestion",
+        "text": "Bins are carried a few steps to the truck. No guide found gives a distance to the truck itself; Halton asks for the set-out area within 2.0 m of the road."
+      },
+      "value": 4,
+      "status": "transcribed",
+      "notes": "A Plot suggestion: change it if the collector says otherwise."
+    }
+  ]
+}

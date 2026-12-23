@@ -251,6 +251,23 @@ describe('a shops block in a plan', () => {
     const c = computeFabric(fabricRequest({ ...doc, principles: { ...doc.principles, planting: 'block-planting/milton' } }, roads)).placed!.find((x) => x.use === 'commercial')!.land!.checks.find((x) => x.item === 'share')!;
     expect(c).toMatchObject({ required: 15, basis: 'by-law' });
   }, 60_000);
+  it('has its waste collection checked, on the card and on the sheet, and gives the room back on request', () => {
+    const w = b.waste!, off = computeFabric(fabricRequest({ ...doc, planned: doc.planned.map((p) => (p.id === b.id ? { ...p, parking: { truck: 'none' as const } } : p)) }, roads)).placed!.find((x) => x.id === b.id)!;
+    expect(w.checks.find((c) => c.item === 'route')).toBeDefined();
+    expect(w.checks.every((c) => c.source)).toBe(true);
+    // No municipality chosen: loading is a note, with no requirement made up.
+    expect(w.checks.find((c) => c.item === 'loading')).toMatchObject({ status: 'note', basis: 'none' });
+    expect(off.waste).toBeUndefined();
+    expect(off.shops!.floor).toBeGreaterThanOrEqual(b.shops!.floor - 0.5);
+    expect(buildSitePlanSheet(blockSitePlan(b, [])).info.statistics.some((r) => r.item === 'Collection vehicle route')).toBe(true);
+  }, 60_000);
+  it('takes its loading spaces from the by-law of the municipality chosen', () => {
+    const at = (planting: string) => computeFabric(fabricRequest({ ...doc, principles: { ...doc.principles, planting } }, roads)).placed!.find((x) => x.use === 'commercial')!;
+    const toronto = at('toronto'), draft = at('brampton');
+    expect(toronto.waste!.checks.find((c) => c.item === 'loading')).toMatchObject({ basis: 'by-law', status: 'meets' });
+    expect(toronto.shops!.loading).not.toBeNull();
+    expect(draft.waste!.checks.find((c) => c.item === 'loading')!.status).toBe('note');
+  }, 120_000);
   it('counts its buildings, parking and walkways as hard surface', () => {
     const h = hardSurface(fab), p = b.shops!;
     expect(h.blocks).toBeCloseTo(polygonArea(b.polygon) - totalArea(p.yard), 0);

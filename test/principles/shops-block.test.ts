@@ -21,6 +21,21 @@ const parked = (p: ShopsPlan) => p.stalls.length * P['parking.floor'];
 const LAW = rowStandards({ rules: loadCombined([defaultPresetId('zoning'), defaultPresetId('accessibility')]), mode: 'as-of-right', params: { stallAngles: [90], perimeterStrip: 3, islandEvery: 10, islandWidth: 2.5, use: 'other', parkingZone: 'none' } })!;
 
 describe('shops block', () => {
+  it('breaks a long building with a way through from the parking to the street, in line with the walk through the rows', () => {
+    const p = lay(110, 80, 1500, false)!, front = p.buildings.filter((b) => b.street), xs = front.map((b) => [Math.min(...b.polygon.outer.map((v) => v.x)), Math.max(...b.polygon.outer.map((v) => v.x))] as const).sort((a, b) => a[0] - b[0]);
+    expect(front.length).toBeGreaterThan(1);
+    for (const [a, b] of xs) expect(b - a).toBeLessThanOrEqual(P['length.building'] + 1e-6);
+    const lo = xs[0]![1], hi = xs[1]![0], y0 = Math.min(...front[0]!.polygon.outer.map((v) => v.y)), y1 = Math.max(...front[0]!.polygon.outer.map((v) => v.y));
+    expect(hi - lo).toBeCloseTo(P['width.passage'], 6);
+    // Paved from the parking to the street, and the crossings beyond it start within the same strip.
+    expect(totalArea(difference([polygon([pt(lo, 10), pt(hi, 10), pt(hi, y1), pt(lo, y1)])], p.walkways))).toBeLessThan(1e-3);
+    expect(y1 - y0).toBeGreaterThan(5);
+    for (const c of p.crossings) { expect(c.from.x).toBeGreaterThan(lo); expect(c.from.x).toBeLessThan(hi); }
+    expect(p.crossings.length).toBeGreaterThan(0);
+    // The main entrances stay on the street.
+    expect(p.doors.every((d) => d.out.y < 0)).toBe(true);
+  });
+
   it('takes its sizes, accessible spaces and islands from the zoning loaded', () => {
     const g = make(100, 100), p = shopsBlock({ ...g, floor: 2400, params: P, parking: LAW })!, own = shopsBlock({ ...g, floor: 2400, params: P })!;
     const need = LAW.accessible(p.stalls.length).flat().filter((c) => c.kind !== 'access-aisle').length;
@@ -83,9 +98,11 @@ describe('shops block', () => {
     expect(small.stalls).toHaveLength(0);
     expect(small.notes.join(' ')).toMatch(/no parking on the block/);
     expect(strip.form).toBe('strip');
-    expect(strip.buildings).toHaveLength(1);
+    // 53 m of shops, so one way through.
+    expect(strip.buildings).toHaveLength(2);
+    expect(strip.buildings.every((b) => b.street)).toBe(true);
     expect(plaza.form).toBe('plaza');
-    expect(plaza.buildings).toHaveLength(2);
+    expect(plaza.buildings.filter((b) => !b.street)).toHaveLength(1);
     expect(strip.floor).toBeCloseTo(900, 0);
     expect(plaza.floor).toBeCloseTo(2400, 0);
   });
