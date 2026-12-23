@@ -79,6 +79,8 @@ export interface Principles {
     labelUnits: number | null;
   };
   metrics: { walkshedRadii: number[]; parkRadius: number };
+  /** The municipality whose planting rules the blocks are checked against (rulesets/block-planting), or null for the defaults alone. */
+  planting: string | null;
   /** Street layout style for Propose streets (SPEC 6.1): hierarchy, grid or cluster, with their settings. */
   layout: LayoutSettings;
 }
@@ -101,6 +103,7 @@ export function defaultPrinciples(): Principles {
     },
     massing: { ...DEFAULTS.massing, overlayHeight: null, overlayStoreys: null, labelDensity: null, labelUnits: null },
     metrics: { walkshedRadii: [...tod.metrics.walkshedRadii], parkRadius: tod.metrics.parkRadius },
+    planting: null,
     layout: copyLayout(LAYOUT_DEFAULTS),
   };
 }
@@ -118,6 +121,7 @@ export function mergePrinciples(r: Partial<Principles> | undefined): Principles 
     tod: { ...b.tod, ...r.tod },
     massing: { ...b.massing, ...r.massing },
     metrics: { ...b.metrics, ...r.metrics },
+    planting: typeof r.planting === 'string' ? r.planting : null,
     layout: { ...b.layout, ...r.layout, grid: { ...b.layout.grid, ...r.layout?.grid }, cluster: { ...b.layout.cluster, ...r.layout?.cluster } },
   };
 }

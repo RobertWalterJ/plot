@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { allPresets, findPreset, loadCombined } from '../rulesets.ts';
+import { allPresets, findPreset, loadCombined, PLANTING_TOWNS } from '../rulesets.ts';
 import { useStore } from '../store.ts';
 import { useUi } from '../uiStore.ts';
 import { More } from './More.tsx';
@@ -56,6 +56,13 @@ export function BylawPanel() {
           <span>Road standards</span>
           <select value={doc.engineeringId} onChange={(e) => run('Road standards', { engineeringId: e.target.value }, 'eng')} data-testid="engineering-select">
             {engineering.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+        </label>
+        <label className="field" title="The municipality whose planting strips and shares the shops, apartment and townhouse blocks keep. Plot's defaults apply where it has no rule.">
+          <span>Planting rules</span>
+          <select value={doc.principles.planting ?? ''} onChange={(e) => run('Planting rules', { principles: { ...doc.principles, planting: e.target.value || null } }, 'planting')} data-testid="planting-select">
+            <option value="">Plot defaults</option>
+            {PLANTING_TOWNS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
         {example && <p className="note" data-testid="example-note">Right-of-way widths are example values. Replace them with your municipality{'\u2019'}s standards before relying on the layout.</p>}

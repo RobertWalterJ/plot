@@ -35,7 +35,7 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     : b.plan!.buildings.map((x, i) => ({ id: `b${i + 1}`, footprint: x.polygon, use: x.front ? 'Shops with homes above' : 'Homes' }));
   const doorsOn = (f: Polygon, ds: readonly { at: Pt; out: Pt }[]) => ds.filter((d) => intersection([polygon([{ x: d.at.x - 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y + 0.05 }, { x: d.at.x - 0.05, y: d.at.y + 0.05 }])], [f]).length > 0);
   if (!b.town) for (const x of buildings) x.doors = doorsOn(x.footprint, (b.shops ?? b.flats ?? b.plan!).doors);
-  const shops = b.shops, flats = b.flats, lot = shops ?? flats, inside = b.town ?? lot ?? b.plan!;
+  const shops = b.shops, flats = b.flats, lot = shops ?? flats, land = b.land, inside = b.town ?? lot ?? b.plan!;
   const built = totalArea(buildings.map((x) => x.footprint)), paved = totalArea(inside.parking);
   const rows: StatRow[] = [
     ...(b.homes ? [{ item: 'Dwelling units', clause: 'derived', provided: String(b.homes), unit: 'units' }, { item: 'Net density', clause: 'derived', provided: f1(b.homes / (area / 10_000)), unit: 'units/ha' }] : []),
@@ -57,14 +57,21 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     rows.push(...(flats ? [{ item: 'Storeys', clause, provided: String(flats.storeys), unit: '' }] : []), { item: 'Parking', clause, ...(need !== undefined ? { required: String(need) } : {}), provided: String(lot.stalls.length), unit: 'spaces', note: 'the zoning of the site governs' },
       { item: 'Accessible parking', clause, provided: String(lot.accessible.length), unit: 'spaces' }, { item: 'Loading', clause, provided: lot.loading ? '1' : '0', unit: 'spaces' });
   }
+  if (b.plan?.stalls.length) rows.push({ item: 'Parking', clause, provided: String(b.plan.stalls.length), unit: 'spaces', note: 'the zoning of the site governs' });
+  // A by-law or guideline where one was found; otherwise the figure drawn, with no requirement made up.
+  if (land) rows.push({ item: 'Trees', clause: 'derived', provided: String(land.trees.length), unit: '' }, ...land.checks.filter((c) => c.item !== 'run' && !(t && c.item === 'amenity')).map((c): StatRow => {
+    const show = (v: number) => (c.unit === 'm' ? v.toFixed(1) : v.toFixed(0));
+    return { item: c.label, clause: c.basis === 'none' ? 'no rule found' : c.basis, ...(c.required === null ? {} : { required: `${c.sense === 'least' ? 'MIN' : 'MAX'} ${show(c.required)}` }), provided: show(c.provided), unit: c.unit === 'm\u00b2' ? 'm2' : c.unit, ...(c.basis === 'none' ? {} : { note: c.source }) };
+  }));
   return {
     curves: roads.flatMap((r) => detectArcs(r.centreline).map((c) => ({ centre: c.centre, radii: [c.radius - r.width / 2, c.radius + r.width / 2] }))),
     boundary: b.polygon, buildings, streets, extraRows: rows,
     sidewalks: inside.walkways,
-    ...(b.plan ? {} : { crossings: (b.town ?? lot!).crossings.flatMap(crossingBars) }),
+    crossings: inside.crossings.flatMap(crossingBars),
     driveways: union(inside.parking),
     landscape: t ? [...t.green, ...t.yard] : inside.yard,
-    ...(lot?.stalls.length ? { spaces: { label: 'Parking space', stalls: lot.stalls } } : {}),
+    ...((lot ?? b.plan)?.stalls.length ? { spaces: { label: 'Parking space', stalls: (lot ?? b.plan)!.stalls } } : {}),
+    ...(land ? { planting: { trees: land.trees, hedges: land.hedges, snow: land.snow, racks: land.racks, ...(land.patio ? { patio: land.patio } : {}), ...((lot ?? b.plan)?.waste ? { waste: (lot ?? b.plan)!.waste! } : {}) } } : {}),
     ...(t ? { spaces: { label: 'Visitor parking space', stalls: t.stalls }, widths: t.widths } : {}),
   };
 }

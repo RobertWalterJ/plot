@@ -1,0 +1,74 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "block-planting/oakville",
+  "name": "Town of Oakville: planting inside blocks",
+  "jurisdiction": "Town of Oakville, Ontario",
+  "document": "Town of Oakville Zoning By-law 2014-014",
+  "sourceVersion": "Consolidated to June 15, 2026",
+  "review": "In-force values only, for Town of Oakville only. Where zones differ the largest value is used, and the text names the zones.",
+  "rules": [
+    {
+      "id": "planting.strip.street",
+      "title": "Planted strip along a street",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Table 4.11.2, row 5",
+        "text": "Shops: 3.0 m along any road. The entry has a footnote that was not read.",
+        "url": "https://www.oakville.ca/getmedia/ae93a884-590a-46bc-8a05-070522d8357f/zoning-by-law-2014-014-part-04-general-provisions.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 3
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    },
+    {
+      "id": "planting.strip.houses",
+      "title": "Planted strip beside houses",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Table 4.11.2, row 6; Table 4.11.2, rows 3 and 4; Table 4.11.2, row 2",
+        "text": "Shops: 7.5 m. Urban Centre and Urban Core zones: 7.5 m; Main Street zones: 3.0 m. Apartments: 3.0 m (RM4 and RH).",
+        "url": "https://www.oakville.ca/getmedia/ae93a884-590a-46bc-8a05-070522d8357f/zoning-by-law-2014-014-part-04-general-provisions.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 7.5
+        },
+        {
+          "when": "use == 'mixed_use'",
+          "value": 7.5
+        },
+        {
+          "when": "use == 'apartment'",
+          "value": 3
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    }
+  ],
+  "sourceUrl": "https://www.oakville.ca/getmedia/ae93a884-590a-46bc-8a05-070522d8357f/zoning-by-law-2014-014-part-04-general-provisions.pdf"
+}

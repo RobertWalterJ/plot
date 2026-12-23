@@ -230,7 +230,7 @@ describe('parks and ponds in the open', () => {
 });
 
 describe('a shops block in a plan', () => {
-  const { fab } = lay('hierarchy', [item('sh', 'commercial', { floor: 800 })]), b = fab.placed!.find((x) => x.use === 'commercial')!;
+  const { doc, roads, fab } = lay('hierarchy', [item('sh', 'commercial', { floor: 800 })]), b = fab.placed!.find((x) => x.use === 'commercial')!;
   it('is laid out with its building at the street and parking for its floor', () => {
     expect(b.shops).toBeDefined();
     expect(b.shops!.stalls.length * shopsParams()['parking.floor']).toBeGreaterThanOrEqual(b.shops!.floor - 0.01);
@@ -242,7 +242,15 @@ describe('a shops block in a plan', () => {
     const { drawing, info } = buildSitePlanSheet(blockSitePlan(b, [{ centreline: [{ x: b.polygon.outer[0]!.x - 1, y: b.polygon.outer[0]!.y }, b.polygon.outer[1]!], width: 20 }]));
     expect(info.statistics.find((r) => r.item === 'Parking')?.provided).toBe(String(b.shops!.stalls.length));
     expect(drawing.entities.length).toBeGreaterThan(20);
+    // The trees and each planting check are on the sheet, and a check with no rule has no requirement.
+    expect(info.statistics.find((r) => r.item === 'Trees')?.provided).toBe(String(b.land!.trees.length));
+    expect(info.statistics.find((r) => r.item === 'Planted share')).toMatchObject({ clause: 'no rule found' });
+    expect(info.statistics.find((r) => r.item === 'Planted share')?.required).toBeUndefined();
   });
+  it('is held to the planting rules of the municipality chosen', () => {
+    const c = computeFabric(fabricRequest({ ...doc, principles: { ...doc.principles, planting: 'block-planting/milton' } }, roads)).placed!.find((x) => x.use === 'commercial')!.land!.checks.find((x) => x.item === 'share')!;
+    expect(c).toMatchObject({ required: 15, basis: 'by-law' });
+  }, 60_000);
   it('counts its buildings, parking and walkways as hard surface', () => {
     const h = hardSurface(fab), p = b.shops!;
     expect(h.blocks).toBeCloseTo(polygonArea(b.polygon) - totalArea(p.yard), 0);
@@ -251,7 +259,7 @@ describe('a shops block in a plan', () => {
 });
 
 describe('editing the parking of a placed block', () => {
-  const planned = [{ id: 'a', item: 'sh', use: 'commercial' as const, ring: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }] }, { id: 'b', item: 'sh', use: 'commercial' as const, ring: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }], parking: { spaces: 12, place: 'beside' as const } }];
+  const planned = [{ id: 'a', item: 'sh', use: 'commercial' as const, ring: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }] }, { id: 'b', item: 'sh', use: 'commercial' as const, ring: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }], parking: { spaces: 12, place: 'beside' as const, favour: 'parking' as const } }];
   it('reads back what it saves, and drops what is not valid', () => {
     expect(sanitisePlanned(JSON.parse(JSON.stringify(planned)))).toEqual(planned);
     expect(sanitisePlanned([{ ...planned[0], parking: { spaces: -3, place: 'under', drive: 'side' } }])[0]!.parking).toEqual({ drive: 'side' });
@@ -259,7 +267,7 @@ describe('editing the parking of a placed block', () => {
   });
   it('goes with the block when the blocks are placed again', () => {
     const again = planned.map(({ parking: _p, ...b }, i) => ({ ...b, id: `n${i}` }));
-    expect(keepParking(planned, again).map((b) => b.parking)).toEqual([undefined, { spaces: 12, place: 'beside' }]);
+    expect(keepParking(planned, again).map((b) => b.parking)).toEqual([undefined, { spaces: 12, place: 'beside', favour: 'parking' }]);
     // A block that keeps its id has just been given back to Plot, so nothing returns to it.
     expect(keepParking(planned, planned.map(({ parking: _p, ...b }) => b)).map((b) => b.parking)).toEqual([undefined, undefined]);
   });

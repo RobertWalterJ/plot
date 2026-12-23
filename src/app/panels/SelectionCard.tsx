@@ -1,4 +1,5 @@
 import { BlockParking } from './BlockParking.tsx';
+import { BlockPlanting } from './BlockPlanting.tsx';
 import { centroid, polygonArea, type Pt } from '../../geometry/index.ts';
 import { lineLength } from '../../geometry/index.ts';
 import type { ProgramKind } from '../../core/zones.ts';
@@ -79,7 +80,7 @@ export function SelectionCard() {
     : kind === 'street' ? `Street ${doc.streets.findIndex((x) => x.id === street!.id) + 1}` : kind === 'edge' ? `Edge ${selection.edge! + 1}` : block!.name;
 
   return (
-    <aside className={`selcard machine${hasDetails && detailsOpen ? ' wide' : ''}`} style={{ left, top }} aria-label="Selection" data-testid="selection-card" data-kind={kind}>
+    <aside className={`selcard machine${hasDetails && detailsOpen ? ' wide' : ''}`} style={{ left, top, maxHeight: `max(260px, calc(100% - ${Math.round(top) + 8}px))` }} aria-label="Selection" data-testid="selection-card" data-kind={kind}>
       <header><span>{title}</span><button onClick={() => select({})} aria-label="Close and deselect" title="Close (Esc)" data-testid="selection-close">{'\u00d7'}</button></header>
       <div className="body">
         {kind === 'lot' && (
@@ -132,6 +133,7 @@ export function SelectionCard() {
               ? <p className="small" data-testid="card-walks">{placed.walk.gaps.join(' ')}</p>
               : <dl className="facts"><dt>Walks</dt><dd data-testid="card-walks">All joined to the street</dd></dl>)}
             {placed && <BlockParking key={placed.id} block={placed} />}
+            {placed && <BlockPlanting key={`${placed.id}-planting`} block={placed} />}
             {placed && (
               <>
                 <label className="field"><span>Use</span>

@@ -1,3 +1,4 @@
+import type { BlockLandscape } from '../principles/blockLandscape.ts';
 import { crossingBars, type Crossing } from '../principles/blockWalks.ts';
 import { centroid, labelPoint, type Polygon } from '../geometry/index.ts';
 import { PENDING } from '../generators/lots/index.ts';
@@ -109,6 +110,30 @@ export interface SubScene {
 /** The bars of marked crossings, once they are large enough to read. */
 function drawCrossings(g: CanvasRenderingContext2D, crossings: readonly Crossing[], v: View, fill: string) {
   if (v.scale >= DEFAULTS.doorScale) fillPolys(g, crossings.flatMap(crossingBars), v, fill);
+}
+
+/** The planting and paved places of a block, over its open land and under its doors: shared space, snow, hedges, patio, bicycle racks, then trees. */
+function drawPlanting(g: CanvasRenderingContext2D, land: BlockLandscape | undefined, v: View, C: Colours) {
+  if (!land) return;
+  fillPolys(g, land.amenity, v, landFill(C, 'park'));
+  if (land.patio) fillPolys(g, [land.patio], v, mixHex(C.walkway, C.commercial, 0.3));
+  fillPolys(g, land.hedges, v, C.natural);
+  if (v.scale >= DEFAULTS.doorScale) {
+    fillPolys(g, land.racks, v, C.ink);
+    g.lineWidth = 0.7;
+    g.strokeStyle = C.access;
+    g.setLineDash([4, 3]);
+    for (const q of land.snow) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
+    g.setLineDash([]);
+  }
+  // Canopies are drawn at one size, not the size of any tree.
+  g.save();
+  g.globalAlpha *= 0.7;
+  g.fillStyle = C.natural;
+  g.beginPath();
+  for (const t of land.trees) { const c = worldToScreen(t, v), r = DEFAULTS.treeRadius * v.scale; g.moveTo(c.x + r, c.y); g.arc(c.x, c.y, r, 0, 2 * Math.PI); }
+  g.fill();
+  g.restore();
 }
 
 function drawDoors(g: CanvasRenderingContext2D, doors: readonly { at: { x: number; y: number }; out: { x: number; y: number } }[], v: View, ink: string) {
@@ -249,11 +274,15 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   }
 
   for (const b of s.placed ?? []) if (b.plan) {
-    fillPolys(g, b.plan.yard, v, C.open);
+    fillPolys(g, b.plan.yard, v, mixHex(C.open, C.bg, 0.65));
     fillPolys(g, b.plan.parking, v, C.parking);
+    fillPolys(g, b.plan.accessible, v, mixHex(C.parking, C.access, 0.45));
     fillPolys(g, b.plan.walkways, v, C.walkway);
-    g.lineWidth = 0.8;
+    g.lineWidth = 0.7;
     g.strokeStyle = C.outline;
+    drawCrossings(g, b.plan.crossings, v, C.walkway);
+    if (v.scale >= DEFAULTS.doorScale) for (const q of [...b.plan.stalls, ...b.plan.accessAisles, ...(b.plan.loading ? [b.plan.loading] : []), ...(b.plan.waste ? [b.plan.waste] : [])]) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
+    g.lineWidth = 0.8;
     for (const x of b.plan.buildings) {
       // Homes behind and past the shop fronts; the shops stand out at the street.
       const work = x.kind === 'live_work';
@@ -263,10 +292,11 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       ringPath(g, x.polygon.outer, v);
       g.stroke();
     }
+    drawPlanting(g, b.land, v, C);
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, b.plan.doors, v, C.ink);
   }
 
-  for (const { town: t, use } of s.placed ?? []) if (t) {
+  for (const { town: t, use, land } of s.placed ?? []) if (t) {
     // Private and landscaped yards are paler than the shared green, which reads as a park does.
     fillPolys(g, t.yard, v, mixHex(C.open, C.bg, 0.65));
     fillPolys(g, t.green, v, landFill(C, 'park'));
@@ -282,10 +312,11 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       ringPath(g, u.outer, v);
       g.stroke();
     }
+    drawPlanting(g, land, v, C);
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.rows.flatMap((r) => r.doors), v, C.ink);
   }
 
-  for (const { shops, flats, use } of s.placed ?? []) for (const t of [shops ?? flats]) if (t) {
+  for (const { shops, flats, use, land } of s.placed ?? []) for (const t of [shops ?? flats]) if (t) {
     fillPolys(g, t.yard, v, mixHex(C.open, C.bg, 0.65));
     fillPolys(g, t.parking, v, C.parking);
     fillPolys(g, t.accessible, v, mixHex(C.parking, C.access, 0.45));
@@ -293,7 +324,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.lineWidth = 0.7;
     g.strokeStyle = C.outline;
     drawCrossings(g, t.crossings, v, C.walkway);
-    if (v.scale >= DEFAULTS.doorScale) for (const q of [...t.stalls, ...t.accessAisles, ...(t.loading ? [t.loading] : [])]) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
+    if (v.scale >= DEFAULTS.doorScale) for (const q of [...t.stalls, ...t.accessAisles, ...(t.loading ? [t.loading] : []), ...(t.waste ? [t.waste] : [])]) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
     for (const u of t.buildings.flatMap((b) => b.units)) {
       fillPolys(g, [u], v, landFill(C, use));
       g.beginPath();
@@ -301,6 +332,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       g.stroke();
     }
     if (flats) fillPolys(g, t.buildings.flatMap((b) => b.front ?? []), v, landFill(C, 'commercial'));
+    drawPlanting(g, land, v, C);
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.doors, v, C.ink);
   }
 

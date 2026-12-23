@@ -1,0 +1,39 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "block-planting/brampton",
+  "name": "City of Brampton: planting inside blocks",
+  "jurisdiction": "City of Brampton, Ontario",
+  "document": "City of Brampton Zoning By-law 270-2004",
+  "sourceVersion": "Consolidation date not stated in the text read. By-law 14-2026 is under appeal and is not used here.",
+  "review": "In-force values only, for City of Brampton only. Where zones differ the largest value is used, and the text names the zones.",
+  "rules": [
+    {
+      "id": "planting.share.min",
+      "title": "Landscaped open space, share of the lot",
+      "unit": "percent",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "City of Brampton Zoning By-law 270-2004",
+        "clause": "s. 21.2.2(g)",
+        "text": "Shops, C2: 8 percent. By-law 14-2026, under appeal, has 15 percent.",
+        "url": "https://www.brampton.ca/EN/City-Hall/Bylaws/Archive/270-2004%20Consolidated%20by-law.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 8
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    }
+  ],
+  "sourceUrl": "https://www.brampton.ca/EN/City-Hall/Bylaws/Archive/270-2004%20Consolidated%20by-law.pdf"
+}

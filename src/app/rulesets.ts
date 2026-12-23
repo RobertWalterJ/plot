@@ -15,6 +15,16 @@ export interface Preset {
 
 const files = import.meta.glob('../../rulesets/*/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 
+/** Planting rules of municipalities, for the blocks of a brief: kept apart from the zoning presets, since they hold nothing else. */
+export const PLANTING_TOWNS: { id: string; name: string }[] = Object.values(files).flatMap((f) => { const r = f as { id: string; jurisdiction: string }; return r.id.startsWith('block-planting/') ? [{ id: r.id, name: r.jurisdiction.split(',')[0]! }] : []; }).sort((a, b) => a.name.localeCompare(b.name));
+export function loadPlanting(id: string | null): LoadedRuleset | null {
+  const f = id && Object.values(files).find((x) => (x as { id: string }).id === id);
+  if (!f) return null;
+  let r = cache.get(id);
+  if (!r) cache.set(id, (r = loadRuleset(f)));
+  return r;
+}
+
 export const PRESETS: Preset[] = index.presets as Preset[];
 
 const customs = new Map<string, CustomEntry>();

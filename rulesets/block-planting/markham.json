@@ -1,0 +1,105 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "block-planting/markham",
+  "name": "City of Markham: planting inside blocks",
+  "jurisdiction": "City of Markham, Ontario",
+  "document": "City of Markham Zoning By-law 2024-19",
+  "sourceVersion": "Office consolidation July 20, 2026",
+  "review": "In-force values only, for City of Markham only. Where zones differ the largest value is used, and the text names the zones.",
+  "rules": [
+    {
+      "id": "planting.strip.street",
+      "title": "Planted strip along a street",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "City of Markham Zoning By-law 2024-19",
+        "clause": "s. 8.3.1.2 J; s. 6.3.12 I",
+        "text": "Shops: 6.0 m, or the required yard where that is less. Apartments: 6.0 m, or the required yard where that is less.",
+        "url": "https://www.markham.ca/sites/default/files/2026-07/COM-Consolidated-Zoning-By-law-2024-19.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 6
+        },
+        {
+          "when": "use == 'apartment'",
+          "value": 6
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    },
+    {
+      "id": "planting.strip.houses",
+      "title": "Planted strip beside houses",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "City of Markham Zoning By-law 2024-19",
+        "clause": "s. 8.3.1.2 I; s. 7.2.3.2 H; s. 6.3.12 H",
+        "text": "Shops: 3.0 m. Mixed use: 3.0 m. Apartments: 3.0 m.",
+        "url": "https://www.markham.ca/sites/default/files/2026-07/COM-Consolidated-Zoning-By-law-2024-19.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 3
+        },
+        {
+          "when": "use == 'mixed_use'",
+          "value": 3
+        },
+        {
+          "when": "use == 'apartment'",
+          "value": 3
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    },
+    {
+      "id": "planting.amenity.home",
+      "title": "Shared outdoor space for each home",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "City of Markham Zoning By-law 2024-19",
+        "clause": "s. 7.2.3.2 J",
+        "text": "5.0 m2 a home, or 10 percent of the lot where that is more.",
+        "url": "https://www.markham.ca/sites/default/files/2026-07/COM-Consolidated-Zoning-By-law-2024-19.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'mixed_use'",
+          "value": 5
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    }
+  ],
+  "sourceUrl": "https://www.markham.ca/sites/default/files/2026-07/COM-Consolidated-Zoning-By-law-2024-19.pdf"
+}

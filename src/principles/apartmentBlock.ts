@@ -26,7 +26,7 @@ export interface ApartmentPlan extends Omit<ShopsPlan, 'floor' | 'form'> {
   spacesNeeded: number;
 }
 
-export interface ApartmentInput extends Pick<ShopsInput, 'block' | 'streets' | 'entries' | 'parking' | 'edit'> {
+export interface ApartmentInput extends Pick<ShopsInput, 'block' | 'streets' | 'entries' | 'parking' | 'edit' | 'room'> {
   homes: number;
   /** Shop floor wanted on the ground floor (m2). */
   shops: number;
@@ -46,7 +46,7 @@ export function apartmentBlock(q: ApartmentInput): ApartmentPlan | null {
     // The shops need the ground floor to themselves, so a low building with many shops is long.
     const footprint = Math.max((q.homes * each + ground) / storeys, ground), need = q.homes * p['parking.home'] + q.shops / perShop;
     const plan = shopsBlock({
-      block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: q.edit, floor: footprint,
+      block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: q.edit, room: q.room, floor: footprint,
       params: { ...q.shopsParams, 'setback.street': p['setback.street'], 'setback.houses': p.strip, 'depth.building': p.depth, 'width.unit': p['length.least'], 'parking.floor': footprint / need, 'corner.floor': 0 },
       bars: { longest: p['length.most'], apart: p['distance.buildings'], clear: p['setback.houses'], shops: ground },
     });

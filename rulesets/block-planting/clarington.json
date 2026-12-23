@@ -1,0 +1,74 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "block-planting/clarington",
+  "name": "Municipality of Clarington: planting inside blocks",
+  "jurisdiction": "Municipality of Clarington, Ontario",
+  "document": "Municipality of Clarington Zoning By-law 84-63",
+  "sourceVersion": "Consolidation date not stated in the text read",
+  "review": "In-force values only, for Municipality of Clarington only. Where zones differ the largest value is used, and the text names the zones.",
+  "rules": [
+    {
+      "id": "planting.share.min",
+      "title": "Landscaped open space, share of the lot",
+      "unit": "percent",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "s. 17.3.e; s. 16.3.c; s. 14.4.f",
+        "text": "Shops: 20 percent in C2; 10 percent in C1. General commercial, C1: 10 percent. Link townhouses, R3: 40 percent.",
+        "url": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 20
+        },
+        {
+          "when": "use == 'mixed_use'",
+          "value": 10
+        },
+        {
+          "when": "use == 'townhouse'",
+          "value": 40
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    },
+    {
+      "id": "planting.strip.houses",
+      "title": "Planted strip beside houses",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "s. 3.17.a",
+        "text": "Shops: 1.5 m, or a fence 1.8 to 2.4 m high.",
+        "url": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 1.5
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    }
+  ],
+  "sourceUrl": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+}

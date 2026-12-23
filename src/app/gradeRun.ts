@@ -214,6 +214,9 @@ export function computeGrading(q: GradingRequest): GradingRun {
 /** Uses with no buildings or paving to speak of. */
 const SOFT: readonly string[] = ['park', 'landscape', 'conservation', 'stormwater'];
 
+/** The paved places the planting of a block added. */
+const placesOf = (b: { land?: { racks: Polygon[]; patio: Polygon | null } }) => (b.land ? [...b.land.racks, ...(b.land.patio ? [b.land.patio] : [])] : []);
+
 /** Hard surface off the streets: the houses, garages and driveways drawn, and the blocks laid out. A lot no house plan fits keeps its envelope. */
 export function hardSurface(fabric: Pick<FabricResult, 'lots' | 'placed'>): HardSurface {
   const area = (ps: readonly Polygon[]) => ps.reduce((s, p) => s + polygonArea(p), 0), { houses } = housesOf(fabric.lots), housed = new Set(houses.map((h) => h.lot));
@@ -222,8 +225,8 @@ export function hardSurface(fabric: Pick<FabricResult, 'lots' | 'placed'>): Hard
     driveways: houses.reduce((s, h) => s + (h.driveway ? polygonArea(h.driveway) : 0), 0), blocks: 0, uncounted: [],
   };
   for (const b of fabric.placed ?? []) {
-    if (b.plan) out.blocks += area([...b.plan.buildings.map((x) => x.polygon), ...b.plan.parking, ...b.plan.walkways]);
-    else if (b.shops ?? b.flats) { const x = (b.shops ?? b.flats)!; out.blocks += area([...x.buildings.map((y) => y.polygon), ...x.parking, ...x.walkways]); }
+    if (b.plan) out.blocks += area([...b.plan.buildings.map((x) => x.polygon), ...b.plan.parking, ...b.plan.walkways, ...placesOf(b)]);
+    else if (b.shops ?? b.flats) { const x = (b.shops ?? b.flats)!; out.blocks += area([...x.buildings.map((y) => y.polygon), ...x.parking, ...x.walkways, ...placesOf(b)]); }
     else if (b.town) out.blocks += area([...b.town.rows.map((r) => r.polygon), ...b.town.parking, ...b.town.walkways]);
     else if (!SOFT.includes(b.use)) out.uncounted.push(b.label);
   }

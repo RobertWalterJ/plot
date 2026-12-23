@@ -35,7 +35,7 @@
  * - the disclaimer text and the survey reference wording [ASSUMPTION].
  * - text heights and line weights: STYLE_SITE [ASSUMPTION].
  */
-import { bounds, closestOnSegment, difference, intersection, offset, polygon, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { bounds, closestOnSegment, difference, intersection, labelPoint, offset, polygon, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import type { ParkingLayout } from '../generators/parking/index.ts';
 import type { MassingResult } from '../generators/massing/index.ts';
 import { coordArea, ringCentroidLocal, textWidth, type Drawing } from './drawing.ts';
@@ -121,6 +121,8 @@ export interface SitePlanSheetInput {
   widths?: { a: Pt; b: Pt }[];
   /** Extra soft landscape areas; the parking layout's landscape is drawn too. */
   landscape?: Polygon[];
+  /** Trees, hedges and the paved places among them. Trees are drawn at one size. */
+  planting?: { trees: Pt[]; hedges: Polygon[]; snow: Polygon[]; racks: Polygon[]; patio?: Polygon; waste?: Polygon };
   /** Further statistics rows (zoning values the user enters, GFA by use, and so on). */
   extraRows?: StatRow[];
   tgs?: boolean | TgsRow[];
@@ -172,6 +174,8 @@ export interface SitePlanSheetInfo {
   notePack: string[];
 }
 
+/** The radius a tree is drawn at (m): a symbol, not the size of the tree. */
+const TREE_RADIUS = 2.2;
 const f2 = (v: number) => v.toFixed(2);
 const reqText = (cmp: 'min' | 'max', v: number) => `${cmp === 'min' ? 'MIN' : 'MAX'} ${f2(v)}`;
 
@@ -367,6 +371,17 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   if (input.spaces?.stalls.length) {
     for (const p of input.spaces.stalls) s.polygon('parkStalls', p);
     legend.add({ id: 'space', label: input.spaces.label.toUpperCase(), swatch: { kind: 'outline', layer: 'parkStalls' } });
+  }
+  if (input.planting) {
+    const { trees, hedges, snow, racks, patio, waste } = input.planting, r = TREE_RADIUS;
+    for (const p of hedges) { s.polygon('planting', p); hatchPolygon(s, 'hatchPlanting', p, mm(0.8), 45); }
+    if (hedges.length) legend.add({ id: 'hedge', label: 'HEDGE OR SCREEN', swatch: { kind: 'hatch', layer: 'hatchPlanting', outline: 'planting', angle: 45 } });
+    for (const p of snow) { s.polygon('envelopes', p); s.text('envelopes', labelPoint(p), 'SNOW', hL * 0.8, { align: 'center' }); }
+    if (snow.length) legend.add({ id: 'snow', label: 'SNOW STORAGE (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
+    for (const p of [...racks, ...(patio ? [patio] : [])]) s.polygon('sidewalks', p);
+    for (const [p, text] of [[racks[0], 'BIKES'], [patio, 'PATIO'], [waste, 'WASTE']] as const) if (p) { s.polygon('sidewalks', p); s.text('sidewalks', ringCentroidLocal(p.outer), text, hL * 0.7, { align: 'center' }); }
+    for (const t of trees) { s.circle('planting', t, r); s.line('planting', { x: t.x - r / 4, y: t.y }, { x: t.x + r / 4, y: t.y }); s.line('planting', { x: t.x, y: t.y - r / 4 }, { x: t.x, y: t.y + r / 4 }); }
+    if (trees.length) legend.add({ id: 'tree', label: 'PROPOSED TREE', swatch: { kind: 'symbol', layer: 'planting', draw: (sh, c, size) => { sh.circle('planting', c, size * 0.4); } } });
   }
   for (const w of input.widths ?? []) s.dim('dims', w.a, w.b, 0, hB, f2(distance(w.a, w.b)));
 

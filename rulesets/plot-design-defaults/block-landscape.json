@@ -1,0 +1,367 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/block-landscape",
+  "name": "Plot design defaults: landscape inside blocks",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 14, Phase 17",
+  "sourceVersion": "SPEC.md Phase 17, December 2026. See rulesets/OPEN_QUESTIONS.md item Y47.",
+  "review": "Adjustable defaults from municipal guidelines, read December 2026. Advice, not law. The zoning of the site governs.",
+  "rules": [
+    {
+      "id": "design.landscape.tree.stalls",
+      "title": "Block landscape: parking spaces for each tree",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 2.8.7(a)",
+        "text": "One tree for every 5 parking spaces. A guideline. Markham gives the same number; Clarington 1 in 20 (1990).",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 5
+    },
+    {
+      "id": "design.landscape.tree.far",
+      "title": "Block landscape: farthest parking space from a tree",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 2.8.7(c)",
+        "text": "30 m from any stall to a tree. A guideline. Markham gives the same distance.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 30
+    },
+    {
+      "id": "design.landscape.tree.soil",
+      "title": "Block landscape: soil for a medium tree (m3)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 2.5.1",
+        "text": "8, 15 and 24 m3 for a small, medium and large tree, not shared. A guideline; it recommends 15, 30 and 45.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 15
+    },
+    {
+      "id": "design.landscape.soil.depth",
+      "title": "Block landscape: planting soil depth",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 2.5.8",
+        "text": "750 to 1000 mm. A guideline. Plot takes the deeper end.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 1
+    },
+    {
+      "id": "design.landscape.tree.paving",
+      "title": "Block landscape: tree to the edge of paving for vehicles",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 4.4.7(b)",
+        "text": "1.5 m from vehicle hard surfaces. A guideline. Markham gives the same distance from a curb.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 1.5
+    },
+    {
+      "id": "design.landscape.tree.walk",
+      "title": "Block landscape: tree to a walk",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Landscape Design Guidelines for Site Planning (approved by Council 1990-09-11)",
+        "clause": "s. 3.4.11",
+        "text": "Trees and shrubs set back 0.5 m from a curb. A 1990 guideline, used here for walks.",
+        "url": "https://www.clarington.net/media/5tudsyp1/landscape-design-guidelines-exempt.pdf"
+      },
+      "status": "open-question",
+      "value": 0.5
+    },
+    {
+      "id": "design.landscape.tree.building",
+      "title": "Block landscape: tree to a building",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: landscape inside blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y47",
+        "text": "A Plot choice: half the least spacing of medium trees. The study of site plans found no distance on any plan."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.landscape.tree.spacing",
+      "title": "Block landscape: trees along an edge, spacing tried first",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 2.6.2",
+        "text": "One tree for each 12 m of a 3.0 m strip, at most 15 m apart. A guideline.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 12
+    },
+    {
+      "id": "design.landscape.tree.spacing.least",
+      "title": "Block landscape: medium trees, least spacing",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 2.2.8",
+        "text": "6.0 to 12.0 m on centre for medium trees. A guideline.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.landscape.tree.spacing.lawn",
+      "title": "Block landscape: trees in open lawn, spacing",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Markham Trees for Tomorrow Streetscape Manual",
+        "clause": "s. 5.0",
+        "text": "Trees at most 10 m apart. A guideline.",
+        "url": "https://markhammuseum.ca/sites/default/files/2024-06/tree-scape-manual.pdf"
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.landscape.island.width",
+      "title": "Block landscape: planted island in a row of parking, width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 4.4.7(b)",
+        "text": "A tree 1.5 m from paving on both sides needs 3.0 m. Worked out from the guideline; the plans studied have 1.5 to 3.8 m.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.landscape.strip.street",
+      "title": "Block landscape: planted strip where parking meets a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 2.6.5(b)",
+        "text": "A 3.0 m strip along a road with a low hedge, berm, wall or fence 750 to 1000 mm high. A guideline.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.landscape.through.spaces",
+      "title": "Block landscape: parking lot size that needs a planted walk through it",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 3.1.10",
+        "text": "Sites with 200 stalls or more have a 1.5 m walkway in a 3.0 m landscaped zone with shade trees. A guideline.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 200
+    },
+    {
+      "id": "design.landscape.through.strip",
+      "title": "Block landscape: planting beside a walk through a large lot",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 3.1.10",
+        "text": "A landscaped zone 3.0 m wide with shade trees. A guideline. Plot keeps the whole 3.0 m for planting, so the trees have their distance to paving.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.landscape.amenity.home",
+      "title": "Block landscape: shared outdoor space for each apartment",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington site plan guidelines",
+        "clause": "s. 4.2",
+        "text": "4.0 m2 a home outdoors. A guideline. Milton has the same figure in force in one apartment zone."
+      },
+      "status": "open-question",
+      "value": 4
+    },
+    {
+      "id": "design.landscape.amenity.least",
+      "title": "Block landscape: smallest shared outdoor space that counts",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Milton Zoning By-law 016-2014",
+        "clause": "Table 6A, footnote 4",
+        "text": "Areas of at least 50 m2 and 6.0 m wide. In force in Milton only."
+      },
+      "status": "open-question",
+      "value": 50
+    },
+    {
+      "id": "design.landscape.amenity.width",
+      "title": "Block landscape: narrowest shared outdoor space that counts",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Milton Zoning By-law 016-2014",
+        "clause": "Table 6A, footnote 4",
+        "text": "Areas of at least 50 m2 and 6.0 m wide. In force in Milton only."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.landscape.snow.share",
+      "title": "Block landscape: snow storage, share of all hard surface",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 4.4.3",
+        "text": "15 percent of all hard surfaces. A guideline. Clarington gives 2 percent of paved parking and roads.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 0.15
+    },
+    {
+      "id": "design.landscape.snow.width",
+      "title": "Block landscape: narrowest snow storage area",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: landscape inside blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y47",
+        "text": "A Plot choice; no source gives a width."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.landscape.bicycle.length",
+      "title": "Block landscape: bicycle rack for two, length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 3.3.13(a)",
+        "text": "1.8 by 1.2 m for one rack holding two bicycles. A guideline.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 1.8
+    },
+    {
+      "id": "design.landscape.bicycle.width",
+      "title": "Block landscape: bicycle rack for two, width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 3.3.13(a)",
+        "text": "1.8 by 1.2 m for one rack holding two bicycles. A guideline.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 1.2
+    },
+    {
+      "id": "design.landscape.bicycle.far",
+      "title": "Block landscape: bicycle rack to a main door",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 3.3.15(c)",
+        "text": "At most 10 m from the main entrance. A guideline.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.landscape.waste.width",
+      "title": "Block landscape: waste enclosure, width along a row of parking",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: landscape inside blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y47",
+        "text": "A Plot choice: one parking row deep and 3 m wide. No source gives a size."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.landscape.patio.width",
+      "title": "Block landscape: shop patio, width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: landscape inside blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y47",
+        "text": "A Plot choice; drawn only where the land beside a shop front holds it."
+      },
+      "status": "open-question",
+      "value": 5
+    },
+    {
+      "id": "design.landscape.patio.depth",
+      "title": "Block landscape: shop patio, depth",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: landscape inside blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y47",
+        "text": "A Plot choice; drawn only where the land beside a shop front holds it."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.landscape.walk.width",
+      "title": "Block landscape: narrowest walk",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+        "clause": "s. 80.23, para. 1",
+        "text": "Exterior paths of travel have a minimum clear width of 1,500 mm. The Building Code has 1.1 m; which one governs a walk is for a code consultant. Read in a study of site plans, not checked again against e-Laws.",
+        "url": "https://www.ontario.ca/laws/regulation/110191"
+      },
+      "status": "open-question",
+      "value": 1.5
+    }
+  ]
+}

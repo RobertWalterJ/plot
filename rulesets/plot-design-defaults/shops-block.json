@@ -143,12 +143,12 @@
       "unit": "m",
       "comparator": "min",
       "citation": {
-        "document": "Plot design defaults: shops blocks",
-        "clause": "Plot design default, see OPEN_QUESTIONS Y44",
-        "text": "A Plot choice; no source read."
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 3.1.4(b)",
+        "text": "1.8 m clear beside perpendicular parking stalls, which allows for vehicle overhang. A Town of Oakville guideline; Clarington gives the same width."
       },
       "status": "open-question",
-      "value": 2.1
+      "value": 1.8
     },
     {
       "id": "design.shops.corner.floor",

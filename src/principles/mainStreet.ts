@@ -9,8 +9,12 @@
  * Every dimension comes from rulesets/plot-design-defaults/main-street.json, with its source. Pure functions.
  */
 import data from '../../rulesets/plot-design-defaults/main-street.json' with { type: 'json' };
-import { difference, intersection, offset, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
+import type { RowStandards } from '../generators/parking/index.ts';
+import { difference, intersection, offset, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
+import type { Crossing } from './blockWalks.ts';
+import { fillRows, type CellKind } from './parkingRows.ts';
+import type { PlantingRoom } from './shopsBlock.ts';
 
 export const MAIN_STREET_DEFAULTS: LoadedRuleset = loadRuleset(data);
 
@@ -46,6 +50,13 @@ export interface MainStreetPlan {
   doors: { at: Pt; out: Pt }[];
   /** The parking behind the buildings, as one bay. */
   bays: Polygon[];
+  /** Parking spaces, accessible spaces, access aisles, loading and waste, all part of `parking`. Empty where the block gives no sizes. */
+  stalls: Polygon[]; accessible: Polygon[]; accessAisles: Polygon[]; loading: Polygon | null; waste: Polygon | null;
+  /** Marked crossings of the aisle, which are part of `parking`. */
+  crossings: Crossing[];
+  /** The middle of each planted island, where a tree goes. */
+  islandTrees: Pt[];
+  longestRun: number;
   /** Front setback, rear yard and other open land. */
   yard: Polygon[];
   /** Share of the front lined with buildings. */
@@ -65,6 +76,8 @@ export interface MainStreetInput {
   /** Shop fronts to open, counted from the junction; the ground floor past them is homes. Every front where left out. */
   open?: number;
   params: MainStreetParams;
+  /** Sizes for the parking behind, drawn space by space; one paved court where left out. */
+  court?: { rows: RowStandards; walk: number; loading: { length: number; width: number }; /** Islands, waste and the strip beside a street; none is kept where null. */ room: Pick<PlantingRoom, 'island' | 'every' | 'street' | 'waste' | 'houses'> | null };
 }
 
 const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y;
@@ -105,7 +118,10 @@ export function mainStreetBlock(input: MainStreetInput, reserve = 0): MainStreet
     const q = (x: number, y: number) => pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y);
     return polygon([q(x0, y0), q(x1, y0), q(x1, y1), q(x0, y1)]);
   };
-  const inside = (r: Polygon) => intersection([r], [block]);
+  const inside = (r: Polygon) => intersection([r], [block]), inside2 = (rs: Polygon[]) => intersection(union(rs), [block]);
+  const world = (x: number, y: number) => pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y), centroidOf = (r: Polygon) => pt(r.outer.reduce((s, q) => s + q.x, 0) / r.outer.length, r.outer.reduce((s, q) => s + q.y, 0) / r.outer.length);
+  /** Where the passages to the parking start. */
+  const ways: number[] = [];
   const xs = block.outer.map((q) => dot(pt(q.x - f.a.x, q.y - f.a.y), f.u)), far = Math.max(...xs), near = Math.min(...xs);
   const back = p['setback.mixed'] + p['depth.mixed'], court = back + p['depth.parking'];
   // Buildings keep a little inside the sides, which may lean where the side street does.
@@ -167,23 +183,54 @@ export function mainStreetBlock(input: MainStreetInput, reserve = 0): MainStreet
     if (length - x > unit + p['width.passage']) {
       if (!fromSide && driveAt === null && x >= p['spacing.drive']) continue;
       walkways.push(...inside(rect(x, x + p['width.passage'], f.lead, back)));
+      ways.push(x);
       x += p['width.passage']; passages++;
     }
   }
   // Where the buildings would close the whole front, the last one gives up room for a walk to the parking behind.
   const pass = reserve ? inside(rect(last, last + p['width.passage'], f.lead, back)) : [];
-  if (reserve) walkways.push(...pass);
+  if (reserve) { walkways.push(...pass); ways.push(last); }
   else if (!passages) { const open = mainStreetBlock(input, p['width.passage']); if (open) return open; }
   if (!buildings.length) return null;
+  /** The parking behind: a walk along the buildings, then two rows on one aisle, with a walk through the near row in line with a passage. */
+  function spaces(c: NonNullable<MainStreetInput['court']>) {
+    const q = c.rows, room = c.room, hedge = Math.max(3, room?.houses ?? 0), deepest = Math.max(...block.outer.map((v) => dot(pt(v.x - f.a.x, v.y - f.a.y), f.n))), need = 2 * q.length + q.aisle;
+    // The walk comes out of the rear yard, which keeps its planted strip.
+    const w = back + c.walk + need + hedge <= deepest ? c.walk : 0, y0 = back + w, a0 = y0 + q.length, a1 = a0 + q.aisle;
+    const edge = (x: number) => (sideStreet(x) ? room?.street ?? 0 : hedge), t = trim(near + edge(near), far - edge(far), y0, a1 + q.length, c.loading.length + 2 * q.width);
+    if (!t) return null;
+    const std = room ? { ...q, islandWidth: Math.max(q.islandWidth, room.island), islandEvery: Math.min(...[q.islandEvery, room.every].filter((n) => n > 0), 1e6) } : q;
+    const lx1 = t.b, lx0 = lx1 - c.loading.length, bin = room?.waste ?? 0;
+    // A walk through the near row, at the passage nearest the middle of the lot.
+    const middle = (t.a + t.b) / 2, at = [...ways].sort((m, n) => Math.abs(m - middle) - Math.abs(n - middle)).find((m) => m >= t.a && m + c.walk <= lx0 - bin);
+    const gaps = [...(at !== undefined ? [{ lo: at, hi: at + c.walk }] : []), ...(driveAt !== null ? [{ lo: driveAt - (w ? 0 : c.walk), hi: driveAt + drive }] : [])];
+    const filled = fillRows([{ lo: t.a, hi: lx0 - bin, gaps }, { lo: t.a, hi: t.b }], std);
+    const cells = filled.flatMap((row, i) => row.map((k) => ({ kind: k.kind, x0: k.lo, x1: k.hi, polygon: rect(k.lo, k.hi, i ? a1 : y0, i ? a1 + q.length : a0) }))).filter((k) => totalArea(intersection([k.polygon], [block])) > polygonArea(k.polygon) - 0.05);
+    const of = (...k: CellKind[]) => cells.filter((z) => k.includes(z.kind)).map((z) => z.polygon), loading = rect(lx0, lx1, a0 - c.loading.width, a0), waste = bin ? rect(lx0 - bin, lx0, y0, a0) : null;
+    const aisle = rect(sideStreet(near) ? near - 1 : t.a, sideStreet(far) ? far + 1 : t.b, a0, a1), stalls = of('space', 'accessible'), accessAisles = of('access-aisle');
+    const crossings: Crossing[] = at === undefined ? [] : [{ polygon: rect(at, at + c.walk, a0, a1), from: world(at + c.walk / 2, a0), to: world(at + c.walk / 2, a1), width: c.walk }];
+    // Where the drive comes through the front, the walk along the buildings crosses it.
+    if (w && driveAt !== null) crossings.push({ polygon: rect(driveAt, driveAt + drive, back, y0), from: world(driveAt, back + w / 2), to: world(driveAt + drive, back + w / 2), width: w });
+    const last = cells.reduce((m, k) => Math.max(m, k.x1), t.a);
+    let run = 0, longest = 0, x = -Infinity;
+    for (const k of cells) { run = k.kind === 'island' ? 0 : (Math.abs(k.x0 - x) < 0.01 ? run : 0) + (k.kind === 'access-aisle' ? 0 : 1); x = k.x1; longest = Math.max(longest, run); }
+    return {
+      y0, stalls, accessible: of('accessible'), accessAisles, loading, waste, crossings, longestRun: longest, islandTrees: cells.filter((k) => k.kind === 'island').map((k) => centroidOf(k.polygon)),
+      paved: inside2([aisle, ...stalls, ...accessAisles, loading, ...(waste ? [waste] : []), ...(driveAt !== null ? [rect(driveAt, driveAt + drive, back, a0)] : [])]),
+      walks: inside2([...(w ? [rect(Math.min(t.a, ...ways), Math.max(last, t.b, ...ways.map((m) => m + p['width.passage'])), back, y0)] : []), ...(at !== undefined ? [rect(at, at + c.walk, y0, a0)] : [])]),
+    };
+  }
   const bodies = buildings.map((b) => b.polygon);
   let parking = inside(rect(near - 1, far + 1, back, court));
   // A strip between the parking and a side lot line that is not a street, for planting and a fence.
   if (!sideStreet(far)) parking = difference(parking, [rect(far - 3, far + 1, back, court)]);
   if (!sideStreet(near)) parking = difference(parking, [rect(near - 1, near + 3, back, court)]);
-  if (driveAt !== null) parking = [...parking, ...inside(rect(driveAt, driveAt + drive, f.lead, back))];
+  const drawn = input.court ? spaces(input.court) : null;
+  if (drawn) { parking = drawn.paved; walkways.push(...difference(drawn.walks, [...bodies, ...drawn.paved, ...walkways])); }
+  if (driveAt !== null) parking = drawn ? union([...parking, ...inside(rect(driveAt, driveAt + drive, f.lead, drawn.y0))]) : [...parking, ...inside(rect(driveAt, driveAt + drive, f.lead, back))];
   const yard = difference([block], [...bodies, ...parking, ...walkways]);
   const lined = buildings.reduce((s, b) => s + polygonArea(b.polygon) / (b.kind === 'mixed_use' ? p['depth.mixed'] : p['depth.liveWork']), 0);
-  return { buildings, parking, walkways, doors, bays: difference(parking, driveAt !== null ? [rect(driveAt, driveAt + drive, f.lead - 1, back)] : []).filter((q) => polygonArea(q) > 1), yard, built: Math.min(1, lined / f.length), shops: buildings.reduce((s, b) => s + b.shops, 0), liveWork: buildings.filter((b) => b.kind === 'live_work').length };
+  return { buildings, parking, walkways, doors, stalls: drawn?.stalls ?? [], accessible: drawn?.accessible ?? [], accessAisles: drawn?.accessAisles ?? [], loading: drawn?.loading ?? null, waste: drawn?.waste ?? null, crossings: drawn?.crossings ?? [], islandTrees: drawn?.islandTrees ?? [], longestRun: drawn?.longestRun ?? 0, bays: difference(parking, driveAt !== null ? [rect(driveAt, driveAt + drive, f.lead - 1, back)] : []).filter((q) => polygonArea(q) > 1), yard, built: Math.min(1, lined / f.length), shops: buildings.reduce((s, b) => s + b.shops, 0), liveWork: buildings.filter((b) => b.kind === 'live_work').length };
 }
 
 /** A street beside a block: its line and right-of-way width. */
@@ -193,14 +240,14 @@ export interface BesideStreet { points: readonly Pt[]; width: number }
  * Lay a block out on the widest street beside it. The front steps down from the site entry nearest the block, so blocks
  * facing each other across the street match. Null where no street passes the block.
  */
-export function mainStreetOn(block: Polygon, streets: readonly BesideStreet[], entries: readonly Pt[], params: MainStreetParams, open?: number): MainStreetPlan | null {
+export function mainStreetOn(block: Polygon, streets: readonly BesideStreet[], entries: readonly Pt[], params: MainStreetParams, open?: number, court?: MainStreetInput['court']): MainStreetPlan | null {
   const o = block.outer, c = pt(o.reduce((s, q) => s + q.x, 0) / o.length, o.reduce((s, q) => s + q.y, 0) / o.length);
   // A side is on a street when its middle is at the street line.
   const beside = streets.filter((s) => o.some((a, i) => { const b = o[(i + 1) % o.length]!; return Math.hypot(b.x - a.x, b.y - a.y) > params['width.shop'] && nearest(pt((a.x + b.x) / 2, (a.y + b.y) / 2), s.points) < s.width / 2 + 1.5; }));
   const front = [...beside].sort((a, b) => b.width - a.width || nearest(c, a.points) - nearest(c, b.points))[0];
   if (!front) return null;
   const junction = [...entries].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0] ?? front.points[0]!;
-  return mainStreetBlock({ block, street: front.points, junction, others: beside.filter((s) => s !== front).map((s) => s.points), params, ...(open !== undefined ? { open } : {}) });
+  return mainStreetBlock({ block, street: front.points, junction, others: beside.filter((s) => s !== front).map((s) => s.points), params, ...(open !== undefined ? { open } : {}), ...(court ? { court } : {}) });
 }
 
 /** Shop floor of each front a plan has open, from the junction outward (m2). */

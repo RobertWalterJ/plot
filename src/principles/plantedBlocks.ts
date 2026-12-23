@@ -1,0 +1,65 @@
+/**
+ * Laid-out blocks with their planting (SPEC Phase 17). Each kind of block is laid out with room for trees first, more
+ * islands are added until the trees by the parking are there, and the same block is laid out with parking favoured, so
+ * the person sees what the planting cost. Pure functions.
+ */
+import { totalArea } from '../geometry/index.ts';
+import type { RowStandards } from '../generators/parking/index.ts';
+import { apartmentBlock, type ApartmentPlan } from './apartmentBlock.ts';
+import { planLandscape, plantingRoom, withTrees, type BlockLandscape, type LandscapeParams, type LandscapeUse, type TownRules } from './blockLandscape.ts';
+import type { Crossing } from './blockWalks.ts';
+import type { MainStreetPlan, MainStreetInput, BesideStreet } from './mainStreet.ts';
+import { shopsBlock, type ParkingEdit, type ShopsInput, type ShopsPlan } from './shopsBlock.ts';
+import { TOWNHOUSE_DEFAULTS, type TownhousePlan } from './townhouseBlock.ts';
+import type { Polygon } from '../geometry/index.ts';
+
+type Open = { yard: Polygon[]; walkways: Polygon[]; green?: Polygon[]; crossings?: Crossing[] };
+export interface PlantingRules {
+  params: LandscapeParams; town: TownRules;
+  /** Join the public walkways that end at the block to its own walks, before anything is planted in their way. */
+  join?: <T extends Open>(plan: T) => T;
+}
+const joined = <T extends Open>(r: PlantingRules, plan: T | null): T | null => (plan && r.join ? r.join(plan) : plan);
+/** What the planting took, against the same block with parking favoured. */
+export interface PlantingCost { spaces: number; homes: number; floor: number }
+type Ground = { block: Polygon; streets: readonly BesideStreet[] };
+
+const planted = <T extends { yard: Polygon[]; walkways: Polygon[] }>(g: Ground, use: LandscapeUse, r: PlantingRules, plan: T, lay: Parameters<typeof planLandscape>[0]['lay'], more: { homes: number; shops: boolean; green?: Parameters<typeof planLandscape>[0]['green'] }): BlockLandscape =>
+  planLandscape({ block: g.block, use, streets: g.streets, params: r.params, town: r.town, lay, ...more });
+/** The plan with the open land and walks the planting left it. */
+const withLand = <T extends { yard: Polygon[]; walkways: Polygon[] }>(plan: T, land: BlockLandscape): T => ({ ...plan, yard: land.yard, walkways: land.walkways });
+
+export function plantedShops(input: ShopsInput, rules: PlantingRules, withCost = true): { plan: ShopsPlan; land: BlockLandscape; cost: PlantingCost | null } | null {
+  const favour = input.edit?.favour, lay = (every: number, f = favour) => joined(rules, shopsBlock({ ...input, room: plantingRoom(rules.params, rules.town, { every, ...(f ? { favour: f } : {}) }) }));
+  const best = withTrees(lay, (p) => planted(input, 'commercial', rules, p, { ...p, bodies: p.buildings.map((b) => b.polygon) }, { homes: 0, shops: true }), !favour);
+  if (!best) return null;
+  const bare = withCost && !favour ? lay(0, 'parking') : null;
+  return { plan: withLand(best.plan, best.land), land: best.land, cost: bare && { spaces: bare.stalls.length - best.plan.stalls.length, homes: 0, floor: Math.round(bare.floor - best.plan.floor) } };
+}
+
+export function plantedFlats(input: Parameters<typeof apartmentBlock>[0], rules: PlantingRules): { plan: ApartmentPlan; land: BlockLandscape; cost: PlantingCost | null } | null {
+  const favour = input.edit?.favour, lay = (every: number, homes: number, f = favour) => joined(rules, apartmentBlock({ ...input, room: plantingRoom(rules.params, rules.town, { homes, every, ...(f ? { favour: f } : {}) }) }));
+  const grow = (homes: number) => withTrees((every) => lay(every, homes), (p) => planted(input, 'apartment', rules, p, { ...p, bodies: p.buildings.map((b) => b.polygon) }, { homes: p.homes, shops: p.buildings.some((b) => b.front) }), !favour);
+  // Open land already there may hold the shared space; only where it does not does the building give way to it.
+  let best = grow(0);
+  if (best && best.land.checks.some((c) => c.item === 'amenity' && c.status === 'below') && (!favour || rules.town['amenity.home'])) best = grow(best.plan.homes) ?? best;
+  if (!best) return null;
+  const bare = favour ? null : lay(0, 0, 'parking');
+  return { plan: withLand(best.plan, best.land), land: best.land, cost: bare && { spaces: bare.stalls.length - best.plan.stalls.length, homes: bare.homes - best.plan.homes, floor: 0 } };
+}
+
+/** The parking court of a main street block, with or without room for trees. */
+export function plantedMain(g: Ground & { rows: RowStandards | null; walk: number; loading: { length: number; width: number }; edit?: ParkingEdit }, rules: PlantingRules, lay: (court?: MainStreetInput['court']) => MainStreetPlan | null): { plan: MainStreetPlan; land: BlockLandscape; cost: PlantingCost | null } | null {
+  const favour = g.edit?.favour, court = (every: number, f = favour): MainStreetInput['court'] | undefined => (g.rows ? { rows: g.rows, walk: g.walk, loading: g.loading, room: plantingRoom(rules.params, rules.town, { every, ...(f ? { favour: f } : {}) }) } : undefined);
+  const best = withTrees((every) => joined(rules, lay(court(every))), (p) => planted(g, 'mixed_use', rules, p, { ...p, bodies: p.buildings.map((b) => b.polygon), racksFor: p.buildings.filter((b) => b.kind === 'mixed_use').map((b) => b.polygon) }, { homes: 0, shops: p.shops > 0 }), !favour && !!g.rows);
+  if (!best) return null;
+  const bare = favour || !g.rows ? null : lay(court(0, 'parking'));
+  return { plan: withLand(best.plan, best.land), land: best.land, cost: bare && { spaces: bare.stalls.length - best.plan.stalls.length, homes: 0, floor: 0 } };
+}
+
+export function plantedTown(g: Ground, rules: PlantingRules, own: TownhousePlan): { plan: TownhousePlan; land: BlockLandscape } {
+  const plan = joined(rules, own)!;
+  const c = TOWNHOUSE_DEFAULTS.rules.get('design.townhouse.amenity')!.rule.citation;
+  const land = planted(g, 'townhouse', rules, plan, { ...plan, bodies: plan.rows.map((r) => r.polygon), doors: plan.rows.flatMap((r) => r.doors) }, { homes: plan.homes, shops: false, green: { area: totalArea(plan.green), needed: plan.greenNeeded, source: `${c.document}, ${c.clause}` } });
+  return { plan: withLand(plan, land), land };
+}

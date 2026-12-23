@@ -1,0 +1,132 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "block-planting/milton",
+  "name": "Town of Milton: planting inside blocks",
+  "jurisdiction": "Town of Milton, Ontario",
+  "document": "Town of Milton Zoning By-law 016-2014",
+  "sourceVersion": "Consolidation dated March 2026",
+  "review": "In-force values only, for Town of Milton only. Where zones differ the largest value is used, and the text names the zones.",
+  "rules": [
+    {
+      "id": "planting.share.min",
+      "title": "Landscaped open space, share of the lot",
+      "unit": "percent",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "Town of Milton Zoning By-law 016-2014",
+        "clause": "s. 7, Table 7D; s. 6.2, Table 6F; s. 6.2, Tables 6D and 6E; s. 6.2, Table 6C",
+        "text": "Shops: 15 percent (C2, C3, C5, C6). Mixed use: 20 percent; 30 for a residential building. Apartments: 35 percent (RMD2, RHD, RO). Multiple dwellings: 30 percent (RMD1).",
+        "url": "https://media-003-ca.cdn.govstack.com/milton-ca/media/vxlktkse/zoning-by-law-016-2014.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 15
+        },
+        {
+          "when": "use == 'mixed_use'",
+          "value": 20
+        },
+        {
+          "when": "use == 'apartment'",
+          "value": 35
+        },
+        {
+          "when": "use == 'townhouse'",
+          "value": 30
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    },
+    {
+      "id": "planting.strip.street",
+      "title": "Planted strip along a street",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "Town of Milton Zoning By-law 016-2014",
+        "clause": "s. 7, Table 7D",
+        "text": "Shops: 4.5, 1.0, 4.5 and 3.0 m in C2, C3, C5 and C6.",
+        "url": "https://media-003-ca.cdn.govstack.com/milton-ca/media/vxlktkse/zoning-by-law-016-2014.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 4.5
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    },
+    {
+      "id": "planting.strip.houses",
+      "title": "Planted strip beside houses",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "Town of Milton Zoning By-law 016-2014",
+        "clause": "s. 7, Table 7D",
+        "text": "Shops: 4.0, 4.0, 6.0 and 4.0 m in C2, C3, C5 and C6.",
+        "url": "https://media-003-ca.cdn.govstack.com/milton-ca/media/vxlktkse/zoning-by-law-016-2014.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 6
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    },
+    {
+      "id": "planting.amenity.home",
+      "title": "Shared outdoor space for each home",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "Town of Milton Zoning By-law 016-2014",
+        "clause": "s. 6.1, Table 6A",
+        "text": "4 m2 a home outdoors at grade (RO zone).",
+        "url": "https://media-003-ca.cdn.govstack.com/milton-ca/media/vxlktkse/zoning-by-law-016-2014.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'apartment'",
+          "value": 4
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the by-law. Zones differ: check the zone of the site."
+    }
+  ],
+  "sourceUrl": "https://media-003-ca.cdn.govstack.com/milton-ca/media/vxlktkse/zoning-by-law-016-2014.pdf"
+}

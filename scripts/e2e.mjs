@@ -1114,6 +1114,17 @@ try {
       await pg.getByTestId('parking-reset').click();
       await settledBlocks();
       check((await count()) === was, 'resetting the parking gives it back to Plot');
+      // Planting comes first by default, says what it took, and gives way on request.
+      const trees = async () => Number(await pg.getByTestId('planting-trees').innerText()), planted = await trees();
+      await pg.getByTestId('card-planting').locator('summary').click();
+      check(planted > 0 && /no rule found/.test(await pg.getByTestId('planting-check-run').innerText()), `a laid-out block has trees (${planted}) and says where no rule was found`);
+      const cost = await pg.getByTestId('planting-cost').count() ? await pg.getByTestId('planting-cost').innerText() : 'nothing';
+      await pg.getByTestId('planting-favour').selectOption('parking');
+      await settledBlocks();
+      check((await count()) >= was && (await pg.getByTestId('planting-cost').count()) === 0, `with parking first the block has ${await count()} spaces, not ${was} (planting took: ${cost})`);
+      await pg.getByTestId('planting-favour').selectOption('');
+      await settledBlocks();
+      check((await count()) === was && (await trees()) === planted, 'planting first gives the same layout back');
     }
     await pg.keyboard.press('Escape');
     check(errs.length === 0, `no page errors in the block list (${errs.join('; ')})`);

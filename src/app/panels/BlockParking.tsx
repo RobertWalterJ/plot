@@ -9,7 +9,8 @@ export function BlockParking({ block }: { block: PlacedBrief }) {
   const own = useStore((s) => s.doc.planned.find((p) => p.id === block.id)?.parking), set = useStore((s) => s.setPlannedParking), lot = block.shops ?? block.flats;
   // Open while the person works in it, even when a box is cleared to type a new number.
   const [open, setOpen] = useState(!!own);
-  if (!lot) return null;
+  // The parking behind a main street is drawn to the depth of its court, so there is a count and nothing to set.
+  if (!lot) return block.plan?.stalls.length ? <dl className="facts"><dt>Parking behind</dt><dd data-testid="main-parking">{n0(block.plan.stalls.length)} spaces</dd></dl> : null;
   const notes = [...lot.editNotes, ...(own ? lot.notes : [])];
   return (
     <div data-testid="card-parking">
