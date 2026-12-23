@@ -33,12 +33,18 @@ describe('design review', () => {
   it('checks park frontage, the walk to a park, and lots that back onto one', () => {
     expect(item(run({}), 'park.walk')!.ok).toBe(false);
     const good = run({ parks: [box(10, 10, 60, 90)] });
-    expect(good.filter((x) => !x.ok)).toEqual([]);
+    expect(good.filter((x) => !x.ok && x.id !== 'lots.house')).toEqual([]);
     const far = run({ parks: [box(500, 10, 540, 110)] });
     expect(item(far, 'park.walk')!.ok).toBe(false);
     expect(item(far, 'park.streets')!.ok).toBe(false);
     const backs = run({ parks: [box(20, -90, 60, -40)] });
     expect(item(backs, 'lots.onPark')!.ok).toBe(false);
+  });
+
+  it('names the lots no house plan fits', () => {
+    const r = item(run({ lots: [{ ...lot(box(20, -20, 26, -10), 1, [pt(20, -20), pt(26, -20)]), id: 'x', number: 7, kind: 'detached', frontage: 6, status: 'pass' }] }), 'lots.house')!;
+    expect(r.ok).toBe(false);
+    expect(r.text).toContain('1 lot: 7');
   });
 
   it('checks a pond for public frontage and a school for a street and a park beside it', () => {

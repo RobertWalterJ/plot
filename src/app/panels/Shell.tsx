@@ -532,7 +532,7 @@ export function Legend() {
       ...uses.map((u): [string, string] => [LAND_LABELS[u], landFill(C, u)]),
       ...(fabric?.remnants.some((r) => !r.use) ? [['Leftover land', 'var(--fill-remnant)'] as [string, string]] : []),
     ];
-  const toggle = (label: string, key: 'showNumbers' | 'showEnvelopes' | 'showCentrelines' | 'showEdgeDims' | 'showBlockLabels', testId: string) => (
+  const toggle = (label: string, key: 'showNumbers' | 'showEnvelopes' | 'showCentrelines' | 'showEdgeDims' | 'showBlockLabels' | 'showHouses', testId: string) => (
     <label className="check" key={key}><input type="checkbox" checked={show[key]} onChange={(e) => show.setShow({ [key]: e.target.checked })} data-testid={testId} /> {label}</label>
   );
   return (
@@ -554,6 +554,7 @@ export function Legend() {
           {colour === 'status' && <p className="muted small">Plain: passes. One hatch: flex. Cross-hatch: relief.</p>}
           <h3>On the plan</h3>
           {mode === 'subdivision' && toggle('Lot numbers', 'showNumbers', 'opt-numbers')}
+          {mode === 'subdivision' && toggle('Houses', 'showHouses', 'opt-houses')}
           {mode === 'subdivision' && toggle('Building envelopes', 'showEnvelopes', 'opt-envelopes')}
           {mode === 'subdivision' && toggle('Street centrelines', 'showCentrelines', 'opt-centrelines')}
           {mode === 'subdivision' && toggle('Block labels', 'showBlockLabels', 'opt-blocklabels')}

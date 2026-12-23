@@ -34,13 +34,13 @@ export interface BasemapSettings {
 export const defaultBasemap = (): BasemapSettings => ({ on: false, provider: 'osm', opacity: 0.7, customUrl: '', customAttribution: '' });
 
 /** What the plan draws on request. Each is off until asked for; selection, hover, or a problem can still bring it up. */
-export interface PlanShow { showNumbers: boolean; showEnvelopes: boolean; showCentrelines: boolean; showEdgeDims: boolean; showBlockLabels: boolean }
+export interface PlanShow { showNumbers: boolean; showEnvelopes: boolean; showCentrelines: boolean; showEdgeDims: boolean; showBlockLabels: boolean; /** Houses on the lots of the mock-up: on until switched off, and drawn only once close enough to read. */ showHouses: boolean }
 interface Saved extends PlanShow { theme: ThemePref; kHintSeen: boolean; basemap: BasemapSettings }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 export function loadUi(storage: Store | undefined = globalThis.localStorage): Saved {
-  const d: Saved = { theme: 'system', showNumbers: false, showEnvelopes: false, showCentrelines: false, showEdgeDims: false, showBlockLabels: false, kHintSeen: false, basemap: defaultBasemap() };
+  const d: Saved = { theme: 'system', showNumbers: false, showEnvelopes: false, showCentrelines: false, showEdgeDims: false, showBlockLabels: false, showHouses: true, kHintSeen: false, basemap: defaultBasemap() };
   try {
     const raw = storage?.getItem(UI_KEY);
     if (!raw) return d;
@@ -54,6 +54,7 @@ export function loadUi(storage: Store | undefined = globalThis.localStorage): Sa
       showCentrelines: fresh && r.showCentrelines === true,
       showEdgeDims: fresh && r.showEdgeDims === true,
       showBlockLabels: fresh && r.showBlockLabels === true,
+      showHouses: r.showHouses !== false,
       kHintSeen: r.kHintSeen === true,
       basemap: {
         on: false,
@@ -68,7 +69,7 @@ export function loadUi(storage: Store | undefined = globalThis.localStorage): Sa
   }
 }
 
-const pick = (s: Saved): Saved => ({ theme: s.theme, showNumbers: s.showNumbers, showEnvelopes: s.showEnvelopes, showCentrelines: s.showCentrelines, showEdgeDims: s.showEdgeDims, showBlockLabels: s.showBlockLabels, kHintSeen: s.kHintSeen, basemap: s.basemap });
+const pick = (s: Saved): Saved => ({ theme: s.theme, showNumbers: s.showNumbers, showEnvelopes: s.showEnvelopes, showCentrelines: s.showCentrelines, showEdgeDims: s.showEdgeDims, showBlockLabels: s.showBlockLabels, showHouses: s.showHouses, kHintSeen: s.kHintSeen, basemap: s.basemap });
 
 export function persistUi(s: Saved, storage: Store | undefined = globalThis.localStorage): void {
   try { storage?.setItem(UI_KEY, JSON.stringify({ v: 2, ...s })); } catch { /* best effort */ }

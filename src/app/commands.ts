@@ -73,6 +73,7 @@ export const SETTINGS: { label: string; keywords?: string; reveal: Reveal }[] = 
   { label: 'Plan scale', reveal: { step: 6, more: 'sheet-setup', focus: 'export-scale-select' } },
   { label: 'Title block: project title', reveal: { step: 6, more: 'sheet-setup', focus: 'export-project' } },
   { label: 'Lot numbers on the mock-up', reveal: { legend: true, focus: 'opt-numbers' } },
+  { label: 'Houses on the mock-up', reveal: { legend: true, focus: 'opt-houses' } },
   { label: 'Building envelopes on the mock-up', reveal: { legend: true, focus: 'opt-envelopes' } },
 ];
 
@@ -204,6 +205,7 @@ export function buildCommands(): Command[] {
   add('Interface', 'Boundary dimensions on the plan: show or hide', () => ui().setShow({ showEdgeDims: !ui().showEdgeDims }), { keywords: 'edge lengths' });
   add('Interface', 'Block labels on the plan: show or hide', () => ui().setShow({ showBlockLabels: !ui().showBlockLabels }));
   add('Interface', 'Lot numbers on the plan: show or hide', () => ui().setShow({ showNumbers: !ui().showNumbers }));
+  add('Interface', 'Houses on the plan: show or hide', () => ui().setShow({ showHouses: !ui().showHouses }), { keywords: 'homes footprints garages driveways' });
   add('Interface', 'Building envelopes on the plan: show or hide', () => ui().setShow({ showEnvelopes: !ui().showEnvelopes }));
   add('Interface', 'Show or hide the legend', () => ui().setLegend(!ui().legendOpen));
   add('Interface', 'Hide or show the step card', () => ui().setCardOpen(!ui().cardOpen));

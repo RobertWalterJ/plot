@@ -380,6 +380,18 @@ An option for blocks served by a public rear lane, as several of the sampled dra
 - **Reporting.** Lanes are public right-of-way: they appear in the land use schedule as a road row with width and length, count in road area, and are drawn and labelled on the draft plan sheet like other streets. A lane is not frontage for a lot's by-law frontage and is not public access for a park (section 22.1) unless the ruleset says otherwise.
 - **Checks only where a ruleset supplies the value:** maximum lane length, lane spacing from intersections, waste collection and fire access by lane. Otherwise each is listed as "not checked: no standard loaded".
 
+### 7.6 Houses on lots (December 2026)
+
+A lot is only good if an ordinary house fits it. Plot puts a house, garage and driveway on every detached, semi-detached and street townhouse lot (`principles/houses.ts`).
+
+- **Plans, not shapes.** Builders bring a few plans to each lot width and repeat them, so a lot takes a plan from a short list (`principles/houseModels.json`). A house is always rectangular with a step or two. Two shallow plans are kept for short lots, used only where no usual plan fits. It is never bent to follow a slanted lot line, and a deeper lot gets a deeper yard, not a deeper house.
+- **The by-law first.** The house stays inside the lot's envelope (yards, building length, easements) and under the lot coverage of the ruleset. Everything else is a design default (`plot-design-defaults/houses.json`, OPEN_QUESTIONS Y37).
+- **Siting.** The house stands square to the street at the front yard, and moves back up to 3 m where that lets it fit. The garage is on one side with the entrance beside it, its door at least 6 m from the lot line. Neighbours are mirrored so driveways pair up. A corner garage is on the side away from the other street. Attached homes stand on their shared wall and share a plan.
+- **Variety.** At least three plans in any ten houses, and the same plan with the same front is not repeated within 45 m.
+- **What it tells the person.** The lot card gives the house size, or says no plan fits. The design review lists the lots no plan fits and the attached homes whose side lot lines are not parallel. It is advice, not a violation.
+- **Where it shows.** On the mock-up, once zoomed in far enough to read, with a switch in the legend. Never on a draft plan or a plan for registration, which show lots only.
+- **Next, in order:** a siting plan for one lot (house, garage, setbacks and door marked); lots cut so that a plan always fits; corner houses with a side entrance; lane houses with section 7.5; the real house used in grading in place of the envelope; houses in the GIS export.
+
 ### 7.4 Per-lot checks
 
 Frontage, area, depth, every yard, coverage, landscaped open space, driveway width, parking per unit, corner sight triangle. Each lot gets a pass / flex / relief status, colour-coded.
@@ -766,6 +778,7 @@ The order of Phases 7 to 12 is the one approved after the four studies of public
 - **Densities keep their measure (December 2026).** A limit in homes per hectare is gross, net or not stated, and is tested only on that land (`yield/densityLimits.ts`). `reference/density-limits.json` lists Ontario figures with their status and source, for comparison only.
 - **Townhouse blocks are laid out inside (December 2026).** Condominium, stacked and back-to-back blocks are drawn with a row on the street, garages on a private lane, visitor spaces, a shared green and rows of at most 8 homes and 52 m (`principles/townhouseBlock.ts`, OPEN_QUESTIONS Y35). Homes left blank are counted from the rows drawn. The block takes a depth that rows fill.
 - **Design review (December 2026).** The Check step holds the plan against municipal design guidance, each line with its source (`app/designReview.ts`, OPEN_QUESTIONS Y36). It is advice and never a violation.
+- **Houses on lots (December 2026).** Every freehold lot takes a house, garage and driveway from a short list of plans, and lots no plan fits are named in the design review (section 7.6).
 - **Next from the design guides, in order** (`research/design-gaps.md` has the full list of 24): parks and ponds placed to pass the review; streets, not rear lots, along parks and busy edges; a green network joining them; more than one neighbourhood on a large site; step-down beside existing houses; rear lanes (section 7.5).
 - **Block access:** every block the system makes gets proposed entry points (driveway or private road), placed to respect the corner clearance and intersection spacing of the ruleset; the person can move them, and blocks for site plan mode (Phase 12) start from them.
 - **Stormwater pond estimate** on large sites: drainage area times a storage rate from a cited municipal criterion in a ruleset (or the person's entry until one is transcribed), placed at a low point (Phase 16) and labelled as an estimate.

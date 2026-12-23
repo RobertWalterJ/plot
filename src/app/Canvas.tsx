@@ -70,6 +70,7 @@ export function Canvas() {
   const showCentrelines = useUi((s) => s.showCentrelines);
   const showEdgeDims = useUi((s) => s.showEdgeDims);
   const showBlockLabels = useUi((s) => s.showBlockLabels);
+  const showHouses = useUi((s) => s.showHouses);
   const step = useUi((s) => s.step);
   const [hoverEdge, setHoverEdge] = useState<number | null>(null);
   const [hoverBlock, setHoverBlock] = useState<string | undefined>(undefined);
@@ -378,7 +379,7 @@ export function Canvas() {
                   selectedMassing: selection.massing,
                   selectedStall: selection.stall,
                   flexLots, highlight: new Set(highlight), isolate: isolateSet,
-                  showNumbers: showNumbers && viewId !== 'grading', showEnvelopes, showCentrelines, showBlockLabels, hoverBlock,
+                  showNumbers: showNumbers && viewId !== 'grading', showEnvelopes, showCentrelines, showBlockLabels, showHouses, hoverBlock,
                   walkways: sub.fabric?.walkways ?? [],
                   openSpace: sub.fabric?.openSpace ?? [],
                   massings: sub.fabric?.massings ?? [],

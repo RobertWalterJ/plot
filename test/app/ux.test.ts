@@ -155,9 +155,9 @@ describe('command palette', () => {
 describe('interface state', () => {
   it('keeps the theme and view options under a plot: key', () => {
     const st = mem();
-    persistUi({ theme: 'dark', showNumbers: false, showEnvelopes: true, showCentrelines: false, showEdgeDims: false, showBlockLabels: false, kHintSeen: true, basemap: { on: true, provider: 'custom', opacity: 0.4, customUrl: 'https://t.example/{z}/{x}/{y}.png', customAttribution: 'Example' } }, st);
+    persistUi({ theme: 'dark', showNumbers: false, showEnvelopes: true, showCentrelines: false, showEdgeDims: false, showBlockLabels: false, showHouses: false, kHintSeen: true, basemap: { on: true, provider: 'custom', opacity: 0.4, customUrl: 'https://t.example/{z}/{x}/{y}.png', customAttribution: 'Example' } }, st);
     expect([...st.m.keys()]).toEqual(['plot:ui']);
-    expect(loadUi(st)).toEqual({ theme: 'dark', showNumbers: false, showEnvelopes: true, showCentrelines: false, showEdgeDims: false, showBlockLabels: false, kHintSeen: true, basemap: { on: false, provider: 'custom', opacity: 0.4, customUrl: 'https://t.example/{z}/{x}/{y}.png', customAttribution: 'Example' } }); // the map starts off every session
+    expect(loadUi(st)).toEqual({ theme: 'dark', showNumbers: false, showEnvelopes: true, showCentrelines: false, showEdgeDims: false, showBlockLabels: false, showHouses: false, kHintSeen: true, basemap: { on: false, provider: 'custom', opacity: 0.4, customUrl: 'https://t.example/{z}/{x}/{y}.png', customAttribution: 'Example' } }); // the map starts off every session
     st.setItem('plot:ui', '{bad');
     // Saved by the old build (v1), lot numbers and envelopes were on by default and always written: they are not a choice.
     const old = new Map<string, string>([[UI_KEY, JSON.stringify({ v: 1, theme: 'light', showNumbers: true, showEnvelopes: true })]]);

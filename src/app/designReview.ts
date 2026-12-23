@@ -5,6 +5,7 @@
 import data from '../../rulesets/plot-design-defaults/design-review.json' with { type: 'json' };
 import { centroid, offset, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
 import { sharedBoundary } from '../generators/parks/access.ts';
+import { housesOf } from '../principles/houses.ts';
 import { distToLine } from '../principles/curvilinear.ts';
 import { walkDistances } from '../principles/metrics.ts';
 import { buildGraph, type NetLine } from '../principles/network.ts';
@@ -81,6 +82,14 @@ export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly
       const far = homes.reduce((s, h, i) => s + (best[i]! > walk ? h.units : 0), 0);
       say('park.walk', !far, far ? `${n0(far)} of ${n0(total)} homes are more than a ${walk} m walk from a park.` : `Every home is within a ${walk} m walk of a park.`);
     }
+  }
+
+  const freehold = fabric.lots.filter((l) => l.status !== 'action');
+  if (freehold.length) {
+    const h = housesOf(fabric.lots), held = new Set(freehold.map((l) => l.id)), name = (ids: string[]) => { const n = fabric.lots.filter((l) => ids.includes(l.id)).map((l) => l.number); return `${n.slice(0, 6).join(', ')}${n.length > 6 ? ` and ${n.length - 6} more` : ''}`; };
+    const none = h.none.filter((id) => held.has(id)), apart = h.apart.filter((id) => held.has(id));
+    say('lots.house', !none.length, none.length ? `No house plan fits ${plural(none.length, 'lot')}: ${name(none)}.` : 'Every lot takes a house plan inside its yards.');
+    if (apart.length) say('lots.house', false, `${plural(apart.length, 'attached home')} cannot share a whole wall, because the side lot lines are not parallel: ${name(apart)}.`);
   }
 
   const green = [...parks, ...ponds.map((b) => b.polygon)];

@@ -1,5 +1,6 @@
 import { polygonArea } from '../../geometry/index.ts';
 import type { LotLineRole } from '../../generators/lots/index.ts';
+import { housesOf } from '../../principles/houses.ts';
 import { LINE_ROLE_LABEL, LINE_ROLE_SHORT } from '../drawAccess.ts';
 import { useStore } from '../store.ts';
 import { More } from './More.tsx';
@@ -12,6 +13,7 @@ const UNIT: Record<string, string> = { m: 'm', m2: 'm\u00b2', percent: '%', degr
 export function LotDetail() {
   const id = useStore((s) => s.selection.lot);
   const lot = useStore((s) => s.sub.fabric?.lots.find((l) => l.id === id));
+  const lots = useStore((s) => s.sub.fabric?.lots);
   const remIndex = useStore((s) => s.selection.remnant);
   const rem = useStore((s) => (remIndex === undefined ? undefined : s.sub.fabric?.remnants[remIndex]));
   const select = useStore((s) => s.select);
@@ -25,6 +27,7 @@ export function LotDetail() {
     );
   }
   if (!lot) return null;
+  const plan = lots ? housesOf(lots) : undefined, house = plan?.houses.find((h) => h.lot === lot.id);
   const provided: Record<string, number> = { frontage: lot.frontage, area: lot.area };
   return (
     <section className="panel" aria-label="Lot" data-testid="lot-detail">
@@ -36,6 +39,9 @@ export function LotDetail() {
         <dt>Area</dt><dd>{fmt(lot.area)} m{'\u00b2'}</dd>
         <dt>Units</dt><dd>{lot.units}</dd>
         <dt>Corner lot</dt><dd data-testid="lot-corner">{lot.corner ? 'Yes' : 'No'}</dd>
+        {lot.status !== 'action' && <><dt>House</dt><dd data-testid="lot-house">{house
+          ? <>{house.name}, front {house.elevation}, {house.width.toFixed(1)} x {house.depth.toFixed(1)} m; {house.cars}-car garage on the {house.garageSide}, {house.garageSetback.toFixed(1)} m from the front lot line{plan!.apart.includes(lot.id) ? '. The side lot lines are not parallel, so it cannot share its whole wall' : ''}{plan!.few.includes(lot.id) ? '. Only one of the house plans fits' : ''}</>
+          : 'None of the house plans fit. Look at the shape of this lot'}</dd></>}
         {lot.merged && <><dt>Merged</dt><dd data-testid="lot-merged">Merged with a short neighbour</dd></>}
         <dt>Status</dt><dd>{lot.status === 'pass' ? 'Passes' : 'Relief needed'}</dd>
       </dl>

@@ -53,6 +53,8 @@ export const DEFAULTS = {
   lotLabelScale: 3,
   /** Show building envelopes at or above this many pixels per metre. */
   envelopeScale: 2,
+  /** Draw houses on the lots at or above this many pixels per metre. */
+  houseScale: 1.8,
   /** Pixels per metre from which front doors are drawn, and the size of the symbol on the ground (m). Drawing only. */
   doorScale: 3,
   doorSize: 1.6,

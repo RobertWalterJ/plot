@@ -110,6 +110,19 @@
       },
       "status": "open-question",
       "value": 1
+    },
+    {
+      "id": "design.review.lots.house",
+      "title": "Lots no house plan fits",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot SPEC.md section 7.6",
+        "clause": "houses on lots",
+        "text": "Every lot should take a rectangular house of an ordinary size inside its yards. A lot that takes none, or attached homes that cannot share a wall, point to a lot shape to change."
+      },
+      "status": "open-question",
+      "value": 0
     }
   ]
 }

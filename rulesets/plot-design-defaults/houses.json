@@ -1,0 +1,219 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/houses",
+  "name": "Plot design defaults: houses on lots",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 14, Phase 17",
+  "sourceVersion": "SPEC.md Phase 17, December 2026. See rulesets/OPEN_QUESTIONS.md item Y37.",
+  "review": "How a house sits on a lot: garage, entrance, driveway and variety. Measured from built houses and read from guidelines, which are not by-law standards. The yards, building length and lot coverage always come from the zoning ruleset.",
+  "rules": [
+    {
+      "id": "design.house.share.inside",
+      "title": "House width as a share of lot frontage",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Guelph open data, building footprints matched to lots (5,700 detached houses in plans registered 1998 to 2021), measured December 2026",
+        "clause": "regular lots, median",
+        "text": "The house fills about 85 percent of the lot width on lots from 9 to 15 m."
+      },
+      "status": "open-question",
+      "value": 0.86
+    },
+    {
+      "id": "design.house.share.corner",
+      "title": "House width as a share of a corner lot's frontage",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Guelph open data, building footprints matched to lots (5,700 detached houses in plans registered 1998 to 2021), measured December 2026",
+        "clause": "corner lots, median",
+        "text": "A corner lot is about 4.2 m wider than a regular lot with a house of the same width; the median house is 10.6 m wide on a 15.8 m lot."
+      },
+      "status": "open-question",
+      "value": 0.72
+    },
+    {
+      "id": "design.house.garage.single",
+      "title": "Single garage, outside width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Builder floor plans for 9.1, 11.0 and 11.6 m lots, Ottawa, 2019 to 2022 (reviewed as precedent)",
+        "clause": "9.1 m lots",
+        "text": "One car, about 3.05 m wide inside, plus walls."
+      },
+      "status": "open-question",
+      "value": 3.55
+    },
+    {
+      "id": "design.house.garage.double",
+      "title": "Double garage, outside width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Builder floor plans for 9.1, 11.0 and 11.6 m lots, Ottawa, 2019 to 2022 (reviewed as precedent)",
+        "clause": "11.0 m lots",
+        "text": "Two cars, 5.3 to 5.6 m wide inside, plus walls."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.house.garage.depth",
+      "title": "Garage depth inside the house",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Builder floor plans for 9.1, 11.0 and 11.6 m lots, Ottawa, 2019 to 2022 (reviewed as precedent)",
+        "clause": "9.1 and 11.0 m lots",
+        "text": "Garages are 5.9 to 6.2 m deep inside."
+      },
+      "status": "open-question",
+      "value": 6.2
+    },
+    {
+      "id": "design.house.garage.doubleLot",
+      "title": "Lot frontage for a double garage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Builder floor plans for 9.1, 11.0 and 11.6 m lots, Ottawa, 2019 to 2022 (reviewed as precedent)",
+        "clause": "11.0 m lots",
+        "text": "Every plan for the 11.0 m lot has a two-car garage. Clarington 2011, p. 24, allows two cars from 11.3 m."
+      },
+      "status": "open-question",
+      "value": 11
+    },
+    {
+      "id": "design.house.entry.width",
+      "title": "Room for the porch and front door beside the garage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Builder floor plans for 9.1, 11.0 and 11.6 m lots, Ottawa, 2019 to 2022 (reviewed as precedent)",
+        "clause": "9.1 m lots",
+        "text": "The porch, front door and foyer stand beside the garage. Plot leaves at least this much."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.house.drive.length",
+      "title": "Driveway in front of the garage, inside the lot",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Site plan reviewed, Oakville, 2025",
+        "clause": "dimensions on the plan",
+        "text": "Garages are 6.0 to 6.1 m from the front lot line, so a parked car clears the sidewalk."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.house.drive.inset",
+      "title": "Driveway narrower than the garage, each side",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton open data, building footprints and driveways (3,500 detached houses in 13 plans registered 2004 to 2015), measured December 2026",
+        "clause": "driveway width at the house",
+        "text": "Driveways are about 5.5 m wide at a double garage."
+      },
+      "status": "open-question",
+      "value": 0.25
+    },
+    {
+      "id": "design.house.slide.max",
+      "title": "Farthest a house moves back to fit",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Guelph open data, building footprints matched to lots (5,700 detached houses in plans registered 1998 to 2021), measured December 2026",
+        "clause": "lots wider at the back",
+        "text": "Houses on lots wider at the back sit about 0.5 m farther back. Plot stops at 3 m."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.house.slide.step",
+      "title": "Step a house moves back by",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot SPEC.md section 7.6",
+        "clause": "Phase 17",
+        "text": "A search step, not a standard."
+      },
+      "status": "open-question",
+      "value": 0.25
+    },
+    {
+      "id": "design.house.models.min",
+      "title": "House plans a lot should take",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot SPEC.md section 7.6",
+        "clause": "Phase 17",
+        "text": "A lot with room for only one plan leaves a builder no choice; it is listed for review."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.house.elevation.distance",
+      "title": "Distance between two identical fronts",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Architectural Control Guidelines for Ground-Related Residential Development (2008)",
+        "clause": "p. 8",
+        "text": "Identical fronts at least two houses apart and never directly opposite. Clarington 2011, p. 33, asks for the same. Plot reads it as a distance that covers two houses along the street and the house across it."
+      },
+      "status": "open-question",
+      "value": 45
+    },
+    {
+      "id": "design.house.width.semi",
+      "title": "Semi-detached: widest home",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Guelph open data, building footprints matched to lots (5,700 detached houses in plans registered 1998 to 2021), measured December 2026",
+        "clause": "semi-detached homes, median",
+        "text": "Semi-detached homes are about 7.1 m wide and 16.5 m deep."
+      },
+      "status": "open-question",
+      "value": 7.6
+    },
+    {
+      "id": "design.house.width.town",
+      "title": "Street townhouse: widest home",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Guelph open data, building footprints matched to lots (5,700 detached houses in plans registered 1998 to 2021), measured December 2026",
+        "clause": "townhouse homes, median",
+        "text": "Townhouse homes are about 6.6 m wide and 16 m deep."
+      },
+      "status": "open-question",
+      "value": 7.2
+    },
+    {
+      "id": "design.house.width.townInside",
+      "title": "Street townhouse between two others: widest home",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot SPEC.md section 7.6",
+        "clause": "Phase 17",
+        "text": "A home between two others fills its lot from wall to wall. Past this width the lot is too wide for a townhouse."
+      },
+      "status": "open-question",
+      "value": 9
+    }
+  ]
+}

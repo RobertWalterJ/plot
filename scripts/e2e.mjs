@@ -227,6 +227,7 @@ try {
   await page.waitForSelector('[data-testid="selection-card"][data-kind="lot"]', { timeout: 5000 });
   check(/\d/.test(await page.getByTestId('lot-frontage').innerText()), 'clicking a lot shows its frontage on the selection card');
   check((await page.locator('[data-testid="selection-card"] .limitbar').count()) >= 1, 'the lot card shows limit-tick bars');
+  check(/\d+\.\d x \d+\.\d m|No plan fits/.test(await page.getByTestId('card-house').innerText()), 'the lot card gives the house the lot takes');
   await page.getByTestId('selection-details').click();
   await page.waitForSelector('[data-testid="details-card"] [data-testid="lot-detail"]', { timeout: 5000 });
   check(true, 'Details opens the full lot table with its clauses');
@@ -247,6 +248,7 @@ try {
 
   // Colour by compliance is a toggle in the legend; then draw a new street and see the blocks change.
   await openLegend(page);
+  check(await page.getByTestId('opt-houses').isChecked(), 'houses are drawn on the lots until switched off');
   await page.getByTestId('colour-status').click();
   await go(3);
   await more('layout');

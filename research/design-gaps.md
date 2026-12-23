@@ -9,6 +9,7 @@ December 2026. The design guides, community plans, engineering standards, site p
 | Idea | Source | Where |
 |---|---|---|
 | Townhouse blocks laid out inside: rows, rear lanes, driveways, visitor spaces, shared green | Brampton Transit-Supportive Townhouse Guidelines (2015), Toronto Townhouse and Low-Rise Apartment Guidelines (2018) | `src/principles/townhouseBlock.ts` |
+| A house, garage and driveway on every freehold lot, with garages paired, corner garages away from the intersection, and no two alike close together | Guelph and Brampton open data (measured); Clarington and other municipal guidelines, as advice | `src/principles/houses.ts`, SPEC 7.6 |
 | 15 m between facing fronts; rows of at most 8 homes and 52 m | Brampton 2015, pp. 17, 20, 25 | `rulesets/plot-design-defaults/townhouse-block.json` |
 | Design review on the Check step: homes on one way in, park frontage, walk to a park, lots backing onto parks and ponds, pond frontage, school frontage and the park beside it | Hamilton C.15; Brampton Design Guidelines Part B; Brampton Subdivision Design Manual; Ottawa, Building Better and Smarter Suburbs | `src/app/designReview.ts` |
 

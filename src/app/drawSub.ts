@@ -2,6 +2,7 @@ import { centroid, labelPoint, type Polygon } from '../geometry/index.ts';
 import { PENDING } from '../generators/lots/index.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { BLOCK_LABELS } from './brief.ts';
+import { housesOf } from '../principles/houses.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import { drawLayout, fillAlpha, fillPolys, hatchPattern, labelBox, mixHex, monoFont, ringPath, worldToScreen } from './draw.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -90,11 +91,25 @@ export interface SubScene {
   highlight?: Set<string>;
   showNumbers?: boolean;
   showEnvelopes?: boolean;
+  /** A house, garage and driveway on every lot, from `houseScale` up. */
+  showHouses?: boolean;
   /** Street centrelines for every street (the selected street always shows its own). */
   showCentrelines?: boolean;
   /** Block labels on every block (a hovered or selected block always shows its own). */
   showBlockLabels?: boolean;
   hoverBlock?: string;
+}
+
+/** Front doors: a solid triangle outside the face, pointing in, as on a site plan. */
+function drawDoors(g: CanvasRenderingContext2D, doors: readonly { at: { x: number; y: number }; out: { x: number; y: number } }[], v: View, ink: string) {
+  g.fillStyle = ink;
+  g.beginPath();
+  for (const { at, out } of doors) {
+    const k = DEFAULTS.doorSize, tip = worldToScreen(at, v);
+    const p = (s1: number) => worldToScreen({ x: at.x + out.x * k - out.y * s1 * k * 0.5, y: at.y + out.y * k + out.x * s1 * k * 0.5 }, v), q = p(-1), r = p(1);
+    g.moveTo(tip.x, tip.y); g.lineTo(q.x, q.y); g.lineTo(r.x, r.y); g.closePath();
+  }
+  g.fill();
 }
 
 /**
@@ -184,6 +199,23 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.setLineDash([]);
   }
 
+  // A house on each lot: a pale tint of the lot's own colour, so the lot still reads first, with its garage in between. None on a lot held for the person.
+  if (s.showHouses && v.scale >= DEFAULTS.houseScale && lots.length) {
+    const seen = new Map(lots.filter((l) => l.status !== 'action').map((l) => [l.id, l])), homes = housesOf(s.lots).houses.filter((h) => seen.has(h.lot));
+    g.lineWidth = 0.7;
+    g.strokeStyle = C.outline;
+    for (const h of homes) {
+      const base = C.typology[(s.typologyIndex.get(seen.get(h.lot)!.typology) ?? 0) % C.typology.length]!;
+      fillPolys(g, [h.driveway], v, C.parking);
+      fillPolys(g, [h.footprint], v, mixHex(base, C.bg, 0.8));
+      fillPolys(g, [h.garage], v, mixHex(base, C.bg, 0.5));
+      g.beginPath();
+      ringPath(g, h.footprint.outer, v);
+      g.stroke();
+    }
+    if (v.scale >= DEFAULTS.doorScale) drawDoors(g, homes.map((h) => h.door), v, C.ink);
+  }
+
   for (const r of s.remnants) {
     g.beginPath();
     ringPath(g, r.polygon.outer, v);
@@ -232,17 +264,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       ringPath(g, u.outer, v);
       g.stroke();
     }
-    // Front doors: a solid triangle outside the face, pointing in, as on a site plan.
-    if (v.scale >= DEFAULTS.doorScale) {
-      g.fillStyle = C.ink;
-      g.beginPath();
-      for (const { at, out } of t.rows.flatMap((r) => r.doors)) {
-        const k = DEFAULTS.doorSize, tip = worldToScreen(at, v);
-        const p = (s1: number) => worldToScreen({ x: at.x + out.x * k - out.y * s1 * k * 0.5, y: at.y + out.y * k + out.x * s1 * k * 0.5 }, v), q = p(-1), r = p(1);
-        g.moveTo(tip.x, tip.y); g.lineTo(q.x, q.y); g.lineTo(r.x, r.y); g.closePath();
-      }
-      g.fill();
-    }
+    if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.rows.flatMap((r) => r.doors), v, C.ink);
   }
 
   if (v.scale >= DEFAULTS.envelopeScale && s.showEnvelopes !== false) {

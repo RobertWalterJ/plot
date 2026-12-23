@@ -9,6 +9,7 @@ import { loadCombined, roadClasses } from '../rulesets.ts';
 import { freeEnds } from '../streets.ts';
 import { useStore } from '../store.ts';
 import { BLOCK_USES, type BlockUse } from '../../principles/blocks.ts';
+import { housesOf } from '../../principles/houses.ts';
 import { BLOCK_LABELS } from '../brief.ts';
 import { useUi } from '../uiStore.ts';
 import { LotDetail } from './LotDetail.tsx';
@@ -70,6 +71,7 @@ export function SelectionCard() {
   const hasDetails = kind === 'lot' || kind === 'massing' || kind === 'remnant' || kind === 'block';
 
   const placed = remnant?.planned ? fabric?.placed?.find((b) => b.id === remnant.planned) : undefined;
+  const house = kind === 'lot' && fabric ? housesOf(fabric.lots).houses.find((h) => h.lot === lot!.id) : undefined;
   const title = kind === 'spot' ? 'Spot elevation' : kind === 'lot' ? `Lot ${lot!.number}` : kind === 'massing' ? `Apartments ${massing!.id}` : kind === 'remnant' ? placed?.label ?? 'Remnant' : kind === 'stall' ? 'Stall'
     : kind === 'street' ? `Street ${doc.streets.findIndex((x) => x.id === street!.id) + 1}` : kind === 'edge' ? `Edge ${selection.edge! + 1}` : block!.name;
 
@@ -86,6 +88,7 @@ export function SelectionCard() {
             <dl className="facts">
               <dt>Type</dt><dd>{lot!.typology}</dd>
               <dt>Depth</dt><dd>{fmt(lot!.depth)} m</dd>
+              {lot!.status !== 'action' && <><dt>House</dt><dd data-testid="card-house">{house ? `${house.width.toFixed(1)} x ${house.depth.toFixed(1)} m` : 'No plan fits'}</dd></>}
               <dt>Units</dt><dd>{lot!.units}</dd>
               <dt>Status</dt><dd>{lot!.status === 'pass' ? 'Plain (passes)' : 'Cross-hatch (relief)'}</dd>
             </dl>

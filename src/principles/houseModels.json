@@ -1,0 +1,19 @@
+{
+  "about": "Plot's own house plans. Widths and depths follow houses measured in Guelph and Brampton open data (December 2026); no builder's plan is copied. Depth is the whole house in metres. A plan's front step is how far the garage door stands behind the front of the house; its rear step is how far one rear corner is cut in, over a share of the width. A spare plan is used only where no other fits: shallow, for a short lot; one with a from value is not used under that width.",
+  "credit": ["Contains information licensed under the Open Government Licence, City of Guelph.", "City of Brampton open data, building footprints and driveways (CC BY)."],
+  "detached": [
+    { "width": 5.4, "depth": 15 }, { "width": 6, "depth": 15.4 }, { "width": 6.6, "depth": 15.8 }, { "width": 7.2, "depth": 16 },
+    { "width": 7.9, "depth": 16.3 }, { "width": 8.6, "depth": 16.8 }, { "width": 9.5, "depth": 16.9 }, { "width": 10.5, "depth": 17 },
+    { "width": 11.6, "depth": 17 }, { "width": 12.9, "depth": 17 }
+  ],
+  "semi": { "depth": 16.5 },
+  "town": { "depth": 16 },
+  "plans": [
+    { "id": "1", "name": "Front step", "shorter": 0, "frontStep": 2, "rearStep": 0, "rearShare": 0 },
+    { "id": "2", "name": "Front and rear steps", "shorter": 0, "frontStep": 1.2, "rearStep": 2, "rearShare": 0.45 },
+    { "id": "3", "name": "Plain", "shorter": 1.5, "frontStep": 0.6, "rearStep": 0, "rearShare": 0 },
+    { "id": "4", "name": "Compact", "shorter": 3, "frontStep": 1.6, "rearStep": 0, "rearShare": 0 },
+    { "id": "5", "name": "Shallow", "shorter": 5, "frontStep": 0.6, "rearStep": 0, "rearShare": 0, "spare": true },
+    { "id": "6", "name": "Wide and shallow", "shorter": 7, "frontStep": 0.6, "rearStep": 0, "rearShare": 0, "spare": true, "from": 9.5 }
+  ]
+}
