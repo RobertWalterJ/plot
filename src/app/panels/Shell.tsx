@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 // The logo: outlined wordmark whose colours follow the theme (scripts/brand/make-brand.cjs).
 import wordmark from '../plot-wordmark-theme.svg?raw';
 import { typologyFill } from '../theme.ts';
 import { resolveLotColour, useStore } from '../store.ts';
 import { STEPS, LAST_STEP, useUi, type Step } from '../uiStore.ts';
+import { newMeasure } from '../measure.ts';
 import { viewsFor, viewById } from '../views.ts';
 import { bindingFor } from '../docmodel.ts';
 import { BylawPanel } from './BylawPanel.tsx';
@@ -30,6 +31,9 @@ import { MapToggle } from './GisPanels.tsx';
 import { GradingCheck, GradingOptions } from './GradingPanels.tsx';
 import { TerrainControls } from './TopoPanel.tsx';
 import { SurveyCheckPanel } from './SurveyPanels.tsx';
+import { designReview } from '../designReview.ts';
+import { LAND_LABELS, landFill } from '../drawSub.ts';
+import { colours } from '../theme.ts';
 import { RIRO_ONLY_NOTE, riroOnly, SINGLE_ACCESS_NOTE, singleAccess } from '../access.ts';
 
 /** Validity gate faults about lot shape (SPEC 7.3), counted apart from leftover land and lot rules. */
@@ -116,7 +120,8 @@ export function Tools() {
       <button className="icon" aria-haspopup="menu" aria-expanded={open} aria-label="More: fit, theme, shortcuts, about" onClick={() => setMenu(!open)} data-testid="menu-btn">{'\u22EF'}</button>
       {open && (
         <div className="menu pop" role="menu" data-testid="menu" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(false); } }}>
-          {item('Fit the site', () => st().fit(), 'fit-btn', 'F')}
+          {item('Fit the plan', () => useUi.getState().fitPlan(), 'fit-btn', 'F')}
+          {useStore.getState().doc.boundary.length >= 3 && item('Measure', () => useUi.getState().setMeasure(newMeasure()), 'measure-btn', 'M')}
           {item(dark ? 'Light theme' : 'Dark theme', () => setTheme(dark ? 'light' : 'dark'), 'theme-toggle')}
           <MapToggle />
           {item('Keyboard shortcuts', () => setHelp(true), 'help-btn', '?')}
@@ -290,6 +295,37 @@ function SingleAccessNote() {
   );
 }
 
+/** Municipal design guidance against the plan, each line with the guide it comes from. Worked out only while it is open. */
+function DesignReview() {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="quiet" data-testid="design-review" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary data-testid="design-review-open">Design review</summary>
+      {open && <DesignReviewList />}
+    </details>
+  );
+}
+
+function DesignReviewList() {
+  const streets = useStore((s) => s.doc.streets), accessPoints = useStore((s) => s.doc.accessPoints);
+  const fabric = useStore((s) => s.sub.fabric), row = useStore((s) => s.sub.roads?.row);
+  const items = useMemo(() => (fabric && row ? designReview({ streets, accessPoints }, fabric, row) : []), [streets, accessPoints, fabric, row]);
+  if (!items.length) return <p className="muted small">Lay out streets and lots first.</p>;
+  return (
+    <>
+      <p className="muted small">Advice from municipal design guides. It is not a by-law check, and your municipality may ask for something else.</p>
+      <ul className="review" data-testid="design-review-list">
+        {[...items].sort((a, b) => Number(a.ok) - Number(b.ok)).map((r, i) => (
+          <li key={`${r.id}${i}`} data-ok={r.ok ? '1' : '0'}>
+            <strong>{r.ok ? 'Meets' : 'Look at'}</strong> {r.text}
+            <details className="quiet"><summary>Source</summary><p className="muted small">{r.source.document}, {r.source.clause}: {r.source.text}</p></details>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function CheckBody() {
   const mode = useStore((s) => s.doc.mode);
   if (mode !== 'subdivision') {
@@ -309,6 +345,7 @@ function CheckBody() {
       <SingleAccessNote />
       <SurveyCheckPanel />
       <MixGap />
+      <DesignReview />
       <ReliefPanel />
       <details className="quiet" data-testid="all-figures-details">
         <summary data-testid="all-figures">All figures and Why</summary>
@@ -481,6 +518,8 @@ export function Legend() {
   const attention = mode === 'subdivision' ? relief > 0 || blocks.some((b) => bindingFor(doc, b.id).mode === 'flex') : (layout?.violations.length ?? 0) > 0;
   const colour = resolveLotColour(choice, attention);
   const sw = (bg: string) => <span className="swatch" style={{ background: bg }} />;
+  // Every use on the plan, in the colour the plan draws it.
+  const C = colours(), uses = [...new Set([...(fabric?.remnants ?? []).flatMap((r) => r.use ?? []), ...(fabric?.placed ?? []).map((b) => b.use)])].filter((u) => u !== 'walkway' || !fabric?.walkways.length);
   const items: [string, string][] = mode === 'parking'
     ? [['Stall', 'var(--bg)'], ['Accessible', 'var(--fill-access)'], ['Aisle', 'var(--fill-road)'], ['Landscape', 'var(--fill-open)']]
     : [
@@ -490,7 +529,8 @@ export function Legend() {
       ...(fabric?.openSpace.length ? [['Open space', 'var(--fill-open)'] as [string, string]] : []),
       ...(fabric?.walkways.length ? [['Walkway', 'var(--fill-walk)'] as [string, string]] : []),
       ['Street', 'var(--fill-road)'],
-      ...(fabric?.remnants.length ? [['Remnant', 'var(--fill-remnant)'] as [string, string]] : []),
+      ...uses.map((u): [string, string] => [LAND_LABELS[u], landFill(C, u)]),
+      ...(fabric?.remnants.some((r) => !r.use) ? [['Leftover land', 'var(--fill-remnant)'] as [string, string]] : []),
     ];
   const toggle = (label: string, key: 'showNumbers' | 'showEnvelopes' | 'showCentrelines' | 'showEdgeDims' | 'showBlockLabels', testId: string) => (
     <label className="check" key={key}><input type="checkbox" checked={show[key]} onChange={(e) => show.setShow({ [key]: e.target.checked })} data-testid={testId} /> {label}</label>
@@ -509,6 +549,8 @@ export function Legend() {
             <button className={colour === 'typology' ? 'on' : ''} aria-pressed={colour === 'typology'} onClick={() => setLotColour('typology')} data-testid="colour-typology">Program</button>
             <button className={colour === 'status' ? 'on' : ''} aria-pressed={colour === 'status'} onClick={() => setLotColour('status')} data-testid="colour-status">Compliance</button>
           </div>
+          {fabric?.placed?.some((b) => b.town) && <p className="muted small">Triangle: front door.</p>}
+          {fabric?.lots.some((l) => l.review) && <p className="muted small">Blue dashes: lot to review.</p>}
           {colour === 'status' && <p className="muted small">Plain: passes. One hatch: flex. Cross-hatch: relief.</p>}
           <h3>On the plan</h3>
           {mode === 'subdivision' && toggle('Lot numbers', 'showNumbers', 'opt-numbers')}

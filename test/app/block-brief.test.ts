@@ -153,10 +153,9 @@ describe('editing the block list', () => {
     expect(uncounted(left.brief)).toEqual([]);
   }, 60_000);
   // Worked by hand from docs/METHODS.md, section 2.
-  it('75 homes a hectare for apartments, and no guess for uses with no density', () => {
-    expect(blockHomes('apartment', 6000)).toBe(45);
-    expect(blockHomes('stacked_townhouse', 6000)).toBe(0);
-    expect(uncounted([item('s', 'stacked_townhouse'), item('a', 'apartment')]).map((b) => b.id)).toEqual(['s']);
+  it('estimates apartments and each kind of townhouse block from size, and makes no guess for other uses', () => {
+    expect(['apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse', 'school', 'commercial'].map((u) => blockHomes(u, 6000))).toEqual([45, 42, 36, 27, 0, 0]);
+    expect(uncounted([item('s', 'stacked_townhouse'), item('a', 'apartment'), item('k', 'school')]).map((b) => b.id)).toEqual(['k']);
   });
   it('asks for every block with a size', () => expect(blockAsks([...BRIEF, item('pond', 'stormwater')]).length).toBe(4));
 });

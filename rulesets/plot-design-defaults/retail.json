@@ -1,0 +1,401 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/retail",
+  "name": "Plot design defaults: retail capacity and mixed use",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot docs/METHODS.md section 8",
+  "sourceVersion": "December 2026. See rulesets/OPEN_QUESTIONS.md item Y34.",
+  "review": "Every value is for maintainer review. The spending figures are one study's worked example, kept until local figures replace them.",
+  "rules": [
+    {
+      "id": "design.retail.spend.department",
+      "title": "Department store goods: spending a person a year (dollars)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Spending per person",
+        "text": "3,893 dollars a person a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 3893
+    },
+    {
+      "id": "design.retail.captureOwn.department",
+      "title": "Department store goods: share of new residents' spending kept locally",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, primary",
+        "text": "10% of what residents of the plan area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.retail.captureArea.department",
+      "title": "Department store goods: share of surrounding residents' spending drawn in",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, secondary",
+        "text": "5% of what residents of the surrounding area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 5
+    },
+    {
+      "id": "design.retail.sales.department",
+      "title": "Department store goods: sales a shop needs for each square metre a year (dollars)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Sales per square metre",
+        "text": "2,500 dollars for each square metre a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 2500
+    },
+    {
+      "id": "design.retail.spend.automotive",
+      "title": "Automotive goods: spending a person a year (dollars)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Spending per person",
+        "text": "3,216 dollars a person a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 3216
+    },
+    {
+      "id": "design.retail.captureOwn.automotive",
+      "title": "Automotive goods: share of new residents' spending kept locally",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, primary",
+        "text": "10% of what residents of the plan area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.retail.captureArea.automotive",
+      "title": "Automotive goods: share of surrounding residents' spending drawn in",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, secondary",
+        "text": "5% of what residents of the surrounding area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 5
+    },
+    {
+      "id": "design.retail.sales.automotive",
+      "title": "Automotive goods: sales a shop needs for each square metre a year (dollars)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Sales per square metre",
+        "text": "3,500 dollars for each square metre a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 3500
+    },
+    {
+      "id": "design.retail.spend.home",
+      "title": "Home improvement: spending a person a year (dollars)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Spending per person",
+        "text": "847 dollars a person a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 847
+    },
+    {
+      "id": "design.retail.captureOwn.home",
+      "title": "Home improvement: share of new residents' spending kept locally",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, primary",
+        "text": "20% of what residents of the plan area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 20
+    },
+    {
+      "id": "design.retail.captureArea.home",
+      "title": "Home improvement: share of surrounding residents' spending drawn in",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, secondary",
+        "text": "10% of what residents of the surrounding area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.retail.sales.home",
+      "title": "Home improvement: sales a shop needs for each square metre a year (dollars)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Sales per square metre",
+        "text": "2,500 dollars for each square metre a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 2500
+    },
+    {
+      "id": "design.retail.spend.grocery",
+      "title": "Groceries and convenience: spending a person a year (dollars)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Spending per person",
+        "text": "2,524 dollars a person a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 2524
+    },
+    {
+      "id": "design.retail.captureOwn.grocery",
+      "title": "Groceries and convenience: share of new residents' spending kept locally",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, primary",
+        "text": "40% of what residents of the plan area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 40
+    },
+    {
+      "id": "design.retail.captureArea.grocery",
+      "title": "Groceries and convenience: share of surrounding residents' spending drawn in",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, secondary",
+        "text": "15% of what residents of the surrounding area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 15
+    },
+    {
+      "id": "design.retail.sales.grocery",
+      "title": "Groceries and convenience: sales a shop needs for each square metre a year (dollars)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Sales per square metre",
+        "text": "5,000 dollars for each square metre a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 5000
+    },
+    {
+      "id": "design.retail.spend.personal",
+      "title": "Personal services: spending a person a year (dollars)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Spending per person",
+        "text": "1,102 dollars a person a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 1102
+    },
+    {
+      "id": "design.retail.captureOwn.personal",
+      "title": "Personal services: share of new residents' spending kept locally",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, primary",
+        "text": "50% of what residents of the plan area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 50
+    },
+    {
+      "id": "design.retail.captureArea.personal",
+      "title": "Personal services: share of surrounding residents' spending drawn in",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, secondary",
+        "text": "25% of what residents of the surrounding area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 25
+    },
+    {
+      "id": "design.retail.sales.personal",
+      "title": "Personal services: sales a shop needs for each square metre a year (dollars)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Sales per square metre",
+        "text": "3,500 dollars for each square metre a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 3500
+    },
+    {
+      "id": "design.retail.spend.restaurant",
+      "title": "Restaurants and liquor: spending a person a year (dollars)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Spending per person",
+        "text": "1,264 dollars a person a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 1264
+    },
+    {
+      "id": "design.retail.captureOwn.restaurant",
+      "title": "Restaurants and liquor: share of new residents' spending kept locally",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, primary",
+        "text": "30% of what residents of the plan area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 30
+    },
+    {
+      "id": "design.retail.captureArea.restaurant",
+      "title": "Restaurants and liquor: share of surrounding residents' spending drawn in",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Capture, secondary",
+        "text": "15% of what residents of the surrounding area spend. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures."
+      },
+      "status": "open-question",
+      "value": 15
+    },
+    {
+      "id": "design.retail.sales.restaurant",
+      "title": "Restaurants and liquor: sales a shop needs for each square metre a year (dollars)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "Southeast Courtice Commercial Needs Assessment (Clarington), Tables C-1 to C-6",
+        "clause": "Sales per square metre",
+        "text": "3,000 dollars for each square metre a year. Checked against the study's own tables (C-1, C-2 and C-5), December 2026. The study gives no year or source for its spending figures. The study's Table C-6 is said to list 2,500 for restaurants while its results use 3,000; Plot uses 3,000."
+      },
+      "status": "open-question",
+      "value": 3000
+    },
+    {
+      "id": "design.retail.case.spread",
+      "title": "Low and high cases: spending kept, more or less than the base",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: retail",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y34",
+        "text": "A Plot choice, no source read: the low case keeps 25% less spending than the base and the high case 25% more."
+      },
+      "status": "open-question",
+      "value": 25
+    },
+    {
+      "id": "design.retail.case.productivity",
+      "title": "Low case: sales needed, more than the base",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: retail",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y34",
+        "text": "The Courtice study tests sales 25% higher for each square metre. The low case uses it."
+      },
+      "status": "open-question",
+      "value": 25
+    },
+    {
+      "id": "design.mixedUse.floor.min",
+      "title": "Mixed use: least shop floor worth a block",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: retail",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y34",
+        "text": "A design proposal: less than 300 m2 of local shops is one flexible corner unit or a live-work unit, not a mixed use block."
+      },
+      "status": "open-question",
+      "value": 300
+    },
+    {
+      "id": "design.mixedUse.floor.cluster",
+      "title": "Mixed use: most shop floor for a corner cluster",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: retail",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y34",
+        "text": "A design proposal: 300 to 1,000 m2 is one corner cluster; more is a main street block or the edge of a square."
+      },
+      "status": "open-question",
+      "value": 1000
+    },
+    {
+      "id": "design.mixedUse.floor.centre",
+      "title": "Mixed use: most shop floor before a market study is needed",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: retail",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y34",
+        "text": "A design proposal: more than 3,000 m2 is a centre with a food store and needs a market study."
+      },
+      "status": "open-question",
+      "value": 3000
+    },
+    {
+      "id": "design.mixedUse.walk",
+      "title": "Mixed use: walk homes are counted within",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: retail",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y34",
+        "text": "A design proposal: about a five minute walk, along streets and walkways and not in a straight line."
+      },
+      "status": "open-question",
+      "value": 400
+    }
+  ]
+}

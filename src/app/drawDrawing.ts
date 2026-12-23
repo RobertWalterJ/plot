@@ -6,15 +6,16 @@ import { colours } from './theme.ts';
 const DASH: Record<string, number[]> = { CONTINUOUS: [], DASHED: [6, 3], CENTER: [12, 3, 3, 3] };
 
 /**
- * Render a drafted sheet (the Drawing model from src/drafting) over the
+ * Render a drafted plan (the Drawing model from src/drafting) over the
  * canvas, in ink on the surface colour: the formal views are black and white.
+ * `paper` draws a full sheet as a white page.
  * Coordinates are the drawing's own metres, so the same pan and zoom apply.
  */
 export function drawDrawing(g: CanvasRenderingContext2D, d: Drawing, v: View, opts: { paper?: boolean } = {}): void {
   const C = colours();
-  // A paper sheet is black on white whatever the theme; its line weights are plotted millimetres.
+  // A paper sheet is black on white whatever the theme; line weights are plotted millimetres.
   const ink = opts.paper ? '#000000' : C.ink;
-  const pxPerMm = d.page ? (v.scale * (d.extents.max.x - d.extents.min.x)) / d.page.w : 0;
+  const pxPerMm = d.page ? (v.scale * d.scale) / 1000 : 0;
   if (opts.paper) {
     const a = worldToScreen(d.extents.min, v), b = worldToScreen(d.extents.max, v);
     g.save();
@@ -32,7 +33,7 @@ export function drawDrawing(g: CanvasRenderingContext2D, d: Drawing, v: View, op
   const style = (e: Entity) => {
     const l = layers.get(e.layer);
     g.setLineDash(DASH[l?.linetype ?? 'CONTINUOUS'] ?? []);
-    g.lineWidth = opts.paper && pxPerMm > 0 ? Math.min(4, Math.max(0.6, (l?.weight ?? 0.25) * pxPerMm)) : 1;
+    g.lineWidth = pxPerMm > 0 ? Math.min(4, Math.max(0.6, (l?.weight ?? 0.25) * pxPerMm)) : 1;
   };
   for (const e of d.entities) {
     style(e);

@@ -1,0 +1,349 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/townhouse-block",
+  "name": "Plot design defaults: townhouse blocks",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 14, Phase 17",
+  "sourceVersion": "SPEC.md Phase 17, December 2026. See rulesets/OPEN_QUESTIONS.md item Y35.",
+  "review": "The inside of a condominium, stacked or back-to-back townhouse block. Taken from guidelines and from site plans reviewed, which are guidance and not by-law standards; the zoning of the site governs.",
+  "rules": [
+    {
+      "id": "design.townhouse.setback.front",
+      "title": "Row on a street: front setback",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Transit-Supportive Townhouse Design Guidelines (April 2015)",
+        "clause": "4.2.2, item 5a",
+        "text": "The front yard setback to the main building face shall be a minimum of 3.0 metres. Toronto's 2018 guideline 3.1(i) gives the same figure."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.townhouse.setback.corner",
+      "title": "Row end beside a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Transit-Supportive Townhouse Design Guidelines (April 2015)",
+        "clause": "4.2.1, item 7",
+        "text": "At corner lots, provide a minimum of 4.5 metres exterior side yard setback to the building face."
+      },
+      "status": "open-question",
+      "value": 4.5
+    },
+    {
+      "id": "design.townhouse.setback.rear",
+      "title": "Row backing on other land: rear yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Transit-Supportive Townhouse Design Guidelines (April 2015)",
+        "clause": "4.2.1, item 10",
+        "text": "Provide rear yard setbacks of a minimum 7.5 metres. Toronto's 2018 guideline 4.2(c) gives the same figure."
+      },
+      "status": "open-question",
+      "value": 7.5
+    },
+    {
+      "id": "design.townhouse.distance.facing",
+      "title": "Fronts facing across a green or lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Transit-Supportive Townhouse Design Guidelines (April 2015)",
+        "clause": "4.2.1, item 4",
+        "text": "Provide a distance of minimum 15 metres between fronting townhouse blocks facing open spaces or common lanes/roads. Toronto's Table 1 gives 11, 13 or 15 m by height. Two stacked site plans reviewed propose 10 and 11 m across a green."
+      },
+      "status": "open-question",
+      "value": 15
+    },
+    {
+      "id": "design.townhouse.distance.end",
+      "title": "Gap between rows, end to end",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.1(n)(iii), p. 31",
+        "text": "A service walkway between buildings has a separation of at least 3.0 m and a clear path of at least 1.7 m."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.townhouse.length.row",
+      "title": "Longest row",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Brampton, Transit-Supportive Townhouse Design Guidelines (April 2015)",
+        "clause": "4.2.3, item 2",
+        "text": "Limit block lengths to 8 units or 52 meters, whichever is less (16 units total for back-to-back townhouses). Toronto generally asks for a break every 36 m."
+      },
+      "status": "open-question",
+      "value": 52
+    },
+    {
+      "id": "design.townhouse.units.row",
+      "title": "Most homes side by side in a row",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Brampton, Transit-Supportive Townhouse Design Guidelines (April 2015)",
+        "clause": "4.2.3, item 2",
+        "text": "Limit block lengths to 8 units or 52 meters, whichever is less (16 units total for back-to-back townhouses)."
+      },
+      "status": "open-question",
+      "value": 8
+    },
+    {
+      "id": "design.townhouse.units.rowMin",
+      "title": "Fewest homes side by side in a row",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot SPEC.md section 7",
+        "clause": "short rows",
+        "text": "A row under three homes is not a townhouse row; Plot leaves that land open."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.townhouse.width.condoTownhouse",
+      "title": "Townhouse with its garage on the lane: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Transit-Supportive Townhouse Design Guidelines (April 2015)",
+        "clause": "4.2.3, item 4",
+        "text": "Limit unit widths to be minimum 6m for front-loaded types, 5.5m for lane-based types, and 5m for infill units."
+      },
+      "status": "open-question",
+      "value": 5.5
+    },
+    {
+      "id": "design.townhouse.width.stackedTownhouse",
+      "title": "Stacked townhouse: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Transit-Supportive Townhouse Design Guidelines (April 2015)",
+        "clause": "2.3 and 2.5",
+        "text": "Typical unit width 5.5 to 7.0 m stacked, 6.0 to 7.0 m back-to-back stacked. Two site plans reviewed hold three homes in about 9.8 m of building, which two homes in 6.5 m matches."
+      },
+      "status": "open-question",
+      "value": 6.5
+    },
+    {
+      "id": "design.townhouse.width.backToBackTownhouse",
+      "title": "Back-to-back townhouse: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Transit-Supportive Townhouse Design Guidelines (April 2015)",
+        "clause": "2.4",
+        "text": "Each unit should be approximately 6.5 metres wide. Draft plans reviewed use 5.6 m, 6.4 m (three plans) and 6.6 m."
+      },
+      "status": "open-question",
+      "value": 6.4
+    },
+    {
+      "id": "design.townhouse.depth.condoTownhouse",
+      "title": "Townhouse row: depth",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot research/site-plan-best-practice.md, section 3",
+        "clause": "townhouse sheets",
+        "text": "A design default inside the range on the site plans reviewed (about 11.7 to 15.9 m). No guideline sets it."
+      },
+      "status": "open-question",
+      "value": 13
+    },
+    {
+      "id": "design.townhouse.depth.stackedTownhouse",
+      "title": "Stacked townhouse row: depth",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot research/site-plan-best-practice.md, section 3",
+        "clause": "stacked townhouse sheets",
+        "text": "As dimensioned on one site plan reviewed; another shows 10.8 m. No guideline sets it."
+      },
+      "status": "open-question",
+      "value": 12.3
+    },
+    {
+      "id": "design.townhouse.depth.backToBackTownhouse",
+      "title": "Back-to-back building: depth, both homes",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot research/plan-conventions.md, section 6",
+        "clause": "back-to-back townhouse lots",
+        "text": "Draft plans reviewed give each home a lot 13.5 to 17 m deep, so 27 to 34 m for the pair. Less a 6 m driveway on each side, the building is 15 to 22 m deep. No guideline sets it."
+      },
+      "status": "open-question",
+      "value": 18
+    },
+    {
+      "id": "design.townhouse.homes.stackedTownhouse",
+      "title": "Stacked townhouse: homes in one width",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Brampton, Transit-Supportive Townhouse Design Guidelines (April 2015)",
+        "clause": "3.0, stacked townhouses",
+        "text": "Blocks of attached units which are stacked one above the other. Plot takes two; two site plans reviewed put a one-level home under two two-level homes."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.townhouse.depth.driveway",
+      "title": "Lane to garage door",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.1(j), p. 29",
+        "text": "The garage portion of the building set back 6.0 m, room for one parked car. Brampton gives 5.8 m."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.townhouse.width.driveway",
+      "title": "Driveway width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.4(k)(i), p. 37",
+        "text": "Provide a maximum width of 3.0 m for a driveway. Brampton gives 2.75 m for a single garage."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.townhouse.width.lane",
+      "title": "Lane and fire route: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Building Code, Division B",
+        "clause": "3.2.5.6.(1)(a)",
+        "text": "A clear width of at least 6 m, unless it can be shown that lesser widths are satisfactory. The site plans reviewed use 6 or 7 m."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.townhouse.width.laneWalk",
+      "title": "Sidewalk along a lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville, Development Engineering Procedures & Guidelines Manual",
+        "clause": "7.7.2",
+        "text": "An internal 1.5 m wide sidewalk on one side only of all internal roadways. One stacked site plan reviewed shows 2.0 m. The same clause asks for 7.5 m between curbs and does not support hammerheads."
+      },
+      "status": "open-question",
+      "value": 1.5
+    },
+    {
+      "id": "design.townhouse.length.deadEnd",
+      "title": "Longest lane with no way through or turnaround",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Ontario Building Code, Division B",
+        "clause": "3.2.5.6.(1)(f)",
+        "text": "Turnaround facilities for any dead-end portion of the access route more than 90 m long."
+      },
+      "status": "open-question",
+      "value": 90
+    },
+    {
+      "id": "design.townhouse.strip",
+      "title": "Planting between a lane and other land",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Transit-Supportive Townhouse Design Guidelines (April 2015)",
+        "clause": "4.1, landscape strips",
+        "text": "Generally landscape strips are 3.0 to 6.0 metres wide."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.townhouse.visitor",
+      "title": "Visitor parking for each home",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot research/site-plan-best-practice.md, section 3",
+        "clause": "amenity, parking and bicycle",
+        "text": "Four of the site plans reviewed state 0.25 spaces a home as the requirement. The zoning of the site governs."
+      },
+      "status": "open-question",
+      "value": 0.25
+    },
+    {
+      "id": "design.townhouse.stall.width",
+      "title": "Visitor space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot research/site-plan-best-practice.md, section 3",
+        "clause": "aisles, fire route, loading, stalls",
+        "text": "2.6 by 5.2 m on three of the site plans reviewed. The zoning of the site governs."
+      },
+      "status": "open-question",
+      "value": 2.6
+    },
+    {
+      "id": "design.townhouse.stall.length",
+      "title": "Visitor space: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot research/site-plan-best-practice.md, section 3",
+        "clause": "aisles, fire route, loading, stalls",
+        "text": "2.6 by 5.2 m on three of the site plans reviewed. The zoning of the site governs."
+      },
+      "status": "open-question",
+      "value": 5.2
+    },
+    {
+      "id": "design.townhouse.amenity",
+      "title": "Shared green for each home",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot research/site-plan-best-practice.md, section 3",
+        "clause": "amenity, parking and bicycle",
+        "text": "Children's area of 5.6 m2 a home on one site plan reviewed; Toronto asks that at least half of shared outdoor amenity is in one piece. The zoning of the site governs."
+      },
+      "status": "open-question",
+      "value": 5.6
+    },
+    {
+      "id": "design.townhouse.width.path",
+      "title": "Walkway: clear path",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "3.1(n)(i) and (ii), p. 31",
+        "text": "A clear minimum path width of 2.1 m."
+      },
+      "status": "open-question",
+      "value": 2.1
+    }
+  ]
+}

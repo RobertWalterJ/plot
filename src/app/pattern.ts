@@ -109,7 +109,8 @@ export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: st
   const asks = blockAsks((doc.brief ?? []).filter((b) => !only || b.id === only), supportHere(doc)), site = polygon([...doc.boundary]);
   const kept = only ? (doc.planned ?? []).filter((p) => p.item !== only) : [];
   const widths = doc.streets.map((s) => rowWidth(rules, s.roadClass) ?? 0), wide = Math.max(...widths);
-  const bulb = resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: doc.streets[0]?.roadClass ?? '' })?.value ?? 0;
+  // Some road standards have no turning circle, and then no street here has one either.
+  const bulb = rules.rules.has('road.culdesac.radius.streetline') ? resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: doc.streets[0]?.roadClass ?? '' })?.value ?? 0 : 0;
   const reserved = (doc.openSpace ?? []).map((o) => ({ p: polygon([...o.ring]), use: o.use }));
   // In the cluster style the shops and other built blocks stay a group of their own, clear of the houses, and parks keep to
   // the open land. A block the person moves goes where they put it.
@@ -159,7 +160,7 @@ export function curvedStreets(
   if (cw === null || lw === null) return { streets: [], notes: ['The road standards have no right-of-way width for these road classes.'], openSpace: [], planned: [] };
   collector.width = cw; local.width = lw;
   const lotDepth = designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
-  const bulb = resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: local.roadClass });
+  const bulb = rules.rules.has('road.culdesac.radius.streetline') ? resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: local.roadClass }) : undefined;
   const site = polygon([...doc.boundary]);
   const toStreets = (cs: { points: Pt[]; roadClass: string; corner?: number; culDeSac?: boolean; futureConnection?: boolean }[]): Street[] =>
     cs.map((x) => ({ id: newId('s'), points: x.points, roadClass: x.roadClass, ...(x.corner !== undefined ? { corner: x.corner } : {}), ...(x.culDeSac ? { culDeSac: true } : {}), ...(x.futureConnection ? { futureConnection: true } : {}) }));

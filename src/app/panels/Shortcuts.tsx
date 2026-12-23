@@ -15,6 +15,8 @@ export const SHORTCUTS: [string, string][] = [
   ['F', 'Fit the site in view'],
   ['H', 'Clean view: hide the interface'],
   ['I', 'Isolate the selection'],
+  ['M', 'Measure: click points; click the first one for an area'],
+  ['Right-click', 'What you can do with the thing under the pointer (press and hold on a touch screen)'],
   ['T', 'Terrain view on or off (with a topo imported)'],
   ['Drag a label', 'Change a number; Shift fine, Ctrl round, click to type'],
   ['1 to 6', 'Go to a step'],

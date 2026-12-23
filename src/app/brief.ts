@@ -5,6 +5,7 @@
 import data from '../../rulesets/plot-design-defaults/blocks.json' with { type: 'json' };
 import { polygon, polygonArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { mainStreetDepth, mainStreetParams } from '../principles/mainStreet.ts';
+import { townhouseDepths, townhouseForm, townhouseParams } from '../principles/townhouseBlock.ts';
 import { BLOCK_USES, type BlockAsk, type BlockUse, type PlacedBlock } from '../principles/blocks.ts';
 import { TRAFFIC_DEFAULTS } from '../principles/trafficDefaults.ts';
 import { loadRuleset, resolve } from '../rules/index.ts';
@@ -40,10 +41,16 @@ const SIZE: Partial<Record<BlockUse, string>> = { commercial: 'commercial', mixe
 /** The size proposed for a use, or null where only the person can say (a pond depends on the land draining to it). */
 export const defaultBlockArea = (use: BlockUse): number | null => (SIZE[use] ? resolve(RULES, `design.block.area.${SIZE[use]}`).value : null);
 
+/** The uses whose homes are estimated from the size of the block, and the rule with their homes for each net hectare. */
+const HOMES_RULE: Partial<Record<string, string>> = { apartment: 'apartment', stacked_townhouse: 'stackedTownhouse', back_to_back_townhouse: 'backToBackTownhouse', condo_townhouse: 'condoTownhouse' };
+export const homesFromSize = (use: string): boolean => use in HOMES_RULE;
 /** Homes a block is estimated to hold from its size, where the person gives none. Zero for the uses Plot has no density for. */
-export const blockHomes = (use: string, area: number): number => (use === 'apartment' ? Math.round((area / 10_000) * resolve(RULES, 'design.block.homes.apartment').value) : 0);
+export const blockHomes = (use: string, area: number): number => (homesFromSize(use) ? Math.round((area / 10_000) * resolve(RULES, `design.block.homes.${HOMES_RULE[use]}`).value) : 0);
 
 const shopRule = (k: string) => resolve(RULES, `design.block.shops.${k}`).value;
+
+/** Shop floor of the smallest corner store (m2). */
+export const leastStore = (): number => shopRule('cornerStoreFloor');
 
 /** Land a shops block takes for its floor (m2): never less than one corner store needs, nor more than the size for a neighbourhood centre unless the person gave the floor. */
 function shopsBlockArea(floor: number | undefined, given = false): number {
@@ -96,13 +103,15 @@ export function blockAsks(brief: readonly BriefItem[], support?: number): BlockA
     const frontage = b.use === 'school' && b.area === null ? resolve(RULES, 'design.block.frontage.school').value : undefined;
     // Mixed use lines the main street at the depth of its typology instead of filling a pad.
     const main = mainStreetParams(), depth = b.use === 'mixed_use' ? mainStreetDepth(main) : undefined;
-    return Array.from({ length: b.count }, () => ({ item: b.id, use: b.use, area, ...(depth ? { depth, through: depth - main['setback.rear'] } : {}), ...(frontage ? { frontage } : {}), ...(b.at ? { at: b.at } : {}) }));
+    // Townhouse rows fill some depths and leave land idle at others.
+    const form = townhouseForm(b.use), fits = form ? townhouseDepths(form, townhouseParams()) : undefined;
+    return Array.from({ length: b.count }, () => ({ item: b.id, use: b.use, area, ...(fits ? { fits } : {}), ...(depth ? { depth, through: depth - main['setback.rear'] } : {}), ...(frontage ? { frontage } : {}), ...(b.at ? { at: b.at } : {}) }));
   });
 }
 
 export const plannedFrom = (placed: readonly PlacedBlock[], id: () => string): PlannedBlock[] => placed.map((p) => ({ id: id(), item: p.item, use: p.use, ring: p.polygon.outer }));
 
-/** What a block holds, as the person gave it. Left blank, mixed use is estimated from its layout and apartments from their size (subdivide.ts). */
+/** What a block holds, as the person gave it. Left blank, mixed use is estimated from its layout, townhouse blocks from the rows drawn in them, and apartments from their size (subdivide.ts). */
 export interface BlockHolds { use: BlockUse; homes?: number; floor?: number; students?: number }
 
 /** Homes in a block and the vehicle trips a day it makes. */
@@ -125,9 +134,8 @@ export function briefReport(brief: readonly BriefItem[], planned: readonly Plann
   });
 }
 
-/** Homes and students are counted from figures the person gave, or estimated for mixed use and apartments: the uses with neither. */
-export const uncounted = (brief: readonly BriefItem[]): BriefItem[] => brief.filter((b) => b.count > 0
-  && b.use !== 'mixed_use' && b.use !== 'apartment' && ((HOME_USES.includes(b.use) && !b.homes) || (b.use === 'school' && !b.students)));
+/** Homes left blank are estimated; students are not: the schools with no number of students. */
+export const uncounted = (brief: readonly BriefItem[]): BriefItem[] => brief.filter((b) => b.count > 0 && b.use === 'school' && !b.students);
 
 export interface ShopDemand {
   floor: number;

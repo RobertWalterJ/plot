@@ -11,12 +11,16 @@
 import { check, resolveIfApplicable, type LoadedRuleset, type Requirement, type ResolveOptions, type Scope, type Violation } from '../rules/index.ts';
 import { buildLandBudget, landBudgetMetrics, type LandBudget, type LandBudgetInput } from './landBudget.ts';
 import { computeParkland, type ParklandInput, type ParklandResult } from './parkland.ts';
+import { DENSITY_RULE } from './quickZoning.ts';
 import { personsPerUnit, type PersonsPerUnitSource } from './ppu.ts';
 import { providedSource, providedValue, sourceOfRequirement, toHa, type Metric, type Provided, type Source } from './types.ts';
 
 export interface YieldRuleIds {
   fsiMax: string;
   coverageMax: string;
+  /** Homes per hectare: by gross site area, by net developable area, and where the source does not say which. */
+  densityMaxGrossUph: string;
+  densityMaxNetUph: string;
   densityMaxUph: string;
   parkingPerUnit: string;
   visitorParkingPerUnit: string;
@@ -26,7 +30,9 @@ export interface YieldRuleIds {
 export const DEFAULT_YIELD_RULE_IDS: YieldRuleIds = {
   fsiMax: 'apartment.fsi.max',
   coverageMax: 'apartment.lot.coverage.max',
-  densityMaxUph: 'density.units.perHa.max',
+  densityMaxGrossUph: DENSITY_RULE.gross,
+  densityMaxNetUph: DENSITY_RULE.net,
+  densityMaxUph: DENSITY_RULE.unstated,
   parkingPerUnit: 'parking.required.perUnit.min',
   visitorParkingPerUnit: 'parking.visitor.perUnit.min',
   amenityMin: 'apartment.amenity.min',
@@ -199,9 +205,18 @@ export function computeYield(input: YieldInput): YieldResult {
   const covReq = rule(ids.coverageMax);
   limit('limit.coverageMaxPercent', 'Maximum lot coverage', covReq, 'percent');
   test(covReq, metrics.find((x) => x.key === 'coverage.percent')!.value);
-  const denReq = rule(ids.densityMaxUph);
-  limit('limit.densityMaxUph', 'Maximum density, units per hectare', denReq, 'uph');
-  test(denReq, metrics.find((x) => x.key === 'density.netDevelopableUph')!.value);
+  // Each limit is tested on the land it divides by. One that does not say is broken only where both measures are over it.
+  const grossUph = metrics.find((x) => x.key === 'density.grossUph')!.value, netUph = metrics.find((x) => x.key === 'density.netDevelopableUph')!.value;
+  const grossReq = rule(ids.densityMaxGrossUph), netReq = rule(ids.densityMaxNetUph), denReq = rule(ids.densityMaxUph);
+  limit('limit.densityMaxGrossUph', 'Maximum density, units per gross hectare', grossReq, 'uph');
+  test(grossReq, grossUph);
+  limit('limit.densityMaxNetUph', 'Maximum density, units per net hectare', netReq, 'uph');
+  test(netReq, netUph);
+  limit('limit.densityMaxUph', 'Maximum density, units per hectare (gross or net not stated)', denReq, 'uph');
+  test(denReq, grossUph);
+  if (denReq && netUph !== null && netUph > denReq.value && !(grossUph! > denReq.value)) {
+    notes.push(`The density limit of ${denReq.value} units per hectare does not say gross or net. This plan has ${grossUph!.toFixed(1)} per gross hectare, which meets it, and ${netUph.toFixed(1)} per net hectare, which does not. Set which one the by-law means under Quick zoning.`);
+  }
 
   // Parking.
   if (input.rules && input.rules.rules.has(ids.parkingPerUnit)) {

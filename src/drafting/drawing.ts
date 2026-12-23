@@ -46,6 +46,8 @@ export interface Drawing {
   scale: number;
   /** Intended sheet in paper millimetres, with its margin. Set by the formal sheet builders. */
   page?: { w: number; h: number; margin: number };
+  /** Set on a plain plan: how many entities, from the first, are the plan itself, and what they cover. */
+  plan?: { entities: number; extents: Extents };
 }
 
 export const emptyExtents = (): Extents => ({ min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } });

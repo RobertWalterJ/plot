@@ -21,15 +21,24 @@ export function programFill(C: Colours, program: ProgramKind | undefined): strin
   }
 }
 
-/** Fill for a block of land that is not lots: open space, walkway, a block of the brief, or leftover land. */
+/** What each use of land is called on the plan and in the legend. */
+export const LAND_LABELS: Record<LandUse, string> = { ...BLOCK_LABELS, walkway: 'Walkway', landscape: 'Landscape', conservation: 'Natural area' };
+
+/**
+ * Fill for a block of land that is not lots: open space, walkway, a block of the brief, or leftover land. Colours follow
+ * land use plans: homes yellow to brown by density, shops rose, schools blue, parks green, natural land dark green.
+ */
 export function landFill(C: Colours, use: LandUse | undefined): string {
   switch (use) {
-    case 'park': case 'landscape': case 'conservation': return C.open;
+    case 'park': case 'landscape': return C.open;
+    case 'conservation': return C.natural;
     case 'walkway': return C.walkway;
-    case 'commercial': return mixHex(C.access, C.ink, 0.25);
-    case 'mixed_use': return mixHex(C.access, C.apartment, 0.5);
+    case 'commercial': return C.commercial;
+    case 'mixed_use': return mixHex(C.commercial, C.apartment, 0.5);
     case 'apartment': return C.apartment;
-    case 'stacked_townhouse': case 'back_to_back_townhouse': case 'condo_townhouse': return mixHex(C.town, C.apartment, 0.35);
+    case 'condo_townhouse': return C.town;
+    case 'back_to_back_townhouse': return mixHex(C.town, C.apartment, 0.3);
+    case 'stacked_townhouse': return mixHex(C.town, C.apartment, 0.6);
     case 'school': return C.access;
     case 'stormwater': return C.swm;
     case 'future': case 'undecided': return C.block;
@@ -183,7 +192,8 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.fill();
     // Land still being searched for lots (SPEC Phase 14) is outlined in the working colour until the search ends.
     const pending = r.reason === PENDING;
-    g.setLineDash(pending ? [2, 2] : [4, 3]);
+    // A block with a use has a solid limit, as on a plan of subdivision; natural land and leftover land are dashed.
+    g.setLineDash(pending ? [2, 2] : r.use && r.use !== 'conservation' ? [] : [4, 3]);
     g.lineWidth = pending ? 1.5 : 1;
     g.strokeStyle = pending ? C.access : C.outline;
     g.stroke();
@@ -204,6 +214,34 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       g.beginPath();
       ringPath(g, x.polygon.outer, v);
       g.stroke();
+    }
+  }
+
+  for (const { town: t, use } of s.placed ?? []) if (t) {
+    // Private and landscaped yards are paler than the shared green, which reads as a park does.
+    fillPolys(g, t.yard, v, mixHex(C.open, C.bg, 0.65));
+    fillPolys(g, t.green, v, landFill(C, 'park'));
+    fillPolys(g, t.parking, v, C.parking);
+    fillPolys(g, t.walkways, v, C.walkway);
+    g.lineWidth = 0.7;
+    g.strokeStyle = C.outline;
+    if (v.scale >= DEFAULTS.doorScale) for (const q of t.stalls) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
+    for (const u of t.rows.flatMap((r) => r.units)) {
+      fillPolys(g, [u], v, landFill(C, use));
+      g.beginPath();
+      ringPath(g, u.outer, v);
+      g.stroke();
+    }
+    // Front doors: a solid triangle outside the face, pointing in, as on a site plan.
+    if (v.scale >= DEFAULTS.doorScale) {
+      g.fillStyle = C.ink;
+      g.beginPath();
+      for (const { at, out } of t.rows.flatMap((r) => r.doors)) {
+        const k = DEFAULTS.doorSize, tip = worldToScreen(at, v);
+        const p = (s1: number) => worldToScreen({ x: at.x + out.x * k - out.y * s1 * k * 0.5, y: at.y + out.y * k + out.x * s1 * k * 0.5 }, v), q = p(-1), r = p(1);
+        g.moveTo(tip.x, tip.y); g.lineTo(q.x, q.y); g.lineTo(r.x, r.y); g.closePath();
+      }
+      g.fill();
     }
   }
 
@@ -372,6 +410,14 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     const walk = dists.length ? ` ${Math.round(dists.reduce((a, x) => a + x.distance, 0) / dists.length)} M` : '';
     if (s.massings.some((m) => m.blockId === b.id)) continue;
     labelBox(g, b.name.replace('Block ', 'B') + walk, c.x, c.y, C.ink, C.bg);
+  }
+  // Blocks of the brief carry their use and what they hold, where the words fit.
+  if (!s.isolate) for (const b of s.placed ?? []) {
+    const xs = b.polygon.outer.map((q) => q.x * v.scale), room = Math.max(...xs) - Math.min(...xs);
+    const c = worldToScreen(labelPoint(b.polygon), v), holds = [b.homes ? `${b.homes} homes` : '', b.floor ? `${Math.round(b.floor)} m\u00b2 shops` : ''].filter(Boolean).join(', ');
+    const words = [b.label, holds].filter(Boolean);
+    if (Math.max(...words.map((w) => g.measureText(w).width)) > room) continue;
+    words.forEach((w, i) => labelBox(g, w, c.x, c.y + (i - (words.length - 1) / 2) * 14, C.ink, C.bg));
   }
   if (s.station) drawStation(g, s.station, v);
 }

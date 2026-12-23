@@ -26,13 +26,28 @@ describe('formal sheets of the Draft step', () => {
     expect(JSON.parse(sheetFile('geojson', a).data as string).type).toBe('FeatureCollection');
   });
 
+  it('is the drawing alone by default, with its figures beside it, and the whole sheet when asked', () => {
+    const get = (full: boolean) => { const r = formalSheet('site-plan', src, s, { ...defaultSheetOptions(), fullSheet: full }); if (!r || r.error !== undefined) throw new Error('no sheet'); return r; };
+    const plain = get(false), full = get(true), words = (d: typeof plain.drawing) => d.entities.flatMap((e) => (e.kind === 'text' ? [e.text] : [])).join('\n');
+    expect(words(full.drawing)).toMatch(/PLACEHOLDER/);
+    expect(words(plain.drawing)).not.toMatch(/PLACEHOLDER|USER INPUT|\[|____/);
+    // The exported plan still says what it is not; the screen shows only the plan.
+    expect(words(plain.drawing)).toMatch(/NOT A SURVEY/);
+    expect(words(plain.screen)).not.toMatch(/NOT A SURVEY|SCALE/);
+    expect(plain.screen.entities.length).toBeLessThan(plain.drawing.entities.length);
+    expect(plain.drawing.page!.w * plain.drawing.page!.h).toBeLessThan(full.drawing.page!.w * full.drawing.page!.h);
+    expect(full.screen).toBe(full.drawing);
+    expect(plain.facts[0]!.rows.length).toBeGreaterThan(3);
+    expect(plain.key.entities.length).toBeGreaterThan(3);
+  });
+
   it('prints the Hamilton notes only when asked', () => {
     const text = (o: Partial<ReturnType<typeof defaultSheetOptions>>) => {
       const r = formalSheet('site-plan', src, s, { ...defaultSheetOptions(), ...o });
       return r && r.error === undefined ? JSON.stringify(r.drawing.entities) : '';
     };
     expect(text({})).not.toContain('UNDERTAKING');
-    expect(text({ statsPreset: 'hamilton', hamiltonNotes: true })).toContain('UNDERTAKING');
+    expect(text({ fullSheet: true, statsPreset: 'hamilton', hamiltonNotes: true })).toContain('UNDERTAKING');
   });
 
   it('reports a view that does not apply to the mode, and gives nothing for the mock-up', () => {

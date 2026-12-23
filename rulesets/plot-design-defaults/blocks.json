@@ -60,6 +60,45 @@
       "value": 75
     },
     {
+      "id": "design.block.homes.condoTownhouse",
+      "title": "Condominium townhouse block: homes estimated for each net hectare",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y33",
+        "text": "45 homes for each net hectare: townhouses on a private road with parking at the surface. Two Richmond Hill staff reports state 44 and 44.9 units per hectare for sites of this kind (basis not stated; one includes a low-rise apartment). Inside the 40 to 70 units per net hectare Markham sets for Residential Mid Rise I. See docs/METHODS.md, section 2."
+      },
+      "status": "open-question",
+      "value": 45
+    },
+    {
+      "id": "design.block.homes.backToBackTownhouse",
+      "title": "Back-to-back townhouse block: homes estimated for each net hectare",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y33",
+        "text": "60 homes for each net hectare. A Burlington site of 16 street and 8 back-to-back townhouses is reported at 67.4 units per net hectare; the May 2025 draft of the Soper Hills Secondary Plan (Clarington) names back-to-back townhouses in a designation of at least 60. Few sources separate this form, so the figure is weak. See docs/METHODS.md, section 2."
+      },
+      "status": "open-question",
+      "value": 60
+    },
+    {
+      "id": "design.block.homes.stackedTownhouse",
+      "title": "Stacked townhouse block: homes estimated for each net hectare",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y33",
+        "text": "70 homes for each net hectare: two homes, one over the other, with parking at the surface. Reported projects: 56 (Cambridge), 74 (Ottawa, Greenbank Road) and 91 (Ottawa, Bank Street) units per hectare. Within the 50 to 80 units per net hectare Markham sets for stacked townhouses and apartments of 2 to 6 storeys. See docs/METHODS.md, section 2."
+      },
+      "status": "open-question",
+      "value": 70
+    },
+    {
       "id": "design.block.area.townhouse",
       "title": "Townhouse block (condominium, stacked or back-to-back): area proposed",
       "unit": "m2",

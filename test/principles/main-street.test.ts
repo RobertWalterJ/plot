@@ -85,8 +85,8 @@ describe('blocks the person asked for', () => {
     expect(report.map((l) => l.short)).toEqual(['Give a size.', '1 of 1 not placed.']);
     expect(sanitiseBrief([{ id: 'x', use: 'casino', count: 1 }, null, 3])).toEqual([]);
     expect(sanitisePlanned([{ id: 'x', item: 'y', use: 'park', ring: [{ x: 0, y: 0 }] }])).toEqual([]);
-    // Mixed use is counted from its own layout, and apartments from their size, where the person gives no figures.
+    // Homes are counted from the layout or the size of a block where the person gives no figures; students are not.
     expect(uncounted(brief)).toEqual([]);
-    expect(uncounted([{ id: 't', use: 'condo_townhouse', count: 1, area: null }]).map((b) => b.use)).toEqual(['condo_townhouse']);
+    expect(uncounted([{ id: 't', use: 'condo_townhouse', count: 1, area: null }, { id: 's', use: 'school', count: 1, area: null }]).map((b) => b.use)).toEqual(['school']);
   });
 });

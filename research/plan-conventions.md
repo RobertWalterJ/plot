@@ -167,7 +167,7 @@ Road share of gross area: 8.8 to 31 percent (median 18, n = 9). Compact GTA town
 | Semi-detached, per unit | 7.6 to 9.5 | 27 to 33 | 4 |
 | Street townhouse | 5.5 to 7.3; median 6.1 | 27.4 to 28 | 8 |
 | Rear-lane townhouse | 6.05 to 6.5 | 24 to 28 | 4 |
-| Back-to-back townhouse | 5.6 to 6.5 | block depth 14 to 17 | 4 |
+| Back-to-back townhouse | 5.6 to 6.5 | 13.5 to 17 for each home's lot (27 to 34 for the pair) | 4 |
 | Live-work townhouse | 6.1 | 27.4 | 1 |
 
 Corner lots add the flanking side yard and a sight triangle or rounding. Court and bulb "pie" lots: frontage 15 m on the arc or chord at the street line, widening to 19 to 30 m at the rear; 7 to 10 lots per bulb.
@@ -209,3 +209,24 @@ Park connections: all 8 park blocks front a street on at least one side (4 on tw
 - Page rotation metadata (90 or 270) is common; plan north is rarely vertical; the printed ratio and bar give paper-to-ground scale on a known paper size.
 - Layer names exist on about 60 percent of files and follow the firm's scheme: a hint, not a rule.
 - Reliable by text search: sheet size, scale, title block fields, schedule rows, datum and benchmark notes. Reasonable by geometry: closed polylines of the heaviest non-boundary weight matched to text inside them; the boundary is the heaviest line. Needs the user: georeferencing (two known points and a rotation), grouping short dashes into one easement line, unlabelled corridors, crowded notes, outlined text, scans (underlay only; OCR would not read the dimensions).
+
+## What each view shows
+
+One block of townhouses, as the plans reviewed draw it. Checked in December 2026 against a coloured and an uncoloured draft plan, a plan prepared for registration, and two townhouse site plans, on top of the measured sample above. Plot's views follow this table.
+
+| | Coloured mock-up | Draft plan of subdivision | Registered plan (M-plan) | Site plan of the block |
+|---|---|---|---|---|
+| **Question it answers** | What is this place like? | What land is divided, for what use? | Where exactly is each limit? | What is built on this block, and does it fit? |
+| **The block** | Filled in the colour of its use, named, with its homes | Heavy limit, number, use, number of units, hectares | Number only | The whole sheet |
+| **Buildings, doors** | Drawn | Not drawn | Not drawn | Drawn and dimensioned |
+| **Division between homes** | Drawn | Dashed, only where each home will be its own parcel on a street | Not drawn | Drawn |
+| **Lanes, driveways, visitor spaces, walks** | Drawn | Not drawn | Not drawn | Drawn, with widths |
+| **Use** | Colour and legend | Words and a schedule; about a fifth are also coloured | None (O. Reg. 43/96 s. 11 [VERIFY]) | In the title and statistics |
+| **Measurements** | Few | Approximate frontage and depth, right-of-way widths | Bearing and distance on every limit; curves in one table by radius, arc, chord | Setbacks, building sizes, lane widths, curve data |
+| **Tables** | Legend | Land use schedule, s. 51(17) list | Curve schedule, coordinates, certificates | Site statistics, required and provided |
+
+**Plot shows the plan first.** Each of the three formal views opens as the plan alone: no title block, certificates, tables or blanks to fill in, with the legend and figures in the panel beside it. "Full sheet" adds the paperwork back. A plain plan leaves out the building envelopes (a draft plan does not show them), names the landscape areas in place of a hatch, and prints in black. The exported plain plan still carries its scale bar, north arrow and a line saying it is not a survey.
+
+**Checked again in December 2026** against a second collection of municipal checklists, the survey regulations and plans on public file. It agrees with the table on uses and buildings staying off a registered plan, curves in one table, and unit doors marked by a solid triangle on a site plan. It adds two points: a monument found is a solid square with a short tick from each side and one planted is the same square left open (not the square and circle Plot's notes had assumed), and part of the regulation for registered and reference plans changes on January 1, 2027, so the sheet's sizes and wording need another look then.
+
+Not built: dashed divisions, with each home's frontage, for street and back-to-back townhouses that are to be freehold. Plot treats a townhouse block as one parcel with private lanes, so its draft plan shows the count alone. A coloured draft plan is not offered either.

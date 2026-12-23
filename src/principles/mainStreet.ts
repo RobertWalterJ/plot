@@ -64,7 +64,7 @@ export interface MainStreetInput {
 }
 
 const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y;
-const nearest = (q: Pt, line: readonly Pt[]) => {
+export const nearest = (q: Pt, line: readonly Pt[]) => {
   let best = Infinity;
   for (let i = 1; i < line.length; i++) {
     const a = line[i - 1]!, b = line[i]!, v = pt(b.x - a.x, b.y - a.y), l2 = dot(v, v), t = l2 ? Math.max(0, Math.min(1, dot(pt(q.x - a.x, q.y - a.y), v) / l2)) : 0;
@@ -74,7 +74,7 @@ const nearest = (q: Pt, line: readonly Pt[]) => {
 };
 
 /** The longest side of the block that runs beside the street: the front, from its junction end. */
-function frontOf(block: Polygon, street: readonly Pt[], junction: Pt) {
+export function frontOf(block: Polygon, street: readonly Pt[], junction: Pt) {
   const o = block.outer, sides = o.map((a, i) => ({ a, b: o[(i + 1) % o.length]! })).filter((s) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) > 0.5);
   const away = (s: { a: Pt; b: Pt }) => Math.max(nearest(s.a, street), nearest(s.b, street));
   const close = Math.min(...sides.map(away)), row = sides.filter((s) => away(s) < close + 1.5);

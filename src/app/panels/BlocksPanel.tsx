@@ -1,7 +1,9 @@
 import { BLOCK_USES, type BlockUse } from '../../principles/blocks.ts';
-import { BLOCK_LABELS, HOME_USES, SHOP_USES, briefReport, defaultBlockArea, shopDemand, uncounted, type BriefItem } from '../brief.ts';
-import { yieldFromLayout } from '../yieldRun.ts';
+import { useMemo } from 'react';
+import { BLOCK_LABELS, HOME_USES, SHOP_USES, briefReport, defaultBlockArea, homesFromSize, shopDemand, uncounted, type BriefItem } from '../brief.ts';
+import { mixedUseCheck } from '../mixedUse.ts';
 import { useStore } from '../store.ts';
+import { useLayoutYield } from './YieldPanels.tsx';
 
 const n0 = (v: number) => Math.round(v).toLocaleString('en-CA');
 
@@ -9,17 +11,17 @@ const n0 = (v: number) => Math.round(v).toLocaleString('en-CA');
 export function BlocksPanel() {
   const doc = useStore((s) => s.doc);
   const fabric = useStore((s) => s.sub.fabric);
-  const roads = useStore((s) => s.sub.roads);
   const placing = useStore((s) => s.placingBlock);
   const message = useStore((s) => s.message);
   const st = useStore.getState;
+  const y = useLayoutYield(), check = useMemo(() => (fabric ? mixedUseCheck(doc, fabric, y) : null), [doc, fabric, y]);
   if (doc.boundary.length < 3) return null;
   const blocks = fabric?.placed ?? [], lines = briefReport(doc.brief, doc.planned, blocks);
-  const floor = blocks.reduce((s, b) => s + b.floor, 0), y = fabric && roads && floor > 0 ? yieldFromLayout(doc, roads, fabric) : null;
+  const floor = blocks.reduce((s, b) => s + b.floor, 0);
   const homes = y?.byKey['units.total']?.value ?? 0, people = y?.byKey['population.total']?.value ?? 0;
   const shops = shopDemand(floor, homes, homes > 0 ? people / homes : 0, doc.nearbyHomes);
   const blank = uncounted(doc.brief), sized = doc.brief.some((b) => SHOP_USES.includes(b.use) && !b.floor && doc.planned.some((p) => p.item === b.id));
-  const guessed = blocks.filter((b) => b.use === 'apartment' && b.estimated).reduce((s, b) => s + b.homes, 0);
+  const guessed = blocks.filter((b) => homesFromSize(b.use) && b.estimated).reduce((s, b) => s + b.homes, 0);
   return (
     <section className="panel" aria-label="Blocks you need" data-testid="blocks-panel">
       <h2>Blocks you need</h2>
@@ -65,11 +67,27 @@ export function BlocksPanel() {
         <div data-testid="shop-demand" data-level={shops.level}>
           <p className={shops.level === 'outside' ? 'small notice' : 'small'}>{shops.text}</p>
           {sized && <p className="muted small" data-testid="shops-sized">Plot sized the shops to local demand; the rest of the ground floor is homes. To plan for more, enter a shop floor under Size, contents and location.</p>}
-          <Num label="Homes nearby, outside the site" value={doc.nearbyHomes || undefined} hint={0} onChange={(v) => st().setNearbyHomes(v ?? 0)} testid="nearby-homes" />
         </div>
       )}
-      {guessed > 0 && <p className="muted small" data-testid="homes-guessed">Apartments are counted as about {n0(guessed)} homes, from the size of the block. Enter your own number under Size, contents and location.</p>}
-      {blank.length > 0 && <p className="muted small">Homes, shop demand and traffic do not count {blank.map((b) => BLOCK_LABELS[b.use].toLowerCase()).join(', ')} until you say what each block holds.</p>}
+      {check && (
+        <details className="quiet" data-testid="mixed-use" data-pass={check.pass} data-size={check.size}>
+          <summary>Does mixed use suit this site? {check.pass ? 'Yes' : 'Not shown yet'}</summary>
+          <div className="grid2">
+            <Num label="Homes nearby, outside the site" value={doc.nearbyHomes || undefined} hint={0} onChange={(v) => st().setNearbyHomes(v ?? 0)} testid="nearby-homes" />
+            <label className="field"><span>Everyday shops nearby, built or planned (m{'\u00b2'})</span>
+              <input type="number" min={0} step="any" value={doc.nearbyShops ?? ''} placeholder="not known" onChange={(e) => st().setNearbyShops(e.target.value === '' ? null : Number(e.target.value))} data-testid="nearby-shops" />
+            </label>
+          </div>
+          <ul className="list" data-testid="mixed-use-tests">
+            {check.tests.map((t) => <li key={t.test} data-testid={`gate-${t.test}`} data-pass={t.pass}><span><strong>{t.label}: {t.pass ? 'passes' : 'does not pass'}.</strong> {t.text}</span></li>)}
+          </ul>
+          <p className="small" data-testid="mixed-use-advice">{check.pass || check.size === 'corner' ? 'Suggested: ' : ''}{check.advice}{check.asked && !check.pass ? ' You asked for shops, so they stay in the plan.' : ''}</p>
+          <p className="muted small">The new homes support {n0(check.capacity.base.localOwn)} m{'\u00b2'} of the {n0(check.capacity.base.local)} m{'\u00b2'} of everyday shops; homes nearby support the rest. The rates come from one Ontario study with older spending figures.</p>
+          {check.pass && !check.asked && <button onClick={() => st().addBrief('mixed_use')} data-testid="mixed-use-add">Add a mixed use block</button>}
+        </details>
+      )}
+      {guessed > 0 && <p className="muted small" data-testid="homes-guessed">Apartment and townhouse blocks left blank are counted as about {n0(guessed)} homes, from the rows drawn or the size of each block. Enter your own number under Size, contents and location.</p>}
+      {blank.length > 0 && <p className="muted small">Traffic does not count the school until you enter its students.</p>}
     </section>
   );
 

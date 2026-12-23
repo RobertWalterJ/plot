@@ -109,7 +109,18 @@ export function SelectionCard() {
               {placed && placed.floor > 0 && <><dt>Shop floor</dt><dd>{Math.round(placed.floor)} m{'\u00b2'}</dd></>}
               {placed && placed.students > 0 && <><dt>Students</dt><dd>{placed.students}</dd></>}
             </dl>
-            {placed?.estimated && <p className="muted small">Estimated from the block {placed.plan ? 'layout' : 'size'}. Enter your own figures in the block list.</p>}
+            {placed?.estimated && <p className="muted small">{placed.plan || placed.town ? 'Worked out from the block layout.' : 'Estimated from the block size.'} Enter your own figures in the block list.</p>}
+            {placed?.town && (
+              <div data-testid="card-town">
+                <dl className="facts">
+                  <dt>Rows</dt><dd>{placed.town.rows.length}</dd>
+                  <dt>Visitor spaces</dt><dd>{placed.town.visitors} of {placed.town.visitorsNeeded}</dd>
+                  <dt>Shared green</dt><dd>{Math.round(placed.town.greenArea)} m{'\u00b2'}</dd>
+                </dl>
+                {placed.homes > placed.town.homes && <p className="small">The rows drawn hold {placed.town.homes} homes, fewer than the {placed.homes} you entered.</p>}
+                {placed.town.notes.map((n) => <p className="small" key={n}>{n}</p>)}
+              </div>
+            )}
             {placed && (
               <>
                 <label className="field"><span>Use</span>

@@ -72,7 +72,19 @@ Collingwood's 2024 Official Plan limits mid-rise buildings by floor space (3.5 t
 
 75 is inside Markham's range for stacked townhouses and apartments, and a little over its most for buildings of 4 storeys or fewer. Net and gross are not the same measure, so the rows are a guide and not a scale.
 
-Three stacked and back-to-back townhouse projects in Toronto's guideline case studies (read; 167, 196 and 148 homes) work out to 132, 90 and 115, with underground parking and city lots, so they are a ceiling here and not a default. **Worked example.** 0.6 ha holds 45 homes: 303 vehicle trips a day, and local demand for 28 m² of shops by the spending method. **Left out:** storeys, parking and the zone's own limits; a taller building holds far more. Townhouse blocks (condominium, stacked, back-to-back) are not estimated and count once the person enters their homes. Open question Y33.
+Three stacked and back-to-back townhouse projects in Toronto's guideline case studies (read; 167, 196 and 148 homes) work out to 132, 90 and 115, with underground parking and city lots, so they are a ceiling here and not a default. **Worked example.** 0.6 ha holds 45 homes: 303 vehicle trips a day, and local demand for 28 m² of shops by the spending method. **Left out:** storeys, parking and the zone's own limits; a taller building holds far more. Open question Y33.
+
+**Townhouse blocks.** Plot draws the rows, lanes, visitor spaces and shared green inside the block and counts the homes drawn (`src/principles/townhouseBlock.ts`; dimensions and sources in `rulesets/plot-design-defaults/townhouse-block.json`, OPEN_QUESTIONS Y35). The densities below size the block when the person gives a number of homes, and give the count where no rows fit:
+
+| Block | Homes a net hectare | Why |
+|---|---|---|
+| Condominium townhouses (private road) | 45 | Two Richmond Hill staff reports: 44 and 44.9, basis not stated. Markham Mid Rise I allows 40 to 70 net |
+| Back-to-back townhouses | 60 | A Burlington site of street and back-to-back townhouses: 67.4 net. Soper Hills draft (Clarington): at least 60 net. Few sources separate this form |
+| Stacked townhouses | 70 | Projects at 56 (Cambridge), 74 and 91 (Ottawa). Markham Mid Rise II allows 50 to 80 net |
+
+**Worked example.** 0.6 ha holds 27, 36 and 42 homes. The project figures come from a table compiled for Plot; the staff reports have not been read a second time. **Left out:** the by-law's own limit. In Saugeen Shores, for one, townhouses are limited by lot area for each home and not by density.
+
+**Net, gross and floor space index.** A density means nothing without the land it divides by, so Plot keeps the measure with each limit (`reference/density-limits.json`) with its status, wording and source, and compares a plan only on the same measure. A figure not found is unknown: not zero, and not unlimited. Drafts, replaced plans and guidelines are labelled and never binding. Nothing in that table is applied to a layout. A limit typed into Quick zoning is tested on the land the person says it divides by; where the by-law does not say, Plot reports it broken only if it is broken both ways, and otherwise says that the two measures disagree.
 
 [Markham, Angus Glen](https://www.markham.ca/sites/default/files/economic-development-business/official-plan-2014/MOP2014_AngusGlenSP_July2024OfficeConsolidation.pdf) (8.2.2.2.3, 8.2.2.3.3); [Markham, Berczy Glen](https://www.markham.ca/sites/default/files/economic-development-business/official-plan-2014/MOP2014_BerczyGlenSP_July2024OfficeConsolidation.pdf); [Clarington PDS-044-21](https://weblink.clarington.net/weblink/0/edoc/364085/PDS-044-21.pdf); [Collingwood PDA2025-08](https://www.collingwood.ca/media/file/pda2025-08-site-plan-approval11283-hwy-26-terrazzo-finalpdf); [Saugeen Shores servicing plan](https://media-002-ca.cdn.govstack.com/saugeenshores-016-ca/media/zajbpisb/w-ww-master-plan-report-1.pdf); [Toronto case studies](https://www.toronto.ca/wp-content/uploads/2018/06/98ff-City-Planning-Appendices-Townhouse-and-Low-Rise-Apartment-Guidelines-Case-Studies-7.0.pdf).
 
@@ -108,6 +120,37 @@ With no layout: parcel area less takeouts, then homes from a density, a floor sp
 ## 7. Block sizes
 
 A block asked for with no size takes a starting size from `plot-design-defaults/blocks.json`. The school and shop sizes come from extracts of published criteria that have not been read in full; the rest are Plot's choices. Open question Y28.
+
+## 8. Retail capacity and the mixed use check
+
+**Question.** How much everyday shopping is there room for, and does a mixed use block suit the place? Section 1 sizes the shops in a plan; this section decides what Plot suggests.
+
+**Retail capacity.** For each kind of goods, with the new homes kept apart from the community round them:
+
+- spending kept = spending a person x (new people x share kept + surrounding people x share drawn in) x (1 + trade from further away)
+- shop floor = spending kept / sales a shop needs for each square metre
+- room left = (everyday shop floor - everyday shops nearby) / (1 - vacancy)
+
+Only groceries and convenience, personal services and restaurants count as everyday shops. The low case keeps 25% less spending and needs 25% more sales; the high case keeps 25% more.
+
+**Worked example.** Southeast Courtice: 6,531 people in the plan area and 21,494 round it keep $46,013,145 a year, 13,299 m² of shops. The plan area alone supports 5,232 m². Everyday shops are 7,850 m² of the total, 3,172 m² of it from the plan area: 0.49 m² for each new resident. That sits between the two methods of section 1 (about 0.25 and 0.84 m² a person).
+
+**The check.** Four tests, all of which must pass:
+
+| Test | Passes when |
+|---|---|
+| Demand | there is room for at least 300 m² of everyday shops in the base case |
+| Frontage | the shops would face a collector or arterial, the main street in from one, or a station within a 400 m walk |
+| Walking | new homes within 400 m, by streets and walkways, support the smallest corner store (139 m²) by themselves |
+| Shops nearby | the person has entered them. Blank is not known, which is not none |
+
+The suggestion follows the room there is: under 300 m², homes with one flexible corner unit; to 1,000 m², a corner cluster; to 3,000 m², a main street block; past that, a centre that needs a market study. **The check never removes a block the person asked for.** It says what does not pass.
+
+**Left out.** Shops nearby are taken off in full, whatever their quality. The walk covers only streets on the plan, not homes outside it. Open question Y34.
+
+**Checked against the study (December 2026).** Every rate matches its tables, and the method gives its six category totals to the dollar. Three cautions about the study itself: it gives no year for its spending figures, and one sentence credits them to "Regina residents"; Table C-6 swaps its two floor space columns (13,299 m² is the base result and 10,639 m² the one with sales 25% higher); and the same table lists restaurants at $2,500 a square metre while its result uses the $3,000 of Table C-5.
+
+**Source.** [Southeast Courtice Commercial Needs Assessment](https://www.clarington.net/media/soyfor1m/appendix-c-commercial-needs-assessment-aoda.pdf), Tables C-1 to C-6.
 
 ## Adding a method
 

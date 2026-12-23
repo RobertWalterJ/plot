@@ -35,6 +35,8 @@ export interface YieldSettings {
   parkland: { policy: (typeof PARKLAND_POLICIES)[number]; path: 'subdivision' | 'site-plan'; alternativeRate: boolean; landValuePerHa: number | null };
   /** One of the density targets in DENSITY_TARGETS, or 'none'. */
   densityTarget: string;
+  /** A municipal density to compare with (DENSITY_LIMITS), or 'none'. */
+  densityLimit: string;
   quick: QuickForm;
 }
 
@@ -61,6 +63,7 @@ export const defaultYield = (): YieldSettings => ({
   jobs: null,
   parkland: { policy: 'toronto', path: 'subdivision', alternativeRate: false, landValuePerHa: null },
   densityTarget: 'pps2024',
+  densityLimit: 'none',
   quick: defaultQuick(),
 });
 
@@ -89,6 +92,7 @@ export function mergeYield(raw: Partial<YieldSettings> | undefined | null): Yiel
       landValuePerHa: finite(pk.landValuePerHa) && pk.landValuePerHa > 0 ? pk.landValuePerHa : null,
     },
     densityTarget: typeof raw.densityTarget === 'string' ? raw.densityTarget : b.densityTarget,
+    densityLimit: typeof raw.densityLimit === 'string' ? raw.densityLimit : b.densityLimit,
     quick: {
       areaM2: finite(q.areaM2) && q.areaM2 > 0 ? q.areaM2 : null,
       takeoutPercent: triple(q.takeoutPercent, b.quick.takeoutPercent),

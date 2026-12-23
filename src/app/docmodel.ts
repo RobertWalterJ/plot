@@ -159,6 +159,8 @@ export interface Doc {
   planned: PlannedBlock[];
   /** Homes near the site, outside it, that would use its shops: entered by the person for the shop estimate. */
   nearbyHomes: number;
+  /** Everyday shop floor nearby, built or planned (m2). Null: not known, which is not the same as none. */
+  nearbyShops: number | null;
   /** The person's lot line roles (SPEC 4.5), each replacing the auto role of one lot line. */
   lotLineRoles: LotLineOverride[];
   /** The survey and title constraint review (SPEC section 21), or null when no survey was reviewed. */
@@ -244,6 +246,7 @@ export const freshDoc = (): Doc => ({
   brief: [],
   planned: [],
   nearbyHomes: 0,
+  nearbyShops: null,
   lotLineRoles: [],
   survey: null,
   ground: null,
@@ -282,6 +285,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.openSpace = sanitiseOpenSpace(r.openSpace);
   merged.brief = sanitiseBrief(r.brief);
   merged.planned = sanitisePlanned(r.planned);
+  merged.nearbyShops = typeof r.nearbyShops === 'number' && r.nearbyShops >= 0 ? r.nearbyShops : null;
   merged.nearbyHomes = typeof r.nearbyHomes === 'number' && r.nearbyHomes > 0 ? Math.round(r.nearbyHomes) : 0;
   merged.lotLineRoles = sanitiseLotLineRoles(r.lotLineRoles);
   merged.ground = sanitiseGround(r.ground);

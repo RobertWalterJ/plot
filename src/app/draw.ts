@@ -9,8 +9,12 @@ import { colours } from './theme.ts';
 export const MONO = '"Space Mono", ui-monospace, monospace';
 export const monoFont = (px: number, weight = 400) => `${weight} ${px}px ${MONO}`;
 
-/** Mix two #rrggbb colours (t = 0 gives a, 1 gives b). Other colour formats come back unchanged. */
-export function mixHex(a: string, b: string, t: number): string {
+/** #rgb written out as #rrggbb: the build shortens colours such as #ffffff. */
+const long = (c: string) => c.replace(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i, '#$1$1$2$2$3$3');
+
+/** Mix two #rrggbb or #rgb colours (t = 0 gives a, 1 gives b). Other colour formats come back unchanged. */
+export function mixHex(a0: string, b0: string, t: number): string {
+  const a = long(a0), b = long(b0);
   const m = /^#([0-9a-f]{6})$/i;
   if (!m.test(a) || !m.test(b)) return a;
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);

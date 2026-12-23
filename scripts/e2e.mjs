@@ -485,6 +485,32 @@ try {
 
   // Formal sheets: each style shows its sheet on the canvas and exports that sheet.
   const sheetReady = () => page.waitForFunction(() => /mm at/.test(document.querySelector('[data-testid="sheet-line"]')?.textContent ?? ''), null, { timeout: 30000 });
+  // Each formal view opens as the plan alone; the sheet with its paperwork is a tick away.
+  const fullSheet = async (on) => { const was = await page.getByTestId('sheet-line').textContent(); await page.getByTestId('opt-full-sheet').setChecked(on); await page.waitForFunction((w) => { const now = document.querySelector('[data-testid="sheet-line"]')?.textContent ?? ''; return /mm at/.test(now) && now !== w; }, was, { timeout: 30000 }); };
+  const blanks = /PLACEHOLDER|USER INPUT|TO BE PROVIDED|TO BE CERTIFIED/;
+  await page.getByTestId('view-draft-plan').click();
+  await sheetReady();
+  check(!blanks.test((await grab('export-dxf')).bytes.toString('utf8')), 'the draft plan opens with no blanks to fill in');
+  check((await page.getByTestId('more-plan-legend').count()) === 1 && (await page.getByTestId('opt-hamilton-notes').count()) === 0, 'the plain draft plan has its legend beside it and no sheet settings');
+
+  // Right-click tools and measuring, on the formal plan.
+  const box = await page.locator('canvas').first().boundingBox();
+  const mid = { x: box.x + box.width * 0.62, y: box.y + box.height * 0.45 };
+  await page.mouse.click(mid.x, mid.y, { button: 'right' });
+  await page.waitForSelector('[data-testid="plan-menu"]');
+  check((await page.getByTestId('plan-menu-measure').count()) === 1 && (await page.getByTestId('plan-menu-view').count()) === 1, 'a right-click opens the plan tools');
+  await page.keyboard.press('Escape');
+  check((await page.getByTestId('plan-menu').count()) === 0, 'Escape closes the plan tools');
+  await page.keyboard.press('m');
+  await page.waitForSelector('[data-testid="measure-bar"]');
+  for (const [dx, dy] of [[0, 0], [80, 0], [80, 80]]) { await page.mouse.click(mid.x + dx, mid.y + dy); await page.waitForTimeout(350); }
+  await page.mouse.click(mid.x, mid.y);
+  await page.waitForFunction(() => /Area .*perimeter/.test(document.querySelector('[data-testid="measure-text"]')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
+  check(/Area .*perimeter/.test(await page.getByTestId('measure-text').textContent()), `measuring round a shape gives its area (${await page.getByTestId('measure-text').textContent()})`);
+  await page.getByTestId('measure-close').click();
+  check((await page.getByTestId('measure-bar').count()) === 0, 'measuring closes');
+  await fullSheet(true);
+
   for (const [id, base, texts] of [['draft-plan', 'plot-draft-plan-sheet', /DRAFT PLAN OF SUBDIVISION/], ['registered-plan', 'plot-registered-plan-sheet', /PLAN 66M-/]]) {
     if (id === 'registered-plan') { await page.getByTestId('view-registered-plan').click(); await page.getByTestId('opt-lro').selectOption('66'); } else await page.getByTestId(`view-${id}`).click();
     await sheetReady();
@@ -513,6 +539,10 @@ try {
   check(pcsv.bytes.toString('utf8').startsWith('item,required,provided,unit,check'), 'the parking statistics CSV has its header row');
   await page.getByTestId('view-site-plan').click();
   await page.waitForFunction(() => /mm at/.test(document.querySelector('[data-testid="sheet-line"]')?.textContent ?? ''), null, { timeout: 30000 });
+  if (await page.getByTestId('opt-full-sheet').isChecked()) await fullSheet(false);
+  const plainSite = (await grab('export-dxf')).bytes.toString('utf8');
+  check(!blanks.test(plainSite) && !/UNDERTAKING/.test(plainSite), 'the site plan opens with no blanks to fill in');
+  await fullSheet(true);
   const spdf = await grab('export-pdf');
   check(spdf.name === 'plot-site-plan-sheet.pdf' && spdf.bytes.subarray(0, 8).toString('latin1') === '%PDF-1.4' && spdf.bytes.length > 5000, `the site plan exports its sheet as a PDF (${spdf.bytes.length} bytes)`);
   const sdxf = await grab('export-dxf');
@@ -522,6 +552,7 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="opt-hamilton-notes"]')?.checked === true);
   const hdxf = await grab('export-dxf');
   check(/UNDERTAKING/.test(hdxf.bytes.toString('utf8')), 'picking the Hamilton preset turns the Hamilton notes on');
+  await fullSheet(false);
   await page.getByTestId('view-mockup').click();
   await go(3);
   await page.getByTestId('mode-subdivision').click();
@@ -1000,8 +1031,15 @@ try {
     await pg.getByTestId('brief-floor').first().fill('1000');
     await settledBlocks();
     check(/Outside demand/.test(await pg.getByTestId('shop-demand').innerText()), 'more shops on request, and the estimate says what needs outside demand');
+    await pg.getByTestId('mixed-use').locator('summary').click();
     await pg.getByTestId('nearby-homes').fill('5000');
     check((await pg.getByTestId('shop-demand').getAttribute('data-level')) === 'local', 'homes nearby count toward local demand');
+    const gate = pg.getByTestId('mixed-use');
+    check((await gate.getAttribute('data-pass')) === 'false' && (await pg.getByTestId('gate-competition').getAttribute('data-pass')) === 'false', 'with shops nearby left blank, the mixed use check does not pass');
+    await pg.getByTestId('nearby-shops').fill('0');
+    check((await pg.getByTestId('gate-competition').getAttribute('data-pass')) === 'true' && (await pg.getByTestId('gate-demand').getAttribute('data-pass')) === 'true', 'none nearby, entered as 0, is an answer');
+    await gate.scrollIntoViewIfNeeded();
+    await pg.screenshot({ path: `${SHOTS}/p17-gate.png` });
     await pg.getByTestId('nearby-homes').fill('');
     await pg.getByTestId('brief-floor').first().fill('');
     await settledBlocks();
@@ -1010,6 +1048,7 @@ try {
     await pg.getByTestId('brief-use').nth(1).selectOption('condo_townhouse');
     await settledBlocks();
     check(/1 placed/.test(await pg.getByTestId('brief-status').nth(1).innerText()), 'a placed block takes a new use and stays placed');
+    check(/townhouse blocks left blank are counted as about \d+ homes/.test(await pg.getByTestId('homes-guessed').innerText()), 'townhouse blocks left blank are counted from their size too');
     await pg.keyboard.press('Escape');
     check(errs.length === 0, `no page errors in the block list (${errs.join('; ')})`);
     await ctx.close();

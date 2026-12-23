@@ -91,7 +91,9 @@ export function planPdf(drawing: Drawing, opts: PdfOptions): PdfResult {
  * builders draw their own margin line. Falls back to the extents when the
  * drawing carries no page.
  */
-export function writePdfExact(drawing: Drawing): Uint8Array {
+export function writePdfExact(source: Drawing, opts: { black?: boolean } = {}): Uint8Array {
+  // Layer colours are for CAD; a plan to read prints in black.
+  const drawing = opts.black ? { ...source, layers: source.layers.map((l) => ({ ...l, color: 7 })) } : source;
   const ext = drawing.extents;
   const size = drawing.page
     ? { w: drawing.page.w, h: drawing.page.h }

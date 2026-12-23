@@ -30,6 +30,7 @@ import { directness, intersectionDensity, shareWithin, walkshed } from '../princ
 import { buildGraph, type NetLine } from '../principles/network.ts';
 import type { Mix } from '../principles/tod.ts';
 import { BLOCK_SEARCH, type BlockUse } from '../principles/blocks.ts';
+import { townhouseBlock, townhouseForm, townhouseParams, type TownhousePlan } from '../principles/townhouseBlock.ts';
 import { mainStreetOn, mainStreetParams, shopFronts, type MainStreetPlan } from '../principles/mainStreet.ts';
 import { BLOCK_LABELS, blockHomes, blockLoad, openFronts, shopSupport, shopsBlockFloor } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
@@ -184,6 +185,8 @@ export interface PlacedBrief {
   /** True where homes or shop floor were worked out from the block's layout or size, not given. */
   estimated: boolean;
   plan?: MainStreetPlan;
+  /** The rows of a townhouse block, with its lanes, visitor spaces and shared green. */
+  town?: TownhousePlan;
 }
 
 export interface FabricResult {
@@ -518,14 +521,16 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   const inPlan = (pr?.reserved ?? []).flatMap((r) => {
     const own = r.planned && remnants.filter((x) => x.planned === r.planned!.id).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon))[0];
     if (!r.planned || !own) return [];
-    const lay = (open?: number) => (r.use === 'mixed_use' ? mainStreetOn(own.polygon, pr!.streets.flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : [])), (q.access ?? []).map((a) => a.at), mainStreetParams(), open) : null);
-    return [{ use: r.use, planned: r.planned, polygon: own.polygon, lay, full: lay() }];
+    const beside = pr!.streets.flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : [])), form = townhouseForm(r.use);
+    const town = form ? townhouseBlock({ block: own.polygon, form, streets: beside, params: townhouseParams() }) : null;
+    const lay = (open?: number) => (r.use === 'mixed_use' ? mainStreetOn(own.polygon, beside, (q.access ?? []).map((a) => a.at), mainStreetParams(), open) : null);
+    return [{ use: r.use, planned: r.planned, polygon: own.polygon, town, lay, full: lay() }];
   });
   const homesIn = (p: MainStreetPlan) => {
     const d = pr!.massing.design;
     return Math.floor((p.buildings.filter((b) => b.kind === 'mixed_use').reduce((s, b) => s + b.homes, 0) * d.efficiency) / d.averageUnitArea) + p.liveWork;
   };
-  const homesOf = (b: (typeof inPlan)[number], plan: MainStreetPlan | null) => b.planned.homes ?? (plan ? homesIn(plan) : blockHomes(b.use, polygonArea(b.polygon)));
+  const homesOf = (b: (typeof inPlan)[number], plan: MainStreetPlan | null) => b.planned.homes ?? (plan ? homesIn(plan) : b.town?.homes ?? blockHomes(b.use, polygonArea(b.polygon)));
   // Shops are sized to what the homes would support, unless the person gives a floor. The rest of the ground floor is homes.
   const most = inPlan.some((b) => b.use === 'mixed_use' || b.use === 'commercial') ? shopFloorSupported(q, lots, massings, inPlan.map((b) => ({ use: b.use, homes: homesOf(b, b.full) }))) : 0;
   const floorOf = (b: (typeof inPlan)[number]) => b.planned.floor ?? (b.use === 'commercial' ? shopsBlockFloor(polygonArea(b.polygon)) : undefined);
@@ -537,7 +542,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     return {
       id: b.planned.id, use: b.use, label: b.planned.label, polygon: b.polygon, homes, floor, students,
       trips: blockLoad({ use: b.use as BlockUse, homes, floor, students }).trips,
-      estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' ? b.planned.floor === undefined : b.planned.homes === undefined && homes > 0, ...(plan ? { plan } : {}),
+      estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' ? b.planned.floor === undefined : b.planned.homes === undefined && homes > 0, ...(plan ? { plan } : {}), ...(b.town ? { town: b.town } : {}),
     };
   });
 

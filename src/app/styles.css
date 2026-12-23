@@ -21,6 +21,8 @@
   --fill-remnant: #d8c7c0;
   --fill-block: #f8f8f6;
   --fill-access: #5a9bd5;
+  --fill-commercial: #cc5e86;
+  --fill-natural: #3f7d58;
   --fill-swm: #a4d8d0;
   --fill-t0: #f7e98e; --fill-t1: #f2b134; --fill-t2: #d9722a; --fill-t3: #cc5e86;
   --fill-t4: #7b55a3; --fill-t5: #5a9bd5; --fill-t6: #a4d8d0; --fill-t7: #b3afa5;
@@ -36,7 +38,7 @@
   --bg: #000000; --ink: #f2f2f2; --rule: #222222; --red: #ff4a33; --faint: #9a9a9a; --outline: #d9d9d9; --grid: #161616;
   --fill-detached: #f2e27a; --fill-semi: #e3a532; --fill-town: #c9662a; --fill-apt: #8e2f2a; --fill-parking: #77736a;
   --fill-open: #5fb47b; --fill-walk: #7a6a44; --fill-road: #2e2d2a; --fill-remnant: #6b5a55; --fill-block: #0e0e0e;
-  --fill-access: #79b0e8; --fill-swm: #3f9fc0;
+  --fill-access: #79b0e8; --fill-commercial: #e07aa0; --fill-natural: #35714d; --fill-swm: #3f9fc0;
   --fill-t0: #f2e27a; --fill-t1: #e3a532; --fill-t2: #c9662a; --fill-t3: #e07aa0;
   --fill-t4: #9b72c6; --fill-t5: #79b0e8; --fill-t6: #3f9fc0; --fill-t7: #77736a;
   --ter-contour: #c9a56f; --ter-flow: #7fb2e5; --ter-pond: #7fb2e5; --gr-cut: #f0953a; --gr-fill: #6aaee8;
@@ -48,7 +50,7 @@
     --bg: #000000; --ink: #f2f2f2; --rule: #222222; --red: #ff4a33; --faint: #9a9a9a; --outline: #d9d9d9; --grid: #161616;
     --fill-detached: #f2e27a; --fill-semi: #e3a532; --fill-town: #c9662a; --fill-apt: #8e2f2a; --fill-parking: #77736a;
   --fill-open: #5fb47b; --fill-walk: #7a6a44; --fill-road: #2e2d2a; --fill-remnant: #6b5a55; --fill-block: #0e0e0e;
-  --fill-access: #79b0e8; --fill-swm: #3f9fc0;
+  --fill-access: #79b0e8; --fill-commercial: #e07aa0; --fill-natural: #35714d; --fill-swm: #3f9fc0;
   --fill-t0: #f2e27a; --fill-t1: #e3a532; --fill-t2: #c9662a; --fill-t3: #e07aa0;
   --fill-t4: #9b72c6; --fill-t5: #79b0e8; --fill-t6: #3f9fc0; --fill-t7: #77736a;
   --ter-contour: #c9a56f; --ter-flow: #7fb2e5; --ter-pond: #7fb2e5; --gr-cut: #f0953a; --gr-fill: #6aaee8;
@@ -355,6 +357,10 @@ td.num { text-align: right; font-family: var(--font-mono); font-variant-numeric:
 details.quiet { margin: 6px 0; color: var(--faint); font-size: 11px; }
 details.quiet summary { cursor: pointer; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; }
 details.quiet ul { margin: 4px 0 0; padding-left: 16px; font-family: var(--font-mono); font-size: 10px; word-break: break-word; }
+.review { list-style: none; padding: 0; margin: 4px 0; font-size: 12px; }
+.review > li { padding: 5px 0 5px 8px; border-bottom: 1px solid var(--rule); border-left: 2px solid transparent; }
+.review > li[data-ok="0"] { border-left-color: var(--red); }
+details.quiet ul.review { padding: 0; font-family: inherit; font-size: 12px; color: var(--ink); }
 .yieldcard { position: absolute; top: 62px; right: 16px; width: min(460px, calc(100% - 32px)); max-height: calc(100% - 150px); z-index: 8; display: flex; flex-direction: column; }
 .yieldcard > .body { overflow-y: auto; min-height: 0; }
 .src { font-family: var(--font-mono); font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); border: 1px solid var(--rule); border-radius: 3px; padding: 0 4px; cursor: help; }
@@ -424,3 +430,15 @@ details.quiet.group > summary { cursor: pointer; font-family: var(--font-mono); 
 .brief-item .row input[type='number'] { width: 56px; }
 .brief-go { margin-top: 8px; }
 .notice { border-left: 2px solid var(--red); padding-left: 8px; }
+
+/* The menu on the plan, and the measuring readout */
+.plan-menu { position: fixed; z-index: 35; min-width: 210px; max-width: 280px; max-height: calc(100vh - 16px); overflow-y: auto; }
+.plan-menu-head { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 6px; margin-bottom: 4px; border-bottom: 1px solid var(--rule); font-size: 12px; }
+.plan-menu-head span { color: var(--faint); font-family: var(--font-mono); font-size: 11px; }
+.hint.measure { pointer-events: auto; top: 70px; display: flex; align-items: center; gap: 8px; }
+.hint.measure button { border: none; background: none; color: inherit; padding: 2px 4px; font: inherit; text-decoration: underline; }
+.facts-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.facts-table th, .facts-table td { text-align: left; padding: 3px 4px 3px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.facts-table td:not(:first-child) { font-family: var(--font-mono); }
+@media (max-width: 700px) { .hint.measure { top: 8px; } }
+@media (pointer: coarse) { .plan-menu > button { padding: 11px 10px; } }

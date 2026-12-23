@@ -34,8 +34,9 @@
  * - text heights and line weights: STYLE_REGISTERED [ASSUMPTION].
  * - lots and blocks are numbered consecutively, blocks continuing the lot
  *   sequence (O. Reg. 43/96 s. 10); no use text (s. 11).
- * - monument symbols: a square for found and a circle for set are placeholders
- *   [VERIFY the O. Reg. 525/91 s. 3 glyphs].
+ * - monuments are listed by letters only and none is drawn, because Plot has no
+ *   survey. On a plan of survey a solid square with a short tick from each side
+ *   is a monument found, and an open one a monument planted.
  * - Toronto-style "FINAL APPROVAL CERTIFICATE" wording for the approval
  *   authority placeholder: off unless `toronto`.
  * - division numbers for the LRO come from the input; the names table is from
@@ -44,6 +45,7 @@
 import { bounds, pointInPolygon, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { LotResult } from '../generators/lots/index.ts';
+import { blockPurpose } from './draftPlanSheet.ts';
 import type { MidblockResult } from '../principles/midblock.ts';
 import { coordArea, ringAreaLocal, ringCentroidLocal, textWidth, type Drawing } from './drawing.ts';
 import { azimuthDeg, formatDistance, formatQuadrant, placeAlong, distance, readableRotation, DEFAULT_SECONDS_STEP } from './cogo.ts';
@@ -54,6 +56,7 @@ import { detectArcs } from './curves.ts';
 import {
   Legend, METRIC_NOTE, Paper, boxedBlock, labelValueBlock, longAxisRotation, paragraphs, plotSizeNote, th,
 } from './sheetKit.ts';
+import { finishPlain } from './plainSheet.ts';
 import { Sheet, addNorthArrow, addScaleBar, addTable } from './sheet.ts';
 import { STYLE_REGISTERED, styledLayers, withStyle, type SheetStyle } from './styles.ts';
 import { placeholderStreetName, segsOf } from './subdivisionPlan.ts';
@@ -103,6 +106,8 @@ export interface RegisteredPlanSheetInput {
   areaLabels?: 'inline' | 'table' | 'none';
   toronto?: boolean;
   scale?: number;
+  /** The drawing alone, without the frame, registration box, tables and certificates. */
+  plain?: boolean;
   layerMap?: LayerOverrides;
   style?: SheetStyle;
   secondsStep?: number;
@@ -134,12 +139,15 @@ export interface RegisteredPlanInfo {
   sheetMm: { w: number; h: number };
   scale: number;
   withinLimits: boolean;
-  registrationBox: { x0: number; y0: number; x1: number; y1: number };
+  /** Null on a plain plan. */
+  registrationBox: { x0: number; y0: number; x1: number; y1: number } | null;
   limits: LimitEntry[];
   curves: { id: string; radius: number; arc: number; chord: number; chordBearing: string }[];
   numbering: { lots: number; blocks: { number: number; area: number }[] };
   planNumber: string;
   legend: string[];
+  /** The legend itself, to draw elsewhere. */
+  key: Legend;
 }
 
 const fmt2 = (v: number) => v.toFixed(2);
@@ -180,7 +188,7 @@ function collectLimits(rings: RingSrc[], origin: Pt, step: number, arcs: readonl
   const raw: { run: Run; source: 'boundary' | 'unit'; rightOut: boolean }[] = [];
   for (const { ring, source } of rings) {
     const ccw = (() => { let s = 0; for (let i = 0; i < ring.length; i++) { const a = ring[i]!, b = ring[(i + 1) % ring.length]!; s += a.x * b.y - b.x * a.y; } return s > 0; })();
-    for (const run of ringRuns(ring)) {
+    for (const run of ringRuns(ring, arcs.map((a) => ({ centre: a.centre, radii: [a.radius - a.width / 2, a.radius + a.width / 2] })))) {
       const k = runKey(run);
       if (seen.has(k)) continue;
       seen.set(k, raw.length);
@@ -253,7 +261,7 @@ function layout(input: RegisteredPlanSheetInput, style: SheetStyle, layers: Retu
   let bn = maxLot;
   for (const p of input.openSpace ?? []) blocks.push({ number: ++bn, poly: p, purpose: input.blockPurposes?.[bn] ?? 'PARK' });
   for (const w of input.walkways ?? []) for (const p of w.polygon) blocks.push({ number: ++bn, poly: p, purpose: input.blockPurposes?.[bn] ?? 'WALKWAY' });
-  for (const p of [...input.lots.remnants.map((r) => r.polygon), ...input.roads.remnants]) blocks.push({ number: ++bn, poly: p, purpose: input.blockPurposes?.[bn] });
+  for (const r of [...input.lots.remnants, ...input.roads.remnants.map((polygon) => ({ polygon, use: undefined }))]) blocks.push({ number: ++bn, poly: r.polygon, purpose: input.blockPurposes?.[bn] ?? (r.use ? blockPurpose(r.use) : undefined) });
 
   const rings: RingSrc[] = [{ ring: input.site.outer, source: 'boundary' }];
   for (const h of input.site.holes) rings.push({ ring: h, source: 'boundary' });
@@ -266,11 +274,23 @@ function layout(input: RegisteredPlanSheetInput, style: SheetStyle, layers: Retu
 
   // Dry run for the legend, then panel heights.
   const legend0 = new Legend();
-  body(new Sheet(scale, layers), legend0);
+  const alone = new Sheet(scale, layers);
+  body(alone, legend0);
   const O: Pt = { x: 0, y: 0 };
   const sh = () => new Sheet(scale, layers);
   const div = input.lroDivision === undefined ? '__' : String(input.lroDivision);
   const planNumber = `PLAN ${div}M-____`;
+  const facts = {
+    limits: entries.map(({ run: _r, rightOut: _o, hostLen: _h, ...e }) => e),
+    curves: curves.map((c) => ({ id: c.id, radius: c.fit.radius, arc: c.fit.arcLength, chord: c.fit.chordLength, chordBearing: formatQuadrant(c.fit.chordAzimuth, step) })),
+    numbering: { lots: input.lots.lots.length, blocks: blocks.map((b) => ({ number: b.number, area: coordArea(b.poly) })) },
+    planNumber,
+  };
+  if (input.plain) {
+    const { drawing, sheetMm } = finishPlain(alone, 'ILLUSTRATIVE ONLY. NOT A PLAN OF SURVEY AND NOT FOR REGISTRATION. BEARINGS AND DISTANCES IN METRES ARE COMPUTED FROM THE DRAWING.', input.surveyNotes);
+    const ok = Math.min(sheetMm.w, sheetMm.h) <= SHEET_LIMITS.maxShort && Math.max(sheetMm.w, sheetMm.h) <= SHEET_LIMITS.maxLong;
+    return { drawing, info: { sheetMm, scale, withinLimits: ok, registrationBox: null, ...facts, legend: legend0.entries.map((e) => e.label), key: legend0 } };
+  }
 
   const notesText = registeredNotes(input);
   const monLines = D.monumentCodes.map(([c, n]) => `${c}  ${n}`);
@@ -414,10 +434,7 @@ function layout(input: RegisteredPlanSheetInput, style: SheetStyle, layers: Retu
   const info: RegisteredPlanInfo = {
     sheetMm: { w: W, h: H }, scale, withinLimits: ok,
     registrationBox: { x0: P.x(bx0), y0: P.y(by0), x1: P.x(bx1), y1: P.y(by1) },
-    limits: entries.map(({ run: _r, rightOut: _o, hostLen: _h, ...e }) => e),
-    curves: curves.map((c) => ({ id: c.id, radius: c.fit.radius, arc: c.fit.arcLength, chord: c.fit.chordLength, chordBearing: formatQuadrant(c.fit.chordAzimuth, step) })),
-    numbering: { lots: input.lots.lots.length, blocks: blocks.map((b) => ({ number: b.number, area: coordArea(b.poly) })) },
-    planNumber, legend: legend.entries.map((e) => e.label),
+    ...facts, legend: legend.entries.map((e) => e.label), key: legend,
   };
   return { drawing: d, info };
 }
@@ -490,9 +507,10 @@ function drawBody(
     const up = { x: -Math.sin(rr), y: Math.cos(rr) };
     const put = (k: number, text: string, h: number) => s.text('lotLabels', { x: at.x + up.x * k, y: at.y + up.y * k }, text, h, { rotation: rot, align: 'center' });
     const purpose = input.purposeLabels === false ? undefined : b.purpose;
-    put(hD * (purpose ? 1.6 : 0.6), `BLOCK ${b.number}`, hN * 0.85);
+    // A registered plan names a block by its number alone; use and area are for a reviewer's copy.
+    put(hD * (purpose ? 1.6 : 0.6), `BLOCK ${b.number}`, input.plain ? hN : hN * 0.85);
     if (purpose) put(hD * 0.1, purpose, hD);
-    put(-hD * (purpose ? 1.3 : 1.0), `${(coordArea(b.poly) / 10000).toFixed(4)} ha`, hD);
+    if (input.purposeLabels !== false) put(-hD * (purpose ? 1.3 : 1.0), `${(coordArea(b.poly) / 10000).toFixed(4)} ha`, hD);
   }
 
   // Bearings, distances and curve numbers on every limit.

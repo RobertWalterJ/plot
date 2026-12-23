@@ -35,17 +35,18 @@
  * - the disclaimer text and the survey reference wording [ASSUMPTION].
  * - text heights and line weights: STYLE_SITE [ASSUMPTION].
  */
-import { bounds, closestOnSegment, intersection, offset, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { bounds, closestOnSegment, difference, intersection, offset, polygon, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import type { ParkingLayout } from '../generators/parking/index.ts';
 import type { MassingResult } from '../generators/massing/index.ts';
-import { coordArea, ringCentroidLocal, type Drawing } from './drawing.ts';
+import { coordArea, ringCentroidLocal, textWidth, type Drawing } from './drawing.ts';
 import { azimuthDeg, formatDistance, formatQuadrant, placeAlong, distance, fitCurve, turnDeg } from './cogo.ts';
 import type { LayerOverrides } from './layers.ts';
-import { ringRuns } from './linework.ts';
+import { ringRuns, type KnownArc } from './linework.ts';
 import {
-  Legend, Paper, SPECIMEN_DISCLAIMER, boxedBlock, drawKeyPlan, hatchPolygon, labelValueBlock, paragraphs, th,
+  Legend, Paper, SPECIMEN_DISCLAIMER, boxedBlock, drawKeyPlan, hatchPolygon, labelValueBlock, longAxisRotation, paragraphs, th,
   type ExistingStreet, type KeyPlanInput, type KeyPlanResult,
 } from './sheetKit.ts';
+import { finishPlain } from './plainSheet.ts';
 import { Sheet, addNorthArrow, addScaleBar, addTable } from './sheet.ts';
 import { STYLE_SITE, styledLayers, withStyle, type SheetStyle } from './styles.ts';
 import { drawParkingLayout } from './sitePlan.ts';
@@ -59,6 +60,8 @@ export const SITE_PLAN_DEFAULTS = {
   columnMm: 170,
   keyPlanWidthMm: 110,
   stampMm: { w: 100, h: 60 },
+  /** Street drawn beside the site is kept on the sheet up to this far out (paper mm). */
+  besideMm: 120,
   paddingMm: 24,
   disclaimer:
     'DRAFT FOR PROFESSIONAL REVIEW. Not a survey. Not sealed, signed or certified. Not approved by any municipality or authority. ' +
@@ -79,6 +82,12 @@ export interface SiteBuilding {
   status?: 'proposed' | 'existing' | 'demolish';
   /** Entrance points on the footprint edge; assumed at the middle of the front-facing edge when omitted. */
   entrances?: Pt[];
+  /** The homes side by side in a townhouse building, drawn as party lines. */
+  units?: Polygon[];
+  /** Lines of the label, in place of use, storeys and area. */
+  label?: string[];
+  /** Front doors: a point on the face and the way out of it. */
+  doors?: { at: Pt; out: Pt }[];
 }
 
 export interface StatRow {
@@ -102,6 +111,12 @@ export interface SitePlanSheetInput {
   streets?: ExistingStreet[];
   sidewalks?: Polygon[];
   driveways?: Polygon[];
+  /** Parking spaces drawn on the driveways, with what they are for. */
+  spaces?: { label: string; stalls: Polygon[] };
+  /** Curves the lot lines were drawn from, so a curve is one line with its radius, arc and chord. */
+  curves?: KnownArc[];
+  /** Widths to dimension: lanes, and greens between facing buildings. */
+  widths?: { a: Pt; b: Pt }[];
   /** Extra soft landscape areas; the parking layout's landscape is drawn too. */
   landscape?: Polygon[];
   /** Further statistics rows (zoning values the user enters, GFA by use, and so on). */
@@ -130,6 +145,8 @@ export interface SitePlanSheetInput {
   crs?: { label: string; gridScaleFactor?: number };
   scale?: number;
   sheet?: 'A1' | 'ARCH-D' | 'A0';
+  /** The drawing alone, without the frame, title block, tables and stamp area. */
+  plain?: boolean;
   layerMap?: LayerOverrides;
   style?: SheetStyle;
 }
@@ -139,11 +156,14 @@ export interface SitePlanSheetInfo {
   sheetMm: { w: number; h: number };
   scale: number;
   fits: boolean;
-  keyPlan: KeyPlanResult;
+  /** Null on a plain plan. */
+  keyPlan: KeyPlanResult | null;
   statistics: StatRow[];
   tgs: TgsRow[];
   setbacks: { buildingId: string; edge: number; provided: number; required?: number }[];
   legend: string[];
+  /** The legend itself, to draw elsewhere. */
+  key: Legend;
   stamp: { x0: number; y0: number; x1: number; y1: number } | null;
   statsPreset: string;
   statsTable: string[][];
@@ -256,12 +276,14 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
 
   // Property lines with computed bearings and lengths, and corner pins.
   s.polygon('siteBoundary', b);
-  legend.add({ id: 'property', label: 'PROPERTY LINE (BEARINGS COMPUTED FROM DRAWING)', swatch: { kind: 'line', layer: 'siteBoundary' } });
+  legend.add({ id: 'property', label: input.plain ? 'PROPERTY LINE' : 'PROPERTY LINE (BEARINGS COMPUTED FROM DRAWING)', swatch: { kind: 'line', layer: 'siteBoundary' } });
   const ring = b.outer;
   const orient = (() => { let a = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i]!, q = ring[(i + 1) % ring.length]!; a += p.x * q.y - q.x * p.y; } return a > 0; })();
   let corner = 0;
   const letter = (n: number) => { let t = '', k = n; do { t = String.fromCharCode(65 + (k % 26)) + t; k = Math.floor(k / 26) - 1; } while (k >= 0); return t; };
-  const runs = ringRuns(ring);
+  const runs = ringRuns(ring, input.curves);
+  // The pieces a curve was drawn with are one lot line.
+  const curved = (a: Pt, q: Pt) => runs.find((r) => r.kind === 'curve' && r.pts.some((p, i) => distance(p, a) < 1e-6 && !!r.pts[i + 1] && distance(r.pts[i + 1]!, q) < 1e-6));
   for (const r of runs) {
     const len = distance(r.a, r.b);
     const probe = placeAlong(r.a, r.b, { side: 'above', gap: 1, height: 1 });
@@ -288,7 +310,7 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
     s.circle('monuments', r.a, mm(0.9));
     s.text('monuments', { x: r.a.x + mm(1.4), y: r.a.y + mm(1.4) }, letter(corner++), hL);
   }
-  legend.add({ id: 'pin', label: 'PROPERTY CORNER (PLAN POINT, NOT A MONUMENT)', swatch: { kind: 'symbol', layer: 'monuments', draw: (sh, c, size) => sh.circle('monuments', c, size * 0.3) } });
+  legend.add({ id: 'pin', label: input.plain ? 'PROPERTY CORNER (NOT A MONUMENT)' : 'PROPERTY CORNER (PLAN POINT, NOT A MONUMENT)', swatch: { kind: 'symbol', layer: 'monuments', draw: (sh, c, size) => sh.circle('monuments', c, size * 0.3) } });
   void turnDeg; void fitCurve;
 
   // Ottawa-style context: a 5 m band around the site development limit, with adjacent buildings and features inside it labelled.
@@ -317,8 +339,13 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
 
   // Soft landscape, sidewalks, driveways.
   const soft = [...(input.parking?.landscape ?? []), ...(input.landscape ?? [])];
-  for (const p of soft) { s.polygon('planting', p); hatchPolygon(s, 'hatchPlanting', p, mm(2.4), 135); }
-  if (soft.length) legend.add({ id: 'soft', label: 'SOFT LANDSCAPE', swatch: { kind: 'hatch', layer: 'hatchPlanting', outline: 'planting', angle: 135 } });
+  for (const p of soft) { s.polygon('planting', p); if (!input.plain) hatchPolygon(s, 'hatchPlanting', p, mm(2.4), 135); }
+  // Without the hatch, the larger areas are named instead.
+  if (input.plain) for (const p of soft) {
+    const text = 'LANDSCAPE', at = ringCentroidLocal(p.outer), w = textWidth(text, hL) * 0.6, box = polygon([{ x: at.x - w, y: at.y - hL }, { x: at.x + w, y: at.y - hL }, { x: at.x + w, y: at.y + hL }, { x: at.x - w, y: at.y + hL }]);
+    if (!difference([box], [p]).length) s.text('planting', { x: at.x, y: at.y - hL / 2 }, text, hL, { align: 'center' });
+  }
+  if (soft.length) legend.add({ id: 'soft', label: 'SOFT LANDSCAPE', swatch: input.plain ? { kind: 'outline', layer: 'planting' } : { kind: 'hatch', layer: 'hatchPlanting', outline: 'planting', angle: 135 } });
   for (const p of input.sidewalks ?? []) { s.polygon('sidewalks', p); legend.add({ id: 'walk', label: 'SIDEWALK / WALKWAY', swatch: { kind: 'outline', layer: 'sidewalks' } }); }
   for (const p of input.driveways ?? []) { s.polygon('driveways', p); legend.add({ id: 'drive', label: 'DRIVEWAY', swatch: { kind: 'outline', layer: 'driveways' } }); }
 
@@ -332,6 +359,12 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
     }
     if (input.parking.islands.length) legend.add({ id: 'island', label: 'LANDSCAPE ISLAND', swatch: { kind: 'outline', layer: 'parkIslands' } });
   }
+
+  if (input.spaces?.stalls.length) {
+    for (const p of input.spaces.stalls) s.polygon('parkStalls', p);
+    legend.add({ id: 'space', label: input.spaces.label.toUpperCase(), swatch: { kind: 'outline', layer: 'parkStalls' } });
+  }
+  for (const w of input.widths ?? []) s.dim('dims', w.a, w.b, 0, hB, f2(distance(w.a, w.b)));
 
   // Buildings: hatched footprint, label, overall dimensions, setbacks, entrances.
   const m = input.massing;
@@ -347,24 +380,41 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   }
   const reqOf = (re: RegExp) => m?.requirements.find((r) => re.test(r.ruleId))?.value;
   const required = { front: reqOf(/setback\.front/), rear: reqOf(/setback\.rear/), side: reqOf(/setback\.side/) };
+  // The distance from a building to a lot line, taking the pieces of a curve together.
+  const same = edges.map(([p, q], i) => { const c = curved(p, q); return c ? edges.flatMap(([a, z], n) => (curved(a, z) === c ? [n] : [])) : [i]; });
+  const toLine = (o: SiteBuilding, i: number) => Math.min(...same[i]!.map((n) => nearestPair(o.footprint.outer, ...edges[n]!)?.d ?? Infinity));
   const least: { front?: number; rear?: number; side?: number } = {};
   ctx.setbackInfo.length = 0;
   for (const bld of ctx.buildings) {
     const status = bld.status ?? 'proposed';
     const layer = status === 'proposed' ? 'buildings' : status === 'existing' ? 'buildings' : 'envelopes';
-    s.polygon(layer, bld.footprint);
-    if (status === 'proposed') {
-      hatchPolygon(s, 'hatchBuilding', bld.footprint, mm(2), 45);
-      legend.add({ id: 'bldg', label: m && !input.buildings ? 'PROPOSED BUILDING ENVELOPE (HATCHED)' : 'PROPOSED BUILDING (HATCHED)', swatch: { kind: 'hatch', layer: 'hatchBuilding', outline: 'buildings', angle: 45 } });
-    } else if (status === 'existing') legend.add({ id: 'exist', label: 'EXISTING BUILDING', swatch: { kind: 'outline', layer: 'buildings' } });
-    else legend.add({ id: 'demo', label: 'EXISTING BUILDING TO BE DEMOLISHED (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
     const c = ringCentroidLocal(bld.footprint.outer);
-    const lines = [
+    const lines = bld.label ?? [
       status === 'demolish' ? 'TO BE DEMOLISHED' : (bld.use ?? (m && !input.buildings ? 'PROPOSED BUILDING (ENVELOPE)' : 'BUILDING')).toUpperCase(),
       [bld.storeys ? `${bld.storeys} ST` : '', bld.height ? `${f2(bld.height)} m` : ''].filter(Boolean).join(', '),
       `${f2(coordArea(bld.footprint))} m\u00b2`,
     ].filter(Boolean);
-    lines.forEach((t, i) => s.text('buildings', { x: c.x, y: c.y + hL * 1.3 * (lines.length / 2 - i - 0.5) }, t, hL, { align: 'center' }));
+    // A townhouse row is labelled along its length.
+    const rot = bld.units?.length ? longAxisRotation(bld.footprint) : 0, ra = (rot * Math.PI) / 180;
+    const size = hL * (bld.units?.length ? 1.2 : 1);
+    s.polygon(layer, bld.footprint);
+    if (status === 'proposed') {
+      // The hatch stops round the label of a townhouse row, so it can be read.
+      const u = { x: Math.cos(ra), y: Math.sin(ra) }, w = Math.max(...lines.map((x) => textWidth(x, size))) * 0.6 + hL * 0.6, h = hL * 0.75 * lines.length + hL * 0.4;
+      const corner = (i: number, j: number) => ({ x: c.x + u.x * w * i - u.y * h * j, y: c.y + u.y * w * i + u.x * h * j });
+      const clear = polygon([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)]);
+      for (const part of bld.units?.length ? difference([bld.footprint], [clear]) : [bld.footprint]) hatchPolygon(s, 'hatchBuilding', part, mm(2), 45);
+      legend.add({ id: 'bldg', label: m && !input.buildings ? 'PROPOSED BUILDING ENVELOPE (HATCHED)' : 'PROPOSED BUILDING (HATCHED)', swatch: { kind: 'hatch', layer: 'hatchBuilding', outline: 'buildings', angle: 45 } });
+    } else if (status === 'existing') legend.add({ id: 'exist', label: 'EXISTING BUILDING', swatch: { kind: 'outline', layer: 'buildings' } });
+    else legend.add({ id: 'demo', label: 'EXISTING BUILDING TO BE DEMOLISHED (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
+    for (const u of bld.units ?? []) s.polygon('buildings', u);
+    if (bld.units?.length) legend.add({ id: 'party', label: 'DIVISION BETWEEN HOMES', swatch: { kind: 'line', layer: 'buildings' } });
+    lines.forEach((t, i) => { const k = hL * 1.5 * (lines.length / 2 - i - 0.5); s.text('buildings', { x: c.x - Math.sin(ra) * k, y: c.y + Math.cos(ra) * k }, t, size, { align: 'center', rotation: rot }); });
+    for (const { at, out } of bld.doors ?? []) {
+      const r = mm(1.6), side = { x: -out.y * r * 0.5, y: out.x * r * 0.5 }, base = { x: at.x + out.x * r, y: at.y + out.y * r };
+      s.poly('entrances', [at, { x: base.x + side.x, y: base.y + side.y }, { x: base.x - side.x, y: base.y - side.y }], true);
+    }
+    if (bld.doors?.length) legend.add({ id: 'door', label: 'FRONT DOOR', swatch: { kind: 'symbol', layer: 'entrances', draw: (sh, q, size) => sh.poly('entrances', [{ x: q.x, y: q.y - size * 0.35 }, { x: q.x - size * 0.3, y: q.y + size * 0.3 }, { x: q.x + size * 0.3, y: q.y + size * 0.3 }], true) } });
 
     // Overall length and depth: the two longest non-parallel edges.
     const be = ringEdges(bld.footprint.outer).map(([p, q]) => ({ p, q, l: distance(p, q), a: azimuthDeg(p, q) % 180 })).sort((x, y) => y.l - x.l);
@@ -376,6 +426,9 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
       if (distance(a, bb) < mm(8)) return;
       const pair = nearestPair(bld.footprint.outer, a, bb);
       if (!pair || pair.d < 1e-6) return;
+      // Several buildings: only the one nearest each lot line is dimensioned to it.
+      if (ctx.buildings.length > 1 && ctx.buildings.some((o) => { const d = o === bld ? Infinity : toLine(o, i); return d > 1e-6 && d < pair.d - 1e-9; })) return;
+      if (same[i]!.length > 1 && (toLine(bld, i) < pair.d - 1e-9 || same[i]!.some((n) => n < i && Math.abs((nearestPair(bld.footprint.outer, ...edges[n]!)?.d ?? Infinity) - pair.d) < 1e-9))) return;
       const req = required[cls[i]!];
       const k = cls[i]!;
       least[k] = Math.min(least[k] ?? Infinity, pair.d);
@@ -423,17 +476,31 @@ function layout(input: SitePlanSheetInput, scale: number): { drawing: Drawing; i
   const margin = style.marginMm;
   const mm = (v: number) => (v * scale) / 1000;
   const colW = D.columnMm, gapMm = 8, pad = D.paddingMm;
-  const sb = bounds(input.boundary.outer);
+  // The sheet is fitted to the site with the full width of the streets drawn beside it.
+  const edge = bounds(input.boundary.outer), side = (input.streets ?? []).flatMap((r) => r.centreline.flatMap((p) => { const h = (r.width ?? 0) / 2; return [{ x: p.x - h, y: p.y - h }, { x: p.x + h, y: p.y + h }]; }))
+    .map((p) => ({ x: Math.min(edge.maxX + mm(D.besideMm), Math.max(edge.minX - mm(D.besideMm), p.x)), y: Math.min(edge.maxY + mm(D.besideMm), Math.max(edge.minY - mm(D.besideMm), p.y)) }));
+  const sb = bounds([...input.boundary.outer, ...side]);
   const siteWmm = ((sb.maxX - sb.minX) * 1000) / scale, siteHmm = ((sb.maxY - sb.minY) * 1000) / scale;
 
   const buildings: SiteBuilding[] = input.buildings ?? (input.massing ? [{ id: 'envelope', footprint: input.massing.tiers[0]?.footprint[0] ?? { outer: [], holes: [] }, storeys: input.massing.storeys, height: input.massing.height, use: undefined }].filter((b) => b.footprint.outer.length >= 3) : []);
   const ctx: Ctx = { input, style, buildings, setbackInfo: [], provided: {} };
   const sh = () => new Sheet(scale, layers);
   const legend0 = new Legend();
-  drawBody(sh(), legend0, ctx);
+  const alone = sh();
+  drawBody(alone, legend0, ctx);
   const provided = { ...ctx.provided };
   const stats = siteStatistics(input, provided);
   const tgs = input.tgs ? tgsRows(input) : [];
+  if (input.plain) {
+    const { drawing, sheetMm } = finishPlain(alone, 'CONCEPT SITE PLAN. NOT A SURVEY AND NOT APPROVED. DIMENSIONS IN METRES, FROM THE DRAWING.', input.surveyNotes);
+    return {
+      drawing,
+      info: {
+        sheet: 'Plan only', sheetMm, scale, fits: sheetMm.w <= SHEETS_MM.A1!.w && sheetMm.h <= SHEETS_MM.A1!.h, keyPlan: null, statistics: stats, tgs, setbacks: [...ctx.setbackInfo],
+        legend: legend0.entries.map((e) => e.label), key: legend0, stamp: null, statsPreset: 'default', statsTable: [], notePack: [],
+      },
+    };
+  }
   const O: Pt = { x: 0, y: 0 };
 
   const preset = input.statsPreset ?? 'default';
@@ -500,7 +567,7 @@ function layout(input: SitePlanSheetInput, scale: number): { drawing: Drawing; i
 
   const s = new Sheet(scale, layers);
   const bx = margin + pad + (W - 2 * margin - gapMm - colW - bodyW) / 2;
-  const by = H - margin - titleHmm - pad - siteHmm;
+  const by = H - margin - titleHmm - pad - siteHmm - Math.max(0, H - 2 * margin - titleHmm - bodyH - 22) / 2;
   const P = new Paper(s, { x: sb.minX - mm(bx), y: sb.minY - mm(by) });
   const legend = new Legend();
   ctx.setbackInfo.length = 0;
@@ -542,7 +609,7 @@ function layout(input: SitePlanSheetInput, scale: number): { drawing: Drawing; i
     drawing: d,
     info: {
       sheet: name, sheetMm: { w: W, h: H }, scale, fits, keyPlan: kp, statistics: stats, tgs, setbacks: [...ctx.setbackInfo],
-      legend: legend.entries.map((e) => e.label), stamp, statsPreset: preset, statsTable: st.rows, notePack: pack,
+      legend: legend.entries.map((e) => e.label), key: legend, stamp, statsPreset: preset, statsTable: st.rows, notePack: pack,
     },
   };
 }

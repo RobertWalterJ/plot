@@ -30,6 +30,8 @@ export interface BlockAsk {
   depth?: number;
   /** Least depth (m), for a block that runs through to a street behind and so has no houses to keep a yard from. */
   through?: number;
+  /** Depths (m) the rows inside the block fill, smallest first. Other depths are still taken, at a cost for the land left idle. */
+  fits?: readonly number[];
   /** Rough location from the person. */
   at?: Pt;
 }
@@ -72,6 +74,8 @@ export const BLOCK_SEARCH = {
   area: 0.01,
   /** Metres of distance a front this many times longer or shorter than the depth is worth. */
   stretch: 25,
+  /** Metres of distance a block with all its depth idle is worth, for a use that says which depths its rows fill. */
+  idle: 250,
   /** Least share of its square outline a block keeps once streets and the site edge have shaped it. */
   square: 0.8,
   /** A block over this many square lot depths does not fit between two streets. */
@@ -148,7 +152,9 @@ interface Place { cost: number; polygon: Polygon }
 
 /** What a place strands, as metres of distance: strips too thin for a row of lots. */
 const stranded = (land: Polygon, cut: Polygon, d: number, before: number) => (BLOCK_SEARCH.strand * Math.max(0, thin(difference([land], [cut]), d) - before)) / (d * d);
-const cheapCost = (ask: BlockAsk, away: (m: Pt) => number, c: Candidate) => away(middle(c.polygon)) + (ask.depth ? 0 : BLOCK_SEARCH.stretch) * Math.abs(Math.log(c.front / c.depth));
+/** Share of a block's depth its rows leave idle. */
+const idle = (fits: readonly number[] | undefined, depth: number) => (fits?.length ? 1 - Math.max(0, ...fits.filter((x) => x <= depth + 0.5)) / depth : 0);
+const cheapCost = (ask: BlockAsk, away: (m: Pt) => number, c: Candidate) => away(middle(c.polygon)) + (ask.depth ? 0 : BLOCK_SEARCH.stretch) * Math.abs(Math.log(c.front / c.depth)) + BLOCK_SEARCH.idle * Math.max(0, idle(ask.fits, c.depth));
 
 /** The best place for a block, or null. Places as dear as `limit` are not looked at. */
 function bestPlace(at: BlockSite, free: readonly Polygon[], ask: BlockAsk, away: (m: Pt) => number, limit = Infinity): Place | null {
@@ -228,7 +234,7 @@ function* candidates(at: BlockSite, land: Polygon, ask: BlockAsk, dear: (m: Pt) 
         const F = frame(Math.sqrt(ask.area)), mid = pt(F.from.x + (F.u.x * Math.sqrt(ask.area)) / 2, F.from.y + (F.u.y * Math.sqrt(ask.area)) / 2);
         const full = depthOf(land, mid, F.n) - half;
         if (full < 0.8 * d) continue;
-        const depths = [...new Set([full + 1, full - d, ...S.depths.map((k) => k * d), Math.max(Math.sqrt(ask.area), 0.8 * d)].filter((x) => !ask.depth || (x >= ask.depth && x <= 1.25 * ask.depth)).concat(ask.depth ?? []).map((x) => Math.round(x * 10) / 10))].filter((x) => x >= 0.8 * d && x <= full + 1);
+        const depths = [...new Set([full + 1, full - d, ...S.depths.map((k) => k * d), ...(ask.fits ?? []), Math.max(Math.sqrt(ask.area), 0.8 * d)].filter((x) => !ask.depth || (x >= ask.depth && x <= 1.25 * ask.depth)).concat(ask.depth ?? []).map((x) => Math.round(x * 10) / 10))].filter((x) => x >= 0.8 * d && x <= full + 1);
         // A block with a street behind it needs no rear yard, so it may be shallower and take the land right through.
         if (ask.depth && ask.through && full < ask.depth && full >= ask.through) {
           const behind = pt(mid.x + F.n.x * (half + full + 2), mid.y + F.n.y * (half + full + 2));

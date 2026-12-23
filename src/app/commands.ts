@@ -13,6 +13,7 @@ import { allPresets } from './rulesets.ts';
 import { useStore } from './store.ts';
 import { resolvedTheme } from './theme.ts';
 import { STEPS, useUi, type Reveal, type Step } from './uiStore.ts';
+import { newMeasure } from './measure.ts';
 import { VIEWS } from './views.ts';
 import { downloadText } from './download.ts';
 import { GRADING_PRELIMINARY } from './gradingReport.ts';
@@ -88,7 +89,8 @@ export function buildCommands(): Command[] {
 
   add('Edit', 'Undo', () => st().undo(), { shortcut: 'Ctrl+Z' });
   add('Edit', 'Redo', () => st().redo(), { shortcut: 'Ctrl+Shift+Z' });
-  add('Edit', 'Fit the site in view', () => st().fit(), { keywords: 'zoom', shortcut: 'F' });
+  add('Edit', 'Fit the site in view', () => ui().fitPlan(), { keywords: 'zoom', shortcut: 'F' });
+  add('Edit', 'Measure a distance or an area', () => { if (st().doc.boundary.length < 3) { ui().showToast('Add a site first'); return; } ui().setMeasure(newMeasure()); }, { keywords: 'ruler tape dimension length bearing perimeter', shortcut: 'M' });
   add('Edit', 'Deselect', () => st().select({}), { shortcut: 'Esc' });
   add('Edit', 'Delete selected node or street', () => st().deleteSelectedNode(), { shortcut: 'Del', keywords: 'remove' });
 

@@ -67,7 +67,7 @@ export function ExportPanel() {
       <h2>Export</h2>
       {!source && <p className="muted small">{subdivision ? 'Load a site and assign lot fabric to a block to draft a plan.' : 'Load a site with a parking layout to draft a plan.'}</p>}
       {typeof plan === 'string' && <p className="note error">{plan}</p>}
-      {sheet && <p className="muted small" data-testid="export-sheet-note">DXF, PDF and GeoJSON are of the sheet shown, at its own size and scale.</p>}
+      {sheet && <p className="muted small" data-testid="export-sheet-note">DXF, PDF and GeoJSON are of the plan shown, at its own size and scale.</p>}
       <div className="menu-wrap">
         <button className="primary" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} disabled={!source} data-testid="export-menu">Export</button>
         {open && (
@@ -98,7 +98,7 @@ export function ExportPanel() {
       {busy && source && <p className="muted small">Waiting for the layout to finish.</p>}
       {error && <p className="note error">{error}</p>}
 
-      <More id="sheet-setup" label="Sheet setup">
+      {(!sheet || sheet.drawing.plan === undefined) && <More id="sheet-setup" label="Sheet setup">
         {!sheet && <>
           <div className="grid2">
             <label className="field"><span>Sheet</span>
@@ -128,7 +128,7 @@ export function ExportPanel() {
           <label className="field"><span>Date</span><input value={t.date} placeholder="YYYY-MM-DD" onChange={(e) => set({ title: { date: e.target.value } })} /></label>
           <label className="field"><span>Sheet number</span><input value={t.sheet} placeholder="1 of 1" onChange={(e) => set({ title: { sheet: e.target.value } })} /></label>
         </div>
-      </More>
+      </More>}
       <p className="muted small">Drawings are in the site{'\u2019'}s own metre coordinates. A plan to submit needs a surveyor{'\u2019'}s base and your own checks.</p>
     </section>
   );

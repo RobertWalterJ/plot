@@ -1,0 +1,115 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/design-review",
+  "name": "Plot design defaults: design review",
+  "jurisdiction": "None: municipal design guidance used as advice on any site, not a standard for the site's municipality",
+  "document": "Plot SPEC.md section 14, Phase 17",
+  "sourceVersion": "SPEC.md Phase 17, December 2026. See rulesets/OPEN_QUESTIONS.md item Y36.",
+  "review": "Advice shown on the Check step, each item with the guide it comes from. Nothing here is a violation: the site's own municipality governs.",
+  "rules": [
+    {
+      "id": "design.review.access.homes",
+      "title": "Homes on one way in",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Hamilton, Comprehensive Development Guidelines and Financial Policies Manual (2019)",
+        "clause": "C.15",
+        "text": "The maximum number of dwelling units that will be allowed to be serviced with one road access is 100. Emergency Accesses are not considered to be suitable secondary accesses."
+      },
+      "status": "open-question",
+      "value": 100
+    },
+    {
+      "id": "design.review.park.streets",
+      "title": "Streets a park fronts",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Ottawa, Building Better and Smarter Suburbs (2015)",
+        "clause": "parks",
+        "text": "Locate parks so that they front onto at least two streets, or have their longest edge front onto the street."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.review.park.walk",
+      "title": "Walk to a local park",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Brampton, Urban Design Guidelines, Part B: Sustainable Community Design (2026)",
+        "clause": "B2, access to parks",
+        "text": "The City's service level is 400m for Local Parks and 800m for Community Parks."
+      },
+      "status": "open-question",
+      "value": 400
+    },
+    {
+      "id": "design.review.lots.onPark",
+      "title": "Lots whose rear yard is on a park or pond",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Brampton, Urban Design Guidelines, Part B: Sustainable Community Design (2026)",
+        "clause": "B2, D3",
+        "text": "Discourage rear lotting onto the NHS, parks and open space. Plot leaves conservation land out of this check: in the cluster style lots back onto it on purpose."
+      },
+      "status": "open-question",
+      "value": 0
+    },
+    {
+      "id": "design.review.pond.frontages",
+      "title": "Public frontages of a pond",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Urban Design Guidelines, Part B: Sustainable Community Design (2026)",
+        "clause": "B4, stormwater",
+        "text": "Minimum 2 public frontages - street, park and/or open space frontages."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.review.pond.opening",
+      "title": "Pond opening on a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Subdivision Design Manual (revised December 2008)",
+        "clause": "stormwater ponds, item (w)",
+        "text": "Ponds located within residential areas and major road intersections shall have a minimum 50m wide opening fronting onto a roadway."
+      },
+      "status": "open-question",
+      "value": 50
+    },
+    {
+      "id": "design.review.school.frontage",
+      "title": "School street frontage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Ottawa, Building Better and Smarter Suburbs (2015)",
+        "clause": "schools",
+        "text": "Preference for a square or rectangular school site adjacent to a park with minimum frontage of 50 metres and depth of 100 metres."
+      },
+      "status": "open-question",
+      "value": 50
+    },
+    {
+      "id": "design.review.school.park",
+      "title": "School beside a park",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Ottawa, Building Better and Smarter Suburbs (2015)",
+        "clause": "schools",
+        "text": "Preference for school sites located adjacent to a park, which could reduce school site size requirement and increase likelihood of sharing facilities."
+      },
+      "status": "open-question",
+      "value": 1
+    }
+  ]
+}

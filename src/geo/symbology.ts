@@ -39,6 +39,13 @@ export const PARKING_COLOURS = {
   island: '#6fb07f', landscape: '#6fb07f', violation: '#141414',
 } as const;
 export const OPEN_SPACE_COLOUR = '#6fb07f';
+/** Fill by use for blocks of land, the same as the app's (drawSub.ts, landFill). */
+export const LAND_USE_COLOURS: Readonly<Record<string, { label: string; fill: string }>> = {
+  park: { label: 'Park', fill: OPEN_SPACE_COLOUR }, landscape: { label: 'Landscape', fill: OPEN_SPACE_COLOUR }, conservation: { label: 'Natural area', fill: '#3f7d58' }, walkway: { label: 'Walkway', fill: '#e3d3a8' },
+  commercial: { label: 'Shops', fill: '#cc5e86' }, mixed_use: { label: 'Mixed use', fill: '#ac4d5b' }, apartment: { label: 'Apartments', fill: '#8c3b30' },
+  condo_townhouse: { label: 'Condominium townhouses', fill: '#d9722a' }, back_to_back_townhouse: { label: 'Back-to-back townhouses', fill: '#c2622c' }, stacked_townhouse: { label: 'Stacked townhouses', fill: '#ab512e' },
+  school: { label: 'School', fill: '#5a9bd5' }, stormwater: { label: 'Stormwater pond', fill: '#a4d8d0' }, future: { label: 'Future phase', fill: '#f8f8f6' }, undecided: { label: 'Decide later', fill: '#f8f8f6' },
+};
 
 /** Apartment tier colour by tier index from the ground up: the apartment fill mixed toward ink, 12 percent a tier, as in the app. */
 export const APARTMENT_COLOUR = '#8c3b30';
@@ -166,6 +173,15 @@ export function layerStyles(id: GisLayerId, ctx: { typologies?: readonly string[
       renderer: {
         kind: 'categorized', field: 'kind', fallback: base,
         categories: ['standard', 'accessible-a', 'accessible-b'].map((k) => ({ value: k, label: k, symbol: fillOf(STALL_KIND_COLOURS[k]!, base) })),
+      },
+    }];
+  }
+  if (id === 'remnants') {
+    return [{
+      name: 'Blocks by use', description: 'Fill by land use; land with no use is leftover.',
+      renderer: {
+        kind: 'categorized', field: 'use', fallback: base,
+        categories: Object.entries(LAND_USE_COLOURS).map(([value, u]) => ({ value, label: u.label, symbol: { ...fillOf(u.fill, base), outlineStyle: value === 'conservation' ? 'dash' as const : 'solid' as const } })),
       },
     }];
   }

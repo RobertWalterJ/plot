@@ -42,6 +42,7 @@ import {
   CRS_PRESETS, Legend, METRIC_NOTE, Paper, SPECIMEN_DISCLAIMER, boxedBlock, drawKeyPlan, hatchPolygon, labelValueBlock, longAxisRotation, paragraphs, ranges, th,
   type ExistingStreet, type KeyPlanInput, type KeyPlanResult,
 } from './sheetKit.ts';
+import { finishPlain } from './plainSheet.ts';
 import { Sheet, addNorthArrow, addScaleBar, addTable } from './sheet.ts';
 import { parkAdvisories, type ParkAdvisory, type ParkGuideline } from './parkAdvisories.ts';
 import { STYLE_DRAFT, styledLayers, withStyle, type SheetStyle } from './styles.ts';
@@ -123,6 +124,8 @@ export interface DraftPlanSheetInput {
   crsPreset?: 'ottawa-mtm9' | 'brampton-utm17';
   /** Label the reference bearing on the longest boundary line (default true). */
   referenceBearing?: boolean;
+  /** Homes in the blocks placed for the block list, by the id in `remnant.planned`. */
+  blockUnits?: Readonly<Record<string, number>>;
   /** Brampton-style lot table: lot or block number, area, frontage, land use (default false). */
   lotTable?: boolean;
   lotTableRowsPerColumn?: number;
@@ -139,6 +142,8 @@ export interface DraftPlanSheetInput {
   scale?: number;
   /** Force one of the sheet names; otherwise the smallest that fits. */
   sheet?: 'A1' | 'ARCH-D' | 'A0';
+  /** The drawing alone, without the frame, title block, tables and certificates. */
+  plain?: boolean;
   layerMap?: LayerOverrides;
   style?: SheetStyle;
   typologyLabels?: Record<string, string>;
@@ -151,11 +156,14 @@ export interface DraftPlanSheetInfo {
   sheetMm: { w: number; h: number };
   scale: number;
   fits: boolean;
-  keyPlan: KeyPlanResult;
+  /** Null on a plain plan. */
+  keyPlan: KeyPlanResult | null;
   curves: CurveRecord[];
   schedule: LandUseSchedule;
   /** Legend labels, in order. */
   legend: string[];
+  /** The legend itself, to draw elsewhere. */
+  key: Legend;
   /** Block numbers by purpose, as labelled. */
   blocks: { number: number; purpose: string; area: number }[];
   referenceBearing: string | null;
@@ -167,7 +175,11 @@ const KIND_LABEL: Record<string, string> = {
   detached: 'Detached residential', 'semi-detached': 'Semi-detached residential', townhouse: 'Multiple attached residential',
 };
 
-interface BlockEntry { number: number; purpose: string; poly: Polygon; openIdx?: number; /** Set on a block placed for the block list. */ use?: string }
+/** What a block of a use is called on a plan. */
+export const blockPurpose = (use: string): string => ({ conservation: 'NATURAL AREA', stormwater: 'STORMWATER POND', commercial: 'COMMERCIAL', future: 'FUTURE DEVELOPMENT', undecided: 'FUTURE DEVELOPMENT', apartment: 'APARTMENTS',
+  condo_townhouse: 'CONDOMINIUM TOWNHOUSES', stacked_townhouse: 'STACKED TOWNHOUSES', back_to_back_townhouse: 'BACK-TO-BACK TOWNHOUSES' })[use] ?? use.replace(/_/g, ' ').toUpperCase();
+
+interface BlockEntry { number: number; purpose: string; poly: Polygon; openIdx?: number; /** Set on a block placed for the block list. */ use?: string; units?: number }
 
 const sideOutside = (a: Pt, b: Pt): 'above' | 'below' => {
   const p = placeAlong(a, b, { side: 'above', gap: 1, height: 1 });
@@ -191,10 +203,10 @@ export function draftLandUse(input: DraftPlanSheetInput, blocks: BlockEntry[]): 
     rows.push({ key: `lots:${kind}`, label: KIND_LABEL[kind] ?? kind, count: e.nums.length, units: e.units, area: e.area, percent: pct(e.area) });
     numbers[`lots:${kind}`] = `Lots ${ranges(e.nums)}`;
   }
-  const add = (key: string, label: string, purpose: string | null, polys: readonly Polygon[], count: number | null) => {
+  const add = (key: string, label: string, purpose: string | null, polys: readonly Polygon[], count: number | null, units: number | null = null) => {
     if (polys.length === 0 && purpose) return;
     const area = polys.reduce((s, p) => s + coordArea(p), 0);
-    rows.push({ key, label, count, units: null, area, percent: pct(area) });
+    rows.push({ key, label, count, units, area, percent: pct(area) });
     if (purpose) numbers[key] = `Blocks ${ranges(blocks.filter((b) => b.purpose === purpose).map((b) => b.number))}`;
   };
   add('open', 'Park or open space', 'OPEN SPACE', blocks.filter((b) => b.purpose === 'OPEN SPACE').map((b) => b.poly), blocks.filter((b) => b.purpose === 'OPEN SPACE').length);
@@ -202,7 +214,7 @@ export function draftLandUse(input: DraftPlanSheetInput, blocks: BlockEntry[]): 
   add('walkways', 'Other: walkways', 'WALKWAY', blocks.filter((b) => b.purpose === 'WALKWAY').map((b) => b.poly), blocks.filter((b) => b.purpose === 'WALKWAY').length);
   for (const use of new Set(blocks.filter((b) => b.use).map((b) => b.purpose))) {
     const own = blocks.filter((b) => b.use && b.purpose === use);
-    add(`block:${own[0]!.use}`, `Block: ${use.toLowerCase()}`, use, own.map((b) => b.poly), own.length);
+    add(`block:${own[0]!.use}`, `Block: ${use.toLowerCase()}`, use, own.map((b) => b.poly), own.length, own.reduce((t, b) => t + (b.units ?? 0), 0) || null);
   }
   add('remnants', 'Other: remnant blocks', 'REMNANT', blocks.filter((b) => b.purpose === 'REMNANT').map((b) => b.poly), blocks.filter((b) => b.purpose === 'REMNANT').length);
   const used = rows.reduce((s, r) => s + r.area, 0);
@@ -261,7 +273,7 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   }
 
   s.polygon('siteBoundary', site);
-  legend.add({ id: 'boundary', label: 'SITE BOUNDARY (TO BE CERTIFIED BY AN OLS)', swatch: { kind: 'line', layer: 'siteBoundary' } });
+  legend.add({ id: 'boundary', label: input.plain ? 'SITE BOUNDARY' : 'SITE BOUNDARY (TO BE CERTIFIED BY AN OLS)', swatch: { kind: 'line', layer: 'siteBoundary' } });
   for (const p of input.roads.row) s.polygon('roadRow', p);
   legend.add({ id: 'row', label: 'PROPOSED STREET LIMIT', swatch: { kind: 'line', layer: 'roadRow' } });
   for (const b of input.blocks ?? input.roads.blocks) s.polygon('blocks', b);
@@ -310,15 +322,15 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
       numberH: hN, detailH: hD, showDims: true, dimDecimals: DRAFT_PLAN_DEFAULTS.lotDimDecimals,
       frontDim: input.lotDimensions ?? true, tag: ah.has(lot.number) ? 'AH' : undefined,
     });
-    if (lot.envelope) s.polygon('envelopes', lot.envelope);
+    if (lot.envelope && !input.plain) s.polygon('envelopes', lot.envelope);
   }
-  legend.add({ id: 'lot', label: 'LOT LINE (LOT NUMBER, AREA, FRONTAGE x DEPTH)', swatch: { kind: 'line', layer: 'lots' } });
-  if (input.lots.lots.some((l) => l.envelope)) legend.add({ id: 'envelope', label: 'BUILDING ENVELOPE (INFORMATION)', swatch: { kind: 'line', layer: 'envelopes' } });
+  legend.add({ id: 'lot', label: input.plain ? 'LOT: NUMBER, AREA, FRONTAGE x DEPTH' : 'LOT LINE (LOT NUMBER, AREA, FRONTAGE x DEPTH)', swatch: { kind: 'line', layer: 'lots' } });
+  if (!input.plain && input.lots.lots.some((l) => l.envelope)) legend.add({ id: 'envelope', label: 'BUILDING ENVELOPE (INFORMATION)', swatch: { kind: 'line', layer: 'envelopes' } });
   if (ah.size) legend.add({ id: 'ah', label: 'AH: PROPOSED AFFORDABLE HOUSING UNIT', swatch: { kind: 'symbol', layer: 'lotLabels', draw: (sh, c, size) => sh.text('lotLabels', { x: c.x, y: c.y - size * 0.25 }, 'AH', size * 0.6, { align: 'center' }) } });
 
   // Other blocks.
   for (const b of ctx.blocks) {
-    const layer = b.purpose === 'OPEN SPACE' ? 'openSpace' : b.purpose === 'WALKWAY' ? 'walkways' : 'remnants';
+    const layer = b.purpose === 'OPEN SPACE' ? 'openSpace' : b.purpose === 'WALKWAY' ? 'walkways' : b.use === 'conservation' ? 'openSpace' : b.use ? 'blocks' : 'remnants';
     s.polygon(layer, b.poly);
     if (b.purpose === 'OPEN SPACE') hatchPolygon(s, 'hatchPlanting', b.poly, s.mm(2), 45);
     const c = ringCentroidLocal(b.poly.outer);
@@ -327,10 +339,13 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
     const up = { x: -Math.sin(rr), y: Math.cos(rr) };
     const put = (k: number, text: string, h: number) => s.text('lotLabels', { x: at.x + up.x * k, y: at.y + up.y * k }, text, h, { rotation: rot, align: 'center' });
     put(hD * 1.2, `BLOCK ${b.number}`, hN);
+    // A block to be built under its own site plan shows its use, homes and area; its buildings are on the site plan.
     put(-hD * 0.2, b.purpose, hD);
-    put(-hD * 1.6, `${(coordArea(b.poly) / 10000).toFixed(4)} ha`, hD);
+    if (b.units) put(-hD * 1.6, `${b.units} UNITS`, hD);
+    put(-hD * (b.units ? 3 : 1.6), `${(coordArea(b.poly) / 10000).toFixed(4)} ha`, hD);
     if (b.purpose === 'OPEN SPACE') legend.add({ id: 'open', label: 'OPEN SPACE BLOCK', swatch: { kind: 'hatch', layer: 'hatchPlanting', outline: 'openSpace', angle: 45 } });
     if (b.purpose === 'WALKWAY') legend.add({ id: 'walk', label: 'WALKWAY BLOCK', swatch: { kind: 'line', layer: 'walkways' } });
+    if (b.use === 'conservation') legend.add({ id: 'natural', label: 'NATURAL AREA', swatch: { kind: 'outline', layer: 'openSpace' } });
     if (b.purpose === 'REMNANT') legend.add({ id: 'remnant', label: 'REMNANT BLOCK', swatch: { kind: 'line', layer: 'remnants' } });
   }
 
@@ -367,11 +382,15 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   const cx = (sb.minX + sb.maxX) / 2, cy = (sb.minY + sb.maxY) / 2;
   const adj = input.adjoining ?? {};
   const text = (side: 'N' | 'E' | 'S' | 'W') => `ADJOINING LAND (${side}): EXISTING USE: ${adj[side] ?? `[${TO_BE_PROVIDED.toUpperCase()}]`}`;
-  s.text('adjacent', { x: cx, y: sb.maxY + gap }, text('N'), lh, { align: 'center' });
-  s.text('adjacent', { x: cx, y: sb.minY - gap - lh }, text('S'), lh, { align: 'center' });
-  s.text('adjacent', { x: sb.maxX + gap + lh, y: cy }, text('E'), lh, { align: 'center', rotation: 90 });
-  s.text('adjacent', { x: sb.minX - gap, y: cy }, text('W'), lh, { align: 'center', rotation: 90 });
+  // A plain plan has no blanks to fill in: only what is known is written.
+  const known = (side: 'N' | 'E' | 'S' | 'W') => !input.plain || !!adj[side];
+  if (known('N')) s.text('adjacent', { x: cx, y: sb.maxY + gap }, text('N'), lh, { align: 'center' });
+  if (known('S')) s.text('adjacent', { x: cx, y: sb.minY - gap - lh }, text('S'), lh, { align: 'center' });
+  if (known('E')) s.text('adjacent', { x: sb.maxX + gap + lh, y: cy }, text('E'), lh, { align: 'center', rotation: 90 });
+  if (known('W')) s.text('adjacent', { x: sb.minX - gap, y: cy }, text('W'), lh, { align: 'center', rotation: 90 });
   for (const l of input.adjoiningLabels ?? []) s.text('adjacent', l.at, `ADJOINING: ${l.text}`, lh);
+
+  if (input.plain) return;
 
   // Boundary certification callout along the longest boundary edge, outside the site.
   const ring = site.outer;
@@ -454,7 +473,7 @@ export function buildDraftPlanSheet(input0: DraftPlanSheetInput): { drawing: Dra
   let bn = continueFrom;
   (input.openSpace ?? []).forEach((p, i) => blocks.push({ number: ++bn, purpose: 'OPEN SPACE', poly: p, openIdx: i }));
   for (const w of input.walkways ?? []) for (const p of w.polygon) blocks.push({ number: ++bn, purpose: 'WALKWAY', poly: p });
-  for (const r of input.lots.remnants) blocks.push(r.planned && r.use ? { number: ++bn, purpose: r.use.replace(/_/g, ' ').toUpperCase(), poly: r.polygon, use: r.use } : { number: ++bn, purpose: 'REMNANT', poly: r.polygon });
+  for (const r of input.lots.remnants) blocks.push(r.use === 'park' && !r.planned ? { number: ++bn, purpose: 'OPEN SPACE', poly: r.polygon } : r.use === 'walkway' ? { number: ++bn, purpose: 'WALKWAY', poly: r.polygon } : r.use ? { number: ++bn, purpose: blockPurpose(r.use), poly: r.polygon, use: r.use, units: (r.planned && input.blockUnits?.[r.planned]) || undefined } : { number: ++bn, purpose: 'REMNANT', poly: r.polygon });
   for (const p of input.roads.remnants) blocks.push({ number: ++bn, purpose: 'REMNANT', poly: p });
 
   const ctx: Ctx = { input, style, blocks, curves: [], refBearing: input.referenceBearing === false ? null : referenceBearing(input.site.outer, step) };
@@ -465,6 +484,16 @@ export function buildDraftPlanSheet(input0: DraftPlanSheetInput): { drawing: Dra
   const legend0 = new Legend();
   drawBody(dry, legend0, ctx);
   const curves = [...ctx.curves];
+  if (input.plain) {
+    const { drawing, sheetMm } = finishPlain(dry, 'CONCEPT DRAFT PLAN. NOT A SURVEY AND NOT FOR SUBMISSION. DIMENSIONS IN METRES, FROM THE DRAWING.', input.surveyNotes);
+    return {
+      drawing,
+      info: {
+        sheet: 'Plan only', sheetMm, scale, fits: true, keyPlan: null, curves, schedule, legend: legend0.entries.map((e) => e.label), key: legend0,
+        blocks: blocks.map((b) => ({ number: b.number, purpose: b.purpose, area: coordArea(b.poly) })), referenceBearing: ctx.refBearing?.text ?? null, advisories: [], lotTable: null,
+      },
+    };
+  }
 
   const panels = {
     keyPlan: (s: Sheet, at: Pt) => drawKeyPlan(s, style, at, D.keyPlanWidthMm, input.site, { scale: D.keyPlanScale, ...(input.keyPlan ?? {}), streets: input.keyPlan?.streets ?? input.abuttingStreets }),
@@ -609,7 +638,7 @@ export function buildDraftPlanSheet(input0: DraftPlanSheetInput): { drawing: Dra
   d.page = { w: W, h: H, margin };
   const info: DraftPlanSheetInfo = {
     sheet: name, sheetMm: { w: W, h: H }, scale, fits, keyPlan: kp, curves, schedule,
-    legend: legend.entries.map((e) => e.label),
+    legend: legend.entries.map((e) => e.label), key: legend,
     blocks: blocks.map((b) => ({ number: b.number, purpose: b.purpose, area: coordArea(b.poly) })),
     referenceBearing: ctx.refBearing?.text ?? null, advisories, lotTable: ltRows,
   };

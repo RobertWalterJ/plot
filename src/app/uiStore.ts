@@ -3,6 +3,8 @@
  * "More" sections are open, the palette, the theme. Only the theme and view
  * options are kept, under a plot: key.
  */
+import type { Pt } from '../geometry/index.ts';
+import type { MeasureState } from './measure.ts';
 import { create } from 'zustand';
 import { applyTheme, resetColours, type ThemePref } from './theme.ts';
 import { defaultSheetOptions, type SheetOptions } from './sheetOptions.ts';
@@ -127,6 +129,15 @@ interface Ui extends Saved {
   view: ViewId;
   /** Inputs of the formal Draft sheets (not saved). */
   sheetOptions: SheetOptions;
+  /** The measurement in hand, or null when not measuring (not saved). */
+  measure: MeasureState | null;
+  /** The open plan menu: where on the screen, and the point on the plan. */
+  context: { x: number; y: number; at: Pt } | null;
+  /** Counts requests to fit whatever the canvas shows. */
+  fitTick: number;
+  setMeasure: (m: MeasureState | null) => void;
+  setContext: (c: { x: number; y: number; at: Pt } | null) => void;
+  fitPlan: () => void;
   legendOpen: boolean;
   toast: string;
   /** Show the imported survey layers under the plan. */
@@ -200,6 +211,12 @@ export const useUi = create<Ui>((set, get) => ({
   isolate: false,
   view: 'mockup',
   sheetOptions: defaultSheetOptions(),
+  measure: null,
+  context: null,
+  fitTick: 0,
+  setMeasure: (measure) => set({ measure, context: null }),
+  setContext: (context) => set({ context }),
+  fitPlan: () => set((s) => ({ fitTick: s.fitTick + 1 })),
   legendOpen: false,
   toast: '',
   highlight: [],

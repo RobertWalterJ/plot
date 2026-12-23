@@ -53,6 +53,9 @@ export const DEFAULTS = {
   lotLabelScale: 3,
   /** Show building envelopes at or above this many pixels per metre. */
   envelopeScale: 2,
+  /** Pixels per metre from which front doors are drawn, and the size of the symbol on the ground (m). Drawing only. */
+  doorScale: 3,
+  doorSize: 1.6,
   /** Blocks smaller than this are reported as remnants, not blocks (m2). A drawing tolerance, not a standard. */
   minBlockArea: 100,
   /** How far the achieved housing mix may sit from its target, in points. A design tolerance, not a standard. */

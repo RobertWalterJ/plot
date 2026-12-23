@@ -23,6 +23,8 @@ export interface QuickZoningForm {
   maxCoveragePercent?: number;
   maxFsi?: number;
   maxUnitsPerHa?: number;
+  /** What the by-law divides by. Left out where it does not say: the limit is then never applied as if it were one or the other. */
+  unitsPerHaBasis?: 'gross' | 'net';
   /** Resident parking spaces per unit. */
   parkingPerUnit?: number;
   visitorParkingPerUnit?: number;
@@ -34,6 +36,9 @@ type Num = Exclude<{ [K in keyof QuickZoningForm]: QuickZoningForm[K] extends nu
 
 interface Standard { field: Num; label: string; unit: Unit; comparator: Comparator; ruleIds: string[]; title: string; expr?: (v: number) => string; inputs?: Rule['inputs'] }
 
+/** The rule for a homes per hectare limit, by what it divides by. Net and gross are different measures, so each has its own. */
+export const DENSITY_RULE = { unstated: 'density.units.perHa.max', gross: 'density.units.perGrossHa.max', net: 'density.units.perNetHa.max' } as const;
+
 export const QUICK_ZONING_STANDARDS: readonly Standard[] = [
   { field: 'minLotAreaM2', label: 'Minimum lot area (m2)', unit: 'm2', comparator: 'min', ruleIds: ['lot.area.min', 'apartment.lot.area.min'], title: 'Minimum lot area' },
   { field: 'minLotFrontageM', label: 'Minimum lot frontage (m)', unit: 'm', comparator: 'min', ruleIds: ['lot.frontage.min', 'apartment.lot.frontage.min'], title: 'Minimum lot frontage' },
@@ -44,7 +49,7 @@ export const QUICK_ZONING_STANDARDS: readonly Standard[] = [
   { field: 'maxStoreys', label: 'Maximum storeys', unit: 'count', comparator: 'max', ruleIds: ['apartment.storeys.max'], title: 'Maximum storeys' },
   { field: 'maxCoveragePercent', label: 'Maximum lot coverage (%)', unit: 'percent', comparator: 'max', ruleIds: ['lot.coverage.max', 'apartment.lot.coverage.max'], title: 'Maximum lot coverage' },
   { field: 'maxFsi', label: 'Maximum floor space index', unit: 'ratio', comparator: 'max', ruleIds: ['apartment.fsi.max'], title: 'Maximum floor space index' },
-  { field: 'maxUnitsPerHa', label: 'Maximum units per hectare', unit: 'count', comparator: 'max', ruleIds: ['density.units.perHa.max'], title: 'Maximum density, units per hectare' },
+  { field: 'maxUnitsPerHa', label: 'Maximum units per hectare', unit: 'count', comparator: 'max', ruleIds: Object.values(DENSITY_RULE), title: 'Maximum density, units per hectare' },
   { field: 'parkingPerUnit', label: 'Resident parking, spaces per unit', unit: 'count', comparator: 'min', ruleIds: ['parking.required.perUnit.min'], title: 'Resident parking spaces per unit' },
   { field: 'visitorParkingPerUnit', label: 'Visitor parking, spaces per unit', unit: 'count', comparator: 'min', ruleIds: ['parking.visitor.perUnit.min'], title: 'Visitor parking spaces per unit' },
   { field: 'amenityPerUnitM2', label: 'Amenity space per unit (m2)', unit: 'm2', comparator: 'min', ruleIds: ['apartment.amenity.min'], title: 'Amenity space', expr: (v) => `units * ${v}`, inputs: [{ name: 'units', type: 'number', unit: 'count', description: 'Dwelling units on the lot.' }] },
@@ -59,9 +64,10 @@ export function quickZoningRuleset(form: QuickZoningForm, id = 'custom/quick-zon
     const v = form[s.field];
     if (v === undefined) continue;
     if (!Number.isFinite(v) || v < 0) throw new Error(`${s.label} must be a number, zero or more`);
-    for (const rid of s.ruleIds) {
+    const density = s.field === 'maxUnitsPerHa', basis = form.unitsPerHaBasis;
+    for (const rid of density ? [DENSITY_RULE[basis ?? 'unstated']] : s.ruleIds) {
       rules.push({
-        id: rid, title: s.title, unit: s.unit, comparator: s.comparator, status: 'transcribed',
+        id: rid, title: density && basis ? `Maximum density, units per ${basis} hectare` : s.title, unit: s.unit, comparator: s.comparator, status: 'transcribed',
         citation: { document, clause: 'User input', text: `${s.label}: ${v}. Entered by the user in the Quick zoning form; not checked against a by-law.` },
         ...(s.expr ? { expr: s.expr(v), inputs: s.inputs } : { value: v }),
       });
@@ -83,6 +89,8 @@ export function quickZoningFromRuleset(rules: LoadedRuleset, name = ''): QuickZo
     if (!rid) continue;
     const r = resolveIfApplicable(rules, rid, s.expr ? { units: 1 } : {});
     if (r) form[s.field] = r.value;
+    if (rid === DENSITY_RULE.gross) form.unitsPerHaBasis = 'gross';
+    if (rid === DENSITY_RULE.net) form.unitsPerHaBasis = 'net';
   }
   return form;
 }

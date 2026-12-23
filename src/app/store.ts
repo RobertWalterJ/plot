@@ -311,11 +311,14 @@ interface Store {
   updateBrief: (id: string, patch: Partial<Omit<BriefItem, 'id'>>) => void;
   removeBrief: (id: string) => void;
   setNearbyHomes: (n: number) => void;
+  setNearbyShops: (m2: number | null) => void;
   /** Fit the brief's blocks on the streets as they are, every one or one item's. */
   placeBrief: () => void;
   setPlannedUse: (id: string, use: BlockUse) => void;
   startPlacingBlock: (what: { item: string } | { block: string }) => void;
   placeBlockAt: (p: Pt) => void;
+  /** Add one block of a use to the list and place it near a point. */
+  addBlockAt: (use: BlockUse, p: Pt) => void;
   updateAccessPoint: (id: string, patch: Partial<Omit<SiteAccess, 'id'>>) => void;
   removeAccessPoint: (id: string) => void;
   /** Set a lot line's role (SPEC 4.5); null or the auto role clears the override. */
@@ -715,6 +718,7 @@ export const useStore = create<Store>((set, get) => ({
   updateBrief: (id, patch) => get().run('Block list', editItem(get().doc, id, patch), `brief:${id}:${Object.keys(patch)[0]}`),
   removeBrief: (id) => { get().run('Remove block', removeItem(get().doc, id), `brief-remove:${id}`); set({ selection: {} }); },
   setNearbyHomes: (n) => get().run('Homes nearby', { nearbyHomes: Math.max(0, Math.round(n) || 0) }, 'nearby-homes'),
+  setNearbyShops: (m2) => get().run('Shops nearby', { nearbyShops: m2 !== null && m2 >= 0 ? m2 : null }, 'nearby-shops'),
   placeBrief: () => {
     const { doc } = get();
     if (doc.boundary.length < 3 || !doc.streets.length) return;
@@ -736,6 +740,13 @@ export const useStore = create<Store>((set, get) => ({
     if (r.planned.filter((p) => p.item === item).length < had) { set({ message: 'The block does not fit near there on these streets. It stays where it was.' }); return; }
     set({ message: r.notes.join(' ') });
     get().run('Move block', { ...next, planned: r.planned }, `brief-at:${newId('k')}`);
+  },
+  addBlockAt: (use, at) => {
+    const { doc } = get(), item = { id: newId('b'), use, count: 1, area: null, at };
+    const next = { ...doc, brief: [...doc.brief, item] }, r = blocksOnStreets(next, loadCombined(defaultPresetIds(doc)), item.id);
+    if (!r.planned.some((p) => p.item === item.id)) { useUi.getState().showToast(`No room for that block near there`); return; }
+    set({ message: r.notes.join(' '), selection: {} });
+    get().run('Add block', { brief: next.brief, planned: r.planned }, `brief-add:${newId('k')}`);
   },
   updateAccessPoint: (id, patch) => {
     const { doc } = get();

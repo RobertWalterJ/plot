@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { polygonArea } from '../../geometry/index.ts';
-import { QUICK_ZONING_STANDARDS, TAKEOUT_LABELS, describeSource, landBudgetCsv, yieldCsv, type Metric, type QuickZoningForm, type TakeoutKind, type YieldResult } from '../../yield/index.ts';
+import { DENSITY_LIMITS, DENSITY_STATUS, QUICK_ZONING_STANDARDS, TAKEOUT_LABELS, compareDensity, isBinding, describeSource, landBudgetCsv, yieldCsv, type Metric, type QuickZoningForm, type TakeoutKind, type YieldResult } from '../../yield/index.ts';
 import { addImported } from '../customRulesets.ts';
 import { downloadText } from '../download.ts';
 import { allPresets } from '../rulesets.ts';
@@ -130,6 +130,31 @@ function Settings() {
   );
 }
 
+/** One municipal density, with what it means and whether it is in force, beside the plan's own figure on the same measure. */
+function DensityCompare({ r }: { r: YieldResult }) {
+  const id = useStore((s) => s.doc.yield.densityLimit);
+  const set = useSetYield();
+  const limit = DENSITY_LIMITS.find((l) => l.id === id), c = limit && compareDensity(limit, r);
+  return (
+    <details className="quiet group" data-testid="density-compare">
+      <summary>Compare with a municipality</summary>
+      <label className="field"><span>Density in an Ontario plan or by-law</span>
+        <select value={limit ? id : 'none'} onChange={(e) => set('Density comparison', (s) => ({ ...s, densityLimit: e.target.value }), 'y-limit')} data-testid="y-limit">
+          <option value="none">None</option>
+          {DENSITY_LIMITS.map((l) => <option key={l.id} value={l.id}>{l.municipality}: {l.designation}{isBinding(l) ? '' : ` (${DENSITY_STATUS[l.status].toLowerCase()})`}</option>)}
+        </select>
+      </label>
+      {limit && c && (
+        <div data-testid="density-compared" data-verdict={c.verdict}>
+          <p className="small"><strong>{c.range[0]!.toUpperCase() + c.range.slice(1)}.</strong> {c.text}</p>
+          <p className={isBinding(limit) ? 'muted small' : 'small notice'} data-testid="density-status">{DENSITY_STATUS[limit.status]}.{limit.note ? ` ${limit.note}` : ''}</p>
+          <p className="muted small">Buildings: {limit.buildings}. <a href={limit.url} target="_blank" rel="noreferrer">{limit.document}</a>, {limit.section}, page {limit.page}. For comparison only: Plot never applies it to the layout.</p>
+        </div>
+      )}
+    </details>
+  );
+}
+
 function LayoutYield() {
   const r = useLayoutYield();
   const setWhy = useUi((s) => s.setWhy);
@@ -149,6 +174,7 @@ function LayoutYield() {
           )}
         </details>
       ))}
+      <DensityCompare r={r} />
       {r.violations.length > 0 && (
         <section className="panel" aria-label="Limits broken" data-testid="yield-violations">
           <h2>Limits broken</h2>
@@ -302,6 +328,13 @@ export function QuickZoningPanel() {
                 <input type="number" step="any" min="0" value={f[s.field] ?? ''} onChange={(e) => setForm({ ...f, [s.field]: e.target.value === '' ? undefined : Number(e.target.value) })} data-testid={`qz-${s.field}`} />
               </label>
             ))}
+            {f.maxUnitsPerHa !== undefined && (
+              <label className="field"><span>Units per hectare of</span>
+                <select value={f.unitsPerHaBasis ?? ''} onChange={(e) => setForm({ ...f, unitsPerHaBasis: (e.target.value || undefined) as QuickZoningForm['unitsPerHaBasis'] })} data-testid="qz-basis">
+                  <option value="">The by-law does not say</option><option value="gross">Gross land</option><option value="net">Net land</option>
+                </select>
+              </label>
+            )}
           </div>
           {problems.map((p, i) => <p className="note error" key={i}>{p}</p>)}
           {done && <p className="note" data-testid="qz-done">{done} Edit it later in the ruleset editor.</p>}

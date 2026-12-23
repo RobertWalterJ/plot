@@ -47,9 +47,9 @@ export interface ViewDef {
 
 export const VIEWS: ViewDef[] = [
   { id: 'mockup', label: 'Mock-up', description: 'Coloured blocks, lots and streets as they are laid out now.', modes: ['parking', 'subdivision'], ready: true, Options: MockupOptions },
-  { id: 'draft-plan', label: 'Draft plan', description: 'The drafted plan of subdivision on its sheet, in black and white.', modes: ['subdivision'], ready: true, formal: true, replaces: true, Options: DraftPlanOptions },
-  { id: 'registered-plan', label: 'Registered plan', description: 'The plan laid out as a registered plan would be. Illustrative only.', modes: ['subdivision'], ready: true, formal: true, replaces: true, Options: RegisteredPlanOptions },
-  { id: 'site-plan', label: 'Site plan', description: 'The site plan with dimensions and statistics on its sheet.', modes: ['parking'], ready: true, formal: true, replaces: true, Options: SitePlanOptions },
+  { id: 'draft-plan', label: 'Draft plan', description: 'The plan of subdivision as drafted, in black and white.', modes: ['subdivision'], ready: true, formal: true, replaces: true, Options: DraftPlanOptions },
+  { id: 'registered-plan', label: 'Registered plan', description: 'Lots and blocks with their bearings and distances. Illustrative only, not a survey.', modes: ['subdivision'], ready: true, formal: true, replaces: true, Options: RegisteredPlanOptions },
+  { id: 'site-plan', label: 'Site plan', description: 'One site or one block with its buildings, driveways, walkways, dimensions and statistics.', modes: ['parking', 'subdivision'], ready: true, formal: true, replaces: true, Options: SitePlanOptions },
   { id: 'grading', label: 'Grading', description: 'Preliminary grading over the plan: drainage types, first-floor levels, swales, spot elevations and cut and fill.', modes: ['subdivision'], ready: true, requiresGround: true, draw: drawGradingView, Options: GradingOptions },
 ];
 

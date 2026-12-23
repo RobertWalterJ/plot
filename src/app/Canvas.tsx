@@ -20,11 +20,18 @@ import { SPOT_SCALE, nearestSpot } from './drawGrading.ts';
 import { arcThrough } from './arc.ts';
 import { pickZone, snapNodes, snapSegments, snapToSegments } from './streets.ts';
 import { closestOnSegment } from './edges.ts';
+import { pickStreet } from './contextMenu.ts';
+import { blockSitePlan } from './blockSitePlan.ts';
+import { drawMeasure } from './drawMeasure.ts';
+import { drawingSegments, measureSnap, ringSegments, type MeasureSnap, type MeasureState, type Segment } from './measure.ts';
 import { gridStepFor, snapPoint, type SnapResult } from './snap.ts';
 import { boundsFit, fitInsets, resolveLotColour, useStore } from './store.ts';
 import { colours } from './theme.ts';
 import { useUi } from './uiStore.ts';
 import { viewById } from './views.ts';
+
+/** Press and hold this long for the menu (ms). */
+const HOLD_MS = 500;
 
 const nice = (n: number) => {
   const pow = Math.pow(10, Math.floor(Math.log10(n)));
@@ -71,10 +78,13 @@ export function Canvas() {
   const [fontTick, setFontTick] = useState(0);
   const activeView = viewById(viewId);
   const formal = useFormalSheet();
-  const sheetDrawing = formal && formal.error === undefined ? formal.drawing : null;
+  const sheetDrawing = formal && formal.error === undefined ? formal.screen : null;
+  const fullSheet = useUi((s) => s.sheetOptions.fullSheet);
+  const measure = useUi((s) => s.measure);
+  const fitTick = useUi((s) => s.fitTick);
   // Fit the page to the view when a sheet first shows or changes size; back to the site when it goes.
   const ext = sheetDrawing?.extents;
-  const fitKey = ext ? `${viewId}|${ext.min.x}|${ext.min.y}|${ext.max.x}|${ext.max.y}` : '';
+  const fitKey = ext ? `${viewId}|${fitTick}|${ext.min.x}|${ext.min.y}|${ext.max.x}|${ext.max.y}` : '';
   const lastFit = useRef('');
   useEffect(() => {
     if (!ext || viewport.w === 0) { if (lastFit.current && !ext) { lastFit.current = ''; store.getState().fit(); } return; }
@@ -82,6 +92,7 @@ export function Canvas() {
     lastFit.current = fitKey;
     store.getState().setView(boundsFit([ext.min, ext.max, { x: ext.min.x, y: ext.max.y }, { x: ext.max.x, y: ext.min.y }], viewport.w, viewport.h, fitInsets(viewport.w, viewport.h)));
   }, [fitKey, viewport.w, viewport.h]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (fitTick && !ext) store.getState().fit(); }, [fitTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const subMode = doc.mode === 'subdivision';
   const streets = liveStreets ?? doc.streets;
   const smooth = useMemo(() => new Map((sub.roads?.roads ?? []).map((r) => [r.id, r.centreline])), [sub.roads]);
@@ -163,6 +174,51 @@ export function Canvas() {
     return snapToSegments(w, snapSegments(doc.boundary, doc.streets, skipId), DEFAULTS.snapTolerancePx / view.scale) ?? r.pt;
   };
 
+  // What measuring snaps to: the lines of the plan on screen, whichever view that is.
+  const measuring = !!measure;
+  const segments = useMemo<Segment[]>(() => {
+    if (!measuring) return [];
+    if (sheetDrawing) return drawingSegments(sheetDrawing);
+    const f = subMode ? sub.fabric : undefined, rings: (readonly Pt[])[] = [doc.boundary];
+    if (f) {
+      rings.push(...f.lots.map((l) => l.polygon.outer), ...f.remnants.map((r) => r.polygon.outer), ...f.massings.map((m) => m.polygon.outer), ...f.openSpace.map((p) => p.outer), ...f.walkways.flatMap((w) => w.polygon.map((p) => p.outer)));
+      for (const b of f.placed ?? []) rings.push(...(b.plan || b.town ? (blockSitePlan(b, []).buildings ?? []).map((x) => x.footprint.outer) : []));
+    }
+    if (subMode) for (const p of sub.roads?.row ?? []) rings.push(p.outer, ...p.holes);
+    if (layout) rings.push(...layout.stalls.map((s) => s.ring));
+    return ringSegments(rings);
+  }, [measuring, sheetDrawing, subMode, sub.fabric, sub.roads, doc.boundary, layout]);
+  const [aim, setAim] = useState<MeasureSnap | null>(null);
+  useEffect(() => { if (!measuring) setAim(null); }, [measuring]);
+  const snapMeasure = (w: Pt, m: MeasureState): MeasureSnap => measureSnap(w, m.points.length >= 3 ? [...segments, [m.points[0]!, m.points[0]!]] : segments, DEFAULTS.snapTolerancePx / view.scale, m.points[m.points.length - 1]);
+  const addMeasurePoint = (w: Pt) => {
+    const m = useUi.getState().measure, set = useUi.getState().setMeasure;
+    if (!m || m.done) { set({ points: [snapMeasure(w, { points: [], closed: false, done: false }).pt], closed: false, done: false }); return; }
+    const p = snapMeasure(w, m).pt, last = m.points[m.points.length - 1], first = m.points[0], same = (a: Pt | undefined) => !!a && Math.hypot(a.x - p.x, a.y - p.y) * view.scale < 1;
+    if (same(last)) { if (m.points.length > 1) set({ ...m, done: true }); return; }
+    set(m.points.length >= 3 && same(first) ? { ...m, closed: true, done: true } : { ...m, points: [...m.points, p] });
+  };
+
+  const busyTool = !!(drawing || streetDraft || placingStation || placingAccess || placingBlock || placeMap || gis);
+  /** Right-click or press and hold: pick what is under the pointer and offer what can be done with it. */
+  const openMenu = (clientX: number, clientY: number) => {
+    const r = box.current!.getBoundingClientRect(), w = screenToWorld({ x: clientX - r.left, y: clientY - r.top }, view), ui = useUi.getState(), st = store.getState();
+    pan.current = null;
+    if (busyTool) return;
+    if (ui.measure && !ui.measure.done && ui.measure.points.length > 1) { ui.setMeasure({ ...ui.measure, done: true }); return; }
+    if (subMode) {
+      const f = sub.fabric, hit = pickZone(w, f?.lots ?? [], doc.zones.children, f?.remnants ?? [], f?.massings ?? []);
+      const street = hit.lot || hit.massing !== undefined || hit.remnant !== undefined ? undefined : pickStreet(w, sub.roads?.roads ?? []);
+      st.select(street ? { street } : { lot: hit.lot?.id, zone: hit.block?.id, remnant: hit.remnant, massing: hit.massing });
+    } else {
+      const stall = layout?.stalls.find((x) => pointInRing(w, x.ring));
+      st.select(stall ? { stall: stall.id } : {});
+    }
+    ui.setContext({ x: clientX, y: clientY, at: w });
+  };
+  const hold = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  const letGo = () => { if (hold.current) clearTimeout(hold.current.timer); hold.current = null; };
+
   const pointer = (e: Konva.KonvaEventObject<MouseEvent>) => {
     const p = e.target.getStage()!.getPointerPosition()!;
     return { x: p.x, y: p.y };
@@ -191,7 +247,9 @@ export function Canvas() {
         return;
       }
     }
-    if (drawing) {
+    if (measure) {
+      if (!measure.done) setAim(snapMeasure(screenToWorld(p, view), measure));
+    } else if (drawing) {
       const w = screenToWorld(p, view);
       setHover(snapPoint(w, snapCtx(drawing, drawing[drawing.length - 1], e.evt.shiftKey)));
     } else if (streetDraft) {
@@ -226,7 +284,9 @@ export function Canvas() {
     if (!d || d.moved || d.button !== 0) return;
     const st = store.getState();
     const w = screenToWorld(pointer(e), view);
-    if (st.placingStation) {
+    if (useUi.getState().measure) {
+      addMeasurePoint(w);
+    } else if (st.placingStation) {
       st.placeStation(w);
     } else if (st.placingAccess) {
       st.placeAccess(w);
@@ -274,10 +334,16 @@ export function Canvas() {
   };
 
   const screenRing = ring.map((p) => worldToScreen(p, view));
-  const barLen = nice(120 / view.scale);
+  // The longest round length that fits beside the results.
+  const barLen = nice(150 / view.scale) * view.scale > 150 ? nice(60.001 / view.scale) : nice(150 / view.scale);
 
   return (
-    <div className="canvas" ref={box} data-testid="canvas" onContextMenu={(e) => e.preventDefault()}>
+    <div className="canvas" ref={box} data-testid="canvas"
+      onContextMenu={(e) => { e.preventDefault(); if (!useUi.getState().context) openMenu(e.clientX, e.clientY); }}
+      onTouchStart={(e) => { letGo(); const t = e.touches[0]; if (e.touches.length === 1 && t) hold.current = { x: t.clientX, y: t.clientY, timer: setTimeout(() => { letGo(); if (!useUi.getState().context) openMenu(t.clientX, t.clientY); }, HOLD_MS) }; }}
+      onTouchMove={(e) => { const t = e.touches[0]; if (hold.current && t && Math.hypot(t.clientX - hold.current.x, t.clientY - hold.current.y) > 10) letGo(); }}
+      onTouchEnd={letGo}
+    >
       {viewport.w > 0 && (
         <Stage
           width={viewport.w}
@@ -287,7 +353,7 @@ export function Canvas() {
           onMouseUp={onMouseUp}
           onMouseLeave={() => { pan.current = null; setHover(null); setHoverEdge(null); setHoverBlock(undefined); }}
           onWheel={onWheel}
-          style={{ cursor: drawing || streetDraft || placingStation || placingAccess || placingBlock || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
+          style={{ cursor: measure || drawing || streetDraft || placingStation || placingAccess || placingBlock || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
         >
           <Layer listening={false}>
             <Shape
@@ -329,20 +395,27 @@ export function Canvas() {
                 const mapOn = (basemap.on || !!placeMap) && isGeoreferenced(geo) && !!chosen.choice;
                 if (mapOn) drawBasemap(g, visibleTiles(geo, view, viewport.w, viewport.h, chosen.choice!), view, basemap.opacity);
                 drawScene({
-                  g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, underMap: mapOn, showEdgeLabels: !drawing && !sheetDrawing, edgeLabelFilter: showEdgeDims || step === 1 ? undefined : (i) => i === hoverEdge || i === selection.edge, avoid: subMode ? streets.map((x) => x.points) : undefined,
+                  g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing || sheetDrawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, underMap: mapOn, showEdgeLabels: !drawing && !sheetDrawing, edgeLabelFilter: showEdgeDims || step === 1 ? undefined : (i) => i === hoverEdge || i === selection.edge, avoid: subMode ? streets.map((x) => x.points) : undefined,
                   overlay: scene || activeView.draw || sheetDrawing || terrainOverlay ? (c) => {
                     if (scene && !activeView.replaces) drawSubdivision(c, scene, view);
                     if (terrainOverlay && !activeView.replaces) drawTerrain(c, terrain.result!, view, terrainView);
                     activeView.draw?.({ g: c, view, width: viewport.w, height: viewport.h });
                     if (sheetDrawing) {
                       if (activeView.replaces) { c.fillStyle = KC.bg; c.fillRect(0, 0, viewport.w, viewport.h); }
-                      drawDrawing(c, sheetDrawing, view, { paper: true });
+                      drawDrawing(c, sheetDrawing, view, { paper: fullSheet });
+                      // The selection shows on a formal view too: an outline only, so the plan stays as drafted.
+                      const pick = selectedLot?.polygon.outer ?? (selection.remnant !== undefined ? sub.fabric?.remnants[selection.remnant]?.polygon.outer : undefined) ?? (selection.massing !== undefined ? sub.fabric?.massings[selection.massing]?.polygon.outer : undefined);
+                      if (pick) {
+                        c.save(); c.strokeStyle = RED; c.lineWidth = 2.5; c.beginPath();
+                        pick.forEach((q, i) => { const a = worldToScreen(q, view); if (i) c.lineTo(a.x, a.y); else c.moveTo(a.x, a.y); });
+                        c.closePath(); c.stroke(); c.restore();
+                      }
                     }
                   } : undefined,
                   selectedStall: selection.stall,
                 });
                 if (showReference && !gis) drawReference(g, doc.reference, view);
-                if (!gis && !drawing && (doc.accessPoints.length || accessSuggestions.length)) drawAccessPoints(g, doc.accessPoints, accessSuggestions, view, { ink: INK, accent: RED, bg: BG });
+                if (!gis && !drawing && !sheetDrawing && (doc.accessPoints.length || accessSuggestions.length)) drawAccessPoints(g, doc.accessPoints, accessSuggestions, view, { ink: INK, accent: RED, bg: BG });
                 if (subMode && selectedLot?.lines.length) drawLotLineRoles(g, selectedLot.lines, view, { ink: INK, bg: BG });
                 if (doc.survey && !gis && (surveyShow || surveyFocus)) {
                   const sv = doc.survey;
@@ -355,7 +428,7 @@ export function Canvas() {
               }}
             />
           </Layer>
-          <Layer visible={!sheetDrawing}>
+          <Layer visible={!sheetDrawing} listening={!measure}>
             {!drawing && ring.length >= 3 && ring.map((a, i) => {
               const sa = screenRing[i]!, sb = screenRing[(i + 1) % ring.length]!;
               const sel = selection.edge === i;
@@ -513,9 +586,12 @@ export function Canvas() {
               );
             })()}
           </Layer>
+          {measure && <Layer listening={false}>
+            <Shape listening={false} sceneFunc={(ctx) => drawMeasure((ctx as unknown as { _context: CanvasRenderingContext2D })._context, measure, measure.done ? null : aim, view, { ink: INK, accent: RED, bg: BG })} />
+          </Layer>}
         </Stage>
       )}
-      {!sheetDrawing && <div className="scalebar" aria-hidden="true">
+      {(!sheetDrawing || !fullSheet) && <div className="scalebar" aria-hidden="true">
         <div className="scalebar-line" style={{ width: barLen * view.scale }} />
         <span>{barLen >= 1000 ? `${barLen / 1000} km` : `${barLen} m`}</span>
       </div>}

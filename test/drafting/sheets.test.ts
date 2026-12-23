@@ -11,6 +11,8 @@ import { buildDraftPlanSheet, draftPlanSheet, referenceBearing, lotTableRows, TO
 import { buildRegisteredPlanSheet, DEDICATION_SENTENCE, PLAN_BANNER, REGISTRATION_BOX, SHEET_LIMITS } from '../../src/drafting/registeredPlanSheet.ts';
 import { buildSitePlanSheet, siteStatistics, sitePlanSheet } from '../../src/drafting/sitePlanSheet.ts';
 import { buildSitePlanSet } from '../../src/drafting/sitePlanSet.ts';
+import { blockSitePlan, siteBlocks } from '../../src/app/blockSitePlan.ts';
+import { townhouseBlock, townhouseParams } from '../../src/principles/townhouseBlock.ts';
 import { ringRuns, runKey } from '../../src/drafting/linework.ts';
 import { CRS_PRESETS } from '../../src/drafting/sheetKit.ts';
 import { STYLE_DRAFT, STYLE_REGISTERED, STYLE_SITE } from '../../src/drafting/styles.ts';
@@ -104,7 +106,7 @@ describe('draft plan of subdivision sheet (Planning Act s. 51(17))', () => {
   });
 
   it('has a key plan at 1:10,000 or larger with site, adjacent-land and lot or concession placeholders', () => {
-    expect(r.info.keyPlan.scale).toBeLessThanOrEqual(10000);
+    expect(r.info.keyPlan!.scale).toBeLessThanOrEqual(10000);
     expect(hasText(d, /^KEY PLAN, SCALE 1:10,000$/)).toBe(true);
     expect(hasText(d, 'CONCESSION __', 'C-ANNO-KEYP')).toBe(true);
     expect(hasText(d, 'LOT __', 'C-ANNO-KEYP')).toBe(true);
@@ -112,9 +114,9 @@ describe('draft plan of subdivision sheet (Planning Act s. 51(17))', () => {
     expect(hasText(d, /ADJACENT SUBDIVISIONS/, 'C-ANNO-KEYP')).toBe(true);
     // A smaller scale than 1 cm to 100 m is clamped.
     const clamped = buildDraftPlanSheet({ ...input, keyPlan: { scale: 25000 } });
-    expect(clamped.info.keyPlan.scale).toBe(10000);
-    expect(clamped.info.keyPlan.clamped).toBe(true);
-    expect(buildDraftPlanSheet({ ...input, keyPlan: { scale: 5000 } }).info.keyPlan.scale).toBe(5000);
+    expect(clamped.info.keyPlan!.scale).toBe(10000);
+    expect(clamped.info.keyPlan!.clamped).toBe(true);
+    expect(buildDraftPlanSheet({ ...input, keyPlan: { scale: 5000 } }).info.keyPlan!.scale).toBe(5000);
   });
 
   it('labels adjoining uses (given text, placeholders otherwise) and lot purposes in the land use schedule', () => {
@@ -238,7 +240,7 @@ describe('registered plan sheet (illustrative only)', () => {
   });
 
   it('reserves a blank 110 x 160 mm registration box at the upper right, enclosed by the margin and the certificate border', () => {
-    const b = r.info.registrationBox;
+    const b = r.info.registrationBox!;
     expect(mmOf(b.x1 - b.x0)).toBeCloseTo(REGISTRATION_BOX.w, 6);
     expect(mmOf(b.y1 - b.y0)).toBeCloseTo(REGISTRATION_BOX.h, 6);
     expect(mmOf(d.extents.max.x - b.x1)).toBeCloseTo(15, 6);
@@ -584,5 +586,79 @@ describe('presets', () => {
     const d = draftPlanSheet({ site: tenHa.site, roads: tenHa.roads, lots: tenHa.lots });
     const p = planPdf(d, { sheet: 'A1', scale: 1250 });
     expect(Buffer.from(p.bytes).toString('latin1').startsWith('%PDF-1.4')).toBe(true);
+  });
+});
+
+describe('curves on lot limits', () => {
+  // A street limit that runs straight, turns on a 26 m circle and runs straight again, as one smooth chain.
+  const R = 26, turn = Array.from({ length: 13 }, (_, i) => { const a = (i * Math.PI) / 24; return pt(50 + R * Math.sin(a), R * Math.cos(a)); });
+  const ring = [pt(0, R), ...turn, pt(50 + R, -40), pt(0, -40)];
+  it('takes a straight, a curve and a straight apart, and measures the curve once', () => {
+    const runs = ringRuns(ring), curve = runs.filter((r) => r.kind === 'curve');
+    expect(curve).toHaveLength(1);
+    expect(curve[0]!.fit!.radius).toBeCloseTo(R, 3);
+    expect(curve[0]!.fit!.arcLength).toBeCloseTo((R * Math.PI) / 2, 2);
+    expect(runs.filter((r) => r.kind === 'straight')).toHaveLength(4);
+  });
+  it('knows a street curve from two of its pieces, and never calls a bent lot line a curve', () => {
+    const piece = [turn[3]!, turn[4]!, turn[5]!, pt(50, 0)];
+    const run = ringRuns(piece, [{ centre: pt(50, 0), radii: [R] }]).find((r) => r.kind === 'curve')!;
+    expect(run.fit!.radius).toBeCloseTo(R, 6);
+    expect(ringRuns([pt(0, 0), pt(20, 0.01), pt(40, 0.015), pt(60, 0.01), pt(80, 0), pt(80, 30), pt(0, 30)]).every((r) => r.kind === 'straight')).toBe(true);
+  });
+});
+
+describe('a townhouse block in each view', () => {
+  const block = { outer: [pt(0, 0), pt(110, 0), pt(110, 56), pt(0, 56)], holes: [] };
+  const street = [pt(-20, -9), pt(130, -9)];
+  const town = townhouseBlock({ block, form: 'backToBackTownhouse', streets: [{ points: street, width: 18 }], params: townhouseParams() })!;
+  const placed = { id: 'b1', label: 'Back-to-back townhouses', use: 'back_to_back_townhouse', polygon: block, homes: town.homes, floor: 0, town } as never;
+  const lots = { ...tenHa.lots, lots: [], remnants: [{ id: 'r1', polygon: block, planned: 'b1', use: 'back_to_back_townhouse' }] } as never;
+  const roads = { ...tenHa.roads, remnants: [] };
+  it('is a use, a number of homes and an area on the draft plan', () => {
+    const d = buildDraftPlanSheet({ site: tenHa.site, roads, lots, blockUnits: { b1: town.homes } } as never).drawing;
+    expect(hasText(d, 'BACK-TO-BACK TOWNHOUSES')).toBe(true);
+    expect(hasText(d, `${town.homes} UNITS`)).toBe(true);
+    expect(hasText(d, 'REMNANT')).toBe(false);
+  });
+  it('is a number alone on the registered plan', () => {
+    const d = buildRegisteredPlanSheet({ site: tenHa.site, roads, lots, purposeLabels: false, areaLabels: 'none' } as never).drawing;
+    expect(hasText(d, 'BLOCK 1')).toBe(true);
+    expect(hasText(d, 'TOWNHOUSES')).toBe(false);
+    expect(hasText(d, 'UNITS')).toBe(false);
+  });
+  it('is its buildings, homes, lanes and figures on the site plan', () => {
+    expect(siteBlocks({ placed: [placed] })).toHaveLength(1);
+    const { drawing, info } = buildSitePlanSheet(blockSitePlan(placed, [{ centreline: street, width: 18 }]));
+    for (const t of ['BUILDING 1', 'STREET A', 'FRONT DOOR', 'DIVISION BETWEEN HOMES', 'VISITOR PARKING SPACE']) expect(hasText(drawing, t), t).toBe(true);
+    expect(info.statistics.find((r) => r.item === 'Dwelling units')?.provided).toBe(String(town.homes));
+    writersAccept(drawing);
+  });
+});
+
+describe('plain plans', () => {
+  const words = (d: Drawing) => d.entities.flatMap((e) => (e.kind === 'text' ? [e.text] : [])).join('\n');
+  const blanks = /PLACEHOLDER|USER INPUT|TO BE PROVIDED|CERTIFIED|\[|____/;
+  const layout = { site: tenHa.site, roads: tenHa.roads, lots: tenHa.lots };
+
+  it('have no blanks to fill in, on the plan or in the legend', () => {
+    for (const r of [buildDraftPlanSheet({ ...layout, plain: true }), buildRegisteredPlanSheet({ ...layout, plain: true })]) {
+      expect(words(r.drawing)).not.toMatch(blanks);
+      expect(r.info.key.entries.map((e) => e.label).join('\n')).not.toMatch(blanks);
+      expect(words(r.drawing)).toMatch(/NOT A SURVEY|NOT A PLAN OF SURVEY|NOT A REGISTERED PLAN/);
+    }
+    expect(words(buildDraftPlanSheet(layout).drawing)).toMatch(blanks);
+  });
+
+  it('say the use of the land next to the site only where it is known', () => {
+    expect(words(buildDraftPlanSheet({ ...layout, plain: true, adjoining: { N: 'FARM' } }).drawing).match(/ADJOINING LAND/g)).toHaveLength(1);
+  });
+
+  it('print in black, and keep their layer colours in the drawing', () => {
+    const d = buildDraftPlanSheet({ ...layout, plain: true }).drawing, colours = d.layers.map((l) => l.color);
+    const rgb = (x: Uint8Array) => new Set(Buffer.from(x).toString('latin1').match(/[\d.]+ [\d.]+ [\d.]+ RG/g));
+    expect([...rgb(writePdfExact(d, { black: true }))]).toEqual(['0 0 0 RG']);
+    expect(rgb(writePdfExact(d)).size).toBeGreaterThan(1);
+    expect(d.layers.map((l) => l.color)).toEqual(colours);
   });
 });
