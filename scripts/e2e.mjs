@@ -1081,6 +1081,16 @@ try {
     await settledBlocks();
     check(/1 placed/.test(await pg.getByTestId('brief-status').nth(1).innerText()), 'a placed block takes a new use and stays placed');
     check(/townhouse blocks left blank are counted as about \d+ homes/.test(await pg.getByTestId('homes-guessed').innerText()), 'townhouse blocks left blank are counted from their size too');
+    await pg.getByTestId('brief-use').nth(1).selectOption('apartment');
+    await pg.getByTestId('brief-item').nth(1).locator('summary').click();
+    await pg.getByTestId('brief-item').nth(1).getByTestId('brief-floor').fill('300');
+    await settledBlocks();
+    check(/1 placed/.test(await pg.getByTestId('brief-status').nth(1).innerText()), 'an apartment block takes shops on its ground floor');
+    await pg.getByTestId('brief-use').nth(1).selectOption('commercial');
+    await settledBlocks();
+    check(/1 placed/.test(await pg.getByTestId('brief-status').nth(1).innerText()), 'a placed block becomes shops and stays placed');
+    await pg.mouse.move(1200, 860);
+    await pg.screenshot({ path: `${SHOTS}/p17-shops.png` });
     await pg.keyboard.press('Escape');
     check(errs.length === 0, `no page errors in the block list (${errs.join('; ')})`);
     await ctx.close();

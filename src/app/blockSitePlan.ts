@@ -7,10 +7,11 @@ import { detectArcs } from '../drafting/curves.ts';
 import type { SiteBuilding, SitePlanSheetInput, StatRow } from '../drafting/sitePlanSheet.ts';
 import { placeholderStreetName } from '../drafting/subdivisionPlan.ts';
 import { townhouseForm, townhouseParams } from '../principles/townhouseBlock.ts';
+import { shopsParams } from '../principles/shopsBlock.ts';
 import type { FabricResult, PlacedBrief } from './subdivide.ts';
 
 /** The blocks with a layout to draw a site plan of. */
-export const siteBlocks = (fabric: Pick<FabricResult, 'placed'>): PlacedBrief[] => (fabric.placed ?? []).filter((b) => b.town || b.plan);
+export const siteBlocks = (fabric: Pick<FabricResult, 'placed'>): PlacedBrief[] => (fabric.placed ?? []).filter((b) => b.town || b.plan || b.shops || b.flats);
 
 /** The part of a street beside a block, so a long street does not run across the sheet. Drawing only. */
 const BESIDE = 15, STEP = 2;
@@ -28,8 +29,11 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
   const streets = roads.flatMap((r, i) => { const part = beside(r.centreline, b.polygon.outer); return part.length > 5 ? [{ name: placeholderStreetName(i), centreline: part, width: r.width }] : []; });
   const buildings: SiteBuilding[] = b.town
     ? b.town.rows.map((r, i) => ({ id: `row${i + 1}`, footprint: r.polygon, units: r.units, doors: r.doors, label: [`BUILDING ${i + 1}`, `${r.homes} HOMES`] }))
+    : b.shops ? b.shops.buildings.map((x, i) => ({ id: `s${i + 1}`, footprint: x.polygon, units: x.units, use: 'Shops' }))
+    : b.flats ? b.flats.buildings.map((x, i) => ({ id: `a${i + 1}`, footprint: x.polygon, use: x.front ? 'Homes with shops below' : 'Homes' }))
     : b.plan!.buildings.map((x, i) => ({ id: `b${i + 1}`, footprint: x.polygon, use: x.front ? 'Shops with homes above' : 'Homes' }));
-  const built = totalArea(buildings.map((x) => x.footprint)), paved = totalArea(b.town ? b.town.parking : b.plan!.parking);
+  const shops = b.shops, flats = b.flats, lot = shops ?? flats, inside = b.town ?? lot ?? b.plan!;
+  const built = totalArea(buildings.map((x) => x.footprint)), paved = totalArea(inside.parking);
   const rows: StatRow[] = [
     ...(b.homes ? [{ item: 'Dwelling units', clause: 'derived', provided: String(b.homes), unit: 'units' }, { item: 'Net density', clause: 'derived', provided: f1(b.homes / (area / 10_000)), unit: 'units/ha' }] : []),
     { item: 'Building coverage', clause: 'derived', provided: f1((100 * built) / area), unit: '%' },
@@ -45,12 +49,18 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
       { item: 'Width of a home', clause, provided: p[`width.${form}`].toFixed(2), unit: 'm' },
     );
   }
+  if (lot) {
+    const need = flats ? flats.spacesNeeded : shops!.form === 'corner' ? undefined : Math.ceil(shops!.floor / shopsParams()['parking.floor'] - 1e-6);
+    rows.push(...(flats ? [{ item: 'Storeys', clause, provided: String(flats.storeys), unit: '' }] : []), { item: 'Parking', clause, ...(need !== undefined ? { required: String(need) } : {}), provided: String(lot.stalls.length), unit: 'spaces', note: 'the zoning of the site governs' },
+      { item: 'Accessible parking', clause, provided: String(lot.accessible.length), unit: 'spaces' }, { item: 'Loading', clause, provided: lot.loading ? '1' : '0', unit: 'spaces' });
+  }
   return {
     curves: roads.flatMap((r) => detectArcs(r.centreline).map((c) => ({ centre: c.centre, radii: [c.radius - r.width / 2, c.radius + r.width / 2] }))),
     boundary: b.polygon, buildings, streets, extraRows: rows,
-    sidewalks: t ? t.walkways : b.plan!.walkways,
-    driveways: union(t ? t.parking : b.plan!.parking),
-    landscape: t ? [...t.green, ...t.yard] : b.plan!.yard,
+    sidewalks: inside.walkways,
+    driveways: union(inside.parking),
+    landscape: t ? [...t.green, ...t.yard] : inside.yard,
+    ...(lot?.stalls.length ? { spaces: { label: 'Parking space', stalls: lot.stalls } } : {}),
     ...(t ? { spaces: { label: 'Visitor parking space', stalls: t.stalls }, widths: t.widths } : {}),
   };
 }

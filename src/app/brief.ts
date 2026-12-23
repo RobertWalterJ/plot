@@ -39,6 +39,8 @@ export const BLOCK_LABELS: Record<BlockUse, string> = {
 /** Uses with homes in them. */
 export const HOME_USES: readonly BlockUse[] = ['mixed_use', 'apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse'];
 export const SHOP_USES: readonly BlockUse[] = ['commercial', 'mixed_use'];
+/** Uses that can take shop floor: an apartment block has none unless the person asks for it. */
+export const SHOP_FLOOR_USES: readonly BlockUse[] = [...SHOP_USES, 'apartment'];
 
 const RULES = loadRuleset(data);
 const SIZE: Partial<Record<BlockUse, string>> = { commercial: 'commercial', mixed_use: 'mixedUse', apartment: 'apartment', stacked_townhouse: 'townhouse', back_to_back_townhouse: 'townhouse', condo_townhouse: 'townhouse', park: 'park', school: 'school', future: 'other', undecided: 'other' };
@@ -132,7 +134,7 @@ export function blockLoad(item: BlockHolds | undefined): { homes: number; trips:
   if (!item) return { homes: 0, trips: 0 };
   const rate = (id: string) => resolve(TRAFFIC_DEFAULTS, `design.traffic.${id}`).value;
   const homes = HOME_USES.includes(item.use) ? item.homes ?? 0 : 0;
-  const shops = SHOP_USES.includes(item.use) ? item.floor ?? 0 : 0, students = item.use === 'school' ? item.students ?? 0 : 0;
+  const shops = SHOP_FLOOR_USES.includes(item.use) ? item.floor ?? 0 : 0, students = item.use === 'school' ? item.students ?? 0 : 0;
   return { homes, trips: homes * rate('tripsPerApartment') + (shops / 100) * rate('tripsPer100m2Shops') + students * rate('tripsPerStudent') };
 }
 

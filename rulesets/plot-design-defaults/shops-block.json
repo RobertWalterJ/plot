@@ -1,0 +1,167 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/shops-block",
+  "name": "Plot design defaults: shops blocks",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 14, Phase 17",
+  "sourceVersion": "SPEC.md Phase 17, December 2026. See rulesets/OPEN_QUESTIONS.md item Y44.",
+  "review": "Standalone shops: a corner shop, a street-edge strip and a small plaza. Taken from single sites and one town's by-law; the zoning of the site governs.",
+  "rules": [
+    {
+      "id": "design.shops.setback.street",
+      "title": "Shops: building and parking, distance to a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Milton Zoning By-law, C3 Local Commercial zone",
+        "clause": "C3 column",
+        "text": "The front yard is 1.0 m minimum and 5.0 m maximum, in force in Milton only. Plot takes 3 m, inside that range."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.shops.setback.houses",
+      "title": "Shops: planted strip along a side that is not a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Milton Zoning By-law, C3 Local Commercial zone",
+        "clause": "C3 column",
+        "text": "A 4.0 m buffer to a residential zone, in force in Milton only."
+      },
+      "status": "open-question",
+      "value": 4
+    },
+    {
+      "id": "design.shops.depth.building",
+      "title": "Shops: building depth",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Site measurements from City of Guelph open data and map outlines (December 2026)",
+        "clause": "small strip with a convenience store, smallest box",
+        "text": "The main building of one strip fits in a box 16.9 by 62.8 m. One site's own number."
+      },
+      "status": "open-question",
+      "value": 17
+    },
+    {
+      "id": "design.shops.width.unit",
+      "title": "Shops: width of one unit",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Site plan of a grocery-anchored plaza, Ingersoll",
+        "clause": "four unit building",
+        "text": "Units of 88 to 150 m2 in a 490 m2 building: 7.2 m each at a depth of 17 m. One project's own number."
+      },
+      "status": "open-question",
+      "value": 7.2
+    },
+    {
+      "id": "design.shops.parking.floor",
+      "title": "Shop floor for each parking space",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Milton Zoning By-law",
+        "clause": "zones C2, C3 and C6, minimum parking",
+        "text": "One space for each 20 m2 of gross floor area, in force in Milton only. The Ingersoll plaza has the same ratio."
+      },
+      "status": "open-question",
+      "value": 20
+    },
+    {
+      "id": "design.shops.stall.width",
+      "title": "Shops: parking space width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Site plan of a grocery-anchored plaza, Ingersoll",
+        "clause": "parking",
+        "text": "Spaces are 2.7 by 5.5 m. One project's own number."
+      },
+      "status": "open-question",
+      "value": 2.7
+    },
+    {
+      "id": "design.shops.stall.length",
+      "title": "Shops: parking space length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Site plan of a grocery-anchored plaza, Ingersoll",
+        "clause": "parking",
+        "text": "Spaces are 2.7 by 5.5 m. One project's own number."
+      },
+      "status": "open-question",
+      "value": 5.5
+    },
+    {
+      "id": "design.shops.width.aisle",
+      "title": "Shops: aisle and drive width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Site plan of a grocery-anchored plaza, Ingersoll",
+        "clause": "drive aisle",
+        "text": "Two-way aisles are 6.7 m. The Woodstock drawing has the same width. Two projects' own numbers."
+      },
+      "status": "open-question",
+      "value": 6.7
+    },
+    {
+      "id": "design.shops.loading.width",
+      "title": "Shops: loading space width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Rezoning drawing of a small food store plaza, Woodstock",
+        "clause": "loading",
+        "text": "The loading space is 3.5 by 9.0 m. One project's own number."
+      },
+      "status": "open-question",
+      "value": 3.5
+    },
+    {
+      "id": "design.shops.loading.length",
+      "title": "Shops: loading space length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Rezoning drawing of a small food store plaza, Woodstock",
+        "clause": "loading",
+        "text": "The loading space is 3.5 by 9.0 m. One project's own number."
+      },
+      "status": "open-question",
+      "value": 9
+    },
+    {
+      "id": "design.shops.width.walk",
+      "title": "Shops: walkway between the building and the parking",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: shops blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y44",
+        "text": "A Plot choice; no source read."
+      },
+      "status": "open-question",
+      "value": 2.1
+    },
+    {
+      "id": "design.shops.corner.floor",
+      "title": "Corner shop: largest floor with no parking of its own",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: shops blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y44",
+        "text": "The size of the smallest corner store in design.block.shops.cornerStoreFloor. Markham By-law 177-96, exception 194, allows a corner shop of up to 120 m2 with no parking, on named lots only."
+      },
+      "status": "open-question",
+      "value": 139
+    }
+  ]
+}

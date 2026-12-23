@@ -5,7 +5,11 @@
 import { describe, expect, it } from 'vitest';
 import { intersection, offset, polygon, polygonArea, totalArea, union, type Polygon } from '../../src/geometry/index.ts';
 import { blockAsks, blockHomes, uncounted, briefReport, editItem, openFronts, shopSupport, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
+import { blockSitePlan, siteBlocks } from '../../src/app/blockSitePlan.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
+import { hardSurface } from '../../src/app/gradeRun.ts';
+import { buildSitePlanSheet } from '../../src/drafting/sitePlanSheet.ts';
+import { shopsParams } from '../../src/principles/shopsBlock.ts';
 import { bindingFor, centrelinesOf, defaultPresetIds, type Doc } from '../../src/app/docmodel.ts';
 import { blocksOnStreets, curvedStreets } from '../../src/app/pattern.ts';
 import { loadCombined, roadClasses } from '../../src/app/rulesets.ts';
@@ -144,7 +148,9 @@ describe('editing the block list', () => {
   it('estimates the homes in apartments left blank, and the person\'s own number replaces it', () => {
     const { doc, roads, fab } = laid('hierarchy'), left = { ...doc, brief: doc.brief.map((b) => (b.id === 'apt' ? item('apt', 'apartment') : b)) };
     const now = computeFabric(fabricRequest(left, roads)), apt = now.placed!.find((b) => b.use === 'apartment')!, own = fab.placed!.find((b) => b.use === 'apartment')!;
-    expect(apt.homes).toBe(blockHomes('apartment', polygonArea(apt.polygon)));
+    expect(apt.homes).toBe(apt.flats!.homes);
+    expect(apt.homes).toBeLessThanOrEqual(blockHomes('apartment', polygonArea(apt.polygon)));
+    expect(apt.floor).toBe(0);
     expect(apt.homes).toBeGreaterThan(30);
     expect([apt.estimated, own.homes, own.estimated]).toEqual([true, 60, false]);
     expect(apt.trips).toBeCloseTo((own.trips * apt.homes) / own.homes, 6);
@@ -221,4 +227,25 @@ describe('parks and ponds in the open', () => {
       expect(Math.abs(all.reduce((s, p) => s + polygonArea(p), 0) - totalArea(union(all)))).toBeLessThan(1e-3);
     }, 60_000);
   }
+});
+
+describe('a shops block in a plan', () => {
+  const { fab } = lay('hierarchy', [item('sh', 'commercial', { floor: 800 })]), b = fab.placed!.find((x) => x.use === 'commercial')!;
+  it('is laid out with its building at the street and parking for its floor', () => {
+    expect(b.shops).toBeDefined();
+    expect(b.shops!.stalls.length * shopsParams()['parking.floor']).toBeGreaterThanOrEqual(b.shops!.floor - 0.01);
+    expect(b.floor).toBe(800);
+    if (b.shops!.floor < 784) expect(fab.notes.join(' ')).toMatch(/room for \d+ m² of shops/);
+  });
+  it('is drawn on its own site plan, with its spaces counted', () => {
+    expect(siteBlocks(fab)).toContain(b);
+    const { drawing, info } = buildSitePlanSheet(blockSitePlan(b, [{ centreline: [{ x: b.polygon.outer[0]!.x - 1, y: b.polygon.outer[0]!.y }, b.polygon.outer[1]!], width: 20 }]));
+    expect(info.statistics.find((r) => r.item === 'Parking')?.provided).toBe(String(b.shops!.stalls.length));
+    expect(drawing.entities.length).toBeGreaterThan(20);
+  });
+  it('counts its buildings, parking and walkways as hard surface', () => {
+    const h = hardSurface(fab), p = b.shops!;
+    expect(h.blocks).toBeCloseTo(polygonArea(b.polygon) - totalArea(p.yard), 0);
+    expect(h.uncounted).toEqual([]);
+  });
 });

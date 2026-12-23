@@ -1,0 +1,141 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/apartment-block",
+  "name": "Plot design defaults: apartment blocks",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 14, Phase 17",
+  "sourceVersion": "SPEC.md Phase 17, December 2026. See rulesets/OPEN_QUESTIONS.md item Y45.",
+  "review": "Low-rise apartment bars at the street with surface parking behind, and shops on the ground floor on request. Mostly guidelines, which are guidance and not by-law standards; the zoning of the site governs.",
+  "rules": [
+    {
+      "id": "design.apartment.setback.street",
+      "title": "Apartments: building and parking, distance to a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, townhouse and low-rise apartment guidelines",
+        "clause": "front yard, rear or underground parking",
+        "text": "3.0 m. A guideline, not a by-law standard."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.apartment.setback.houses",
+      "title": "Apartments: building, distance to a side that is not a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, townhouse and low-rise apartment guidelines",
+        "clause": "rear yard",
+        "text": "7.5 m. A guideline. Oakville and Clarington have the same figure in force in some apartment zones."
+      },
+      "status": "open-question",
+      "value": 7.5
+    },
+    {
+      "id": "design.apartment.strip",
+      "title": "Apartments: planted strip between parking and a side that is not a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton Zoning By-law 14-2026, zone R3L",
+        "clause": "landscaped strip abutting a low-density zone",
+        "text": "3 m. Not confirmed: the by-law is under appeal."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.apartment.depth",
+      "title": "Apartments: building depth",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Mid-Rise Building Design Guidelines (2025)",
+        "clause": "page 30, double-loaded bar",
+        "text": "18 m is the depth assumed for a bar with homes on both sides of a corridor. One Kitchener project measures 18.55 m."
+      },
+      "status": "open-question",
+      "value": 18
+    },
+    {
+      "id": "design.apartment.length.most",
+      "title": "Apartments: longest building before it is split",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Kitchener, Urban Design Manual",
+        "clause": "page 43, 3 to 6 storeys",
+        "text": "70 m. A guideline for station areas."
+      },
+      "status": "open-question",
+      "value": 70
+    },
+    {
+      "id": "design.apartment.length.least",
+      "title": "Apartments: shortest building",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: apartment blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y45",
+        "text": "A Plot choice; no source read."
+      },
+      "status": "open-question",
+      "value": 20
+    },
+    {
+      "id": "design.apartment.distance.buildings",
+      "title": "Apartments: distance between buildings",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Mid-Rise Building Design Guidelines (2025)",
+        "clause": "page 70, up to 6 storeys",
+        "text": "15 m between building faces. A guideline."
+      },
+      "status": "open-question",
+      "value": 15
+    },
+    {
+      "id": "design.apartment.storeys.least",
+      "title": "Apartments: storeys tried first",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, townhouse and low-rise apartment guidelines",
+        "clause": "definition of a low-rise apartment",
+        "text": "A low-rise apartment has up to 4 storeys. Plot starts at 4 and goes higher only where the homes do not fit."
+      },
+      "status": "open-question",
+      "value": 4
+    },
+    {
+      "id": "design.apartment.storeys.most",
+      "title": "Apartments: most storeys proposed",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Mid-Rise Building Design Guidelines (2025)",
+        "clause": "separation distances",
+        "text": "Above 6 storeys the guideline asks for more separation and step-backs, which Plot does not draw."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.apartment.parking.home",
+      "title": "Apartments: parking spaces for each home, visitors included",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Milton Zoning By-law",
+        "clause": "apartment, resident and visitor parking",
+        "text": "1.0 for residents and 0.20 for visitors, in force in Milton only. Others in force run from about 1.0 to 1.5."
+      },
+      "status": "open-question",
+      "value": 1.2
+    }
+  ]
+}

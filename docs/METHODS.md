@@ -76,6 +76,10 @@ Three stacked and back-to-back townhouse projects in Toronto's guideline case st
 
 **Townhouse blocks.** Plot draws the rows, lanes, visitor spaces and shared green inside the block and counts the homes drawn (`src/principles/townhouseBlock.ts`; dimensions and sources in `rulesets/plot-design-defaults/townhouse-block.json`, OPEN_QUESTIONS Y35). The densities below size the block when the person gives a number of homes, and give the count where no rows fit:
 
+**Shops blocks.** Left blank, the shop floor is what the buildings drawn hold, and never more than one parking space for each 20 m² can serve (`src/principles/shopsBlock.ts`; dimensions and sources in `rulesets/plot-design-defaults/shops-block.json`). Where no layout fits, it is 25% of the block. Space and aisle sizes, accessible spaces and planted islands come from the zoning loaded, by the same rules as a surface parking lot. **Left out:** bicycle and waiting spaces, electric charging, waste, drive-throughs, truck turning and a loading dock for a large store. Open question Y44.
+
+**Apartment blocks.** Left blank, the homes are the smaller of the density estimate and what the buildings and their surface parking hold (`src/principles/apartmentBlock.ts`; `rulesets/plot-design-defaults/apartment-block.json`). Shops below count toward shop floor, demand and trips. **Left out:** parking under the building, amenity space, waste, fire routes and shadows. Open question Y45.
+
 **Main street rows.** Each home is a townhouse on its own lot and counts as one, a live-work unit included. Its work space is the front 9 m of the house drawn on that lot (`src/principles/mainRows.ts`) and is reported on its own. **Left out:** the work space is not in the shop floor, the jobs or the trips, and whether the zone allows the work use is not checked. Open question Y43.
 
 | Block | Homes a net hectare | Why |

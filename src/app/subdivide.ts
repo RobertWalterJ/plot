@@ -15,7 +15,7 @@ import { checkRiroOnly, checkTraffic, type SiteAccess } from './access.ts';
 import { constraintInputs } from '../survey/checks.ts';
 import type { SurveyReviewState } from '../survey/types.ts';
 import type { MassingContext, MassingDesign, MassingResult } from '../generators/massing/index.ts';
-import { generateParking } from '../generators/parking/index.ts';
+import { generateParking, rowStandards } from '../generators/parking/index.ts';
 import type { ParkingLayout, ParkingParams } from '../generators/parking/types.ts';
 import { generateRoads, type RoadResult } from '../generators/roads/index.ts';
 import type { ProgramKind } from '../core/zones.ts';
@@ -33,6 +33,8 @@ import type { Mix } from '../principles/tod.ts';
 import { BLOCK_SEARCH, type BlockUse } from '../principles/blocks.ts';
 import { townhouseBlock, townhouseForm, townhouseParams, type TownhousePlan } from '../principles/townhouseBlock.ts';
 import { mainStreetOn, mainStreetParams, shopFronts, type MainStreetPlan } from '../principles/mainStreet.ts';
+import { apartmentBlock, apartmentParams, type ApartmentPlan } from '../principles/apartmentBlock.ts';
+import { shopsBlock, shopsParams, type ShopsPlan } from '../principles/shopsBlock.ts';
 import { BLOCK_LABELS, blockHomes, blockLoad, openFronts, shopSupport, shopsBlockFloor } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
 import type { LandUse } from '../generators/lots/index.ts';
@@ -197,6 +199,10 @@ export interface PlacedBrief {
   plan?: MainStreetPlan;
   /** The rows of a townhouse block, with its lanes, visitor spaces and shared green. */
   town?: TownhousePlan;
+  /** The buildings and parking of a shops block. */
+  shops?: ShopsPlan;
+  /** The buildings and parking of an apartment block. */
+  flats?: ApartmentPlan;
 }
 
 export interface FabricResult {
@@ -598,17 +604,25 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const beside = pr!.streets.flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : [])), form = townhouseForm(r.use);
     const town = form ? townhouseBlock({ block: own.polygon, form, streets: beside, params: townhouseParams() }) : null;
     const lay = (open?: number) => (r.use === 'mixed_use' ? mainStreetOn(own.polygon, beside, (q.access ?? []).map((a) => a.at), mainStreetParams(), open) : null);
-    return [{ use: r.use, planned: r.planned, polygon: own.polygon, town, lay, full: lay() }];
+    const law = (q.blocks[0] ?? lotJobs[0])?.binding;
+    const parking = law && (r.use === 'commercial' || r.use === 'apartment') ? rowStandards({ rules: loadCombined(law.presetIds), params: { ...q.parkingParams, use: 'other' }, mode: law.mode, resolveOptions: { settings: law.settings, overrides: law.overrides } }) : null;
+    const ground = { parking, block: own.polygon, streets: beside, entries: (q.access ?? []).map((a) => a.at) }, d = pr!.massing.design;
+    const shops = r.use === 'commercial' ? shopsBlock({ ...ground, floor: r.planned.floor ?? shopsBlockFloor(polygonArea(own.polygon)), params: shopsParams() }) : null;
+    const flats = r.use === 'apartment' ? apartmentBlock({ ...ground, homes: r.planned.homes ?? blockHomes(r.use, polygonArea(own.polygon)), shops: r.planned.floor ?? 0, params: apartmentParams(), shopsParams: shopsParams(), efficiency: d.efficiency, averageUnitArea: d.averageUnitArea, shopShare: mainStreetParams()['share.shop'] }) : null;
+    if (flats && (r.planned.homes || r.planned.floor)) notes.push(...flats.notes.map((n) => `${r.planned!.label}: ${n}`));
+    // Plot's own estimate gives way to what the block holds; a floor the person gave is theirs, so say where it does not fit.
+    if (shops && r.planned.floor) notes.push(...shops.notes.map((n) => `${r.planned!.label}: ${n}`));
+    return [{ use: r.use, planned: r.planned, polygon: own.polygon, town, shops, flats, lay, full: lay() }];
   });
   const homesIn = (p: MainStreetPlan) => {
     const d = pr!.massing.design;
     return Math.floor((p.buildings.filter((b) => b.kind === 'mixed_use').reduce((s, b) => s + b.homes, 0) * d.efficiency) / d.averageUnitArea) + p.liveWork;
   };
-  const homesOf = (b: (typeof inPlan)[number], plan: MainStreetPlan | null) => b.planned.homes ?? (plan ? homesIn(plan) : b.town?.homes ?? blockHomes(b.use, polygonArea(b.polygon)));
+  const homesOf = (b: (typeof inPlan)[number], plan: MainStreetPlan | null) => b.planned.homes ?? (plan ? homesIn(plan) : b.town?.homes ?? b.flats?.homes ?? blockHomes(b.use, polygonArea(b.polygon)));
   // Shops are sized to what the homes would support, unless the person gives a floor. The rest of the ground floor is homes.
   const rowLots = lots.filter((l) => l.typology === MAIN_ROW_ID);
   const most = inPlan.some((b) => b.use === 'mixed_use' || b.use === 'commercial') ? shopFloorSupported(q, lots, massings, inPlan.map((b) => ({ use: b.use, homes: homesOf(b, b.full) }))) : 0;
-  const floorOf = (b: (typeof inPlan)[number]) => b.planned.floor ?? (b.use === 'commercial' ? shopsBlockFloor(polygonArea(b.polygon)) : undefined);
+  const floorOf = (b: (typeof inPlan)[number]) => b.planned.floor ?? (b.use === 'commercial' ? b.shops?.floor ?? shopsBlockFloor(polygonArea(b.polygon)) : undefined);
   const shopsElsewhere = inPlan.reduce((s, b) => s + (b.full ? 0 : floorOf(b) ?? 0), 0);
   const mains = inPlan.filter((b) => b.full), open = openFronts(mains.map((b) => ({ fronts: shopFronts(b.full!), ...(b.planned.floor ? { floor: b.planned.floor } : {}) })), most - shopsElsewhere);
   const placed: PlacedBrief[] = inPlan.map((b) => {
@@ -617,7 +631,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     return {
       id: b.planned.id, use: b.use, label: b.planned.label, polygon: b.polygon, homes, floor, students,
       trips: blockLoad({ use: b.use as BlockUse, homes, floor, students }).trips,
-      estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' ? b.planned.floor === undefined : b.planned.homes === undefined && homes > 0, ...(plan ? { plan } : {}), ...(b.town ? { town: b.town } : {}),
+      estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' ? b.planned.floor === undefined : b.planned.homes === undefined && homes > 0, ...(plan ? { plan } : {}), ...(b.shops ? { shops: b.shops } : {}), ...(b.flats ? { flats: b.flats } : {}), ...(b.town ? { town: b.town } : {}),
     };
   });
 

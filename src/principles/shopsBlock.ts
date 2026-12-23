@@ -1,0 +1,204 @@
+/**
+ * The inside of a shops block (SPEC Phase 17): a corner shop, a strip of shops, or a small plaza.
+ *
+ * The first building stands at the street, from the junction outward, with its parking behind or, in a shallow block,
+ * beside it. Where the floor asked for needs more, a second building at the back faces the same parking. The drive uses
+ * a side street where there is one. Sizes, accessible spaces and islands
+ * come from the zoning loaded, through the surface parking generator's rules. A planted strip keeps parking and buildings off the neighbours. The shop floor
+ * never passes what the spaces drawn can serve; only a corner shop goes without parking.
+ *
+ * Every dimension comes from rulesets/plot-design-defaults/shops-block.json, with its source. Pure functions.
+ */
+import data from '../../rulesets/plot-design-defaults/shops-block.json' with { type: 'json' };
+import { bufferLine, difference, intersection, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
+import type { RowStandards } from '../generators/parking/index.ts';
+import { frontOf, nearest, type BesideStreet } from './mainStreet.ts';
+
+export const SHOPS_DEFAULTS: LoadedRuleset = loadRuleset(data);
+
+const KEYS = ['setback.street', 'setback.houses', 'depth.building', 'width.unit', 'parking.floor', 'stall.width', 'stall.length', 'width.aisle', 'loading.width', 'loading.length', 'width.walk', 'corner.floor'] as const;
+export type ShopsParams = Record<(typeof KEYS)[number], number>;
+export const shopsParams = (rules: LoadedRuleset = SHOPS_DEFAULTS): ShopsParams =>
+  Object.fromEntries(KEYS.map((k) => [k, resolve(rules, `design.shops.${k}`).value])) as ShopsParams;
+
+export interface ShopsBuilding { polygon: Polygon; /** One for each shop unit. */ units: Polygon[]; /** True for the building at the street. */ street: boolean; /** The part of the ground floor with shops, where the building has homes above. */ front?: Polygon }
+
+export interface ShopsPlan {
+  form: 'corner' | 'strip' | 'plaza';
+  buildings: ShopsBuilding[];
+  /** Aisles, drives, parking spaces and the loading space. */
+  parking: Polygon[];
+  /** The parking spaces, which are part of `parking`, accessible ones included. */
+  stalls: Polygon[];
+  /** The accessible spaces, in the row nearest the building, and the access aisles between them. */
+  accessible: Polygon[];
+  accessAisles: Polygon[];
+  /** The loading space, which is part of `parking`. */
+  loading: Polygon | null;
+  walkways: Polygon[];
+  /** Planted strips and other open land. */
+  yard: Polygon[];
+  /** Shop floor drawn (m2). */
+  floor: number;
+  /** What the layout does not meet, in plain words. */
+  notes: string[];
+}
+
+export interface ShopsInput {
+  block: Polygon;
+  streets: readonly BesideStreet[];
+  /** Ways into the site: the building starts at the end of the front nearest one. */
+  entries: readonly Pt[];
+  /** Shop floor wanted (m2). */
+  floor: number;
+  params: ShopsParams;
+  /** For apartment bars: the longest building, the distance between two, the distance from a building to the neighbours, and the ground floor with shops (m2). */
+  bars?: { longest: number; apart: number; clear: number; shops: number };
+  /** Parking sizes, accessible spaces and islands from the zoning loaded; the design defaults where left out. */
+  parking?: RowStandards | null;
+}
+
+type Cell = { lo: number; hi: number; kind: 'space' | 'accessible' | 'access-aisle' };
+/** Fill rows of parking: accessible spaces first, in the first row, then spaces with a planted island after every so many. */
+function fillRows(rows: { lo: number; hi: number }[], q: Omit<RowStandards, 'aisle' | 'length'>): Cell[][] {
+  const run = (groups: ReturnType<RowStandards['accessible']>) => rows.map(({ lo, hi }, i) => {
+    const out: Cell[] = [];
+    let x = lo, since = 0;
+    if (!i) for (const g of groups) {
+      if (x + g.reduce((s, c) => s + c.w, 0) > hi + 1e-6) return null;
+      for (const c of g) { out.push({ lo: x, hi: x + c.w, kind: c.kind === 'access-aisle' ? c.kind : 'accessible' }); x += c.w; }
+    }
+    while (x + q.width <= hi + 1e-6) {
+      if (q.islandEvery > 0 && since >= q.islandEvery) { x += q.islandWidth; since = 0; continue; }
+      out.push({ lo: x, hi: x + q.width, kind: 'space' });
+      x += q.width; since++;
+    }
+    return out;
+  });
+  const plain = run([]) as Cell[][], groups = q.accessible(count(plain));
+  if (!groups.length) return plain;
+  const full = run(groups);
+  return full.every((r) => r) ? (full as Cell[][]) : [];
+}
+const count = (rows: Cell[][]) => rows.reduce((s, r) => s + r.filter((c) => c.kind !== 'access-aisle').length, 0);
+
+interface Box { x0: number; x1: number; y0: number; y1: number }
+
+/** Lay a shops block out. Null where the block is on no street, or no building fits. */
+export function shopsBlock({ block, streets, entries, floor, params: p, bars, parking: law }: ShopsInput): ShopsPlan | null {
+  const std = law ?? { width: p['stall.width'], length: p['stall.length'], aisle: p['width.aisle'], islandEvery: 0, islandWidth: 0, accessible: () => [] };
+  const o = block.outer, sides = o.map((a, i) => ({ a, b: o[(i + 1) % o.length]! }));
+  const mid = (s: { a: Pt; b: Pt }) => pt((s.a.x + s.b.x) / 2, (s.a.y + s.b.y) / 2), len = (s: { a: Pt; b: Pt }) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+  const on = (s: { a: Pt; b: Pt }, t: BesideStreet) => nearest(mid(s), t.points) < t.width / 2 + 1.5;
+  const near = streets.filter((t) => sides.some((s) => len(s) > std.aisle && on(s, t)));
+  const c = pt(o.reduce((s, q) => s + q.x, 0) / o.length, o.reduce((s, q) => s + q.y, 0) / o.length);
+  const front = [...near].sort((a, b) => b.width - a.width || nearest(c, a.points) - nearest(c, b.points))[0];
+  if (!front) return null;
+  const junction = [...entries].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0] ?? front.points[0]!;
+  const f = frontOf(block, front.points, junction);
+  const at = (x: number, y: number) => pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y);
+  const rect = (b: Box) => polygon([at(b.x0, b.y0), at(b.x1, b.y0), at(b.x1, b.y1), at(b.x0, b.y1)]);
+  const local = o.map((q) => ({ x: (q.x - f.a.x) * f.u.x + (q.y - f.a.y) * f.u.y, y: (q.x - f.a.x) * f.n.x + (q.y - f.a.y) * f.n.y }));
+  const minX = Math.min(...local.map((q) => q.x)), maxX = Math.max(...local.map((q) => q.x)), deep = Math.max(...local.map((q) => q.y));
+
+  // The land buildings and parking may use: clear of the planted strips along streets and neighbours.
+  const clearOf = (d: number) => difference([block], sides.flatMap((s) => bufferLine([s.a, s.b], streets.some((t) => on(s, t)) ? p['setback.street'] : d))).sort((a, b) => polygonArea(b) - polygonArea(a))[0];
+  const safe = clearOf(p['setback.houses']), open = bars ? clearOf(bars.clear) : safe;
+  if (!safe || !open) return null;
+  const fits = (b: Box, land: Polygon) => { const r = rect(b); return totalArea(intersection([r], [land])) > polygonArea(r) - 0.01; };
+  /** The widest stretch of the front clear from y0 to y1, or null. */
+  const span = (y0: number, y1: number, least: number, land = safe, from = minX, to = maxX): { a: number; b: number } | null => {
+    if (y1 > deep) return null;
+    let a = from, b = to;
+    while (b - a >= least) {
+      if (fits({ x0: a, x1: b, y0, y1 }, land)) return { a, b };
+      if (!fits({ x0: a, x1: a + least, y0, y1 }, land)) a += 0.5; else b -= 0.5;
+    }
+    return null;
+  };
+  const longest = bars?.longest ?? Infinity, apart = bars?.apart ?? 0;
+  /** The most length of building a stretch holds, split where one would be too long. */
+  const most = (room: number) => { let m = Math.min(room, longest); for (let n = 2; n * p['width.unit'] + (n - 1) * apart <= room && n <= room / longest + 1; n++) m = Math.max(m, Math.min(n * longest, room - (n - 1) * apart)); return m; };
+  const split = (x0: number, length: number, y0: number, y1: number): Box[] => { const n = Math.max(1, Math.ceil(length / longest - 1e-9)), l = length / n; return Array.from({ length: n }, (_, i) => ({ x0: x0 + i * (l + apart), x1: x0 + i * (l + apart) + l, y0, y1 })); };
+
+  const ys = p['setback.street'], walk = p['width.walk'], aisle = std.aisle, stall = std.length, unit = p['width.unit'], bay = 2 * stall + aisle;
+  const D = Math.min(p['depth.building'], Math.max(unit, Math.sqrt(floor))), per = p['parking.floor'];
+  /** Is there a street at this end of the front, beside the parking? */
+  const streetAt = (x: number, y: number) => near.some((t) => t !== front && nearest(at(x, y), t.points) < t.width / 2 + 6);
+
+  interface Draft { form: ShopsPlan['form']; floor: number; buildings: Box[]; pave: Box[]; cells: { box: Box; kind: Cell['kind'] }[]; spaces: number; loading: Box | null; walks: Box[] }
+  const drafts: Draft[] = [];
+  // Parking behind: rows along the front, one bay or more, with or without a building at the back.
+  const back = ys + D + walk;
+  for (const rear of [false, true]) for (let rows = 1; rows <= 8; rows++) {
+    if (rear && rows % 2) continue; // the building at the back faces a full bay across its walk
+    const bays = Math.ceil(rows / 2), end = back + (rows % 2 ? (bays - 1) * bay + stall + aisle : bays * bay), y1 = rear ? end + walk + p['depth.building'] : end;
+    const s = span(ys, y1, unit + p['loading.length']);
+    if (!s) break;
+    const first = back + stall + aisle / 2, side = streetAt(maxX, first) ? 'far' : streetAt(minX, first) ? 'near' : null;
+    // A cross aisle joins the bays, and carries the drive where it comes from the front.
+    const cross = bays > 1 || !side ? { x0: s.b - aisle, x1: s.b } : null, to = cross ? cross.x0 : s.b;
+    // Buildings may stand further off the neighbours than the parking does.
+    const own = span(ys, ys + D, unit, open, s.a, side ? s.b : cross!.x0 - walk), behind = rear ? span(end + walk, y1, unit, open, s.a, s.b) : null;
+    if (!own || (rear && !behind)) continue;
+    const room = most(own.b - own.a), space = behind ? most(behind.b - behind.a) : 0;
+    const aisles: Box[] = Array.from({ length: bays }, (_, i) => ({ x0: s.a, x1: to, y0: back + i * bay + stall, y1: back + i * bay + stall + aisle }));
+    const pave = [...aisles];
+    if (cross) pave.push({ ...cross, y0: side ? aisles[0]!.y0 : f.lead - 1, y1: aisles[bays - 1]!.y1 });
+    if (side) pave.push(side === 'far' ? { ...aisles[0]!, x1: maxX + 1 } : { ...aisles[0]!, x0: minX - 1 });
+    const loading: Box = { x0: to - p['loading.length'], x1: to, y0: aisles[0]!.y0 - p['loading.width'], y1: aisles[0]!.y0 };
+    if (loading.x0 < s.a) continue;
+    const filled = fillRows(Array.from({ length: rows }, (_, i) => ({ lo: s.a, hi: i ? to : loading.x0 })), std), spaces = count(filled);
+    const cells = filled.flatMap((r, i) => { const y = back + Math.floor(i / 2) * bay + (i % 2 ? stall + aisle : 0); return r.map((q) => ({ kind: q.kind, box: { x0: q.lo, x1: q.hi, y0: y, y1: y + stall } })); });
+    const take = Math.min(floor, spaces * per, room * D + space * p['depth.building']), a1 = Math.min(take, room * D);
+    const L = Math.max(unit, a1 / D), rest = rear ? (take - a1) / p['depth.building'] : 0;
+    if ((rear && rest < unit) || L * D + rest * p['depth.building'] > spaces * per + 1e-6) continue;
+    const buildings = split(own.a, L, ys, ys + D), last = buildings.at(-1)!.x1, walks: Box[] = [{ x0: own.a, x1: last, y0: f.lead - 1, y1: ys }, { x0: s.a, x1: to, y0: ys + D, y1: back }];
+    for (const b of buildings.slice(1)) walks.push({ x0: b.x0 - (apart + walk) / 2, x1: b.x0 - (apart - walk) / 2, y0: ys, y1: ys + D });
+    if (own.b - last >= walk || !side) walks.push({ x0: last, x1: last + walk, y0: f.lead - 1, y1: ys + D });
+    if (behind) { const row = split(behind.a, rest, end + walk, y1); buildings.push(...row); walks.push({ x0: behind.a, x1: row.at(-1)!.x1, y0: end, y1: end + walk }); }
+    drafts.push({ form: rear ? 'plaza' : 'strip', floor: L * D + rest * p['depth.building'], buildings, pave, cells, spaces, loading, walks });
+  }
+  // Parking beside the building: one bay running back from the street, for a block too shallow to park behind.
+  for (let y1 = ys + D; y1 <= deep; y1 += 2 * std.width) {
+    const s = span(ys, y1, unit + walk + bay);
+    if (!s) break;
+    const own = span(ys, ys + D, unit, open, s.a, s.b - bay - walk);
+    if (!own) continue;
+    // One side of the bay gives up spaces for loading; the building is as long as the rest can serve.
+    const filled = fillRows([{ lo: ys, hi: y1 - p['loading.length'] }, { lo: ys, hi: y1 }], std), spaces = count(filled);
+    const L = Math.max(unit, Math.min(own.b - own.a, longest, floor / D, (spaces * per) / D)), x = own.a + L + walk;
+    if (L * D > spaces * per + 1e-6) continue;
+    const loading: Box = { x0: x + stall - p['loading.width'], x1: x + stall, y0: y1 - p['loading.length'], y1 };
+    drafts.push({
+      form: 'strip', floor: L * D, buildings: [{ x0: own.a, x1: own.a + L, y0: ys, y1: ys + D }], pave: [{ x0: x + stall, x1: x + stall + aisle, y0: f.lead - 1, y1 }],
+      cells: filled.flatMap((r, i) => r.map((q) => ({ kind: q.kind, box: { x0: i ? x + stall + aisle : x, x1: i ? x + bay : x + stall, y0: q.lo, y1: q.hi } }))), spaces, loading,
+      walks: [{ x0: own.a, x1: own.a + L, y0: f.lead - 1, y1: ys }, { x0: x - walk, x1: x, y0: f.lead - 1, y1: ys + D }],
+    });
+  }
+  // The arrangement that holds the floor wanted with the least paving; short of that, the one that holds the most.
+  const area = (b: Box) => (b.x1 - b.x0) * (b.y1 - b.y0), paved = (d: Draft) => [...d.pave, ...d.cells.map((c) => c.box)].reduce((s, b) => s + area(b), 0);
+  const enough = drafts.filter((d) => d.floor >= floor * 0.98 - 1e-6);
+  let best = enough.length ? enough.sort((a, b) => paved(a) - paved(b))[0]! : [...drafts].sort((a, b) => b.floor - a.floor || paved(a) - paved(b))[0];
+  if (p['corner.floor'] > 0 && (!best || (best.floor < floor * 0.98 && floor <= p['corner.floor']))) {
+    const want = Math.min(floor, p['corner.floor']), d = Math.max(unit, Math.sqrt(want)), L = want / d, s = span(ys, ys + d, L);
+    if (s && (!best || want > best.floor)) best = { form: 'corner', floor: want, buildings: [{ x0: s.a, x1: s.a + L, y0: ys, y1: ys + d }], pave: [], cells: [], spaces: 0, loading: null, walks: [{ x0: s.a, x1: s.a + L, y0: f.lead - 1, y1: ys }] };
+  }
+  if (!best) return null;
+
+  let shops = bars?.shops ?? 0;
+  const buildings: ShopsBuilding[] = best.buildings.map((b) => {
+    const street = b.y0 === ys, l = street ? Math.min(b.x1 - b.x0, shops / (b.y1 - b.y0)) : 0;
+    shops -= l * (b.y1 - b.y0);
+    const w = b.x1 - b.x0, n = Math.max(1, Math.floor(w / unit + 1e-6));
+    return { polygon: rect(b), units: Array.from({ length: n }, (_, k) => rect({ ...b, x0: b.x0 + (w * k) / n, x1: b.x0 + (w * (k + 1)) / n })), street, ...(l > 0 ? { front: rect({ ...b, x1: b.x0 + l }) } : {}) };
+  });
+  const bodies = buildings.map((b) => b.polygon), cut = (...k: Cell['kind'][]) => best!.cells.filter((c) => k.includes(c.kind)).map((c) => rect(c.box)), stalls = cut('space', 'accessible'), accessAisles = cut('access-aisle'), loading = best.loading ? rect(best.loading) : null;
+  const parking = intersection(union([...best.pave.map(rect), ...stalls, ...accessAisles, ...(loading ? [loading] : [])]), [block]);
+  const walkways = difference(intersection(union(best.walks.map(rect)), [block]), [...bodies, ...parking]);
+  const notes: string[] = [], drawn = totalArea(bodies);
+  if (best.form === 'corner') notes.push('The corner shop has no parking of its own and relies on the street.');
+  if (drawn < floor * 0.98) notes.push(`The block has room for ${Math.round(drawn)} m² of shops with parking, short of ${Math.round(floor)} m².`);
+  return { form: best.form, buildings, parking, stalls, accessible: cut('accessible'), accessAisles, loading, walkways, yard: difference([block], [...bodies, ...parking, ...walkways]), floor: drawn, notes };
+}

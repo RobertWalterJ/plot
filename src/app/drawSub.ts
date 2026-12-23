@@ -277,6 +277,23 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.rows.flatMap((r) => r.doors), v, C.ink);
   }
 
+  for (const { shops, flats, use } of s.placed ?? []) for (const t of [shops ?? flats]) if (t) {
+    fillPolys(g, t.yard, v, mixHex(C.open, C.bg, 0.65));
+    fillPolys(g, t.parking, v, C.parking);
+    fillPolys(g, t.accessible, v, mixHex(C.parking, C.access, 0.45));
+    fillPolys(g, t.walkways, v, C.walkway);
+    g.lineWidth = 0.7;
+    g.strokeStyle = C.outline;
+    if (v.scale >= DEFAULTS.doorScale) for (const q of [...t.stalls, ...t.accessAisles, ...(t.loading ? [t.loading] : [])]) { g.beginPath(); ringPath(g, q.outer, v); g.stroke(); }
+    for (const u of t.buildings.flatMap((b) => b.units)) {
+      fillPolys(g, [u], v, landFill(C, use));
+      g.beginPath();
+      ringPath(g, u.outer, v);
+      g.stroke();
+    }
+    if (flats) fillPolys(g, t.buildings.flatMap((b) => b.front ?? []), v, landFill(C, 'commercial'));
+  }
+
   if (v.scale >= DEFAULTS.envelopeScale && s.showEnvelopes !== false) {
     g.setLineDash([3, 2]);
     g.lineWidth = 0.7;

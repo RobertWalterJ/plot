@@ -172,6 +172,39 @@ export function generateParking(input: ParkingInput): ParkingResult {
   return { options, elapsedMs: (globalThis.performance?.now() ?? Date.now()) - t0 };
 }
 
+/** What a layout with its own rows takes from the rules: sizes at 90 degrees, planted islands, and the accessible spaces for a total. */
+export interface RowStandards {
+  width: number; length: number; aisle: number;
+  islandEvery: number; islandWidth: number;
+  /** Accessible spaces for a lot of `total` spaces, in pairs that share an access aisle, each part with its width. */
+  accessible(total: number): { kind: StallKind | 'access-aisle'; w: number }[][];
+}
+
+/** The by-law's parking sizes for rows laid out elsewhere (a shops block). Null where the ruleset has none. */
+export function rowStandards(input: Pick<ParkingInput, 'rules' | 'params' | 'mode' | 'resolveOptions'>): RowStandards | null {
+  const { rules, params, mode } = input, opts = input.resolveOptions ?? {}, has = (id: string) => rules.rules.has(id);
+  if (!has('parking.driveAisle.width') || !has('parking.space.length') || !has('parking.space.width')) return null;
+  const v = (id: string, ctx: Scope) => resolve(rules, id, ctx, opts).value, aisle = v('parking.driveAisle.width', { stallAngle: 90 });
+  const acc = { accWidthA: 0, accWidthB: 0, accAisle: 0, accParallel: false } as Dims, length = v('parking.space.length', { parallel: false });
+  let deep = length;
+  const counted = accessibleRequirement(1, params, rules, opts);
+  if (counted) {
+    const w = accessibleWidths(rules, { parallel: false }, opts);
+    acc.accWidthA = w.typeA.value; acc.accWidthB = w.typeB.value;
+    acc.accAisle = Math.max(has('parking.accessible.barrierFreeAisle.width') ? v('parking.accessible.barrierFreeAisle.width', {}) : 0, has('parking.accessible.accessAisle.width') ? v('parking.accessible.accessAisle.width', {}) : 0);
+    if (has('parking.accessible.length')) deep = Math.max(deep, v('parking.accessible.length', { parallel: false }));
+  }
+  return {
+    aisle, length: deep, width: v('parking.space.width', { parallel: false, aisleWidth: aisle, obstructedSides: 0 }), islandEvery: params.islandEvery, islandWidth: params.islandWidth,
+    accessible: (total) => {
+      const r = total > 0 ? accessibleRequirement(total, params, rules, opts) : null;
+      if (!r) return [];
+      const a = allocateAccessible({ required: r.required, typeAMinimum: r.typeAMin, policy: params.typeAPolicy ?? { kind: 'minimum' }, mode, geometryRef: 'site' });
+      return accessibleSlots(a.typeA, a.typeB, acc).map((s) => s.widths);
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Packing
 

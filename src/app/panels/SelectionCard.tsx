@@ -115,7 +115,7 @@ export function SelectionCard() {
               {placed && placed.floor > 0 && <><dt>Shop floor</dt><dd>{Math.round(placed.floor)} m{'\u00b2'}</dd></>}
               {placed && placed.students > 0 && <><dt>Students</dt><dd>{placed.students}</dd></>}
             </dl>
-            {placed?.estimated && <p className="muted small">{placed.plan || placed.town ? 'Worked out from the block layout.' : 'Estimated from the block size.'} Enter your own figures in the block list.</p>}
+            {placed?.estimated && <p className="muted small">{placed.plan || placed.town || placed.shops || placed.flats ? 'Worked out from the block layout.' : 'Estimated from the block size.'} Enter your own figures in the block list.</p>}
             {placed?.town && (
               <div data-testid="card-town">
                 <dl className="facts">

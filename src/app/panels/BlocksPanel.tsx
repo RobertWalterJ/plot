@@ -2,7 +2,7 @@ import { BLOCK_USES, type BlockUse } from '../../principles/blocks.ts';
 import { useMemo } from 'react';
 import { polygon, polygonArea } from '../../geometry/index.ts';
 import { PONDS, type PondEstimate } from '../../stormwater/pondSize.ts';
-import { BLOCK_LABELS, HOME_USES, SHOP_USES, briefReport, defaultBlockArea, homesFromSize, pondFor, shopDemand, uncounted, type BriefItem } from '../brief.ts';
+import { BLOCK_LABELS, HOME_USES, SHOP_FLOOR_USES, SHOP_USES, briefReport, defaultBlockArea, homesFromSize, pondFor, shopDemand, uncounted, type BriefItem } from '../brief.ts';
 import { mixedUseCheck } from '../mixedUse.ts';
 import { useStore } from '../store.ts';
 import { useLayoutYield } from './YieldPanels.tsx';
@@ -46,7 +46,7 @@ export function BlocksPanel() {
             <div className="grid2">
               <Num label={'Size of each (m\u00b2)'} value={item.area} hint={item.use === 'commercial' ? areas[0] && Math.round(areas[0]) : pondHint(item)} onChange={(v) => st().updateBrief(item.id, { area: v ?? null })} testid="brief-area" />
               {HOME_USES.includes(item.use) && <Num label="Homes in each" value={item.homes} hint={blockHint(item, 'homes')} onChange={(v) => st().updateBrief(item.id, { homes: v })} testid="brief-homes" />}
-              {SHOP_USES.includes(item.use) && <Num label={'Shop floor in each (m\u00b2)'} value={item.floor} hint={blockHint(item, 'floor')} onChange={(v) => st().updateBrief(item.id, { floor: v })} testid="brief-floor" />}
+              {SHOP_FLOOR_USES.includes(item.use) && <Num label={'Shop floor in each (m\u00b2)'} value={item.floor} hint={blockHint(item, 'floor')} onChange={(v) => st().updateBrief(item.id, { floor: v })} testid="brief-floor" />}
               {item.use === 'stormwater' && item.area === null && <>
                 <Num label="Land draining to each (ha)" value={item.drainage} hint={pond(item) && Number(pond(item)!.drainage.toFixed(1))} onChange={(v) => st().updateBrief(item.id, { drainage: v })} testid="brief-drainage" />
                 <Num label="Roofs and paving (% of land)" value={item.hard} hint={PONDS.hardSurface} onChange={(v) => st().updateBrief(item.id, { hard: v && Math.min(100, v) })} testid="brief-hard" />
