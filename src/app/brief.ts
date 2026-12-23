@@ -40,6 +40,9 @@ const SIZE: Partial<Record<BlockUse, string>> = { commercial: 'commercial', mixe
 /** The size proposed for a use, or null where only the person can say (a pond depends on the land draining to it). */
 export const defaultBlockArea = (use: BlockUse): number | null => (SIZE[use] ? resolve(RULES, `design.block.area.${SIZE[use]}`).value : null);
 
+/** Homes a block is estimated to hold from its size, where the person gives none. Zero for the uses Plot has no density for. */
+export const blockHomes = (use: string, area: number): number => (use === 'apartment' ? Math.round((area / 10_000) * resolve(RULES, 'design.block.homes.apartment').value) : 0);
+
 const shopRule = (k: string) => resolve(RULES, `design.block.shops.${k}`).value;
 
 /** Land a shops block takes for its floor (m2): never less than one corner store needs, nor more than the size for a neighbourhood centre unless the person gave the floor. */
@@ -99,7 +102,7 @@ export function blockAsks(brief: readonly BriefItem[], support?: number): BlockA
 
 export const plannedFrom = (placed: readonly PlacedBlock[], id: () => string): PlannedBlock[] => placed.map((p) => ({ id: id(), item: p.item, use: p.use, ring: p.polygon.outer }));
 
-/** What a block holds, as the person gave it. Mixed use left blank is estimated from its layout (subdivide.ts). */
+/** What a block holds, as the person gave it. Left blank, mixed use is estimated from its layout and apartments from their size (subdivide.ts). */
 export interface BlockHolds { use: BlockUse; homes?: number; floor?: number; students?: number }
 
 /** Homes in a block and the vehicle trips a day it makes. */
@@ -122,9 +125,9 @@ export function briefReport(brief: readonly BriefItem[], planned: readonly Plann
   });
 }
 
-/** Trips are counted from figures the person gave, and from the layout of a mixed use block: the uses with neither. */
+/** Homes and students are counted from figures the person gave, or estimated for mixed use and apartments: the uses with neither. */
 export const uncounted = (brief: readonly BriefItem[]): BriefItem[] => brief.filter((b) => b.count > 0
-  && b.use !== 'mixed_use' && ((HOME_USES.includes(b.use) && !b.homes) || (b.use === 'school' && !b.students)));
+  && b.use !== 'mixed_use' && b.use !== 'apartment' && ((HOME_USES.includes(b.use) && !b.homes) || (b.use === 'school' && !b.students)));
 
 export interface ShopDemand {
   floor: number;

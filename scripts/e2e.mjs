@@ -995,6 +995,7 @@ try {
     check(said.every((t) => /placed, /.test(t) && !/not placed/.test(t)), `every block asked for is placed (${said.join(' | ')})`);
     const shops = await pg.getByTestId('shop-demand').innerText();
     check(/Local demand/.test(shops) && /within that/.test(shops) && /sized the shops/.test(shops), 'the shops are sized to local demand by default, and the list says so');
+    check(/about \d+ homes/.test(await pg.getByTestId('homes-guessed').innerText()), 'apartments left blank are counted from the size of the block, and the list says so');
     await pg.getByTestId('brief-item').first().locator('summary').click();
     await pg.getByTestId('brief-floor').first().fill('1000');
     await settledBlocks();

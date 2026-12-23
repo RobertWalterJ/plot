@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { intersection, offset, polygon, polygonArea, totalArea, union, type Polygon } from '../../src/geometry/index.ts';
-import { blockAsks, briefReport, editItem, openFronts, shopSupport, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
+import { blockAsks, blockHomes, uncounted, briefReport, editItem, openFronts, shopSupport, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import { bindingFor, centrelinesOf, defaultPresetIds, type Doc } from '../../src/app/docmodel.ts';
 import { blocksOnStreets, curvedStreets } from '../../src/app/pattern.ts';
@@ -141,6 +141,23 @@ describe('editing the block list', () => {
     expect(fab.lots.length).toBeGreaterThan(60);
     expect(doc.streets.filter((s) => s.culDeSac).length).toBeGreaterThan(3);
   }, 60_000);
+  it('estimates the homes in apartments left blank, and the person\'s own number replaces it', () => {
+    const { doc, roads, fab } = laid('hierarchy'), left = { ...doc, brief: doc.brief.map((b) => (b.id === 'apt' ? item('apt', 'apartment') : b)) };
+    const now = computeFabric(fabricRequest(left, roads)), apt = now.placed!.find((b) => b.use === 'apartment')!, own = fab.placed!.find((b) => b.use === 'apartment')!;
+    expect(apt.homes).toBe(blockHomes('apartment', polygonArea(apt.polygon)));
+    expect(apt.homes).toBeGreaterThan(30);
+    expect([apt.estimated, own.homes, own.estimated]).toEqual([true, 60, false]);
+    expect(apt.trips).toBeCloseTo((own.trips * apt.homes) / own.homes, 6);
+    const y = yieldFromLayout(left, roads, now)!;
+    expect(y.byKey['units.total']!.value).toBe(now.metrics.units + now.placed!.reduce((s, b) => s + b.homes, 0));
+    expect(uncounted(left.brief)).toEqual([]);
+  }, 60_000);
+  // Worked by hand from docs/METHODS.md, section 2.
+  it('75 homes a hectare for apartments, and no guess for uses with no density', () => {
+    expect(blockHomes('apartment', 6000)).toBe(45);
+    expect(blockHomes('stacked_townhouse', 6000)).toBe(0);
+    expect(uncounted([item('s', 'stacked_townhouse'), item('a', 'apartment')]).map((b) => b.id)).toEqual(['s']);
+  });
   it('asks for every block with a size', () => expect(blockAsks([...BRIEF, item('pond', 'stormwater')]).length).toBe(4));
 });
 

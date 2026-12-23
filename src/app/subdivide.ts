@@ -31,7 +31,7 @@ import { buildGraph, type NetLine } from '../principles/network.ts';
 import type { Mix } from '../principles/tod.ts';
 import { BLOCK_SEARCH, type BlockUse } from '../principles/blocks.ts';
 import { mainStreetOn, mainStreetParams, shopFronts, type MainStreetPlan } from '../principles/mainStreet.ts';
-import { BLOCK_LABELS, blockLoad, openFronts, shopSupport, shopsBlockFloor } from './brief.ts';
+import { BLOCK_LABELS, blockHomes, blockLoad, openFronts, shopSupport, shopsBlockFloor } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { loadCombined } from './rulesets.ts';
@@ -181,7 +181,7 @@ export interface PlacedBrief {
   floor: number;
   students: number;
   trips: number;
-  /** True where homes or shop floor were worked out from the block's layout, not given. */
+  /** True where homes or shop floor were worked out from the block's layout or size, not given. */
   estimated: boolean;
   plan?: MainStreetPlan;
 }
@@ -525,18 +525,19 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const d = pr!.massing.design;
     return Math.floor((p.buildings.filter((b) => b.kind === 'mixed_use').reduce((s, b) => s + b.homes, 0) * d.efficiency) / d.averageUnitArea) + p.liveWork;
   };
+  const homesOf = (b: (typeof inPlan)[number], plan: MainStreetPlan | null) => b.planned.homes ?? (plan ? homesIn(plan) : blockHomes(b.use, polygonArea(b.polygon)));
   // Shops are sized to what the homes would support, unless the person gives a floor. The rest of the ground floor is homes.
-  const most = inPlan.some((b) => b.use === 'mixed_use' || b.use === 'commercial') ? shopFloorSupported(q, lots, massings, inPlan.map((b) => ({ use: b.use, homes: b.planned.homes ?? (b.full ? homesIn(b.full) : 0) }))) : 0;
+  const most = inPlan.some((b) => b.use === 'mixed_use' || b.use === 'commercial') ? shopFloorSupported(q, lots, massings, inPlan.map((b) => ({ use: b.use, homes: homesOf(b, b.full) }))) : 0;
   const floorOf = (b: (typeof inPlan)[number]) => b.planned.floor ?? (b.use === 'commercial' ? shopsBlockFloor(polygonArea(b.polygon)) : undefined);
   const shopsElsewhere = inPlan.reduce((s, b) => s + (b.full ? 0 : floorOf(b) ?? 0), 0);
   const mains = inPlan.filter((b) => b.full), open = openFronts(mains.map((b) => ({ fronts: shopFronts(b.full!), ...(b.planned.floor ? { floor: b.planned.floor } : {}) })), most - shopsElsewhere);
   const placed: PlacedBrief[] = inPlan.map((b) => {
     const plan = b.full ? b.lay(open[mains.indexOf(b)]) : null;
-    const homes = b.planned.homes ?? (plan ? homesIn(plan) : 0), floor = floorOf(b) ?? plan?.shops ?? 0, students = b.planned.students ?? 0;
+    const homes = homesOf(b, plan), floor = floorOf(b) ?? plan?.shops ?? 0, students = b.planned.students ?? 0;
     return {
       id: b.planned.id, use: b.use, label: b.planned.label, polygon: b.polygon, homes, floor, students,
       trips: blockLoad({ use: b.use as BlockUse, homes, floor, students }).trips,
-      estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' && b.planned.floor === undefined, ...(plan ? { plan } : {}),
+      estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' ? b.planned.floor === undefined : b.planned.homes === undefined && homes > 0, ...(plan ? { plan } : {}),
     };
   });
 

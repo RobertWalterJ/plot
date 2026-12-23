@@ -47,6 +47,19 @@
       "value": 6000
     },
     {
+      "id": "design.block.homes.apartment",
+      "title": "Apartment block: homes estimated for each net hectare",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y33",
+        "text": "75 homes for each net hectare, a low-rise building with its own parking. Search extracts of the Urban Hamilton Official Plan secondary plan density chart give 60 to 75 for low-rise apartments and stacked townhouses (Medium Density 2), and of a 2020 Ottawa planning report 77 for a proposal of 188 such homes. Neither document has been read."
+      },
+      "status": "open-question",
+      "value": 75
+    },
+    {
       "id": "design.block.area.townhouse",
       "title": "Townhouse block (condominium, stacked or back-to-back): area proposed",
       "unit": "m2",

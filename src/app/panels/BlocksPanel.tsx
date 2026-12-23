@@ -19,6 +19,7 @@ export function BlocksPanel() {
   const homes = y?.byKey['units.total']?.value ?? 0, people = y?.byKey['population.total']?.value ?? 0;
   const shops = shopDemand(floor, homes, homes > 0 ? people / homes : 0, doc.nearbyHomes);
   const blank = uncounted(doc.brief), sized = doc.brief.some((b) => SHOP_USES.includes(b.use) && !b.floor && doc.planned.some((p) => p.item === b.id));
+  const guessed = blocks.filter((b) => b.use === 'apartment' && b.estimated).reduce((s, b) => s + b.homes, 0);
   return (
     <section className="panel" aria-label="Blocks you need" data-testid="blocks-panel">
       <h2>Blocks you need</h2>
@@ -67,7 +68,8 @@ export function BlocksPanel() {
           <Num label="Homes nearby, outside the site" value={doc.nearbyHomes || undefined} hint={0} onChange={(v) => st().setNearbyHomes(v ?? 0)} testid="nearby-homes" />
         </div>
       )}
-      {blank.length > 0 && <p className="muted small">Traffic does not count {blank.map((b) => BLOCK_LABELS[b.use].toLowerCase()).join(', ')} until you say what each block holds.</p>}
+      {guessed > 0 && <p className="muted small" data-testid="homes-guessed">Apartments are counted as about {n0(guessed)} homes, from the size of the block. Enter your own number under Size, contents and location.</p>}
+      {blank.length > 0 && <p className="muted small">Homes, shop demand and traffic do not count {blank.map((b) => BLOCK_LABELS[b.use].toLowerCase()).join(', ')} until you say what each block holds.</p>}
     </section>
   );
 

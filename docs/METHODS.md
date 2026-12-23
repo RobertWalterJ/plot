@@ -38,14 +38,36 @@ Plot informs and never limits what the person asks for.
 
 **Sources.** [Altus Group, Oakville](https://www.oakville.ca/getmedia/0538db2a-a90f-446d-bafe-e778ac03476a/da-141514-RetailandServiceNeedsAssessmentReport.pdf); [urbanMetrics, Mississauga](https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf); [CNU, How to calculate demand for retail](https://www.cnu.org/node/3455); [CNU, A primer on retail types](https://www.cnu.org/publicsquare/primer-retail-types-and-urban-centers). Open question Y30.
 
-## 2. What a mixed use block holds
+## 2. What mixed use and apartment blocks hold
 
-Used where the person gives no figures of their own. The block is laid out first (SPEC Phase 17), then:
+Used where the person gives no figures of their own.
+
+**Mixed use.** The block is laid out first (SPEC Phase 17), then:
 
 - shop floor = ground floor behind the open shop fronts x 0.8 (the rest is lobby, stairs and service) + half the ground floor of each live-work unit that opens; section 1 says how many open
 - homes = upper floors and the ground floor with no shop x efficiency / average home size, plus one for each live-work unit or townhouse
 
 Efficiency and average home size are the project's own massing settings (0.8 and 70 m² to start). Building dimensions and their sources are in `plot-design-defaults/main-street.json`. **Left out:** a parking check. Open question Y29.
+
+**Apartments.** Homes = area of the block x 75 homes a net hectare (`design.block.homes.apartment`), rounded. That is a low-rise building with its own parking. Ontario figures for the kinds of land that hold low-rise apartments. All but the Saugeen Shores plan come from search extracts of documents not yet read:
+
+| Source | Homes a hectare |
+|---|---|
+| Hamilton, secondary plan density chart, Medium Density 2 | 60 to 75 net |
+| Ottawa, planning report, September 2020: 188 low-rise apartments and stacked townhouses | 77 net |
+| Oshawa, Medium Density II (basis not stated) | 60 to 85 |
+| Clarington, draft Soper Hills Secondary Plan, medium density | at least 60 net |
+| Clarington, Southeast Courtice, medium density regional corridor | 85 net on average, at least 60 |
+| Markham, Berczy Glen and Angus Glen secondary plans (designations not confirmed) | 40 to 70 and 50 to 80 net |
+| Collingwood, former Official Plan, high density (the 2024 plan was under appeal in 2025) | 55 to 120, partly gross |
+| Saugeen Shores, R4 zone, apartments: most allowed, from a news report | 90 gross |
+| Saugeen Shores, Water and Wastewater Master Servicing Plan Update (2025), Table 3.2, apartments: assumed for servicing (read) | 100, basis not stated |
+
+Net and gross are not the same measure, so the rows are a guide and not a scale.
+
+Three stacked and back-to-back townhouse projects in Toronto's guideline case studies (read; 167, 196 and 148 homes) work out to 132, 90 and 115, with underground parking and city lots, so they are a ceiling here and not a default. **Worked example.** 0.6 ha holds 45 homes: 303 vehicle trips a day, and local demand for 28 m² of shops by the spending method. **Left out:** storeys, parking and the zone's own limits; a taller building holds far more. Townhouse blocks (condominium, stacked, back-to-back) are not estimated and count once the person enters their homes. Open question Y33.
+
+[Saugeen Shores servicing plan](https://media-002-ca.cdn.govstack.com/saugeenshores-016-ca/media/zajbpisb/w-ww-master-plan-report-1.pdf); [Toronto case studies](https://www.toronto.ca/wp-content/uploads/2018/06/98ff-City-Planning-Appendices-Townhouse-and-Low-Rise-Apartment-Guidelines-Case-Studies-7.0.pdf).
 
 ## 3. Traffic on the streets
 
