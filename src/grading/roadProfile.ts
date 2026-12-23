@@ -17,6 +17,8 @@ export interface ProfileOptions {
   pins: readonly Extract<Pin, { kind: 'roadStation' }>[];
   /** Points where another road crosses or meets this one. Each gets a station so both roads share a vertex there. */
   junctions?: readonly { p: Pt; other: string }[];
+  /** Levels its two ends are held at: a rear lane meets the street lines there. */
+  ends?: readonly [number, number];
 }
 
 function stationsAlong(points: readonly Pt[], interval: number): { s: number; p: Pt }[] {
@@ -177,6 +179,7 @@ export function profileRoad(road: GradingRoad, ground: (x: number, y: number) =>
     return sum / (hi - lo + 1);
   });
   const locked = new Array<boolean>(n).fill(false);
+  if (opts.ends) { p[0] = opts.ends[0]; p[n - 1] = opts.ends[1]; locked[0] = locked[n - 1] = true; }
   let pinned = false;
   for (const pin of opts.pins.filter((q) => q.roadId === road.id)) {
     let best = 0, bd = Infinity;

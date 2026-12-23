@@ -1,0 +1,89 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/terrain",
+  "name": "Plot design defaults: reading the ground before the layout",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md Phase 16, Terrain read before streets",
+  "sourceVersion": "SPEC.md Phase 16, December 2026. See rulesets/OPEN_QUESTIONS.md item Y40.",
+  "review": "Every value is a design default for maintainer review, not a by-law or engineering standard. Plot compares layouts with them and never reports one as a violation.",
+  "rules": [
+    {
+      "id": "design.terrain.slope.gentle",
+      "title": "Slope where gentle ground starts",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: reading the ground",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y40",
+        "text": "Classes of slope for the map and the summary: under this is flat."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.terrain.slope.moderate",
+      "title": "Slope where moderate ground starts",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: reading the ground",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y40",
+        "text": "Classes of slope for the map and the summary."
+      },
+      "status": "open-question",
+      "value": 5
+    },
+    {
+      "id": "design.terrain.slope.strong",
+      "title": "Slope where strongly sloping ground starts",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: reading the ground",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y40",
+        "text": "Classes of slope for the map and the summary."
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.terrain.slope.steep",
+      "title": "Slope where ground is called steep",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: reading the ground",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y40",
+        "text": "Land at least this steep is flagged and offered as open space. It is not a hazard limit: a conservation authority or a geotechnical engineer sets those."
+      },
+      "status": "open-question",
+      "value": 15
+    },
+    {
+      "id": "design.terrain.steepArea.min",
+      "title": "Least area of steep land flagged",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: reading the ground",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y40",
+        "text": "Smaller patches are banks and bumps that grading takes out."
+      },
+      "status": "open-question",
+      "value": 400
+    },
+    {
+      "id": "design.terrain.streetGrade",
+      "title": "Street grade used to compare layouts",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: reading the ground",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y40",
+        "text": "Used only where the road standards loaded have no road.grade.max. A layout with streets steeper than this on the existing ground is worth less than one without. No standard is implied and nothing is reported as failing it."
+      },
+      "status": "open-question",
+      "value": 5
+    }
+  ]
+}

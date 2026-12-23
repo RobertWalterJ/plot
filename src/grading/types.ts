@@ -30,10 +30,12 @@ export interface GradingLayout {
   /** Right-of-way polygons. Lot edges lying on them are street frontage. */
   row: readonly Polygon[];
   roads: readonly GradingRoad[];
+  /** Rear lanes: public land behind the lots and no lot's frontage. Centrelines run from street line to street line. */
+  lanes?: readonly (GradingRoad & { polygon: readonly Polygon[] })[];
 }
 
-/** City of Toronto lot drainage codes. BS and R are accepted as overrides but modelled as FS. */
-export type LotDrainageType = 'F' | 'FS' | 'BS' | 'WO' | 'R';
+/** City of Toronto lot drainage codes. BS and R are accepted as overrides but modelled as FS. FL is Plot's own: a lot on a rear lane, which sheds water to the street in front and to the lane behind. */
+export type LotDrainageType = 'F' | 'FS' | 'BS' | 'WO' | 'R' | 'FL';
 
 /** User locks. A pinned elevation is never moved by the generator. */
 export type Pin =

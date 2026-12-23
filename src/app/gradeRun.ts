@@ -6,6 +6,7 @@
  */
 import { polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { combineRulesets, loadRuleset, startCustomRuleset, type LoadedRuleset } from '../rules/index.ts';
+import { lidFeatures } from '../stormwater/lid.ts';
 import { gradeSite, type GradeSiteResult, type GradingLayout, type GradingLot, type GradingRoad } from '../grading/index.ts';
 import {
   analyseDrainage, buildTin, contourLevels, downstream, gridBounds, makeGrid, sampleGrid, slopeAspect, tinContours, tinToGrid, cellX, cellY,
@@ -138,6 +139,7 @@ export interface GradingLayoutInput {
   lots: GradingLot[];
   row: Polygon[];
   roads: GradingRoad[];
+  lanes?: GradingLayout['lanes'];
   site: Polygon;
 }
 
@@ -184,12 +186,12 @@ export function computeGrading(q: GradingRequest): GradingRun {
     return { result: null, warnings: warnings.sort(bySeverity), ...base };
   }
   if (warnings.some((w) => w.severity === 'blocking')) return { result: null, warnings: warnings.sort(bySeverity), ...base };
-  const layout: GradingLayout & { site: Polygon } = { lots: q.layout.lots, row: q.layout.row, roads: q.layout.roads, site: q.layout.site };
+  const layout: GradingLayout & { site: Polygon } = { lots: q.layout.lots, row: q.layout.row, roads: q.layout.roads, ...(q.layout.lanes ? { lanes: q.layout.lanes } : {}), site: q.layout.site };
   const s = q.settings;
   let result: GradeSiteResult;
   try {
     result = gradeSite({
-    existing: surface.existing, planningOnly: surface.planningOnly, layout, rules: gradingRules(s.standardIds), pins: s.pins,
+    existing: surface.existing, planningOnly: surface.planningOnly, layout, rules: gradingRules(s.standardIds), pins: s.pins, ...(s.lid.length ? { waterBalance: { lid: lidFeatures(s.lid) } } : {}),
     params: {
       gridCell: s.gridCell, ffeAboveGround: s.ffeAboveGround, fillPerCut: s.fillPerCut,
       ...(s.basementFloorToFirstFloor !== null ? { basementFloorToFirstFloor: s.basementFloorToFirstFloor } : {}),
@@ -207,14 +209,17 @@ export function computeGrading(q: GradingRequest): GradingRun {
 /** The pieces of a layout that grading reads, from the generators' results. */
 export function gradingLayoutFrom(
   site: Polygon,
-  fabric: { lots: readonly { id: string; polygon: Polygon; envelope: Polygon | null; kind: GradingLot['kind']; frontage: number }[] },
+  fabric: { lots: readonly { id: string; polygon: Polygon; envelope: Polygon | null; kind: GradingLot['kind']; frontage: number }[]; lanes?: readonly { id: string; centreline: Pt[]; polygon: readonly Polygon[]; width: number }[] },
   roads: { row: readonly Polygon[]; roads: readonly { id: string; roadClass: string; centreline: Pt[]; width: number }[] },
+  /** Class the road standards know rear lanes by. */
+  laneClass = 'laneway',
 ): GradingLayoutInput {
   return {
     site,
     lots: fabric.lots.map((l) => ({ id: l.id, polygon: l.polygon, envelope: l.envelope, kind: l.kind, frontage: l.frontage })),
     row: [...roads.row],
     roads: roads.roads.map((r) => ({ id: r.id, roadClass: r.roadClass, centreline: r.centreline, width: r.width })),
+    ...(fabric.lanes?.length ? { lanes: fabric.lanes.map((l) => ({ id: l.id, roadClass: laneClass, centreline: l.centreline, width: l.width, polygon: l.polygon })) } : {}),
   };
 }
 

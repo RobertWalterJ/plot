@@ -16,6 +16,8 @@ import { drawDrawing } from './drawDrawing.ts';
 import { useFormalSheet } from './useSheet.ts';
 import { drawSubdivision, type SubScene } from './drawSub.ts';
 import { drawTerrain } from './drawTerrain.ts';
+import { drawLid } from './drawLid.ts';
+import { useLidPlaces } from './panels/LidPanel.tsx';
 import { SPOT_SCALE, nearestSpot } from './drawGrading.ts';
 import { arcThrough } from './arc.ts';
 import { pickZone, snapNodes, snapSegments, snapToSegments } from './streets.ts';
@@ -60,6 +62,7 @@ export function Canvas() {
   const placingStation = useStore((s) => s.placingStation);
   const placingAccess = useStore((s) => s.placingAccess);
   const placingBlock = useStore((s) => s.placingBlock);
+  const lidPlaces = useLidPlaces();
   const terrain = useStore((s) => s.terrain);
   const grade = useStore((s) => s.grade);
   const terrainView = useUi((s) => s.terrainView);
@@ -418,6 +421,7 @@ export function Canvas() {
                 });
                 if (showReference && !gis) drawReference(g, doc.reference, view);
                 if (!gis && !drawing && !sheetDrawing && (doc.accessPoints.length || accessSuggestions.length)) drawAccessPoints(g, doc.accessPoints, accessSuggestions, view, { ink: INK, accent: RED, bg: BG });
+                if (subMode && !gis && !drawing && !sheetDrawing && (doc.grading.lid.length || lidPlaces.length)) drawLid(g, doc.grading.lid, lidPlaces, view, { ink: INK, bg: BG, water: '#2f7fa8' });
                 if (subMode && selectedLot?.lines.length) drawLotLineRoles(g, selectedLot.lines, view, { ink: INK, bg: BG });
                 if (doc.survey && !gis && (surveyShow || surveyFocus)) {
                   const sv = doc.survey;
@@ -598,7 +602,7 @@ export function Canvas() {
         <span>{barLen >= 1000 ? `${barLen / 1000} km` : `${barLen} m`}</span>
       </div>}
       {placingStation && <div className="hint">Click the canvas to place the station. Esc cancels.</div>}
-      {placingBlock && <div className="hint">Click where the block should go. Esc cancels.</div>}
+      {placingBlock && <div className="hint">Click where {'lid' in placingBlock ? 'it' : 'the block'} should go. Esc cancels.</div>}
       {placingAccess && <div className="hint">Click on the site boundary to place an access point. Esc cancels.</div>}
       {streetDraft && <div className="hint">{streetVia ? 'Click the end of the curve.' : streetCurve ? 'Curve on: click a point the curve passes through, then its end.' : 'Click to add street nodes. Hold Alt for a curve.'} Double-click or press Enter to finish. Esc cancels.</div>}
       {drawing && <div className="hint">Click to add nodes. Click the first node or press Enter to close. Esc cancels. Hold Shift for 15{'\u00b0'} steps.</div>}

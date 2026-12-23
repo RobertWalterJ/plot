@@ -386,6 +386,15 @@ try {
   const facesNow = await metric('m-faces');
   check(facesNow.startsWith('100.0%') || ((await page.locator('body').textContent()) ?? '').includes('a walkway there would be too long or lead nowhere'), `every block face is within the maximum length once connections are in, or the plan says why not (${facesNow})`);
 
+  // A house style sets lot sizes and lanes in one undo step (SPEC section 8).
+  await go(3);
+  await more('layout');
+  await page.getByTestId('house-style-lane').click();
+  check((await page.getByTestId('house-style-lane').getAttribute('aria-pressed')) === 'true', 'the rear lane house style is on');
+  await page.keyboard.press('Control+z');
+  check((await page.getByTestId('house-style-lane').getAttribute('aria-pressed')) === 'false', 'one undo takes the house style off');
+  await settled();
+
   // TOD preset, then a station.
   const unitsBeforeTod = await unitsOf();
   await go(3);
@@ -1162,6 +1171,30 @@ try {
     await pg.waitForSelector('[data-testid="topo-warnings"] li:has-text("does not convert")', { timeout: 10000 });
     check(true, 'a datum that differs from the file is flagged, not converted');
     await pg.getByTestId('topo-datum').fill('CGVD28');
+
+    // What the ground says before the layout (SPEC Phase 16), and the pond it offers.
+    await pg.waitForSelector('[data-testid="site-read"]');
+    check(/% over the whole site|level overall/.test(await text('read-fall')) && /%/.test(await text('read-classes')) && /m/.test(await text('read-low')), `the ground is read before the layout (${await text('read-fall')}; ${await text('read-classes')}; ${await text('read-low')})`);
+    check(/on this ground/.test(await text('read-streets')), `the streets are held against the ground (${await text('read-streets')})`);
+    await pg.getByTestId('site-read').scrollIntoViewIfNeeded();
+    await pg.screenshot({ path: `${SHOTS}/ui-site-read.png` });
+    await pg.getByTestId('read-pond').click();
+    check((await pg.getByTestId('read-pond').count()) === 0, 'a pond at the low point goes on the block list once');
+    await pg.keyboard.press('Control+z');
+    await pg.waitForSelector('[data-testid="read-pond"]');
+    // Low impact development: a feature counts only once it has a size (SPEC 19.7).
+    await go5(pg);
+    await pg.getByTestId('more-lid').click();
+    await pg.getByTestId('lid-suggest').click();
+    await pg.waitForSelector('[data-testid="lid-places"]');
+    await pg.locator('[data-testid="lid-places"] button').first().click();
+    check(/not counted/.test(await text('lid-storage')), 'a suggested LID place comes with no size');
+    for (const [k, v] of [['length', '20'], ['width', '2'], ['depth', '1'], ['voidRatio', '0.5']]) await pg.getByTestId(`lid-${k}`).fill(v);
+    check(/20 m/.test(await text('lid-total')), `its storage follows the dimensions given (${await text('lid-total')})`);
+    await pg.getByTestId('lid-suggest').click();
+    await pg.locator('[data-testid="lid-item"] button.link').click();
+    await pg.getByTestId('more-lid').click();
+    await go1(pg);
 
     // Terrain view: on the Analyse step, off by default, then on.
     await go5(pg);

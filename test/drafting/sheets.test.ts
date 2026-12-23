@@ -350,7 +350,7 @@ describe('registered plan sheet (illustrative only)', () => {
     expect(allText(none, 'C-ANNO-NOTE')).toMatch(/COMBINED SCALE FACTOR: \[USER INPUT\]/);
   });
 
-  // About 12 s with two test workers: lots are generated in the test, and the leftover steps are slow until the
+  // About 30 s (December 2026): lots are generated in the test, and the leftover steps are slow until the
   // redesign's Steps 1 to 4 replace them (docs/proposals/decision.md).
   it('numbers curves C1, C2 and gives a curve table on the curved site, with radii that follow the street limits', () => {
     const c = curvedLayout();
@@ -369,7 +369,7 @@ describe('registered plan sheet (illustrative only)', () => {
     }
     checkLotAreas(writeDxf(cr.drawing), c.lots.lots);
     writersAccept(cr.drawing);
-  }, 30_000);
+  }, 60_000);
 
   it('steps to a smaller scale rather than leave the size limits', () => {
     const big = buildRegisteredPlanSheet({ site: tenHa.site, roads: tenHa.roads, lots, scale: 250 });

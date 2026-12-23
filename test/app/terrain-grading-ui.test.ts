@@ -119,7 +119,8 @@ describe('the project model', () => {
     expect(spotPin(pins, 10, 20)!.z).toBe(131.5);
     expect(pinSpot(pins, 10, 20, null).some((p) => p.kind === 'spot')).toBe(false);
     expect(mergeGrading({ pins: [{ kind: 'ffe', lotId: 'a', z: 'x' }, { kind: 'ffe', lotId: 'b', z: 1 }] as never }).pins).toHaveLength(1);
-    expect(GRADING_STANDARDS.length).toBe(4);
+    expect(GRADING_STANDARDS.filter((s) => !s.optional).length).toBe(4);
+    expect(defaultGrading().standardIds).not.toContain('waterloo-engineering/road-grades');
   });
 });
 

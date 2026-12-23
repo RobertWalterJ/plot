@@ -7,12 +7,13 @@ import { closestOnSegment, intersection, labelPoint, lineLength, offset, pointIn
 import { DEFAULT_VALIDITY_PARAMS } from '../src/generators/lots/validity.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, type LotCache } from '../src/generators/lots/index.ts';
 import { freshDoc, makeRoot, bindingFor, centrelinesOf, defaultPresetIds, type Doc, type Street } from '../src/app/docmodel.ts';
-import { applyPattern, curvedStreets } from '../src/app/pattern.ts';
-import { findPattern } from '../src/principles/presets.ts';
+import { applyHouseStyle, applyPattern, curvedStreets } from '../src/app/pattern.ts';
+import { findPattern, HOUSE_STYLES } from '../src/principles/presets.ts';
 import { computeRoads, computeFabric, buildPrinciples, type FabricRequest } from '../src/app/subdivide.ts';
 import { toParkingParams } from '../src/app/params.ts';
 import { DEFAULTS } from '../src/app/defaults.ts';
 import { loadCombined, roadClasses } from '../src/app/rulesets.ts';
+import type { StreetGround } from '../src/principles/streetGrade.ts';
 import type { SiteAccess } from '../src/app/access.ts';
 
 export type Layout = ReturnType<typeof runLayout>;
@@ -25,21 +26,23 @@ export type Layout = ReturnType<typeof runLayout>;
 /** Milliseconds per stage of runLayout, for the timing harness (scripts/timing.ts). */
 export interface StageTimes { streets: number; roads: number; fabric: number }
 /** Options for runLayout: stage times to fill in, and whether the leftover search runs (SPEC Phase 14). */
-export interface RunOptions { times?: StageTimes; leftovers?: 'resolve' | 'defer'; cache?: LotCache; ownMix?: boolean; /** Rear lanes on for the whole layout (SPEC 7.5). */ lanes?: boolean }
+export interface RunOptions { times?: StageTimes; leftovers?: 'resolve' | 'defer'; cache?: LotCache; ownMix?: boolean; /** A house style by id (SPEC section 8). */ houses?: string; /** Rear lanes on for the whole layout (SPEC 7.5). */ lanes?: boolean; /** The existing ground (SPEC Phase 16). */ levels?: StreetGround }
 
 /** The streets of a layout, as proposed or given, and the rights-of-way drawn from them: runLayout without its lots. */
-export function layoutStreets(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], { times, lanes }: RunOptions = {}) {
+export function layoutStreets(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], { times, houses, lanes, levels }: RunOptions = {}) {
   let doc: Doc = freshDoc();
   doc = { ...doc, mode: 'subdivision', boundary: site, engineeringId: 'toronto-dips/local-streets', streets: [], zones: makeRoot(site, 'subdivision'), accessPoints: accessPoints.map((a) => ({ ...a, at: { ...a.at } })) };
   const preset = patternId ? findPattern(patternId) : undefined;
   if (preset) doc = { ...doc, ...applyPattern(doc, preset) };
   if (style) doc = { ...doc, principles: { ...doc.principles, layout: { ...doc.principles.layout, style } } };
   if (lanes) doc = { ...doc, principles: { ...doc.principles, lanes: { ...doc.principles.lanes, on: true } } };
+  const houseStyle = HOUSE_STYLES.find((h) => h.id === houses);
+  if (houseStyle) doc = { ...doc, ...applyHouseStyle(doc, houseStyle) };
   let notes: string[] = [];
   if (streets === 'propose') {
     if (!preset) throw new Error('Proposing streets needs a pattern');
     const t0 = performance.now();
-    const r = curvedStreets(doc, preset, loadCombined(defaultPresetIds(doc)), roadClasses(defaultPresetIds(doc)));
+    const r = curvedStreets({ ...doc, ...(levels ? { levels } : {}) }, preset, loadCombined(defaultPresetIds(doc)), roadClasses(defaultPresetIds(doc)));
     if (times) times.streets = performance.now() - t0;
     doc = { ...doc, streets: r.streets, openSpace: r.openSpace };
     notes = r.notes;

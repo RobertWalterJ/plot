@@ -16,7 +16,7 @@ import { More } from './More.tsx';
 import { ParamsPanel } from './ParamsPanel.tsx';
 import type { FabricResult } from '../subdivide.ts';
 import { BlocksPanel } from './BlocksPanel.tsx';
-import { PatternChips, PatternCurves, PatternGrid } from './PatternPanel.tsx';
+import { HouseStyles, PatternChips, PatternCurves, PatternGrid } from './PatternPanel.tsx';
 import { PrinciplesPanel } from './PrinciplesPanel.tsx';
 import { ReliefPanel } from './ReliefPanel.tsx';
 import { SitePanel } from './SitePanel.tsx';
@@ -29,6 +29,7 @@ import { stepSummaries } from '../steps.ts';
 import { LedgerPanel } from './LedgerPanel.tsx';
 import { MapToggle } from './GisPanels.tsx';
 import { GradingCheck, GradingOptions } from './GradingPanels.tsx';
+import { LidPanel } from './LidPanel.tsx';
 import { TerrainControls } from './TopoPanel.tsx';
 import { SurveyCheckPanel } from './SurveyPanels.tsx';
 import { designReview } from '../designReview.ts';
@@ -234,6 +235,7 @@ export function LayoutCard() {
               <section className="panel" aria-label="Pattern"><h2>Pattern</h2><PatternChips /><PatternCurves /></section>
               <BlocksPanel />
               <More id="layout-mix" label="Housing mix">
+                <HouseStyles />
                 <MixBar />
                 <section className="panel"><h2>Mix details</h2><MixPanel /></section>
               </More>
@@ -376,6 +378,7 @@ export function CheckCard() {
 export function AnalyseCard() {
   const hasSite = useHasSite();
   const hasGround = useStore((s) => !!s.doc.ground);
+  const laid = useStore((s) => !!s.sub.fabric);
   const mode = useStore((s) => s.doc.mode);
   const view = useUi((s) => s.view);
   const setView = useUi((s) => s.setView);
@@ -412,6 +415,7 @@ export function AnalyseCard() {
           {grading && mode === 'subdivision' && <GradingCheck />}
         </>
       )}
+      {mode === 'subdivision' && laid && <section className="panel" aria-label="Low impact development"><LidPanel /></section>}
     </Card>
   );
 }

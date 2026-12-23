@@ -3,7 +3,7 @@
  * read the stores when they run, so the list can be built once per open.
  */
 import type { ProgramKind } from '../core/zones.ts';
-import { PATTERN_PRESETS } from '../principles/presets.ts';
+import { HOUSE_STYLES, PATTERN_PRESETS } from '../principles/presets.ts';
 import { patchPrinciples } from './pattern.ts';
 import { exportNow } from './exportAction.ts';
 import type { GisKind } from './exportGis.ts';
@@ -125,6 +125,7 @@ export function buildCommands(): Command[] {
   add('Layout', 'Draw a street', () => { st().setMode('subdivision'); ui().setStep(3); st().startStreet(); }, { keywords: 'centreline road' });
   add('Layout', 'Curve mode for streets: toggle', () => st().setStreetCurve(!st().streetCurve), { keywords: 'arc alt' });
   add('Site', 'Load the sample suburb (curved streets)', () => { st().setMode('subdivision'); st().loadSampleSuburb(); ui().setStep(3); }, { keywords: 'curvilinear crescent cul-de-sac example' });
+  for (const s of HOUSE_STYLES) add('Layout', `House style: ${s.label}`, () => { st().setMode('subdivision'); st().applyHouseStylePreset(s.id); ui().setStep(3); }, { keywords: `preset lots ${s.description}` });
   for (const p of PATTERN_PRESETS) add('Layout', `Pattern: ${p.label}`, () => { st().setMode('subdivision'); st().applyPatternPreset(p.id); ui().setStep(3); }, { keywords: `preset ${p.id} ${p.description}` });
   add('Layout', 'Propose a street grid (replace streets)', () => { const c = st().doc.streets[0]?.roadClass ?? 'local'; st().proposeStreetGrid('replace', c); }, { keywords: 'assisted' });
   add('Layout', 'Add a proposed street grid', () => { const c = st().doc.streets[0]?.roadClass ?? 'local'; st().proposeStreetGrid('add', c); });

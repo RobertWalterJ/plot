@@ -1,3 +1,4 @@
+import type { StreetGround } from '../principles/streetGrade.ts';
 import { proposeGrid } from '../principles/streets.ts';
 import { solverAccess } from './access.ts';
 import { proposeCrescents, type ClassSpec } from '../principles/curvilinear.ts';
@@ -7,7 +8,7 @@ import { constraintInputs } from '../survey/checks.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import { lineLength } from '../geometry/index.ts';
 import { resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
-import { LAYOUT_DEFAULTS, type PatternPreset } from '../principles/presets.ts';
+import { HOUSE_STYLES, LAYOUT_DEFAULTS, type HouseStyle, type PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
 import { bufferLine, difference, offset, polygon, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -51,6 +52,26 @@ export function applyPattern(doc: Pick<Doc, 'lotMix' | 'principles'>, p: Pattern
   return { lotMix: mix, principles };
 }
 
+/** What a house style changes: lot widths and depths, the mix where it has one, rear lanes and the street style. Yards stay the by-law's. */
+export function applyHouseStyle(doc: Pick<Doc, 'lotMix' | 'principles'>, s: HouseStyle): Pick<Doc, 'lotMix' | 'principles'> {
+  const pr = doc.principles;
+  return {
+    lotMix: {
+      ...doc.lotMix,
+      typologies: doc.lotMix.typologies.map((t) => {
+        const { targetFrontage: _f, targetDepth: _d, ...rest } = t, f = s.frontage[t.id], d = s.depth[t.id];
+        return { ...rest, ...(s.mix ? { share: s.mix[t.id] ?? 0 } : {}), ...(f ? { targetFrontage: f } : {}), ...(d ? { targetDepth: d } : {}) };
+      }),
+    },
+    principles: { ...pr, lanes: { ...pr.lanes, on: s.lanes }, ...(s.streets ? { layout: { ...pr.layout, style: s.streets } } : {}) },
+  };
+}
+
+/** The house style a project's lots follow now, if any. */
+export const houseStyleOf = (doc: Pick<Doc, 'lotMix' | 'principles'>): string | null =>
+  HOUSE_STYLES.find((s) => s.lanes === doc.principles.lanes.on && doc.lotMix.typologies.filter((t) => t.id in s.depth).length > 0
+    && doc.lotMix.typologies.every((t) => t.targetFrontage === s.frontage[t.id] && t.targetDepth === s.depth[t.id]))?.id ?? null;
+
 /** A grid proposal as editable streets, with fresh ids so it can be added to existing streets. */
 export function gridStreets(boundary: readonly Pt[], g: Principles['grid'], roadClass: string): Street[] {
   if (boundary.length < 3) return [];
@@ -66,7 +87,7 @@ export function patchPrinciples<K extends Exclude<keyof Principles, 'pattern'>>(
 const pickClass = (names: readonly string[], classes: readonly string[]) => names.find((n) => classes.includes(n)) ?? classes[0] ?? '';
 
 /** The ruleset's right-of-way width for a class, or null when the ruleset has none for it. */
-const rowWidth = (rules: LoadedRuleset, roadClass: string) => resolveIfApplicable(rules, 'road.row.width', { roadClass })?.value ?? null;
+export const rowWidth = (rules: LoadedRuleset, roadClass: string) => resolveIfApplicable(rules, 'road.row.width', { roadClass })?.value ?? null;
 
 /**
  * The grid style's block length from the typology: the setting rounded to a whole number of lots
@@ -98,17 +119,19 @@ const missedNote = (missed: readonly BlockAsk[]) => {
 /** Land this near a street line is not read as house lots where the open land stops short of it (m); the gap to the houses makes it up. */
 const STREET_CLEAR = 1;
 
+const siteArea = (doc: ProposeDoc) => polygonArea(polygon([...doc.boundary]));
+
 /** Shop floor the homes the site may hold would surely support, before any are laid out: the lower method, at the likely density of the Quick yield form. */
 function supportHere(doc: ProposeDoc): number | undefined {
   const density = doc.yield?.quick.density.likely;
   if (!density) return undefined;
-  const homes = (polygonArea(polygon([...doc.boundary])) / 10_000) * density + (doc.nearbyHomes ?? 0);
+  const homes = (siteArea(doc) / 10_000) * density + (doc.nearbyHomes ?? 0);
   return shopSupport(homes, homes * (personsPerUnit({ kind: 'ruleset', rules: torontoPpuRules() }, PPU_CATEGORY.detached!)?.value ?? 0)).low;
 }
 
 /** The brief's blocks on the streets as they stand (none is moved): the blocks placed, and notes on what found no room. */
 export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: string): { planned: PlannedBlock[]; notes: string[] } {
-  const asks = blockAsks((doc.brief ?? []).filter((b) => !only || b.id === only), supportHere(doc)), site = polygon([...doc.boundary]);
+  const asks = blockAsks(doc.brief ?? [], supportHere(doc), siteArea(doc)).filter((a) => !only || a.item === only), site = polygon([...doc.boundary]);
   const kept = only ? (doc.planned ?? []).filter((p) => p.item !== only) : [];
   const widths = doc.streets.map((s) => rowWidth(rules, s.roadClass) ?? 0), wide = Math.max(...widths);
   // Some road standards have no turning circle, and then no street here has one either.
@@ -121,6 +144,7 @@ export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: st
   const street = (taken: readonly Polygon[]): StreetedSite => ({
     site, bulbRadius: bulb, lotDepth: designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity),
     streets: doc.streets.map((s, i) => ({ points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, width: widths[i]!, main: widths[i] === wide, court: !!s.culDeSac })),
+    ...(doc.levels?.low ? { low: doc.levels.low } : {}),
     accessPoints: solverAccess(doc.accessPoints ?? [], doc.boundary), taken: [...reserved.filter((o) => o.use !== 'conservation').map((o) => o.p), ...kept.map((k) => polygon([...k.ring])), ...constraintInputs(doc.survey).holes, ...taken], parks: reserved.filter((o) => o.use === 'park').map((o) => o.p),
   });
   const isOpen = (a: BlockAsk) => OPEN_USES.includes(a.use), gap = style?.cluster.groupGap ?? 0;
@@ -142,7 +166,10 @@ export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: st
   return { planned: [...kept, ...plannedFrom(r.placed, () => newId('p'))], notes: missedNote(r.missed) };
 }
 
-type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes'>>;
+type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes'>> & {
+  /** The existing ground, where there is a survey (siteGround.ts). */
+  levels?: StreetGround;
+};
 
 /**
  * Street proposals for a pattern preset: the layout style setting's network (through streets,
@@ -184,17 +211,18 @@ export function curvedStreets(
   // Natural features the cluster style keeps whole: the person's other open space and the survey's respected regions.
   const features = [...kept.filter((o) => o.use !== 'park').map((o) => polygon([...o.ring])), ...constraintInputs(doc.survey).holes];
   const noBuild = noStreetLand(doc);
-  const asks = blockAsks(doc.brief ?? [], supportHere(doc));
+  const asks = blockAsks(doc.brief ?? [], supportHere(doc), siteArea(doc));
   const r = proposeStreetLayout({
     site, collector, local, lotDepth, ...(lanes ? { lanes } : {}), spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway,
     ...(accessPoints.length ? { accessPoints } : {}),
     ...(doc.maxLotDepth ? { maxLotDepth: doc.maxLotDepth } : {}),
-    style: layout.style, junctionSpacing: layout.junctionSpacing, reserved,
+    style: layout.style, junctionSpacing: layout.junctionSpacing, slope: layout.slope, reserved,
     grid: { ...layout.grid, blockLength: gridBlockLength(layout.grid.blockLength, doc.lotMix?.typologies ?? [], local.width) },
     cluster: { ...layout.cluster },
     ...(features.length ? { features } : {}),
     ...(noBuild.length ? { noBuild } : {}),
     ...(asks.length ? { blocks: asks } : {}),
+    ...(doc.levels ? { ground: doc.levels } : {}),
     conservationAccessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth,
   });
   const made: ReservedOpenSpace[] = r.openSpace.slice(reserved.length).map((o) => ({ id: newId('o'), ring: o.polygon.outer, use: o.use, source: 'style' }));

@@ -100,6 +100,15 @@
       "default": true
     },
     {
+      "id": "waterloo-engineering/road-grades",
+      "label": "Waterloo: road grades (Engineering and Landscape Manual, Volume 4)",
+      "kind": "grading",
+      "jurisdiction": "City of Waterloo, Ontario",
+      "files": [
+        "waterloo-engineering/road-grades.json"
+      ]
+    },
+    {
       "id": "toronto-design-criteria-sewers-watermains/stormwater",
       "label": "Toronto: stormwater design (Rational Method, IDF, runoff coefficients, release rate)",
       "kind": "stormwater",

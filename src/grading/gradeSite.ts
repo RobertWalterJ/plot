@@ -141,6 +141,7 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
     });
   };
   let profiles = profilesFor(profiled.map(() => 0));
+  const lanes = layout.lanes ?? [];
   const boulevard = (rb.value('grading.boulevard.slope.min') ?? 0) / 100;
   if (rb.value('grading.boulevard.slope.min') === null) notes.push('No boulevard slope rule: the street line is set at the road centreline level.');
   const halfPave = (roadId: string): number => {
@@ -150,14 +151,33 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
   };
   if (!rb.has('road.pavement.width') && params.pavementHalfWidth === undefined) notes.push('Pavement width is not in the loaded rulesets: the boulevard rise is measured from the road centreline.');
 
+  /** The street line's level at a point, from a set of street profiles. */
+  const streetLevel = (profs: RoadProfile[]) => (x: number, y: number): number => {
+    const r = nearestRoadElevation(profs, layout.roads, x, y);
+    if (!r) return ground(x, y);
+    return r.z + boulevard * Math.max(0, r.dist - halfPave(r.roadId));
+  };
+  /** Rear lanes run between the street lines they meet and follow the ground in between, so they move with the streets. */
+  const laneProfiles = (profs: RoadProfile[]): RoadProfile[] => {
+    const at = streetLevel(profs);
+    return lanes.map((l) => {
+      const a = l.centreline[0]!, b = l.centreline[l.centreline.length - 1]!;
+      const p = profileRoad(l, ground, rb, { stationInterval: interval, smoothHalfWindow: params.smoothHalfWindow ?? 2, pins: rollPins, ends: [at(a.x, a.y), at(b.x, b.y)] }).profile;
+      // An end that is low runs out to the street: only a sag along the lane needs a catch basin.
+      p.lowPoints = p.lowPoints.filter((q) => [a, b].every((e) => Math.hypot(q.x - e.x, q.y - e.y) > 1e-6));
+      return p;
+    });
+  };
+  const laneHalf = new Map(lanes.map((l) => [l.id, rb.value('road.pavement.width', { roadClass: l.roadClass })]));
+
   // ---- lot frames and land use (they do not depend on the road levels) ------------------------------
-  const segs = rowSegments(layout.row);
-  const frames = layout.lots.map((lot) => lotFrame(lot, segs, houseFootprint(lot, params.houses?.[lot.id])));
+  const segs = rowSegments(layout.row), laneLand = lanes.flatMap((l) => l.polygon), laneSegs = rowSegments(laneLand);
+  const frames = layout.lots.map((lot) => lotFrame(lot, segs, houseFootprint(lot, params.houses?.[lot.id]), laneSegs));
   for (const f of frames) if (!f.hasFrontage) notes.push(`Lot ${f.lot.id} has no frontage on a right-of-way: its longest edge was used as the front.`);
   const fallbackUse = input.stormwater?.fallbackLandUse ?? 'park';
   const useOf = (k: string | undefined) => (k === 'semi-detached' ? 'semiDetached' : k === 'townhouse' ? 'townhouse' : 'singleFamily');
   const layers: LandUsePolygon[] = [
-    ...layout.row.map((p) => ({ polygon: p, landUse: 'densePaved' })),
+    ...[...layout.row, ...laneLand].map((p) => ({ polygon: p, landUse: 'densePaved' })),
     ...layout.lots.map((l) => ({ polygon: l.polygon, landUse: useOf(l.kind) })),
   ];
   const landUse = rasterizeLandUse(existingGrid, layers, fallbackUse);
@@ -166,7 +186,7 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
 
   // ---- design and proposed TIN for a set of road profiles ---------------------------------------------
   const lotPolys = layout.lots.map((l) => l.polygon);
-  const designArea: Polygon[] = union([...lotPolys, ...layout.row]);
+  const designArea: Polygon[] = union([...lotPolys, ...layout.row, ...laneLand]);
   const buffer = params.tieInBuffer ?? 5;
   const keepOut = buffer > 0 ? offset(designArea, buffer) : designArea;
   const outside = (p: Pt) => !keepOut.some((poly) => pointInPolygon(p, poly));
@@ -184,19 +204,22 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
   }
   const nodePt = (n: DNode): Pt3 => ({ x: n.x, y: n.y, z: n.z });
   const build = (profs: RoadProfile[]) => {
-    const streetZ = (x: number, y: number): number => {
-      const r = nearestRoadElevation(profs, layout.roads, x, y);
-      if (!r) return ground(x, y);
-      return r.z + boulevard * Math.max(0, r.dist - halfPave(r.roadId));
+    const streetZ = streetLevel(profs), lp = laneProfiles(profs);
+    // A lane is paved from edge to edge unless the road standard gives it a narrower pavement.
+    const laneZ = (x: number, y: number): number => {
+      const r = nearestRoadElevation(lp, lanes, x, y);
+      if (!r) return streetZ(x, y);
+      const half = laneHalf.get(r.roadId);
+      return r.z + (half ? boulevard * Math.max(0, r.dist - half / 2) : 0);
     };
     const centrelineZ = (x: number, y: number) => { const r = nearestRoadElevation(profs, layout.roads, x, y); return r ? { z: r.z, roadId: r.roadId } : null; };
-    const design = designLots(frames, { rb, params, pins, ground, streetZ, centrelineZ });
+    const design = designLots(frames, { rb, params, pins, ground, streetZ, centrelineZ, ...(lanes.length ? { laneZ } : {}) });
     const points: Pt3[] = [...design.registry.nodes.values()].map(nodePt);
     const breaklines: Pt3[][] = design.lines.map((l) => {
       const v = l.nodes.map((k) => nodePt(design.registry.nodes.get(k)!));
       return l.closed ? [...v, v[0]!] : v;
     });
-    for (const prof of profs) {
+    for (const prof of [...profs, ...lp]) {
       const v = prof.stations.map((q) => ({ x: q.x, y: q.y, z: q.z }));
       points.push(...v);
       breaklines.push(v);
@@ -238,6 +261,11 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
   }
   profiles.forEach((prof, i) => { if (prof.stations.some((q) => Number.isFinite(q.existing))) violations.push(...roadViolations(prof, rb, layout.roads[i]!)); });
   const built = build(profiles);
+  if (lanes.length) {
+    const lp = laneProfiles(profiles);
+    lp.forEach((p, i) => { if (p.stations.some((q) => Number.isFinite(q.existing))) violations.push(...roadViolations(p, rb, lanes[i]!)); });
+    profiles = [...profiles, ...lp];
+  }
   const { design, tin } = built;
   notes.push(...design.notes);
   warnings.push(...tin.warnings);
@@ -312,7 +340,7 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
 
   // ---- water balance ---------------------------------------------------------------------------
   const wb = input.waterBalance ?? {};
-  const rowArea = layout.row.reduce((s, p) => s + polygonArea(p), 0);
+  const rowArea = [...layout.row, ...laneLand].reduce((s, p) => s + polygonArea(p), 0);
   const roofArea = frames.reduce((s, f) => s + (f.house ? polygonArea({ outer: f.house, holes: [] }) : 0), 0);
   const drives = (wb.drivewayAreaPerLot ?? 0) * frames.filter((f) => f.house).length;
   const impervious = roofArea + drives + rowArea * (wb.roadImperviousShare ?? 1);

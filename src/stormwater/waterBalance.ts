@@ -16,6 +16,8 @@ export interface LidFeature {
   storageDepth: number;
   /** Void ratio of any fill media (0 to 1). Default 1. */
   voidRatio?: number;
+  /** Open ground it takes (m2), where that is not its area: none for a roof or a tank. */
+  ground?: number;
 }
 
 export interface WaterBalanceInput {
@@ -56,7 +58,7 @@ export function waterBalanceEstimate(rb: RuleBook, input: WaterBalanceInput): Wa
   const notes: string[] = ['Estimate only. Not a compliance finding: the Toronto Green Standard review and a P.Eng. decide.'];
   const lid = (input.lid ?? []).map((f) => ({ id: f.id, volume: f.area * f.storageDepth * (f.voidRatio ?? 1) }));
   const providedByLid = lid.reduce((s, f) => s + f.volume, 0);
-  const lidArea = (input.lid ?? []).reduce((s, f) => s + f.area, 0);
+  const lidArea = (input.lid ?? []).reduce((s, f) => s + (f.ground ?? f.area), 0);
   const perviousArea = Math.max(0, input.siteArea - input.imperviousArea - lidArea);
   const providedByPervious = input.perviousRetentionDepth === undefined ? null : perviousArea * input.perviousRetentionDepth;
   if (providedByPervious === null) notes.push('No pervious retention depth was given, so pervious area is not credited. Soil infiltration needs a geotechnical value.');

@@ -1,0 +1,243 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "ontario-swm-manual/wet-pond",
+  "name": "Ontario: wet pond storage and shape (Stormwater Management Planning and Design Manual, 2003)",
+  "jurisdiction": "Ontario",
+  "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+  "sourceVersion": "March 2003, as shown on ontario.ca; read 2026-12-23",
+  "sourceUrl": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual",
+  "review": "Provincial design guidance, not a by-law. Read on ontario.ca on 2026-12-23. Used for a planning estimate of the land a pond takes, never as a check. A municipality or conservation authority may ask for more, and flood and erosion storage are separate.",
+  "rules": [
+    {
+      "id": "swm.wetPond.storage.at35",
+      "title": "Wet pond water quality storage at 35% impervious (enhanced protection)",
+      "unit": "m3/ha",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 3.2",
+        "text": "Enhanced 80% long-term S.S. removal, Wet Pond: 140, 190, 225 and 250 m3/ha for impervious levels of 35%, 55%, 70% and 85%.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/environmental-design-criteria"
+      },
+      "status": "verified",
+      "value": 140,
+      "notes": "Values between the four levels are interpolated, and below 35% extrapolated, as the manual says."
+    },
+    {
+      "id": "swm.wetPond.storage.at55",
+      "title": "Wet pond water quality storage at 55% impervious (enhanced protection)",
+      "unit": "m3/ha",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 3.2",
+        "text": "Enhanced 80% long-term S.S. removal, Wet Pond: 140, 190, 225 and 250 m3/ha for impervious levels of 35%, 55%, 70% and 85%.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/environmental-design-criteria"
+      },
+      "status": "verified",
+      "value": 190,
+      "notes": "Values between the four levels are interpolated, and below 35% extrapolated, as the manual says."
+    },
+    {
+      "id": "swm.wetPond.storage.at70",
+      "title": "Wet pond water quality storage at 70% impervious (enhanced protection)",
+      "unit": "m3/ha",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 3.2",
+        "text": "Enhanced 80% long-term S.S. removal, Wet Pond: 140, 190, 225 and 250 m3/ha for impervious levels of 35%, 55%, 70% and 85%.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/environmental-design-criteria"
+      },
+      "status": "verified",
+      "value": 225,
+      "notes": "Values between the four levels are interpolated, and below 35% extrapolated, as the manual says."
+    },
+    {
+      "id": "swm.wetPond.storage.at85",
+      "title": "Wet pond water quality storage at 85% impervious (enhanced protection)",
+      "unit": "m3/ha",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 3.2",
+        "text": "Enhanced 80% long-term S.S. removal, Wet Pond: 140, 190, 225 and 250 m3/ha for impervious levels of 35%, 55%, 70% and 85%.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/environmental-design-criteria"
+      },
+      "status": "verified",
+      "value": 250,
+      "notes": "Values between the four levels are interpolated, and below 35% extrapolated, as the manual says."
+    },
+    {
+      "id": "swm.wetPond.activeStorage",
+      "title": "Part of the storage that is extended detention",
+      "unit": "m3/ha",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Section 3.3.2",
+        "text": "Of the specified storage volume for wet facilities, 40 m3/ha is extended detention, while the remainder represents the permanent pool.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/environmental-design-criteria"
+      },
+      "status": "verified",
+      "value": 40
+    },
+    {
+      "id": "swm.wetPond.drainageArea.min",
+      "title": "Smallest drainage area for a wet pond",
+      "unit": "ha",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 4.6, Wet Ponds, Summary of Design Guidance",
+        "text": "Drainage Area: minimum 5 hectares; preferred 10 hectares or more.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/stormwater-management-plan-and-swmp-design"
+      },
+      "status": "verified",
+      "value": 5
+    },
+    {
+      "id": "swm.wetPond.poolDepth.min",
+      "title": "Mean depth of the permanent pool, least",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 4.6, Wet Ponds, Summary of Design Guidance",
+        "text": "Permanent Pool Depth: Mean Depth: 1 m - 2 m.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/stormwater-management-plan-and-swmp-design"
+      },
+      "status": "verified",
+      "value": 1
+    },
+    {
+      "id": "swm.wetPond.poolDepth.max",
+      "title": "Mean depth of the permanent pool, most",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 4.6, Wet Ponds, Summary of Design Guidance",
+        "text": "Permanent Pool Depth: Mean Depth: 1 m - 2 m.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/stormwater-management-plan-and-swmp-design"
+      },
+      "status": "verified",
+      "value": 2
+    },
+    {
+      "id": "swm.wetPond.activeDepth.quality.max",
+      "title": "Depth of water quality storage above the pool, preferred most",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 4.6, Wet Ponds, Summary of Design Guidance",
+        "text": "Active Storage Depth, Water Quality and Erosion Control: maximum 1.5 m (minimum criteria), maximum 1.0 m (preferred criteria).",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/stormwater-management-plan-and-swmp-design"
+      },
+      "status": "verified",
+      "value": 1,
+      "notes": "The preferred figure is used."
+    },
+    {
+      "id": "swm.wetPond.activeDepth.total.max",
+      "title": "Depth of all storage above the pool, most",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 4.6, Wet Ponds, Summary of Design Guidance",
+        "text": "Active Storage Depth, Total (including quantity control): 2 m.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/stormwater-management-plan-and-swmp-design"
+      },
+      "status": "verified",
+      "value": 2
+    },
+    {
+      "id": "swm.wetPond.shelf.width",
+      "title": "Width of the gentle slope each side of the pool edge",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 4.6, Wet Ponds, Summary of Design Guidance",
+        "text": "Side slopes: 5:1 for 3 m on either side of the permanent pool. Maximum 3:1 elsewhere.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/stormwater-management-plan-and-swmp-design"
+      },
+      "status": "verified",
+      "value": 3
+    },
+    {
+      "id": "swm.wetPond.shelf.slope",
+      "title": "Side slope near the pool edge (run for each metre of rise)",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 4.6, Wet Ponds, Summary of Design Guidance",
+        "text": "Side slopes: 5:1 for 3 m on either side of the permanent pool. Maximum 3:1 elsewhere.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/stormwater-management-plan-and-swmp-design"
+      },
+      "status": "verified",
+      "value": 5
+    },
+    {
+      "id": "swm.wetPond.bank.slope",
+      "title": "Side slope elsewhere, preferred (run for each metre of rise)",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 4.6, Wet Ponds, Summary of Design Guidance",
+        "text": "Side slopes: maximum 3:1 elsewhere (minimum criteria); 4:1 elsewhere (preferred criteria).",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/stormwater-management-plan-and-swmp-design"
+      },
+      "status": "verified",
+      "value": 4,
+      "notes": "The preferred figure is used."
+    },
+    {
+      "id": "swm.wetPond.lengthToWidth.min",
+      "title": "Length of the pond for its width",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 4.6, Wet Ponds, Summary of Design Guidance",
+        "text": "Length-to-Width Ratio, Overall: minimum 3:1 (may be accomplished by berms, etc.).",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/stormwater-management-plan-and-swmp-design"
+      },
+      "status": "verified",
+      "value": 3,
+      "notes": "Used only to work out how much land the banks and buffer take. The block itself may be another shape with berms."
+    },
+    {
+      "id": "swm.wetPond.buffer.quality",
+      "title": "Buffer outside the highest water quality level",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 4.6, Wet Ponds, Summary of Design Guidance",
+        "text": "Buffer: Minimum 7.5 m above maximum water quality/erosion control water level. Minimum 3 m above high water level for quantity control.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/stormwater-management-plan-and-swmp-design"
+      },
+      "status": "verified",
+      "value": 7.5
+    },
+    {
+      "id": "swm.wetPond.buffer.quantity",
+      "title": "Buffer outside the highest water level with flood storage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Ministry of the Environment, Stormwater Management Planning and Design Manual, March 2003",
+        "clause": "Table 4.6, Wet Ponds, Summary of Design Guidance",
+        "text": "Buffer: Minimum 7.5 m above maximum water quality/erosion control water level. Minimum 3 m above high water level for quantity control.",
+        "url": "https://www.ontario.ca/document/stormwater-management-planning-and-design-manual/stormwater-management-plan-and-swmp-design"
+      },
+      "status": "verified",
+      "value": 3
+    }
+  ]
+}

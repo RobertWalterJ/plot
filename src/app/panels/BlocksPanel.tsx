@@ -1,6 +1,8 @@
 import { BLOCK_USES, type BlockUse } from '../../principles/blocks.ts';
 import { useMemo } from 'react';
-import { BLOCK_LABELS, HOME_USES, SHOP_USES, briefReport, defaultBlockArea, homesFromSize, shopDemand, uncounted, type BriefItem } from '../brief.ts';
+import { polygon, polygonArea } from '../../geometry/index.ts';
+import { PONDS, type PondEstimate } from '../../stormwater/pondSize.ts';
+import { BLOCK_LABELS, HOME_USES, SHOP_USES, briefReport, defaultBlockArea, homesFromSize, pondFor, shopDemand, uncounted, type BriefItem } from '../brief.ts';
 import { mixedUseCheck } from '../mixedUse.ts';
 import { useStore } from '../store.ts';
 import { useLayoutYield } from './YieldPanels.tsx';
@@ -16,7 +18,8 @@ export function BlocksPanel() {
   const st = useStore.getState;
   const y = useLayoutYield(), check = useMemo(() => (fabric ? mixedUseCheck(doc, fabric, y) : null), [doc, fabric, y]);
   if (doc.boundary.length < 3) return null;
-  const blocks = fabric?.placed ?? [], lines = briefReport(doc.brief, doc.planned, blocks);
+  const siteArea = polygonArea(polygon([...doc.boundary]));
+  const blocks = fabric?.placed ?? [], lines = briefReport(doc.brief, doc.planned, blocks, siteArea);
   const floor = blocks.reduce((s, b) => s + b.floor, 0);
   const homes = y?.byKey['units.total']?.value ?? 0, people = y?.byKey['population.total']?.value ?? 0;
   const shops = shopDemand(floor, homes, homes > 0 ? people / homes : 0, doc.nearbyHomes);
@@ -37,12 +40,18 @@ export function BlocksPanel() {
           <p className="muted small" data-testid="brief-status">
             {placed > 0 ? `${placed} placed, ${areas.map(n0).join(' and ')} m\u00b2.` : ''} {short ?? ''}
           </p>
+          {item.use === 'stormwater' && item.area === null && pond(item) && <PondNote p={pond(item)!} />}
           <details className="quiet">
             <summary>Size, contents and location</summary>
             <div className="grid2">
-              <Num label={'Size of each (m\u00b2)'} value={item.area} hint={item.use === 'commercial' ? areas[0] && Math.round(areas[0]) : defaultBlockArea(item.use)} onChange={(v) => st().updateBrief(item.id, { area: v ?? null })} testid="brief-area" />
+              <Num label={'Size of each (m\u00b2)'} value={item.area} hint={item.use === 'commercial' ? areas[0] && Math.round(areas[0]) : pondHint(item)} onChange={(v) => st().updateBrief(item.id, { area: v ?? null })} testid="brief-area" />
               {HOME_USES.includes(item.use) && <Num label="Homes in each" value={item.homes} hint={blockHint(item, 'homes')} onChange={(v) => st().updateBrief(item.id, { homes: v })} testid="brief-homes" />}
               {SHOP_USES.includes(item.use) && <Num label={'Shop floor in each (m\u00b2)'} value={item.floor} hint={blockHint(item, 'floor')} onChange={(v) => st().updateBrief(item.id, { floor: v })} testid="brief-floor" />}
+              {item.use === 'stormwater' && item.area === null && <>
+                <Num label="Land draining to each (ha)" value={item.drainage} hint={pond(item) && Number(pond(item)!.drainage.toFixed(1))} onChange={(v) => st().updateBrief(item.id, { drainage: v })} testid="brief-drainage" />
+                <Num label="Roofs and paving (% of land)" value={item.hard} hint={PONDS.hardSurface} onChange={(v) => st().updateBrief(item.id, { hard: v && Math.min(100, v) })} testid="brief-hard" />
+                <Num label={'Flood storage in each (m\u00b3)'} value={item.flood} onChange={(v) => st().updateBrief(item.id, { flood: v })} testid="brief-flood" />
+              </>}
               {item.use === 'school' && <Num label="Students" value={item.students} onChange={(v) => st().updateBrief(item.id, { students: v })} testid="brief-students" />}
             </div>
             <div className="row">
@@ -92,10 +101,23 @@ export function BlocksPanel() {
   );
 
   /** What the first block of an item is estimated to hold, shown where the person has given nothing. */
+  function pond(item: BriefItem) { return pondFor(item, doc.brief, siteArea); }
+  function pondHint(item: BriefItem) { const p = pond(item); return p ? Math.round(p.area) : defaultBlockArea(item.use); }
   function blockHint(item: BriefItem, key: 'homes' | 'floor'): number | undefined {
     const id = doc.planned.find((p) => p.item === item.id)?.id, b = blocks.find((x) => x.id === id);
     return b?.estimated ? Math.round(b[key]) : undefined;
   }
+}
+
+/** How a pond's size was worked out, and what it leaves out. */
+function PondNote({ p }: { p: PondEstimate }) {
+  return (
+    <p className="muted small" data-testid="pond-estimate">
+      Estimated at about {n0(Math.round(p.area / 50) * 50)} {'m\u00b2'} each: {p.drainage.toFixed(1)} ha at {n0(p.rate)} {'m\u00b3'} a hectare to clean the runoff{p.flood > 0 ? `, and ${n0(p.flood)} m\u00b3 of flood storage` : ''}, with banks and a buffer (Ontario stormwater manual, 2003).
+      {p.flood > 0 ? '' : ' Flood storage is not in it and often makes a pond larger.'}
+      {p.small ? ` Under ${PONDS.leastDrainage} ha is too little land to keep a pond wet; underground or on-lot storage usually suits better.` : ''} An engineer sets the final size.
+    </p>
+  );
 }
 
 function Num({ label, value, hint, onChange, testid }: { label: string; value: number | null | undefined; hint?: number | null; onChange: (v: number | undefined) => void; testid: string }) {

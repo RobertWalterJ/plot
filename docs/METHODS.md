@@ -152,6 +152,19 @@ The suggestion follows the room there is: under 300 m², homes with one flexible
 
 **Source.** [Southeast Courtice Commercial Needs Assessment](https://www.clarington.net/media/soyfor1m/appendix-c-commercial-needs-assessment-aoda.pdf), Tables C-1 to C-6.
 
+## 9. Land for a stormwater pond
+
+`stormwater/pondSize.ts` estimates the block a wet pond needs when the person gives no size. Every step uses the Ontario Stormwater Management Planning and Design Manual (2003), transcribed in `rulesets/ontario-swm-manual/wet-pond.json`.
+
+1. **Land draining to it.** The whole site, shared equally between the ponds asked for, or the hectares the person gives.
+2. **Storage to clean the runoff.** Table 3.2, wet pond, enhanced protection: 140, 190, 225 and 250 m3 a hectare at 35, 55, 70 and 85% hard surface, interpolated between. Of this, 40 m3 a hectare is held above the pool after rain and the rest is the permanent pool. Hard surface is taken as 55% until the person gives a figure (OPEN_QUESTIONS Y41).
+3. **Shape.** A pool 1.5 m deep on average and three times as long as wide. Water above it stays within 1 m for cleaning runoff and 2 m in all; the pool grows until it does. Banks rise 1 in 5 for 3 m, then 1 in 4 (Table 4.6).
+4. **Buffer.** 7.5 m outside the highest cleaning level, or 3 m outside the highest flood level, whichever reaches further.
+
+Example: 10 ha at 55% needs 1,900 m3 and about 2,700 m2 of land.
+
+**What it leaves out.** Flood and erosion storage are separate. They depend on what the receiving stream and municipality allow, and often make a pond larger. The person can enter a flood storage volume and the block grows for it. Ground water, soils, the forebay and maintenance access are not considered. Under 5 ha the manual says a wet pond may not stay wet, and Plot says so. It is an estimate for planning the land, and an engineer sets the size.
+
 ## Adding a method
 
 State the question, the formula, each value with its source, a worked example, what is left out, and the open question number. A test should repeat the worked example.

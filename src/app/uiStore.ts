@@ -151,6 +151,9 @@ interface Ui extends Saved {
   highlight: string[];
   why: WhyTarget | null;
   terrainView: TerrainView;
+  /** Suggested places for low impact development shown on the plan. */
+  lidPlaces: boolean;
+  setLidPlaces: (on: boolean) => void;
   gradingShow: GradingShow;
   /** The Yield card, opened from the results strip or the Check step. */
   yieldOpen: boolean;
@@ -223,6 +226,8 @@ export const useUi = create<Ui>((set, get) => ({
   highlight: [],
   why: null,
   terrainView: defaultTerrainView(),
+  lidPlaces: false,
+  setLidPlaces: (lidPlaces) => set({ lidPlaces }),
   gradingShow: defaultGradingShow(),
   yieldOpen: false,
   yieldTab: 'layout',

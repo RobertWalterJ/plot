@@ -4,7 +4,7 @@
  * declarative: generators read rules, they never embed standards.
  */
 
-export type Unit = 'm' | 'm2' | 'count' | 'ratio' | 'percent' | 'degrees' | 'none';
+export type Unit = 'm' | 'm2' | 'count' | 'ratio' | 'ha' | 'm3/ha' | 'percent' | 'degrees' | 'none';
 
 /** How a provided value is tested against the required value. */
 export type Comparator = 'min' | 'max';

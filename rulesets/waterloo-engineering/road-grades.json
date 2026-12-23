@@ -1,0 +1,66 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "waterloo-engineering/road-grades",
+  "name": "Waterloo: road grades",
+  "jurisdiction": "City of Waterloo, Ontario",
+  "document": "City of Waterloo Engineering and Landscape Manual, Volume 4: Transportation",
+  "sourceVersion": "Web page read 2026-12-23",
+  "sourceUrl": "https://www.waterloo.ca/planning-and-development/manuals-guidelines-and-standards/engineering-and-landscape-manual/volume-4-transportation/",
+  "review": "Read 2026-12-23 from the City's page. In force for the City of Waterloo only: elsewhere it is a precedent until the municipality's own standard is loaded. The lower limits at intersections (3.5% local, 3.0% collector and arterial, for the through road) are not applied yet.",
+  "rules": [
+    {
+      "id": "road.grade.max",
+      "title": "Maximum road grade",
+      "unit": "percent",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "description": "Road class of the centreline. A laneway has no row in the table, so no limit applies to one."
+        }
+      ],
+      "citation": {
+        "document": "City of Waterloo Engineering and Landscape Manual, Volume 4: Transportation",
+        "clause": "Section 2.1, Table V4-1: Geometric parameters for urban roads",
+        "text": "Maximum grade (%): local 5.0, collector 5.0, arterial 5.0",
+        "url": "https://www.waterloo.ca/planning-and-development/manuals-guidelines-and-standards/engineering-and-landscape-manual/volume-4-transportation/"
+      },
+      "cases": [
+        {
+          "when": "roadClass != 'laneway' && roadClass != 'lane'",
+          "value": 5
+        }
+      ],
+      "status": "verified",
+      "notes": "\"Minimum and maximum slopes may be exceeded where applying the standard minimum and maximum slopes would cause excessive impacts to existing features or property\", with the City's written approval."
+    },
+    {
+      "id": "road.grade.min",
+      "title": "Minimum road grade",
+      "unit": "percent",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "description": "Road class of the centreline. A laneway has no row in the table, so no limit applies to one."
+        }
+      ],
+      "citation": {
+        "document": "City of Waterloo Engineering and Landscape Manual, Volume 4: Transportation",
+        "clause": "Section 2.1, Table V4-1: Geometric parameters for urban roads",
+        "text": "Minimum grade (%): local 0.5, collector 0.5, arterial 0.5",
+        "url": "https://www.waterloo.ca/planning-and-development/manuals-guidelines-and-standards/engineering-and-landscape-manual/volume-4-transportation/"
+      },
+      "cases": [
+        {
+          "when": "roadClass != 'laneway' && roadClass != 'lane'",
+          "value": 0.5
+        }
+      ],
+      "status": "verified",
+      "notes": "Curb grade on cul-de-sac bulbs and outside road elbows is 0.75% in the same section; that is not checked yet."
+    }
+  ]
+}

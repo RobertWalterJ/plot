@@ -13,7 +13,8 @@ const REAR_PARALLEL = 0.7;
 /** ...and its midpoint lies beyond this share of the lot depth. */
 const REAR_DEPTH_SHARE = 0.5;
 
-export type EdgeRole = 'street' | 'side' | 'rear';
+/** 'lane': an edge on a rear lane. Its level is set by the lane, as a street edge's is by the street, and it is never the front. */
+export type EdgeRole = 'street' | 'side' | 'rear' | 'lane';
 
 export interface Edge { ia: number; ib: number; a: Pt; b: Pt; role: EdgeRole; length: number }
 
@@ -30,6 +31,8 @@ export interface LotFrame {
   frontMid: Pt;
   frontLength: number;
   streetVertex: boolean[];
+  /** Corners on a rear lane that no street edge reaches. */
+  laneVertex: boolean[];
   house: Ring | null;
   /** Depth of the house front and rear walls from the front lot line. */
   d1: number;
@@ -61,13 +64,14 @@ export function rowSegments(row: readonly Polygon[]): [Pt, Pt][] {
   return out;
 }
 
-export function lotFrame(lot: GradingLot, rowSegs: readonly [Pt, Pt][], house: Ring | null): LotFrame {
+export function lotFrame(lot: GradingLot, rowSegs: readonly [Pt, Pt][], house: Ring | null, laneSegs: readonly [Pt, Pt][] = []): LotFrame {
   const ring = lot.polygon.outer;
   const n = ring.length;
-  const roleStreet = ring.map((a, i) => {
+  const lies = (segs: readonly [Pt, Pt][]) => ring.map((a, i) => {
     const b = ring[(i + 1) % n]!;
-    return distToSegments({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, rowSegs) <= STREET_EDGE_TOLERANCE;
+    return distToSegments({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, segs) <= STREET_EDGE_TOLERANCE;
   });
+  const roleStreet = lies(rowSegs), roleLane = laneSegs.length ? lies(laneSegs).map((l, i) => l && !roleStreet[i]) : ring.map(() => false);
   // Chains of consecutive street edges (cyclic).
   const chains: number[][] = [];
   if (roleStreet.some(Boolean)) {
@@ -106,6 +110,7 @@ export function lotFrame(lot: GradingLot, rowSegs: readonly [Pt, Pt][], house: R
     const b = ring[(i + 1) % n]!;
     let role: EdgeRole;
     if (roleStreet[i] || frontIdx.has(i)) role = 'street';
+    else if (roleLane[i]) role = 'lane';
     else {
       const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
       const par = Math.abs((dx * t.x + dy * t.y) / l);
@@ -115,6 +120,7 @@ export function lotFrame(lot: GradingLot, rowSegs: readonly [Pt, Pt][], house: R
     return { ia: i, ib: (i + 1) % n, a, b, role, length: len(i) };
   });
   const streetVertex = ring.map((_, i) => edges[i]!.role === 'street' || edges[(i + n - 1) % n]!.role === 'street');
+  const laneVertex = ring.map((_, i) => !streetVertex[i] && (edges[i]!.role === 'lane' || edges[(i + n - 1) % n]!.role === 'lane'));
   // Chain length along the front.
   let frontLength = 0;
   for (const i of front) frontLength += len(i);
@@ -140,7 +146,7 @@ export function lotFrame(lot: GradingLot, rowSegs: readonly [Pt, Pt][], house: R
     if (sideSegs.length) for (const p of house) sideClear = Math.min(sideClear, distToSegments(p, sideSegs));
     else sideClear = Math.max(0.1, (Math.max(...ring.map((p) => uOf(frame0, p))) - Math.min(...ring.map((p) => uOf(frame0, p)))) / 2);
   }
-  return { lot, ring, edges, o: first, t, n: nrm, depth, frontMid, frontLength, streetVertex, house, d1, d2, uMid, sideClear, hasFrontage };
+  return { lot, ring, edges, o: first, t, n: nrm, depth, frontMid, frontLength, streetVertex, laneVertex, house, d1, d2, uMid, sideClear, hasFrontage };
 }
 
 export function houseFootprint(lot: GradingLot, override?: Polygon): Ring | null {

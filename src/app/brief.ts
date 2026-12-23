@@ -9,6 +9,7 @@ import { townhouseDepths, townhouseForm, townhouseParams } from '../principles/t
 import { BLOCK_USES, type BlockAsk, type BlockUse, type PlacedBlock } from '../principles/blocks.ts';
 import { TRAFFIC_DEFAULTS } from '../principles/trafficDefaults.ts';
 import { loadRuleset, resolve } from '../rules/index.ts';
+import { estimatePond, type PondEstimate } from '../stormwater/pondSize.ts';
 
 export interface BriefItem {
   id: string;
@@ -20,6 +21,10 @@ export interface BriefItem {
   homes?: number;
   floor?: number;
   students?: number;
+  /** What a pond left without a size is estimated from: land draining to each (ha; the site if blank), its hard surface (percent) and flood storage in each (m3). */
+  drainage?: number;
+  hard?: number;
+  flood?: number;
   /** Rough location for the item's blocks. */
   at?: Pt;
 }
@@ -38,8 +43,16 @@ export const SHOP_USES: readonly BlockUse[] = ['commercial', 'mixed_use'];
 const RULES = loadRuleset(data);
 const SIZE: Partial<Record<BlockUse, string>> = { commercial: 'commercial', mixed_use: 'mixedUse', apartment: 'apartment', stacked_townhouse: 'townhouse', back_to_back_townhouse: 'townhouse', condo_townhouse: 'townhouse', park: 'park', school: 'school', future: 'other', undecided: 'other' };
 
-/** The size proposed for a use, or null where only the person can say (a pond depends on the land draining to it). */
+/** The size proposed for a use, or null where it depends on the site (a pond: see pondFor). */
 export const defaultBlockArea = (use: BlockUse): number | null => (SIZE[use] ? resolve(RULES, `design.block.area.${SIZE[use]}`).value : null);
+
+/** The estimate for each pond of an item: all of a site of `siteArea` (m2) drains to the ponds asked for, in equal shares, unless the person says otherwise. */
+export function pondFor(item: BriefItem, brief: readonly BriefItem[], siteArea: number): PondEstimate | null {
+  if (item.use !== 'stormwater') return null;
+  const given = brief.reduce((s, b) => s + (b.use === 'stormwater' && b.drainage ? b.drainage * b.count : 0), 0), blank = brief.reduce((s, b) => s + (b.use === 'stormwater' && !b.drainage ? b.count : 0), 0);
+  const drainage = item.drainage ?? Math.max(0, siteArea / 10_000 - given) / Math.max(1, blank);
+  return drainage > 0 ? estimatePond(drainage, item.hard, item.flood) : null;
+}
 
 /** The uses whose homes are estimated from the size of the block, and the rule with their homes for each net hectare. */
 const HOMES_RULE: Partial<Record<string, string>> = { apartment: 'apartment', stacked_townhouse: 'stackedTownhouse', back_to_back_townhouse: 'backToBackTownhouse', condo_townhouse: 'condoTownhouse' };
@@ -94,10 +107,10 @@ export function openFronts(blocks: readonly { fronts: readonly number[]; floor?:
 }
 
 /** The brief as blocks to place, one for each. Items with no size to go by are left out. `support`: shop floor the homes the site may hold would support, which sizes a shops block left blank. */
-export function blockAsks(brief: readonly BriefItem[], support?: number): BlockAsk[] {
+export function blockAsks(brief: readonly BriefItem[], support?: number, siteArea = 0): BlockAsk[] {
   const count = brief.reduce((s, b) => s + (b.use === 'commercial' ? b.count : 0), 0);
   return brief.flatMap((b) => {
-    const area = b.area ?? (b.use === 'commercial' ? (b.floor ? shopsBlockArea(b.floor, true) : shopsBlockArea(support === undefined ? undefined : support / count)) : defaultBlockArea(b.use));
+    const area = b.area ?? (b.use === 'commercial' ? (b.floor ? shopsBlockArea(b.floor, true) : shopsBlockArea(support === undefined ? undefined : support / count)) : b.use === 'stormwater' ? pondFor(b, brief, siteArea)?.area : defaultBlockArea(b.use));
     if (!area) return [];
     // The frontage goes with the default size: a person who sets a smaller school has their own site in mind.
     const frontage = b.use === 'school' && b.area === null ? resolve(RULES, 'design.block.frontage.school').value : undefined;
@@ -126,9 +139,9 @@ export function blockLoad(item: BlockHolds | undefined): { homes: number; trips:
 export interface BriefLine { item: BriefItem; placed: number; areas: number[]; /** What stands between the item and being delivered, in plain words. */ short: string | null }
 
 /** The brief against what was placed, item by item. `drawn`: the blocks as the plan has them, with the leftover land each took in. */
-export function briefReport(brief: readonly BriefItem[], planned: readonly PlannedBlock[], drawn: readonly { id: string; polygon: Polygon }[] = []): BriefLine[] {
+export function briefReport(brief: readonly BriefItem[], planned: readonly PlannedBlock[], drawn: readonly { id: string; polygon: Polygon }[] = [], siteArea = 0): BriefLine[] {
   return brief.map((item) => {
-    const own = planned.filter((p) => p.item === item.id && p.use === item.use), want = item.area ?? defaultBlockArea(item.use);
+    const own = planned.filter((p) => p.item === item.id && p.use === item.use), want = item.area ?? pondFor(item, brief, siteArea)?.area ?? defaultBlockArea(item.use);
     const missing = item.count - own.length;
     return { item, placed: own.length, areas: own.map((p) => polygonArea(drawn.find((d) => d.id === p.id)?.polygon ?? polygon([...p.ring]))), short: !want ? 'Give a size.' : missing > 0 && own.length + missing > 0 ? `${missing} of ${item.count} not placed.` : null };
   });
@@ -203,8 +216,8 @@ export function sanitiseBrief(raw: unknown): BriefItem[] {
   return raw.flatMap((x): BriefItem[] => {
     const b = x as Partial<BriefItem> | null;
     if (!b || typeof b.id !== 'string' || !isUse(b.use)) return [];
-    const num = (k: 'homes' | 'floor' | 'students') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
-    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...num('homes'), ...num('floor'), ...num('students'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
+    const num = (k: 'homes' | 'floor' | 'students' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
+    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...num('homes'), ...num('floor'), ...num('students'), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
   });
 }
 

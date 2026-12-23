@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { polygon } from '../geometry/index.ts';
+import { bindingFor } from './docmodel.ts';
 import { gradingLayoutFrom } from './gradeRun.ts';
+import { laneStandard } from './rulesets.ts';
 import { createRunner } from './runner.ts';
 import { gridBounds } from '../terrain/index.ts';
 import { useStore } from './store.ts';
@@ -58,7 +60,7 @@ export function useGrading() {
     st.setGrade({ stale: true });
     const timer = setTimeout(() => {
       useStore.getState().setGrade({ status: 'running' });
-      r.run('grading', { ground, settings, layout: gradingLayoutFrom(polygon(boundary), fabric, roads) },
+      r.run('grading', { ground, settings, layout: gradingLayoutFrom(polygon(boundary), fabric, roads, laneStandard(bindingFor(st.doc, st.doc.zones.id).presetIds)?.roadClass) },
         (res) => useStore.getState().setGrade({ status: 'done', run: res.result, wallMs: res.wallMs, stale: false, error: undefined }),
         (error) => useStore.getState().setGrade({ status: 'error', error, stale: false }));
     }, 450);

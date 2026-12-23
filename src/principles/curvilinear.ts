@@ -8,6 +8,7 @@
  * for the road class, lot depth and spacing are design choices, and the
  * radius is a design floor for the proposal, not a standard.
  */
+import { slopeCost, type StreetGround } from './streetGrade.ts';
 import { closestOnSegment, bounds, bufferLine, difference, intersection, labelPoint, lineLength, pointInRing, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
@@ -389,6 +390,8 @@ export interface CurvilinearInput {
   accessPoints?: readonly AccessPoint[];
   /** Design choice: the deepest lot (m). Given, land along the site edge within it of a street counts as served, as the lots run back to the boundary. */
   maxLotDepth?: number;
+  /** The existing ground, where there is a topographic survey: streets steeper than their class allows cost a network, and ponds go low (SPEC Phase 16). */
+  ground?: StreetGround;
 }
 
 /**
@@ -569,7 +572,7 @@ export class Layout {
   /** Land no street reaches, net of the cost of the streets, in square metres: lower is better. */
   score(): number {
     const d = this.input.lotDepth;
-    return totalArea(this.unserved()) + SEARCH.worth * d * this.length() + SEARCH.turnCost * d * d * this.placed.reduce((s, p) => s + (p.turn ?? 0), 0);
+    return totalArea(this.unserved()) + SEARCH.worth * d * this.length() + d * slopeCost(this.placed, this.input.ground) + SEARCH.turnCost * d * d * this.placed.reduce((s, p) => s + (p.turn ?? 0), 0);
   }
 
   /**

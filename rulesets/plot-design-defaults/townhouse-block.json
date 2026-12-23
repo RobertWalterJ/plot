@@ -182,12 +182,12 @@
       "unit": "m",
       "comparator": "max",
       "citation": {
-        "document": "Plot research/plan-conventions.md, section 6",
-        "clause": "back-to-back townhouse lots",
-        "text": "Draft plans reviewed give each home a lot 13.5 to 17 m deep, so 27 to 34 m for the pair. Less a 6 m driveway on each side, the building is 15 to 22 m deep. No guideline sets it."
+        "document": "Floor plans by two builders, scaled from the printed garage size (December 2026)",
+        "clause": "back-to-back townhouses",
+        "text": "Each home is 6.4 m wide and 8.8 m deep (8.0 to 8.9 m), three storeys, so 17.6 m for the pair. Precedents, not a standard. Draft plans reviewed give each home a lot 13.5 to 17 m deep, so 27 to 34 m for the pair. Less a 6 m driveway on each side, the building is 15 to 22 m deep. No guideline sets it."
       },
       "status": "open-question",
-      "value": 18
+      "value": 17.6
     },
     {
       "id": "design.townhouse.homes.stackedTownhouse",

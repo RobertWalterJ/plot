@@ -98,7 +98,7 @@ export function planMenu(at: Pt): PlanMenu {
   }
   if (hasSite) items.push({ id: 'measure', label: 'Measure from here', hint: 'M', run: () => ui().setMeasure(newMeasure([at])) });
   if (hasSite && doc.mode === 'subdivision' && doc.streets.length > 0) {
-    items.push({ id: 'add', label: 'Add a block here', sub: BLOCK_USES.filter((x) => defaultBlockArea(x) !== null).map((x) => ({ id: `add-${x}`, label: BLOCK_LABELS[x], run: () => st().addBlockAt(x, at) })) });
+    items.push({ id: 'add', label: 'Add a block here', sub: BLOCK_USES.filter((x) => x === 'stormwater' || defaultBlockArea(x) !== null).map((x) => ({ id: `add-${x}`, label: BLOCK_LABELS[x], run: () => st().addBlockAt(x, at) })) });
   }
   if (hasSite) {
     const formal = u.step === 6 ? u.view : 'mockup';

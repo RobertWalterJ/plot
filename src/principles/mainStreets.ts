@@ -13,6 +13,7 @@
  */
 import { closestOnSegment, lineLength, pt, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
+import { slopeCost } from './streetGrade.ts';
 import { isEntry } from './boundary.ts';
 import {
   add, alongLine, crossesRing, distToLine, inside, junctionsOn, LINED_UP, SEARCH, sideOf, unit,
@@ -347,7 +348,7 @@ export function mainStreets(input: CurvilinearInput, count: number): Placed[][] 
     for (const o of list.sort((x, y) => x.cost - y.cost)) { if (out.length === n) break; if (!out.some((p) => same(p.streets, o.streets))) out.push(o); }
     return out;
   };
-  const costOf = (streets: Placed[]) => misfit(input, streets) + MAIN.bendCost * d * d * streets.reduce((s, p) => s + bends(p.shape), 0);
+  const costOf = (streets: Placed[]) => misfit(input, streets) + MAIN.bendCost * d * d * streets.reduce((s, p) => s + bends(p.shape), 0) + d * slopeCost(streets, input.ground);
   const groups: { cost: number; streets: Placed[] }[][] = [];
   if (ends.length === 1) groups.push(loopsFrom(input, ends[0]!).map((streets) => ({ cost: costOf(streets), streets })));
   for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {

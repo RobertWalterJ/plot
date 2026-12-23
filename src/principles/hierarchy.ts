@@ -18,6 +18,8 @@
  * caller; lot depth, spacings and block length are design inputs; every other number
  * here is a search setting (named in HIERARCHY below), not a planning standard.
  */
+import type { SlopeChoice } from './presets.ts';
+import { slopeCost, streetGrade } from './streetGrade.ts';
 import { isLarge, mergeCells, placeBlocks, type BlockAsk, type BlockSite, type PlacedBlock } from './blocks.ts';
 import { bounds, bufferLine, difference, intersection, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
@@ -67,6 +69,8 @@ export interface StreetLayoutInput extends CurvilinearInput {
   /** Least distance along a street between two junctions on opposite sides that do not line up (m): a design spacing (rulesets/OPEN_QUESTIONS.md). */
   junctionSpacing: number;
   grid?: GridStyle;
+  /** On sloping ground, how much frontage the streets give up to run less steeply. 'balanced' where not given. */
+  slope?: SlopeChoice;
   /** Rear lanes on: the lane and the lots beside it (m), for the grid to space its blocks by. */
   lanes?: { width: number; lotDepth: number; least: number; most: number };
   cluster?: ClusterStyle;
@@ -129,6 +133,12 @@ export const HIERARCHY = {
   deepCost: 2,
   /** Metres of well-fitted frontage a metre of street must earn when two networks are compared. */
   frontageCost: 1,
+  /** Turns tried for a grid on sloping ground, in degrees from its own bearing. */
+  gridTurns: [15, 30, 45, -30, -15],
+  /** Most of its over-steep street a layout made for the slope may keep, as a share. */
+  steepKeeps: 0.75,
+  /** The frontage (m) such a layout may give up for each metre of street once over the limit that it saves, by what the person chose. */
+  steepPrice: { lots: 0, balanced: 2, land: 8 },
 } as const;
 
 const sub = (a: Pt, b: Pt) => pt(a.x - b.x, a.y - b.y);
@@ -235,9 +245,7 @@ export function proposeStreetLayout(input: StreetLayoutInput): StreetLayout {
   if (gate) return { centrelines: [], notes: [gate], openSpace: (input.reserved ?? []).map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 } };
   if (input.noBuild?.length) return aroundNoBuild(input);
   if (input.blocks?.length) return input.style === 'cluster' && input.cluster ? centreInGreen(input) : aroundBlocks(input);
-  if (input.style === 'grid') return proposeGridStyle(input);
-  if (input.style === 'cluster') return input.cluster ? proposeConservation(input) : proposeHierarchy(input);
-  return proposeHierarchy(input);
+  return onGround(input, input.style === 'grid' ? proposeGridStyle : input.style === 'cluster' && input.cluster ? proposeConservation : (x) => proposeHierarchy(x));
 }
 
 /** A network and its site, as drawn, for placing blocks between its streets. */
@@ -250,12 +258,15 @@ export interface StreetedSite {
   /** Land no block may take. */
   taken: readonly Polygon[];
   parks: readonly Polygon[];
+  low?: readonly Pt[] | undefined;
 }
+
+const lowOf = (input: Pick<CurvilinearInput, 'ground'>) => (input.ground?.low?.length ? { low: input.ground.low } : {});
 
 function landBetween(g: StreetedSite): BlockSite {
   const streets = g.streets.map((s) => ({ ...s, line: filletPolyline([...s.points], s.corner) }));
   const row = union(streets.flatMap((s) => [...bufferLine(s.line, s.width / 2), ...(s.court && g.bulbRadius > 0 ? [circlePolygon(alongLine(s.line, lineLength(s.line) - g.bulbRadius).at, g.bulbRadius, 0.5)] : [])]));
-  return { site: g.site, streets, entries: byClass(g), free: difference([g.site], [...row, ...g.taken]), parks: g.parks, lotDepth: g.lotDepth };
+  return { site: g.site, streets, entries: byClass(g), free: difference([g.site], [...row, ...g.taken]), parks: g.parks, lotDepth: g.lotDepth, ...(g.low?.length ? { low: g.low } : {}) };
 }
 
 /** The ways in, the highest class of outside road first. */
@@ -277,7 +288,7 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
   const spec = (c: Centreline) => (c.roadClass === input.collector.roadClass ? input.collector : input.local);
   /** The land between the streets of a layout, and the streets. */
   const between = (r: StreetLayout, placed: readonly PlacedBlock[]): BlockSite => landBetween({
-    site, bulbRadius: input.bulbRadius, lotDepth: d, accessPoints: input.accessPoints,
+    site, bulbRadius: input.bulbRadius, lotDepth: d, low: input.ground?.low, accessPoints: input.accessPoints,
     streets: r.centrelines.map((c) => ({ points: c.points, corner: c.corner ?? 0, width: spec(c).width, main: c.roadClass === input.collector.roadClass, court: !!c.culDeSac })),
     taken: [...r.openSpace.map((o) => o.polygon), ...placed.map((b) => b.polygon)], parks: [...reserved, ...placed.filter((b) => b.use === 'park').map((b) => b.polygon)],
   });
@@ -307,7 +318,7 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
       const main = mainStreets(base, 1)[0] ?? (line ? [spinePlaced(line, input)] : null);
       if (!main) return { r: proposeStreetLayout(input), placed, missed: [...first, ...rest] };
       const streets = main.map((m) => ({ line: m.shape, width: m.width, main: true }));
-      const big = placeBlocks({ site, streets, entries, free: difference([site], union(main.flatMap((m) => bufferLine(m.shape, m.width / 2)))), parks: reserved, lotDepth: d }, first);
+      const big = placeBlocks({ site, streets, entries, free: difference([site], union(main.flatMap((m) => bufferLine(m.shape, m.width / 2)))), parks: reserved, lotDepth: d, ...lowOf(input) }, first);
       placed.push(...big.placed); missed.push(...big.missed);
       r = proposeStreetLayout({ ...input, ...(placed.length ? { main, placed: placed.map((b) => b.polygon) } : {}) });
     }
@@ -344,7 +355,7 @@ function centreInGreen({ blocks: asks = [], ...input }: StreetLayoutInput): Stre
   const spine = spinePlaced({ ...main, culDeSac: false }, input), length = lineLength(spine.shape);
   const built = asks.filter((a) => !OPEN_USES.includes(a.use)), green = asks.filter((a) => OPEN_USES.includes(a.use)), entries = byClass({ ...input, site });
   const row = bufferLine(spine.shape, spine.width / 2), features = [...(input.features ?? [])];
-  const at = (centre: Pt, free: Polygon[], streets: BlockSite['streets'], parks: Polygon[]): BlockSite => ({ site, streets, entries, free, parks, lotDepth: d, centre });
+  const at = (centre: Pt, free: Polygon[], streets: BlockSite['streets'], parks: Polygon[]): BlockSite => ({ site, streets, entries, free, parks, lotDepth: d, centre, ...lowOf(input) });
   let best: { r: StreetLayout; placed: PlacedBlock[]; missed: BlockAsk[]; score: number[] } | null = null;
   const fromStart = !entries.length || pdist(entries[0]!, spine.shape[0]!) <= pdist(entries[0]!, spine.shape[spine.shape.length - 1]!), ends = [CENTRE_IN, 1 - CENTRE_IN];
   const gather = (share: number) => {
@@ -363,7 +374,7 @@ function centreInGreen({ blocks: asks = [], ...input }: StreetLayoutInput): Stre
     const r = own.length ? proposeStreetLayout({ ...input, main: [spine], placed: own }) : alone;
     // The style's open land runs partway under the streets: what is free is the part between them.
     const land = landBetween({
-      site, bulbRadius: input.bulbRadius, lotDepth: d, taken: own, parks: reserved,
+      site, bulbRadius: input.bulbRadius, lotDepth: d, low: input.ground?.low, taken: own, parks: reserved,
       streets: r.centrelines.map((c) => { const m = c.roadClass === input.collector.roadClass; return { points: c.points, corner: c.corner ?? 0, width: (m ? input.collector : input.local).width, main: m, court: !!c.culDeSac }; }),
     });
     const open = intersection(land.free, r.openSpace.filter((o) => o.use === 'conservation').map((o) => o.polygon));
@@ -525,7 +536,7 @@ export function networkWorth(L: Layout, entries: readonly Entry[]): number {
   const crossings = net.nodes.filter((n) => n.legs > 3).length;
   // A dead end longer than the longest court is charged twice over: every home past that point has one way out.
   const deep = net.deadEnds.reduce((s, e) => s + Math.max(0, (e.length ?? L.length()) - 2 * input.courtLength), 0);
-  return goodFrontage(L) - totalArea(L.unserved()) / d - HIERARCHY.frontageCost * L.length() - SEARCH.crossing * d * crossings - HIERARCHY.deepCost * deep;
+  return goodFrontage(L) - totalArea(L.unserved()) / d - HIERARCHY.frontageCost * L.length() - SEARCH.crossing * d * crossings - HIERARCHY.deepCost * deep - slopeCost(L.placed, L.input.ground);
 }
 
 /**
@@ -717,12 +728,12 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
         // Quick bound first: the land it could serve at most, before the exact measure.
         const crossed = SEARCH.crossing * d * d * [g0, g1].filter((k) => across.some((e) => len(sub(e, legAt(k))) <= LINED_UP)).length;
         const reachable = totalArea(intersection(L.unserved(), L.servedBy({ ...c, reach: max })));
-        const length = lineLength(shape);
-        if (reachable - HIERARCHY.crescentWorth * d * length - crossed <= (best?.net ?? 0)) return;
+        const cost = d * (HIERARCHY.crescentWorth * lineLength(shape) + slopeCost([c], input.ground)) + crossed;
+        if (reachable - cost <= (best?.net ?? 0)) return;
         L.push(c);
         const gain = before - totalArea(L.unserved());
         L.remove([L.placed.length - 1]);
-        const net = gain - HIERARCHY.crescentWorth * d * length - crossed;
+        const net = gain - cost;
         // The band as drawn (rounded), where it runs at its full distance from the parent: crescents off it meet it on its centreline.
         const drawn = shape.filter((q) => distToLine(q, line) >= Math.min(...Bs.slice(k0, k1 + 1)) - 1);
         if (net > 0 && (!best || net > best.net + 1e-6)) best = { net, placed: c, band: drawn.length >= 2 ? drawn : bandPts, Bs, k0, k1, leg0: g0, leg1: g1, cut0, cut1, run };
@@ -794,7 +805,48 @@ export function gridBearing(site: Polygon, g: GridStyle, access?: readonly Acces
 }
 
 /**
- * The grid style: a perimeter street one lot depth (plus half its right-of-way) in from the site boundary, so the edge
+ * A layout on the ground there is (SPEC Phase 16). The style lays the site out as it would on level land first, and that
+ * stands where its streets keep within the grades their classes allow. Where they do not, it is laid out again with slope
+ * counted in every choice (a grid is turned instead, unless the person set its bearing), and a new layout is taken only
+ * where it does away with a good part of the over-steep street and costs little frontage: grading can take a street a
+ * little past the limit back within it, and that is cheaper than losing lots.
+ */
+function onGround(input: StreetLayoutInput, lay: (input: StreetLayoutInput) => StreetLayout): StreetLayout {
+  const ground = input.ground;
+  const own = lay(ground ? { ...input, ground: { ...ground, maxGrade: {} } } : input);
+  if (!ground || !own.centrelines.length) return own;
+  const site = developable(input.site, [...(input.reserved ?? []), ...(input.placed ?? [])]);
+  const spec = (c: Centreline) => (c.roadClass === input.collector.roadClass ? input.collector : input.local);
+  const read = (r: StreetLayout) => {
+    const L = new Layout({ ...input, site });
+    let over = 0, steep = 0;
+    for (const c of r.centrelines) {
+      const p = spinePlaced(c, { collector: spec(c), bulbRadius: input.bulbRadius }), g = streetGrade(p.shape, c.roadClass, ground);
+      L.push(p); over += g.over; steep += g.steep;
+    }
+    return { r, over, steep, worth: goodFrontage(L) - HIERARCHY.frontageCost * L.length() - totalArea(L.unserved()) / input.lotDepth };
+  };
+  const was = read(own), g = input.grid;
+  if (was.steep < 1) return own;
+  const turned = input.style === 'grid' && g && typeof g.orientation !== 'number' ? (gridBearing(site, g, input.accessPoints) * 180) / Math.PI : null;
+  const others = input.style !== 'grid' ? [lay(input)] : turned === null ? [] : HIERARCHY.gridTurns.map((t) => lay({ ...input, grid: { ...g!, orientation: turned + t } }));
+  const price = HIERARCHY.steepPrice[input.slope ?? 'balanced'], tries = others.filter((r) => r.centrelines.length).map(read);
+  let best = was;
+  for (const x of tries) {
+    if (x.over > HIERARCHY.steepKeeps * was.over || x.worth < was.worth - price * (was.over - x.over)) continue;
+    if (best === was || x.worth - price * x.over > best.worth - price * best.over) best = x;
+  }
+  const m = (v: number) => `${Math.round(v / 10) * 10} m`;
+  if (best === was) {
+    // Say what following the land would cost, so the choice is the person's.
+    const kept = tries.filter((x) => x.over <= HIERARCHY.steepKeeps * was.over).sort((x, y) => (y.worth - price * y.over) - (x.worth - price * x.over))[0];
+    return { ...own, notes: [...own.notes, `${m(was.steep)} of street is steeper than its grade limit on the ground as it is, so grading would have to cut or fill there.${kept ? ` Streets laid out to follow the land would have ${m(kept.steep)}, and about ${m(was.worth - kept.worth)} less good lot frontage.` : ''}`] };
+  }
+  return { ...best.r, notes: [...best.r.notes, `The streets are laid out to suit the slope: ${m(best.steep)} of street is over the grade limit on the ground as it is, instead of ${m(was.steep)}, for about ${m(Math.max(0, was.worth - best.worth))} less good lot frontage.`] };
+}
+
+/**
+ * The grid style at one bearing: a perimeter street one lot depth (plus half its right-of-way) in from the site boundary, so the edge
  * land is one row of lots backing onto the boundary; inside it, long streets two lot depths (plus the right-of-way)
  * apart and cross streets a block length apart, each spacing stretched or shrunk to a whole number of blocks between
  * the perimeter's sides, every grid street ending on the perimeter. A reserved park takes a loop street half a

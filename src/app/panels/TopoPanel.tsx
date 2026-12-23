@@ -1,4 +1,8 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
+import { labelPoint, pointInPolygon, polygon, polygonArea } from '../../geometry/index.ts';
+import { gradingRules } from '../gradeRun.ts';
+import { gradeLimit, siteRead, streetsOnGround } from '../siteGround.ts';
+import { safeRules } from '../why.ts';
 import { GROUND_ROLES, UNIT_LABELS, bySeverity, groundWarnings, layerTable, type FileUnits, type Ground, type GroundRole } from '../ground.ts';
 import type { TerrainWarning } from '../../terrain/index.ts';
 import { SLOPE_LABELS } from '../drawTerrain.ts';
@@ -112,6 +116,41 @@ export function TerrainControls() {
   );
 }
 
+const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+const ha = (m2: number) => `${(m2 / 10_000).toFixed(m2 < 10_000 ? 2 : 1)} ha`;
+const n0 = (v: number) => Math.round(v).toLocaleString('en-CA');
+
+/** What the ground says before the layout (SPEC Phase 16), and what it offers: a pond where water leaves, steep land kept open. */
+export function SiteReadCard() {
+  const doc = useStore((s) => s.doc), terrain = useStore((s) => s.terrain.result);
+  const st = useStore.getState;
+  const rules = useMemo(() => safeRules(() => gradingRules(doc.grading.standardIds)), [doc.grading.standardIds]);
+  const read = useMemo(() => siteRead(terrain, doc.boundary), [terrain, doc.boundary]);
+  const grades = useMemo(() => (terrain && doc.streets.length ? streetsOnGround(terrain, doc.streets, rules) : null), [terrain, doc.streets, rules]);
+  if (!read) return null;
+  const steep = read.steep.reduce((s, p) => s + polygonArea(p), 0), limit = gradeLimit(rules, doc.streets[0]?.roadClass ?? '');
+  const kept = doc.openSpace.some((o) => o.source === 'user' && read.steep.some((p) => pointInPolygon(labelPoint(p), polygon([...o.ring]))));
+  const pond = doc.brief.some((b) => b.use === 'stormwater');
+  return (
+    <div data-testid="site-read">
+      <h3>What the ground says</h3>
+      <dl className="facts">
+        <dt>Falls</dt><dd data-testid="read-fall">{read.fall ? `to the ${COMPASS[Math.round(read.fall.bearing / 45) % 8]}, ${(read.fall.slope * 100).toFixed(1)}% over the whole site` : 'level overall'}</dd>
+        <dt>Slopes</dt><dd data-testid="read-classes">{read.classes.map((a, i) => ({ a, l: SLOPE_LABELS[i]! })).filter((x) => x.a / read.area >= 0.005).map((x) => `${x.l}: ${Math.round((x.a / read.area) * 100)}%`).join(', ')}</dd>
+        <dt>Low point</dt><dd data-testid="read-low">{read.low.elevation.toFixed(2)} m{read.outlets[0] ? `. The largest drainage path leaves with ${Math.round((read.outlets[0].drains / read.area) * 100)}% of the site` : ''}</dd>
+        <dt>Evening it out</dt><dd data-testid="read-earth">about {n0(Math.round(read.earth.cut / 100) * 100)} {'m\u00b3'} each way, before any layout</dd>
+        {grades && <><dt>Streets</dt><dd data-testid="read-streets">{grades.steep >= 1 ? `${n0(grades.steep)} of ${n0(grades.length)} m steeper than ${(limit.value * 100).toFixed(1)}%, up to ${(grades.max * 100).toFixed(1)}%` : `all within ${(limit.value * 100).toFixed(1)}%`} on this ground</dd></>}
+      </dl>
+      {read.covered < 0.98 && <p className="muted small">The survey covers {Math.round(read.covered * 100)}% of the site; the rest is not read.</p>}
+      {grades && <p className="muted small">{limit.standard ? 'The grade limit is from the grading standards chosen.' : `${(limit.value * 100).toFixed(1)}% is Plot\u2019s own figure for comparing layouts, not a standard. Choose a road grade standard under grading.`}</p>}
+      <div className="row">
+        {!pond && <button onClick={() => st().addPondAt(read.low.at)} title="Adds a stormwater pond to the block list at the lowest ground. The size stays yours." data-testid="read-pond">Plan a pond at the low point</button>}
+        {steep > 0 && !kept && <button onClick={() => st().keepSteepLand()} title="Streets and lots stay off it" data-testid="read-steep">Keep {ha(steep)} of steep land open</button>}
+      </div>
+    </div>
+  );
+}
+
 /** Site step: import a topographic file, see what was found, and tell Plot the datum, units and layers. */
 export function TopoPanel() {
   const ground = useStore((s) => s.doc.ground);
@@ -141,6 +180,7 @@ export function TopoPanel() {
             {counts && <><dt>Relief</dt><dd data-testid="topo-relief">{counts.minZ.toFixed(2)} to {counts.maxZ.toFixed(2)} m</dd></>}
             <dt>Datum</dt><dd data-testid="topo-datum-line">{ground.datum || 'not recorded'}{ground.verticalOffset ? `, ${ground.verticalOffset > 0 ? '+' : ''}${ground.verticalOffset} m` : ''}</dd>
           </dl>
+          <SiteReadCard />
           <WarningList warnings={warnings} />
           <More id="topo" label="Datum, units and layers"><TopoDetails g={ground} /></More>
         </>

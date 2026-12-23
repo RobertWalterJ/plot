@@ -59,14 +59,16 @@ export function runChecks(c: CheckContext): CheckResult {
     const zWallF = z(tin, wallF), zWallR = z(tin, wallR);
     const d1 = Math.max(f.d1, 0.5);
 
-    // Driveway: street line to the front of the house.
+    // Driveway: street line to the front of the house. A lot on a rear lane has none.
     if (!Number.isNaN(zWallF) && !Number.isNaN(zStreet)) {
       const slope = ((zWallF - zStreet) / d1) * 100;
-      if (slope < 0) push(rb.test('grading.driveway.reverseGrade.max', -slope, `${ref}:driveway`));
-      else push(rb.test('grading.driveway.slope.min', slope, `${ref}:driveway`));
-      push(rb.test('grading.driveway.slope.max', slope, `${ref}:driveway`));
-      push(rb.test('grading.driveway.slope.recommendedMax', slope, `${ref}:driveway`, 'advisory'));
-      lot.grading.drivewaySlope = slope / 100;
+      if (lot.type !== 'FL') {
+        if (slope < 0) push(rb.test('grading.driveway.reverseGrade.max', -slope, `${ref}:driveway`));
+        else push(rb.test('grading.driveway.slope.min', slope, `${ref}:driveway`));
+        push(rb.test('grading.driveway.slope.max', slope, `${ref}:driveway`));
+        push(rb.test('grading.driveway.slope.recommendedMax', slope, `${ref}:driveway`, 'advisory'));
+        lot.grading.drivewaySlope = slope / 100;
+      }
       // Vertical transition across the front yard.
       push(rb.test('grading.transition.vertical.max', Math.abs(zWallF - zStreet), `${ref}:front-yard`));
     }

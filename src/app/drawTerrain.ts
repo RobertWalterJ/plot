@@ -3,7 +3,7 @@
  * labels, flow paths and ponding spots. Drawn over the plan with low opacity
  * and halos so the plan stays legible. Canvas 2D only; no React.
  */
-import type { Grid } from '../terrain/index.ts';
+import { SLOPE_BREAKS, type Grid } from '../terrain/index.ts';
 import type { TerrainResult } from './gradeRun.ts';
 import { labelBox, monoFont, worldToScreen } from './draw.ts';
 import type { View } from './store.ts';
@@ -12,11 +12,11 @@ import type { TerrainView } from './uiStore.ts';
 
 /**
  * Slope classes (rise over run) for the shaded bands. These are display
- * classes chosen to separate flat, gentle, moderate and steep ground; they
- * are not planning standards. Grading checks come from the rulesets.
+ * classes chosen to separate flat, gentle, moderate and steep ground
+ * (plot-design-defaults/terrain.json); they are not planning standards. Grading checks come from the rulesets.
  */
-export const SLOPE_CLASSES = [0.02, 0.05, 0.1, 0.15] as const;
-export const SLOPE_LABELS = ['0 to 2%', '2 to 5%', '5 to 10%', '10 to 15%', 'Over 15%'] as const;
+export const SLOPE_CLASSES = SLOPE_BREAKS;
+export const SLOPE_LABELS: readonly string[] = [...SLOPE_BREAKS, null].map((b, i) => { const lo = Math.round((SLOPE_BREAKS[i - 1] ?? 0) * 100); return b === null ? `Over ${lo}%` : `${lo} to ${Math.round(b * 100)}%`; });
 
 export const slopeClass = (s: number): number => { let k = 0; while (k < SLOPE_CLASSES.length && s >= SLOPE_CLASSES[k]!) k++; return k; };
 

@@ -35,15 +35,37 @@ export interface PatternPreset {
 export const PATTERN_PRESETS = data.presets as unknown as PatternPreset[];
 
 /** Street layout style settings (SPEC 6.1, 22.5): design defaults and observations, never standards. */
+/** 'lots': keep the lots and let grading deal with the slope; 'balanced'; 'land': follow the land. */
+export type SlopeChoice = 'lots' | 'balanced' | 'land';
+
 export interface LayoutSettings {
   /** 'hierarchy': through streets, then crescents, then courts; 'grid'; 'cluster'. */
   style: 'hierarchy' | 'grid' | 'cluster';
   /** Least distance along a street between junctions on opposite sides that do not line up (m). */
   junctionSpacing: number;
+  /** On sloping ground, how much frontage the streets give up to run less steeply (SPEC Phase 16). */
+  slope: SlopeChoice;
   grid: { blockLength: number; orientation: 'site' | 'east-west' | number; tolerance: number };
   cluster: { openSpaceShare: number; featureSetback: number; groupGap: number };
 }
 
 export const LAYOUT_DEFAULTS = (data as unknown as { layout: LayoutSettings }).layout;
+
+/** Lot widths, depths and lanes that suit one way of placing houses (SPEC section 8): precedents with a source, never standards. */
+export interface HouseStyle {
+  id: string;
+  label: string;
+  description: string;
+  source: string;
+  lanes: boolean;
+  /** The street style it is made for, where it needs one. */
+  streets?: LayoutSettings['style'];
+  /** Shares by typology; left out, the mix stays as it is. */
+  mix?: Mix;
+  /** Lot width and depth by typology (m). A typology with no width takes the by-law minimum. */
+  frontage: Record<string, number>;
+  depth: Record<string, number>;
+}
+export const HOUSE_STYLES = (data as unknown as { houseStyles: HouseStyle[] }).houseStyles;
 
 export const findPattern = (id: string) => PATTERN_PRESETS.find((p) => p.id === id);

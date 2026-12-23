@@ -67,6 +67,8 @@
         "m2",
         "count",
         "ratio",
+        "ha",
+        "m3/ha",
         "percent",
         "degrees",
         "none"

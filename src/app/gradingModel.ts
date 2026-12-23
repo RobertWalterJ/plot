@@ -4,13 +4,16 @@
  * standard: the standards come from the loaded rulesets. Pure.
  */
 import type { Pin } from '../grading/index.ts';
+import { sanitiseLid, type LidItem } from '../stormwater/lid.ts';
 
 /** The supporting rulesets a grading run reads, as preset ids (rulesets/index.json). */
-export const GRADING_STANDARDS: readonly { id: string; label: string }[] = [
+export const GRADING_STANDARDS: readonly { id: string; label: string; optional?: true }[] = [
   { id: 'toronto-design-criteria-sewers-watermains/grading', label: 'Lot grading criteria' },
   { id: 'toronto-design-criteria-sewers-watermains/stormwater', label: 'Stormwater design' },
   { id: 'toronto-green-standard/water-balance', label: 'Water balance' },
   { id: 'ontario-406-19/excess-soil', label: 'Excess soil' },
+  // One city's limits: a precedent anywhere else, so off until the person turns it on.
+  { id: 'waterloo-engineering/road-grades', label: 'Road grades (City of Waterloo)', optional: true },
 ];
 
 export interface GradingSettings {
@@ -23,10 +26,12 @@ export interface GradingSettings {
   /** Basement floor to first floor height, m. Null leaves the basement rule unapplied. */
   basementFloorToFirstFloor: number | null;
   fillPerCut: number;
+  /** Low impact development on the plan (SPEC 19.7), each with the person's own dimensions. */
+  lid: LidItem[];
 }
 
 export const defaultGrading = (): GradingSettings => ({
-  pins: [], standardIds: GRADING_STANDARDS.map((s) => s.id), gridCell: 2, ffeAboveGround: 0, basementFloorToFirstFloor: null, fillPerCut: 1,
+  pins: [], standardIds: GRADING_STANDARDS.filter((s) => !s.optional).map((s) => s.id), gridCell: 2, ffeAboveGround: 0, basementFloorToFirstFloor: null, fillPerCut: 1, lid: [],
 });
 
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
@@ -51,6 +56,7 @@ export function mergeGrading(raw: Partial<GradingSettings> | undefined | null): 
     ffeAboveGround: finite(raw.ffeAboveGround) ? raw.ffeAboveGround : b.ffeAboveGround,
     basementFloorToFirstFloor: finite(raw.basementFloorToFirstFloor) && raw.basementFloorToFirstFloor > 0 ? raw.basementFloorToFirstFloor : null,
     fillPerCut: finite(raw.fillPerCut) && raw.fillPerCut > 0 ? raw.fillPerCut : b.fillPerCut,
+    lid: sanitiseLid(raw.lid),
   };
 }
 

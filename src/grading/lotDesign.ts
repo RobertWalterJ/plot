@@ -79,6 +79,8 @@ export interface DesignContext {
   pins: readonly Pin[];
   ground: (x: number, y: number) => number;
   streetZ: (x: number, y: number) => number;
+  /** Level of a rear lane's edge. */
+  laneZ?: (x: number, y: number) => number;
   centrelineZ: (x: number, y: number) => { z: number; roadId: string } | null;
 }
 
@@ -132,6 +134,9 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
   }
   interface Levels { zWR: number; zRidge: number; vR: number; zRm: number }
   const plans: Plan[] = [];
+  const laneAt = (p: Pt) => (ctx.laneZ ?? ctx.streetZ)(p.x, p.y);
+  /** The level a street or lane holds a corner of a lot at, or null where the lot sets its own. */
+  const heldAt = (f: LotFrame, i: number): number | null => { const p = f.ring[i]!; return f.streetVertex[i] ? ctx.streetZ(p.x, p.y) : f.laneVertex[i] ? laneAt(p) : null; };
   const ridgeRequests = new Map<string, number[]>();
 
   for (const f of frames) {
@@ -151,7 +156,9 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
       return ctx.streetZ(f.frontMid.x, f.frontMid.y);
     })();
     const zSmax = streetZs.length ? Math.max(...streetZs) : zSmid;
-    const rearEdges = f.edges.filter((e) => e.role === 'rear');
+    // A lot on a lane has the lane for its rear line.
+    const laned = f.edges.some((e) => e.role === 'lane');
+    const rearEdges = f.edges.filter((e) => e.role === (laned ? 'lane' : 'rear'));
     const longestRear = rearEdges.reduce<typeof rearEdges[number] | null>((b, e) => (!b || e.length > b.length ? e : b), null);
     const rearMid = longestRear ? { x: (longestRear.a.x + longestRear.b.x) / 2, y: (longestRear.a.y + longestRear.b.y) / 2 } : null;
     const vRear = rearMid ? vOf(f, rearMid) : f.depth;
@@ -171,7 +178,10 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
     let type: LotDrainageType = 'FS';
     let typeSource: 'override' | 'rule-based' = 'rule-based';
     const override = params.lotTypeOverrides?.[lotId];
-    if (override) {
+    if (laned) {
+      type = 'FL';
+      if (override && override !== 'FL') g.notes.push('A lot on a lane drains to the street and the lane; the drainage type chosen is not used.');
+    } else if (override) {
       type = override; typeSource = 'override';
       if (override === 'R') g.notes.push('Type R is not modelled; the lot is graded as FS.');
     } else if (rearMax !== null && f.depth - f.d2 > 0.5 && !Number.isNaN(exR) && !Number.isNaN(exRear) && (exR - exRear) / (vRear - f.d2) > rearMax) {
@@ -179,7 +189,7 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
     } else if (!Number.isNaN(exRear) && !Number.isNaN(exFront) && vRear > 0 && (exRear - exFront) / vRear >= sSw) {
       type = 'F';
     }
-    const model: LotDrainageType = type === 'R' ? 'FS' : type;
+    const model: LotDrainageType = type === 'R' || (type === 'FL' && !laned) ? 'FS' : type;
     g.type = type; g.typeSource = typeSource;
 
     // Basement floor limit: the HGL if known, otherwise the default depth below the road centreline.
@@ -239,7 +249,20 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
     };
     let zWR: number, zRidge: number, vR: number, zRm: number;
     let alt: Plan['alt'];
-    if (model === 'F') {
+    if (model === 'FL') {
+      // Water parts beside the house: forward to the street and back to the lane. The high point goes where both
+      // falls need it lowest, and the ground at both walls is raised until the swales reach street and lane.
+      const zLane = laneAt(rearMid!), reach = (zAt: number, run: number) => zAt + depth + sSw * run;
+      vR = Math.min(f.d2, Math.max(f.d1, vRear / 2 + (zLane - zSmax) / (2 * sSw)));
+      zRidge = Math.max(reach(zSmax, vR), reach(zLane, vRear - vR));
+      const low = zLane + depth + sSw * (vRear - f.d2) + sy * sc, high = zLane + (rearMax ?? Infinity) * (vRear - f.d2);
+      zWR = Number.isNaN(exR) ? low : Math.max(low, Math.min(exR, high));
+      const part = f.d2 > f.d1 ? (vR - f.d1) / (f.d2 - f.d1) : 0, lift = Math.max(0, zRidge + sy * sc - lerp(zPad, zWR, part));
+      if (!ffePin) zPad += lift;
+      zWR += lift;
+      zRidge = lerp(zPad, zWR, part) - sy * sc; zRm = zLane;
+      g.notes.push('On a rear lane: the lot drains to the street in front and to the lane behind. The garage floor follows the lane and is not modelled.');
+    } else if (model === 'F') {
       zWR = Math.max(zPad + sSw * (f.d2 - f.d1), needF);
       // Back-to-front: the ridge is at the rear lot line, which falls away from the rear wall like any yard.
       vR = vRear; zRm = zWR - sy * (vRear - f.d2); zRidge = zRm - sy * sc;
@@ -259,7 +282,7 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
       }
     }
     g.padGround = zPad; g.ffe = zPad + ffeAbove; g.rearWallGround = zWR;
-    g.drivewaySlope = (zPad - zSmid) / d1;
+    if (!laned) g.drivewaySlope = (zPad - zSmid) / d1;
     if (hb !== null) g.basementFloor = g.ffe - hb;
     else if (minBasement !== null) g.notes.push('Basement floor not placed: give basementFloorToFirstFloor to apply the basement rule to the first-floor level.');
     plans.push({ f, type: model, typeSource, hasHouse, zPad, zWR, zRidge, vR, zRm, vRear, zSmid, rearMid, g, alt });
@@ -324,20 +347,20 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
     const N = f.ring.length;
     // Street edges: fixed street-line elevations.
     for (const e of f.edges) {
-      if (e.role !== 'street') continue;
-      const na = reg.add(e.a.x, e.a.y, ctx.streetZ(e.a.x, e.a.y), 'street', 'mean', true);
-      const nb = reg.add(e.b.x, e.b.y, ctx.streetZ(e.b.x, e.b.y), 'street', 'mean', true);
+      if (e.role !== 'street' && e.role !== 'lane') continue;
+      const na = reg.add(e.a.x, e.a.y, heldAt(f, e.ia)!, 'street', 'mean', true);
+      const nb = reg.add(e.b.x, e.b.y, heldAt(f, e.ib)!, 'street', 'mean', true);
+      if (e.role === 'lane') { lines.push({ id: `lane:${lotId}:${e.ia}`, kind: 'lotLine', nodes: [na.key, nb.key], closed: false, lotId }); continue; }
       lines.push({ id: `front:${lotId}:${e.ia}`, kind: 'front', nodes: [na.key, nb.key], closed: false, lotId });
       if (!streetNodes.includes(na.key)) streetNodes.push(na.key);
       if (!streetNodes.includes(nb.key)) streetNodes.push(nb.key);
     }
     if (!pl.hasHouse) {
       for (const e of f.edges) {
-        if (e.role === 'street') continue;
-        const za = f.streetVertex[e.ia] ? ctx.streetZ(e.a.x, e.a.y) : ctx.ground(e.a.x, e.a.y);
-        const zb = f.streetVertex[e.ib] ? ctx.streetZ(e.b.x, e.b.y) : ctx.ground(e.b.x, e.b.y);
-        const na = f.streetVertex[e.ia] ? reg.add(e.a.x, e.a.y, za, 'street', 'mean', true) : reg.add(e.a.x, e.a.y, za, 'lotLine');
-        const nb = f.streetVertex[e.ib] ? reg.add(e.b.x, e.b.y, zb, 'street', 'mean', true) : reg.add(e.b.x, e.b.y, zb, 'lotLine');
+        if (e.role === 'street' || e.role === 'lane') continue;
+        const ha = heldAt(f, e.ia), hb = heldAt(f, e.ib), za = ha ?? ctx.ground(e.a.x, e.a.y), zb = hb ?? ctx.ground(e.b.x, e.b.y);
+        const na = ha !== null ? reg.add(e.a.x, e.a.y, za, 'street', 'mean', true) : reg.add(e.a.x, e.a.y, za, 'lotLine');
+        const nb = hb !== null ? reg.add(e.b.x, e.b.y, zb, 'street', 'mean', true) : reg.add(e.b.x, e.b.y, zb, 'lotLine');
         lines.push({ id: `lotline:${lotId}:${e.ia}`, kind: 'lotLine', nodes: [na.key, nb.key], closed: false, lotId });
       }
       lots.push({ frame: f, grading: pl.g, houseNodes, streetNodes, rearNodes, type: pl.type, vRear: pl.vRear, zPad: null, zWR: null });
@@ -384,7 +407,8 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
     // Vertex claims on side and rear edges.
     const vertexNode = (i: number, kind: 'side' | 'rear'): string => {
       const p = f.ring[i]!;
-      if (f.streetVertex[i]) return reg.add(p.x, p.y, ctx.streetZ(p.x, p.y), 'street', 'mean', true).key;
+      const held = heldAt(f, i);
+      if (held !== null) return reg.add(p.x, p.y, held, 'street', 'mean', true).key;
       const isRearCorner = f.edges[i]!.role === 'rear' || f.edges[(i + N - 1) % N]!.role === 'rear';
       if (isRearCorner) {
         const g = pl.type === 'F' ? zRidge : rearGround(p);

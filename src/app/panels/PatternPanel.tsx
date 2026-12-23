@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { findPattern, PATTERN_PRESETS } from '../../principles/presets.ts';
+import { findPattern, HOUSE_STYLES, PATTERN_PRESETS, type SlopeChoice } from '../../principles/presets.ts';
 import { defaultPresetIds } from '../docmodel.ts';
-import { patchPrinciples } from '../pattern.ts';
+import { houseStyleOf, patchPrinciples } from '../pattern.ts';
 import { roadClasses } from '../rulesets.ts';
 import { useStore } from '../store.ts';
 
@@ -26,15 +26,37 @@ export function PatternChips() {
   );
 }
 
+/** Ways of placing houses, as chips: lot width, depth and lanes from measured places. */
+export function HouseStyles() {
+  const doc = useStore((s) => s.doc), on = houseStyleOf(doc), style = HOUSE_STYLES.find((s) => s.id === on);
+  return (
+    <section className="panel" data-testid="house-styles">
+      <h2>House style</h2>
+      <div className="chips" role="group" aria-label="House style">
+        {HOUSE_STYLES.map((s) => (
+          <button key={s.id} aria-pressed={on === s.id} className={on === s.id ? 'on' : ''} title={s.description} onClick={() => useStore.getState().applyHouseStylePreset(s.id)} data-testid={`house-style-${s.id}`}>{s.label}</button>
+        ))}
+      </div>
+      {style ? (
+        <>
+          <p className="muted small">{style.description} Propose the streets again so the blocks suit these lots.</p>
+          <details><summary>Where the sizes come from</summary><p className="muted small">{style.source}</p></details>
+        </>
+      ) : <p className="muted small">Sets lot widths, lot depths and lanes from measured places. The by-law still sets the yards.</p>}
+    </section>
+  );
+}
+
 /** Curved patterns propose a collector with crescents and courts, or crescent loops off a street. */
 export function PatternCurves() {
   const doc = useStore((s) => s.doc);
   const message = useStore((s) => s.message);
+  const ground = useStore((s) => !!s.terrain.result);
   const st = useStore.getState;
   const preset = doc.principles.pattern ? findPattern(doc.principles.pattern) : undefined;
   if (!preset?.curve) return null;
   const crescent = preset.streets.kind === 'crescent';
-  const style = doc.principles.layout.style;
+  const { style, slope } = doc.principles.layout;
   return (
     <>
     {!crescent && (
@@ -42,6 +64,16 @@ export function PatternCurves() {
         {LAYOUT_STYLES.map((x) => (
           <button key={x.id} aria-pressed={style === x.id} className={style === x.id ? 'on' : ''} onClick={() => st().setLayoutStyle(x.id)} data-testid={`layout-style-${x.id}`} title={x.title}>{x.label}</button>
         ))}
+      </div>
+    )}
+    {!crescent && ground && (
+      <div data-testid="slope-choice">
+        <p className="muted small">On sloping ground, streets should:</p>
+        <div className="seg" role="group" aria-label="On sloping ground">
+          {SLOPE_CHOICES.map((x) => (
+            <button key={x.id} aria-pressed={slope === x.id} className={slope === x.id ? 'on' : ''} onClick={() => st().setLayoutStyle(style, x.id)} data-testid={`slope-${x.id}`} title={x.title}>{x.label}</button>
+          ))}
+        </div>
       </div>
     )}
     <div className="row" data-testid="pattern-curves">
@@ -58,6 +90,13 @@ const LAYOUT_STYLES: { id: 'hierarchy' | 'grid' | 'cluster'; label: string; titl
   { id: 'hierarchy', label: 'Hierarchy', title: 'Through streets between the access points first, then crescents, then courts for what is left.' },
   { id: 'grid', label: 'Grid', title: 'Streets two lot depths apart one way and a block length apart the other.' },
   { id: 'cluster', label: 'Cluster', title: 'The hierarchy around central greens and a landscape edge: more common open space, every park on a street.' },
+];
+
+/** The trade between lots and grading (SPEC Phase 16). */
+const SLOPE_CHOICES: { id: SlopeChoice; label: string; title: string }[] = [
+  { id: 'lots', label: 'Keep the lots', title: 'The most lots. Grading cuts and fills to make the streets work.' },
+  { id: 'balanced', label: 'Balanced', title: 'Give up some frontage where it saves a good length of steep street.' },
+  { id: 'land', label: 'Follow the land', title: 'Streets run along the contours where they can: less grading, fewer lots.' },
 ];
 
 /** Propose a street grid from the preset spacing, editable. */

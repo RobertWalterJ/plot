@@ -219,9 +219,42 @@
       }
     }
   ],
+  "houseStyles": [
+    {
+      "id": "measured",
+      "label": "Measured suburb",
+      "description": "Lots like the suburbs built from 1998 to 2021: a two-car front garage, a driveway to park on and a deep back yard.",
+      "source": "City of Guelph open data, 5,700 detached houses matched to their lots (December 2026): 6 m to the house, 17.4 m of house and a 10 m back yard on an 11 m lot. The shares are the homes counted: 5,700 detached, about 1,100 semi and 1,400 townhouse. No lot width was measured for semis and townhouses, so theirs is the by-law minimum. Contains information licensed under the Open Government Licence, City of Guelph.",
+      "lanes": false,
+      "mix": { "detached": 70, "semi": 13, "town": 17 },
+      "frontage": { "detached": 11 },
+      "depth": { "detached": 33, "semi": 33, "town": 33 }
+    },
+    {
+      "id": "compact",
+      "label": "Compact 2025",
+      "description": "Shallower lots with a smaller back yard, as in new plans. The by-law's rear yard still applies and may call for a shorter house.",
+      "source": "One 2025 draft plan in Oakville: garage 6.05 m from the street and back yards of 4.7 to 4.9 m, plus the middle house depth measured for each lot width (16.0 m, 16.9 m and 14.8 m). One project's own numbers, not a standard. The shares are a design default.",
+      "lanes": false,
+      "mix": { "detached": 30, "semi": 30, "town": 40 },
+      "frontage": { "detached": 10.7, "semi": 7.9, "town": 7.6 },
+      "depth": { "detached": 27, "semi": 28, "town": 26 }
+    },
+    {
+      "id": "lane",
+      "label": "Rear lanes",
+      "description": "Porches near the street and garages on a lane behind, on a grid of streets. No driveway crosses the front.",
+      "source": "Lots measured in Cornell, Markham: 6.0 m and 9.2 m wide and 33 m deep. Map data from OpenStreetMap contributors (ODbL). No width was found for semis, so theirs is the by-law minimum, and the mix stays as you have it.",
+      "lanes": true,
+      "streets": "grid",
+      "frontage": { "detached": 9.2, "town": 6 },
+      "depth": { "detached": 33, "semi": 33, "town": 33 }
+    }
+  ],
   "layout": {
     "style": "hierarchy",
     "junctionSpacing": 60,
+    "slope": "balanced",
     "grid": {
       "blockLength": 120,
       "orientation": "site",

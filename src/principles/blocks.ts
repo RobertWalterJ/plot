@@ -11,7 +11,7 @@
  * strips too thin for a row of lots. A block that fits nowhere is reported, never dropped in silence. Pure functions;
  * sizes are arguments (rulesets/plot-design-defaults/blocks.json).
  */
-import { bounds, difference, intersection, lineLength, offset, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { bounds, difference, intersection, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { alongLine, distToLine } from './curvilinear.ts';
 
 export const BLOCK_USES = ['commercial', 'mixed_use', 'apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse', 'park', 'school', 'stormwater', 'future', 'undecided'] as const;
@@ -52,6 +52,8 @@ export interface BlockSite {
   lotDepth: number;
   /** Where the blocks gather, in place of the busiest way in (the cluster style's centre). */
   centre?: Pt;
+  /** Where water leaves the site, the best place for a pond first (SPEC Phase 16). */
+  low?: readonly Pt[];
 }
 
 /** Search settings. None is a planning standard. */
@@ -90,6 +92,8 @@ export const BLOCK_SEARCH = {
   bow: 0.06,
   /** Most the front of a block may be off the street at its middle (radians): past this it stands across a corner. */
   skew: 0.03,
+  /** How many times more distance from low ground counts for a pond than distance does for other blocks: land uphill of the site's water cannot serve it. */
+  lowGround: 8,
   /** Most a merged block of a grid may be over the asked area, as a share. */
   over: 0.6,
 } as const;
@@ -108,7 +112,11 @@ export const isLarge = (ask: BlockAsk, lotDepth: number) => ask.area > BLOCK_SEA
 const thin = (land: readonly Polygon[], d: number) => (land.length ? totalArea(land) - totalArea(intersection(offset(offset(land, -0.4 * d), 0.4 * d), land)) : 0);
 
 /** The asks in the order they choose: those with a location from the person, then by use. */
-const inOrder = (asks: readonly BlockAsk[]) => [...asks].sort((a, b) => Number(!!b.at) - Number(!!a.at) || ORDER.indexOf(a.use) - ORDER.indexOf(b.use));
+const inOrder = (asks: readonly BlockAsk[], low = false) => {
+  // Water only runs downhill: with ground levels a pond chooses before the uses that could go elsewhere.
+  const rank = (a: BlockAsk) => (low && a.use === 'stormwater' ? -1 : ORDER.indexOf(a.use));
+  return [...asks].sort((a, b) => Number(!!b.at) - Number(!!a.at) || rank(a) - rank(b));
+};
 
 /** How far a place is from where a use wants to be (m). */
 function awayFrom(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] = []): (m: Pt) => number {
@@ -117,6 +125,7 @@ function awayFrom(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] =
   const entry = at.entries.find((e) => at.streets.some((s) => s.main && distToLine(e, s.line) < s.width)) ?? at.entries[0];
   const busy = placed.filter((p) => MAIN_ONLY.includes(p.use) && p.use !== 'school').map((p) => middle(p.polygon));
   if (ask.at) return (m) => 4 * dist(m, ask.at!);
+  if (ask.use === 'stormwater' && at.low?.length) { const to = at.low[placed.filter((p) => p.use === 'stormwater').length % at.low.length]!; return (m) => BLOCK_SEARCH.lowGround * dist(m, to); }
   if (at.centre && !busy.length) return (m) => dist(m, at.centre!);
   // Beside the shops where there are any, so the step down starts from one place.
   if (BUSY.includes(ask.use) && busy.length) return (m) => Math.min(...busy.map((b) => dist(m, b)));
@@ -128,7 +137,7 @@ function awayFrom(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] =
 }
 
 export function placeBlocks(at: BlockSite, asks: readonly BlockAsk[]): { placed: PlacedBlock[]; missed: BlockAsk[] } {
-  const placed: PlacedBlock[] = [], missed: BlockAsk[] = [], list = inOrder(asks);
+  const placed: PlacedBlock[] = [], missed: BlockAsk[] = [], list = inOrder(asks, !!at.low?.length);
   let free = [...at.free];
   const put = (ask: BlockAsk, polygon: Polygon) => { placed.push({ item: ask.item, use: ask.use, polygon }); free = difference(free, [polygon]); };
   while (list.length) {
@@ -241,9 +250,38 @@ function depthOf(land: Polygon, from: Pt, n: Pt): number {
   return far;
 }
 
+/** Shapes (length over depth) and places along the site edge tried for a pond on low ground. */
+const LOW_SHAPES = [1, 1.5, 2, 2.5, 3, 3.5], LOW_STARTS = [0, 0.25, 0.5, 0.75, 1];
+
+/** Ponds that take the low ground itself: along the site edge there and back from it, where a street still reaches them. */
+function* lowCandidates(at: BlockSite, land: Polygon, ask: BlockAsk): Generator<Candidate> {
+  const ring = at.site.outer;
+  for (const low of at.low ?? []) {
+    // The two site edges nearest the low point: at a corner the pond may lie along either.
+    const edges = ring.map((a, i) => ({ a, b: ring[(i + 1) % ring.length]! })).filter((e) => dist(e.a, e.b) > 1).sort((x, y) => distToLine(low, [x.a, x.b]) - distToLine(low, [y.a, y.b])).slice(0, 2);
+    for (const { a, b } of edges) {
+      const l = dist(a, b), u = pt((b.x - a.x) / l, (b.y - a.y) / l), left = pt(-u.y, u.x), t0 = (low.x - a.x) * u.x + (low.y - a.y) * u.y;
+      const n = pointInPolygon(pt((a.x + b.x) / 2 + left.x, (a.y + b.y) / 2 + left.y), at.site) ? left : pt(-left.x, -left.y);
+      for (const shape of LOW_SHAPES) for (const start of LOW_STARTS) {
+        const cutAt = (k: number) => {
+          const deep = Math.sqrt(ask.area / shape) * k, f = deep * shape, x0 = t0 - start * f;
+          const q = (x: number, y: number) => pt(a.x + u.x * x + n.x * y, a.y + u.y * x + n.y * y);
+          return { f, deep, got: intersection([polygon([q(x0, -1), q(x0 + f, -1), q(x0 + f, deep), q(x0, deep)])], [land]).sort((x, y) => polygonArea(y) - polygonArea(x))[0] };
+        };
+        let k = 1, c = cutAt(k);
+        for (let pass = 0; pass < 8 && c.got && Math.abs(polygonArea(c.got) - ask.area) > BLOCK_SEARCH.area * ask.area && k < 2; pass++) { k *= Math.sqrt(ask.area / polygonArea(c.got)); c = cutAt(k); }
+        const { got, f, deep } = c;
+        if (!got || got.holes.length || Math.abs(polygonArea(got) - ask.area) > BLOCK_SEARCH.area * ask.area || polygonArea(got) < BLOCK_SEARCH.hull * hullArea(got.outer) || hidden(at, got) > 0.5) continue;
+        yield { polygon: got, front: f, depth: deep };
+      }
+    }
+  }
+}
+
 /** Blocks of the asked area on one piece of land, each square to a street it fronts. A place `dear` turns down (by its middle, before it is cut) is skipped. */
 function* candidates(at: BlockSite, land: Polygon, ask: BlockAsk, dear: (m: Pt) => boolean): Generator<Candidate> {
   const d = at.lotDepth, S = BLOCK_SEARCH, bb = bounds(land.outer), longest = ask.depth ? S.ribbon : S.shape[1];
+  if (ask.use === 'stormwater' && at.low?.length && !ask.at) yield* lowCandidates(at, land, ask);
   const streets = MAIN_ONLY.includes(ask.use) && at.streets.some((s) => s.main) ? at.streets.filter((s) => s.main) : at.streets;
   for (const s of streets) {
     const total = lineLength(s.line), half = s.width / 2;
