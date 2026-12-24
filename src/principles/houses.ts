@@ -401,6 +401,11 @@ function rearGarage(site: Site, spot: Spot, side: Side, p: HouseParams): Rear | 
   return null;
 }
 
+/** House widths are cut down to the whole centimetre, so room for one is asked for with a centimetre to spare. */
+const CENTIMETRE = 0.01;
+/** The least room for the narrowest attached home with a garage in its front: a narrow garage and a front door beside it (m). */
+export const narrowestAttached = (p: HouseParams = DEFAULTS): number => p['garage.narrow'] + p['entry.narrow'] + CENTIMETRE;
+
 /** Whether any house in the library stands on a lot inside its yards. The lot cutter asks this of the lots it makes. */
 export function takesHouse(lot: HouseLot, p: HouseParams = DEFAULTS): boolean {
   if (!HOUSE_KINDS.includes(lot.kind)) return true;

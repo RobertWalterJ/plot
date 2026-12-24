@@ -5,7 +5,7 @@
   "jurisdiction": "City of Hamilton, Ontario",
   "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
   "sourceVersion": "June 2026",
-  "review": "Guidelines of the collector, not law. A value not met is a warning.",
+  "review": "Not confirmed as in force: the document applies only from the date Council endorses it, and no endorsement date was found. Shown as notes; Plot uses its defaults until it is confirmed.",
   "rules": [
     {
       "id": "waste.route.width",
@@ -19,7 +19,7 @@
         "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
       },
       "value": 6,
-      "status": "transcribed",
+      "status": "open-question",
       "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
     },
     {
@@ -34,7 +34,7 @@
         "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
       },
       "value": 12,
-      "status": "transcribed",
+      "status": "open-question",
       "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
     },
     {
@@ -49,7 +49,7 @@
         "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
       },
       "value": 8,
-      "status": "transcribed",
+      "status": "open-question",
       "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
     },
     {
@@ -64,7 +64,7 @@
         "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
       },
       "value": 4.4,
-      "status": "transcribed",
+      "status": "open-question",
       "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
     },
     {
@@ -79,7 +79,7 @@
         "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
       },
       "value": 34,
-      "status": "transcribed",
+      "status": "open-question",
       "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
     },
     {
@@ -94,7 +94,7 @@
         "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
       },
       "value": 50,
-      "status": "transcribed",
+      "status": "open-question",
       "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document. The rule is a round trip of 100 m, entered here as 50 m one way."
     }
   ]

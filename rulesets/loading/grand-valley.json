@@ -1,0 +1,106 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "loading/grand-valley",
+  "name": "Town of Grand Valley: loading spaces",
+  "jurisdiction": "Town of Grand Valley, Ontario",
+  "document": "Town of Grand Valley Zoning By-law 2009-10",
+  "sourceVersion": "October 31, 2026",
+  "review": "Applies to commercial and industrial buildings. No loading rule for homes, no clear height and no distance from homes was found.",
+  "rules": [
+    {
+      "id": "loading.count.space",
+      "title": "Loading space: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'shops' for shop floor, 'homes' for apartments. Other kinds have no case, so no rule."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "unit": "m2",
+          "description": "Shop floor area."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes in the building."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 3, s. 4.10 (PDF p. 49)",
+        "text": "Commercial and industrial buildings: less than 280 m2 none; 281 to 2,300 m2 one; 2,301 to 10,000 m2 two; over that two plus one for each additional 10,000 m2.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'shops' && floor <= 280",
+          "value": 0
+        },
+        {
+          "when": "use == 'shops' && floor <= 2300",
+          "value": 1
+        },
+        {
+          "when": "use == 'shops' && floor <= 10000",
+          "value": 2
+        },
+        {
+          "when": "use == 'shops' && floor > 10000",
+          "expr": "2 + ceil((floor - 10000) / 10000)"
+        }
+      ],
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
+    },
+    {
+      "id": "loading.space.length",
+      "title": "Loading space: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "s. 4.10.3 (PDF p. 49)",
+        "text": "At least 3.5 m wide and 9 m long.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "value": 9,
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
+    },
+    {
+      "id": "loading.space.width",
+      "title": "Loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "s. 4.10.3 (PDF p. 49)",
+        "text": "At least 3.5 m wide and 9 m long.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "value": 3.5,
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
+    },
+    {
+      "id": "loading.aisle",
+      "title": "Driveway to a loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "s. 4.10.4 (PDF p. 49)",
+        "text": "Unobstructed driveways or passageways at least 6 m wide.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "value": 6,
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
+    }
+  ]
+}

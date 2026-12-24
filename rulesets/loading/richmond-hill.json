@@ -1,0 +1,118 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "loading/richmond-hill",
+  "name": "City of Richmond Hill: loading spaces",
+  "jurisdiction": "City of Richmond Hill, Ontario",
+  "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+  "sourceVersion": "Office consolidation, August 31, 2026",
+  "review": "No distance from homes was found. A loading space in a yard beside a street must be screened to at least 1.5 m.",
+  "rules": [
+    {
+      "id": "loading.count.space",
+      "title": "Loading space: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'shops' for shop floor, 'homes' for apartments. Other kinds have no case, so no rule."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "unit": "m2",
+          "description": "Shop floor area."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes in the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "Table 10.5A (PDF p. 100)",
+        "text": "Dwelling units: 0 to 30 none, 31 to 399 one, 400 or more two. Non-residential floor: less than 500 m2 none, 500 to 2,322 one, 2,323 to 9,290 two, one more for every additional 9,290 m2.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'homes' && homes <= 30",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes' && homes < 400",
+          "value": 1
+        },
+        {
+          "when": "use == 'homes' && homes >= 400",
+          "value": 2
+        },
+        {
+          "when": "use == 'shops' && floor < 500",
+          "value": 0
+        },
+        {
+          "when": "use == 'shops' && floor < 2323",
+          "value": 1
+        },
+        {
+          "when": "use == 'shops' && floor <= 9290",
+          "value": 2
+        },
+        {
+          "when": "use == 'shops' && floor > 9290",
+          "expr": "2 + ceil((floor - 9290) / 9290)"
+        }
+      ],
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
+    },
+    {
+      "id": "loading.space.length",
+      "title": "Loading space: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "s. 10.10.1(3) (PDF p. 99)",
+        "text": "At least 4 m wide and 13 m long, with 6.5 m overhead.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "value": 13,
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
+    },
+    {
+      "id": "loading.space.width",
+      "title": "Loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "s. 10.10.1(3) (PDF p. 99)",
+        "text": "At least 4 m wide and 13 m long, with 6.5 m overhead.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "value": 4,
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
+    },
+    {
+      "id": "loading.space.height",
+      "title": "Loading space: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "s. 10.10.1(3) (PDF p. 99)",
+        "text": "At least 4 m wide and 13 m long, with 6.5 m overhead.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "value": 6.5,
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
+    }
+  ]
+}

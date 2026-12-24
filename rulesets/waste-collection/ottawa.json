@@ -1,0 +1,46 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "waste-collection/ottawa",
+  "name": "City of Ottawa: waste storage",
+  "jurisdiction": "City of Ottawa, Ontario",
+  "document": "City of Ottawa Zoning By-law 2026-50, Part 2",
+  "sourceVersion": "Read December 2026",
+  "review": "By-law rules on storage. No collection route standard was read. Outdoor storage reached from a parking lot needs a 2 m screen; in a lot of 50 or more spaces it stands 9 m from a street and 3 m from other lot lines.",
+  "rules": [
+    {
+      "id": "waste.storage.area",
+      "title": "Waste storage area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes that share the bins."
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa Zoning By-law 2026-50, Part 2",
+        "clause": "Table 217 (PDF p. 26)",
+        "text": "Homes: under 6 none, 6 to 10 homes 5 m2, more than 10 homes 10 m2. The by-law warns this may be too small for City collection above 10 homes.",
+        "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50"
+      },
+      "cases": [
+        {
+          "when": "homes < 6",
+          "value": 0
+        },
+        {
+          "when": "homes <= 10",
+          "value": 5
+        },
+        {
+          "when": "homes > 10",
+          "value": 10
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    }
+  ]
+}

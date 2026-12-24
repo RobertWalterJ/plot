@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { walk } from '../../core/zones.ts';
 import type { MixBasis, Typology } from '../../generators/lots/index.ts';
+import { zoneOf, zonesFor } from '../../generators/lots/zones.ts';
 import { addTypology, defaultPresetIds, patchTypology, removeTypology } from '../docmodel.ts';
 import { frontageRange } from '../frontage.ts';
 import { loadCombined } from '../rulesets.ts';
@@ -31,6 +32,16 @@ export function MixPanel() {
       return Object.fromEntries(mix.typologies.map((t) => [t.id, frontageRange(rules, t, anyRelief, { settings: doc.settings })]));
     } catch { return {}; }
   }, [doc, mix.typologies, anyRelief, rev]);
+  const { zones, zoneNow, labels } = useMemo(() => {
+    try {
+      const rules = loadCombined(defaultPresetIds(doc));
+      return {
+        zones: Object.fromEntries(mix.typologies.map((t) => { const own = zonesFor(rules, t), now = zoneOf(rules, t); return [t.id, own.length && !own.includes(now) ? [now, ...own] : own]; })) as Record<string, string[]>,
+        zoneNow: Object.fromEntries(mix.typologies.map((t) => [t.id, zoneOf(rules, t)])) as Record<string, string>,
+        labels: !!rules.rules.get('lot.frontage.min')?.rule.inputs?.some((i) => i.name === 'labelFrontage'),
+      };
+    } catch { return { zones: {} as Record<string, string[]>, zoneNow: {} as Record<string, string>, labels: true }; }
+  }, [doc, mix.typologies, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = mix.typologies.reduce((s, t) => s + Math.max(0, t.share), 0) || 1;
 
   const patch = (t: Typology, p: Partial<Typology>) => setMix('Edit typology', patchTypology(mix, t.id, p), `mix:${t.id}:${Object.keys(p).join(',')}`);
@@ -54,7 +65,9 @@ export function MixPanel() {
             <Num label={`Share (${Math.round((Math.max(0, t.share) / total) * 100)}%)`} value={t.share} onChange={(v) => patch(t, { share: v ?? 0 })} testid={`share-${t.id}`} />
             <label className="field">
               <span>Zone</span>
-              <input value={t.zone} onChange={(e) => patch(t, { zone: e.target.value.toUpperCase() })} />
+              {zones[t.id]?.length
+                ? <select value={zoneNow[t.id]} onChange={(e) => patch(t, { zone: e.target.value })} data-testid={`zone-${t.id}`}>{zones[t.id]!.map((z) => <option key={z} value={z}>{z}</option>)}</select>
+                : <input value={t.zone} onChange={(e) => patch(t, { zone: e.target.value.toUpperCase() })} />}
             </label>
             {t.kind === 'townhouse' && (
               <>
@@ -62,8 +75,8 @@ export function MixPanel() {
                 <Num label="Units per row, max" min={1} step="1" value={t.unitsPerRow?.max} onChange={(v) => patch(t, { unitsPerRow: { min: Math.min(v ?? 1, t.unitsPerRow?.min ?? 1), max: v ?? 1 } })} />
               </>
             )}
-            <Num label="Zone label frontage (m)" value={t.labelFrontage} onChange={(v) => patch(t, { labelFrontage: v })} />
-            <Num label={`Zone label area (m\u00b2)`} value={t.labelArea} onChange={(v) => patch(t, { labelArea: v })} />
+            {labels && <Num label="Zone label frontage (m)" value={t.labelFrontage} onChange={(v) => patch(t, { labelFrontage: v })} />}
+            {labels && <Num label={`Zone label area (m\u00b2)`} value={t.labelArea} onChange={(v) => patch(t, { labelArea: v })} />}
           </div>
           {ranges[t.id] && (() => {
             const r = ranges[t.id]!;
@@ -91,7 +104,7 @@ export function MixPanel() {
           <div className="row"><button onClick={() => setMix('Remove typology', removeTypology(mix, t.id), `rm:${t.id}`)} disabled={mix.typologies.length <= 1}>Remove</button></div>
         </fieldset>
       ))}
-      <p className="muted small">Zone label values come from the Zoning By-law Map for the parcel. Leave them blank when the map shows none.</p>
+      {labels && <p className="muted small">Zone label values come from the Zoning By-law Map for the parcel. Leave them blank when the map shows none.</p>}
       <div className="row">
         <button onClick={() => setMix('Add typology', addTypology(mix, 'detached'), `add:${Date.now()}`)}>Add detached</button>
         <button onClick={() => setMix('Add typology', addTypology(mix, 'semi-detached'), `add:${Date.now()}`)}>Add semi</button>

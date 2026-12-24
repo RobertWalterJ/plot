@@ -1,4 +1,5 @@
 import type { Typology } from '../generators/lots/index.ts';
+import { inZones } from '../generators/lots/zones.ts';
 import { resolve, type Citation, type LoadedRuleset, type ResolveOptions } from '../rules/index.ts';
 
 export interface FrontageRange {
@@ -12,7 +13,7 @@ export interface FrontageRange {
 
 /** Inputs the lot generator gives the frontage rule for a typology. */
 export const frontageInputs = (t: Typology) => ({
-  zone: t.zone, typology: t.kind, labelFrontage: t.labelFrontage ?? 0, labelArea: t.labelArea ?? 0,
+  zone: t.zone, typology: t.kind, position: 'interior', labelFrontage: t.labelFrontage ?? 0, labelArea: t.labelArea ?? 0,
   individualDriveway: t.individualDriveway ?? true, overlayCoverage: t.overlayCoverage ?? 0,
 });
 
@@ -20,7 +21,7 @@ export const frontageInputs = (t: Typology) => ({
 export function frontageRange(rules: LoadedRuleset, t: Typology, relief: boolean, opts: ResolveOptions = {}): FrontageRange | null {
   if (!rules.rules.has('lot.frontage.min')) return null;
   try {
-    const r = resolve(rules, 'lot.frontage.min', frontageInputs(t), { settings: opts.settings });
+    const r = resolve(rules, 'lot.frontage.min', frontageInputs(inZones(rules, [t])[0]!), { settings: opts.settings });
     return { min: r.value, citation: r.citation, lo: relief ? r.value / 2 : r.value, hi: r.value * 2 };
   } catch {
     return null;

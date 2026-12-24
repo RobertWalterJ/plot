@@ -22,6 +22,7 @@ export function check(req: Requirement, provided: number, geometryRef: string): 
     provided,
     delta: provided - req.value,
     geometryRef,
+    ...(req.status === 'open-question' ? { unconfirmed: true as const } : {}),
   };
 }
 

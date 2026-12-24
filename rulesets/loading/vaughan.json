@@ -1,0 +1,423 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "loading/vaughan",
+  "name": "City of Vaughan: loading spaces",
+  "jurisdiction": "City of Vaughan, Ontario",
+  "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+  "sourceVersion": "2021 text",
+  "review": "Not confirmed: the 2021 text, read by a separate study; later amendments were not checked. Shown as notes; no plan fails on them.",
+  "rules": [
+    {
+      "id": "loading.count.typeA",
+      "title": "Type A loading space: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'shops' for shop floor, 'homes' for apartments. Other kinds have no case, so no rule."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "unit": "m2",
+          "description": "Shop floor area."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes in the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Tables 6-17 and 6-18",
+        "text": "Commercial floor: 0 to 499 m2 none; 500 to 1,999 one B; 2,000 to 4,999 two B; 5,000 to 9,999 three B; 10,000 to 19,999 one A and three B; 20,000 or more one A, three B and one C. Apartments: 0 to 30 none; 31 to 399 one D; 400 or more one D and one C.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'shops' && floor < 10000",
+          "value": 0
+        },
+        {
+          "when": "use == 'shops' && floor < 20000",
+          "value": 1
+        },
+        {
+          "when": "use == 'shops' && floor >= 20000",
+          "value": 1
+        },
+        {
+          "when": "use == 'homes' && homes < 31",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes' && homes < 400",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes' && homes >= 400",
+          "value": 0
+        }
+      ],
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.count.typeB",
+      "title": "Type B loading space: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'shops' for shop floor, 'homes' for apartments. Other kinds have no case, so no rule."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "unit": "m2",
+          "description": "Shop floor area."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes in the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Tables 6-17 and 6-18",
+        "text": "Commercial floor: 0 to 499 m2 none; 500 to 1,999 one B; 2,000 to 4,999 two B; 5,000 to 9,999 three B; 10,000 to 19,999 one A and three B; 20,000 or more one A, three B and one C. Apartments: 0 to 30 none; 31 to 399 one D; 400 or more one D and one C.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'shops' && floor < 500",
+          "value": 0
+        },
+        {
+          "when": "use == 'shops' && floor < 2000",
+          "value": 1
+        },
+        {
+          "when": "use == 'shops' && floor < 5000",
+          "value": 2
+        },
+        {
+          "when": "use == 'shops' && floor < 20000",
+          "value": 3
+        },
+        {
+          "when": "use == 'shops' && floor >= 20000",
+          "value": 3
+        },
+        {
+          "when": "use == 'homes' && homes < 31",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes' && homes < 400",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes' && homes >= 400",
+          "value": 0
+        }
+      ],
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.count.typeC",
+      "title": "Type C loading space: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'shops' for shop floor, 'homes' for apartments. Other kinds have no case, so no rule."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "unit": "m2",
+          "description": "Shop floor area."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes in the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Tables 6-17 and 6-18",
+        "text": "Commercial floor: 0 to 499 m2 none; 500 to 1,999 one B; 2,000 to 4,999 two B; 5,000 to 9,999 three B; 10,000 to 19,999 one A and three B; 20,000 or more one A, three B and one C. Apartments: 0 to 30 none; 31 to 399 one D; 400 or more one D and one C.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'shops' && floor < 20000",
+          "value": 0
+        },
+        {
+          "when": "use == 'shops' && floor >= 20000",
+          "value": 1
+        },
+        {
+          "when": "use == 'homes' && homes < 31",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes' && homes < 400",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes' && homes >= 400",
+          "value": 1
+        }
+      ],
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.count.typeD",
+      "title": "Type D loading space: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'shops' for shop floor, 'homes' for apartments. Other kinds have no case, so no rule."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "unit": "m2",
+          "description": "Shop floor area."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes in the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Tables 6-17 and 6-18",
+        "text": "Commercial floor: 0 to 499 m2 none; 500 to 1,999 one B; 2,000 to 4,999 two B; 5,000 to 9,999 three B; 10,000 to 19,999 one A and three B; 20,000 or more one A, three B and one C. Apartments: 0 to 30 none; 31 to 399 one D; 400 or more one D and one C.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'shops' && floor < 20000",
+          "value": 0
+        },
+        {
+          "when": "use == 'shops' && floor >= 20000",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes' && homes < 31",
+          "value": 0
+        },
+        {
+          "when": "use == 'homes' && homes < 400",
+          "value": 1
+        },
+        {
+          "when": "use == 'homes' && homes >= 400",
+          "value": 1
+        }
+      ],
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeA.length",
+      "title": "Type A loading space: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 17,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeA.width",
+      "title": "Type A loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 3.5,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeA.height",
+      "title": "Type A loading space: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 4.4,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeB.length",
+      "title": "Type B loading space: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 11,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeB.width",
+      "title": "Type B loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 3.5,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeB.height",
+      "title": "Type B loading space: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 4.0,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeC.length",
+      "title": "Type C loading space: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 6,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeC.width",
+      "title": "Type C loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 3.5,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeC.height",
+      "title": "Type C loading space: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 3.0,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeD.length",
+      "title": "Type D loading space: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 13,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeD.width",
+      "title": "Type D loading space: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 4,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    },
+    {
+      "id": "loading.typeD.height",
+      "title": "Type D loading space: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-16",
+        "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+      },
+      "value": 6.1,
+      "status": "open-question",
+      "notes": "Not confirmed. Later amendments were not checked."
+    }
+  ]
+}

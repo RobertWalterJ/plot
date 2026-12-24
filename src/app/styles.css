@@ -454,3 +454,5 @@ details.quiet.group > summary { cursor: pointer; font-family: var(--font-mono); 
 .facts-table td:not(:first-child) { font-family: var(--font-mono); }
 @media (max-width: 700px) { .hint.measure { top: 8px; } }
 @media (pointer: coarse) { .plan-menu > button { padding: 11px 10px; } }
+
+.unconfirmed { font-weight: 600; }

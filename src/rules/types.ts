@@ -46,6 +46,8 @@ export interface RuleCase {
   /** Citation for this case, if narrower than the rule's own. */
   citation?: Citation;
   note?: string;
+  /** Status of this case, where it differs from the rule's own. */
+  status?: RuleStatus;
 }
 
 export interface Rounding {
@@ -127,4 +129,6 @@ export interface Violation {
   /** provided minus required: negative for a shortfall under a min rule. */
   delta: number;
   geometryRef: string;
+  /** The rule is not confirmed (`open-question`): shown with a warning, and never a reason to fail. */
+  unconfirmed?: true;
 }

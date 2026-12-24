@@ -1,0 +1,116 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "waste-collection/waterloo-region",
+  "name": "Region of Waterloo: waste collection",
+  "jurisdiction": "Region of Waterloo, Ontario",
+  "document": "Region of Waterloo Waste Collection Requirements for Residential Service",
+  "sourceVersion": "Effective March 2026",
+  "review": "Guidelines of the collector, not law. A value not met is a warning. The Region collects from houses and from buildings of 1 to 6 units. Larger buildings and businesses arrange private collection, so confirm these values with the collector. No truck size, slope or container count was found.",
+  "rules": [
+    {
+      "id": "waste.route.width",
+      "title": "Truck route: road width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Waterloo Waste Collection Requirements for Residential Service",
+        "clause": "Table 1 (PDF p. 6)",
+        "text": "6 m on private and public roads.",
+        "url": "https://www.regionofwaterloo.ca/media/ai2expxj/2025-12-11-region-of-waterloo-waste-collection-requirements-effective-march-2026-aoda.pdf"
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.radius",
+      "title": "Truck route: turning radius at the centre line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Waterloo Waste Collection Requirements for Residential Service",
+        "clause": "Table 1 (PDF p. 6)",
+        "text": "13 m at the centre line, all turns.",
+        "url": "https://www.regionofwaterloo.ca/media/ai2expxj/2025-12-11-region-of-waterloo-waste-collection-requirements-effective-march-2026-aoda.pdf"
+      },
+      "value": 13,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.reverse",
+      "title": "Truck route: longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Waterloo Waste Collection Requirements for Residential Service",
+        "clause": "Table 1 (PDF p. 6); s. 3.2 (PDF p. 9)",
+        "text": "The collection vehicle must exit without reversing.",
+        "url": "https://www.regionofwaterloo.ca/media/ai2expxj/2025-12-11-region-of-waterloo-waste-collection-requirements-effective-march-2026-aoda.pdf"
+      },
+      "value": 0,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.clear",
+      "title": "Truck route: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Waterloo Waste Collection Requirements for Residential Service",
+        "clause": "Table 1 (PDF p. 7)",
+        "text": "7.5 m overhead.",
+        "url": "https://www.regionofwaterloo.ca/media/ai2expxj/2025-12-11-region-of-waterloo-waste-collection-requirements-effective-march-2026-aoda.pdf"
+      },
+      "value": 7.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.turn.circle",
+      "title": "Turning circle: radius",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Waterloo Waste Collection Requirements for Residential Service",
+        "clause": "Appendix B (PDF p. 16)",
+        "text": "Cul-de-sac radius 13.0 m.",
+        "url": "https://www.regionofwaterloo.ca/media/ai2expxj/2025-12-11-region-of-waterloo-waste-collection-requirements-effective-march-2026-aoda.pdf"
+      },
+      "value": 13,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.home.storage.length",
+      "title": "Bin storage for a home with its own door: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Waterloo Waste Collection Requirements for Residential Service",
+        "clause": "Table 2 (PDF p. 10)",
+        "text": "Recommended indoor storage 1.8 x 0.8 m for each unit.",
+        "url": "https://www.regionofwaterloo.ca/media/ai2expxj/2025-12-11-region-of-waterloo-waste-collection-requirements-effective-march-2026-aoda.pdf"
+      },
+      "value": 1.8,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.home.storage.width",
+      "title": "Bin storage for a home with its own door: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Region of Waterloo Waste Collection Requirements for Residential Service",
+        "clause": "Table 2 (PDF p. 10)",
+        "text": "Recommended indoor storage 1.8 x 0.8 m for each unit.",
+        "url": "https://www.regionofwaterloo.ca/media/ai2expxj/2025-12-11-region-of-waterloo-waste-collection-requirements-effective-march-2026-aoda.pdf"
+      },
+      "value": 0.8,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    }
+  ]
+}

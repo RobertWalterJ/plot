@@ -34,7 +34,7 @@ export interface BasemapSettings {
 export const defaultBasemap = (): BasemapSettings => ({ on: false, provider: 'osm', opacity: 0.7, customUrl: '', customAttribution: '' });
 
 /** What the plan draws on request. Each is off until asked for; selection, hover, or a problem can still bring it up. */
-export interface PlanShow { showNumbers: boolean; showEnvelopes: boolean; showCentrelines: boolean; showEdgeDims: boolean; showBlockLabels: boolean; /** Houses on the lots of the mock-up: on until switched off, and drawn only once close enough to read. */ showHouses: boolean }
+export interface PlanShow { showNumbers: boolean; showEnvelopes: boolean; showCentrelines: boolean; showEdgeDims: boolean; showBlockLabels: boolean; /** Buildings, parking and landscape on the lots and blocks of the mock-up: on until switched off, and drawn only once close enough to read. */ showHouses: boolean }
 interface Saved extends PlanShow { theme: ThemePref; kHintSeen: boolean; basemap: BasemapSettings }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;

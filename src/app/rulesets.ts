@@ -9,6 +9,10 @@ export interface Preset {
   label: string;
   kind: RulesetKind;
   default?: boolean;
+  /** The municipality (`TOWNS`) whose standards for blocks go with this by-law. */
+  town?: string;
+  /** What this preset takes from another municipality's by-law because its own is not loaded, said to the user. */
+  borrows?: string;
   /** A user-entered ruleset kept in the browser (files is empty). */
   custom?: boolean;
 }
@@ -16,7 +20,7 @@ export interface Preset {
 const files = import.meta.glob('../../rulesets/*/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 
 /** What each municipality's rules and guides ask of a laid-out block: planting, waste collection, loading and site services, each a ruleset of its own where one was found. */
-export interface Town { id: string; name: string; planting?: string; waste?: string; loading?: string; services?: string }
+export interface Town { id: string; name: string; planting?: string; waste?: string; loading?: string; services?: string; /** What was not found for it, said to the user. */ missing?: string }
 export const TOWNS: Town[] = [...(index.towns as Town[])].sort((a, b) => a.name.localeCompare(b.name));
 /** A town by its id, or by the planting ruleset older projects saved in its place. */
 export const townOf = (id: string | null | undefined): Town | null => TOWNS.find((t) => id && (t.id === id || t.planting === id)) ?? null;
@@ -57,6 +61,15 @@ if (typeof localStorage !== 'undefined') setCustomEntries(loadCustoms());
 
 export const defaultPresetId = (kind: Preset['kind']) =>
   (PRESETS.find((p) => p.kind === kind && p.default) ?? PRESETS.find((p) => p.kind === kind))?.id ?? '';
+
+/**
+ * What changes with the zoning by-law: its options start again, and the municipal standards for blocks follow it, unless
+ * the person chose those of another municipality.
+ */
+export function zoningChange<P extends { planting: string | null }>(doc: { zoningId: string; principles: P }, id: string): { zoningId: string; settings: Record<string, string>; principles?: P } {
+  const now = townOf(doc.principles.planting)?.id ?? null, was = findPreset(doc.zoningId)?.town ?? null, to = findPreset(id)?.town;
+  return { zoningId: id, settings: {}, ...(to && (now === null || now === was) ? { principles: { ...doc.principles, planting: to } } : {}) };
+}
 
 /** Find a preset by id or by an older id it replaced. */
 export const findPreset = (id: string) => allPresets().find((p) => p.id === id || p.aliases?.includes(id));

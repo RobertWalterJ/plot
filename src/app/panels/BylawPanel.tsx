@@ -1,8 +1,10 @@
 import { ServiceDefaults } from './ServiceDefaults.tsx';
 import { useMemo } from 'react';
-import { allPresets, findPreset, loadCombined, TOWNS, townOf } from '../rulesets.ts';
+import { allPresets, findPreset, loadCombined, presetJson, TOWNS, townOf, zoningChange } from '../rulesets.ts';
+import type { Ruleset } from '../../rules/index.ts';
 import { useStore } from '../store.ts';
 import { useUi } from '../uiStore.ts';
+import { LotStandards } from './LotStandards.tsx';
 import { More } from './More.tsx';
 import { QuickZoningPanel } from './YieldPanels.tsx';
 
@@ -30,6 +32,9 @@ export function BylawPanel() {
     }
   }, [doc.zoningId, doc.accessId, doc.engineeringId, rev]);
 
+  const preset = findPreset(doc.zoningId), town = townOf(doc.principles.planting);
+  const unconfirmed = !!preset?.files.length && (presetJson(preset.id) as Ruleset[]).some((r) => r.id.endsWith('/residential-zones') && r.rules.some((x) => x.status === 'open-question' || x.cases?.some((c) => c.status === 'open-question')));
+
   return (
     <section className="panel" aria-label="By-law">
       <h2>By-law</h2>
@@ -40,12 +45,15 @@ export function BylawPanel() {
       {changing && (
         <label className="field">
           <span>Zoning</span>
-          <select value={doc.zoningId} onChange={(e) => run('Zoning', { zoningId: e.target.value, settings: {} }, 'zoning')} data-testid="zoning-select">
+          <select value={doc.zoningId} onChange={(e) => run('Zoning', zoningChange(doc, e.target.value), 'zoning')} data-testid="zoning-select">
             {zoning.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
       )}
+      {preset?.borrows && <p className="note" data-testid="borrows-note">{preset.borrows}</p>}
+      {unconfirmed && <p className="note" data-testid="unconfirmed-note">Some values in this by-law are not confirmed. They guide the layout, but no lot fails on them. Check them with the municipality before relying on them.</p>}
       {combined.error && <p className="note error">{combined.error}</p>}
+      <LotStandards />
       <More id="rules" label="Advanced">
         <label className="field">
           <span>Accessibility</span>
@@ -61,11 +69,12 @@ export function BylawPanel() {
         </label>
         <label className="field" title="The municipality whose planting, waste collection, loading and site service rules the shops, apartment and townhouse blocks keep. Plot's defaults apply where none was found.">
           <span>Municipal standards for development blocks</span>
-          <select value={townOf(doc.principles.planting)?.id ?? ''} onChange={(e) => run('Municipal standards for blocks', { principles: { ...doc.principles, planting: e.target.value || null } }, 'planting')} data-testid="planting-select">
+          <select value={town?.id ?? ''} onChange={(e) => run('Municipal standards for blocks', { principles: { ...doc.principles, planting: e.target.value || null } }, 'planting')} data-testid="planting-select">
             <option value="">Plot defaults</option>
             {TOWNS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
+        {town?.missing && <p className="note" data-testid="town-missing">{town.missing}</p>}
         <ServiceDefaults />
         {example && <p className="note" data-testid="example-note">Right-of-way widths are example values. Replace them with your municipality{'\u2019'}s standards before relying on the layout.</p>}
         {combined.rules && [...combined.rules.options.values()].map((o) => (

@@ -28,14 +28,14 @@ import {
   type ResolveOptions, type Violation,
 } from '../../rules/index.ts';
 import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/spatial.ts';
-import { lotFrontageAtSetback } from './frontage.ts';
+import { lotFrontageBy, type WidthLine } from './frontage.ts';
 import { cleanRing, DEFAULT_SHAPE_PARAMS, measureShape, minInteriorAngle, type ShapeParams } from './shape.ts';
 import { DEFAULT_VALIDITY_PARAMS, UNREACHED, distToRow, fabricFaults, lotFaults, withRowReads } from './validity.ts';
 import { blockStrips, cutStrip, setbackMeasure, sideAt, type Division, type Strip } from './cutter.ts';
 import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
 import { designDefault } from './designDefaults.ts';
-import { takesHouse } from '../../principles/houses.ts';
+import { narrowestAttached, takesHouse } from '../../principles/houses.ts';
 import { blockZones, LotCache, nearEdges, polyText, rowEdges as rowEdgeTexts, rulesKey } from './pieceCache.ts';
 
 export { LotCache };
@@ -168,6 +168,8 @@ export interface Lot {
    * neighbour area ratio, and it stays within the end-lot area target times the median lot of its typology.
    */
   pocket?: boolean;
+  /** The last lot of a townhouse row, where the by-law asks it to be wider than the lots inside the row. */
+  wideEnd?: true;
   /**
    * Took in street land next to it that no lot could be cut from (maintainer decision 2026-12-22: no leftover land in a
    * block comes before the generator's own size and shape targets). The lot is measured again with the land and meets
@@ -253,6 +255,8 @@ export interface LotResult {
 
 /** Options carried through lot building: the ruleset resolve options and the shape tolerances. */
 type BuildOpts = ResolveOptions & {
+  /** The by-law measures a lot that is not square parallel to the chord of its front lot line. */
+  chordWidth?: boolean;
   lanes?: LotInput['lanes'];
   shape: ShapeParams;
   /** Right-of-way polygons, to confirm a front lot line really faces a street. */
@@ -265,7 +269,7 @@ interface EnvelopeResult { envelope: Polygon | null; lines: LotLine[]; keptClear
 
 interface Built { lot: Lot; envelope: (overrides?: readonly LotLineOverride[]) => EnvelopeResult }
 
-interface Sizing { typology: Typology; width: number; module: number }
+interface Sizing { typology: Typology; width: number; module: number; /** How much wider the by-law asks the last lot of a townhouse row to be (m). */ end: number }
 
 /** A lot to place along a strip: its typology and design width, and whether its side walls are open (not shared). */
 interface Slot { t: Typology; width: number; group: number; openStart: boolean; openEnd: boolean }
@@ -612,16 +616,17 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const target = new Map(typologies.map((t) => [t.id, Math.max(0, t.share) / totalShare]));
   const settings = effectiveSettings(rules, opts.settings);
   const atLotLine = settings.frontageMeasurement === 'front-lot-line';
+  if (settings.frontageMeasurement === 'chord-offset') opts.chordWidth = true;
   const relief = mode === 'relief';
   const ruleOnly = { settings: opts.settings };
-  const frontSet = Math.max(0, ...active.map((t) => param(rules, 'lot.setback.front.min', { zone: t.zone, neighbourAverage: 0 }, mode, opts, t.id).value));
+  const frontSet = Math.max(0, ...active.map((t) => param(rules, 'lot.setback.front.min', { zone: t.zone, typology: t.kind, neighbourAverage: 0 }, mode, opts, t.id).value));
   const maxDepth = input.maxLotDepth ?? Infinity;
   const targetDepth = designLotDepth(typologies, input.lotDepth, maxDepth);
   const ratio = input.maxDepthRatio ?? designDefault('design.lot.depthToWidth');
-  const measureSetback = atLotLine ? 0 : frontSet;
+  const measureSetback = atLotLine ? 0 : widthLineAt(rules, frontSet, opts);
   const frontages = active.map((t) => resolve(rules, 'lot.frontage.min', inputsFor(t), ruleOnly).value);
   const minFrontage = Math.min(...active.map((t, k) => (relief ? Math.min(frontages[k]!, t.targetFrontage ?? frontages[k]!) : frontages[k]!)));
-  const rearSet = Math.min(...active.map((t) => resolve(rules, 'lot.setback.rear.min', { zone: t.zone, lotDepth: Number.isFinite(targetDepth) ? targetDepth : 0 }, ruleOnly).value));
+  const rearSet = Math.min(...active.map((t) => resolve(rules, 'lot.setback.rear.min', { zone: t.zone, typology: t.kind, lotDepth: Number.isFinite(targetDepth) ? targetDepth : 0 }, ruleOnly).value));
   const minDepth = frontSet + DEFAULT_VALIDITY_PARAMS.buildDepth + rearSet;
   const graceDepth = Number.isFinite(maxDepth) ? maxDepth + ORPHAN_DEPTH_GRACE * (Number.isFinite(targetDepth) ? targetDepth : 0) : Infinity;
   const cornerExtra = cornerWidening(active, rules, opts) + designDefault('design.lot.cornerExtra');
@@ -659,10 +664,10 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (n <= 0) break;
       for (let k = 0; k < n; k++) {
         const detached = pick.typology.kind === 'detached';
-        slots.push({ t: pick.typology, width: pick.width, group, openStart: detached || k === 0, openEnd: detached || k === n - 1 });
+        slots.push({ t: pick.typology, width: pick.width + (k === 0 || k === n - 1 ? pick.end : 0), group, openStart: detached || k === 0, openEnd: detached || k === n - 1 });
       }
       group++;
-      s += n * pick.width;
+      s += n * pick.width + (n > 1 ? 2 * pick.end : 0);
     }
     return slots;
   };
@@ -688,19 +693,20 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       const pick = sizing.filter((z) => room(z, s) > 0).sort((x, y) => deficit(y.typology) - deficit(x.typology))[0];
       if (!pick) break;
       // A run of RUN_MIN lots or more, in whole modules; a run shorter than that only where the rest of the strip is.
-      let n = 0;
+      let n = 0, long = 0;
       while (n < RUN_MIN) {
-        const m = room(pick, s + n * pick.width);
+        const m = room(pick, s + long);
         if (m <= 0) break;
         for (let k = 0; k < m; k++) {
           const detached = pick.typology.kind === 'detached';
-          slots.push({ t: pick.typology, width: pick.width, group, openStart: detached || k === 0, openEnd: detached || k === m - 1 });
+          slots.push({ t: pick.typology, width: pick.width + (k === 0 || k === m - 1 ? pick.end : 0), group, openStart: detached || k === 0, openEnd: detached || k === m - 1 });
         }
         group++;
         n += m;
+        long += m * pick.width + 2 * pick.end;
       }
-      tally.set(pick.typology.id, (tally.get(pick.typology.id) ?? 0) + (input.mixBasis === 'frontage' ? n * pick.width : n));
-      s += n * pick.width;
+      tally.set(pick.typology.id, (tally.get(pick.typology.id) ?? 0) + (input.mixBasis === 'frontage' ? long : n));
+      s += long;
     }
     return slots;
   };
@@ -713,7 +719,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const min = t.kind === 'semi-detached' ? 2 : t.kind === 'townhouse' ? (t.unitsPerRow?.min ?? 3) : 1;
     if (mates.length - 1 >= min && t.kind !== 'semi-detached') {
       const out = slots.slice(0, -1);
-      out[out.length - 1] = { ...out[out.length - 1]!, openEnd: true };
+      out[out.length - 1] = { ...out[out.length - 1]!, openEnd: true, width: last.width };
       return out;
     }
     return slots.filter((x) => x.group !== last.group);
@@ -958,7 +964,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // Neighbours of one typology along the run stay within the design area ratio (corner lots aside): the smaller one widens, by about
     // what brings the pair within it.
     const at = (k: number) => out[k - (skip[0] ? 1 : 0)]!;
-    const isCorner = (k: number) => (k === 0 && strip.start === 'corner') || (k === N - 1 && strip.end === 'corner') || !!at(k).lot.knuckle;
+    const isCorner = (k: number) => (k === 0 && strip.start === 'corner') || (k === N - 1 && strip.end === 'corner') || !!at(k).lot.knuckle || !!at(k).lot.wideEnd;
     for (let k = 0; k + 1 < N; k++) {
       if (left(k) || left(k + 1) || isCorner(k) || isCorner(k + 1) || slots[k]!.t.id !== slots[k + 1]!.t.id) continue;
       const a = at(k).lot.area, b = at(k + 1).lot.area, r = Math.max(a, b) / (Math.min(a, b) || 1);
@@ -994,9 +1000,10 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const meas = setbackMeasure(F, measureSetback), Lu = meas.length;
     const ring: Polygon = { outer: strip.ring, holes: [] };
     const depth = stripDepth(strip, polygonArea(ring) / L);
-    const areas = areaTable(strip, L);
+    const areas = areaTable(strip, L), ends = byPosition(rules);
     const eS = strip.start === 'corner' ? cornerExtra : 0, eE = strip.end === 'corner' ? cornerExtra : 0;
     const sizing = active.map((t) => size(t, depth, ratio, rules, mode, opts));
+    const sized = ends || sizing.some((z) => z.end > 0);
     const sMemo = new Map<number, number>(), aMemo = new Map<number, number>();
     const sAt = (u: number) => { let v = sMemo.get(u); if (v === undefined) { v = u <= 1e-9 ? 0 : u >= Lu - 1e-9 ? L : meas.toS(u); sMemo.set(u, v); } return v; };
     const aAt = (u: number) => { let v = aMemo.get(u); if (v === undefined) { v = areas.of(sAt(u)); aMemo.set(u, v); } return v; };
@@ -1007,7 +1014,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       const t = z.typology;
       sizeOf.set(t.id, z);
       const counts = t.kind === 'townhouse' ? Array.from({ length: Math.max(0, z.module - (t.unitsPerRow?.min ?? 3) + 1) }, (_, i) => (t.unitsPerRow?.min ?? 3) + i) : [z.module];
-      for (const k of counts) if (k > 0) kinds.push({ id: t.id, lots: k, minWidth: z.width, maxWidth: widest * z.width });
+      for (const k of counts) if (k > 0) { const w = z.width + (2 * z.end) / k; kinds.push({ id: t.id, lots: k, minWidth: w, maxWidth: widest * w }); }
     }
     if (!kinds.length) return { lots: [], rest: [] };
     const narrowest = Math.min(...kinds.map((k) => k.minWidth));
@@ -1059,7 +1066,10 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       // Sub-stations of a group: equal shares of its area.
       const A0 = areas.of(sa), A1 = areas.of(sb);
       const inner: number[] = [];
-      for (let i = 1; i < k.lots; i++) inner.push(areas.at(A0 + ((A1 - A0) * i) / k.lots));
+      // Where the by-law asks more of an end or corner lot, that lot takes the larger share.
+      const need = Array.from({ length: k.lots }, (_, i) => (sized ? z.width + (i === 0 || i === k.lots - 1 ? z.end : 0) + (i === 0 && sa <= 1e-6 ? eS : 0) + (i === k.lots - 1 && sb >= L - 1e-6 ? eE : 0) : 1));
+      const all = need.reduce((x, v) => x + v, 0);
+      for (let i = 1, sum = 0; i < k.lots; i++) { sum += need[i - 1]!; inner.push(areas.at(A0 + ((A1 - A0) * sum) / all)); }
       const cuts = [...(sa > 1e-6 ? [sa] : []), ...inner, ...(sb < L - 1e-6 ? [sb] : [])];
       if (cuts.some((x, i) => i && x <= cuts[i - 1]! + 1e-6)) return null;
       if (t.kind === 'townhouse' && inner.length > 1 && turnBetween(strip, inner[0]!, inner.at(-1)!) > wallTurn) return null;
@@ -1102,7 +1112,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         const e1 = edges[i]!, e2 = edges[i + 1]!;
         if (!e1.kind || !e2.kind || e1.kind.id !== e2.kind.id) continue;
         const x = made.get(keyE(e1.a, e1.b, e1.kind))!.at(-1)!.lot, y = made.get(keyE(e2.a, e2.b, e2.kind))![0]!.lot;
-        if (x.corner || y.corner || x.knuckle || y.knuckle) continue;
+        if (x.corner || y.corner || x.knuckle || y.knuckle || x.wideEnd || y.wideEnd) continue;
         if (Math.max(x.area, y.area) / (Math.min(x.area, y.area) || 1) > limitRatio + 1e-9) return [x.area < y.area ? e1 : e2];
       }
       return [];
@@ -1332,7 +1342,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     });
   };
   const SHARES = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65];
-  const exempt = (l: Lot) => l.corner || !!l.knuckle || !!l.pocket;
+  const exempt = (l: Lot) => l.corner || !!l.knuckle || !!l.pocket || !!l.wideEnd;
   const besideLot = (x: Lot, y: Lot) => x.polygon.outer.filter((a) => y.polygon.outer.some((q) => Math.hypot(a.x - q.x, a.y - q.y) <= SAME_POINT)).length >= 2;
   /** Would these new lots stand over the neighbour area ratio beside a lot of their typology in the list? */
   const uneven = (list: readonly Built[], made: readonly Built[]) => made.some((m) => !exempt(m.lot) && list.some((o) => o !== m && !exempt(o.lot) && o.lot.typology === m.lot.typology && besideLot(m.lot, o.lot)
@@ -2770,9 +2780,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
 // ---------------------------------------------------------------------------
 // Rules and sizing
 
-function inputsFor(t: Typology) {
+function inputsFor(t: Typology, position: 'interior' | 'end' | 'corner' = 'interior') {
   return {
-    zone: t.zone, typology: t.kind, labelFrontage: t.labelFrontage ?? 0, labelArea: t.labelArea ?? 0,
+    position, zone: t.zone, typology: t.kind, labelFrontage: t.labelFrontage ?? 0, labelArea: t.labelArea ?? 0,
     individualDriveway: t.individualDriveway ?? true, overlayCoverage: t.overlayCoverage ?? 0,
   };
 }
@@ -2789,33 +2799,54 @@ function param(rules: LoadedRuleset, ruleId: string, ctx: Record<string, number 
   return { rule, value: r.value, violation: r.violation };
 }
 
+/** Does the by-law ask a different width of the end lot of a row, or of a corner lot? */
+const byPosition = (rules: LoadedRuleset): boolean => !!rules.rules.get('lot.frontage.min')?.rule.inputs?.some((i) => i.name === 'position');
+
+/** How far from the front lot line the by-law measures lot width: its own distance, else at the required front yard. */
+const widthLineAt = (rules: LoadedRuleset, front: number, opts: ResolveOptions): number =>
+  (rules.rules.has('lot.frontage.measureAt') ? resolve(rules, 'lot.frontage.measureAt', { frontRequired: front }, { settings: opts.settings }).value : front);
+
+/** A lot this much too narrow for a home (m), or less, is not widened for it. A search setting. */
+const HOME_SHORT = 0.1;
+
 /** Lot width for a typology in a strip of the given depth. */
 function size(t: Typology, depth: number, ratio: number, rules: LoadedRuleset, mode: ComplianceMode, opts: ResolveOptions): Sizing {
   const ctx = inputsFor(t);
   const f = param(rules, 'lot.frontage.min', ctx, mode, opts, t.id);
   const areaReq = resolve(rules, 'lot.area.min', { ...ctx, frontageRequired: f.rule.value }, { settings: opts.settings });
   const design = t.targetFrontage ?? f.value;
+  // An end lot of a row, and each half of a pair, has a side yard on one side: it is as wide as the by-law asks, and wide enough for a home beside that yard.
+  // Short by a few centimetres, it is left to the frontage the run has to spare.
+  const roomFor = t.kind !== 'detached' && t.individualDriveway !== false && mode !== 'relief' && rules.rules.has('lot.setback.side.min')
+    ? narrowestAttached() + resolve(rules, 'lot.setback.side.min', { zone: t.zone, typology: t.kind, frontageRequired: f.rule.value }, { settings: opts.settings }).value : 0;
+  const withHome = roomFor - Math.max(design, f.rule.value) > HOME_SHORT ? roomFor : 0;
+  const end = t.kind !== 'townhouse' ? 0 : Math.max(0, Math.max(withHome, byPosition(rules) ? resolve(rules, 'lot.frontage.min', { ...ctx, position: 'end' }, { settings: opts.settings }).value : 0) - Math.max(design, f.rule.value));
   const areaWidth = depth > 0 ? areaReq.value / depth : 0;
   // The design ratio: a deep lot is widened rather than left as a narrow strip.
   const ratioWidth = Number.isFinite(ratio) && ratio > 0 ? depth / ratio : 0;
   // As-of-right and flex never go below the minimum frontage or the width that meets minimum area.
   // Relief builds what is asked (a target below the minimum, or an override); each lot logs the deviation.
-  const width = mode === 'relief' ? Math.max(design, ratioWidth) : Math.max(design, f.rule.value, areaWidth, ratioWidth);
+  const width = mode === 'relief' ? Math.max(design, ratioWidth) : Math.max(design, f.rule.value, areaWidth, ratioWidth, t.kind === 'semi-detached' ? withHome : 0);
   const module = t.kind === 'semi-detached' ? 2 : t.kind === 'townhouse' ? (t.unitsPerRow?.max ?? 6) : 1;
-  return { typology: t, width: width > 0 ? width : f.rule.value, module };
+  return { typology: t, width: width > 0 ? width : f.rule.value, module, end };
 }
 
 /**
  * Extra width for a corner lot: the flanking street setback the ruleset asks
  * of a corner lot, less the interior side yard it replaces. Zero where the
- * ruleset has no flanking street rule for these typologies.
+ * ruleset has no flanking street rule for these typologies. Where the by-law
+ * asks a wider lot at a corner, at least that much more.
  */
 function cornerWidening(active: Typology[], rules: LoadedRuleset, opts: ResolveOptions): number {
-  if (!rules.rules.has('lot.setback.sideStreet.min')) return 0;
   let extra = 0;
+  if (byPosition(rules)) for (const t of active) {
+    const width = (p: 'interior' | 'end' | 'corner') => resolve(rules, 'lot.frontage.min', inputsFor(t, p), { settings: opts.settings }).value;
+    extra = Math.max(extra, width('corner') - (t.kind === 'townhouse' ? width('end') : width('interior')));
+  }
+  if (!rules.rules.has('lot.setback.sideStreet.min')) return extra;
   for (const t of active) {
     const fr = resolve(rules, 'lot.frontage.min', inputsFor(t), { settings: opts.settings }).value;
-    const street = resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, frontageRequired: fr, adjacentLotFrontsSideStreet: true }, { settings: opts.settings });
+    const street = resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, typology: t.kind, frontageRequired: fr, adjacentLotFrontsSideStreet: true }, { settings: opts.settings });
     if (!street) continue;
     const side = resolve(rules, 'lot.setback.side.min', { zone: t.zone, typology: t.kind, frontageRequired: fr }, { settings: opts.settings }).value;
     extra = Math.max(extra, street.value - side);
@@ -2825,7 +2856,7 @@ function cornerWidening(active: Typology[], rules: LoadedRuleset, opts: ResolveO
 
 /** How many lots of this typology to place in the remaining run (0 if none fit). */
 function moduleFor(s: Sizing, remaining: number): number {
-  const fit = Math.floor((remaining + 1e-9) / s.width);
+  const fit = Math.floor((remaining - 2 * s.end + 1e-9) / s.width);
   if (s.typology.kind === 'townhouse') {
     const min = s.typology.unitsPerRow?.min ?? 3;
     return fit >= min ? Math.min(fit, s.module) : 0;
@@ -2883,16 +2914,17 @@ function buildLot(
   const mid = (() => { const h = cumF[cumF.length - 1]! / 2; let i = 0; while (i + 2 < front.length && cumF[i + 1]! < h) i++; const l = cumF[i + 1]! - cumF[i]! || 1, u = (h - cumF[i]!) / l; return pt(front[i]!.x + (front[i + 1]!.x - front[i]!.x) * u, front[i]!.y + (front[i + 1]!.y - front[i]!.y) * u); })();
   const inside = pt(mid.x + dir.x * 1e-3, mid.y + dir.y * 1e-3);
   const measured = front.length < 2 || rear.length < 2 ? 0
-    : measureSetback > 0 ? lotFrontageAtSetback(poly, front, rear, measureSetback).frontage
+    : measureSetback > 0 ? lotFrontageBy(poly, front, rear, { at: measureSetback, chord: opts.chordWidth })
     : chordLength(poly, inside, chord);
   // Never more than the by-law reading of the lot as drawn: its front lot line is a whole run of its boundary on the street (800.50(445)).
-  const ownSetback = measureSetback > 0 ? resolve(rules, 'lot.setback.front.min', { zone: t.zone, neighbourAverage: 0 }, { settings: opts.settings }).value : 0;
+  const ownSetback = measureSetback > 0 ? widthLineAt(rules, resolve(rules, 'lot.setback.front.min', { zone: t.zone, typology: t.kind, neighbourAverage: 0 }, { settings: opts.settings }).value, opts) : 0;
   // A run that turns a corner (a corner lot's front and flank together) has no reading of its own: the chain reading holds.
-  const byLaw = ownSetback > 0 && measured > 0 ? definitionFrontages(poly, opts.row, ownSetback).filter((x) => x.frontage > 1e-6) : [];
+  const byLaw = ownSetback > 0 && measured > 0 ? definitionFrontages(poly, opts.row, { at: ownSetback, chord: opts.chordWidth }).filter((x) => x.frontage > 1e-6) : [];
   const frontage = byLaw.length ? Math.min(measured, Math.max(...byLaw.map((x) => x.frontage))) : measured;
   const depth = chordLength(poly, inside, dir);
 
-  const ctx = inputsFor(t);
+  const rowEnd = t.kind === 'townhouse' && (sl.openStart || sl.openEnd);
+  const ctx = inputsFor(t, corner ? 'corner' : rowEnd ? 'end' : 'interior');
   const ruleOnly = { settings: opts.settings };
   const req: Record<string, Requirement> = {};
   const violations: Violation[] = [];
@@ -2928,11 +2960,11 @@ function buildLot(
     if (p.violation) violations.push(p.violation);
     return p.value;
   };
-  const frontSet = setback('front', 'lot.setback.front.min', { zone: t.zone, neighbourAverage: 0 });
-  const rearSet = setback('rear', 'lot.setback.rear.min', { zone: t.zone, lotDepth: depth });
+  const frontSet = setback('front', 'lot.setback.front.min', { zone: t.zone, typology: t.kind, neighbourAverage: 0 });
+  const rearSet = setback('rear', 'lot.setback.rear.min', { zone: t.zone, typology: t.kind, lotDepth: depth });
   const sideSet = setback('side', 'lot.setback.side.min', { zone: t.zone, typology: t.kind, frontageRequired: fr });
   const has = (id: string) => rules.rules.has(id);
-  const sideStreet = corner && has('lot.setback.sideStreet.min') ? resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, frontageRequired: fr, adjacentLotFrontsSideStreet: false }, ruleOnly) : null;
+  const sideStreet = corner && has('lot.setback.sideStreet.min') ? resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, typology: t.kind, frontageRequired: fr, adjacentLotFrontsSideStreet: false }, ruleOnly) : null;
   if (sideStreet) req.sideStreet = sideStreet;
   const depthMax = has('building.depth.max') ? resolveIfApplicable(rules, 'building.depth.max', { zone: t.zone, frontageRequired: fr }, ruleOnly) : null;
   const lengthMax = has('building.length.max') ? resolveIfApplicable(rules, 'building.length.max', { zone: t.zone, frontageRequired: fr }, ruleOnly) : null;
@@ -2950,7 +2982,7 @@ function buildLot(
     let flank = sideStreet;
     const flankSetback = () => {
       if (!flank && has('lot.setback.sideStreet.min')) {
-        flank = resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, frontageRequired: fr, adjacentLotFrontsSideStreet: false }, ruleOnly);
+        flank = resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, typology: t.kind, frontageRequired: fr, adjacentLotFrontsSideStreet: false }, ruleOnly);
         if (flank) extra.sideStreet = flank;
       }
       return flank;
@@ -2991,7 +3023,8 @@ function buildLot(
     lot: {
       id: '', number: 0, block, typology: t.id, kind: t.kind, zone: t.zone,
       polygon: poly, envelope: null, lines: [], frontage, depth, area, corner, units: 1, merged: false,
-      status: violations.length ? 'relief' : 'pass', requirements: req, violations,
+      ...(rowEnd && !corner && fr > resolve(rules, 'lot.frontage.min', inputsFor(t), ruleOnly).value ? { wideEnd: true as const } : {}),
+      status: violations.some((v) => !v.unconfirmed) ? 'relief' : 'pass', requirements: req, violations,
     },
   };
 }
@@ -3059,7 +3092,7 @@ function rowEdges(row: Polygon[]) {
  * value per run of its boundary on a right-of-way, each taken as the front lot
  * line with the rest of the boundary between the side lot lines as the rear.
  */
-function definitionFrontages(poly: Polygon, row: Polygon[], setback: number): { frontage: number; front: Pt[]; rear: Pt[] }[] {
+function definitionFrontages(poly: Polygon, row: Polygon[], line: WidthLine): { frontage: number; front: Pt[]; rear: Pt[] }[] {
   const ring = poly.outer, n = ring.length;
   const lb = bounds(ring), pad = ON_ROW;
   const edges = rowEdges(row).filter((e) => e.x1 >= lb.minX - pad && e.x0 <= lb.maxX + pad && e.y1 >= lb.minY - pad && e.y0 <= lb.maxY + pad);
@@ -3079,7 +3112,7 @@ function definitionFrontages(poly: Polygon, row: Polygon[], setback: number): { 
     if (cumulative(front).at(-1)! < 1) continue;
     const first = (k + 1 - popped + n) % n, count = (i - 1 + shifted - first + 2 * n) % n + 1;
     const rear = dropSpurs(Array.from({ length: count }, (_, j) => ring[(first + j) % n]!));
-    if (front.length >= 2 && rear.length >= 2) out.push({ frontage: lotFrontageAtSetback(poly, front, rear, setback).frontage, front, rear });
+    if (front.length >= 2 && rear.length >= 2) out.push({ frontage: lotFrontageBy(poly, front, rear, line), front, rear });
   }
   return out;
 }

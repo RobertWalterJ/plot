@@ -1,0 +1,908 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "grand-valley-2009-10/residential-zones",
+  "name": "Grand Valley Zoning By-law 2009-10: residential zones UR, RR, ER and RH",
+  "jurisdiction": "Town of Grand Valley, Ontario",
+  "document": "Town of Grand Valley Zoning By-law 2009-10",
+  "sourceVersion": "Office consolidation, October 31, 2026",
+  "sourceUrl": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf",
+  "review": "Lot values checked on 2026-12-24 against the text of the by-law pages cited. Not loaded: back-to-back, stacked and rear lane townhouses, apartments and site exceptions.",
+  "options": [
+    {
+      "id": "frontageMeasurement",
+      "title": "Where lot frontage is measured",
+      "description": "The by-law measures at right angles between parallel side lot lines, and along a line 7.5 m back and parallel to the chord of the front lot line on a lot that is not square.",
+      "choices": [
+        {
+          "value": "chord-offset",
+          "label": "Pie-shaped lots: 7.5 m back, parallel to the chord of the front lot line (by-law definition)",
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Definition of lot frontage (PDF p. 141)",
+            "text": "The frontage is the distance between the side lot lines measured at right angles. Where the front lot line is not straight or the side lot lines are not parallel, it is measured along a line 7.5 m back from, and parallel to, the straight line joining the two front corners of the lot.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "value": "front-lot-line",
+          "label": "Along the front lot line",
+          "citation": {
+            "document": "Plot",
+            "clause": "Comparison option",
+            "text": "Measures frontage along the front lot line, for comparison. Not the definition in this by-law."
+          }
+        }
+      ],
+      "default": "chord-offset"
+    }
+  ],
+  "rules": [
+    {
+      "id": "lot.frontage.min",
+      "title": "Minimum lot frontage",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "UR",
+            "RH",
+            "RR",
+            "ER"
+          ],
+          "description": "Residential zone: UR (Urban Residential), RH (Hamlet Residential), RR (Rural Residential) or ER (Estate Residential)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        },
+        {
+          "name": "position",
+          "type": "string",
+          "enum": [
+            "interior",
+            "end",
+            "corner"
+          ],
+          "description": "Where the lot stands: 'interior', 'end' (the last unit of a townhouse row, or a semi-detached half) or 'corner' (on two streets)."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF pp. 68 and 69)",
+        "text": "Minimum lot frontage by zone and building type.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'UR' && typology == 'detached' && position == 'corner'",
+          "value": 11,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum lot frontage, corner: 11 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'detached'",
+          "value": 9.5,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum lot frontage: 9.5 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'semi-detached' && position == 'corner'",
+          "value": 11,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum lot frontage, corner: 11 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'semi-detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum lot frontage: 7.5 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'townhouse' && position == 'corner'",
+          "value": 10,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum lot frontage, corner: 10 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'townhouse'",
+          "value": 6.5,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum lot frontage: 6.5 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RH' && typology == 'detached'",
+          "value": 24,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum lot frontage: 24 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RR' && typology == 'detached'",
+          "value": 45,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum lot frontage: 45 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'ER' && typology == 'detached'",
+          "value": 60,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum lot frontage: 60 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.frontage.measureAt",
+      "title": "Distance from the front lot line at which the width is measured",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Definition of lot frontage (PDF p. 141)",
+        "text": "The frontage is the distance between the side lot lines measured at right angles. Where the front lot line is not straight or the side lot lines are not parallel, it is measured along a line 7.5 m back from, and parallel to, the straight line joining the two front corners of the lot.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "verified",
+      "value": 7.5
+    },
+    {
+      "id": "lot.area.min",
+      "title": "Minimum lot area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "UR",
+            "RH",
+            "RR",
+            "ER"
+          ],
+          "description": "Residential zone: UR (Urban Residential), RH (Hamlet Residential), RR (Rural Residential) or ER (Estate Residential)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF pp. 68 and 69)",
+        "text": "Minimum lot area by zone and building type.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'UR' && typology == 'detached'",
+          "value": 235,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum lot area: 235 square metres.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'semi-detached'",
+          "value": 210,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum lot area: 210 square metres.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'townhouse'",
+          "value": 180,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum lot area: 180 square metres.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RH' && typology == 'detached'",
+          "value": 1100,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum lot area: 1100 square metres.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          },
+          "note": "0.11 ha with municipal water services; 0.4 ha without."
+        },
+        {
+          "when": "zone == 'RR' && typology == 'detached'",
+          "value": 4000,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum lot area: 4000 square metres.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'ER' && typology == 'detached'",
+          "value": 8000,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum lot area: 8000 square metres.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.front.min",
+      "title": "Minimum front yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "UR",
+            "RH",
+            "RR",
+            "ER"
+          ],
+          "description": "Residential zone: UR (Urban Residential), RH (Hamlet Residential), RR (Rural Residential) or ER (Estate Residential)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF pp. 68 and 69)",
+        "text": "Minimum front yard setback by zone and building type.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'UR' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum front yard: 6 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'semi-detached'",
+          "value": 6,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum front yard: 6 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'townhouse'",
+          "value": 6,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum front yard: 6 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RH' && typology == 'detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum front yard: 7.5 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RR' && typology == 'detached'",
+          "value": 10,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum front yard: 10 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'ER' && typology == 'detached'",
+          "value": 10,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum front yard: 10 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.rear.min",
+      "title": "Minimum rear yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "UR",
+            "RH",
+            "RR",
+            "ER"
+          ],
+          "description": "Residential zone: UR (Urban Residential), RH (Hamlet Residential), RR (Rural Residential) or ER (Estate Residential)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF pp. 68 and 69)",
+        "text": "Minimum rear yard setback by zone and building type.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'UR' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum rear yard: 6 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'semi-detached'",
+          "value": 6,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum rear yard: 6 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'townhouse'",
+          "value": 6,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum rear yard: 6 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RH' && typology == 'detached'",
+          "value": 10,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum rear yard: 10 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RR' && typology == 'detached'",
+          "value": 15,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum rear yard: 15 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'ER' && typology == 'detached'",
+          "value": 30,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum rear yard: 30 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.side.min",
+      "title": "Minimum side yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "UR",
+            "RH",
+            "RR",
+            "ER"
+          ],
+          "description": "Residential zone: UR (Urban Residential), RH (Hamlet Residential), RR (Rural Residential) or ER (Estate Residential)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF pp. 68 and 69)",
+        "text": "Minimum side yard setback by zone and building type.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'UR' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'semi-detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'townhouse'",
+          "value": 1.2,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RH' && typology == 'detached'",
+          "value": 1.5,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum interior side yard: 1.5 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RR' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum interior side yard: 6 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'ER' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum interior side yard: 6 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.sideStreet.min",
+      "title": "Minimum side yard abutting a street (corner lot)",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "UR",
+            "RH",
+            "RR",
+            "ER"
+          ],
+          "description": "Residential zone: UR (Urban Residential), RH (Hamlet Residential), RR (Rural Residential) or ER (Estate Residential)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF pp. 68 and 69)",
+        "text": "Minimum side yard abutting a street (corner lot) by zone and building type.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'UR' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'semi-detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'townhouse'",
+          "value": 4.5,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RH' && typology == 'detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum exterior side yard: 7.5 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RR' && typology == 'detached'",
+          "value": 30,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum exterior side yard: 30 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'ER' && typology == 'detached'",
+          "value": 30,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Minimum exterior side yard: 30 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.coverage.max",
+      "title": "Maximum lot coverage",
+      "unit": "percent",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "UR",
+            "RH",
+            "RR",
+            "ER"
+          ],
+          "description": "Residential zone: UR (Urban Residential), RH (Hamlet Residential), RR (Rural Residential) or ER (Estate Residential)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF pp. 68 and 69)",
+        "text": "Maximum lot coverage by zone and building type.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'UR' && typology == 'detached'",
+          "value": 45,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Maximum lot coverage: 45%.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'semi-detached'",
+          "value": 55,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Maximum lot coverage: 55%.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RH' && typology == 'detached'",
+          "value": 25,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Maximum lot coverage: 25%.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RR' && typology == 'detached'",
+          "value": 15,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Maximum lot coverage: 15%.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'ER' && typology == 'detached'",
+          "value": 15,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 69)",
+            "text": "Maximum lot coverage: 15%.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.landscape.min",
+      "title": "Minimum landscaped open space",
+      "unit": "percent",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "UR",
+            "RH",
+            "RR",
+            "ER"
+          ],
+          "description": "Residential zone: UR (Urban Residential), RH (Hamlet Residential), RR (Rural Residential) or ER (Estate Residential)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF pp. 68 and 69)",
+        "text": "Minimum landscaped open space by zone and building type.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'UR' && typology == 'detached'",
+          "value": 20,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum landscaped area: 20%.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'semi-detached'",
+          "value": 20,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum landscaped area: 20%.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'townhouse'",
+          "value": 20,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Minimum landscaped area: 20%.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.height.max",
+      "title": "Maximum building height",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "UR",
+            "RH",
+            "RR",
+            "ER"
+          ],
+          "description": "Residential zone: UR (Urban Residential), RH (Hamlet Residential), RR (Rural Residential) or ER (Estate Residential)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF pp. 68 and 69)",
+        "text": "Maximum building height by zone and building type.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'UR' && typology == 'detached'",
+          "value": 12,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Maximum building height: 12 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'semi-detached'",
+          "value": 12,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Maximum building height: 12 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'UR' && typology == 'townhouse'",
+          "value": 12.5,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Maximum building height: 12.5 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ]
+    }
+  ]
+}

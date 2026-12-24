@@ -1,0 +1,41 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "waste-collection/dufferin",
+  "name": "Dufferin County: waste collection",
+  "jurisdiction": "Dufferin County, Ontario",
+  "document": "Dufferin County waste comments on one development application",
+  "sourceVersion": "August 2026",
+  "review": "Not confirmed: one set of comments, not a published standard. The County does not collect garbage from shared containers. Shown as notes only. The 5 m turning radius in the same comments is left out, because they also ask for the larger corner radii of a fire vehicle.",
+  "rules": [
+    {
+      "id": "waste.route.width",
+      "title": "Truck route: road width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Dufferin County waste comments on one development application",
+        "clause": "PDF p. 5",
+        "text": "Minimum road width 6 m.",
+        "url": "http://www.dufferincounty.ca/wp-content/uploads/2026/08/1.-Comment-Response-Matrix.pdf"
+      },
+      "value": 6,
+      "status": "open-question",
+      "notes": "From the comments of the County on one application outside Grand Valley. Not confirmed as a general standard."
+    },
+    {
+      "id": "waste.route.reverse",
+      "title": "Truck route: longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Dufferin County waste comments on one development application",
+        "clause": "PDF p. 5",
+        "text": "No reversing within the site; a turnaround is required.",
+        "url": "http://www.dufferincounty.ca/wp-content/uploads/2026/08/1.-Comment-Response-Matrix.pdf"
+      },
+      "value": 0,
+      "status": "open-question",
+      "notes": "From the comments of the County on one application outside Grand Valley. Not confirmed as a general standard."
+    }
+  ]
+}

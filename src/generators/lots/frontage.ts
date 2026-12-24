@@ -7,7 +7,10 @@
  * the midpoint of the rear lot line (800.50(430)). So frontage is a chord at
  * the setback, not the length of the arc along the street.
  *
- * Pure function. The setback is an input: the caller reads it from the ruleset.
+ * Other by-laws measure a lot that is not square along a line parallel to the
+ * chord of its front lot line (`lotFrontageBy` with `chord`).
+ *
+ * Pure functions. The distance is an input: the caller reads it from the ruleset.
  */
 import { chordLength, pt, type Polygon, type Pt } from '../../geometry/index.ts';
 import { check, type Requirement, type Violation } from '../../rules/index.ts';
@@ -70,6 +73,32 @@ export function lotFrontageAtSetback(lot: Polygon, front: readonly Pt[], rear: r
     centreline: d,
     frontLineLength: front.slice(1).reduce((s, q, i) => s + len(front[i]!, q), 0),
   };
+}
+
+/** Side lot lines this close to parallel (radians), and a front lot line this close to straight (m), count as so. A drawing tolerance. */
+const PARALLEL = 0.01, STRAIGHT = 0.05;
+
+/** Where a by-law measures lot width: how far from the front lot line, and whether a lot that is not square is measured parallel to the chord of that line. */
+export interface WidthLine { at: number; chord?: boolean }
+
+/**
+ * Lot width by the by-law's own rule. Without `chord`, square to the lot centreline. With it, a lot whose side lot lines
+ * are not parallel, or whose front lot line is not straight, is measured along a line `at` metres back from the straight
+ * line joining its two front corners and parallel to it; any other lot at right angles between its side lot lines.
+ */
+export function lotFrontageBy(lot: Polygon, front: readonly Pt[], rear: readonly Pt[], line: WidthLine): number {
+  if (line.chord) {
+    const a = front[0]!, b = front[front.length - 1]!, l = len(a, b) || 1, u = pt((b.x - a.x) / l, (b.y - a.y) / l);
+    const near = (p: Pt) => (len(rear[0]!, p) < len(rear[rear.length - 1]!, p) ? rear[0]! : rear[rear.length - 1]!);
+    const ra = near(a), rb = near(b), va = pt(ra.x - a.x, ra.y - a.y), vb = pt(rb.x - b.x, rb.y - b.y);
+    const turn = Math.abs(va.x * vb.y - va.y * vb.x) / ((Math.hypot(va.x, va.y) * Math.hypot(vb.x, vb.y)) || 1);
+    const bow = Math.max(0, ...front.map((p) => Math.abs((p.x - a.x) * u.y - (p.y - a.y) * u.x)));
+    if (ra === rb || turn > PARALLEL || bow > STRAIGHT) {
+      const mr = midpointOf(rear), side = Math.sign((mr.y - a.y) * u.x - (mr.x - a.x) * u.y) || 1;
+      return chordLength(lot, pt((a.x + b.x) / 2 - u.y * side * line.at, (a.y + b.y) / 2 + u.x * side * line.at), u);
+    }
+  }
+  return lotFrontageAtSetback(lot, front, rear, line.at).frontage;
 }
 
 /** A violation when the by-law frontage falls short of the required minimum, otherwise null. */

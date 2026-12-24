@@ -39,6 +39,42 @@ describe('waste rules', () => {
   });
 });
 
+describe('a municipality\'s own waste rules', () => {
+  it('keeps a value not confirmed out of the design and lists it instead', () => {
+    const own = wasteRules(book('waste-collection/hamilton'));
+    expect(Object.values(own.source).some((s) => s.own)).toBe(false);
+    expect(own.value).toEqual(W.value);
+    expect(own.pending.length).toBeGreaterThan(0);
+    const plan = towns(make(100, 80), 'stackedTownhouse');
+    const c = of(check(plan!.collection!, { rules: own }), 'pending')!;
+    expect(c.status).toBe('note');
+    expect(c.basis).toBe('draft');
+  });
+
+  it('reads the number of containers from Richmond Hill\'s table, and Plot\'s own count outside it', () => {
+    const r = wasteRules(book('waste-collection/richmond-hill'));
+    expect(binsFor(60, r).garbage).toBe(4);
+    expect(binsFor(60, r, true).garbage).toBe(3);
+    expect(binsFor(12, r)).toEqual(binsFor(12, { ...r, table: undefined }));
+  });
+
+  it('asks for Ottawa\'s storage area, which can fail a design', () => {
+    const r = wasteRules(book('waste-collection/ottawa')), plan = towns(make(100, 80), 'stackedTownhouse')!.collection!;
+    const room: WasteRoom = { ...plan, shared: 24, enclosures: [{ ...plan.enclosures[0]!, pad: rect(0, 0, 2, 3) }] };
+    expect([4, 8, 24].map((n) => r.storage!(n)!.value)).toEqual([0, 5, 10]);
+    const c = of(check(room, { rules: r, homes: 24 }), 'storageArea')!;
+    expect(c.status).toBe('below');
+    expect(c.violation).toMatchObject({ required: 10, provided: 6, unit: 'm2' });
+    expect(c.source).toContain('2026-50');
+  });
+
+  it('measures the loading space from the street where the by-law sets a distance', () => {
+    const plan = towns(make(100, 80), 'stackedTownhouse')!, streets = [{ points: [pt(-100, 0), pt(200, 0)], width: 20 }], at = (y: number) => of(check(plan.collection!, { use: 'apartment', loading: [rect(0, y, 4, y + 10)], loadingRules: book('loading/kitchener'), streets }), 'loadingStreet')!;
+    expect(at(17).status).toBe('meets');
+    expect(at(13).violation).toMatchObject({ required: 6, provided: 3 });
+  });
+});
+
 describe('loading rules', () => {
   it('reads the number and size each by-law asks for', () => {
     const count = (id: string, q: Parameters<typeof loadingNeeds>[1]) => loadingNeeds(book(id), q)!.filter((n) => n.count).map((n) => `${n.count} ${n.type}`).join();

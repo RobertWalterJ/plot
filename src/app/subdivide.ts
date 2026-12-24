@@ -50,6 +50,7 @@ import { noStreetLand } from './pattern.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { roadRank } from '../principles/mainStreets.ts';
 import { housesOf } from '../principles/houses.ts';
+import { inZones } from '../generators/lots/zones.ts';
 import { MAIN_ROW_ID, mainRowType, takesRows, workSpace } from '../principles/mainRows.ts';
 import { laneStandard, loadCombined, loadTown, townOf } from './rulesets.ts';
 import { PPU_CATEGORY, yieldFromLayout } from './yieldRun.ts';
@@ -455,9 +456,9 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
 
   /** What the lot generator needs for blocks that share a binding. */
   const lotInput = (jobs: readonly BlockJob[], own?: { typologies: Typology[]; mixBasis: MixBasis } | null) => {
-    const b = jobs[0]!.binding;
+    const b = jobs[0]!.binding, rules = loadCombined(b.presetIds);
     return {
-      blocks: jobs.map((j) => j.polygon), row: q.row, typologies: jobs[0]!.rows ? [mainRowType(q.typologies)] : own?.typologies ?? q.typologies, mixBasis: own?.mixBasis ?? q.mixBasis, rules: loadCombined(b.presetIds), mode: b.mode,
+      blocks: jobs.map((j) => j.polygon), row: q.row, typologies: inZones(rules, jobs[0]!.rows ? [mainRowType(q.typologies)] : own?.typologies ?? q.typologies), mixBasis: own?.mixBasis ?? q.mixBasis, rules, mode: b.mode,
       resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio,
       exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), lotLineOverrides: q.lotLineOverrides, cache,
       openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && OPEN_LAND.includes(r.use)).map((r) => r.polygon),
@@ -522,14 +523,14 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
       }
       for (const l of res.lots) lots.push({ ...l, blockId: jobs[l.block - 1]!.id });
       remnants.push(...res.remnants);
-      violations.push(...res.violations);
+      violations.push(...res.violations.filter((v) => !v.unconfirmed));
       for (const n of res.notes) if (!notes.includes(n)) notes.push(n);
       continue;
     }
     // Transit-oriented: each block takes its own mix; core blocks take apartment massing.
     const t = pr!.tod!;
     const layout = patternLayout({
-      blocks: jobs.map((j) => j.polygon), row: q.row, typologies: q.typologies, mixBasis: q.mixBasis, rules, mode: b.mode,
+      blocks: jobs.map((j) => j.polygon), row: q.row, typologies: inZones(rules, q.typologies), mixBasis: q.mixBasis, rules, mode: b.mode,
       resolveOptions, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, network,
       exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), lotLineOverrides: q.lotLineOverrides,
       tod: { station: pr!.station!, coreDistance: t.coreDistance, edgeDistance: t.edgeDistance, apartmentDistance: t.apartmentDistance, coreMix: t.coreMix, edgeMix: t.edgeMix },
@@ -552,7 +553,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const fix = (v: Violation): Violation => ({ ...v, geometryRef: ids.get(v.geometryRef) ?? v.geometryRef });
     const byId = new Map(lots.map((l) => [l.id, l]));
     for (const l of layout.lots) byId.get(`L${l.number + offset}`)!.violations = l.violations.map(fix);
-    violations.push(...layout.violations.map(fix));
+    violations.push(...layout.violations.filter((v) => !v.unconfirmed).map(fix));
     remnants.push(...layout.remnants);
     layout.gradient?.forEach((g, bi) => gradient.push({ blockId: jobs[bi]!.id, polygon: jobs[bi]!.polygon, t: g.t, distance: g.distance, apartment: g.apartment }));
     for (const n of layout.notes) if (!notes.includes(n)) notes.push(n);
@@ -757,7 +758,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const { rules, off, book, needs } = b.waste, town = townOf(pr!.planting)?.name ?? null, box = bounds(b.polygon.outer), FAR = 60;
     if (!settled || off) return undefined;
     const near = [...lots.map((l) => l.polygon), ...inPlan.filter((x) => x !== b && x.use !== 'commercial' && (x.town || x.flats)).map((x) => x.polygon)].filter((h) => { const o = bounds(h.outer); return o.minX < box.maxX + FAR && o.maxX > box.minX - FAR && o.minY < box.maxY + FAR && o.maxY > box.minY - FAR; });
-    const at = { rules, town, loadingRules: book, near }, out: BlockWaste[] = [];
+    const at = { rules, town, loadingRules: book, near, streets: pr!.streets.flatMap((s) => (s.kind === 'street' && s.width ? [{ points: s.points, width: s.width }] : [])) }, out: BlockWaste[] = [];
     for (const t of b.rooms ?? (walks.town?.collection ? [{ room: walks.town.collection, doors: walks.town.rows.flatMap((r) => r.doors.map((d) => d.at)), homes: walks.town.homes }] : [])) out.push(checkWaste({ ...at, room: t.room, use: 'townhouse', homes: t.homes, doors: t.doors, loading: [], needs: null }));
     const lot = walks.shops ?? walks.flats ?? walks.plan;
     if (lot?.collection) {

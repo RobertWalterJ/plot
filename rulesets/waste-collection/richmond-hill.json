@@ -1,0 +1,423 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "waste-collection/richmond-hill",
+  "name": "City of Richmond Hill: waste collection",
+  "jurisdiction": "City of Richmond Hill, Ontario",
+  "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+  "sourceVersion": "Revision 1, read December 2026",
+  "review": "Guidelines of the collector, not law. A value not met is a warning. The City collects from homes; businesses arrange private collection. The product producers collect recycling from 2026. Up to 32 units may use carts.",
+  "rules": [
+    {
+      "id": "waste.route.width",
+      "title": "Truck route: road width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "J2.1.3 (PDF p. 15)",
+        "text": "6.0 m for a two-way route or a fire route; 4.0 m one-way.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.radius",
+      "title": "Truck route: turning radius at the centre line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "J2.1.3 (PDF p. 15)",
+        "text": "Inside turning radius 9.0 m.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 12,
+      "status": "transcribed",
+      "notes": "The guide gives the inside radius, 9.0 m. Plot adds half of the 6.0 m route for the centre line. Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.slope",
+      "title": "Truck route: slope",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "Appendix J-6 (PDF p. 50); J2.1.4 (PDF p. 16)",
+        "text": "5% on private property (checklist); 8% on a driveway ramp (J2.1.4).",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 5,
+      "status": "transcribed",
+      "notes": "Two values in one current document. Plot uses the stricter, 5%. Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.reverse",
+      "title": "Truck route: longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "Appendix J-6 (PDF p. 50); J2.1.2 (PDF p. 15)",
+        "text": "16.5 m (checklist); two truck lengths, about 21 m (J2.1.2).",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 16.5,
+      "status": "transcribed",
+      "notes": "Two values in one current document. Plot uses the stricter, 16.5 m. Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.clear",
+      "title": "Truck route: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "J2.1.3 (PDF p. 16)",
+        "text": "4.6 m clear along the route.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 4.6,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.route.clearBins",
+      "title": "Clear height over the bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "J2.2.4.3 (PDF p. 26)",
+        "text": "6.5 m over 3 and 4 cubic yard containers, 7.0 m over 6 cubic yard containers.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 7,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.turn.head",
+      "title": "T turnaround: length of the head",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division C Transportation and Roadworks",
+        "clause": "Drawing C-32, Division C (PDF p. 75)",
+        "text": "T turnaround at least 32.0 m long.",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "value": 32,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.turn.width",
+      "title": "T turnaround: width of the head",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division C Transportation and Roadworks",
+        "clause": "Drawing C-32, Division C (PDF p. 75)",
+        "text": "Legs 6.0 m deep.",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.truck.length",
+      "title": "Collection truck: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "Appendix J-4 (PDF p. 46)",
+        "text": "Front-end 9.39 m, rear-packer 10.71 m, top-loader 10.82 m long.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 10.82,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.truck.width",
+      "title": "Collection truck: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "Appendix J-4 (PDF p. 46)",
+        "text": "Width with mirrors: 3.59 m, 3.56 m and 3.54 m.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 3.59,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.approach.slope",
+      "title": "Straight approach: slope",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "J2.2.4.3 (PDF p. 26)",
+        "text": "Loading space and staging pad no steeper than 2%.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 2,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.walk.most",
+      "title": "Walk from a home to the bins",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "Appendix J-6 (PDF p. 51); J2.2.3.1 (PDF p. 20)",
+        "text": "50 m walking distance (checklist); 100 m round trip (J2.2.3.1).",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 50,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.count.garbage",
+      "title": "Garbage containers: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes that share the bins."
+        },
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'townhouse' or 'apartment'."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "Tables J-2 and J-4 (PDF pp. 21, 22 and 24)",
+        "text": "Front-end containers by number of units, from 33 units. Townhouses to 156 units, apartments to 540.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 39",
+          "value": 2
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 52",
+          "value": 3
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 65",
+          "value": 4
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 78",
+          "value": 5
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 91",
+          "value": 5
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 104",
+          "value": 6
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 117",
+          "value": 7
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 130",
+          "value": 7
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 143",
+          "value": 8
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 156",
+          "value": 9
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 45",
+          "value": 2
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 90",
+          "value": 3
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 135",
+          "value": 4
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 180",
+          "value": 4
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 225",
+          "value": 5
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 270",
+          "value": 6
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 315",
+          "value": 7
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 360",
+          "value": 7
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 405",
+          "value": 8
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 450",
+          "value": 9
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 495",
+          "value": 10
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 540",
+          "value": 10
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document. Containers are 3 cubic yards for townhouses. Outside the range of the tables there is no value."
+    },
+    {
+      "id": "waste.count.recycling",
+      "title": "Recycling containers: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes that share the bins."
+        },
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'townhouse' or 'apartment'."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "Tables J-2 and J-4 (PDF pp. 21, 22 and 24)",
+        "text": "Front-end containers by number of units, from 33 units. Townhouses to 156 units, apartments to 540.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 39",
+          "value": 3
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 52",
+          "value": 4
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 65",
+          "value": 5
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 78",
+          "value": 6
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 91",
+          "value": 7
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 104",
+          "value": 8
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 117",
+          "value": 9
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 130",
+          "value": 10
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 143",
+          "value": 11
+        },
+        {
+          "when": "use == 'townhouse' && homes >= 33 && homes <= 156",
+          "value": 12
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 45",
+          "value": 2
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 90",
+          "value": 3
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 135",
+          "value": 4
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 180",
+          "value": 5
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 225",
+          "value": 6
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 270",
+          "value": 7
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 315",
+          "value": 8
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 360",
+          "value": 9
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 405",
+          "value": 10
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 450",
+          "value": 11
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 495",
+          "value": 12
+        },
+        {
+          "when": "use == 'apartment' && homes >= 33 && homes <= 540",
+          "value": 13
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document. Containers are 3 cubic yards for townhouses. Outside the range of the tables there is no value."
+    }
+  ]
+}

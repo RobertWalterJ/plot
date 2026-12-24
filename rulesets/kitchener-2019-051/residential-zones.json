@@ -1,0 +1,1442 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "kitchener-2019-051/residential-zones",
+  "name": "Kitchener Zoning By-law 2019-051, Section 7: residential zones RES-1 to RES-5",
+  "jurisdiction": "City of Kitchener, Ontario",
+  "document": "City of Kitchener Zoning By-law 2019-051",
+  "sourceVersion": "Section 7 as posted, read December 23, 2026",
+  "sourceUrl": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf",
+  "review": "Lot values checked on 2026-12-24 against the text of the by-law pages cited. Not loaded: RES-6 and RES-7, cluster townhouses, and site specific provisions.",
+  "options": [
+    {
+      "id": "frontageMeasurement",
+      "title": "Where lot frontage is measured",
+      "description": "Section 3 measures lot width at the required minimum front yard setback.",
+      "choices": [
+        {
+          "value": "front-setback",
+          "label": "At the required front yard setback (Section 3 definition)",
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Section 3, Lot Width (PDF p. 15)",
+            "text": "The width is measured between the side lot lines at the required minimum front yard setback.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%203%20-%20definitions//Section%203.pdf"
+          }
+        },
+        {
+          "value": "front-lot-line",
+          "label": "Along the front lot line",
+          "citation": {
+            "document": "Plot",
+            "clause": "Comparison option",
+            "text": "Measures frontage along the front lot line, for comparison. Not the definition in this by-law."
+          }
+        }
+      ],
+      "default": "front-setback"
+    }
+  ],
+  "rules": [
+    {
+      "id": "lot.frontage.min",
+      "title": "Minimum lot width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RES-4",
+            "RES-5",
+            "RES-3",
+            "RES-2",
+            "RES-1"
+          ],
+          "description": "Low rise residential zone, RES-1 to RES-5."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        },
+        {
+          "name": "position",
+          "type": "string",
+          "enum": [
+            "interior",
+            "end",
+            "corner"
+          ],
+          "description": "Where the lot stands: 'interior', 'end' (the last unit of a townhouse row, or a semi-detached half) or 'corner' (on two streets)."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Tables 7-2, 7-3 and 7-4",
+        "text": "Minimum lot width by zone and building type.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RES-4' && typology == 'detached' && position == 'corner'",
+          "value": 12.8,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot width, corner: 12.8 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'detached'",
+          "value": 9,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot width: 9 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'detached' && position == 'corner'",
+          "value": 12.8,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot width, corner: 12.8 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'detached'",
+          "value": 9,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot width: 9 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'detached' && position == 'corner'",
+          "value": 13.8,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot width, corner: 13.8 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'detached'",
+          "value": 10.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot width: 10.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-2' && typology == 'detached' && position == 'corner'",
+          "value": 15,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot width, corner: 15 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-2' && typology == 'detached'",
+          "value": 13.7,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot width: 13.7 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-1' && typology == 'detached'",
+          "value": 24,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot width: 24 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'semi-detached' && position == 'corner'",
+          "value": 12,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum lot width, corner: 12 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'semi-detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum lot width: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'semi-detached' && position == 'corner'",
+          "value": 12,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum lot width, corner: 12 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'semi-detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum lot width: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'semi-detached' && position == 'corner'",
+          "value": 12,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum lot width, corner: 12 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'semi-detached'",
+          "value": 9.3,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum lot width: 9.3 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'townhouse' && position == 'corner'",
+          "value": 12,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum lot width, corner: 12 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          },
+          "note": "Note 9 to Table 7-4 allows 5.0 m for an internal unit with no garage."
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'townhouse' && position == 'end'",
+          "value": 10,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum lot width, end unit: 10 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          },
+          "note": "Note 9 to Table 7-4 allows 5.0 m for an internal unit with no garage."
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'townhouse'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum lot width: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          },
+          "note": "Note 9 to Table 7-4 allows 5.0 m for an internal unit with no garage."
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'townhouse' && position == 'corner'",
+          "value": 11.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum lot width, corner: 11.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          },
+          "note": "Note 9 to Table 7-4 allows 5.0 m for an internal unit with no garage."
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'townhouse' && position == 'end'",
+          "value": 9.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum lot width, end unit: 9.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          },
+          "note": "Note 9 to Table 7-4 allows 5.0 m for an internal unit with no garage."
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'townhouse'",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum lot width: 5.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          },
+          "note": "Note 9 to Table 7-4 allows 5.0 m for an internal unit with no garage."
+        }
+      ]
+    },
+    {
+      "id": "lot.frontage.measureAt",
+      "title": "Distance from the front lot line at which the width is measured",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "frontRequired",
+          "type": "number",
+          "unit": "m",
+          "description": "The required minimum front yard (from lot.setback.front.min)."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Section 3, Lot Width (PDF p. 15)",
+        "text": "The width is measured between the side lot lines at the required minimum front yard setback.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%203%20-%20definitions//Section%203.pdf"
+      },
+      "status": "verified",
+      "expr": "frontRequired"
+    },
+    {
+      "id": "lot.area.min",
+      "title": "Minimum lot area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RES-4",
+            "RES-5",
+            "RES-3",
+            "RES-2",
+            "RES-1"
+          ],
+          "description": "Low rise residential zone, RES-1 to RES-5."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Tables 7-2, 7-3 and 7-4",
+        "text": "Minimum lot area by zone and building type.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RES-4' && typology == 'detached'",
+          "value": 235,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot area: 235 square metres.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'detached'",
+          "value": 235,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot area: 235 square metres.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'detached'",
+          "value": 288,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot area: 288 square metres.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-2' && typology == 'detached'",
+          "value": 411,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot area: 411 square metres.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-1' && typology == 'detached'",
+          "value": 929,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum lot area: 929 square metres.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'semi-detached'",
+          "value": 210,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum lot area: 210 square metres.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'semi-detached'",
+          "value": 210,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum lot area: 210 square metres.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'semi-detached'",
+          "value": 260,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum lot area: 260 square metres.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'townhouse'",
+          "value": 148,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum lot area: 148 square metres.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'townhouse'",
+          "value": 135,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum lot area: 135 square metres.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.front.min",
+      "title": "Minimum front yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RES-4",
+            "RES-5",
+            "RES-3",
+            "RES-2",
+            "RES-1"
+          ],
+          "description": "Low rise residential zone, RES-1 to RES-5."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Tables 7-2, 7-3 and 7-4",
+        "text": "Minimum front yard setback by zone and building type.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RES-4' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-2' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-1' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum front yard: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'semi-detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'semi-detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'semi-detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'townhouse'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'townhouse'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.rear.min",
+      "title": "Minimum rear yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RES-4",
+            "RES-5",
+            "RES-3",
+            "RES-2",
+            "RES-1"
+          ],
+          "description": "Low rise residential zone, RES-1 to RES-5."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Tables 7-2, 7-3 and 7-4",
+        "text": "Minimum rear yard setback by zone and building type.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RES-4' && typology == 'detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-2' && typology == 'detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-1' && typology == 'detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'semi-detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'semi-detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'semi-detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'townhouse'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'townhouse'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.side.min",
+      "title": "Minimum side yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RES-4",
+            "RES-5",
+            "RES-3",
+            "RES-2",
+            "RES-1"
+          ],
+          "description": "Low rise residential zone, RES-1 to RES-5."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Tables 7-2, 7-3 and 7-4",
+        "text": "Minimum side yard setback by zone and building type.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RES-4' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-2' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-1' && typology == 'detached'",
+          "value": 3,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum interior side yard: 3 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'semi-detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'semi-detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'semi-detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'townhouse'",
+          "value": 2.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum interior side yard: 2.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          },
+          "note": "Note 8 to Table 7-4 allows 1.2 m in some cases beside a common wall lot line."
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'townhouse'",
+          "value": 2.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum interior side yard: 2.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          },
+          "note": "Note 8 to Table 7-4 allows 1.2 m in some cases beside a common wall lot line."
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.sideStreet.min",
+      "title": "Minimum side yard abutting a street (corner lot)",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RES-4",
+            "RES-5",
+            "RES-3",
+            "RES-2",
+            "RES-1"
+          ],
+          "description": "Low rise residential zone, RES-1 to RES-5."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Tables 7-2, 7-3 and 7-4",
+        "text": "Minimum side yard abutting a street (corner lot) by zone and building type.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RES-4' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-2' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-1' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum exterior side yard: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'semi-detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'semi-detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'semi-detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'townhouse'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'townhouse'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.garage.min",
+      "title": "Minimum setback of the garage from the street line",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RES-4",
+            "RES-5",
+            "RES-3",
+            "RES-2",
+            "RES-1"
+          ],
+          "description": "Low rise residential zone, RES-1 to RES-5."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Tables 7-2, 7-3 and 7-4",
+        "text": "Minimum setback of the garage from the street line by zone and building type.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RES-4' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-2' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-1' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'semi-detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'semi-detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'semi-detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'townhouse'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'townhouse'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.coverage.max",
+      "title": "Maximum lot coverage",
+      "unit": "percent",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RES-4",
+            "RES-5",
+            "RES-3",
+            "RES-2",
+            "RES-1"
+          ],
+          "description": "Low rise residential zone, RES-1 to RES-5."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Tables 7-2, 7-3 and 7-4",
+        "text": "Maximum lot coverage by zone and building type.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RES-4' && typology == 'detached'",
+          "value": 55,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Maximum lot coverage: 55%.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'detached'",
+          "value": 55,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Maximum lot coverage: 55%.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'detached'",
+          "value": 55,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Maximum lot coverage: 55%.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-2' && typology == 'detached'",
+          "value": 55,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Maximum lot coverage: 55%.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-1' && typology == 'detached'",
+          "value": 55,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Maximum lot coverage: 55%.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'semi-detached'",
+          "value": 55,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Maximum lot coverage: 55%.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'semi-detached'",
+          "value": 55,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Maximum lot coverage: 55%.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'semi-detached'",
+          "value": 55,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Maximum lot coverage: 55%.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'townhouse'",
+          "value": 55,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Maximum lot coverage: 55%.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'townhouse'",
+          "value": 55,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Maximum lot coverage: 55%.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.height.max",
+      "title": "Maximum building height",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "RES-4",
+            "RES-5",
+            "RES-3",
+            "RES-2",
+            "RES-1"
+          ],
+          "description": "Low rise residential zone, RES-1 to RES-5."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Tables 7-2, 7-3 and 7-4",
+        "text": "Maximum building height by zone and building type.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RES-4' && typology == 'detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-2' && typology == 'detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-1' && typology == 'detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-2 (PDF p. 3)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'semi-detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'semi-detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-3' && typology == 'semi-detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-3 (PDF p. 4)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-4' && typology == 'townhouse'",
+          "value": 11,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-5' && typology == 'townhouse'",
+          "value": 11,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-4 (PDF p. 5)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ]
+    }
+  ]
+}

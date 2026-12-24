@@ -251,7 +251,7 @@ try {
 
   // Colour by compliance is a toggle in the legend; then draw a new street and see the blocks change.
   await openLegend(page);
-  check(await page.getByTestId('opt-houses').isChecked(), 'houses are drawn on the lots until switched off');
+  check(await page.getByTestId('opt-houses').isChecked(), 'buildings and landscape are drawn until switched off');
   await page.getByTestId('colour-status').click();
   await go(3);
   await more('layout');
@@ -1741,6 +1741,29 @@ try {
     check(/Berms use \d+ m3/.test(said), 'the berms of a planted park are in its fill');
     check(errs.length === 0, `no page errors grading a park (${errs.join('; ')})`);
     if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/p17-park-grading.png` });
+    await ctx.close();
+  }
+
+  // Lots under another municipality's by-law: its zones, its sources, and what is not confirmed.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });
+    const pg = await ctx.newPage(); await guardNetwork(pg, {});
+    const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(url); await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const settled = async () => { await pg.waitForTimeout(400); await pg.waitForFunction(() => { const e = document.querySelector('[data-testid="results-strip"]'); return e?.getAttribute('data-stale') === '0' && e?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 60000 }); };
+    await pg.getByTestId('empty-sample').click(); await settled();
+    await go2(pg);
+    const pick = async (id) => { if (!(await pg.getByTestId('zoning-select').count())) await pg.getByTestId('bylaw-change').click(); await pg.getByTestId('zoning-select').selectOption(id); await settled(); };
+    await pick('kitchener-2019-051');
+    check(/Toronto By-law 569-2013/.test(await pg.getByTestId('borrows-note').innerText()), 'a by-law says which rules it borrows from Toronto');
+    check((await pg.getByTestId('unconfirmed-note').count()) === 0, 'a checked by-law shows no warning');
+    await pg.getByTestId('more-lot-standards').click();
+    const table = (await pg.locator('[data-testid^="standards-"]').allInnerTexts()).join(' ');
+    check(/RES-4/.test(table) && /2019-051/.test(table) && /p\. \d/.test(table), 'the lot standards list the zone, the document and the page');
+    await pick('vaughan-001-2021');
+    check(/not confirmed/.test(await pg.getByTestId('unconfirmed-note').innerText()), 'a by-law not confirmed shows a warning');
+    check(errs.length === 0, `no page errors changing the by-law (${errs.join('; ')})`);
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/town-bylaw.png` });
     await ctx.close();
   }
 } catch (err) {

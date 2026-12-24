@@ -37,7 +37,7 @@ export function loadsToDraw(needs: readonly LoadNeed[] | null, plain: { length: 
 }
 
 export interface WasteCheck {
-  item: 'route' | 'width' | 'approach' | 'bins' | 'storage' | 'setout' | 'walk' | 'loading' | 'loadingHomes' | 'slope' | 'height' | 'separate';
+  item: 'storageArea' | 'loadingStreet' | 'pending' | 'route' | 'width' | 'approach' | 'bins' | 'storage' | 'setout' | 'walk' | 'loading' | 'loadingHomes' | 'slope' | 'height' | 'separate';
   label: string;
   /** What was found, in plain words. */
   text: string;
@@ -72,6 +72,8 @@ export interface WasteQuery {
   loadingRules: LoadedRuleset | null;
   /** Lots and blocks with homes near by. */
   near: readonly Polygon[];
+  /** The streets, for the distance of a loading space from one. */
+  streets?: readonly { points: readonly Pt[]; width: number }[];
 }
 
 const cap = (t: string) => t[0]!.toUpperCase() + t.slice(1);
@@ -106,6 +108,12 @@ export function checkWaste(q: WasteQuery): BlockWaste {
       checks.push({ item: 'walk', label: 'Walking distance to waste containers', ...guide('walk.most'), status: far <= v['walk.most'] ? 'meets' : 'below', text: `${Math.round(far)} m from the farthest entrance, ${n1(v['walk.most'])} m maximum.` });
     }
   }
+  const store = q.homes ? r.storage?.(q.homes) : null;
+  if (store && store.value > 0 && room.shared) {
+    const area = room.enclosures.reduce((s, e) => s + polygonArea(e.pad), 0), ok = area >= store.value - 1e-6;
+    checks.push({ item: 'storageArea', label: 'Waste storage area, total', basis: 'by-law', source: `${store.citation.document}, ${store.citation.clause}`, ...(store.citation.url ? { url: store.citation.url } : {}), status: ok ? 'meets' : 'below', text: `${n1(area)} m\u00b2 provided, ${n1(store.value)} m\u00b2 minimum.`,
+      ...(ok ? {} : { violation: { ruleId: store.ruleId, citation: store.citation, comparator: 'min' as const, unit: 'm2' as const, required: store.value, provided: area, delta: area - store.value } }) });
+  }
   if (room.enclosures.length) {
     const want = v['approach.length'], run = Math.min(...room.enclosures.map((e) => clearRun(room, e, want)));
     checks.push({ item: 'approach', label: 'Straight approach to waste containers', ...guide('approach.length'), status: run >= want - 0.05 ? 'meets' : 'below', text: `${n1(run)} m unobstructed, ${n1(want)} m minimum.` });
@@ -126,6 +134,13 @@ export function checkWaste(q: WasteQuery): BlockWaste {
         ...(ok ? {} : { violation: { ruleId: 'loading.homes', citation: rule.citation, comparator: 'min' as const, unit: 'm' as const, required: gap.value, provided: least, delta: least - gap.value } }) });
     }
   }
+  if (q.use !== 'townhouse' && q.loading.length && q.streets?.length && q.loadingRules?.rules.has('loading.street')) {
+    const rule = q.loadingRules.rules.get('loading.street')!.rule, want = rule.value!;
+    const least = Math.max(0, Math.min(...q.loading.flatMap((l) => l.outer.flatMap((c) => q.streets!.map((s) => nearest(c, s.points) - s.width / 2))))), ok = least >= want - 0.05;
+    checks.push({ item: 'loadingStreet', label: 'Loading space setback from the street', basis: 'by-law', source: `${rule.citation.document}, ${rule.citation.clause}`, ...(rule.citation.url ? { url: rule.citation.url } : {}), status: ok ? 'meets' : 'below', text: `${n1(least)} m provided, ${n1(want)} m minimum.`,
+      ...(ok ? {} : { violation: { ruleId: 'loading.street', citation: rule.citation, comparator: 'min' as const, unit: 'm' as const, required: want, provided: least, delta: least - want } }) });
+  }
+  if (r.pending.length) checks.push({ item: 'pending', label: 'Municipal values not confirmed as in force', basis: 'draft', source: r.pending[0]!.text, ...(r.pending[0]!.url ? { url: r.pending[0]!.url } : {}), status: 'note', text: `${r.pending.map((p) => `${p.title.toLowerCase()} ${n1(p.value)}${p.unit === 'm' ? ' m' : p.unit === 'percent' ? '%' : ''} (Plot uses ${n1(p.used)})`).join('; ')}.` });
   if (q.use === 'mixed') checks.push({ item: 'separate', label: 'Separate waste storage', basis: 'none', source: 'Plot', status: 'note', text: 'Provide separate storage for residential and commercial waste. Commercial waste is usually collected privately.' });
   if (room.pavement.length) {
     checks.push({ item: 'slope', label: 'Access route grade', ...guide('route.slope'), status: 'note', text: `Not assessed: finished grades are not set inside the block. Maximum ${n1(v['route.slope'])}% on the route${room.enclosures.length ? ` and ${n1(v['approach.slope'])}% on the approach` : ''}.` });

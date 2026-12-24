@@ -1,0 +1,266 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "waste-collection/vaughan",
+  "name": "City of Vaughan: waste collection",
+  "jurisdiction": "City of Vaughan, Ontario",
+  "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+  "sourceVersion": "October 2022",
+  "review": "Guidelines of the collector, not law. A value not met is a warning. The City collects from registered condominiums and homes on public streets, not from rental apartments or businesses. The collection route may not be part of the fire route. No enclosure size was found.",
+  "rules": [
+    {
+      "id": "waste.route.width",
+      "title": "Truck route: road width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "2.1.4",
+        "text": "6.0 m; 4.5 m with conditions.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.route.radius",
+      "title": "Truck route: turning radius at the centre line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "2.1.4",
+        "text": "12.0 m at the centre line; inside curb radius 9.0 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 12,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.route.slope",
+      "title": "Truck route: slope",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "2.1.6",
+        "text": "No steeper than 5%.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.route.reverse",
+      "title": "Truck route: longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "2.1.5",
+        "text": "No more than 11.0 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 11,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.route.clear",
+      "title": "Truck route: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "2.1",
+        "text": "4.5 m clear.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 4.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.route.clearBins",
+      "title": "Clear height over the bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "2.2.3",
+        "text": "6.5 m for front-end loading; 7.5 m for a top loader.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 6.5,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.turn.circle",
+      "title": "Turning circle: radius",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "2.1.5",
+        "text": "Outside radius 13.0 m, or 15.0 m with an island.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 13,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.truck.length",
+      "title": "Collection truck: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Engineering Design Criteria, Section 1.2 Roads",
+        "clause": "Engineering Design Criteria, Table 1-3-1",
+        "text": "12.0 m long, 2.4 m wide (engineering criteria); 11.0 m long (waste policy).",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "value": 12,
+      "status": "transcribed",
+      "notes": "Two current values. Plot tests turns with the longer vehicle. Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.truck.width",
+      "title": "Collection truck: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Engineering Design Criteria, Section 1.2 Roads",
+        "clause": "Engineering Design Criteria, Table 1-3-1",
+        "text": "12.0 m long, 2.4 m wide.",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.home.storage.length",
+      "title": "Bin storage for a home with its own door: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "Homes with a garage",
+        "text": "About 1.0 x 2.0 m for bins.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 2,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.home.storage.width",
+      "title": "Bin storage for a home with its own door: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "Homes with a garage",
+        "text": "About 1.0 x 2.0 m for bins.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 1,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.shared.garbage",
+      "title": "Homes for each loose garbage bin",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "Container tables",
+        "text": "Loose garbage, 4.5 cubic metre bin: one for every 34 homes.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 34,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.shared.compacted",
+      "title": "Homes for each compacted garbage bin",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "Container tables",
+        "text": "Compacted garbage, 4.5 cubic metre bin: one for every 100 homes.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 100,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.shared.recycling",
+      "title": "Homes for each recycling bin",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "Container tables",
+        "text": "Recycling, 4.5 cubic metre bin: one for every 90 homes.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 90,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.shared.carts",
+      "title": "Homes for each recycling cart",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "Container tables",
+        "text": "Recycling, 360 L cart: one for every 7 homes.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 7,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.approach.length",
+      "title": "Straight approach to the bins",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "2.2.1",
+        "text": "18.0 m straight.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 18,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    },
+    {
+      "id": "waste.approach.slope",
+      "title": "Straight approach: slope",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Waste Collection Design Standards Policy (October 2022)",
+        "clause": "2.2.5",
+        "text": "2% or less.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 2,
+      "status": "transcribed",
+      "notes": "Transcribed by a separate study in December 2026. The City site refuses automated downloads, so the text was not checked again."
+    }
+  ]
+}

@@ -86,6 +86,19 @@ A ruleset is a versioned, structured set of standards. Toronto 569-2013 is the r
 - Rules can be **conditional** (e.g. aisle width depends on stall angle; landscape requirement depends on lot size; parking rate depends on policy area).
 - **Zoning-as-code compatibility:** the ruleset format should be designed so it can later be compiled from a zoning-as-code source language. For v1, treat the JSON schema as that compile target; keep rules declarative and avoid hard-coding logic in generators.
 
+#### Rules by municipality (stage 1, December 2026)
+
+Lots, loading and waste collection for Toronto, Hamilton, Grand Valley, Clarington, Richmond Hill, Vaughan and Kitchener, and loading and waste storage for Ottawa. The plan and its later stages are in `docs/proposals/town-rule-sets.md`; gaps are in `rulesets/OPEN_QUESTIONS.md` Y54.
+
+- **Choosing a by-law brings the rest.** The zoning by-law sets the lot rules. Each home type moves to the by-law's first zone that allows it, and the person can pick another. The municipal standards for blocks (planting, waste, loading, site services) follow the by-law, unless the person had chosen another municipality.
+- **Status decides what a value can do.** *Checked* or *transcribed*: a rule, and a design can fail it. *Not confirmed* (`open-question`, on a rule or on one of its cases): it guides the layout, with a warning beside the by-law, and no lot fails on it (`Violation.unconfirmed`). For waste collection a value not confirmed is not applied at all: Plot's default stands and the municipality's figure is listed beside it. *Not found*: left blank and named, never zero.
+- **Lot width is measured by each by-law's own rule** (`lotFrontageBy`): square to the lot centreline, or parallel to the chord of the front lot line, at the distance the by-law gives.
+- **Townhouse end and corner lots** are cut to their own widths where the by-law asks for more than the lots inside the row. An end lot, and each half of a semi-detached pair, is also wide enough for the narrowest house plan beside its side yard.
+- **By-law minimums win over Plot's own limits.** A lot at the by-law's least width no longer fails Plot's building-width check: a detached lot is asked for no more than its two side yards leave. Before, such lots were widened a metre at a time to pass.
+- **Sources are on screen.** "Lot standards in use" in the by-law panel lists each value for the home types of the plan with its document, page, link and status.
+- **Shown, not checked:** the garage setback, building height and landscaped area of these by-laws. The concept houses keep their garage door 6 m from the lot line.
+- **Borrowed, and said so:** parking spaces and apartment rules come from Toronto By-law 569-2013 until each municipality's own are loaded.
+
 ### 3.4 Compliance modes
 
 Every zone runs in one of three modes:
@@ -397,7 +410,7 @@ A lot is only good if an ordinary house fits it. Plot puts a house, garage and d
 - **Siting.** The house stands square to the street at the front yard, and moves back up to 3 m where that lets it fit. The garage is on one side with the entrance beside it, its door at least 6 m from the lot line. Neighbours are mirrored so driveways pair up. A corner garage is on the side away from the other street, and where the house is wide enough its entrance is in a porch cut into the wall facing that street. Attached homes stand on their shared wall and share a plan.
 - **Variety.** Neighbours take turns through the short list. The same plan with the same front (A, B, C) is not repeated within 45 m; where a fourth front would be needed the lot takes its other plan, and if it has none the design review lists it. So does the same house more than three times in ten.
 - **What it tells the person.** The lot card gives the house size, or says no plan fits. The lot details have a siting plan (`principles/siting.ts`): the house, garage, porch, driveway and door on the lot, its label (`Lot 34 | 9.5-1 | Elev B | REV | 2-car R | 9.5 x 15.2`, REV for a garage on the right) and each distance to the lot lines beside the yard needed. The design review lists the lots no plan fits, the shallow lots that take a short plan, and the attached homes whose side lot lines are not parallel. It is advice, not a violation.
-- **Where it shows.** On the mock-up, once zoomed in far enough to read, with a switch in the legend. Never on a draft plan or a plan for registration, which show lots only.
+- **Where it shows.** On the mock-up, with a switch in the legend. Lots and blocks share three levels of drawing, so a plan never mixes them: (1) areas and their labels; (2) from 1.8 pixels a metre, buildings, driveways, parking, walks and landscape; (3) from 3 pixels a metre, doors, single spaces and services. Never on a draft plan or a plan for registration, which show lots only.
 - **Export.** The GIS export has a houses layer and a driveways layer, marked as concept.
 - **Every driveway reaches a street (December 2026).** A house stands only where its driveway reaches the lot's own front line over the lot's own land: straight out from the garage door, or at an angle where the street turns a corner beside the lot. Where half of a semi-detached pair lands on such a corner and no house fits, the pair moves one lot along and a detached lot takes the corner. Tested on all 11 measurement sites.
 - **On a rear lane (7.5).** A lot takes only a lane home: a house with no garage in it, a yard of at least 6 m, and a one- or two-car garage 0.5 m from the lane. There is no driveway. The siting plan gives the distance from the lane to the garage door and from the house to the garage. The design review lists any lot in a lane block that does not reach the lane.

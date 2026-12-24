@@ -1,5 +1,5 @@
 {
-  "description": "Preset rulesets for the by-law picker. Each preset loads one or more ruleset files together. kind 'zoning' is a municipal by-law; 'accessibility' is a provincial or state standard used alongside one; 'engineering' holds road and servicing standards. 'aliases' are older preset ids, kept so saved projects still open. Users can also start a custom ruleset from any preset or from the template. 'pairsWith' on a zoning preset names the engineering preset to use with it. The supporting kinds (parkland, persons per unit, density targets, grading, stormwater, water balance, excess soil) are read by the yield and grading modules, not picked per project yet.",
+  "description": "Preset rulesets for the by-law picker. Each preset loads one or more ruleset files together. kind 'zoning' is a municipal by-law; 'accessibility' is a provincial or state standard used alongside one; 'engineering' holds road and servicing standards. 'aliases' are older preset ids, kept so saved projects still open. Users can also start a custom ruleset from any preset or from the template. 'pairsWith' on a zoning preset names the engineering preset to use with it. The supporting kinds (parkland, persons per unit, density targets, grading, stormwater, water balance, excess soil) are read by the yield and grading modules, not picked per project yet. 'town' names the municipality whose block standards go with a by-law. 'borrows' says which rules come from another municipality because its own are not loaded.",
   "presets": [
     {
       "id": "toronto-569-2013",
@@ -17,7 +17,86 @@
       "default": true,
       "pairsWith": [
         "toronto-dips/local-streets"
-      ]
+      ],
+      "town": "toronto"
+    },
+    {
+      "id": "hamilton-05-200",
+      "label": "Hamilton: Zoning By-law 05-200 (residential zones R1a, R1, R2)",
+      "kind": "zoning",
+      "jurisdiction": "City of Hamilton, Ontario",
+      "town": "hamilton",
+      "files": [
+        "hamilton-05-200/residential-zones.json",
+        "toronto-569-2013/chapter-200-parking.json",
+        "toronto-569-2013/apartment-zones.json"
+      ],
+      "borrows": "Parking and apartment rules for this municipality are not loaded yet. Plot uses those of Toronto By-law 569-2013 in their place."
+    },
+    {
+      "id": "grand-valley-2009-10",
+      "label": "Grand Valley: Zoning By-law 2009-10 (residential zones)",
+      "kind": "zoning",
+      "jurisdiction": "Town of Grand Valley, Ontario",
+      "town": "grand-valley",
+      "files": [
+        "grand-valley-2009-10/residential-zones.json",
+        "toronto-569-2013/chapter-200-parking.json",
+        "toronto-569-2013/apartment-zones.json"
+      ],
+      "borrows": "Parking and apartment rules for this municipality are not loaded yet. Plot uses those of Toronto By-law 569-2013 in their place."
+    },
+    {
+      "id": "clarington-84-63",
+      "label": "Clarington: Zoning By-law 84-63 (residential zones R1, R2, R3)",
+      "kind": "zoning",
+      "jurisdiction": "Municipality of Clarington, Ontario",
+      "town": "clarington",
+      "files": [
+        "clarington-84-63/residential-zones.json",
+        "toronto-569-2013/chapter-200-parking.json",
+        "toronto-569-2013/apartment-zones.json"
+      ],
+      "borrows": "Parking and apartment rules for this municipality are not loaded yet. Plot uses those of Toronto By-law 569-2013 in their place."
+    },
+    {
+      "id": "richmond-hill-93-25",
+      "label": "Richmond Hill: Zoning By-law 93-25 (neighbourhood zones)",
+      "kind": "zoning",
+      "jurisdiction": "City of Richmond Hill, Ontario",
+      "town": "richmond-hill",
+      "files": [
+        "richmond-hill-93-25/residential-zones.json",
+        "toronto-569-2013/chapter-200-parking.json",
+        "toronto-569-2013/apartment-zones.json"
+      ],
+      "borrows": "Parking and apartment rules for this municipality are not loaded yet. Plot uses those of Toronto By-law 569-2013 in their place."
+    },
+    {
+      "id": "vaughan-001-2021",
+      "label": "Vaughan: Zoning By-law 001-2021 (2021 text, not confirmed)",
+      "kind": "zoning",
+      "jurisdiction": "City of Vaughan, Ontario",
+      "town": "vaughan",
+      "files": [
+        "vaughan-001-2021/residential-zones.json",
+        "toronto-569-2013/chapter-200-parking.json",
+        "toronto-569-2013/apartment-zones.json"
+      ],
+      "borrows": "Parking and apartment rules for this municipality are not loaded yet. Plot uses those of Toronto By-law 569-2013 in their place."
+    },
+    {
+      "id": "kitchener-2019-051",
+      "label": "Kitchener: Zoning By-law 2019-051 (residential zones RES-1 to RES-5)",
+      "kind": "zoning",
+      "jurisdiction": "City of Kitchener, Ontario",
+      "town": "kitchener",
+      "files": [
+        "kitchener-2019-051/residential-zones.json",
+        "toronto-569-2013/chapter-200-parking.json",
+        "toronto-569-2013/apartment-zones.json"
+      ],
+      "borrows": "Parking and apartment rules for this municipality are not loaded yet. Plot uses those of Toronto By-law 569-2013 in their place."
     },
     {
       "id": "ontario-191-11/accessible-parking",
@@ -158,10 +237,22 @@
       "services": "site-services/clarington"
     },
     {
+      "id": "grand-valley",
+      "name": "Grand Valley",
+      "waste": "waste-collection/dufferin",
+      "loading": "loading/grand-valley"
+    },
+    {
       "id": "hamilton",
       "name": "Hamilton",
       "waste": "waste-collection/hamilton",
       "services": "site-services/hamilton"
+    },
+    {
+      "id": "kitchener",
+      "name": "Kitchener",
+      "waste": "waste-collection/waterloo-region",
+      "loading": "loading/kitchener"
     },
     {
       "id": "markham",
@@ -192,10 +283,31 @@
       "services": "site-services/oakville"
     },
     {
+      "id": "ottawa",
+      "name": "Ottawa",
+      "waste": "waste-collection/ottawa",
+      "loading": "loading/ottawa",
+      "missing": "Lot rules by zone for Ottawa have not been read. Enter them under Quick zoning."
+    },
+    {
+      "id": "richmond-hill",
+      "name": "Richmond Hill",
+      "waste": "waste-collection/richmond-hill",
+      "loading": "loading/richmond-hill",
+      "services": "site-services/york"
+    },
+    {
       "id": "toronto",
       "name": "Toronto",
       "waste": "waste-collection/toronto",
       "loading": "loading/toronto"
+    },
+    {
+      "id": "vaughan",
+      "name": "Vaughan",
+      "waste": "waste-collection/vaughan",
+      "loading": "loading/vaughan",
+      "services": "site-services/york"
     }
   ]
 }

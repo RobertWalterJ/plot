@@ -62,6 +62,9 @@ welcome.
   ([rulesets/toronto-569-2013](rulesets/toronto-569-2013)). Transcribed from
   the City's office consolidation and **awaiting review**: see
   [rulesets/OPEN_QUESTIONS.md](rulesets/OPEN_QUESTIONS.md).
+- Lot rules of Hamilton, Grand Valley, Clarington, Richmond Hill, Vaughan (not
+  confirmed) and Kitchener, with loading and waste collection rules by
+  municipality. What was not found is listed, never guessed.
 - Ontario O. Reg. 191/11 accessible parking: counts by facility size and the
   Type A / Type B split ([rulesets/ontario-191-11](rulesets/ontario-191-11)).
 - A by-law picker list of presets ([rulesets/index.json](rulesets/index.json)),

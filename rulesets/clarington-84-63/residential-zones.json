@@ -1,0 +1,902 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "clarington-84-63/residential-zones",
+  "name": "Clarington Zoning By-law 84-63: urban residential zones R1, R2 and R3",
+  "jurisdiction": "Municipality of Clarington, Ontario",
+  "document": "Municipality of Clarington Zoning By-law 84-63",
+  "sourceVersion": "Consolidation read December 2026",
+  "sourceUrl": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf",
+  "review": "Lot values checked on 2026-12-24 against the text of the by-law pages cited. Not loaded: site exceptions, which are common in new neighbourhoods and often set smaller lots.",
+  "options": [
+    {
+      "id": "frontageMeasurement",
+      "title": "Where lot frontage is measured",
+      "description": "The by-law measures along the front lot line, and 6 m back and parallel to its chord on a lot that is not square.",
+      "choices": [
+        {
+          "value": "chord-offset",
+          "label": "Pie-shaped lots: 6 m back, parallel to the chord of the front lot line (by-law definition)",
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "Definition of lot frontage (PDF p. 26)",
+            "text": "The frontage is measured along the front lot line. Where the front lot line is not straight or the side lot lines are not parallel, it is measured 6 m back, parallel to the chord of the front lot line.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "value": "front-lot-line",
+          "label": "Along the front lot line",
+          "citation": {
+            "document": "Plot",
+            "clause": "Comparison option",
+            "text": "Measures frontage along the front lot line, for comparison. Not the definition in this by-law."
+          }
+        }
+      ],
+      "default": "chord-offset"
+    }
+  ],
+  "rules": [
+    {
+      "id": "lot.frontage.min",
+      "title": "Minimum lot frontage",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "description": "Urban residential zone: R1 (detached and semi-detached), R2 (detached) or R3 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        },
+        {
+          "name": "position",
+          "type": "string",
+          "enum": [
+            "interior",
+            "end",
+            "corner"
+          ],
+          "description": "Where the lot stands: 'interior', 'end' (the last unit of a townhouse row, or a semi-detached half) or 'corner' (on two streets)."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "Sections 12, 13 and 14",
+        "text": "Minimum lot frontage by zone and building type.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'R2' && typology == 'detached' && position == 'corner'",
+          "value": 15,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "13.2 (PDF pp. 227 and 228)",
+            "text": "Minimum lot frontage, corner: 15 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 12,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "13.2 (PDF pp. 227 and 228)",
+            "text": "Minimum lot frontage: 12 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached' && position == 'corner'",
+          "value": 16,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum lot frontage, corner: 16 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 15,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum lot frontage: 15 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'semi-detached' && position == 'corner'",
+          "value": 11,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Two semi-detached homes: 18 m, or 20 m on an exterior lot.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          },
+          "note": "The by-law gives one lot for the pair of homes and does not say how it divides. Plot reads half of it for each home; confirm with the Municipality.",
+          "status": "open-question"
+        },
+        {
+          "when": "zone == 'R1' && typology == 'semi-detached'",
+          "value": 9,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Two semi-detached homes: 18 m, or 20 m on an exterior lot.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          },
+          "note": "The by-law gives one lot for the pair of homes and does not say how it divides. Plot reads half of it for each home; confirm with the Municipality.",
+          "status": "open-question"
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse' && position == 'corner'",
+          "value": 10,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Minimum lot frontage, corner: 10 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse'",
+          "value": 6,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Minimum lot frontage: 6 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.frontage.measureAt",
+      "title": "Distance from the front lot line at which the width is measured",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "Definition of lot frontage (PDF p. 26)",
+        "text": "The frontage is measured along the front lot line. Where the front lot line is not straight or the side lot lines are not parallel, it is measured 6 m back, parallel to the chord of the front lot line.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "verified",
+      "value": 6
+    },
+    {
+      "id": "lot.area.min",
+      "title": "Minimum lot area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "description": "Urban residential zone: R1 (detached and semi-detached), R2 (detached) or R3 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        },
+        {
+          "name": "position",
+          "type": "string",
+          "enum": [
+            "interior",
+            "end",
+            "corner"
+          ],
+          "description": "Where the lot stands: 'interior', 'end' (the last unit of a townhouse row, or a semi-detached half) or 'corner' (on two streets)."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "Sections 12, 13 and 14",
+        "text": "Minimum lot area by zone and building type.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 370,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "13.2 (PDF pp. 227 and 228)",
+            "text": "Minimum lot area: 370 square metres.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 460,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum lot area: 460 square metres.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'semi-detached'",
+          "value": 275,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Two semi-detached homes: 550 square metres.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          },
+          "note": "The by-law gives one lot for the pair of homes and does not say how it divides. Plot reads half of it for each home; confirm with the Municipality.",
+          "status": "open-question"
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse' && position == 'corner'",
+          "value": 280,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Minimum lot area, corner: 280 square metres.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse'",
+          "value": 170,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Minimum lot area: 170 square metres.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.front.min",
+      "title": "Minimum front yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "description": "Urban residential zone: R1 (detached and semi-detached), R2 (detached) or R3 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "Sections 12, 13 and 14",
+        "text": "Minimum front yard setback by zone and building type.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "13.2 (PDF pp. 227 and 228)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'semi-detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse'",
+          "value": 3,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Minimum front yard: 3 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.rear.min",
+      "title": "Minimum rear yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "description": "Urban residential zone: R1 (detached and semi-detached), R2 (detached) or R3 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "Sections 12, 13 and 14",
+        "text": "Minimum rear yard setback by zone and building type.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "13.2 (PDF pp. 227 and 228)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'semi-detached'",
+          "value": 7.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse'",
+          "value": 7.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.side.min",
+      "title": "Minimum side yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "description": "Urban residential zone: R1 (detached and semi-detached), R2 (detached) or R3 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "Sections 12, 13 and 14",
+        "text": "Minimum side yard setback by zone and building type.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "13.2 (PDF pp. 227 and 228)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'semi-detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse'",
+          "value": 1.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Minimum interior side yard: 1.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ],
+      "notes": "For a home with an attached garage. Without one, the by-law asks for 4.5 m on one side of a detached house and 3.0 m beside a semi-detached house."
+    },
+    {
+      "id": "lot.setback.sideStreet.min",
+      "title": "Minimum side yard abutting a street (corner lot)",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "description": "Urban residential zone: R1 (detached and semi-detached), R2 (detached) or R3 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "Sections 12, 13 and 14",
+        "text": "Minimum side yard abutting a street (corner lot) by zone and building type.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "13.2 (PDF pp. 227 and 228)",
+            "text": "Minimum exterior side yard: 6 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum exterior side yard: 6 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'semi-detached'",
+          "value": 6,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum exterior side yard: 6 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse'",
+          "value": 4.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.garage.min",
+      "title": "Minimum setback of the garage from the street line",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "description": "Urban residential zone: R1 (detached and semi-detached), R2 (detached) or R3 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "Sections 12, 13 and 14",
+        "text": "Minimum setback of the garage from the street line by zone and building type.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "13.2 (PDF pp. 227 and 228)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'semi-detached'",
+          "value": 6,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse'",
+          "value": 6,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Minimum garage setback: 6 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.coverage.max",
+      "title": "Maximum lot coverage",
+      "unit": "percent",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "description": "Urban residential zone: R1 (detached and semi-detached), R2 (detached) or R3 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "Sections 12, 13 and 14",
+        "text": "Maximum lot coverage by zone and building type.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 40,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "13.2 (PDF pp. 227 and 228)",
+            "text": "Maximum lot coverage: 40%.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 40,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Maximum lot coverage: 40%.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'semi-detached'",
+          "value": 45,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Maximum lot coverage: 45%.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse'",
+          "value": 50,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Maximum lot coverage: 50%.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.landscape.min",
+      "title": "Minimum landscaped open space",
+      "unit": "percent",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "description": "Urban residential zone: R1 (detached and semi-detached), R2 (detached) or R3 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "Sections 12, 13 and 14",
+        "text": "Minimum landscaped open space by zone and building type.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 30,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "13.2 (PDF pp. 227 and 228)",
+            "text": "Minimum landscaped area: 30%.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 30,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum landscaped area: 30%.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'semi-detached'",
+          "value": 30,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Minimum landscaped area: 30%.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse'",
+          "value": 30,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Minimum landscaped area: 30%.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.height.max",
+      "title": "Maximum building height",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R2",
+            "R1",
+            "R3"
+          ],
+          "description": "Urban residential zone: R1 (detached and semi-detached), R2 (detached) or R3 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "Sections 12, 13 and 14",
+        "text": "Maximum building height by zone and building type.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 10.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "13.2 (PDF pp. 227 and 228)",
+            "text": "Maximum building height: 10.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 10.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Maximum building height: 10.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'semi-detached'",
+          "value": 10.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "12.2 (PDF pp. 152 to 154)",
+            "text": "Maximum building height: 10.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'townhouse'",
+          "value": 10.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "14.3 (PDF pp. 332 and 333)",
+            "text": "Maximum building height: 10.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ]
+    }
+  ]
+}

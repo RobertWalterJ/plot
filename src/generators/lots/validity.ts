@@ -120,7 +120,10 @@ const GATE_RULES = /^(lot\.frontage\.min|lot\.area\.min|lot\.shape\.|lot\.group\
 /** In relief mode a lot short of the frontage or area minimum is a deliberate request for relief, listed in the relief schedule: the gate holds it to the shape and group rules only. */
 const SHAPE_RULES = /^(lot\.shape\.|lot\.group\.)/;
 
-interface GateLot { id: string; polygon: Polygon; violations: readonly { ruleId: string }[]; requirements?: { frontage?: { value: number } }; envelope?: Polygon | null; corner?: boolean; knuckle?: boolean; pocket?: boolean; review?: string; typology?: string; frontage?: number }
+/** Room for rounding (m) where a limit gives way to exactly what the by-law leaves. A tolerance, not a standard. */
+const ROUNDING = 0.01;
+
+interface GateLot { id: string; polygon: Polygon; violations: readonly { ruleId: string }[]; requirements?: { frontage?: { value: number }; side?: { value: number } }; kind?: string; envelope?: Polygon | null; corner?: boolean; knuckle?: boolean; pocket?: boolean; wideEnd?: true; review?: string; typology?: string; frontage?: number }
 interface GatePiece { polygon: Polygon; kind?: 'block' | 'remnant'; use?: string; reason?: string }
 
 /** Length of a polygon's boundary along the right-of-way (m), read as the area of a thin skin over it. */
@@ -438,6 +441,7 @@ function crosses(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
 export function lotFormFaults(l: GateLot, row: readonly Polygon[], params: Partial<ValidityParams> = {}, relief = false): { kind: 'no-envelope' | 'sharp-angle' | 'hull' | 'topology' | 'no-label'; detail: string }[] {
   const p = { ...DEFAULT_VALIDITY_PARAMS, ...params };
   const out: { kind: 'no-envelope' | 'sharp-angle' | 'hull' | 'topology' | 'no-label'; detail: string }[] = [];
+  const req = l.requirements?.frontage?.value ?? 0;
   if (!offset([l.polygon], -p.labelInset).some((q) => polygonArea(q) > 1e-6)) out.push({ kind: 'no-label', detail: `no point ${p.labelInset} m inside it for a label` });
   const idx = edgeIndex(row);
   const raw = l.polygon.outer;
@@ -448,9 +452,10 @@ export function lotFormFaults(l: GateLot, row: readonly Polygon[], params: Parti
   r.forEach((a, i) => { const b = r[(i + 1) % n]!, len = Math.hypot(b.x - a.x, b.y - a.y); if (len > best && onRow(a, b, idx)) { best = len; u = pt((b.x - a.x) / len, (b.y - a.y) / len); } });
   // A corner lot's front may be either street line: the rectangle may sit square to the longest street edge either way.
   // In relief mode the building is sized to the frontage asked for, where that is less than the by-law's.
-  const req = l.requirements?.frontage?.value ?? 0;
   const fr = relief && l.frontage !== undefined && l.frontage > 0 && req > 0 ? Math.min(req, l.frontage) : req;
-  const bw = fr > 0 ? Math.min(p.buildWidth, p.buildWidthShare * fr) : p.buildWidth;
+  // A detached lot at the by-law's least width is asked for no more than its two side yards leave.
+  const yards = l.kind === 'detached' && l.requirements?.side ? 2 * l.requirements.side.value + ROUNDING : 0;
+  const bw = fr > 0 ? Math.min(p.buildWidth, p.buildWidthShare * fr, yards ? Math.max(fr - yards, 0) : Infinity) : p.buildWidth;
   if (l.envelope !== undefined && (!l.envelope || (!rectangleFits(l.envelope, u, bw, p.buildDepth) && !rectangleFits(l.envelope, pt(-u.y, u.x), bw, p.buildDepth)))) out.push({ kind: 'no-envelope', detail: `no ${bw.toFixed(1)} m by ${p.buildDepth} m building rectangle fits inside its setbacks` });
   // Angles, on the outline with near-straight corners dropped.
   const lim = (p.straightDeg * Math.PI) / 180;
@@ -594,7 +599,7 @@ export function fabricFaults(lots: readonly GateLot[], row: readonly Polygon[], 
     }
     for (const x of sideNeighbours) {
       const o = lots[x]!;
-      if (l.corner || o.corner || l.knuckle || o.knuckle || l.pocket || o.pocket || x < k || (l.typology !== undefined && o.typology !== undefined && l.typology !== o.typology)) continue;
+      if (l.corner || o.corner || l.knuckle || o.knuckle || l.pocket || o.pocket || l.wideEnd || o.wideEnd || x < k || (l.typology !== undefined && o.typology !== undefined && l.typology !== o.typology)) continue;
       const ra = polygonArea(l.polygon), rb = polygonArea(o.polygon), ratio = Math.max(ra, rb) / (Math.min(ra, rb) || 1);
       if (ratio > p.neighbourArea + 1e-9) out.push({ kind: 'uneven', ref: l.id, detail: `${ratio.toFixed(2)} times the area of ${o.id} beside it, over ${p.neighbourArea}` });
     }

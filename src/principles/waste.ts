@@ -3,11 +3,12 @@
  * a home with its own door, shared bins behind an enclosure for stacked homes and apartments.
  *
  * Values come from the collector's guide for the town chosen (rulesets/waste-collection), else from the defaults in
- * rulesets/plot-design-defaults/waste.json. Every one is a guideline, not law: one not met is a warning. Pure functions.
+ * rulesets/plot-design-defaults/waste.json. Most are guidelines, not law: one not met is a warning. A town's value not confirmed as in
+ * force is never applied: the default stands, and the value is shown as a note. Pure functions.
  */
 import data from '../../rulesets/plot-design-defaults/waste.json' with { type: 'json' };
 import type { Polygon, Pt } from '../geometry/index.ts';
-import { loadRuleset, type LoadedRuleset } from '../rules/index.ts';
+import { loadRuleset, resolveIfApplicable, type LoadedRuleset, type Requirement } from '../rules/index.ts';
 import type { TruckSize } from './truckRoute.ts';
 
 export const WASTE_DEFAULTS: LoadedRuleset = loadRuleset(data);
@@ -18,15 +19,27 @@ export interface WasteRules {
   value: Record<WasteKey, number>;
   /** Where each value is written, and whether it is the town's own. */
   source: Record<WasteKey, { text: string; url?: string; own: boolean }>;
+  /** The town's values that are not confirmed as in force and differ from the ones used. */
+  pending: { title: string; value: number; unit: string; used: number; text: string; url?: string }[];
+  /** The town's own table of containers, where it gives one for this number of homes. */
+  table?: (kind: 'garbage' | 'recycling', homes: number, compacted: boolean) => number | null;
+  /** The storage area a by-law asks for, where it does. */
+  storage?: (homes: number) => Requirement | null;
 }
 export function wasteRules(town: LoadedRuleset | null = null): WasteRules {
-  const value = {} as WasteRules['value'], source = {} as WasteRules['source'];
+  const value = {} as WasteRules['value'], source = {} as WasteRules['source'], pending: WasteRules['pending'] = [];
   for (const k of KEYS) {
-    const own = town?.rules.get(`waste.${k}`)?.rule, r = own ?? WASTE_DEFAULTS.rules.get(`design.waste.${k}`)!.rule;
+    const theirs = town?.rules.get(`waste.${k}`)?.rule, own = theirs?.status === 'open-question' ? undefined : theirs, r = own ?? WASTE_DEFAULTS.rules.get(`design.waste.${k}`)!.rule;
     value[k] = r.value!;
     source[k] = { text: `${r.citation.document}, ${r.citation.clause}`, ...(r.citation.url ? { url: r.citation.url } : {}), own: !!own };
+    if (theirs && !own && theirs.value !== r.value) pending.push({ title: theirs.title, value: theirs.value!, unit: theirs.unit, used: r.value!, text: `${theirs.citation.document}, ${theirs.citation.clause}`, ...(theirs.citation.url ? { url: theirs.citation.url } : {}) });
   }
-  return { value, source };
+  const has = (id: string) => !!town?.rules.has(id);
+  return {
+    value, source, pending,
+    ...(has('waste.count.garbage') ? { table: (kind, homes, compacted) => resolveIfApplicable(town!, `waste.count.${kind}`, { homes, use: compacted ? 'apartment' : 'townhouse' })?.value ?? null } : {}),
+    ...(has('waste.storage.area') ? { storage: (homes) => resolveIfApplicable(town!, 'waste.storage.area', { homes }) } : {}),
+  };
 }
 export const truckOf = (r: WasteRules): TruckSize => ({ length: r.value['truck.length'], width: r.value['truck.width'], radius: r.value['route.radius'], reverse: r.value['route.reverse'] });
 
@@ -34,6 +47,8 @@ export const truckOf = (r: WasteRules): TruckSize => ({ length: r.value['truck.l
 export interface BinCount { garbage: number; recycling: number; carts: number; lifted: number }
 export function binsFor(homes: number, r: WasteRules, compacted = false): BinCount {
   if (homes <= 0) return { garbage: 0, recycling: 0, carts: 0, lifted: 0 };
+  const asked = r.table?.('garbage', homes, compacted), reuse = r.table?.('recycling', homes, compacted);
+  if (asked && reuse) return { garbage: asked, recycling: reuse, carts: 0, lifted: asked + reuse };
   const garbage = Math.ceil(homes / r.value[compacted ? 'shared.compacted' : 'shared.garbage'] - 1e-9), carts = homes < r.value['shared.cartsUnder'] ? Math.ceil(homes / r.value['shared.carts'] - 1e-9) : 0, recycling = carts ? 0 : Math.ceil(homes / r.value['shared.recycling'] - 1e-9);
   return { garbage, recycling, carts, lifted: garbage + recycling };
 }

@@ -1,0 +1,1152 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "richmond-hill-93-25/residential-zones",
+  "name": "Richmond Hill Comprehensive Zoning By-law 93-25: neighbourhood zones N, NS and NT",
+  "jurisdiction": "City of Richmond Hill, Ontario",
+  "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+  "sourceVersion": "Office consolidation, August 31, 2026",
+  "sourceUrl": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf",
+  "review": "Lot values checked on 2026-12-24 against the text of the by-law pages cited. The by-law is under appeal on the sites it lists; check the site. Not loaded: back-to-back and rear lane townhouses, NT2, and site exceptions.",
+  "options": [
+    {
+      "id": "frontageMeasurement",
+      "title": "Where lot frontage is measured",
+      "description": "The by-law measures at right angles between parallel side lot lines, and along a line 6 m back and parallel to the chord of the front lot line where they are not parallel.",
+      "choices": [
+        {
+          "value": "chord-offset",
+          "label": "Pie-shaped lots: 6 m back, parallel to the chord of the front lot line (by-law definition)",
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Definition of lot frontage (PDF p. 116)",
+            "text": "The frontage is measured at right angles between the side lot lines. Where the side lot lines are not parallel, it is measured 6 m back from, and parallel to, the chord of the front lot line.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "value": "front-lot-line",
+          "label": "Along the front lot line",
+          "citation": {
+            "document": "Plot",
+            "clause": "Comparison option",
+            "text": "Measures frontage along the front lot line, for comparison. Not the definition in this by-law."
+          }
+        }
+      ],
+      "default": "chord-offset"
+    }
+  ],
+  "rules": [
+    {
+      "id": "lot.frontage.min",
+      "title": "Minimum lot frontage",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "N4",
+            "N3",
+            "N2",
+            "N1",
+            "NS2",
+            "NS1",
+            "NT1"
+          ],
+          "description": "Neighbourhood zone: N1 to N4 (detached), NS1 and NS2 (semi-detached; NS2 also detached) or NT1 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "Table 5.2A (PDF pp. 63 and 64)",
+        "text": "Minimum lot frontage by zone and building type.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'N1' && typology == 'detached'",
+          "value": 18,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot frontage: 18 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N2' && typology == 'detached'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot frontage: 15 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N3' && typology == 'detached'",
+          "value": 12,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot frontage: 12 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N4' && typology == 'detached'",
+          "value": 9,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot frontage: 9 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'detached'",
+          "value": 9,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot frontage: 9 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS1' && typology == 'semi-detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Semi-detached dwelling: 12 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          },
+          "note": "The by-law gives 12 m and 300 square metres for semi-detached homes and does not say whether that is for one home or the pair. The same zone allows a 9 m lot for a detached house, so Plot reads it as the pair, half for each home; confirm with the City.",
+          "status": "open-question"
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'semi-detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Semi-detached dwelling: 12 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          },
+          "note": "The by-law gives 12 m and 300 square metres for semi-detached homes and does not say whether that is for one home or the pair. The same zone allows a 9 m lot for a detached house, so Plot reads it as the pair, half for each home; confirm with the City.",
+          "status": "open-question"
+        },
+        {
+          "when": "zone == 'NT1' && typology == 'townhouse'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot frontage: 6 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.frontage.measureAt",
+      "title": "Distance from the front lot line at which the width is measured",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "Definition of lot frontage (PDF p. 116)",
+        "text": "The frontage is measured at right angles between the side lot lines. Where the side lot lines are not parallel, it is measured 6 m back from, and parallel to, the chord of the front lot line.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "verified",
+      "value": 6
+    },
+    {
+      "id": "lot.area.min",
+      "title": "Minimum lot area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "N4",
+            "N3",
+            "N2",
+            "N1",
+            "NS2",
+            "NS1",
+            "NT1"
+          ],
+          "description": "Neighbourhood zone: N1 to N4 (detached), NS1 and NS2 (semi-detached; NS2 also detached) or NT1 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "Table 5.2A (PDF pp. 63 and 64)",
+        "text": "Minimum lot area by zone and building type.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'N1' && typology == 'detached'",
+          "value": 540,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot area: 540 square metres.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N2' && typology == 'detached'",
+          "value": 450,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot area: 450 square metres.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N3' && typology == 'detached'",
+          "value": 300,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot area: 300 square metres.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N4' && typology == 'detached'",
+          "value": 270,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot area: 270 square metres.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'detached'",
+          "value": 270,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot area: 270 square metres.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS1' && typology == 'semi-detached'",
+          "value": 150,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Semi-detached dwelling: 300 square metres.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          },
+          "note": "The by-law gives 12 m and 300 square metres for semi-detached homes and does not say whether that is for one home or the pair. The same zone allows a 9 m lot for a detached house, so Plot reads it as the pair, half for each home; confirm with the City.",
+          "status": "open-question"
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'semi-detached'",
+          "value": 150,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Semi-detached dwelling: 300 square metres.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          },
+          "note": "The by-law gives 12 m and 300 square metres for semi-detached homes and does not say whether that is for one home or the pair. The same zone allows a 9 m lot for a detached house, so Plot reads it as the pair, half for each home; confirm with the City.",
+          "status": "open-question"
+        },
+        {
+          "when": "zone == 'NT1' && typology == 'townhouse'",
+          "value": 150,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum lot area: 150 square metres.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.front.min",
+      "title": "Minimum front yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "N4",
+            "N3",
+            "N2",
+            "N1",
+            "NS2",
+            "NS1",
+            "NT1"
+          ],
+          "description": "Neighbourhood zone: N1 to N4 (detached), NS1 and NS2 (semi-detached; NS2 also detached) or NT1 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "Table 5.2A (PDF pp. 63 and 64)",
+        "text": "Minimum front yard setback by zone and building type.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'N1' && typology == 'detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum front yard: 3.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N2' && typology == 'detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum front yard: 3.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N3' && typology == 'detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum front yard: 3.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N4' && typology == 'detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum front yard: 3.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum front yard: 3.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS1' && typology == 'semi-detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum front yard: 3.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'semi-detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum front yard: 3.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NT1' && typology == 'townhouse'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum front yard: 3 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.rear.min",
+      "title": "Minimum rear yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "N4",
+            "N3",
+            "N2",
+            "N1",
+            "NS2",
+            "NS1",
+            "NT1"
+          ],
+          "description": "Neighbourhood zone: N1 to N4 (detached), NS1 and NS2 (semi-detached; NS2 also detached) or NT1 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "Table 5.2A (PDF pp. 63 and 64)",
+        "text": "Minimum rear yard setback by zone and building type.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'N1' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum rear yard: 6 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N2' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum rear yard: 6 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N3' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum rear yard: 6 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N4' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum rear yard: 6 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum rear yard: 6 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS1' && typology == 'semi-detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum rear yard: 6 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'semi-detached'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum rear yard: 6 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NT1' && typology == 'townhouse'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum rear yard: 6 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.side.min",
+      "title": "Minimum side yard setback",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "N4",
+            "N3",
+            "N2",
+            "N1",
+            "NS2",
+            "NS1",
+            "NT1"
+          ],
+          "description": "Neighbourhood zone: N1 to N4 (detached), NS1 and NS2 (semi-detached; NS2 also detached) or NT1 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "Table 5.2A (PDF pp. 63 and 64)",
+        "text": "Minimum side yard setback by zone and building type.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'N1' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N2' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N3' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N4' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS1' && typology == 'semi-detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'semi-detached'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NT1' && typology == 'townhouse'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.sideStreet.min",
+      "title": "Minimum side yard abutting a street (corner lot)",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "N4",
+            "N3",
+            "N2",
+            "N1",
+            "NS2",
+            "NS1",
+            "NT1"
+          ],
+          "description": "Neighbourhood zone: N1 to N4 (detached), NS1 and NS2 (semi-detached; NS2 also detached) or NT1 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "Table 5.2A (PDF pp. 63 and 64)",
+        "text": "Minimum side yard abutting a street (corner lot) by zone and building type.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'N1' && typology == 'detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N2' && typology == 'detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N3' && typology == 'detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N4' && typology == 'detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS1' && typology == 'semi-detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'semi-detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NT1' && typology == 'townhouse'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.garage.min",
+      "title": "Minimum setback of the garage from the street line",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "N4",
+            "N3",
+            "N2",
+            "N1",
+            "NS2",
+            "NS1",
+            "NT1"
+          ],
+          "description": "Neighbourhood zone: N1 to N4 (detached), NS1 and NS2 (semi-detached; NS2 also detached) or NT1 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "Table 5.2A (PDF pp. 63 and 64)",
+        "text": "Minimum setback of the garage from the street line by zone and building type.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'N1' && typology == 'detached'",
+          "value": 5.7,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N2' && typology == 'detached'",
+          "value": 5.7,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N3' && typology == 'detached'",
+          "value": 5.7,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N4' && typology == 'detached'",
+          "value": 5.7,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'detached'",
+          "value": 5.7,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS1' && typology == 'semi-detached'",
+          "value": 5.7,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'semi-detached'",
+          "value": 5.7,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NT1' && typology == 'townhouse'",
+          "value": 5.7,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.coverage.max",
+      "title": "Maximum lot coverage",
+      "unit": "percent",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "N4",
+            "N3",
+            "N2",
+            "N1",
+            "NS2",
+            "NS1",
+            "NT1"
+          ],
+          "description": "Neighbourhood zone: N1 to N4 (detached), NS1 and NS2 (semi-detached; NS2 also detached) or NT1 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "Table 5.2A (PDF pp. 63 and 64)",
+        "text": "Maximum lot coverage by zone and building type.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'N1' && typology == 'detached'",
+          "value": 50,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum lot coverage: 50%.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N2' && typology == 'detached'",
+          "value": 50,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum lot coverage: 50%.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N3' && typology == 'detached'",
+          "value": 50,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum lot coverage: 50%.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N4' && typology == 'detached'",
+          "value": 50,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum lot coverage: 50%.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'detached'",
+          "value": 50,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum lot coverage: 50%.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS1' && typology == 'semi-detached'",
+          "value": 50,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum lot coverage: 50%.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'semi-detached'",
+          "value": 50,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum lot coverage: 50%.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NT1' && typology == 'townhouse'",
+          "value": 60,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum lot coverage: 60%.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.height.max",
+      "title": "Maximum building height",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "N4",
+            "N3",
+            "N2",
+            "N1",
+            "NS2",
+            "NS1",
+            "NT1"
+          ],
+          "description": "Neighbourhood zone: N1 to N4 (detached), NS1 and NS2 (semi-detached; NS2 also detached) or NT1 (street townhouses)."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "Table 5.2A (PDF pp. 63 and 64)",
+        "text": "Maximum building height by zone and building type.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'N1' && typology == 'detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N2' && typology == 'detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N3' && typology == 'detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'N4' && typology == 'detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS1' && typology == 'semi-detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NS2' && typology == 'semi-detached'",
+          "value": 11,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'NT1' && typology == 'townhouse'",
+          "value": 11,
+          "citation": {
+            "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+            "clause": "Table 5.2A (PDF pp. 63 and 64)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ]
+    }
+  ]
+}

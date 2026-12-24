@@ -9,7 +9,7 @@ import { exportNow } from './exportAction.ts';
 import type { GisKind } from './exportGis.ts';
 import type { ExportKind } from './exportPlan.ts';
 import { SAMPLE_SITE } from './sample.ts';
-import { allPresets } from './rulesets.ts';
+import { allPresets, zoningChange } from './rulesets.ts';
 import { useStore } from './store.ts';
 import { resolvedTheme } from './theme.ts';
 import { STEPS, useUi, type Reveal, type Step } from './uiStore.ts';
@@ -115,7 +115,7 @@ export function buildCommands(): Command[] {
   add('Rules', 'Change the by-law', () => reveal({ step: 2, more: 'bylaw', focus: 'zoning-select' }), { keywords: 'zoning toronto' });
   for (const p of allPresets().filter((x) => x.kind === 'zoning' || x.kind === 'accessibility' || x.kind === 'engineering')) {
     const key = p.kind === 'zoning' ? 'zoningId' : p.kind === 'accessibility' ? 'accessId' : 'engineeringId';
-    add('Rules', `Use ${p.kind === 'zoning' ? 'by-law' : p.kind === 'accessibility' ? 'accessibility standard' : 'road standards'}: ${p.label}`, () => st().run('Ruleset', { [key]: p.id, ...(p.kind === 'engineering' ? {} : { settings: {} }) }, `ruleset:${p.kind}`), { keywords: p.kind });
+    add('Rules', `Use ${p.kind === 'zoning' ? 'by-law' : p.kind === 'accessibility' ? 'accessibility standard' : 'road standards'}: ${p.label}`, () => st().run('Ruleset', p.kind === 'zoning' ? zoningChange(st().doc, p.id) : { [key]: p.id, ...(p.kind === 'engineering' ? {} : { settings: {} }) }, `ruleset:${p.kind}`), { keywords: p.kind });
   }
   add('Rules', 'Edit rulesets', () => st().setRulesetEditor(true), { keywords: 'custom municipality new import export csv json' });
   add('Rules', 'New municipality (custom ruleset)', () => st().setRulesetEditor(true), { keywords: 'copy template' });
@@ -207,7 +207,7 @@ export function buildCommands(): Command[] {
   add('Interface', 'Boundary dimensions on the plan: show or hide', () => ui().setShow({ showEdgeDims: !ui().showEdgeDims }), { keywords: 'edge lengths' });
   add('Interface', 'Block labels on the plan: show or hide', () => ui().setShow({ showBlockLabels: !ui().showBlockLabels }));
   add('Interface', 'Lot numbers on the plan: show or hide', () => ui().setShow({ showNumbers: !ui().showNumbers }));
-  add('Interface', 'Houses on the plan: show or hide', () => ui().setShow({ showHouses: !ui().showHouses }), { keywords: 'homes footprints garages driveways' });
+  add('Interface', 'Buildings and landscape: show or hide', () => ui().setShow({ showHouses: !ui().showHouses }), { keywords: 'houses homes footprints garages driveways' });
   add('Interface', 'Building envelopes on the plan: show or hide', () => ui().setShow({ showEnvelopes: !ui().showEnvelopes }));
   add('Interface', 'Show or hide the legend', () => ui().setLegend(!ui().legendOpen));
   add('Interface', 'Hide or show the step card', () => ui().setCardOpen(!ui().cardOpen));

@@ -3,6 +3,7 @@ import { DEFAULT_OPEN_SPACE_PARAMS, openSpaceUse, type LotLineRole } from '../..
 import { housesOf } from '../../principles/houses.ts';
 import { LINE_ROLE_LABEL, LINE_ROLE_SHORT } from '../drawAccess.ts';
 import { useStore } from '../store.ts';
+import { RULE_STATUS, Source } from './LotStandards.tsx';
 import { More } from './More.tsx';
 import { SitingPlan } from './SitingPlan.tsx';
 
@@ -93,7 +94,7 @@ export function LotDetail() {
             <tr key={k}>
               <td>{r.title}{provided[k] !== undefined && <div className="muted small">provided {fmt(provided[k]!)}</div>}</td>
               <td>{r.comparator} {fmt(r.value)} {UNIT[r.unit] ?? r.unit}{r.overriddenBy && <div className="muted small">set by {r.overriddenBy}</div>}</td>
-              <td className="small">{r.citation.document}, {r.citation.clause}{r.status !== 'verified' && <div className="muted">{r.status}</div>}</td>
+              <td className="small"><Source c={r.citation} />{r.status !== 'verified' && <div className="muted">{RULE_STATUS[r.status]}</div>}</td>
             </tr>
           ))}
         </tbody>
@@ -104,7 +105,7 @@ export function LotDetail() {
           <ul className="list bad-list">
             {lot.violations.map((v, i) => (
               <li key={i}>
-                <div>{v.title}</div>
+                <div>{v.title}{v.unconfirmed && ' (not confirmed: shown for information, the lot does not fail on it)'}</div>
                 <div className="muted small">{v.citation.document} {v.citation.clause}: needs {fmt(v.required)}, has {fmt(v.provided)} ({fmt(v.delta)})</div>
               </li>
             ))}

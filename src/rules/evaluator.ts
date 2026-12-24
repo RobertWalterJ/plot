@@ -77,7 +77,7 @@ export function resolve(loaded: LoadedRuleset, ruleId: string, context: Scope = 
     const c = cases[i]!;
     if (entry.cases![i]!.when.run(scope) !== true) continue;
     const raw = c.value !== undefined ? c.value : asNumber(entry.cases![i]!.expr!.run(scope), ruleId);
-    return { ...base, value: round(raw, rule.rounding), citation: c.citation ?? rule.citation, caseIndex: i };
+    return { ...base, value: round(raw, rule.rounding), citation: c.citation ?? rule.citation, ...(c.status ? { status: c.status } : {}), caseIndex: i };
   }
   throw new RuleNotApplicable(ruleId, context);
 }

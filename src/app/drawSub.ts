@@ -312,8 +312,11 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.setLineDash([]);
   }
 
+  // Three levels of drawing, the same for lots and for blocks: areas and their labels; then buildings, parking and landscape; then doors, spaces and services.
+  const built = s.showHouses && v.scale >= DEFAULTS.houseScale, inside = built ? s.placed ?? [] : [];
+
   // A house on each lot: a pale tint of the lot's own colour, so the lot still reads first, with its garage in between. None on a lot held for the person.
-  if (s.showHouses && v.scale >= DEFAULTS.houseScale && lots.length) {
+  if (built && lots.length) {
     const seen = new Map(lots.filter((l) => l.status !== 'action').map((l) => [l.id, l])), homes = housesOf(s.lots).houses.filter((h) => seen.has(h.lot));
     const work = new Map((s.liveWork ?? []).map((x) => [x.lot, x.polygon]));
     g.lineWidth = 0.7;
@@ -351,8 +354,8 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.setLineDash([]);
   }
 
-  for (const p of s.parkPlanting ?? []) drawGreenery(g, p, v, C);
-  for (const b of s.placed ?? []) if (b.plan) {
+  if (built) for (const p of s.parkPlanting ?? []) drawGreenery(g, p, v, C);
+  for (const b of inside) if (b.plan) {
     fillPolys(g, b.plan.yard, v, mixHex(C.open, C.bg, 0.65));
     fillPolys(g, b.plan.parking, v, C.parking);
     fillPolys(g, b.plan.accessible, v, mixHex(C.parking, C.access, 0.45));
@@ -375,7 +378,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, b.plan.doors, v, C.ink);
   }
 
-  for (const { town: t, use, land, flats, mix } of s.placed ?? []) if (t) {
+  for (const { town: t, use, land, flats, mix } of inside) if (t) {
     // Private and landscaped yards are paler than the shared green, which reads as a park does.
     fillPolys(g, t.yard, v, mixHex(C.open, C.bg, 0.65));
     fillPolys(g, t.green, v, landFill(C, 'park'));
@@ -396,7 +399,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.rows.flatMap((r) => r.doors), v, C.ink);
   }
 
-  for (const { shops, flats, town, use, land } of s.placed ?? []) for (const t of [shops ?? flats]) if (t) {
+  for (const { shops, flats, town, use, land } of inside) for (const t of [shops ?? flats]) if (t) {
     fillPolys(g, t.yard, v, mixHex(C.open, C.bg, 0.65));
     fillPolys(g, t.parking, v, C.parking);
     fillPolys(g, t.accessible, v, mixHex(C.parking, C.access, 0.45));
@@ -416,7 +419,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.doors, v, C.ink);
   }
 
-  if (v.scale >= DEFAULTS.doorScale) for (const b of s.placed ?? []) { if (b.waste) drawWaste(g, b.waste, v, C); if (b.services) drawServices(g, b.services, v, C); }
+  if (v.scale >= DEFAULTS.doorScale) for (const b of inside) { if (b.waste) drawWaste(g, b.waste, v, C); if (b.services) drawServices(g, b.services, v, C); }
 
   if (v.scale >= DEFAULTS.envelopeScale && s.showEnvelopes !== false) {
     g.setLineDash([3, 2]);

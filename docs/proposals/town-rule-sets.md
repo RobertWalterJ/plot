@@ -1,6 +1,6 @@
 # Rule sets by town: proposal
 
-Status: proposed, not approved, no code written. Towns: Toronto, Hamilton, Grand Valley, Clarington, Richmond Hill, Vaughan and Kitchener. Ottawa in part.
+Status: stage 1 approved and built (SPEC section 3.3). Stages 2 and 3 not started. Towns: Toronto, Hamilton, Grand Valley, Clarington, Richmond Hill, Vaughan and Kitchener. Ottawa in part.
 
 ## How a value is used
 
@@ -8,7 +8,7 @@ Status: proposed, not approved, no code written. Towns: Toronto, Hamilton, Grand
 |---|---|
 | In force | A rule. A design can fail it. |
 | Guideline | A default that can be changed. A design gets a warning. |
-| Draft, not confirmed | Shown with a warning. Never applied without the person choosing it. |
+| Draft, not confirmed | Shown with a warning. Lot sizes guide the layout only once the person chooses that by-law, and no lot fails on them. Waste collection values are listed and not applied. |
 | Not found | Left blank, and asked for. Never zero. |
 
 Every value keeps its document, page, link, status, notes, and what it is measured on (net or gross).
@@ -30,7 +30,7 @@ Every value keeps its document, page, link, status, notes, and what it is measur
    | Grand Valley | 7.5 m back, parallel to the chord of the front lot line |
    | Clarington, Richmond Hill | 6 m back, parallel to the chord |
    | Kitchener | At the required front yard |
-   | Vaughan, Ottawa | Not found: asked for |
+   | Vaughan, Ottawa | Not found: named in the list of standards, to confirm |
 
 4. **Loading.** Number, size, access and location of loading spaces. Toronto and Clarington are already in Plot. Hamilton has location rules only, and no number or size.
 5. **Waste.** The rules of whoever collects: Durham Region for Clarington, Region of Waterloo for Kitchener, Dufferin County for Grand Valley, otherwise the municipality. Hamilton's 2026 requirements are not confirmed, so the set Plot has now changes from guideline to not confirmed.

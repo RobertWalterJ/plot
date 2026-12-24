@@ -1,0 +1,79 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "loading/kitchener",
+  "name": "City of Kitchener: loading spaces",
+  "jurisdiction": "City of Kitchener, Ontario",
+  "document": "City of Kitchener Zoning By-law 2019-051",
+  "sourceVersion": "Section 5 as posted, read December 23, 2026",
+  "review": "The by-law asks for no number of loading spaces; its rules apply where spaces are provided. No size or clear height was found.",
+  "rules": [
+    {
+      "id": "loading.count.space",
+      "title": "Loading space: number",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "'shops' for shop floor, 'homes' for apartments. Other kinds have no case, so no rule."
+        },
+        {
+          "name": "floor",
+          "type": "number",
+          "unit": "m2",
+          "description": "Shop floor area."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes in the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "s. 5.10 (PDF p. 30)",
+        "text": "Where one or more loading spaces are provided, the following shall apply. No number is required.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%205%20-%20parking,%20loading,%20and%20stacking//Section%205.pdf"
+      },
+      "cases": [
+        {
+          "when": "use == 'shops' || use == 'homes'",
+          "value": 0
+        }
+      ],
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
+    },
+    {
+      "id": "loading.homes",
+      "title": "Loading space: distance from homes",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "s. 5.10 b) (PDF p. 30)",
+        "text": "Not within 7.5 m of an abutting residential zone, unless the spaces are entirely within a building.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%205%20-%20parking,%20loading,%20and%20stacking//Section%205.pdf"
+      },
+      "value": 7.5,
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
+    },
+    {
+      "id": "loading.street",
+      "title": "Loading space: distance from a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "s. 5.10 a) (PDF p. 30)",
+        "text": "Not within 6 m of a street line.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%205%20-%20parking,%20loading,%20and%20stacking//Section%205.pdf"
+      },
+      "value": 6,
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
+    }
+  ]
+}
