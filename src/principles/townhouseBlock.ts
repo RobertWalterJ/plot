@@ -22,7 +22,7 @@ import type { Crossing } from './blockWalks.ts';
 import { frontOf, nearest, type BesideStreet } from './mainStreet.ts';
 import { cornerRadius } from './truckRoute.ts';
 import { planGarage, type Garage, type GarageParams } from './undergroundParking.ts';
-import { BIN, binsFor, truckOf, type Enclosure, type HomeBins, type WasteRoom, type WasteRules } from './waste.ts';
+import { BIN, binsFor, stageDepth, truckOf, type Enclosure, type HomeBins, type WasteRoom, type WasteRules } from './waste.ts';
 
 export const TOWNHOUSE_DEFAULTS: LoadedRuleset = loadRuleset(data);
 
@@ -266,7 +266,7 @@ function layOut(input: TownhouseInput, ask?: Access): TownhousePlan | null {
   const depth = Math.max(...column.flatMap((q) => q.outer.map((v) => local(v).y)), 0);
   const rearStreet = street(centre, centre, depth, depth);
   const keep = rearStreet ? p['setback.front'] : p['setback.rear'], waste = input.waste, sharing = !!waste && (form === 'stackedTownhouse' || !!input.mix);
-  const s = (sharing ? stack(depth, form, p, keep, rearStreet, Math.max(p.strip, behindLane(waste!, p))) : null) ?? stack(depth, form, p, keep, rearStreet);
+  const s = (sharing ? stack(depth, form, p, keep, rearStreet, Math.max(p.strip, behindLane(waste!, p) + waste!.value['stage.depth'])) ?? stack(depth, form, p, keep, rearStreet, Math.max(p.strip, behindLane(waste!, p))) : null) ?? stack(depth, form, p, keep, rearStreet);
   if (!s) return null;
 
   // The sidewalk is on the street side of each lane; `lane` is the two together.
@@ -479,14 +479,18 @@ function layOut(input: TownhouseInput, ask?: Access): TownhousePlan | null {
       for (const d of from) {
         if (left <= 0) break;
         // Carts stand in what a second bin leaves free, else in a bay beside the bins.
-        const n = Math.min(left, each), bw = v['enclosure.width'] / each, deepTo = v['enclosure.depth'], free = (each - n) * bw * deepTo, extra = Math.max(0, Math.ceil((carts * CART - free) / deepTo / 0.1) * 0.1), wide = v['enclosure.width'] + extra, m = (d.a + d.b) / 2, x0 = m - v['enclosure.width'] / 2, y0 = driveEnd, y1 = y0 + deepTo + v['enclosure.bulky'];
-        const pad = rect(x0, x0 + wide, y0, y1);
-        if (extra > end || totalArea(difference([pad], [block])) > 1e-6 || rows.some((r) => totalArea(intersection([r.polygon], [pad])) > 1e-6)) continue;
-        enclosures.push({ pad, bulky: rect(x0, x0 + wide, y0 + deepTo, y1), bins: Array.from({ length: n }, (_, k) => { const c = x0 + (k + 0.5) * bw; return rect(c - BIN.width / 2, c + BIN.width / 2, y0 + (deepTo - BIN.depth) / 2, y0 + (deepTo + BIN.depth) / 2); }), approach: rect(x0, x0 + v['enclosure.width'], y0 - v['approach.length'], y0), face: world(m, y0), heading: f.n });
+        const n = Math.min(left, each), bw = v['enclosure.width'] / each, deepTo = v['enclosure.depth'], free = (each - n) * bw * deepTo, extra = Math.max(0, Math.ceil((carts * CART - free) / deepTo / 0.1) * 0.1), wide = v['enclosure.width'] + extra, m = (d.a + d.b) / 2, x0 = m - v['enclosure.width'] / 2, h = deepTo + v['enclosure.bulky'], stops = Math.min(from.length, Math.ceil(left / each) + enclosures.length);
+        if (extra > end) continue;
+        // Containers wait between the truck and the gates: the full room, else what one container takes, else none.
+        const wait = stageDepth(waste, sharedHomes, Math.max(bins.lifted, 1), stops, v['enclosure.width']), clear = (s: number) => { const all = rect(x0, x0 + wide, driveEnd, driveEnd + s + h); return totalArea(difference([all], [block])) < 1e-6 && !rows.some((r) => totalArea(intersection([r.polygon], [all])) > 1e-6); };
+        const stage = [wait, Math.min(wait, v['stage.depth']), 0].find(clear);
+        if (stage === undefined) continue;
+        const y0 = driveEnd + stage, y1 = y0 + h, pad = rect(x0, x0 + wide, y0, y1);
+        enclosures.push({ pad, stage: stage ? rect(x0, x0 + wide, driveEnd, y0) : null, bulky: rect(x0, x0 + wide, y0 + deepTo, y1), bins: Array.from({ length: n }, (_, k) => { const c = x0 + (k + 0.5) * bw; return rect(c - BIN.width / 2, c + BIN.width / 2, y0 + (deepTo - BIN.depth) / 2, y0 + (deepTo + BIN.depth) / 2); }), approach: rect(x0, x0 + v['enclosure.width'], driveEnd - v['approach.length'], driveEnd), face: world(m, driveEnd), heading: f.n });
         left -= n; carts = enclosures.length < spots ? cartsEach : 0;
       }
     }
-    const paved = intersection(union([...lanes.map((l) => rect(l.a, l.b, l.y + walk, l.y + lane)), ...drives.map((d) => rect(d.a, d.b, f.lead - 1, driveEnd)), ...curbs, ...difference(pads, rounds), ...stalls, ...setouts, ...enclosures.map((e) => e.pad)]), [block]);
+    const paved = intersection(union([...lanes.map((l) => rect(l.a, l.b, l.y + walk, l.y + lane)), ...drives.map((d) => rect(d.a, d.b, f.lead - 1, driveEnd)), ...curbs, ...difference(pads, rounds), ...stalls, ...setouts, ...enclosures.flatMap((e) => (e.stage ? [e.pad, e.stage] : [e.pad]))]), [block]);
     const bodies = rows.map((r) => r.polygon);
     // The shared green: between facing fronts and behind the visitor spaces, not the private yards at the back.
     const inner = greens.filter((g) => g.y1 < depth - 1), pad = p['depth.driveway'], last = s.bands[s.bands.length - 1]!;

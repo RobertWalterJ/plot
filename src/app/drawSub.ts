@@ -206,7 +206,8 @@ function drawWaste(g: CanvasRenderingContext2D, w: BlockWaste, v: View, C: Colou
   fillPolys(g, w.room.homes.flatMap((h) => (h.setout ? [h.setout] : [])), v, bin);
   g.lineWidth = 0.8;
   g.strokeStyle = C.ink;
-  for (const e of w.room.enclosures) for (const p of [e.pad, ...e.bins]) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+  fillPolys(g, w.room.enclosures.flatMap((e) => (e.stage ? [e.stage] : [])), v, mixHex(C.walkway, C.bg, 0.45));
+  for (const e of w.room.enclosures) for (const p of [...(e.stage ? [e.stage] : []), e.pad, ...e.bins]) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
   g.lineWidth = 0.5;
   for (const h of w.room.homes) if (h.storage) { g.beginPath(); ringPath(g, h.storage.outer, v); g.stroke(); }
   g.restore();
@@ -214,7 +215,7 @@ function drawWaste(g: CanvasRenderingContext2D, w: BlockWaste, v: View, C: Colou
 
 /** The name of a small space, along its long side; `below` sets it just outside. Left out where it would be too small to read or would not fit. */
 function drawName(g: CanvasRenderingContext2D, p: Polygon, text: string, v: View, C: Colours, below = false) {
-  const o = p.outer.map((q) => worldToScreen(q, v)), sides = o.map((a, i) => { const b = o[(i + 1) % o.length]!; return { l: Math.hypot(b.x - a.x, b.y - a.y), h: Math.atan2(b.y - a.y, b.x - a.x) }; }), long = sides.reduce((a, b) => (b.l > a.l ? b : a)), short = Math.min(...sides.map((x) => x.l)), size = Math.min(12, short * 0.45, long.l / (text.length * 0.8));
+  const o = p.outer.map((q) => worldToScreen(q, v)), sides = o.map((a, i) => { const b = o[(i + 1) % o.length]!; return { l: Math.hypot(b.x - a.x, b.y - a.y), h: Math.atan2(b.y - a.y, b.x - a.x) }; }), long = sides.reduce((a, b) => (b.l > a.l ? b : a)), short = Math.min(...sides.map((x) => x.l)), size = Math.min(12, short * 0.55, long.l / (text.length * 0.8));
   if (size < 6.5) return;
   const at = worldToScreen(centroid(p.outer), v);
   let h = long.h; if (h > Math.PI / 2) h -= Math.PI; if (h <= -Math.PI / 2) h += Math.PI;
@@ -718,7 +719,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) for (const t of [b.flats, b.town]) if (t?.garage) drawGarage(g, t.garage, v, C);
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) {
     for (const lot of [b.shops, b.flats, b.plan]) if (lot) for (const p of [...(lot.loading ? [lot.loading] : []), ...(lot.moreLoading ?? [])]) drawName(g, p, 'LOADING', v, C);
-    for (const e of b.waste?.room.enclosures ?? []) drawName(g, e.pad, 'WASTE', v, C, true);
+    for (const e of b.waste?.room.enclosures ?? []) { drawName(g, e.pad, 'WASTE', v, C, true); if (e.stage) drawName(g, e.stage, 'STAGING', v, C); }
   }
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) { if (b.waste) drawWaste(g, b.waste, v, C); if (b.services) drawServices(g, b.services, v, C); }
 

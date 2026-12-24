@@ -145,6 +145,56 @@ describe('room for collection in a townhouse block', () => {
   });
 });
 
+describe('waste staging areas', () => {
+  const area = (id: string | null, homes: number, containers: number, stops: number) => wasteRules(id ? book(`waste-collection/${id}`) : null).stage(homes, containers, stops);
+  it('gives each municipality\'s own size, and says where there is none', () => {
+    // The table printed in Toronto's document.
+    for (const [homes, m2] of [[31, 5], [50, 5], [100, 10], [150, 15], [370, 37], [1000, 100]] as const) expect(area('toronto', homes, 4, 1).need.value).toBeCloseTo(m2, 6);
+    expect(area('toronto', 100, 4, 1).own).toBe(true);
+    expect([area('richmond-hill', 45, 3, 1), area('richmond-hill', 46, 3, 1), area('richmond-hill', 200, 6, 2)].map((x) => x.need.value)).toEqual([0, 10, 20]);
+    expect(area('peel', 100, 4, 2)).toMatchObject({ own: true, need: { value: 18 } });
+    // Hamilton's document is not confirmed as in force, so its size is shown and not applied.
+    expect(area('hamilton', 100, 4, 1)).toMatchObject({ own: false, need: { value: 10 }, unsure: { value: 20 } });
+    expect(area('vaughan', 100, 4, 1)).toMatchObject({ own: false, need: { value: 10 } });
+  });
+
+  it('stands between the truck and the gates, paved once, clear of the drive, homes and spaces', () => {
+    const r = wasteRules(book('waste-collection/toronto')), room = plantingRoom(landscapeParams(), {}, { every: 0 });
+    let seen = 0;
+    for (const [w, d] of [[60, 65], [80, 45], [100, 110], [130, 90]] as const) for (const side of [false, true]) {
+      const g = make(w, d, 0, 0.4, side), town = townhouseBlock({ ...g, form: 'stackedTownhouse', params: P, waste: r }), flats = apartmentBlock({ ...g, homes: Math.round(w * d * 0.012), shops: 0, params: apartmentParams(), shopsParams: S, efficiency: 0.85, averageUnitArea: 75, shopShare: 0.6, room, waste: r });
+      for (const [c, solid, paved] of [[town?.collection, [...(town?.rows.map((x) => x.polygon) ?? []), ...(town?.stalls ?? [])], town?.parking ?? []], [flats?.collection, [...(flats?.buildings.map((x) => x.polygon) ?? []), ...(flats?.stalls ?? [])], flats?.parking ?? []]] as const) {
+        if (!c?.enclosures.length) continue;
+        for (const e of c.enclosures) {
+          const p = e.stage!;
+          expect(p, `${w}x${d}`).not.toBeNull();
+          seen++;
+          expect(totalArea(intersection([p], [...solid, ...c.pavement, e.pad]))).toBeLessThan(1e-2);
+          expect(totalArea(difference([p, e.pad], paved))).toBeLessThan(1e-2);
+          expect(totalArea(difference(e.bins, [e.pad]))).toBeLessThan(1e-3);
+          expect(totalArea(intersection(e.bins, e.bulky ? [e.bulky] : []))).toBeLessThan(1e-3);
+          // The truck stops at its edge.
+          const step = (k: number) => pt(e.face.x + e.heading.x * k, e.face.y + e.heading.y * k);
+          expect(totalArea(intersection([p], [polygon([step(0.1), pt(step(0.1).x + 0.05, step(0.1).y), step(0.2)])]))).toBeGreaterThan(0);
+        }
+        const k = of(check(c, { rules: r, town: 'Toronto', use: c === flats?.collection ? 'apartment' : 'townhouse', homes: c.shared }), 'staging')!;
+        expect(k.status).toBe('meets');
+        expect(k.basis).toBe('guideline');
+      }
+    }
+    expect(seen).toBeGreaterThan(12);
+  });
+
+  it('warns where the pad is short of the town\'s size, and only notes a suggestion', () => {
+    const r = wasteRules(book('waste-collection/toronto')), c = towns(make(110, 60), 'stackedTownhouse')!.collection!, bare: WasteRoom = { ...c, enclosures: c.enclosures.map((e) => ({ ...e, stage: null })) };
+    expect(of(check(bare, { rules: r, town: 'Toronto' }), 'staging')).toMatchObject({ status: 'below', basis: 'guideline' });
+    const k = of(check(bare, { town: 'Vaughan' }), 'staging')!;
+    expect(k.status).toBe('note');
+    expect(k.text).toContain('No size was found for Vaughan');
+    expect(of(check({ ...c, shared: 0 }, {}), 'staging')).toBeUndefined();
+  });
+});
+
 describe('room for collection behind shops and apartments', () => {
   const room = plantingRoom(landscapeParams(), {}, { every: 0 });
   it('accounts for the block once, keeps spaces off the route, and serves every block with a way through', () => {

@@ -14,7 +14,7 @@ const LIM = { reverse: 30, times: 3, turning: true, speed: 5 / 3.6 };
 const yard = (w: number) => ({ road: [rect(20, 0, 20 + w, 40), rect(0, 40, 60, 40 + w), rect(30, 40 + w, 45, 44 + w)], solids: [rect(0, 2, 18, 38), rect(22 + w, 2, 60, 38)], lot: rect(-5, 0, 65, 60), gates: [{ at: pt(20 + w / 2, 0), in: pt(0, 1) }] });
 const block = (more: Partial<TurnBlock>): TurnBlock => ({ block: rect(0, 0, 60, 60), room: null, parking: [], stalls: [], accessible: [], loading: [], pads: [], solids: [], trees: [], snow: [], doors: [], fireLines: [], ramps: [], required: null, ...more });
 const ask = (b: TurnBlock, more: Partial<BlockTurningQuery> = {}): BlockTurningQuery => ({ block: b, settings: {}, town: null, truck: { length: 10, own: false }, deadEnd: { value: 90, basis: 'code', source: 'test', ruleId: 't', confirm: '' }, ...more });
-const room = (pavement: ReturnType<typeof rect>, at: Pt, face: Pt, pad: ReturnType<typeof rect>) => ({ homes: [], shared: 10, pavement: [pavement], gates: [{ at, in: pt(0, 1) }], turns: [], axis: pt(1, 0), width: 6, enclosures: [{ pad, bulky: null, bins: [], approach: rect(face.x - 2, face.y - 8, face.x + 2, face.y), face, heading: pt(0, 1) }] });
+const room = (pavement: ReturnType<typeof rect>, at: Pt, face: Pt, pad: ReturnType<typeof rect>) => ({ homes: [], shared: 10, pavement: [pavement], gates: [{ at, in: pt(0, 1) }], turns: [], axis: pt(1, 0), width: 6, enclosures: [{ pad, bulky: null, stage: null, bins: [], approach: rect(face.x - 2, face.y - 8, face.x + 2, face.y), face, heading: pt(0, 1) }] });
 
 describe('driving a vehicle through a yard', () => {
   it('keeps the wheels on the pavement, the body off everything solid, and never reverses over the property line', () => {

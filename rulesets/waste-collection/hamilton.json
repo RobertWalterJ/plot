@@ -96,6 +96,38 @@
       "value": 50,
       "status": "open-question",
       "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document. The rule is a round trip of 100 m, entered here as 50 m one way."
+    },
+    {
+      "id": "waste.stage.area",
+      "title": "Waste staging area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes that share the bins."
+        },
+        {
+          "name": "containers",
+          "type": "number",
+          "description": "Containers put out for collection."
+        },
+        {
+          "name": "stops",
+          "type": "number",
+          "description": "Places the truck stops at, each with room for one container."
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+        "clause": "3.4.2.4 and 3.5.2.4 (PDF pp. 32 and 38)",
+        "text": "Beside the loading area, no more than 1 m above it: at least 5 m2 for each front-end container set out at one time.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
+      },
+      "expr": "containers * 5",
+      "status": "open-question",
+      "notes": "Read from the document's own text in December 2026. The document takes effect on the day Council endorses it (section 2.10), and that day was not found. Every container is counted as set out at one time."
     }
   ]
 }

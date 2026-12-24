@@ -175,8 +175,17 @@ describe('people on foot in a townhouse block', () => {
         seen++;
         expect(plan.stalls.length).toBe(plan.shared!.underground ? plan.visitors - plan.shared!.visitors : plan.visitorsNeeded + plan.shared!.spaces);
       }
-      expect(under.homes).toBeGreaterThanOrEqual(on.homes);
+      // More homes can need a second waste enclosure, and the drive that serves it takes homes. Nothing else may cost any.
+      const stops = (plan: typeof on) => plan.collection?.enclosures.length ?? 0;
+      if (stops(under) <= stops(on)) expect(under.homes).toBeGreaterThanOrEqual(on.homes);
     }), { numRuns: 30 });
     expect(seen).toBeGreaterThan(10);
   }, 20000);
+
+  it('gives up homes for underground parking only to gain the second waste enclosure they need', () => {
+    const g = make(80, 137, -5.619071500000011, 0, false, false), q = { block: g.block, form: 'stackedTownhouse' as const, streets: g.streets, params: P, waste: wasteRules() };
+    const on = townhouseBlock(q)!, under = townhouseBlock({ ...q, underground: true })!;
+    expect([on.collection!.enclosures.length, under.collection!.enclosures.length]).toEqual([1, 2]);
+    expect(on.homes - under.homes).toBe(2);
+  });
 });

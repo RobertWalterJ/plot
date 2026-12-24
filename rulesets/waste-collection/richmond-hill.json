@@ -418,6 +418,47 @@
       ],
       "status": "transcribed",
       "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document. Containers are 3 cubic yards for townhouses. Outside the range of the tables there is no value."
+    },
+    {
+      "id": "waste.stage.area",
+      "title": "Waste staging area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes that share the bins."
+        },
+        {
+          "name": "containers",
+          "type": "number",
+          "description": "Containers put out for collection."
+        },
+        {
+          "name": "stops",
+          "type": "number",
+          "description": "Places the truck stops at, each with room for one container."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "J2.4.3 (PDF p. 26)",
+        "text": "Developments with more than 45 dwelling units need a staging pad beside the end of the loading space the truck does not enter by: at least 5 m2 for each container past the first.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "cases": [
+        {
+          "when": "homes <= 45",
+          "value": 0
+        },
+        {
+          "when": "homes > 45",
+          "expr": "max(0, containers - stops) * 5"
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Read from the document's own text in December 2026. The loading space holds one container, so one is taken off for each stop. Every container is counted as put out on the same day."
     }
   ]
 }

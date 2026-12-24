@@ -117,6 +117,6 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     ...(flats?.amenity ? { amenity: { terraces: flats.amenity.terraces.map((t) => ({ polygon: t.polygon, note: `AMENITY TERRACE, FLOOR ${t.level}` })), ground: land?.amenity ?? [] } } : {}),
     ...(flats && flats.tiers.some((x) => x.from > 1) ? { upperFloors: flats.tiers.filter((x) => x.from > 1).map((x) => x.polygon) } : {}),
     ...(b.services && (b.services.fireRoute.length || b.services.transformer) ? { services: { fireRoute: b.services.fireRoute, ...(b.services.transformer ? { transformer: b.services.transformer } : {}) } } : {}),
-    ...(b.waste ? { collection: { route: b.waste.route, enclosures: b.waste.room.enclosures.map((e) => ({ pad: e.pad, bins: e.bins })), setouts: b.waste.room.homes.flatMap((h) => (h.setout ? [h.setout] : [])), storage: b.waste.room.homes.flatMap((h) => (h.storage ? [h.storage] : [])), loading: whole.flatMap((x) => ('stalls' in x && 'loading' in x ? [...(x.loading ? [x.loading] : []), ...(x.moreLoading ?? [])] : [])) } } : {}),
+    ...(b.waste ? { collection: { route: b.waste.route, enclosures: b.waste.room.enclosures.map((e) => ({ pad: e.pad, bins: e.bins, stage: e.stage })), setouts: b.waste.room.homes.flatMap((h) => (h.setout ? [h.setout] : [])), storage: b.waste.room.homes.flatMap((h) => (h.storage ? [h.storage] : [])), loading: whole.flatMap((x) => ('stalls' in x && 'loading' in x ? [...(x.loading ? [x.loading] : []), ...(x.moreLoading ?? [])] : [])) } } : {}),
   };
 }

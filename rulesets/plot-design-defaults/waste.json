@@ -440,6 +440,52 @@
       "value": 4,
       "status": "transcribed",
       "notes": "A Plot suggestion: change it if the collector says otherwise."
+    },
+    {
+      "id": "design.waste.stage.area",
+      "title": "Waste staging area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes that share the bins."
+        },
+        {
+          "name": "containers",
+          "type": "number",
+          "description": "Containers put out for collection."
+        },
+        {
+          "name": "stops",
+          "type": "number",
+          "description": "Places the truck stops at, each with room for one container."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "p. 29 and 30, items 3 and 4",
+        "text": "Directly in front of the Type G loading space: at least 5 m2 for 50 units or less, and 0.10 m2 for each further unit. With 100 units or more, at least 8 m2 of it at the front.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "expr": "5 + max(0, homes - 50) * 0.1",
+      "status": "transcribed",
+      "notes": "Toronto's size, used as a suggestion where a municipality gives none. Confirm with the collector."
+    },
+    {
+      "id": "design.waste.stage.depth",
+      "title": "Waste staging area: depth",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot suggestion",
+        "clause": "Suggestion",
+        "text": "Room for one container 2.1 m deep to stand and be moved in front of the gates. Toronto also asks for 2 m between its loading space and a wall."
+      },
+      "value": 2.2,
+      "status": "transcribed",
+      "notes": "A Plot suggestion: change it if the collector says otherwise."
     }
   ]
 }

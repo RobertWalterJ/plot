@@ -396,6 +396,38 @@
       "value": 100,
       "status": "transcribed",
       "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.stage.area",
+      "title": "Waste staging area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes that share the bins."
+        },
+        {
+          "name": "containers",
+          "type": "number",
+          "description": "Containers put out for collection."
+        },
+        {
+          "name": "stops",
+          "type": "number",
+          "description": "Places the truck stops at, each with room for one container."
+        }
+      ],
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "Design checklist, part 4 (PDF p. 17)",
+        "text": "The concrete pad extends at least 1.5 m outside the opening, which is 6 m wide for two bins with two gates.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "expr": "stops * 9",
+      "status": "transcribed",
+      "notes": "Read from the document's own text in December 2026. Peel gives a depth, not an area: 1.5 m by the 6 m opening is 9 m2 at each stop. Its bins are lifted where they stand, so staff do not have to move them."
     }
   ]
 }

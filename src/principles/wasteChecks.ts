@@ -37,7 +37,7 @@ export function loadsToDraw(needs: readonly LoadNeed[] | null, plain: { length: 
 }
 
 export interface WasteCheck {
-  item: 'storageArea' | 'loadingStreet' | 'pending' | 'route' | 'width' | 'approach' | 'bins' | 'storage' | 'setout' | 'walk' | 'loading' | 'loadingHomes' | 'slope' | 'height' | 'separate';
+  item: 'storageArea' | 'loadingStreet' | 'pending' | 'route' | 'width' | 'approach' | 'staging' | 'bins' | 'storage' | 'setout' | 'walk' | 'loading' | 'loadingHomes' | 'slope' | 'height' | 'separate';
   label: string;
   /** What was found, in plain words. */
   text: string;
@@ -118,6 +118,12 @@ export function checkWaste(q: WasteQuery): BlockWaste {
     const want = v['approach.length'], run = Math.min(...room.enclosures.map((e) => clearRun(room, e, want)));
     checks.push({ item: 'approach', label: 'Straight approach to waste containers', ...guide('approach.length'), status: run >= want - 0.05 ? 'meets' : 'below', text: `${n1(run)} m unobstructed, ${n1(want)} m minimum.` });
   }
+  if (room.shared && room.enclosures.length) {
+    const lifted = room.enclosures.reduce((s, e) => s + e.bins.length, 0), { need, own, unsure } = r.stage(room.shared, lifted, room.enclosures.length), got = room.enclosures.reduce((s, e) => s + (e.stage ? polygonArea(e.stage) : 0), 0), short = got < need.value - 0.05;
+    const from = own ? '' : unsure ? ` ${q.town ?? 'The municipality'} asks for ${n1(unsure.value)} m\u00b2, not confirmed as in force (${unsure.citation.document}, ${unsure.citation.clause}). Plot uses Toronto's size.` : ` ${q.town ? `No size was found for ${q.town}` : 'No municipality is selected'}, so Plot suggests Toronto's. Confirm with the collector.`;
+    checks.push({ item: 'staging', label: 'Waste staging area', basis: own ? 'guideline' : unsure ? 'draft' : 'none', source: `${need.citation.document}, ${need.citation.clause}`, ...(need.citation.url ? { url: need.citation.url } : {}), status: own ? (short ? 'below' : 'meets') : 'note',
+      text: `${need.value ? `${got ? `${n1(got)} m\u00b2 provided in front of the truck` : 'Not provided'}, ${n1(need.value)} m\u00b2 ${own ? 'minimum' : 'suggested'}.` : 'None required at this size.'}${from}` });
+  }
   const city = q.town ?? 'the town', law = q.needs?.filter((n) => n.law) ?? [], notes = q.needs?.filter((n) => !n.law && n.count > 0) ?? [];
   if (q.use !== 'townhouse') {
     if (!q.needs) checks.push({ item: 'loading', label: 'Loading spaces', basis: 'none', source: 'No rule found', status: 'note', text: `${q.loading.length} provided. ${q.town ? `No loading requirement was found for ${q.town} at this size.` : 'Select a municipality to check against its zoning by-law.'}` });
@@ -143,8 +149,8 @@ export function checkWaste(q: WasteQuery): BlockWaste {
   if (r.pending.length) checks.push({ item: 'pending', label: 'Municipal values not confirmed as in force', basis: 'draft', source: r.pending[0]!.text, ...(r.pending[0]!.url ? { url: r.pending[0]!.url } : {}), status: 'note', text: `${r.pending.map((p) => `${p.title.toLowerCase()} ${n1(p.value)}${p.unit === 'm' ? ' m' : p.unit === 'percent' ? '%' : ''} (Plot uses ${n1(p.used)})`).join('; ')}.` });
   if (q.use === 'mixed') checks.push({ item: 'separate', label: 'Separate waste storage', basis: 'none', source: 'Plot', status: 'note', text: 'Provide separate storage for residential and commercial waste. Commercial waste is usually collected privately.' });
   if (room.pavement.length) {
-    checks.push({ item: 'slope', label: 'Access route grade', ...guide('route.slope'), status: 'note', text: `Not assessed: finished grades are not set inside the block. Maximum ${n1(v['route.slope'])}% on the route${room.enclosures.length ? ` and ${n1(v['approach.slope'])}% on the approach` : ''}.` });
-    checks.push({ item: 'height', label: 'Vertical clearance', ...guide('route.clear'), status: 'note', text: `Not assessed. ${n1(v['route.clear'])} m minimum along the route${room.enclosures.length ? ` and ${n1(v['route.clearBins'])} m above the waste containers` : ''}.` });
+    checks.push({ item: 'slope', label: 'Access route grade', ...guide('route.slope'), status: 'note', text: `Not assessed: finished grades are not set inside the block. Maximum ${n1(v['route.slope'])}% on the route${room.enclosures.length ? ` and ${n1(v['approach.slope'])}% on the approach and staging area` : ''}.` });
+    checks.push({ item: 'height', label: 'Vertical clearance', ...guide('route.clear'), status: 'note', text: `Not assessed. ${n1(v['route.clear'])} m minimum along the route${room.enclosures.length ? ` and ${n1(v['route.clearBins'])} m above the waste containers and staging area` : ''}.` });
   }
   return { room, route: trip.route, swept: trip.swept, loading: [...q.loading], checks };
 }

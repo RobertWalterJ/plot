@@ -156,6 +156,38 @@
       "value": 0.26,
       "status": "transcribed",
       "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+    },
+    {
+      "id": "waste.stage.area",
+      "title": "Waste staging area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes that share the bins."
+        },
+        {
+          "name": "containers",
+          "type": "number",
+          "description": "Containers put out for collection."
+        },
+        {
+          "name": "stops",
+          "type": "number",
+          "description": "Places the truck stops at, each with room for one container."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "p. 29 and 30, items 3 and 4",
+        "text": "Directly in front of the Type G loading space: at least 5 m2 for 50 units or less, and 0.10 m2 for each further unit. With 100 units or more, at least 8 m2 of it at the front.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "expr": "5 + max(0, homes - 50) * 0.1",
+      "status": "transcribed",
+      "notes": "Read from the document's own text in December 2026. A collection standard, not part of Zoning By-law 569-2013 or Municipal Code Chapter 844, neither of which gives a staging size."
     }
   ]
 }

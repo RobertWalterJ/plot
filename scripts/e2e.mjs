@@ -1129,6 +1129,7 @@ try {
       await pg.getByTestId('card-waste').locator('summary').click();
       const wasteText = await pg.getByTestId('card-waste').innerText();
       check(/Collection vehicle route: /.test(wasteText) && /guideline, /.test(wasteText) && /Select a municipality/.test(wasteText), 'a laid-out block has its waste collection checked, with sources, and says loading needs a municipality');
+      check(!/Waste containers: /.test(wasteText) || /Waste staging area: /.test(wasteText), 'a block with shared waste containers has its staging area checked');
       // Site services: the fire route and a transformer, each with whose figure it is.
       await pg.getByTestId('card-services').locator('summary').click();
       const served = await pg.getByTestId('card-services').innerText();

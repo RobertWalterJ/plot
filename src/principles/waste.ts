@@ -13,7 +13,7 @@ import type { TruckSize } from './truckRoute.ts';
 
 export const WASTE_DEFAULTS: LoadedRuleset = loadRuleset(data);
 
-const KEYS = ['route.width', 'route.radius', 'route.slope', 'route.reverse', 'route.clear', 'route.clearBins', 'turn.head', 'turn.width', 'turn.circle', 'truck.length', 'truck.width', 'home.storage.length', 'home.storage.width', 'home.setout.length', 'home.setout.width', 'home.reach', 'shared.garbage', 'shared.compacted', 'shared.recycling', 'shared.carts', 'shared.cartsUnder', 'enclosure.width', 'enclosure.depth', 'enclosure.bulky', 'enclosure.apron', 'enclosure.bins', 'approach.length', 'approach.slope', 'walk.most'] as const;
+const KEYS = ['route.width', 'route.radius', 'route.slope', 'route.reverse', 'route.clear', 'route.clearBins', 'turn.head', 'turn.width', 'turn.circle', 'truck.length', 'truck.width', 'home.storage.length', 'home.storage.width', 'home.setout.length', 'home.setout.width', 'home.reach', 'stage.depth', 'shared.garbage', 'shared.compacted', 'shared.recycling', 'shared.carts', 'shared.cartsUnder', 'enclosure.width', 'enclosure.depth', 'enclosure.bulky', 'enclosure.apron', 'enclosure.bins', 'approach.length', 'approach.slope', 'walk.most'] as const;
 export type WasteKey = (typeof KEYS)[number];
 export interface WasteRules {
   value: Record<WasteKey, number>;
@@ -25,6 +25,8 @@ export interface WasteRules {
   table?: (kind: 'garbage' | 'recycling', homes: number, compacted: boolean) => number | null;
   /** The storage area a by-law asks for, where it does. */
   storage?: (homes: number) => Requirement | null;
+  /** The staging area where containers wait beside the truck: the town's own size, else a suggestion. `unsure` is a town's size not confirmed as in force. */
+  stage: (homes: number, containers: number, stops: number) => { need: Requirement; own: boolean; unsure?: Requirement };
 }
 export function wasteRules(town: LoadedRuleset | null = null): WasteRules {
   const value = {} as WasteRules['value'], source = {} as WasteRules['source'], pending: WasteRules['pending'] = [];
@@ -35,8 +37,11 @@ export function wasteRules(town: LoadedRuleset | null = null): WasteRules {
     if (theirs && !own && theirs.value !== r.value) pending.push({ title: theirs.title, value: theirs.value!, unit: theirs.unit, used: r.value!, text: `${theirs.citation.document}, ${theirs.citation.clause}`, ...(theirs.citation.url ? { url: theirs.citation.url } : {}) });
   }
   const has = (id: string) => !!town?.rules.has(id);
+  const area = (rules: LoadedRuleset, id: string) => (homes: number, containers: number, stops: number) => resolveIfApplicable(rules, id, { homes, containers, stops })!;
+  const mine = has('waste.stage.area') ? area(town!, 'waste.stage.area') : null, sure = town?.rules.get('waste.stage.area')?.rule.status !== 'open-question', plain = area(WASTE_DEFAULTS, 'design.waste.stage.area');
   return {
     value, source, pending,
+    stage: (homes, containers, stops) => (mine && sure ? { need: mine(homes, containers, stops), own: true } : { need: plain(homes, containers, stops), own: false, ...(mine ? { unsure: mine(homes, containers, stops) } : {}) }),
     ...(has('waste.count.garbage') ? { table: (kind, homes, compacted) => resolveIfApplicable(town!, `waste.count.${kind}`, { homes, use: compacted ? 'apartment' : 'townhouse' })?.value ?? null } : {}),
     ...(has('waste.storage.area') ? { storage: (homes) => resolveIfApplicable(town!, 'waste.storage.area', { homes }) } : {}),
   };
@@ -53,6 +58,12 @@ export function binsFor(homes: number, r: WasteRules, compacted = false): BinCou
   return { garbage, recycling, carts, lifted: garbage + recycling };
 }
 
+/** How deep the staging area in front of one enclosure is (m), for homes sharing a number of containers at a number of stops. */
+export function stageDepth(r: WasteRules, homes: number, containers: number, stops: number, width: number): number {
+  const each = homes > 0 ? r.stage(homes, containers, stops).need.value / stops : 0;
+  return each > 0 ? Math.max(r.value['stage.depth'], Math.ceil((each / width) * 10 - 1e-9) / 10) : 0;
+}
+
 /** The size a front-end bin is drawn at (m), from the Durham guide: a drawing size, not a rule. */
 export const BIN = { width: 2, depth: 2.1 };
 
@@ -64,9 +75,11 @@ export interface Enclosure {
   /** The part for bulky items; none for shops. */
   bulky: Polygon | null;
   bins: Polygon[];
+  /** Paved room outside the gates where containers wait on collection day, in front of the truck; null where there is none. */
+  stage: Polygon | null;
   /** The straight approach, kept clear of parking, buildings and trees. */
   approach: Polygon;
-  /** The middle of the gates, and the way the truck faces there. */
+  /** Where the front of the truck stops, at the staging area or the gates, and the way it faces there. */
   face: Pt;
   heading: Pt;
 }
