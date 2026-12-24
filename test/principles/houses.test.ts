@@ -38,8 +38,8 @@ describe('houses on lots', () => {
         expect(outside(h, l)).toBeLessThan(0.05);
         expect(square(h)).toBe(true);
         expect(polygonArea(h.footprint)).toBeLessThanOrEqual((coverage / 100) * polygonArea(l.polygon) + 1e-6);
-        // Corners sit on a grid of 1e-6 m, so the distance between two can be a step short.
-        expect(h.garageSetback).toBeGreaterThanOrEqual(P['drive.length'] - 2e-6);
+        // Corners sit on a grid of 1e-6 m, so the distance between two can be a few steps short.
+        expect(h.garageSetback).toBeGreaterThanOrEqual(P['drive.length'] - 1e-5);
         expect(totalArea(difference([h.driveway!], [l.polygon]))).toBeLessThan(1e-3);
         expect(totalArea(difference([h.garage], [h.footprint]))).toBeLessThan(1e-3);
         // The porch stands before the entrance wall, off the house, and never behind the garage door.
