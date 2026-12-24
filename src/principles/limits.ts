@@ -17,3 +17,8 @@ export function ruleRow(rules: LoadedRuleset, id: string): LimitRow {
   return { value: r.value, ruleId: r.ruleId, basis, source: own ? c.document : `${c.document}, ${c.clause}`, confirm: notes.startsWith('Confirm') ? ` ${notes}` : '', ...(c.url ? { url: c.url } : {}) };
 }
 export const planCheck = (item: string, label: string, level: Level, l: LimitRow, text: string): PlanCheck => ({ item, label, level, basis: l.basis, text: text + (level === 'ask' ? '' : l.confirm), source: l.source, ruleId: l.ruleId, ...(l.url ? { url: l.url } : {}) });
+
+const RANK: Level[] = ['stop', 'warn', 'ask', 'fine'];
+/** One list from the same checks made on several things: for each, the result most in need of a look. */
+export const worstChecks = (lists: readonly (readonly PlanCheck[])[]): PlanCheck[] =>
+  [...new Set(lists.flatMap((l) => l.map((c) => c.item)))].map((i) => lists.flatMap((l) => l.filter((c) => c.item === i)).sort((a, b) => RANK.indexOf(a.level) - RANK.indexOf(b.level))[0]!);

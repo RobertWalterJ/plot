@@ -15,6 +15,7 @@ import { bufferLine, difference, intersection, pointInPolygon, polygon, polygonA
 import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
 import type { RowStandards } from '../generators/parking/index.ts';
 import { inFrame, type Box, type Frame } from './apartmentForm.ts';
+import type { RampShape } from './garageRamp.ts';
 import { frontOf, nearest, type BesideStreet } from './mainStreet.ts';
 import { fillRows, spacesIn, type CellKind } from './parkingRows.ts';
 import { cornerRadius } from './truckRoute.ts';
@@ -45,6 +46,8 @@ export interface ParkingEdit {
   level?: 'surface' | 'underground';
   /** Where pickup and drop-off goes: a lay-by on the street, or on the site. */
   pickupAt?: 'street' | 'site';
+  /** The shape of the ramp to an underground garage, whatever Plot would choose. */
+  ramp?: RampShape;
   /** Gain in homes (%) at which Plot puts parking underground by itself. */
   uplift?: number;
   /** Pickup and drop-off spaces beside an apartment building, the accessible one included; 0 for none. */
@@ -128,6 +131,8 @@ export interface ShopsInput {
   edit?: ParkingEdit;
   /** Plant the spaces past those the floor drawn needs, as where the rest of the parking is underground. */
   trim?: boolean;
+  /** Ground a garage ramp takes: spaces and islands on it are left out before any others. */
+  ramp?: readonly Polygon[];
   /** Room for planting; none is kept where left out. */
   room?: PlantingRoom | null;
   /** Room for a garage ramp off the last aisle, beside a building at the back (m). */
@@ -176,7 +181,7 @@ export function streetsOn(block: Polygon, streets: readonly BesideStreet[], leas
 }
 
 /** Lay a shops block out. Null where the block is on no street, or no building fits. */
-export function shopsBlock({ block, streets, entries, floor, params: p, bars, parking: law, edit = {}, room: land = null, waste: collect = null, corner, loads, trim, slot = 0, truckCost = TRUCK_COST }: ShopsInput): ShopsPlan | null {
+export function shopsBlock({ block, streets, entries, floor, params: p, bars, parking: law, edit = {}, room: land = null, waste: collect = null, corner, loads, trim, ramp = [], slot = 0, truckCost = TRUCK_COST }: ShopsInput): ShopsPlan | null {
   const base = law ?? { width: p['stall.width'], length: p['stall.length'], aisle: p['width.aisle'], islandEvery: 0, islandWidth: 0, accessible: () => [] };
   const std = land ? { ...base, islandWidth: Math.max(base.islandWidth, land.island), islandEvery: Math.min(...[base.islandEvery, land.every].filter((n) => n > 0), Infinity) } : base;
   if (std.islandEvery === Infinity) std.islandEvery = 0;
@@ -331,7 +336,7 @@ export function shopsBlock({ block, streets, entries, floor, params: p, bars, pa
   }
   // The arrangement that holds the floor wanted with the least paving; short of that, the one that holds the most.
   const area = (b: Box) => (b.x1 - b.x0) * (b.y1 - b.y0), paved = (d: Draft) => [...d.pave, ...d.cells.filter((c) => c.kind !== 'island').map((c) => c.box)].reduce((s, b) => s + area(b), 0);
-  const editNotes: string[] = [], own = Object.keys(edit).some((k) => !['truck', 'level', 'uplift', 'pickup'].includes(k));
+  const editNotes: string[] = [], own = Object.keys(edit).some((k) => !['truck', 'level', 'uplift', 'pickup', 'ramp'].includes(k));
   // The person's own settings come first. One that fits no arrangement is said, and the rest still hold.
   let pool = given === 0 ? [] : drafts;
   const keep = (ok: (d: Draft) => boolean, note: string) => { if (given === 0) return; const kept = pool.filter(ok); if (kept.length) pool = kept; else editNotes.push(note); };
@@ -360,6 +365,10 @@ export function shopsBlock({ block, streets, entries, floor, params: p, bars, pa
   if (!best) return null;
   // Spaces past the number the person set are planted, from the far end of the last row.
   const keepTo = given ?? (trim ? Math.ceil(best.floor / per - 1e-6) : 0);
+  if (ramp.length) {
+    const taken = ramp.map((g) => g.outer.map((c) => inFrame(f, c)));
+    best.cells = best.cells.filter((c) => (c.kind !== 'space' && c.kind !== 'island') || taken.every((g) => boxOverlap(c.box, [g]) < 0.01) || (c.kind === 'space' && (best!.spaces--, false)));
+  }
   if (keepTo) for (let i = best.cells.length - 1, over = best.spaces - keepTo; i >= 0 && over > 0; i--) if (best.cells[i]!.kind === 'space') { best.cells.splice(i, 1); over--; }
 
   let shops = bars?.shops ?? 0;

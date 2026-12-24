@@ -12,6 +12,7 @@ import type { MainStreetPlan, MainStreetInput, BesideStreet } from './mainStreet
 import { shopsBlock, type ParkingEdit, type ShopsInput, type ShopsPlan } from './shopsBlock.ts';
 import { TOWNHOUSE_DEFAULTS, type TownhousePlan } from './townhouseBlock.ts';
 import type { Polygon } from '../geometry/index.ts';
+import { worstChecks } from './limits.ts';
 import type { GarageParams } from './undergroundParking.ts';
 import type { ServiceRules } from './siteServices.ts';
 import type { WasteRoom } from './waste.ts';
@@ -74,7 +75,7 @@ export function joinTown(plans: readonly TownhousePlan[]): TownhousePlan | null 
   const dug = plans.flatMap((p) => (p.garage ? [p.garage] : [])), all = <K extends 'rows' | 'lanes' | 'parking' | 'walkways' | 'crossings' | 'stalls' | 'widths' | 'green' | 'yard'>(k: K) => plans.flatMap((p) => p[k] as unknown[]) as TownhousePlan[K], sum = (k: 'homes' | 'visitors' | 'visitorsNeeded' | 'greenArea' | 'greenNeeded') => plans.reduce((s, p) => s + p[k], 0);
   if (plans.length < 2) return plans[0] ?? null;
   return {
-    rows: all('rows'), lanes: all('lanes'), ...(dug.length ? { garage: { ...dug[0]!, outline: dug.flatMap((g) => g.outline), spaces: dug.reduce((t, g) => t + g.spaces, 0), capacity: dug.reduce((t, g) => t + g.capacity, 0), cost: [dug.reduce((t, g) => t + g.cost[0], 0), dug.reduce((t, g) => t + g.cost[1], 0)] as [number, number], ...(dug.length > 1 ? { more: dug.slice(1).map((g) => g.ramp) } : {}) } } : {}), parking: all('parking'), walkways: all('walkways'), crossings: all('crossings'), stalls: all('stalls'), widths: all('widths'), green: all('green'), yard: all('yard'),
+    rows: all('rows'), lanes: all('lanes'), ...(dug.length ? { garage: { ...dug[0]!, checks: worstChecks(dug.map((g) => g.checks)), outline: dug.flatMap((g) => g.outline), spaces: dug.reduce((t, g) => t + g.spaces, 0), capacity: dug.reduce((t, g) => t + g.capacity, 0), cost: [dug.reduce((t, g) => t + g.cost[0], 0), dug.reduce((t, g) => t + g.cost[1], 0)] as [number, number], ...(dug.length > 1 ? { more: dug.slice(1).map((g) => g.ramp) } : {}) } } : {}), parking: all('parking'), walkways: all('walkways'), crossings: all('crossings'), stalls: all('stalls'), widths: all('widths'), green: all('green'), yard: all('yard'),
     homes: sum('homes'), visitors: sum('visitors'), visitorsNeeded: sum('visitorsNeeded'), greenArea: sum('greenArea'), greenNeeded: sum('greenNeeded'), ...(plans.some((p) => p.shared) ? { shared: { homes: plans.reduce((s, p) => s + (p.shared?.homes ?? 0), 0), spaces: plans.reduce((s, p) => s + (p.shared?.spaces ?? 0), 0), underground: plans.some((p) => p.shared?.underground), visitors: plans.reduce((s, p) => s + (p.shared?.visitors ?? 0), 0) } } : {}), ...(plans.some((p) => p.moreUnderground) ? { moreUnderground: plans.reduce((s, p) => s + (p.moreUnderground ?? 0), 0) } : {}), deadEnd: Math.max(...plans.map((p) => p.deadEnd)), notes: [...new Set(plans.flatMap((p) => p.notes))],
   };
 }

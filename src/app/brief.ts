@@ -10,6 +10,7 @@ import { townhouseDepths, townhouseForm, townhouseParams } from '../principles/t
 import { BLOCK_USES, type BlockAsk, type BlockUse, type PlacedBlock } from '../principles/blocks.ts';
 import { cleanMix, isMixUse, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
+import { RAMP_SHAPES } from '../principles/garageRamp.ts';
 import type { BuildingEdit } from '../principles/apartmentBlock.ts';
 import { TRAFFIC_DEFAULTS } from '../principles/trafficDefaults.ts';
 import { loadRuleset, resolve } from '../rules/index.ts';
@@ -139,7 +140,7 @@ const PICKUP_MOST = 30;
 export function cleanParking(raw: unknown): ParkingEdit | undefined {
   const p = (raw ?? {}) as ParkingEdit & { walkwayRows?: string }, level = p.level ?? (p.walkwayRows === 'underground' ? 'underground' : undefined), out: ParkingEdit = {
     ...(Number.isFinite(p.spaces) && p.spaces! >= 0 ? { spaces: Math.round(p.spaces!) } : {}),
-    ...(p.place === 'behind' || p.place === 'beside' ? { place: p.place } : {}), ...(p.drive === 'front' || p.drive === 'side' ? { drive: p.drive } : {}), ...(p.favour === 'parking' ? { favour: p.favour } : {}), ...(p.truck === 'none' ? { truck: p.truck } : {}), ...(level === 'surface' || level === 'underground' ? { level } : {}), ...(Number.isFinite(p.uplift) && p.uplift! >= 0 ? { uplift: p.uplift! } : {}), ...(Number.isFinite(p.pickup) && p.pickup! >= 0 ? { pickup: Math.min(PICKUP_MOST, Math.round(p.pickup!)) } : {}), ...(p.pickupAt === 'street' || p.pickupAt === 'site' ? { pickupAt: p.pickupAt } : {}),
+    ...(p.place === 'behind' || p.place === 'beside' ? { place: p.place } : {}), ...(p.drive === 'front' || p.drive === 'side' ? { drive: p.drive } : {}), ...(p.favour === 'parking' ? { favour: p.favour } : {}), ...(p.truck === 'none' ? { truck: p.truck } : {}), ...(level === 'surface' || level === 'underground' ? { level } : {}), ...(Number.isFinite(p.uplift) && p.uplift! >= 0 ? { uplift: p.uplift! } : {}), ...(Number.isFinite(p.pickup) && p.pickup! >= 0 ? { pickup: Math.min(PICKUP_MOST, Math.round(p.pickup!)) } : {}), ...(p.pickupAt === 'street' || p.pickupAt === 'site' ? { pickupAt: p.pickupAt } : {}), ...(RAMP_SHAPES.includes(p.ramp!) ? { ramp: p.ramp! } : {}),
   };
   return Object.keys(out).length ? out : undefined;
 }

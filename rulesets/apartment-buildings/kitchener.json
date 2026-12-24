@@ -360,6 +360,132 @@
           "description": "Homes in the building."
         }
       ]
+    },
+    {
+      "id": "garage.ramp.width",
+      "title": "Garage ramp: clear width, two-way",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "clause": "PDF p. 1",
+        "text": "Two-way straight ramp, 6.10 m wide at least."
+      },
+      "status": "transcribed",
+      "value": 6.1
+    },
+    {
+      "id": "garage.ramp.slope",
+      "title": "Garage ramp: steepest slope",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "clause": "PDF p. 1",
+        "text": "Ramp slope, 12 percent at most."
+      },
+      "status": "transcribed",
+      "value": 12
+    },
+    {
+      "id": "garage.ramp.transition",
+      "title": "Garage ramp: length of the gentler slope at each end",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "clause": "PDF p. 1",
+        "text": "Transition of 3.66 m at half the ramp slope, 6 percent at most."
+      },
+      "status": "transcribed",
+      "value": 3.66
+    },
+    {
+      "id": "garage.ramp.transitionSlope",
+      "title": "Garage ramp: steepest slope at each end",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "clause": "PDF p. 1",
+        "text": "Transition of 3.66 m at half the ramp slope, 6 percent at most."
+      },
+      "status": "transcribed",
+      "value": 6
+    },
+    {
+      "id": "garage.curve.inside",
+      "title": "Curved garage ramp: width of the inside lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "clause": "PDF p. 1",
+        "text": "Two-way curved ramp, 9.10 m wide at least with a 0.50 m median. Each lane is half of what is left."
+      },
+      "status": "transcribed",
+      "value": 4.3
+    },
+    {
+      "id": "garage.curve.outside",
+      "title": "Curved garage ramp: width of the outside lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "clause": "PDF p. 1",
+        "text": "Two-way curved ramp, 9.10 m wide at least with a 0.50 m median. Each lane is half of what is left."
+      },
+      "status": "transcribed",
+      "value": 4.3
+    },
+    {
+      "id": "garage.curve.median",
+      "title": "Curved garage ramp: median between the lanes",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "clause": "PDF p. 1",
+        "text": "Two-way curved ramp, 9.10 m wide at least with a 0.50 m median."
+      },
+      "status": "transcribed",
+      "value": 0.5
+    },
+    {
+      "id": "garage.curve.radius",
+      "title": "Curved garage ramp, two-way: radius of the centre line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "clause": "PDF p. 1",
+        "text": "Inside radius of 5.5 m at least, given for a one-way ramp. No radius is given for a two-way ramp, so the same inside radius is used with half of the 9.10 m width."
+      },
+      "status": "open-question",
+      "value": 10.05
+    },
+    {
+      "id": "garage.curve.slope",
+      "title": "Curved garage ramp: steepest slope along the middle of the inside lane",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "clause": "PDF p. 1",
+        "text": "Ramp slope, 12 percent at most. The manual does not say where a curve is measured; the inside lane is the steepest."
+      },
+      "status": "open-question",
+      "value": 12
     }
   ]
 }

@@ -168,7 +168,11 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
     if (asked < 1) continue;
     // Taller than the few storeys a surface lot can serve only where the parking is below, or the person says so.
     const top = set ?? (below ? allowed : Math.min(allowed, p['storeys.most']));
+    // Ground for a garage ramp among the parking spaces, found on one try and kept clear on the next.
+    let rampOn: Polygon[] = [];
     for (let storeys = set ?? Math.min(p['storeys.least'], top); storeys <= top; storeys++) {
+      const reserved = rampOn;
+      rampOn = [];
       const height = heightOf(storeys, shopped), q1 = formLimits(town, scope(height, height)), yards = new Map<number, number>();
       const yard = (t: number) => { let v = yards.get(t); if (v === undefined) { const s = of('setback.side', height, t), r = of('setback.rear', height, t); yards.set(t, (v = s || r ? Math.max(s?.value ?? 0, r?.value ?? 0) : p['setback.houses'])); } return v; };
       const front = Math.max(of('setback.street', height)?.value ?? p['setback.street'], of('setback.sideStreet', height)?.value ?? 0), depth = q1.tall ? podiumDepth() : p.depth, wanted = asked * each + ground, stops = stopsFor(asked), stopTakes = stops ? Math.ceil(pickupLength(q.pickup!) / (q.parking?.width ?? q.shopsParams['stall.width'])) + stops : 0;
@@ -178,7 +182,7 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
       const given = q.edit?.spaces;
       let extra = 0;
       const lay = (footprint: number) => { const need = asked * perHome + q.shops / perShop + (onStreet ? stops - 1 : stopTakes), shopsP = onStreet ? q.shopsParams : { ...q.shopsParams, 'width.walk': walkWide(asked) }; return shopsBlock({
-        block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: extra && given !== undefined ? { ...q.edit, spaces: given + extra } : q.edit, room: q.room, ...(below ? { trim: true } : {}), ...(slot ? { slot } : {}), truckCost: ROUTE_COST, ...(q.loads ? { loads: q.loads } : {}), ...(q.corner ? { corner: q.corner } : {}), ...(q.waste ? { waste: { rules: q.waste, homes: asked } } : {}), floor: footprint,
+        block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: extra && given !== undefined ? { ...q.edit, spaces: given + extra } : q.edit, room: q.room, ...(below ? { trim: true } : {}), ...(reserved.length ? { ramp: reserved } : {}), ...(slot ? { slot } : {}), truckCost: ROUTE_COST, ...(q.loads ? { loads: q.loads } : {}), ...(q.corner ? { corner: q.corner } : {}), ...(q.waste ? { waste: { rules: q.waste, homes: asked } } : {}), floor: footprint,
         params: { ...shopsP, 'setback.street': front, 'setback.houses': p.strip, 'depth.building': depth, 'width.unit': p['length.least'], 'parking.floor': footprint / need, 'corner.floor': 0 },
         bars: { longest: p['length.most'], apart: Math.max(of('distance', height)?.value ?? 0, p['distance.buildings']), clear: yard(heightOf(1, shopped)), shops: ground },
       }); };
@@ -231,10 +235,14 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
         // The ramp keeps a walk's width from the building and the planted strip beside the neighbours.
         const free = difference(own.yard, [...offset(bodies, q.shopsParams['width.walk']), ...sides.flatMap((s) => (s.street ? [] : bufferLine([s.a, s.b], p.strip))), ...(stop?.plan.street ? offset([stop.plan.street.pave], STREET_CLEAR) : [])]);
         const lanes = difference(own.parking, [...own.stalls, ...own.accessAisles, ...(stop ? [...(stop.plan.street ? [] : [stop.plan.layby, stop.plan.aisle]), ...stop.plan.spaces] : []), ...(own.loading ? [own.loading] : []), ...(own.moreLoading ?? []), ...(own.waste ? [own.waste] : []), ...(own.collection?.enclosures.map((e) => e.pad) ?? [])]);
-        const dig = (n: number): Garage | null => planGarage({ block: q.block, streets: q.streets, frame: f, lanes, free, under: pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y), spaces: Math.ceil(n * rate.home - 1e-6), params: below });
+        const dig = (n: number, on = free): Garage | null => planGarage({ block: q.block, streets: q.streets, frame: f, lanes, free: on, under: pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y), spaces: Math.ceil(n * rate.home - 1e-6), params: below });
         garage = dig(homes);
         if (garage && garage.capacity < garage.spaces) { homes = Math.floor(garage.capacity / rate.home + 1e-6); garage = worth(homes, through) > worth(had, reached) ? dig(homes) : null; }
-        if (!garage) continue;
+        if (!garage) {
+          const spaces = new Set(own.accessible), again = reserved.length ? null : dig(homes, union([...free, ...own.stalls.filter((s) => !spaces.has(s) && !stop?.plan.spaces.includes(s))]));
+          if (again) { rampOn = [again.ramp.open, ...(again.ramp.drive ? [again.ramp.drive] : [])]; storeys--; }
+          continue;
+        }
         dug = [garage.ramp.open, ...(garage.ramp.drive ? [garage.ramp.drive] : [])];
       }
       const { floor: _floor, form: _form, ...rest0 } = plan, surfaceNeeded = Math.ceil(homes * perHome + shops / perShop - 1e-6), under: number = garage?.spaces ?? 0, h = heightOf(reach, shopped);

@@ -1205,6 +1205,20 @@ try {
     check(/Building depth: /.test(floorText) && /Dead-end corridor: .*at most 6 m.*Building Code/.test(floorText), 'an apartment block shows its floor depth and corridor checks, with the Building Code named');
     check(/Zoning envelope used\d+%; about 70% is a guide/i.test(await pg.getByTestId('card-building').evaluate((e) => e.textContent)), 'an apartment block shows how much of the zoning envelope it uses');
     // The floor drawn, the lifts and the service rooms.
+    // The shape of the garage ramp is the person's to choose, and a curve is held to its inside lane.
+    await pg.getByTestId('parking-level').selectOption('underground');
+    await pg.getByTestId('garage-ramp').waitFor({ timeout: 60000 }).catch(() => {});
+    if (await pg.getByTestId('garage-ramp').count()) {
+      await pg.getByTestId('garage-ramp').selectOption('half');
+      await pg.waitForFunction(() => /Half turn, /.test(document.querySelector('[data-testid="card-garage"]')?.textContent ?? '') || /no room for the half turn/.test(document.querySelector('[data-testid="ramp"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+      const facts = await pg.getByTestId('card-garage').evaluate((e) => e.textContent), rows = await pg.getByTestId('ramp').evaluate((e) => e.textContent);
+      check(/Half turn, .*in the inside lane/.test(facts) || /no room for the half turn/.test(rows), 'a half turn garage ramp is drawn when asked for, with the slope of its inside lane, or the card says it does not fit');
+      check(/Not tested\. Turning path and sight line/.test(rows) || /Straight, /.test(facts), 'a curved garage ramp says that its turning path has not been tested');
+      await pg.getByTestId('garage-ramp').selectOption('');
+    } else check(/no room for a garage ramp/i.test(await pg.locator('body').innerText()), 'a block with no room for a garage ramp says so');
+    await pg.getByTestId('parking-level').selectOption('');
+    await settled();
+    await pg.getByTestId('floor-shown').waitFor({ timeout: 30000 });
     check((await pg.getByTestId('floor-shown').locator('option').count()) >= 3, 'an apartment block lets the person pick the floor drawn, the ground floor and the roof among them');
     await pg.getByTestId('floor-shown').selectOption('ground');
     check(/Shops to loading and waste/.test(await pg.getByTestId('service').evaluate((e) => e.textContent)), 'the service room card covers the way from shops to loading');

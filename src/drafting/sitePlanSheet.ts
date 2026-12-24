@@ -129,7 +129,7 @@ export interface SitePlanSheetInput {
   services?: { fireRoute: Polygon[]; transformer?: { pad: Polygon; clear: Polygon } };
   collection?: { route: Pt[]; enclosures: { pad: Polygon; bins: Polygon[] }[]; setouts: Polygon[]; storage: Polygon[]; loading: Polygon[] };
   /** An underground garage: its outline, and each ramp with an arrow down it. */
-  garage?: { outline: Polygon[]; ramps: { open: Polygon; covered: Polygon; from: Pt; to: Pt; head: Pt[]; label: string }[] };
+  garage?: { outline: Polygon[]; ramps: { open: Polygon; covered: Polygon; line: Pt[]; head: Pt[]; middle: Pt; label: string }[] };
   /** Pickup and drop-off: where vehicles stop, the level aisle of the accessible loading zone, and its curb ramp. */
   pickup?: { layby: Polygon; cut: Polygon; from: Pt; to: Pt; vehicle: Polygon; aisle: Polygon; ramp: Polygon; spaces: Polygon[] };
   /** Outlines of the floors that stand back from the ones below. */
@@ -399,7 +399,7 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   if (input.garage) {
     const { outline, ramps } = input.garage;
     for (const p of outline) s.polygon('envelopes', p);
-    for (const r of ramps) { s.polygon('sidewalks', r.open); s.polygon('envelopes', r.covered); s.line('sidewalks', r.from, r.to); for (const w of r.head) s.line('sidewalks', w, r.to); s.text('sidewalks', ringCentroidLocal(r.open.outer), r.label, hL * 0.7, { align: 'center' }); }
+    for (const r of ramps) { s.polygon('sidewalks', r.open); s.polygon('envelopes', r.covered); r.line.slice(1).forEach((q, i) => s.line('sidewalks', r.line[i]!, q)); for (const w of r.head) s.line('sidewalks', w, r.line.at(-1)!); s.text('sidewalks', r.middle, r.label, hL * 0.7, { align: 'center' }); }
     legend.add({ id: 'garage', label: 'UNDERGROUND GARAGE BELOW (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
     legend.add({ id: 'ramp', label: 'GARAGE RAMP, ARROW DOWN', swatch: { kind: 'outline', layer: 'sidewalks' } });
   }

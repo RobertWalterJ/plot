@@ -16,6 +16,7 @@ import { boxArea, heightOf, onGround, type Box } from '../principles/apartmentFo
 import { stairDoor, stairSymbol, coreRow, doorOn, type StairEnd } from '../principles/buildingCore.ts';
 import type { PickupPlan } from '../principles/pickup.ts';
 import type { Garage } from '../principles/undergroundParking.ts';
+import { rampArrow } from '../principles/garageRamp.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import { drawLayout, fillAlpha, fillPolys, hatchPattern, labelBox, mixHex, monoFont, ringPath, worldToScreen } from './draw.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -371,11 +372,12 @@ function drawGarage(g: CanvasRenderingContext2D, x: Garage, v: View, C: Colours)
     g.setLineDash([]);
     fillPolys(g, [r.open], v, mixHex(C.parking, C.ink, 0.25));
     g.beginPath(); ringPath(g, r.open.outer, v); g.stroke();
-    const long = Math.hypot(r.open.outer[2]!.x - r.open.outer[1]!.x, r.open.outer[2]!.y - r.open.outer[1]!.y), on = (d: number, s = 0) => worldToScreen({ x: r.at.x + r.down.x * d - r.down.y * s, y: r.at.y + r.down.y * d + r.down.x * s }, v);
+    const { line, head } = rampArrow(r), trace = (points: readonly Pt[]) => { for (const [k, q] of points.entries()) { const p = worldToScreen(q, v); if (k) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); } };
     g.beginPath();
-    for (const [k, p] of [on(long * 0.15), on(long * 0.85)].entries()) (k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y));
-    for (const [k, p] of [on(long * 0.85 - 2, 1.2), on(long * 0.85), on(long * 0.85 - 2, -1.2)].entries()) (k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y));
+    trace(line); trace([head[0], line.at(-1)!, head[1]]);
     g.stroke();
+    g.setLineDash([3, 3]);
+    g.beginPath(); ringPath(g, r.covered.outer, v); g.stroke();
   }
   g.restore();
 }

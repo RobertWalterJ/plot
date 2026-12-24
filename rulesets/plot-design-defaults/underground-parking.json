@@ -3,10 +3,10 @@
   "id": "plot-design-defaults/underground-parking",
   "name": "Plot: underground parking",
   "jurisdiction": "Plot design defaults, not law",
-  "document": "Plot design defaults, with figures from Richmond Hill, Vaughan, Brampton and Kitchener",
+  "document": "Plot design defaults, with figures from Richmond Hill, Vaughan, Brampton, Kitchener and Toronto",
   "sourceVersion": "December 2026",
   "sourceUrl": "https://www.brampton.ca/EN/Business/planning-development/transportation/Brampton-Parking-Plan/Pages/FAQs.aspx",
-  "review": "A garage is drawn as an outline, a number of levels and a ramp. Columns, aisles and the spaces inside it are not drawn. The two Kitchener figures were read from a search result, not from the document, and are not confirmed.",
+  "review": "A garage is drawn as an outline, a number of levels and a ramp. Columns, aisles and the spaces inside it are not drawn. No published size for a curved ramp was found for Ottawa, Mississauga, Hamilton, Vaughan, Brampton, Markham or Oakville. The Toronto figures for curves are what staff asked for on one site, not a by-law.",
   "rules": [
     {
       "id": "garage.uplift",
@@ -176,12 +176,12 @@
       "unit": "m",
       "comparator": "min",
       "citation": {
-        "document": "City of Kitchener Urban Design Manual, Parking Structures",
-        "clause": "not confirmed",
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
         "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
-        "text": "Two-way ramp, 6.10 m at least."
+        "clause": "PDF p. 1",
+        "text": "Two-way straight ramp, 6.10 m wide at least."
       },
-      "status": "open-question",
+      "status": "transcribed",
       "value": 6.1
     },
     {
@@ -260,12 +260,12 @@
       "unit": "m",
       "comparator": "min",
       "citation": {
-        "document": "City of Kitchener Urban Design Manual, Parking Structures",
-        "clause": "not confirmed",
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
         "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "clause": "PDF p. 1",
         "text": "Driveway entrance, 4 percent at most for 7.62 m from the street edge."
       },
-      "status": "open-question",
+      "status": "transcribed",
       "value": 7.62
     },
     {
@@ -281,6 +281,145 @@
       },
       "status": "transcribed",
       "value": 7.5
+    },
+    {
+      "id": "garage.landing.slope",
+      "title": "Garage ramp: steepest slope of the drive between the street line and the ramp",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Part C, 1.0 Parking Structures (2010)",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "clause": "PDF p. 1",
+        "text": "Driveway entrance, 4 percent at most for 7.62 m from the street edge."
+      },
+      "status": "transcribed",
+      "value": 4
+    },
+    {
+      "id": "garage.ramp.transitionLeast",
+      "title": "Garage ramp: shortest gentler slope at each end",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto staff conditions quoted in tribunal decision PL171166 (2020-05-19)",
+        "clause": "PDF p. 30",
+        "url": "https://www.omb.gov.on.ca/e-decisions/pl171166-May-19-2020.pdf",
+        "text": "Transition of 3.65 m or more where the slope changes by 7.5 percent or more."
+      },
+      "status": "transcribed",
+      "value": 3.65,
+      "notes": "Example: what City staff asked for on one site. It is not in a by-law."
+    },
+    {
+      "id": "garage.curve.radius",
+      "title": "Curved garage ramp, two-way: radius of the centre line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto staff conditions quoted in tribunal decision PL171166 (2020-05-19)",
+        "clause": "PDF p. 30",
+        "url": "https://www.omb.gov.on.ca/e-decisions/pl171166-May-19-2020.pdf",
+        "text": "Two-way curved ramp: centre line radius of 7.5 m or more."
+      },
+      "status": "transcribed",
+      "value": 7.5,
+      "notes": "Example: what City staff asked for on one site. It is not in a by-law."
+    },
+    {
+      "id": "garage.curve.radiusStop",
+      "title": "Curved garage ramp, two-way: centre line radius below which it is not drawn",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Garage ramps",
+        "text": "No source gives a lower limit. This is a suggestion."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "garage.curve.inside",
+      "title": "Curved garage ramp: width of the inside lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto staff conditions quoted in tribunal decision PL171166 (2020-05-19)",
+        "clause": "PDF p. 30",
+        "url": "https://www.omb.gov.on.ca/e-decisions/pl171166-May-19-2020.pdf",
+        "text": "Curved ramp lanes: 4.0 m inside and 3.5 m outside."
+      },
+      "status": "transcribed",
+      "value": 4,
+      "notes": "Example: what City staff asked for on one site. It is not in a by-law."
+    },
+    {
+      "id": "garage.curve.outside",
+      "title": "Curved garage ramp: width of the outside lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto staff conditions quoted in tribunal decision PL171166 (2020-05-19)",
+        "clause": "PDF p. 30",
+        "url": "https://www.omb.gov.on.ca/e-decisions/pl171166-May-19-2020.pdf",
+        "text": "Curved ramp lanes: 4.0 m inside and 3.5 m outside."
+      },
+      "status": "transcribed",
+      "value": 3.5,
+      "notes": "Example: what City staff asked for on one site. It is not in a by-law."
+    },
+    {
+      "id": "garage.curve.median",
+      "title": "Curved garage ramp: median between the lanes",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Garage ramps",
+        "text": "None unless the municipality asks for one. Kitchener asks for 0.50 m."
+      },
+      "status": "transcribed",
+      "value": 0
+    },
+    {
+      "id": "garage.curve.slope",
+      "title": "Curved garage ramp: steepest slope along the middle of the inside lane",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Garage ramps",
+        "text": "A curve is steeper on the inside. Covered or heated: over 15 percent is a stop. No standard says where to measure, so this is a suggestion."
+      },
+      "status": "open-question",
+      "value": 15
+    },
+    {
+      "id": "garage.curve.slopeGood",
+      "title": "Curved garage ramp: slope along the inside lane that needs no warning",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Garage ramps",
+        "text": "Covered or heated: 12 to 15 percent along the middle of the inside lane is a warning. This is a suggestion."
+      },
+      "status": "open-question",
+      "value": 12
+    },
+    {
+      "id": "garage.curve.levels",
+      "title": "Garage levels from which a circular ramp is tried",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Garage ramps",
+        "text": "A full circle takes the most land and suits a garage of three or more levels, or one shared by two towers. This is a suggestion."
+      },
+      "status": "open-question",
+      "value": 3
     }
   ]
 }

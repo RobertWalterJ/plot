@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ApartmentPlan } from '../../principles/apartmentBlock.ts';
 import { garageParams, type Garage } from '../../principles/undergroundParking.ts';
+import { RAMP_NAMES, RAMP_SHAPES, type RampShape } from '../../principles/garageRamp.ts';
 import { useStore } from '../store.ts';
 import { useUi } from '../uiStore.ts';
 import { CheckRow, PlanChecks } from './CheckRow.tsx';
@@ -96,17 +97,27 @@ export function BlockBuilding({ id, flats }: { id: string; flats: ApartmentPlan 
 
 /** The garage below a block, or what one would add. */
 export function GarageFacts({ id, garage, more }: { id: string; garage?: Garage | undefined; more?: number | undefined }) {
-  const uplift = useStore((s) => s.doc.planned.find((p) => p.id === id)?.parking?.uplift), level = useStore((s) => s.doc.planned.find((p) => p.id === id)?.parking?.level), set = useStore((s) => s.setPlannedParking);
+  const uplift = useStore((s) => s.doc.planned.find((p) => p.id === id)?.parking?.uplift), level = useStore((s) => s.doc.planned.find((p) => p.id === id)?.parking?.level), shape = useStore((s) => s.doc.planned.find((p) => p.id === id)?.parking?.ramp), set = useStore((s) => s.setPlannedParking);
   if (!garage && !more) return null;
   return (
     <>
       {garage && (
         <dl className="facts" data-testid="card-garage">
           <dt>Underground parking</dt><dd>{n0(garage.spaces)} spaces on {garage.levels} {garage.levels === 1 ? 'level' : 'levels'}</dd>
-          <dt>Garage ramp</dt><dd>{n1(garage.ramp.length)} m long, {n1(garage.ramp.width)} m wide, {n1(garage.ramp.slope)}% heated</dd>
+          <dt>Garage ramp</dt><dd>{RAMP_NAMES[garage.ramp.shape]}, {n1(garage.ramp.length)} m long, {n1(garage.ramp.width)} m wide, {n1(garage.ramp.slope)}% heated</dd>
+          {garage.ramp.curve && <><dt>Ramp curve</dt><dd>{n1(garage.ramp.curve.radius)} m radius, {n1(garage.ramp.curve.insideSlope)}% in the inside lane</dd></>}
           <dt>Garage cost, 2021 dollars</dt><dd>${n1(garage.cost[0] / 1e6)} to ${n1(garage.cost[1] / 1e6)} million</dd>
         </dl>
       )}
+      {garage && (
+        <label className="field"><span>Shape of the garage ramp</span>
+          <select value={shape ?? ''} data-testid="garage-ramp" onChange={(e) => set(id, { ramp: (e.target.value || undefined) as RampShape | undefined })}>
+            <option value="">Plot decides{shape ? '' : ` (${RAMP_NAMES[garage.ramp.shape].toLowerCase()})`}</option>
+            {RAMP_SHAPES.map((s) => <option key={s} value={s}>{RAMP_NAMES[s]}</option>)}
+          </select>
+        </label>
+      )}
+      {garage && <PlanChecks checks={garage.checks} id="ramp" name="garage ramp" />}
       {!level && (
         <label className="field"><span>Go underground when it adds at least (% more homes)</span>
           <input type="number" min={0} step={5} value={uplift ?? ''} placeholder={String(PLOT.uplift)} data-testid="garage-uplift" onChange={(e) => set(id, { uplift: e.target.value === '' ? undefined : Number(e.target.value) })} />
