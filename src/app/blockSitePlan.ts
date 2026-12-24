@@ -7,6 +7,7 @@ import { plantParams } from '../principles/plantGroups.ts';
 import { DEFAULTS } from './defaults.ts';
 import { crossingBars } from '../principles/blockWalks.ts';
 import { bounds, intersection, polygon, polygonArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import type { Entrance } from '../drafting/entrances.ts';
 import { detectArcs } from '../drafting/curves.ts';
 import type { SiteBuilding, SitePlanSheetInput, StatRow } from '../drafting/sitePlanSheet.ts';
 import { placeholderStreetName } from '../drafting/subdivisionPlan.ts';
@@ -55,8 +56,8 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     : b.shops ? b.shops.buildings.map((x, i) => ({ id: `s${i + 1}`, footprint: x.polygon, units: x.units, label: [letter(i), 'PROPOSED COMMERCIAL BUILDING', size(x.polygon)] }))
     : b.flats ? b.flats.buildings.map((x, i) => ({ id: `a${i + 1}`, footprint: x.polygon, label: labels[i]! }))
     : b.plan!.buildings.map((x, i) => ({ id: `b${i + 1}`, footprint: x.polygon, label: [letter(i), `PROPOSED ${x.storeys}-STOREY ${x.kind === 'live_work' ? 'LIVE-WORK' : x.front ? 'MIXED-USE' : 'APARTMENT'} BUILDING`, size(x.polygon)] }));
-  const doorsOn = (f: Polygon, ds: readonly { at: Pt; out: Pt }[]) => ds.filter((d) => intersection([polygon([{ x: d.at.x - 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y + 0.05 }, { x: d.at.x - 0.05, y: d.at.y + 0.05 }])], [f]).length > 0);
-  for (const x of blocksOf) x.doors = doorsOn(x.footprint, (b.shops ?? b.flats ?? b.plan!).doors);
+  const doorsOn = (f: Polygon, ds: readonly Entrance[]) => ds.filter((d) => intersection([polygon([{ x: d.at.x - 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y + 0.05 }, { x: d.at.x - 0.05, y: d.at.y + 0.05 }])], [f]).length > 0);
+  for (const x of blocksOf) x.doors = doorsOn(x.footprint, b.flats && !b.shops ? b.flats.entrances : (b.shops ?? b.plan!).doors);
   const buildings = [...rowsOf, ...blocksOf];
   const shops = b.shops, flats = b.flats, lot = shops ?? flats, land = b.land, whole = [b.town, lot, b.plan].filter((x) => !!x), inside = { parking: whole.flatMap((x) => x.parking), walkways: whole.flatMap((x) => x.walkways), crossings: whole.flatMap((x) => x.crossings) };
   // The homes drawn, where fewer fit than were asked for.

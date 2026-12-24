@@ -1204,7 +1204,19 @@ try {
     const floorText = await pg.getByTestId('floor').evaluate((e) => e.textContent), stopText = await pg.getByTestId('card-parking').evaluate((e) => e.textContent);
     check(/Building depth: /.test(floorText) && /Dead-end corridor: .*at most 6 m.*Building Code/.test(floorText), 'an apartment block shows its floor depth and corridor checks, with the Building Code named');
     check(/Zoning envelope used\d+%; about 70% is a guide/i.test(await pg.getByTestId('card-building').evaluate((e) => e.textContent)), 'an apartment block shows how much of the zoning envelope it uses');
+    // The floor drawn, the lifts and the service rooms.
+    check((await pg.getByTestId('floor-shown').locator('option').count()) >= 3, 'an apartment block lets the person pick the floor drawn, the ground floor and the roof among them');
+    await pg.getByTestId('floor-shown').selectOption('ground');
+    check(/Shops to loading and waste/.test(await pg.getByTestId('service').evaluate((e) => e.textContent)), 'the service room card covers the way from shops to loading');
+    check(/not found/.test(await pg.getByTestId('service').evaluate((e) => e.textContent)) || /not found/.test(await pg.getByTestId('service-list').evaluate((e) => e.textContent)), 'a service room with no size found says so');
+    await pg.getByTestId('building-lifts').fill('3');
+    await pg.waitForFunction(() => /Number of lifts: 3 in/.test(document.querySelector('[data-testid="floor"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+    check(/Number of lifts: 3 in/.test(await pg.getByTestId('floor').evaluate((e) => e.textContent)), 'the lifts the person sets are drawn and tested');
     check(/\d+ spaces, one an accessible loading zone/.test(stopText) && /Side aisle: 7\.4 by 2\.44 m|Side aisle: 7\.925 by 3\.4 m/.test(stopText), 'an apartment block has pickup spaces and an accessible loading zone with its side aisle');
+    if (!(await pg.getByTestId('parking-pickup-at').isVisible())) await pg.getByTestId('card-parking').getByText('Edit parking', { exact: true }).click();
+    await pg.getByTestId('parking-pickup-at').selectOption('site');
+    await pg.waitForFunction(() => /On the site, beside the parking aisle/.test(document.querySelector('[data-testid="card-parking"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+    check(/On the street, at least 9 m/.test(stopText) && /Municipal approval/.test(stopText) && /On the site, beside the parking aisle/.test(await pg.getByTestId('card-parking').evaluate((e) => e.textContent)), 'pickup goes on the street by the principal entrance, and on the site when the person asks');
     if ((await pg.getByTestId('parking-level').count()) && !(await pg.getByTestId('parking-level').isVisible())) await pg.getByTestId('card-parking').getByText('Edit parking', { exact: true }).click();
     await pg.getByTestId('parking-level').selectOption('underground');
     await pg.getByTestId('card-garage').waitFor({ timeout: 60000 });

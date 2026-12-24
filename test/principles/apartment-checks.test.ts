@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { difference, intersection, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../../src/geometry/index.ts';
 import { apartmentBlock, apartmentParams, type ApartmentInput, type ApartmentPlan } from '../../src/principles/apartmentBlock.ts';
 import { CHECK_RULES, limitRow, planFloors, type FloorPlan } from '../../src/principles/apartmentFloor.ts';
+import { doorOn, stairSymbol, towerCore } from '../../src/principles/buildingCore.ts';
 import { onGround, type Box, type Tier } from '../../src/principles/apartmentForm.ts';
 import { aisleSize, checkPickup, pickupNeed, type PickupFacts } from '../../src/principles/pickup.ts';
 import { shopsParams } from '../../src/principles/shopsBlock.ts';
@@ -44,13 +45,80 @@ describe('floor plans', () => {
     expect(level(r, 'homes')).toBe('warn');
     expect(level(plan(bar(38, 18)), 'homes')).toBe('fine');
   });
-  it('does not test a tower until its core is entered, and says what the core would have to be', () => {
-    const t: Tier[] = [{ box: { x0: 0, x1: 30, y0: 0, y1: 25 }, from: 1, to: 20, core: { x0: 0, x1: 30, y0: 0, y1: 25 } }], blank = plan(t);
-    expect(level(blank, 'window')).toBe('ask');
-    expect(blank.checks.find((c) => c.item === 'window')!.text).toMatch(/at least 11 by 6 m/);
-    expect(level(blank, 'exits')).toBe('ask');
-    const at = (length: number, width: number) => level(planFloors({ stacks: [t], home: 70, efficiency: 0.8, core: { length, width } }), 'window');
-    expect([at(14, 8), at(10, 5), at(6, 4), at(40, 8)]).toEqual(['fine', 'warn', 'stop', 'stop']);
+  it('gives a tower a core with its stairs, lifts and rooms, and tests one the person enters', () => {
+    const t: Tier[] = [{ box: { x0: 0, x1: 30, y0: 0, y1: 25 }, from: 1, to: 20, core: { x0: 0, x1: 30, y0: 0, y1: 25 } }], own = plan(t), f = own.floors[0]!;
+    expect(own.cores[0]).toMatchObject({ lifts: 3, tower: true });
+    expect(f.rooms.filter((r) => r.kind === 'lift')).toHaveLength(3);
+    for (const k of ['exits', 'apart']) expect(level(own, k)).toBe('fine');
+    for (const r of f.rooms) for (const o of f.rooms) if (r !== o) expect(Math.max(0, Math.min(r.box.x1, o.box.x1) - Math.max(r.box.x0, o.box.x0)) * Math.max(0, Math.min(r.box.y1, o.box.y1) - Math.max(r.box.y0, o.box.y0))).toBeLessThan(1e-6);
+    const at = (length: number, width: number) => planFloors({ stacks: [t], home: 70, efficiency: 0.8, core: { length, width } });
+    expect([at(14, 8), at(10, 5), at(40, 8)].map((r) => level(r, 'window'))).toEqual(['fine', 'warn', 'stop']);
+    // Round a core too small for the floor, the corridor moves out and the middle has no window.
+    const big: Tier[] = [{ box: { x0: 0, x1: 36, y0: 0, y1: 32 }, from: 1, to: 20, core: { x0: 0, x1: 36, y0: 0, y1: 32 } }];
+    expect(planFloors({ stacks: [big], home: 70, efficiency: 0.8, core: { length: 8, width: 4 } }).checks.find((c) => c.item === 'window')!.text).toMatch(/lockers or amenity/);
+    expect(planFloors({ stacks: [t], home: 70, efficiency: 0.8, stairKind: 'separate' }).floors[0]!.rooms.filter((r) => r.kind === 'stair')).toHaveLength(2);
+  });
+  it('draws homes round a tower core, each with a door on the corridor and a window, beside a wing or alone', { timeout: 60_000 }, async () => {
+    await fc.assert(fc.property(fc.double({ min: 24, max: 40, noNaN: true }), fc.double({ min: 21, max: 34, noNaN: true }), fc.boolean(), (w, d, wing) => {
+      const tower = { x0: 0, x1: w, y0: 0, y1: d }, m = { x: w / 2, y: d / 2 }, core = { x0: m.x - 1, x1: m.x + 1, y0: m.y - 1, y1: m.y + 1 };
+      const r = planFloors({ stacks: [[{ box: tower, from: 1, to: 16, core }, ...(wing ? [{ box: { x0: w, x1: w + 30, y0: 0, y1: 19 }, from: 1, to: 5 }] : [])]], home: 70, efficiency: 0.8 });
+      for (const f of r.floors) {
+        const parts = [...f.homes.flatMap((h) => [h, ...(h.more ?? [])]), ...f.corridors.slice(), ...f.cores, ...f.middle, ...f.stairs];
+        for (const h of f.homes) expect(doorOn([h, ...(h.more ?? [])], f.corridors), JSON.stringify([w, d, wing, h])).not.toBeNull();
+        const solid = parts.filter((p) => !f.corridors.includes(p));
+        solid.forEach((a, i) => { for (const b of solid.slice(i + 1)) if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1e-6 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1e-6) throw new Error(`overlap ${JSON.stringify([w, d, wing, f.from, a, b])}`); });
+        for (const h of f.homes) for (const c of f.corridors) if (Math.min(h.x1, c.x1) - Math.max(h.x0, c.x0) > 1e-6 && Math.min(h.y1, c.y1) - Math.max(h.y0, c.y0) > 1e-6) throw new Error(`corridor ${JSON.stringify([w, d, wing, f.from, h, c])}`);
+        if (f.cores.length) expect(f.homes.length).toBeGreaterThanOrEqual(4);
+      }
+    }), { numRuns: 200 });
+  });
+  it('uses separate stairs unless the floor is too small for them, with their doors at the far ends of the core', () => {
+    const at = (w: number, d: number, t = { x0: w / 2 - 1, x1: w / 2 + 1, y0: d / 2 - 1, y1: d / 2 + 1 }) => planFloors({ stacks: [[{ box: { x0: 0, x1: w, y0: 0, y1: d }, from: 1, to: 20, core: t }]], home: 70, efficiency: 0.8 });
+    expect([at(38, 24).cores[0]!.stairs, at(26, 24).cores[0]!.stairs]).toEqual(['separate', 'scissor']);
+    for (const [w, d] of [[38, 24], [24, 38]] as const) {
+      const f = at(w, d).floors[0]!, stairs = f.rooms.filter((r) => r.kind === 'stair');
+      expect(stairs).toHaveLength(2);
+      for (const s of stairs) { const c = f.cores[0]!; expect(Math.abs(s.box[s.door!] - c[s.door!])).toBeLessThan(1e-6); }
+      expect(new Set(stairs.map((s) => s.door)).size).toBe(2);
+    }
+  });
+  it('keeps the exits of a scissor stair as far apart as the Building Code asks', () => {
+    for (const lifts of [1, 2, 3, 4]) expect(towerCore(lifts, 20, 57, 'scissor', 1.8, { length: 6.4, width: 3.2 }).apart).toBeGreaterThanOrEqual(9);
+  });
+  it('stands lifts and stairs over one another, with each stair at the outside wall', () => {
+    const r = plan([{ box: { x0: 0, x1: 60, y0: 0, y1: 18 }, from: 1, to: 4 }, { box: { x0: 4, x1: 56, y0: 3, y1: 18 }, from: 5, to: 7 }]), [low, high] = r.floors, lifts = (f: FloorPlan) => f.rooms.filter((x) => x.kind === 'lift').map((x) => x.box);
+    expect(lifts(low!)).toEqual(lifts(high!));
+    expect(lifts(low!)).toHaveLength(2);
+    for (const f of r.floors) for (const s of f.stairs) expect(s).toMatchObject({ y1: 18, door: 'y0' });
+  });
+  it('keeps one core all the way up a tower, the same way round on every floor', () => {
+    const core = { x0: 14, x1: 22, y0: 11, y1: 19 };
+    for (const [w, d] of [[24, 24], [22, 28], [28, 22], [30, 20], [20, 30]] as const) for (const base of [60, 40]) {
+      const r = planFloors({ stacks: [[{ box: { x0: 18 - base / 2, x1: 18 + base / 2, y0: 0, y1: 30 }, from: 1, to: 6, core }, { box: { x0: 18 - w / 2, x1: 18 + w / 2, y0: 15 - d / 2, y1: 15 + d / 2 }, from: 7, to: 16, core }]], home: 70, efficiency: 0.8 });
+      const sets = r.floors.map((f) => f.rooms.map((x) => x.kind + JSON.stringify(x.box)));
+      expect(sets).toHaveLength(2);
+      expect(sets[0]!.length).toBeGreaterThan(3);
+      expect(sets[0]).toEqual(sets[1]);
+      // Stairs and lifts open on a corridor, never on a room.
+      for (const f of r.floors) for (const x of f.rooms.filter((o) => o.kind !== 'pipes')) expect(f.corridors.some((c) => { const h = Math.min(c.x1, x.box.x1) - Math.max(c.x0, x.box.x0), k = Math.min(c.y1, x.box.y1) - Math.max(c.y0, x.box.y0); return (h > 0.9 && k > -0.7) || (k > 0.9 && h > -0.7); })).toBe(true);
+      expect(r.floors[0]!.rooms.some((x) => x.kind === 'scissor')).toBe(r.cores[0]!.stairs === 'scissor');
+    }
+  });
+  it('draws a conventional stair with one line that turns on the landing, and a scissor stair as two walled flights that climb opposite ways', () => {
+    const b = { x0: 0, x1: 3.2, y0: 0, y1: 7.4 }, turn = stairSymbol(b, 'stair', 'y0', 3), cross = stairSymbol(b, 'scissor', 'y0', 3), up = (line: readonly { y: number }[]) => Math.sign(line[1]!.y - line[0]!.y);
+    expect(turn.wall).toBe(false);
+    expect(turn.travel).toHaveLength(1);
+    expect(turn.travel[0]).toHaveLength(4);
+    // It starts and ends at the end with the door.
+    expect(Math.max(turn.travel[0]![0]!.y, turn.travel[0]![3]!.y)).toBeLessThan(turn.travel[0]![1]!.y);
+    expect(turn.treads).toHaveLength(18);
+    expect(cross.wall).toBe(true);
+    // One door by the floor landing of a conventional stair; one at each end of a scissor stair.
+    expect(turn.doors.map((d) => d[0].y)).toEqual([0]);
+    expect(cross.doors).toHaveLength(2);
+    expect(cross.doors[1]![0].y).toBeGreaterThan(7);
+    expect(cross.travel.map(up)).toEqual([1, -1]);
+    for (const s of [turn, cross]) for (const p of [...s.treads.flat(), ...s.middle, ...s.travel.flat(), ...s.doors.flat()]) { expect(p.x).toBeGreaterThan(-1e-6); expect(p.x).toBeLessThan(3.2 + 1e-6); expect(p.y).toBeGreaterThan(-1e-6); expect(p.y).toBeLessThan(7.4 + 1e-6); }
   });
   it('follows an edited limit', () => {
     const rules: LoadedRuleset = loadRuleset({ ...data, rules: data.rules.map((r) => (r.id === 'design.check.depth.both.fine' ? { ...r, value: 21 } : r)) });
@@ -63,10 +131,13 @@ describe('floor plans', () => {
       if (upper.x1 - upper.x0 >= 16 && upper.y1 - upper.y0 >= 12) tiers.push({ box: upper, from: 5, to: 7 });
       const r = plan(tiers);
       for (const f of r.floors) {
-        const b = f.parts[0]!.box, inside = [...f.corridors, ...f.stairs, ...f.homes];
+        const b = f.parts[0]!.box, inside = [...f.corridors, ...f.stairs, ...f.homes, ...f.homes.flatMap((h) => h.more ?? []), ...f.rooms.filter((x) => x.kind !== 'pipes').map((x) => x.box)];
         for (const q of inside) { expect(q.x0).toBeGreaterThan(b.x0 - 1e-6); expect(q.x1).toBeLessThan(b.x1 + 1e-6); expect(q.y0).toBeGreaterThan(b.y0 - 1e-6); expect(q.y1).toBeLessThan(b.y1 + 1e-6); }
-        for (const [i, p] of [...f.stairs, ...f.homes].entries()) for (const q of [...f.stairs, ...f.homes].slice(i + 1)) expect(Math.max(0, Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0)) * Math.max(0, Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0))).toBeLessThan(1e-6);
+        const solid: Box[] = inside.slice(f.corridors.length);
+        for (const [i, p] of solid.entries()) for (const q of solid.slice(i + 1)) expect(Math.max(0, Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0)) * Math.max(0, Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0))).toBeLessThan(1e-6);
         expect(f.stairs.length).toBeGreaterThanOrEqual(2);
+        // Every home touches the corridor.
+        for (const h of f.homes) expect([h, ...(h.more ?? [])].some((x) => f.corridors.some((c) => Math.min(x.x1, c.x1) - Math.max(x.x0, c.x0) > 0.5 && Math.min(x.y1, c.y1) - Math.max(x.y0, c.y0) > -1e-6 || Math.min(x.y1, c.y1) - Math.max(x.y0, c.y0) > 0.5 && Math.min(x.x1, c.x1) - Math.max(x.x0, c.x0) > -1e-6))).toBe(true);
         expect(inside.reduce((s, q) => s + area(q), 0)).toBeLessThan(area(b) + 1e-6);
       }
       // Every stair of an upper floor carries on down through the floors below.
@@ -88,7 +159,7 @@ describe('tower base', () => {
     const p = apartmentBlock(input(make(145, 85, 30), 400, { below: G, building: { storeys: 18 } }))!, parts = p.floors.flatMap((f: FloorPlan) => f.parts);
     expect(parts.some((x) => x.kind === 'core')).toBe(true);
     for (const x of parts) if (x.kind === 'both') expect(x.box.y1 - x.box.y0).toBeLessThanOrEqual(apartmentParams().depth + 1e-6);
-    expect(p.floorChecks.some((c) => c.level === 'stop')).toBe(false);
+    expect(p.floorChecks.filter((c) => c.level === 'stop').map((c) => c.text)).toEqual([]);
     // The homes drawn fit in the floors that have daylight.
     expect((p.homes * 70) / 0.8).toBeLessThanOrEqual(parts.length ? p.envelope.used : 0);
   });
@@ -114,7 +185,7 @@ describe('pickup and drop-off', () => {
     expect(aisleSize({ toronto: false })).toEqual({ length: 7.4, width: 2.44 });
     expect(aisleSize({ toronto: true })).toEqual({ length: 7.925, width: 3.4 });
   });
-  const facts = (z: Partial<NonNullable<PickupFacts['zone']>> | null, more: Partial<PickupFacts> = {}): PickupFacts => ({ rules: { toronto: false }, homes: 120, needed: 2, provided: 2, front: 80, zone: z && { size: { length: 7.4, width: 2.44 }, cost: 11, walk: 12, seen: true, through: true, circle: 4, clash: null, ...z }, ...more });
+  const facts = (z: Partial<NonNullable<PickupFacts['zone']>> | null, more: Partial<PickupFacts> = {}): PickupFacts => ({ rules: { toronto: false }, homes: 120, needed: 2, provided: 2, front: 80, zone: z && { size: { length: 7.4, width: 2.44 }, cost: 11, walk: 12, seen: true, street: false, principal: true, through: true, circle: 4, clash: null, ...z }, ...more });
   const of = (f: PickupFacts, item: string) => checkPickup(f).find((c) => c.item === item)!;
   it('warns past 30 m from the door and stops past 70 m', () => {
     expect([30, 31, 70, 71].map((walk) => of(facts({ walk }), 'door').level)).toEqual(['fine', 'warn', 'warn', 'stop']);

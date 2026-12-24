@@ -38,7 +38,7 @@ export interface WalkInput {
 }
 
 /** Drawing tolerance (m), not a standard: pieces this close are joined. */
-const NEAR = 0.15;
+export const NEAR = 0.15;
 const square = (p: Pt, r: number) => polygon([pt(p.x - r, p.y - r), pt(p.x + r, p.y - r), pt(p.x + r, p.y + r), pt(p.x - r, p.y + r)]);
 const touches = (a: readonly Polygon[], b: readonly Polygon[]) => a.length > 0 && b.length > 0 && totalArea(intersection([...a], [...b])) > 1e-4;
 const distance = (q: Pt, line: readonly Pt[]) => {

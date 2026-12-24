@@ -5,7 +5,7 @@
   "jurisdiction": "Province of Ontario",
   "document": "Plot design defaults",
   "sourceVersion": "2026-12",
-  "review": "The one place these limits are set. Rows that cite the Building Code are law, rows that cite a city or transit guide are guidelines, and rows that cite Plot are suggestions. No source read gives the size of a lift, or of the core of a tower, so neither has a row.",
+  "review": "The one place these limits are set. Rows that cite the Building Code are law, rows that cite a city or transit guide are guidelines, and rows that cite Plot are suggestions. Sizes of lifts, stairs and service rooms are in building-core.json.",
   "rules": [
     {
       "id": "design.check.depth.both.fine",
@@ -168,13 +168,12 @@
       "unit": "m",
       "comparator": "min",
       "citation": {
-        "document": "Ontario Building Code, quoted in the Neptis Missing Middle Study (2026)",
-        "clause": "PDF 59",
-        "text": "Half the longest diagonal of the floor, but need not be more than 9 m.",
-        "url": "https://neptis.cdn.prismic.io/neptis/L1DmKJpG5MCdKWeM_OBCMissingMiddleStudy2026-bookmarks-.pdf"
+        "document": "2024 Ontario Building Code Compendium",
+        "clause": "3.4.2.3",
+        "text": "Half the longest diagonal of the floor, with no more than 9 m needed, where the floor has a public corridor.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
       },
       "status": "transcribed",
-      "notes": "Confirm against the 2024 Building Code.",
       "value": 9
     },
     {
@@ -555,6 +554,45 @@
       "status": "transcribed",
       "notes": "Drawn for street corners. The TTC guide sends lay-by curb cuts to it.",
       "value": 2.5
+    },
+    {
+      "id": "design.check.layby.corner",
+      "title": "Lay-by on the street, distance from a corner",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Pickup and drop-off on a street",
+        "text": "A lay-by goes near a principal entrance, on a street that is not an arterial, and starts and ends at least 9 m from the street line of a crossing street. No municipal rule for a lay-by was read."
+      },
+      "status": "open-question",
+      "value": 9
+    },
+    {
+      "id": "design.check.layby.driveway",
+      "title": "Lay-by on the street, distance from a driveway",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Pickup and drop-off on a street",
+        "text": "At least 3 m between a lay-by and a driveway of the block. No municipal rule for a lay-by was read."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.check.layby.hydrant",
+      "title": "Lay-by on the street, distance from a hydrant",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Pickup and drop-off on a street",
+        "text": "Hydrants are placed at least 3 m from a lay-by. No municipal rule for a lay-by was read."
+      },
+      "status": "open-question",
+      "value": 3
     }
   ]
 }

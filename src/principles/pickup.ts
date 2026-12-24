@@ -30,6 +30,8 @@ export interface PickupPlan {
   walk: number;
   /** Middle of the stop. */
   at: Pt;
+  /** On the street: the paving that joins it to the pavement, and the sidewalk carried round behind it. */
+  street?: { pave: Polygon; walk: Polygon[] };
   checks: PlanCheck[];
 }
 export interface AisleSize { length: number; width: number }
@@ -42,7 +44,7 @@ export const codeAisle = (r: PickupRules): AisleSize => ({ length: at(r, 'zone.a
 export const pickupNeed = (r: PickupRules, homes: number, noParking = false): number => (homes < at(r, 'pickup.from').value ? 0 : Math.max(at(r, 'pickup.least').value, Math.ceil(homes * at(r, 'pickup.rate').value - 1e-9)) + (noParking ? 1 : 0));
 /** Depth the stop and its aisle take from the edge of the driving aisle (m). */
 export const pickupDepth = (r: PickupRules): number => at(r, 'zone.vehicle.width').value + aisleSize(r).width;
-const laybyOf = (r: PickupRules) => ({ into: at(r, 'layby.in').value, stop: Math.max(at(r, 'layby.stop').value, at(r, 'zone.vehicle.length').value), out: at(r, 'layby.out').value, cut: at(r, 'layby.cut').value, wide: Math.max(at(r, 'layby.width').value, at(r, 'zone.vehicle.width').value) });
+export const laybyOf = (r: PickupRules) => ({ into: at(r, 'layby.in').value, stop: Math.max(at(r, 'layby.stop').value, at(r, 'zone.vehicle.length').value), out: at(r, 'layby.out').value, cut: at(r, 'layby.cut').value, wide: Math.max(at(r, 'layby.width').value, at(r, 'zone.vehicle.width').value) });
 /** Curb the lay-by takes along the parking aisle (m). */
 export const pickupLength = (r: PickupRules): number => { const l = laybyOf(r); return l.into + l.stop + l.out; };
 
@@ -60,6 +62,11 @@ export interface PickupInput {
   /** Walk to keep behind the aisle (m). */
   walk: number;
   doors: readonly { at: Pt; out: Pt }[];
+}
+/** The parking spaces nearest a place, for the other pickup spaces. Null where there are too few. */
+export function spacesNear(f: Frame, to: Pt, count: number, stalls: readonly Polygon[], accessible: readonly Polygon[]): Polygon[] | null {
+  const c = inFrame(f, to), special = accessible.map((p) => boxIn(f, p)), near = stalls.map((p) => ({ p, b: boxIn(f, p) })).filter(({ b }) => !special.some((x) => meet(x, b))).map(({ p, b }) => ({ p, d: Math.hypot((b.x0 + b.x1) / 2 - c.x, 2 * ((b.y0 + b.y1) / 2 - c.y)) })).sort((a, b) => a.d - b.d).slice(0, count);
+  return near.length < count ? null : near.map((x) => x.p);
 }
 export interface PickupPlace { plan: Omit<PickupPlan, 'checks' | 'needed'>; /** Parking spaces the stop and the other pickup spaces take the place of. */ taken: Polygon[]; /** Of those, the ones that go. */ gone: Polygon[] }
 
@@ -118,9 +125,11 @@ export function placePickup(q: PickupInput): PickupPlace | null {
 export interface PickupFacts {
   rules: PickupRules; homes: number; needed: number; provided: number;
   /** Nothing where the stop is not on the site. */
-  zone: { size: AisleSize; /** Parking spaces the lay-by takes the place of. */ cost: number; walk: number; seen: boolean; /** A longer truck drives in and out forward. */ through: boolean; /** Radius of the widest circle on the pavement (m). */ circle: number; /** The truck's space or a garage ramp is in the way. */ clash: string | null } | null;
+  zone: { size: AisleSize; /** Parking spaces the lay-by takes the place of. */ cost: number; walk: number; seen: boolean; /** On the street. */ street: boolean; /** The door it is nearest to is a principal entrance, on a street. */ principal: boolean; /** A longer truck drives in and out forward. */ through: boolean; /** Radius of the widest circle on the pavement (m). */ circle: number; /** The truck's space or a garage ramp is in the way. */ clash: string | null } | null;
   /** Front of the block on a street, for a lay-by (m). */
   front: number;
+  /** Why it is not on the street, where one was looked for. */
+  why?: string;
 }
 const n1 = (v: number) => v.toLocaleString('en-CA', { maximumFractionDigits: 2 });
 /** What the stop meets, section by section. */
@@ -129,13 +138,17 @@ export function checkPickup(q: PickupFacts): PlanCheck[] {
   if (!z) {
     const need = l('layby.in').value + l('layby.stop').value + l('layby.out').value, room = q.front >= need;
     out.push(planCheck('zone', 'Accessible loading zone', room ? 'warn' : 'stop', from, room ? `No room on the site. A lay-by ${n1(need)} m long and ${n1(l('layby.width').value)} m wide would fit on the ${n1(q.front)} m street front, with a curb cut of at least ${n1(l('layby.cut').value)} m in the way out. It needs the municipality's approval and is not drawn.` : `None: no room on the site, and the street front is too short for a lay-by of ${n1(need)} m.`));
+    if (q.why) out[0]!.text += ` ${q.why}`;
     return out;
   }
   const size = z.size, code = l('zone.aisle.width'), len = l('zone.aisle.length'), tor = l('toronto.aisle.width'), vehicle = l('zone.vehicle.length'), low = size.width < code.value - 1e-6 || size.length < len.value - 1e-6, small = q.rules.toronto && (size.width < tor.value - 1e-6 || size.length < l('toronto.aisle.length').value - 1e-6);
   out.push(planCheck('count', 'Pickup and drop-off spaces', q.provided >= q.needed ? 'fine' : 'warn', rate, `${q.provided} for ${q.homes} homes; ${q.needed} suggested. No zoning by-law read sets a number.`));
-  out.push(planCheck('zone', 'Accessible loading zone', 'fine', from, 'On the site, beside the parking aisle.'));
+  const why = q.why ? ` ${q.why}` : '';
+  out.push(planCheck('zone', 'Accessible loading zone', 'fine', z.street ? l('layby.corner') : from, z.street ? `On the street, at least ${n1(l('layby.corner').value)} m from a crossing street and ${n1(l('layby.driveway').value)} m from the block's driveways.` : `On the site, beside the parking aisle.${why}`));
+  if (z.street) out.push(planCheck('approval', 'Municipal approval', 'ask', l('layby.corner'), 'A lay-by on the street needs it. Bus stops and sight lines are not on the plan.'));
+  out.push(planCheck('entrance', 'Principal entrance', z.principal ? 'fine' : 'warn', l('layby.corner'), z.principal ? 'It serves a principal entrance on the street.' : 'It serves a second entrance on the parking side, not the principal entrance on the street.'));
   const way = l('layby.in');
-  out.push(planCheck('layby', 'Lay-by', 'fine', way, `${n1(way.value)} m way in, ${n1(l('layby.stop').value)} m to stop and ${n1(l('layby.out').value)} m way out, driven forward with the curb on the vehicle's right. It takes the place of ${z.cost} parking spaces. These are lengths for a street; none was found for a private drive.`));
+  out.push(planCheck('layby', 'Lay-by', 'fine', way, `${n1(way.value)} m way in, ${n1(l('layby.stop').value)} m to stop and ${n1(l('layby.out').value)} m way out, driven forward with the curb on the vehicle's right. ${z.street ? 'It takes no parking spaces on the site.' : `It takes the place of ${z.cost} parking spaces. These are lengths for a street; none was found for a private drive.`}${q.rules.toronto ? '' : ' Toronto figures stand in here: confirm with the municipality.'}`));
   out.push(planCheck('aisle', 'Side aisle', low ? 'stop' : small ? 'warn' : 'fine', small && !low ? tor : code, `${n1(size.length)} by ${n1(size.width)} m; at least ${n1(len.value)} by ${n1(code.value)} m${q.rules.toronto ? `, and ${n1(l('toronto.aisle.length').value)} by ${n1(tor.value)} m in the City's guide` : ''}.`));
   out.push(planCheck('vehicle', 'Vehicle space', 'fine', vehicle, `${n1(vehicle.value)} by ${n1(l('zone.vehicle.width').value)} m. The Building Code gives no size for it.`));
   const high = q.rules.toronto ? l('toronto.height') : l('zone.height');
@@ -143,7 +156,8 @@ export function checkPickup(q: PickupFacts): PlanCheck[] {
   const near = l('zone.door'), far = l('zone.door.stop');
   out.push(planCheck('door', 'Distance to an accessible door', z.walk <= near.value ? 'fine' : z.walk <= far.value ? 'warn' : 'stop', z.walk <= far.value ? near : far, `${n1(Math.round(z.walk))} m by the walk; within ${n1(near.value)} m, and never over ${n1(far.value)} m.`));
   const circle = l('transit.circle'), other = q.rules.toronto ? '' : ' Wheel-Trans figures stand in here: confirm with the transit service.', car = `a ${n1(l('transit.vehicle').value)} m vehicle`;
-  out.push(planCheck('turn', 'Accessible transit vehicle turning', z.circle >= circle.value ? 'fine' : z.through ? 'warn' : 'stop', circle, (z.circle >= circle.value ? `A ${n1(circle.value)} m circle fits on the pavement.` : z.through ? `A ${n1(circle.value)} m circle does not fit, but the longer collection truck drives in and out forward, so ${car} can. A turning path drawing is needed.` : `A ${n1(circle.value)} m circle does not fit and there is no way round, so ${car} would have to reverse out.`) + other));
+  if (z.street) out.push(planCheck('turn', 'Accessible transit vehicle turning', 'fine', way, `The vehicle pulls in and leaves forward along the street, with no turn on the site.${other}`));
+  else out.push(planCheck('turn', 'Accessible transit vehicle turning', z.circle >= circle.value ? 'fine' : z.through ? 'warn' : 'stop', circle, (z.circle >= circle.value ? `A ${n1(circle.value)} m circle fits on the pavement.` : z.through ? `A ${n1(circle.value)} m circle does not fit, but the longer collection truck drives in and out forward, so ${car} can. A turning path drawing is needed.` : `A ${n1(circle.value)} m circle does not fit and there is no way round, so ${car} would have to reverse out.`) + other));
   out.push(planCheck('route', 'Barrier-free route', 'ask', code, 'A level aisle, a curb ramp and a walk to the door are drawn with no steps. Confirm the grades.'));
   out.push(planCheck('seen', 'Seen from the lobby', z.seen ? 'fine' : 'warn', l('pickup.least'), z.seen ? 'The stop is in line of sight of a lobby door.' : 'A building stands between the stop and the lobby door.'));
   out.push(planCheck('clash', 'Clear of trucks and the garage ramp', z.clash ? 'stop' : 'fine', l('pickup.least'), z.clash ?? 'The stop is clear of the loading space, the bins and any garage ramp.'));

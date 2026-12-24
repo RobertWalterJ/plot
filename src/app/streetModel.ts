@@ -16,6 +16,7 @@ import { DEFAULTS } from './defaults.ts';
 import { defaultPresetIds, type Doc } from './docmodel.ts';
 import { className, loadCombined, loadTown } from './rulesets.ts';
 import type { FabricResult } from './subdivide.ts';
+import { externalClassOf } from '../principles/mainStreets.ts';
 
 type StreetDoc = Pick<Doc, 'streetDesign' | 'principles' | 'zoningId' | 'accessId' | 'engineeringId'>;
 const BUSY: readonly LandUse[] = ['commercial', 'mixed_use', 'school', 'park'], QUIET: readonly LandUse[] = ['park', 'landscape', 'conservation', 'stormwater'];
@@ -23,6 +24,12 @@ const BUSY: readonly LandUse[] = ['commercial', 'mixed_use', 'school', 'park'], 
 export function sectionFor(doc: StreetDoc, roadClass: string, width: number): StreetSection {
   const services = serviceRules(loadTown(doc.principles.planting, 'services'), doc.principles.services);
   return streetSection(loadCombined(defaultPresetIds(doc)), roadClass, width, sectionOf(services, width));
+}
+
+/** What a lay-by beside a street has to know: the narrower boulevard, and whether it is an arterial. */
+export function curbOf(doc: StreetDoc, road: { roadClass: string; width: number }, existing = false): { boulevard: number; arterial: boolean | null } {
+  const s = sectionFor(doc, road.roadClass, road.width);
+  return { boulevard: Math.min(s.a.boulevard, s.b.boulevard), arterial: existing ? null : externalClassOf(road.roadClass) === 'arterial' };
 }
 
 let kept: { key: unknown[]; plan: StreetPlan } | null = null;
@@ -37,6 +44,7 @@ export function streetPlanOf(doc: StreetDoc, roads: RoadResult, fabric: FabricRe
     streets: roads.roads.map((r) => ({ id: r.id, roadClass: r.roadClass, centreline: r.centreline, section: sectionFor(doc, r.roadClass, r.width), flip: !!doc.streetDesign.flip[r.id] })),
     row: roads.row, bulbs: roads.bulbs, junctions: roads.junctions, curb: (a, b) => curbRadius(rules, a, b).value,
     shoulder: shoulder ?? resolveIfApplicable(STREET_DEFAULTS, 'design.street.corner.radius')!.value,
+    laybys: (fabric?.placed ?? []).flatMap((b) => { const k = b.flats?.pickup; return k?.street ? [{ ...k.street, aisle: k.aisle }] : []; }),
     drives, homes, busy: of(BUSY), quiet: of(QUIET), value: streetRules(rules, doc.streetDesign.values).value,
   });
   kept = { key, plan };

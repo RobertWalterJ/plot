@@ -5,13 +5,15 @@ import type { StreetPlan } from '../principles/streetPlan.ts';
 import type { ParkPlanting } from '../principles/parkPlanting.ts';
 import { plantParams, type Berm, type Plant } from '../principles/plantGroups.ts';
 import { crossingBars, type Crossing } from '../principles/blockWalks.ts';
-import { type Pt, centroid, labelPoint, type Polygon } from '../geometry/index.ts';
+import { difference, pt, union, type Pt, centroid, labelPoint, type Polygon } from '../geometry/index.ts';
 import { PENDING } from '../generators/lots/index.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { BLOCK_LABELS } from './brief.ts';
 import { housesOf } from '../principles/houses.ts';
 import type { ApartmentPlan } from '../principles/apartmentBlock.ts';
-import { onGround, type Box } from '../principles/apartmentForm.ts';
+import { entranceMark, type Entrance } from '../drafting/entrances.ts';
+import { boxArea, heightOf, onGround, type Box } from '../principles/apartmentForm.ts';
+import { stairDoor, stairSymbol, coreRow, doorOn, type StairEnd } from '../principles/buildingCore.ts';
 import type { PickupPlan } from '../principles/pickup.ts';
 import type { Garage } from '../principles/undergroundParking.ts';
 import type { ProgramKind } from '../core/zones.ts';
@@ -122,6 +124,8 @@ export interface SubScene {
   /** Block labels on every block (a hovered or selected block always shows its own). */
   showBlockLabels?: boolean;
   hoverBlock?: string;
+  /** The floor drawn in one apartment block, where the person chose one. */
+  floorShown?: { id: string; level: string } | null;
 }
 
 /** Front doors: a solid triangle outside the face, pointing in, as on a site plan. */
@@ -225,22 +229,113 @@ function drawServices(g: CanvasRenderingContext2D, x: BlockServices, v: View, C:
 }
 
 /** The inside of the lowest floor of homes: its corridor, the division between homes, exit stairs with their treads, and lifts as a crossed box. */
-function drawFloors(g: CanvasRenderingContext2D, x: ApartmentPlan, v: View, C: Colours) {
+/** Short names of service rooms, drawn where the room is wide enough. */
+const ROOM_NAMES: Record<string, string> = { garbage: 'Garbage', bulk: 'Bulky waste', shopGarbage: 'Shop waste', moving: 'Moving room', vault: 'Transformer', fireControl: 'Fire control', bikes: 'Bicycles', mechanical: 'Mechanical', water: 'Water entry', penthouse: 'Mechanical' };
+
+/** The inside of one floor of each building: its homes, corridor, stairs and lifts, or the service rooms at the ground or on the roof. */
+function drawFloors(g: CanvasRenderingContext2D, x: ApartmentPlan, v: View, C: Colours, level?: string) {
   g.save();
-  const on = (b: Box) => onGround(x.frame, b), line = (a: Pt, b: Pt) => { const p = worldToScreen(a, v), q = worldToScreen(b, v); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); };
-  for (const i of new Set(x.floors.map((f) => f.building))) {
-    const f = x.floors.find((o) => o.building === i)!, halls = f.corridors.map(on), stairs = f.stairs.map(on), cores = f.cores.map(on);
-    g.lineWidth = 0.6; g.strokeStyle = C.ink;
-    for (const h of f.homes.map(on)) { g.beginPath(); ringPath(g, h.outer, v); g.stroke(); }
-    fillPolys(g, halls, v, C.bg);
-    fillPolys(g, [...stairs, ...cores], v, mixHex(C.ink, C.bg, 0.72));
-    for (const s of [...stairs, ...cores]) { g.beginPath(); ringPath(g, s.outer, v); g.stroke(); }
-    for (const s of stairs) {
-      // Treads run across the long way of the stair.
-      const o = s.outer, long = Math.hypot(o[1]!.x - o[0]!.x, o[1]!.y - o[0]!.y) > Math.hypot(o[2]!.x - o[1]!.x, o[2]!.y - o[1]!.y) ? [o[0]!, o[1]!, o[3]!, o[2]!] : [o[1]!, o[2]!, o[0]!, o[3]!], n = 9, at = (a: Pt, b: Pt, t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-      for (let k = 1; k < n; k++) line(at(long[0]!, long[1]!, k / n), at(long[2]!, long[3]!, k / n));
+  const on = (b: Box) => onGround(x.frame, b), fr = x.frame, put = (p: Pt) => worldToScreen({ x: fr.a.x + fr.u.x * p.x + fr.n.x * p.y, y: fr.a.y + fr.u.y * p.x + fr.n.y * p.y }, v);
+  const path = (ps: readonly Pt[]) => { g.beginPath(); ps.forEach((p, i) => { const q = put(p); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.stroke(); };
+  const outline = (b: Box) => { g.beginPath(); ringPath(g, on(b).outer, v); g.stroke(); };
+  const doorways: [Pt, Pt][] = [];
+  const stair = (b: Box, kind: 'stair' | 'scissor', door: StairEnd) => {
+    fillPolys(g, [on(b)], v, C.bg);
+    const s = stairSymbol(b, kind, door, heightOf(2, false) - heightOf(1, false));
+    const px = s.flight * v.scale;
+    // Each door swings into the stair, the way people leave.
+    if (px >= DEFAULTS.stairArrow) for (const [hinge, tip, jamb] of s.doors) {
+      const h = put(hinge), t = put(tip), j = put(jamb), a = Math.atan2(t.y - h.y, t.x - h.x), b = Math.atan2(j.y - h.y, j.x - h.x);
+      doorways.push([hinge, jamb]);
+      g.lineWidth = 1; path([hinge, tip]); g.lineWidth = 0.5; g.beginPath(); g.arc(h.x, h.y, Math.hypot(t.x - h.x, t.y - h.y), a, b, Math.sin(b - a) < 0); g.stroke();
     }
-    if (!f.cores.length) for (const l of f.lifts) { const o = on({ x0: l.x - 0.9, x1: l.x + 0.9, y0: l.y - 0.9, y1: l.y + 0.9 }); fillPolys(g, [o], v, C.bg); g.beginPath(); ringPath(g, o.outer, v); g.stroke(); line(o.outer[0]!, o.outer[2]!); line(o.outer[1]!, o.outer[3]!); }
+    g.lineWidth = 0.4; for (const t of s.treads) path(t);
+    g.lineWidth = s.wall ? 2 : 0.8; path(s.middle);
+    if (px >= DEFAULTS.stairArrow) for (const line of s.travel) {
+      const ps = line.map(put), a = ps[0]!, z = ps.at(-1)!, y = ps.at(-2)!, long = Math.hypot(z.x - y.x, z.y - y.y) || 1, dx = (z.x - y.x) / long, dy = (z.y - y.y) / long, tip = Math.min(px * 0.4, 11);
+      g.lineWidth = 1; g.beginPath(); ps.slice(0, -1).forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.lineTo(z.x - dx * tip, z.y - dy * tip); g.stroke();
+      g.fillStyle = C.ink; g.beginPath(); g.moveTo(z.x, z.y); g.lineTo(z.x - (dx - dy * 0.35) * tip, z.y - (dy + dx * 0.35) * tip); g.lineTo(z.x - (dx + dy * 0.35) * tip, z.y - (dy - dx * 0.35) * tip); g.closePath(); g.fill();
+      if (px < DEFAULTS.stairLetter) continue;
+      const q = ps[1]!, far = Math.hypot(q.x - a.x, q.y - a.y) || 1;
+      g.font = monoFont(Math.min(px * 0.42, 12)); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('UP', a.x - ((q.x - a.x) / far) * px * 0.36, a.y - ((q.y - a.y) / far) * px * 0.36);
+    }
+    g.lineWidth = 1; outline(b);
+    for (const d of doorways.splice(0)) { g.strokeStyle = C.bg; g.lineWidth = 2.5; path(d); g.strokeStyle = C.ink; }
+  };
+  for (const i of new Set(x.floors.map((f) => f.building))) {
+    const own = x.floors.filter((o) => o.building === i), high = level === 'roof', low = level === 'ground', f = (high ? own.at(-1) : own.find((o) => String(o.from) === level) ?? own[0])!, gp = x.grounds[i], halls = low && gp ? gp.halls : f.corridors;
+    const named = (name: string, b: Box) => {
+      if (v.scale < DEFAULTS.stairScale) return;
+      const c = put(pt((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2)), wide = (b.x1 - b.x0) * v.scale;
+      g.font = monoFont(9);
+      // One line, or a word on each where the room is narrow.
+      const fits = (rows: string[]) => rows.every((r) => g.measureText(r).width + 4 <= wide) && rows.length * 11 <= (b.y1 - b.y0) * v.scale, rows = [[name], name.split(' ')].find(fits);
+      if (!rows) return;
+      g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; rows.forEach((r, k) => g.fillText(r, c.x, c.y + (k - (rows.length - 1) / 2) * 11));
+    };
+    if (low || high) {
+      const tiers = x.tiers.filter((t) => t.building === i), floor = tiers.filter((t) => (low ? t.from === 1 : t.to === Math.max(...tiers.map((o) => o.to)))).map((t) => t.polygon);
+      g.lineWidth = 1; g.strokeStyle = C.ink;
+      fillPolys(g, floor, v, mixHex(landFill(C, 'apartment'), C.bg, 0.55));
+      for (const p of floor) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+      const s = x.service.building === i ? x.service : null, grey = mixHex(C.ink, C.bg, 0.8), pale = mixHex(C.ink, C.bg, 0.88);
+      if (low && gp) {
+        const shop = mixHex(C.commercial, C.bg, 0.35), big = [...gp.sales].sort((a, b) => boxArea(b) - boxArea(a))[0];
+        for (const p of union(gp.sales.map(on))) { fillPolys(g, [p], v, shop); g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+        if (big) named('Shops', big);
+        for (const p of union(gp.storage.map((b) => on({ x0: b.x0 - 0.01, x1: b.x1 + 0.01, y0: b.y0 - 0.01, y1: b.y1 + 0.01 })))) { fillPolys(g, [p], v, pale); g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+        for (const b of gp.homes) outline(b);
+        for (const b of gp.amenity) { fillPolys(g, [on(b)], v, mixHex(landFill(C, 'apartment'), C.bg, 0.8)); outline(b); named('Amenity', b); }
+        if (gp.lobby) { fillPolys(g, [on(gp.lobby)], v, C.bg); outline(gp.lobby); named('Lobby', gp.lobby); }
+        for (const r of gp.placed) { fillPolys(g, [on(r.box)], v, grey); outline(r.box); named(ROOM_NAMES[r.id] ?? r.id, r.box); }
+      }
+      if (high) for (const r of s?.rooms ?? []) if (r.box && r.floor === 'roof') { fillPolys(g, [on(r.box)], v, grey); outline(r.box); named(ROOM_NAMES[r.id] ?? r.label, r.box); }
+    }
+    g.lineWidth = 0.6; g.strokeStyle = C.ink;
+    if (!low && !high) for (const h of f.homes) for (const p of h.more ? union([on(h), ...h.more.map(on)]) : [on(h)]) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+    if (!high) fillPolys(g, union(halls.map(on)), v, C.bg);
+    if (low && gp?.lobby) { const l = gp.lobby; g.strokeStyle = C.bg; g.lineWidth = 2.5; path([pt(l.x0 + 0.1, l.y1), pt(l.x1 - 0.1, l.y1)]); g.strokeStyle = C.ink; }
+    if (!high) fillPolys(g, [...(low ? [] : f.middle), ...f.cores].map(on), v, mixHex(C.ink, C.bg, 0.88));
+    if (!f.rooms.length) for (const c of f.cores) { fillPolys(g, [on(c)], v, mixHex(C.ink, C.bg, 0.72)); outline(c); }
+    if (!high) for (const s of f.stairs) stair(s, 'stair', s.door);
+    // At the ground each stair at the outside wall has a passage beside it to its own door outside, and the service corridor has another.
+    const passages: [Pt, Pt, Pt][] = [];
+    if (low && gp) {
+      for (const b of gp.exits) {
+        fillPolys(g, [on(b)], v, C.bg); g.lineWidth = 0.8; outline(b);
+        const wall = f.stairs.some((s) => Math.abs(s.x0 - b.x1) < 0.01) ? b.x1 : b.x0, open = stairDoor();
+        g.strokeStyle = C.bg; g.lineWidth = 2.5; path([pt(wall, b.y0 + open.nib), pt(wall, b.y0 + open.nib + open.door)]); g.strokeStyle = C.ink;
+        // A door from the corridor as well, so people on the ground floor leave the same way. It swings towards the outside, hung on the wall away from the stair.
+        const inward = wall === b.x1 ? 1 : -1, far = (wall === b.x1 ? b.x0 : b.x1) + inward * open.nib;
+        passages.push([pt(far, b.y0), pt(far, b.y0 + open.door), pt(far + inward * open.door, b.y0)]);
+      }
+      if (gp.way) { const b = gp.way; fillPolys(g, [on(b)], v, C.bg); g.lineWidth = 0.8; outline(b); g.strokeStyle = C.bg; g.lineWidth = 2.5; path([pt(b.x0 + 0.1, b.y0), pt(b.x1 - 0.1, b.y0)]); g.strokeStyle = C.ink; }
+    }
+    for (const r of f.rooms) {
+      if (high && r.kind !== 'lift') continue;
+      const b = r.box;
+      if (r.kind === 'stair' || r.kind === 'scissor') { stair(b, r.kind, r.door ?? 'x0'); continue; }
+      g.lineWidth = 0.8;
+      fillPolys(g, [on(b)], v, r.kind === 'lift' ? C.bg : mixHex(C.ink, C.bg, 0.8));
+      outline(b);
+      if (r.kind === 'lift') { g.lineWidth = 0.6; path([pt(b.x0, b.y0), pt(b.x1, b.y1)]); path([pt(b.x1, b.y0), pt(b.x0, b.y1)]); }
+    }
+    // Doors onto the corridor, where a door is large enough to see: homes, shops from behind, rooms and lifts.
+    const wide = coreRow('door').value;
+    if (high || wide * v.scale < DEFAULTS.roomDoor) continue;
+    const doorway = (d: [Pt, Pt, Pt] | null, leaf = true) => {
+      if (!d) return;
+      const [hinge, tip, jamb] = d, h = put(hinge), t = put(tip), j = put(jamb), a = Math.atan2(t.y - h.y, t.x - h.x), b = Math.atan2(j.y - h.y, j.x - h.x);
+      g.strokeStyle = C.bg; g.lineWidth = 2.5; path([hinge, jamb]); g.strokeStyle = C.ink;
+      if (!leaf) { g.lineWidth = 0.5; path([hinge, jamb]); return; }
+      g.lineWidth = 0.8; path([hinge, tip]); g.lineWidth = 0.4; g.beginPath(); g.arc(h.x, h.y, Math.hypot(t.x - h.x, t.y - h.y), a, b, Math.sin(b - a) < 0); g.stroke();
+    };
+    for (const r of f.rooms) if (r.kind !== 'stair' && r.kind !== 'scissor') doorway(doorOn([r.box], halls), r.kind !== 'lift');
+    if (low && gp) {
+      for (const b of [...gp.homes, ...gp.amenity, ...gp.placed.filter((r) => r.id !== 'vault').map((r) => r.box)]) doorway(doorOn([b], halls));
+      for (const d of passages) doorway(d);
+      for (const p of gp.backs) doorway([pt(p.x - wide / 2, p.y), pt(p.x - wide / 2, p.y - wide), pt(p.x + wide / 2, p.y)]);
+    } else for (const h of f.homes) doorway(doorOn([h, ...(h.more ?? [])], halls));
   }
   g.restore();
 }
@@ -308,15 +403,17 @@ function drawStreetItems(g: CanvasRenderingContext2D, plan: StreetPlan, v: View,
   g.restore();
 }
 
-function drawDoors(g: CanvasRenderingContext2D, doors: readonly { at: { x: number; y: number }; out: { x: number; y: number } }[], v: View, ink: string) {
-  g.fillStyle = ink;
-  g.beginPath();
-  for (const { at, out } of doors) {
-    const k = DEFAULTS.doorSize, tip = worldToScreen(at, v);
-    const p = (s1: number) => worldToScreen({ x: at.x + out.x * k - out.y * s1 * k * 0.5, y: at.y + out.y * k + out.x * s1 * k * 0.5 }, v), q = p(-1), r = p(1);
-    g.moveTo(tip.x, tip.y); g.lineTo(q.x, q.y); g.lineTo(r.x, r.y); g.closePath();
+function drawDoors(g: CanvasRenderingContext2D, doors: readonly Entrance[], v: View, ink: string) {
+  g.save();
+  g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = 1.2;
+  const trace = (ps: readonly Pt[], closed: boolean) => { g.beginPath(); ps.forEach((p, i) => { const q = worldToScreen(p, v); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); if (closed) g.closePath(); };
+  for (const d of doors) {
+    const m = entranceMark(d, DEFAULTS.doorSize);
+    for (const t of m.solid) { trace(t, true); g.fill(); }
+    for (const t of m.open) { trace(t, true); g.stroke(); }
+    for (const l of m.lines) { trace(l, false); g.stroke(); }
   }
-  g.fill();
+  g.restore();
 }
 
 /**
@@ -509,16 +606,16 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       g.stroke();
     }
     if (flats) {
-      fillPolys(g, t.buildings.flatMap((b) => b.front ?? []), v, landFill(C, 'commercial'));
+      fillPolys(g, flats.grounds.flatMap((p) => p.sales.map((b) => onGround(flats.frame, b))), v, landFill(C, 'commercial'));
       // Floors that step back stand paler on the ones below, the higher the paler.
       const upper = flats.tiers.filter((x) => x.from > 1);
       for (const x of upper) { fillPolys(g, [x.polygon], v, mixHex(landFill(C, 'apartment'), C.bg, Math.min(0.6, 0.15 + 0.35 * ((x.from - 1) / flats.storeys)))); g.beginPath(); ringPath(g, x.polygon.outer, v); g.stroke(); }
     }
     drawPlanting(g, land, v, C);
-    if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.doors, v, C.ink);
+    if (v.scale >= DEFAULTS.doorScale) drawDoors(g, flats ? flats.entrances : t.doors, v, C.ink);
   }
 
-  if (v.scale >= DEFAULTS.doorScale) for (const b of inside) if (b.flats) { drawFloors(g, b.flats, v, C); if (b.flats.pickup) drawPickup(g, b.flats.pickup, v, C); }
+  if (v.scale >= DEFAULTS.doorScale) for (const b of inside) if (b.flats) { drawFloors(g, b.flats, v, C, s.floorShown?.id === b.id ? s.floorShown.level : undefined); if (b.flats.pickup && !b.flats.pickup.street) drawPickup(g, b.flats.pickup, v, C); }
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) for (const t of [b.flats, b.town]) if (t?.garage) drawGarage(g, t.garage, v, C);
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) { if (b.waste) drawWaste(g, b.waste, v, C); if (b.services) drawServices(g, b.services, v, C); }
 
@@ -596,6 +693,8 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.strokeStyle = C.faint;
     for (const p of [...parts.pavement, ...parts.walks]) { g.beginPath(); ringPath(g, p.outer, v); for (const h of p.holes) ringPath(g, h, v); g.stroke(); }
     drawGreenery(g, { trees: parts.items.filter((i) => i.kind === 'tree').map((i) => ({ x: i.at.x, y: i.at.y, kind: 'medium' as const })), beds: [], shrubs: [], berms: [] }, v, C);
+    // A lay-by on the street is drawn over the street.
+    if (v.scale >= DEFAULTS.doorScale) for (const b of inside) if (b.flats?.pickup?.street) drawPickup(g, b.flats.pickup, v, C);
     if (v.scale >= DEFAULTS.doorScale) drawStreetItems(g, parts, v, C);
   }
   g.lineWidth = 1;

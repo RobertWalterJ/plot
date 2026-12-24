@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { ApartmentPlan } from '../../principles/apartmentBlock.ts';
 import { garageParams, type Garage } from '../../principles/undergroundParking.ts';
 import { useStore } from '../store.ts';
+import { useUi } from '../uiStore.ts';
 import { CheckRow, PlanChecks } from './CheckRow.tsx';
 import { CHECK_RULES, limitRow } from '../../principles/apartmentFloor.ts';
 
@@ -10,29 +11,61 @@ const PLOT = garageParams();
 
 const SHARE = limitRow(CHECK_RULES, 'envelope');
 
-/** The size of a tower's core, which no source gives: tested once both sides are in. */
-function CoreSize({ id, core }: { id: string; core: { length: number; width: number } | undefined }) {
+/** The size of a tower's core: what Plot lays out unless the person enters both sides. */
+function CoreSize({ id, core, drawn }: { id: string; core: { length: number; width: number } | undefined; drawn: { length: number; width: number } | undefined }) {
   const set = useStore((s) => s.setPlannedBuilding), [own, type] = useState({ length: core ? String(core.length) : '', width: core ? String(core.width) : '' });
   const edit = (k: 'length' | 'width', v: string) => { const next = { ...own, [k]: v }; type(next); const length = Number(next.length), width = Number(next.width); set(id, { core: length > 0 && width > 0 ? { length, width } : undefined }); };
   return (
     <>
-      <label className="field"><span>Tower core length (m), lifts and stairs</span><input type="number" min={0} step={0.5} value={own.length} placeholder="not found" data-testid="core-length" onChange={(e) => edit('length', e.target.value)} /></label>
-      <label className="field"><span>Tower core width (m)</span><input type="number" min={0} step={0.5} value={own.width} placeholder="not found" data-testid="core-width" onChange={(e) => edit('width', e.target.value)} /></label>
+      <label className="field"><span>Tower core length (m)</span><input type="number" min={0} step={0.5} value={own.length} placeholder={drawn ? n1(drawn.length) : ''} data-testid="core-length" onChange={(e) => edit('length', e.target.value)} /></label>
+      <label className="field"><span>Tower core width (m)</span><input type="number" min={0} step={0.5} value={own.width} placeholder={drawn ? n1(drawn.width) : ''} data-testid="core-width" onChange={(e) => edit('width', e.target.value)} /></label>
     </>
+  );
+}
+
+const PLACE = { ground: 'Ground floor', below: 'Below ground', roof: 'Roof' } as const, WHOSE: Record<string, string> = { example: 'example, one project', guideline: 'guideline', code: 'Building Code', 'by-law': 'by-law', suggestion: 'suggestion' };
+
+/** The service rooms: where each goes, its size, and whose figure that is. */
+function ServiceRooms({ id, flats }: { id: string; flats: ApartmentPlan }) {
+  const own = useStore((s) => s.doc.planned.find((p) => p.id === id)?.building?.rooms), set = useStore((s) => s.setPlannedBuilding), found = flats.service.rooms.filter((r) => r.area !== null).length;
+  const edit = (k: string, v: string) => { const next = { ...own }, area = Number(v); if (area > 0) next[k] = area; else delete next[k]; set(id, { rooms: Object.keys(next).length ? next : undefined }); };
+  return (
+    <details data-testid="service-list">
+      <summary>Service rooms: {found} sized, {flats.service.rooms.length - found} not found</summary>
+      {(['ground', 'below', 'roof'] as const).map((f) => { const rows = flats.service.rooms.filter((r) => r.floor === f); return rows.length > 0 && (
+        <div key={f}>
+          <p className="small"><strong>{PLACE[f]}</strong></p>
+          {rows.map((r) => (
+            <div key={r.id} data-testid={`room-${r.id}`}>
+              <label className="field"><span>{r.label} (m&#178;)</span><input type="number" min={0} step={1} value={own?.[r.id] ?? ''} placeholder={r.area === null ? 'not found' : n0(r.area)} onChange={(e) => edit(r.id, e.target.value)} /></label>
+              {(r.text || WHOSE[r.basis]) && <p className="muted small">{r.text} {WHOSE[r.basis] && <>({WHOSE[r.basis]}{r.source && r.basis !== 'suggestion' && <>, {r.url ? <a href={r.url} target="_blank" rel="noreferrer">{r.source}</a> : r.source}</>})</>}</p>}
+            </div>
+          ))}
+        </div>
+      ); })}
+    </details>
   );
 }
 
 /** The apartment building: its height and zone, the person's own storeys, and what it is checked against. */
 export function BlockBuilding({ id, flats }: { id: string; flats: ApartmentPlan }) {
-  const own = useStore((s) => s.doc.planned.find((p) => p.id === id)?.building), set = useStore((s) => s.setPlannedBuilding), below = flats.checks.filter((c) => c.status === 'below'), rest = flats.checks.filter((c) => c.status !== 'below');
+  const shown = useUi((s) => (s.floorShown?.id === id ? s.floorShown.level : '')), show = useUi((s) => s.setFloorShown), core = flats.cores.find((c) => c.tower) ?? flats.cores[0], own = useStore((s) => s.doc.planned.find((p) => p.id === id)?.building), set = useStore((s) => s.setPlannedBuilding), below = flats.checks.filter((c) => c.status === 'below'), rest = flats.checks.filter((c) => c.status !== 'below');
   return (
     <div data-testid="card-building">
       <dl className="facts">
         <dt>Storeys</dt><dd data-testid="building-storeys-drawn">{flats.storeys} ({n1(flats.height)} m)</dd>
-        {flats.floors[0] && <><dt>Floor plan drawn</dt><dd>{flats.floors[0].from === flats.floors[0].to ? `Floor ${flats.floors[0].from}` : `Floors ${flats.floors[0].from} to ${flats.floors[0].to}`}</dd></>}
+        {core && <><dt>Lifts</dt><dd>{flats.cores.length > 1 ? flats.cores.map((c) => c.lifts).join(' and ') : core.lifts}</dd></>}
+        {flats.service.bikes && <><dt>Bicycle spaces</dt><dd>{n0(flats.service.bikes.long)} long-term, {n0(flats.service.bikes.short)} short-term</dd></>}
         <dt>Zoning envelope used</dt><dd data-testid="envelope-share">{n0((100 * flats.envelope.used) / flats.envelope.room)}%; about {n0(SHARE.value)}% is a guide, not a target <span className="muted">({SHARE.basis}, <a href={SHARE.url} target="_blank" rel="noreferrer">{SHARE.source}</a>, outside Ontario)</span></dd>
         {flats.zone && <><dt>Apartment zone</dt><dd data-testid="building-zone-drawn">{flats.zone}</dd></>}
       </dl>
+      <label className="field"><span>Floor plan drawn</span>
+        <select value={shown || String(flats.floors[0]?.from ?? 'ground')} data-testid="floor-shown" onChange={(e) => show({ id, level: e.target.value })}>
+          <option value="ground">Ground floor</option>
+          {flats.floors.filter((f) => f.building === (core?.building ?? 0)).map((f) => <option key={f.from} value={String(f.from)}>{f.from === f.to ? `Floor ${f.from}` : `Floors ${f.from} to ${f.to}`}</option>)}
+          <option value="roof">Roof</option>
+        </select>
+      </label>
       <label className="field"><span>Set storeys</span>
         <input type="number" min={1} step={1} value={own?.storeys ?? ''} placeholder={String(flats.storeys)} data-testid="building-storeys" onChange={(e) => set(id, { storeys: e.target.value === '' ? undefined : Number(e.target.value) })} />
       </label>
@@ -43,7 +76,17 @@ export function BlockBuilding({ id, flats }: { id: string; flats: ApartmentPlan 
           </select>
         </label>
       )}
-      {(own?.core || flats.floors.some((f) => f.parts.some((p) => p.kind === 'core'))) && <CoreSize id={id} core={own?.core} />}
+      <label className="field"><span>Set lifts in each building</span><input type="number" min={1} step={1} value={own?.lifts ?? ''} placeholder={core ? String(core.lifts) : ''} data-testid="building-lifts" onChange={(e) => set(id, { lifts: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
+      {core?.tower && (
+        <label className="field"><span>Exit stairs in the tower</span>
+          <select value={own?.stairs ?? ''} data-testid="building-stairs" onChange={(e) => set(id, { stairs: (e.target.value || undefined) as 'scissor' | 'separate' | undefined })}>
+            <option value="">Plot decides ({core.stairs === 'scissor' ? 'scissor stair' : 'separate stairs'})</option><option value="scissor">Scissor stair</option><option value="separate">Two separate stairs</option>
+          </select>
+        </label>
+      )}
+      {(own?.core || core?.tower) && <CoreSize id={id} core={own?.core} drawn={core?.size} />}
+      <PlanChecks checks={flats.service.checks} id="service" name="service room" />
+      <ServiceRooms id={id} flats={flats} />
       <PlanChecks checks={flats.floorChecks} id="floor" name="floor plan" />
       {below.map((c) => <CheckRow key={c.item} check={c} testid={`building-${c.item}`} />)}
       {rest.length > 0 && <details><summary data-testid="building-checks">{rest.length} building {rest.length === 1 ? 'check' : 'checks'} met</summary>{rest.map((c) => <CheckRow key={c.item} check={c} testid={`building-${c.item}`} />)}</details>}

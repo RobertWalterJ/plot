@@ -1,4 +1,4 @@
-const BASIS: Record<string, string> = { code: 'Building Code', none: 'no rule', draft: 'not confirmed', set: 'your value', suggestion: 'suggestion' };
+const BASIS: Record<string, string> = { code: 'Building Code', none: 'no rule', draft: 'not confirmed', set: 'your value', suggestion: 'suggestion', example: 'example, not a rule' };
 
 const LEVEL: Record<string, string> = { fine: 'Fine', warn: 'Warning', stop: 'Stop', ask: 'Not tested' };
 

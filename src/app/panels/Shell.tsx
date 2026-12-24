@@ -555,7 +555,7 @@ export function Legend() {
             <button className={colour === 'status' ? 'on' : ''} aria-pressed={colour === 'status'} onClick={() => setLotColour('status')} data-testid="colour-status">Compliance</button>
           </div>
           {mode === 'subdivision' && show.showHouses && doc.streets.length > 0 && <p className="muted small" data-testid="legend-streets">Closer in, streets show {sw(pavementFill(C))} pavement and {sw('var(--fill-walk)')} sidewalk. Ring with a dot: street light. Circle (H): fire hydrant. Square (T): transformer.</p>}
-          {fabric?.placed?.some((b) => b.town) && <p className="muted small">Triangle: front door.</p>}
+          {fabric?.placed?.some((b) => b.town || b.flats || b.shops || b.plan) && <p className="muted small" data-testid="legend-doors">Solid triangle: principal entrance.{fabric.placed.some((b) => b.flats) && ' Outlined triangle: secondary entrance. Arrow pointing out: exit only. Pair of small triangles: service double doors.'}</p>}
           {(fabric?.parkPlanting || fabric?.placed?.some((b) => b.land)) && <p className="muted small" data-testid="legend-trees">Trees: circle for shade, star for evergreen, rose for flowering. Dashed rings: berm.</p>}
           {fabric?.lots.some((l) => l.review) && <p className="muted small">Blue dashes: lot to review.</p>}
           {colour === 'status' && <p className="muted small">Plain: passes. One hatch: flex. Cross-hatch: relief.</p>}

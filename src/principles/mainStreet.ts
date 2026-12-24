@@ -240,7 +240,11 @@ export function mainStreetBlock(input: MainStreetInput, reserve = 0): MainStreet
 }
 
 /** A street beside a block: its line and right-of-way width. */
-export interface BesideStreet { points: readonly Pt[]; width: number }
+export interface BesideStreet {
+  points: readonly Pt[]; width: number;
+  /** From the street line to the curb, on the narrower side (m), and whether it is an arterial: null where its class is not known. */
+  curb?: { boulevard: number; arterial: boolean | null };
+}
 
 /**
  * Lay a block out on the widest street beside it. The front steps down from the site entry nearest the block, so blocks

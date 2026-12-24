@@ -59,6 +59,13 @@ export const DEFAULTS = {
   /** Least shared edge that counts as beside a park (m). */
   sharedEdge: 12,
   doorScale: 3,
+  /** Pixels a metre from which a stair shows its arrows and break line. */
+  stairScale: 5,
+  /** Width of one flight on screen (px) at which its line of travel is drawn, and at which UP is lettered at its start. */
+  stairArrow: 11,
+  stairLetter: 20,
+  /** Width of a door on screen (px) at which doors inside a building are drawn. */
+  roomDoor: 9,
   doorSize: 1.6,
   /** The share of a tree's grown canopy it is drawn at, so what stands under it stays readable. */
   crownShare: 0.6,

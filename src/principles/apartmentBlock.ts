@@ -12,9 +12,16 @@ import data from '../../rulesets/plot-design-defaults/apartment-block.json' with
 import { bufferLine, difference, intersection, offset, polygonArea, pointInPolygon, pt, totalArea, union, type Polygon } from '../geometry/index.ts';
 import { loadRuleset, resolve, type LoadedRuleset, type Violation } from '../rules/index.ts';
 import { apartmentZones, floorArea, formCheck, formLimits, heightLimit, heightOf, inFrame, onGround, podiumDepth, stackFloors, storeysWithin, townFigure, boxArea, type Box, type Figure, type FormCheck, type FormScope, type Line, type Tier } from './apartmentForm.ts';
-import { planFloors, type CoreSize, type FloorPlan, type PlanCheck } from './apartmentFloor.ts';
+import type { StairKind } from './buildingCore.ts';
+import type { Entrance } from '../drafting/entrances.ts';
+import { planGround, type GroundInput, type GroundPlan } from './groundFloor.ts';
+import { coreRow, townRow } from './buildingCore.ts';
+import { groundChecks, serviceRooms, type ServiceInput, type ServicePlan } from './serviceRooms.ts';
+import { CHECK_RULES, limitRow, planFloors, type CoreFacts, type CoreSize, type FloorPlan, type PlanCheck } from './apartmentFloor.ts';
+import { NEAR as WALK_NEAR } from './blockWalks.ts';
 import { nearest } from './mainStreet.ts';
-import { aisleSize, checkPickup, codeAisle, pickupDepth, type AisleSize, pickupLength, pickupNeed, placePickup, type PickupPlace, type PickupPlan, type PickupRules } from './pickup.ts';
+import { aisleSize, checkPickup, codeAisle, pickupDepth, type AisleSize, pickupLength, pickupNeed, placePickup, spacesNear, type PickupPlace, type PickupPlan, type PickupRules } from './pickup.ts';
+import { placeOnStreet } from './pickupStreet.ts';
 import { planGarage, type Garage, type GarageParams } from './undergroundParking.ts';
 import { shopsBlock, streetsOn, type ShopsInput, type ShopsParams, type ShopsPlan } from './shopsBlock.ts';
 
@@ -30,8 +37,12 @@ export interface BuildingEdit {
   /** The apartment zone the block is under. */
   zone?: string;
   storeys?: number;
-  /** The lifts and stairs in the middle of a tower, whose size no source gives. */
+  /** The size of a tower's core, where the person sets it. */
   core?: CoreSize;
+  /** The exit stairs of a tower, and the lifts in each building. */
+  stairs?: StairKind; lifts?: number;
+  /** Sizes of service rooms by name (m2). */
+  rooms?: Record<string, number>;
 }
 
 export interface BuildingCheck extends FormCheck { violation?: Omit<Violation, 'title' | 'geometryRef'> }
@@ -52,7 +63,13 @@ export interface ApartmentPlan extends Omit<ShopsPlan, 'floor' | 'form'> {
   spacesNeeded: number; surfaceNeeded: number;
   garage?: Garage;
   /** The inside of each floor of homes, and what it is checked against. */
-  floors: FloorPlan[]; floorChecks: PlanCheck[];
+  floors: FloorPlan[]; floorChecks: PlanCheck[]; cores: CoreFacts[];
+  /** Rooms at the ground, below and on the roof, in the largest building, and the outline of the ground and top floors they are drawn on. */
+  service: ServicePlan & { building: number; ground: Box; roof: Box };
+  /** The ground floor of each building: lobby, shops and what serves them, rooms and homes. */
+  grounds: GroundPlan[];
+  /** Every way in and out of the buildings, by kind. */
+  entrances: Entrance[];
   /** Floor area drawn, and the most the setbacks, step-backs and height leave room for (m2). */
   envelope: { used: number; room: number };
   /** Pickup and drop-off, where the block has enough homes for it, and what it is checked against. */
@@ -77,6 +94,8 @@ export interface ApartmentInput extends Pick<ShopsInput, 'block' | 'streets' | '
   /** The municipality's apartment zones; the guidelines alone where left out. */
   town?: LoadedRuleset | null;
   building?: BuildingEdit;
+  /** Which municipality's service room rules apply, and its garbage room for a number of homes. */
+  serviceTown?: { id: string | null; garbage: (homes: number) => ServiceInput['garbage'] };
   /** Lots of lower homes near the block, for an angular plane. */
   low?: readonly Polygon[];
   /** Garage figures: residents park below, visitors and shops at the surface. */
@@ -107,6 +126,9 @@ const RAMP_PLAY = 2;
 /** A building this size needs a fire route by law, so a layout a truck drives through comes first until it takes this share of the homes. */
 const ROUTE_COST = 0.4;
 
+/** A garage drive keeps this far from the paving of a lay-by on the street, which stands off the street line (m). */
+const STREET_CLEAR = 6;
+
 /** The widest circle that stands on some pavement, to the nearest metre or so (m). */
 function widestCircle(ground: readonly Polygon[]): number {
   let r = 0;
@@ -115,6 +137,12 @@ function widestCircle(ground: readonly Polygon[]): number {
     for (let a = Math.min(...x); a < Math.max(...x); a += 1.5) for (let b = Math.min(...y); b < Math.max(...y); b += 1.5) { const c = pt(a, b); if (!pointInPolygon(c, g)) continue; const d = Math.min(...rings.map((o) => nearest(c, o))); if (d > r) r = d; }
   }
   return r;
+}
+
+/** Whether the door nearest the curb ramp is a principal entrance: one on the street that leads to the homes. */
+function servesFront(k: Pick<PickupPlan, 'ramp'>, plan: ShopsPlan): boolean {
+  const o = k.ramp.outer, c = pt(o.reduce((s, v) => s + v.x, 0) / o.length, o.reduce((s, v) => s + v.y, 0) / o.length), d = [...plan.doors].sort((a, b) => Math.hypot(a.at.x - c.x, a.at.y - c.y) - Math.hypot(b.at.x - c.x, b.at.y - c.y))[0];
+  return !!d && !d.shop && d.out.x * plan.frame.n.x + d.out.y * plan.frame.n.y < 0;
 }
 
 function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
@@ -143,15 +171,17 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
     for (let storeys = set ?? Math.min(p['storeys.least'], top); storeys <= top; storeys++) {
       const height = heightOf(storeys, shopped), q1 = formLimits(town, scope(height, height)), yards = new Map<number, number>();
       const yard = (t: number) => { let v = yards.get(t); if (v === undefined) { const s = of('setback.side', height, t), r = of('setback.rear', height, t); yards.set(t, (v = s || r ? Math.max(s?.value ?? 0, r?.value ?? 0) : p['setback.houses'])); } return v; };
-      const front = Math.max(of('setback.street', height)?.value ?? p['setback.street'], of('setback.sideStreet', height)?.value ?? 0), depth = q1.tall ? podiumDepth() : p.depth, wanted = asked * each + ground, stops = stopsFor(asked), shopsP = { ...q.shopsParams, 'width.walk': walkWide(asked) }, stopTakes = stops ? Math.ceil(pickupLength(q.pickup!) / (q.parking?.width ?? q.shopsParams['stall.width'])) + stops : 0, need = asked * perHome + q.shops / perShop + stopTakes;
+      const front = Math.max(of('setback.street', height)?.value ?? p['setback.street'], of('setback.sideStreet', height)?.value ?? 0), depth = q1.tall ? podiumDepth() : p.depth, wanted = asked * each + ground, stops = stopsFor(asked), stopTakes = stops ? Math.ceil(pickupLength(q.pickup!) / (q.parking?.width ?? q.shopsParams['stall.width'])) + stops : 0;
+      // A lay-by on the street leaves the parking alone but for the other pickup spaces. The site is next, where no street takes it.
+      let onStreet = stops > 0 && q.edit?.pickupAt !== 'site' && streetsOn(q.block, q.streets, q.shopsParams['width.aisle']).some((s) => s.curb), why = undefined as string | undefined;
       // A number of spaces the person sets is what is left once the stop has taken its own.
       const given = q.edit?.spaces;
       let extra = 0;
-      const lay = (footprint: number) => shopsBlock({
+      const lay = (footprint: number) => { const need = asked * perHome + q.shops / perShop + (onStreet ? stops - 1 : stopTakes), shopsP = onStreet ? q.shopsParams : { ...q.shopsParams, 'width.walk': walkWide(asked) }; return shopsBlock({
         block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: extra && given !== undefined ? { ...q.edit, spaces: given + extra } : q.edit, room: q.room, ...(below ? { trim: true } : {}), ...(slot ? { slot } : {}), truckCost: ROUTE_COST, ...(q.loads ? { loads: q.loads } : {}), ...(q.corner ? { corner: q.corner } : {}), ...(q.waste ? { waste: { rules: q.waste, homes: asked } } : {}), floor: footprint,
         params: { ...shopsP, 'setback.street': front, 'setback.houses': p.strip, 'depth.building': depth, 'width.unit': p['length.least'], 'parking.floor': footprint / need, 'corner.floor': 0 },
         bars: { longest: p['length.most'], apart: Math.max(of('distance', height)?.value ?? 0, p['distance.buildings']), clear: yard(heightOf(1, shopped)), shops: ground },
-      });
+      }); };
       const stack = (plan: ShopsPlan) => stackFloors({ boxes: plan.boxes, storeys, bar: p.depth, shops: shopped, limits: q1, yard, lines: sides.map((s): Line => { const a = inFrame(plan.frame, s.a), b = inFrame(plan.frame, s.b); return { a, b, street: s.street, planed: !s.street && s.low && Math.abs(b.x - a.x) > Math.abs(b.y - a.y) }; }) });
       // The shops need the ground floor to themselves, so a low building with many shops is long.
       let footprint = Math.min(widest, Math.max(wanted / storeys, ground)), plan = lay(footprint);
@@ -162,11 +192,21 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
       if (short > 1.01 && plan.floor > footprint * 0.98 && footprint < widest) { const more = Math.min(widest, footprint * short), again = lay(more), f = again && stack(again); if (again && f && floorArea(f) > floorArea(floors)) { plan = again; floors = f; footprint = more; } }
       let stop = null as PickupPlace | null, aisleDrawn = null as AisleSize | null;
       for (let tries = 0; stops && tries < 4; tries++) {
-        const w = plan;
+        const w: ShopsPlan = plan, street = w.doors.filter((d) => d.out.x * w.frame.n.x + d.out.y * w.frame.n.y < 0), lobbies = street.some((d) => !d.shop) ? street.filter((d) => !d.shop) : street;
         stop = null;
-        for (const size of [aisleSize(q.pickup!), codeAisle(q.pickup!)]) if (!stop) stop = placePickup({ rules: q.pickup!, size: (aisleDrawn = size), frame: w.frame, count: stops, stalls: w.stalls, accessible: w.accessible, bays: w.bays, stall, walkways: w.walkways, walk: q.shopsParams['width.walk'], doors: w.doors, clear: [...w.accessAisles, ...w.crossings.map((c) => c.polygon), ...(w.loading ? [w.loading] : []), ...(w.moreLoading ?? []), ...(w.waste ? [w.waste] : []), ...w.walkways.flatMap((g) => intersection([g], w.bays)), ...(w.collection?.enclosures.flatMap((e) => [e.pad, e.approach]) ?? [])] });
+        if (onStreet) {
+          for (const size of [aisleSize(q.pickup!), codeAisle(q.pickup!)]) {
+            if (stop) break;
+            const r = placeOnStreet({ rules: q.pickup!, block: q.block, streets: q.streets, size: (aisleDrawn = size), doors: lobbies, buildings: w.buildings.map((b) => b.polygon), walk: q.shopsParams['width.walk'], clear: [...w.parking, ...(w.collection?.enclosures.flatMap((e) => [e.pad, e.approach]) ?? [])], ...(q.edit?.pickupAt === 'street' ? { asked: true } : {}) });
+            if ('why' in r) { why ??= r.why; continue; }
+            const spaces = spacesNear(w.frame, r.place.plan.at, stops - 1, w.stalls, w.accessible) ?? [];
+            stop = { ...r.place, plan: { ...r.place.plan, spaces }, taken: spaces };
+          }
+          if (!stop) { onStreet = false; const again = lay(footprint); if (!again) break; plan = again; floors = stack(again); tries--; continue; }
+          why = undefined;
+        } else for (const size of [aisleSize(q.pickup!), codeAisle(q.pickup!)]) if (!stop) stop = placePickup({ rules: q.pickup!, size: (aisleDrawn = size), frame: w.frame, count: stops, stalls: w.stalls, accessible: w.accessible, bays: w.bays, stall, walkways: w.walkways, walk: q.shopsParams['width.walk'], doors: w.doors, clear: [...w.accessAisles, ...w.crossings.map((c) => c.polygon), ...(w.loading ? [w.loading] : []), ...(w.moreLoading ?? []), ...(w.waste ? [w.waste] : []), ...w.walkways.flatMap((g) => intersection([g], w.bays)), ...(w.collection?.enclosures.flatMap((e) => [e.pad, e.approach]) ?? [])] });
         if (stop) {
-          const at = stop.plan, taken = new Set(stop.taken), parking = union([...difference(w.parking, stop.gone), at.layby, at.aisle]), walkways = difference(union([...w.walkways, ...at.landing]), parking);
+          const at = stop.plan, taken = new Set(stop.taken), parking = at.street ? w.parking : union([...difference(w.parking, stop.gone), at.layby, at.aisle]), walkways = difference(union([...w.walkways, ...at.landing]), parking);
           plan = { ...w, stalls: w.stalls.filter((x) => !taken.has(x)), parking, walkways, yard: difference([q.block], [...w.buildings.map((b) => b.polygon), ...parking, ...walkways]), islandTrees: w.islandTrees.filter((t) => ![at.layby, at.aisle, ...at.landing].some((g) => pointInPolygon(t, g))) };
         }
         if (!stop || given === undefined || plan.stalls.length >= given || tries === 3) break;
@@ -189,8 +229,8 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
       if (below) {
         const own = plan, bodies = own.buildings.map((b) => b.polygon), c = own.boxes.reduce((s, b) => ({ x: s.x + ((b.x0 + b.x1) / 2) * boxArea(b), y: s.y + ((b.y0 + b.y1) / 2) * boxArea(b), a: s.a + boxArea(b) }), { x: 0, y: 0, a: 0 }), f = own.frame, x = c.x / c.a, y = c.y / c.a;
         // The ramp keeps a walk's width from the building and the planted strip beside the neighbours.
-        const free = difference(own.yard, [...offset(bodies, q.shopsParams['width.walk']), ...sides.flatMap((s) => (s.street ? [] : bufferLine([s.a, s.b], p.strip)))]);
-        const lanes = difference(own.parking, [...own.stalls, ...own.accessAisles, ...(stop ? [stop.plan.layby, stop.plan.aisle, ...stop.plan.spaces] : []), ...(own.loading ? [own.loading] : []), ...(own.moreLoading ?? []), ...(own.waste ? [own.waste] : []), ...(own.collection?.enclosures.map((e) => e.pad) ?? [])]);
+        const free = difference(own.yard, [...offset(bodies, q.shopsParams['width.walk']), ...sides.flatMap((s) => (s.street ? [] : bufferLine([s.a, s.b], p.strip))), ...(stop?.plan.street ? offset([stop.plan.street.pave], STREET_CLEAR) : [])]);
+        const lanes = difference(own.parking, [...own.stalls, ...own.accessAisles, ...(stop ? [...(stop.plan.street ? [] : [stop.plan.layby, stop.plan.aisle]), ...stop.plan.spaces] : []), ...(own.loading ? [own.loading] : []), ...(own.moreLoading ?? []), ...(own.waste ? [own.waste] : []), ...(own.collection?.enclosures.map((e) => e.pad) ?? [])]);
         const dig = (n: number): Garage | null => planGarage({ block: q.block, streets: q.streets, frame: f, lanes, free, under: pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y), spaces: Math.ceil(n * rate.home - 1e-6), params: below });
         garage = dig(homes);
         if (garage && garage.capacity < garage.spaces) { homes = Math.floor(garage.capacity / rate.home + 1e-6); garage = worth(homes, through) > worth(had, reached) ? dig(homes) : null; }
@@ -220,9 +260,32 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
       const seen = (a: { x: number; y: number }, b: { x: number; y: number }) => { for (let i = 1; i < 40; i++) if (bodies.some((g) => pointInPolygon(pt(a.x + ((b.x - a.x) * i) / 40, a.y + ((b.y - a.y) * i) / 40), g))) return false; return true; };
       const needed = q.pickup ? pickupNeed(q.pickup, homes, noParking) : 0, stopChecks = q.pickup && (pickup || needed) ? checkPickup({
         rules: q.pickup, homes, needed: ownStops && !needed ? ownStops : needed, provided: pickup ? 1 + pickup.spaces.length : 0, front: Math.max(0, ...sides.filter((s) => s.street).map((s) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y))),
-        zone: pickup && { size: aisleDrawn!, cost: pickup.cost, walk: pickup.walk, through, circle: widestCircle(drives), seen: plan.doors.some((d) => seen(pt(d.at.x + d.out.x * 0.3, d.at.y + d.out.y * 0.3), pickup.at)), clash: ramp && nearest(ramp.at, [...pickup.layby.outer, pickup.layby.outer[0]!]) < q.shopsParams['width.aisle'] / 2 ? 'The garage ramp opens beside the stop.' : null },
+        ...(why ? { why } : {}),
+        zone: pickup && { street: !!pickup.street, principal: servesFront(pickup, plan), size: aisleDrawn!, cost: pickup.cost, walk: pickup.walk, through, circle: widestCircle(drives), seen: plan.doors.some((d) => seen(pt(d.at.x + d.out.x * 0.3, d.at.y + d.out.y * 0.3), pickup.at)), clash: ramp && nearest(ramp.at, [...pickup.layby.outer, pickup.layby.outer[0]!]) < q.shopsParams['width.aisle'] / 2 ? 'The garage ramp opens beside the stop.' : null },
       }) : [];
-      const inside = planFloors({ stacks: floors, home: q.averageUnitArea, efficiency: q.efficiency, ...(q.building?.core ? { core: q.building.core } : {}) });
+      const local = (g: Polygon): Box => { const c = g.outer.map((o) => inFrame(plan.frame, o)); return { x0: Math.min(...c.map((o) => o.x)), x1: Math.max(...c.map((o) => o.x)), y0: Math.min(...c.map((o) => o.y)), y1: Math.max(...c.map((o) => o.y)) }; };
+      // The chute stands at the end of the lifts nearest the shops, so waste is handled in one place.
+      const chuteEnd = plan.buildings.map((b): 'x0' | 'x1' => { if (!b.front) return 'x0'; const s = local(b.front), g = local(b.polygon); return s.x0 + s.x1 > g.x0 + g.x1 + 0.1 ? 'x1' : 'x0'; });
+      const inside = planFloors({ stacks: floors, chuteEnd, home: q.averageUnitArea, efficiency: q.efficiency, heightOf: (k) => heightOf(k, shopped), ...(q.building?.stairs ? { stairKind: q.building.stairs } : {}), ...(q.building?.lifts ? { liftCount: q.building.lifts } : {}), ...(q.building?.core ? { core: q.building.core } : {}) });
+      // Service rooms go in the building with the largest ground floor.
+      const grounds = floors.map((f) => { const g = f.filter((t) => t.from === 1).map((t) => t.box), all = { x0: Math.min(...g.map((b) => b.x0)), x1: Math.max(...g.map((b) => b.x1)), y0: Math.min(...g.map((b) => b.y0)), y1: Math.max(...g.map((b) => b.y1)) }; return boxArea(all) < g.reduce((s, b) => s + boxArea(b), 0) + 1 ? all : [...g].sort((a, b) => boxArea(b) - boxArea(a))[0]!; });
+      const main = grounds.reduce((k, g, i) => (boxArea(g) > boxArea(grounds[k]!) + 1e-6 ? i : k), 0), base = grounds[main]!, typical = inside.floors.filter((f) => f.building === main), last = typical.at(-1), topTier = floors[main]!.reduce((x, t) => (t.to > x.to ? t : x)), midY = (base.y0 + base.y1) / 2;
+      const across = (p: { x: number; y: number }) => p.x * plan.frame.n.x + p.y * plan.frame.n.y, bays = [...(plan.loading ? [plan.loading] : []), ...(plan.moreLoading ?? [])].map((g) => g.outer.map((o) => inFrame(plan.frame, o)));
+      // The rear entrance stays on the walk that was laid out to it.
+      const atFrame = (p: { x: number; y: number }) => pt(plan.frame.a.x + plan.frame.u.x * p.x + plan.frame.n.x * p.y, plan.frame.a.y + plan.frame.u.y * p.x + plan.frame.n.y * p.y), walkNet = union(offset([...plan.walkways, ...plan.crossings.map((c) => c.polygon)], WALK_NEAR)), walkAt = (p: { x: number; y: number }) => walkNet.findIndex((w) => pointInPolygon(p, w));
+      const floorOf = (i: number): Omit<GroundInput, 'wanted'> => {
+        const g = grounds[i]!, f = inside.floors.find((x) => x.building === i), core = f?.cores[0] ?? null, mid = core ? (core.y0 + core.y1) / 2 : (g.y0 + g.y1) / 2, half = coreRow('ground.service.width').value / 2, bar = f?.corridors.find((c) => f.parts.some((p) => p.kind !== 'core' && c.y0 >= p.box.y0 && c.y1 <= p.box.y1 && c.x1 - c.x0 > c.y1 - c.y0 && c.x0 < p.box.x1 && c.x1 > p.box.x0));
+        const doorsAt = (shop: boolean, back = false) => plan.doors.filter((d) => !!d.shop === shop && (back ? across(d.out) > 0.5 : across(d.out) < 0)).map((d) => inFrame(plan.frame, d.at)).filter((o) => o.x > g.x0 && o.x < g.x1 && Math.abs(o.y - (back ? g.y1 : g.y0)) < 1).map((o) => o.x), near = bays.map((b) => b.reduce((s, o) => s + o.x, 0) / b.length).sort((a, b) => Math.abs(a - (g.x0 + g.x1) / 2) - Math.abs(b - (g.x0 + g.x1) / 2))[0];
+        const rear = doorsAt(false, true)[0] ?? null, walk = rear === null ? -1 : walkAt(atFrame({ x: rear, y: g.y1 }));
+        return { ground: g, stairs: f?.stairs ?? [], rooms: f?.rooms ?? [], core, spine: bar ? { y0: bar.y0, y1: bar.y1 } : { y0: mid - half, y1: mid + half }, shops: plan.buildings[i]?.front ? [local(plan.buildings[i]!.front!)] : [], shopShare: q.shopShare, shopDoors: doorsAt(true), door: doorsAt(false)[0] ?? null, rear, ...(walk >= 0 ? { walked: (x: number) => walkAt(atFrame({ x, y: g.y1 })) === walk } : {}), home: q.averageUnitArea, deepest: (limitRow(CHECK_RULES, 'depth.both.stop').value - 2 * half) / 2 + 1e-6, loading: near ?? null };
+      };
+      const loadingAt = bays.length ? (from: { x: number; y: number }) => Math.min(...bays.map((b) => nearest(from, [...b, b[0]!]))) : null;
+      const service = { building: main, ground: base, roof: topTier.box, ...serviceRooms({
+        town: q.serviceTown?.id ?? null, homes, storeys: reach, shops: !!plan.buildings[main]?.front, garbage: q.serviceTown?.garbage(homes) ?? null, below: !!garage, ground: floorOf(main), loadingAt,
+        roof: topTier.box, lift: last?.lifts[0] ?? pt((base.x0 + base.x1) / 2, midY), tower: !!inside.cores[main]?.tower, storey: heightOf(2, false) - heightOf(1, false), topFloor: heightOf(reach - 1, shopped), ...(q.building?.rooms ? { own: q.building.rooms } : {}),
+      }) };
+      // Another building with shops has a garbage room of its own for them.
+      const levels = grounds.map((_, i) => { if (i === main) return service.plan; const f = floorOf(i), size = q.building?.rooms?.['shopGarbage'] ?? townRow('ground.shopGarbage', q.serviceTown?.id)?.value, g = planGround({ ...f, wanted: f.shops.length && size ? [{ id: 'shopGarbage', area: size }] : [] }); for (const c of groundChecks(g, f.shops, loadingAt)) { const had = service.checks.findIndex((o) => o.item === c.item); if (had < 0) service.checks.push(c); else if (service.checks[had]!.level === 'fine') service.checks[had] = c; } return g; });
       // What the zone leaves room for, floor by floor: clear of the yards, stepped back over the wall at the street, and no more than a tower floor above a base.
       const most = Math.max(allowed, reach), f1 = formLimits(town, scope(heightOf(most, shopped), heightOf(most, shopped))), room3 = new Map<string, number>(), standing = Math.max(1, ...floors.map((f) => f.filter((t) => t.core && t.to === reach).length));
       let envelope = 0;
@@ -232,9 +295,13 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
         if (a === undefined) { a = totalArea(difference([q.block], sides.flatMap((s) => bufferLine([s.a, s.b], Math.max(0.01, s.street ? dStreet : s.low ? Math.max(dSide, plane) : dSide))))); room3.set(key, a); }
         envelope += Math.min(a, tower ? f1.plate.value * standing : widest);
       }
-      const rest = { ...rest0, stalls: [...rest0.stalls, ...spare] };
+      // Every way in and out, by kind. A rear entrance stands where its passage meets the back wall.
+      const n = plan.frame.n, place = atFrame;
+      const doors = plan.doors.flatMap((d) => { if (d.shop || across(d.out) <= 0.5) return [d]; const o = inFrame(plan.frame, d.at), i = grounds.findIndex((g) => o.x > g.x0 && o.x < g.x1 && Math.abs(o.y - g.y1) < 1); return i < 0 ? [d] : levels[i]!.rear ? [{ ...d, at: place(levels[i]!.rear!) }] : []; });
+      const entrances: Entrance[] = [...doors.map((d): Entrance => ({ at: d.at, out: d.out, kind: d.shop || across(d.out) < 0.5 ? 'principal' : 'secondary' })), ...levels.flatMap((g) => [...g.exits.map((b): Entrance => ({ at: place({ x: (b.x0 + b.x1) / 2, y: b.y1 }), out: n, kind: 'exit' })), ...[...(g.out ? [g.out] : []), ...g.placed.filter((r) => r.id === 'vault').map(({ box: b }) => ({ x: (b.x0 + b.x1) / 2, y: b.y1 }))].map((p): Entrance => ({ at: place(p), out: n, kind: 'service' }))])];
+      const rest = { ...rest0, doors, stalls: [...rest0.stalls, ...spare] };
       best = {
-        floors: inside.floors, floorChecks: inside.checks, envelope: { used: floors.flat().reduce((s, t) => s + boxArea(t.box) * (t.to - t.from + 1), 0), room: envelope }, pickup: pickup && { ...pickup, needed, checks: stopChecks }, pickupChecks: stopChecks,
+        floors: inside.floors, floorChecks: inside.checks, cores: inside.cores, service, grounds: levels, entrances, envelope: { used: floors.flat().reduce((s, t) => s + boxArea(t.box) * (t.to - t.from + 1), 0), room: envelope }, pickup: pickup && { ...pickup, needed, checks: stopChecks }, pickupChecks: stopChecks,
         ...rest, ...(rest.collection ? { collection: { ...rest.collection, shared: homes } } : {}), buildings: plan.buildings.map((b) => ({ ...b, units: [b.polygon] })), storeys: reach, height: h, zone, zones, storeysMost: allowed, checks: figures,
         tiers: floors.flatMap((f, building) => f.map((t: Tier) => ({ polygon: onGround(rest.frame, t.box as Box), from: t.from, to: t.to, building }))),
         ...(garage ? { garage, parking: union([...rest.parking, ...dug]), yard: difference(rest.yard, dug), islandTrees: rest.islandTrees.filter((t) => !dug.some((g) => pointInPolygon(t, g))) } : {}),

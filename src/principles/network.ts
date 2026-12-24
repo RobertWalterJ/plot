@@ -5,7 +5,7 @@
  */
 import { closestOnSegment, pt, SAME_PLACE, type Pt } from '../geometry/index.ts';
 
-export interface NetLine { id: string; points: Pt[]; kind: 'street' | 'walkway'; /** Right-of-way width (m), for a street. */ width?: number }
+export interface NetLine { id: string; points: Pt[]; kind: 'street' | 'walkway'; /** Right-of-way width (m), for a street. */ width?: number; /** The street line to the curb, and its class (`BesideStreet`). */ curb?: { boulevard: number; arterial: boolean | null } }
 
 export interface Graph {
   nodes: Pt[];

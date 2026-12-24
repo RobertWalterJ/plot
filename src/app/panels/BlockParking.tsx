@@ -44,6 +44,13 @@ export function BlockParking({ block }: { block: PlacedBrief }) {
               onChange={(e) => set(block.id, { pickup: e.target.value === '' ? undefined : Number(e.target.value) })} />
           </label>
         )}
+        {flats && (
+          <label className="field"><span>Pickup and drop-off location</span>
+            <select value={own?.pickupAt ?? ''} data-testid="parking-pickup-at" onChange={(e) => set(block.id, { pickupAt: (e.target.value || undefined) as 'street' | undefined })}>
+              <option value="">Plot decides</option><option value="street">On the street</option><option value="site">On the site</option>
+            </select>
+          </label>
+        )}
         <label className="field"><span>Position</span>
           <select value={own?.place ?? ''} data-testid="parking-place" onChange={(e) => set(block.id, { place: (e.target.value || undefined) as 'behind' | undefined })}>
             <option value="">Plot decides</option><option value="behind">Behind the building</option><option value="beside">Beside the building</option>

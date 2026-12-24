@@ -35,6 +35,7 @@
  * - the disclaimer text and the survey reference wording [ASSUMPTION].
  * - text heights and line weights: STYLE_SITE [ASSUMPTION].
  */
+import { ENTRANCES, entranceMark, type Entrance } from './entrances.ts';
 import { bounds, closestOnSegment, difference, intersection, labelPoint, offset, polygon, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import type { ParkingLayout } from '../generators/parking/index.ts';
 import type { MassingResult } from '../generators/massing/index.ts';
@@ -86,8 +87,8 @@ export interface SiteBuilding {
   units?: Polygon[];
   /** Lines of the label, in place of use, storeys and area. */
   label?: string[];
-  /** Front doors: a point on the face and the way out of it. */
-  doors?: { at: Pt; out: Pt }[];
+  /** Doors: a point on the face, the way out of it, and what kind it is (principal unless said). */
+  doors?: Entrance[];
 }
 
 export interface StatRow {
@@ -494,11 +495,9 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
     for (const u of bld.units ?? []) s.polygon('buildings', u);
     if (bld.units?.length) legend.add({ id: 'party', label: 'DIVISION BETWEEN UNITS', swatch: { kind: 'line', layer: 'buildings' } });
     lines.forEach((t, i) => { const k = hL * 1.5 * (lines.length / 2 - i - 0.5); s.text('buildings', { x: c.x - Math.sin(ra) * k, y: c.y + Math.cos(ra) * k }, t, size, { align: 'center', rotation: rot }); });
-    for (const { at, out } of bld.doors ?? []) {
-      const r = mm(1.6), side = { x: -out.y * r * 0.5, y: out.x * r * 0.5 }, base = { x: at.x + out.x * r, y: at.y + out.y * r };
-      s.poly('entrances', [at, { x: base.x + side.x, y: base.y + side.y }, { x: base.x - side.x, y: base.y - side.y }], true);
-    }
-    if (bld.doors?.length) legend.add({ id: 'door', label: 'FRONT DOOR', swatch: { kind: 'symbol', layer: 'entrances', draw: (sh, q, size) => sh.poly('entrances', [{ x: q.x, y: q.y - size * 0.35 }, { x: q.x - size * 0.3, y: q.y + size * 0.3 }, { x: q.x + size * 0.3, y: q.y + size * 0.3 }], true) } });
+    const mark = (sh: Sheet, d: Entrance, size: number) => { const k = entranceMark(d, size); for (const t of [...k.solid, ...k.open]) sh.poly('entrances', t, true); for (const t of k.solid) hatchPolygon(sh, 'entrances', polygon(t), size * 0.09, 0); for (const l of k.lines) sh.poly('entrances', l, false); };
+    for (const d of bld.doors ?? []) mark(s, d, mm(1.6));
+    for (const { kind, label } of ENTRANCES) if (bld.doors?.some((d) => (d.kind ?? 'principal') === kind)) legend.add({ id: `door-${kind}`, label: label.toUpperCase(), swatch: { kind: 'symbol', layer: 'entrances', draw: (sh, q, size) => mark(sh, { at: { x: q.x, y: q.y - size * 0.35 }, out: { x: 0, y: 1 }, kind }, size * 0.7) } });
 
     // Overall length and depth: the two longest non-parallel edges.
     const be = ringEdges(bld.footprint.outer).map(([p, q]) => ({ p, q, l: distance(p, q), a: azimuthDeg(p, q) % 180 })).sort((x, y) => y.l - x.l);

@@ -1,0 +1,906 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/building-core",
+  "name": "Cores and service rooms of an apartment building",
+  "jurisdiction": "Province of Ontario",
+  "document": "Plot design defaults",
+  "sourceVersion": "2026-12",
+  "review": "Rows that cite the Building Code or a zoning by-law are law. Rows noted as an example come from one project or one manufacturer. Rows that cite Plot are suggestions. No size was found for generator, fire pump, main mechanical or main electrical rooms by number of homes, nor an Ontario rule for the number of lifts, so none has a row.",
+  "rules": [
+    {
+      "id": "design.core.stair.scissor.length",
+      "title": "Scissor stair, inside length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Scissor Stairs in Canada (2026), a technical note on the National Code",
+        "clause": "PDF 4",
+        "text": "Clear inside 7.36 by 2.39 m for a 3 m floor and 17 risers, before the walls.",
+        "url": "https://admin.centerforbuilding.org/wp-content/uploads/2026/08/Scissor-Stairs-in-Canada-final.pdf"
+      },
+      "status": "open-question",
+      "value": 7.36
+    },
+    {
+      "id": "design.core.stair.scissor.width",
+      "title": "Scissor stair, inside width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Scissor Stairs in Canada (2026), a technical note on the National Code",
+        "clause": "PDF 4",
+        "text": "Clear inside 7.36 by 2.39 m for a 3 m floor and 17 risers, before the walls.",
+        "url": "https://admin.centerforbuilding.org/wp-content/uploads/2026/08/Scissor-Stairs-in-Canada-final.pdf"
+      },
+      "status": "open-question",
+      "value": 2.39
+    },
+    {
+      "id": "design.core.stair.tread",
+      "title": "Stair tread, least run",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Scissor Stairs in Canada (2026), a technical note on the National Code",
+        "clause": "PDF 4",
+        "text": "Run of at least 280 mm and rise of at most 180 mm.",
+        "url": "https://admin.centerforbuilding.org/wp-content/uploads/2026/08/Scissor-Stairs-in-Canada-final.pdf"
+      },
+      "status": "open-question",
+      "value": 0.28
+    },
+    {
+      "id": "design.core.stair.riser",
+      "title": "Stair riser, greatest rise",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Scissor Stairs in Canada (2026), a technical note on the National Code",
+        "clause": "PDF 4",
+        "text": "Run of at least 280 mm and rise of at most 180 mm.",
+        "url": "https://admin.centerforbuilding.org/wp-content/uploads/2026/08/Scissor-Stairs-in-Canada-final.pdf"
+      },
+      "status": "open-question",
+      "value": 0.18
+    },
+    {
+      "id": "design.core.wall",
+      "title": "Wall round a shaft or service room",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Cores",
+        "text": "No source read gives the thickness."
+      },
+      "status": "open-question",
+      "value": 0.2
+    },
+    {
+      "id": "design.core.door",
+      "title": "Exit door width drawn",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Cores",
+        "text": "No source read gives the width used on a floor plan."
+      },
+      "status": "open-question",
+      "value": 1
+    },
+    {
+      "id": "design.core.exits.apart",
+      "title": "Distance between two exits on a floor with a public corridor",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium",
+        "clause": "3.4.2.3",
+        "text": "Half the longest diagonal of the floor, with no more than 9 m needed.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 9
+    },
+    {
+      "id": "design.core.lift.width",
+      "title": "Shaft for a lift that fits a stretcher, inside width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "KONE Architectural Planning Guide (2026)",
+        "clause": "PDF 6",
+        "text": "3,500 lb, up to 45.7 m of travel: 2.591 by 2.108 m.",
+        "url": "https://www.kone.ca/en/Images/KONE%20APG%20DX%20Brochure_SF2861_0426_tcm92-18782.pdf"
+      },
+      "status": "open-question",
+      "value": 2.591,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.lift.depth",
+      "title": "Shaft for a lift that fits a stretcher, inside depth",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "KONE Architectural Planning Guide (2026)",
+        "clause": "PDF 6",
+        "text": "3,500 lb, up to 45.7 m of travel: 2.591 by 2.108 m.",
+        "url": "https://www.kone.ca/en/Images/KONE%20APG%20DX%20Brochure_SF2861_0426_tcm92-18782.pdf"
+      },
+      "status": "open-question",
+      "value": 2.108,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.lift.low.width",
+      "title": "Shaft for a lift in a low building, inside width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "KONE Architectural Planning Guide (2026)",
+        "clause": "PDF 6",
+        "text": "2,500 lb, up to 45.7 m of travel: 2.591 by 1.753 m.",
+        "url": "https://www.kone.ca/en/Images/KONE%20APG%20DX%20Brochure_SF2861_0426_tcm92-18782.pdf"
+      },
+      "status": "open-question",
+      "value": 2.591,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.lift.low.depth",
+      "title": "Shaft for a lift in a low building, inside depth",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "KONE Architectural Planning Guide (2026)",
+        "clause": "PDF 6",
+        "text": "2,500 lb, up to 45.7 m of travel: 2.591 by 1.753 m.",
+        "url": "https://www.kone.ca/en/Images/KONE%20APG%20DX%20Brochure_SF2861_0426_tcm92-18782.pdf"
+      },
+      "status": "open-question",
+      "value": 1.753,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.lift.high.width",
+      "title": "Shaft for a fast lift that fits a stretcher, inside width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "KONE Architectural Planning Guide (2026)",
+        "clause": "PDF 8",
+        "text": "3,500 lb, up to 106.7 m of travel: 2.693 by 2.210 m.",
+        "url": "https://www.kone.ca/en/Images/KONE%20APG%20DX%20Brochure_SF2861_0426_tcm92-18782.pdf"
+      },
+      "status": "open-question",
+      "value": 2.693,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.lift.high.depth",
+      "title": "Shaft for a fast lift that fits a stretcher, inside depth",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "KONE Architectural Planning Guide (2026)",
+        "clause": "PDF 8",
+        "text": "3,500 lb, up to 106.7 m of travel: 2.693 by 2.210 m.",
+        "url": "https://www.kone.ca/en/Images/KONE%20APG%20DX%20Brochure_SF2861_0426_tcm92-18782.pdf"
+      },
+      "status": "open-question",
+      "value": 2.21,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.lift.travel",
+      "title": "Travel past which the faster lift is drawn",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "KONE Architectural Planning Guide (2026)",
+        "clause": "PDF 6 and 8",
+        "text": "The smaller shafts serve up to 45.7 m of travel.",
+        "url": "https://www.kone.ca/en/Images/KONE%20APG%20DX%20Brochure_SF2861_0426_tcm92-18782.pdf"
+      },
+      "status": "open-question",
+      "value": 45.7,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.lift.pit",
+      "title": "Lift pit depth",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "KONE Architectural Planning Guide (2026)",
+        "clause": "PDF 8",
+        "text": "2,000 to 3,500 lb, travel to 45.7 m.",
+        "url": "https://www.kone.ca/en/Images/KONE%20APG%20DX%20Brochure_SF2861_0426_tcm92-18782.pdf"
+      },
+      "status": "open-question",
+      "value": 1.803,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.lift.overhead",
+      "title": "Clear height a lift needs above the top floor",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "KONE Architectural Planning Guide (2026)",
+        "clause": "PDF 8",
+        "text": "2,000 to 3,500 lb, travel to 45.7 m.",
+        "url": "https://www.kone.ca/en/Images/KONE%20APG%20DX%20Brochure_SF2861_0426_tcm92-18782.pdf"
+      },
+      "status": "open-question",
+      "value": 5.232,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.lift.stretcher.storeys",
+      "title": "Storeys past which one lift has to fit a stretcher",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium",
+        "clause": "3.5.4.1",
+        "text": "Over 3 storeys, one lift fits a stretcher 2.01 by 0.61 m on every floor it serves.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "design.core.lift.two",
+      "title": "Storeys from which there are at least two lifts",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Lifts",
+        "text": "No Ontario rule was found. BC Housing asks for at least two lifts from 6 storeys."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.core.lift.homes",
+      "title": "Homes for each lift",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Lifts",
+        "text": "No Ontario rule was found. The trade rule for Ontario towers is about 100; two Ottawa buildings have about 66 and 28."
+      },
+      "status": "open-question",
+      "value": 80
+    },
+    {
+      "id": "design.core.lift.homes.most",
+      "title": "Homes for each lift past which Plot warns",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Lifts",
+        "text": "No Ontario rule was found. The trade rule for Ontario towers is about 100."
+      },
+      "status": "open-question",
+      "value": 100
+    },
+    {
+      "id": "design.core.room.chute.length",
+      "title": "Garbage room with its chute on each floor, inside length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "A Kitchener apartment tower, one project",
+        "clause": "PDF 11",
+        "text": "About 2 by 2 m with a 1 by 1 m chute, scaled from the drawing."
+      },
+      "status": "open-question",
+      "value": 3,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.room.chute.width",
+      "title": "Garbage room with its chute on each floor, inside width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "A Kitchener apartment tower, one project",
+        "clause": "PDF 11",
+        "text": "About 2 by 2 m with a 1 by 1 m chute, scaled from the drawing."
+      },
+      "status": "open-question",
+      "value": 2,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.room.chute.least",
+      "title": "Least side of a room with a chute door",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium",
+        "clause": "3.6.3.3",
+        "text": "No side less than 750 mm.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 0.75
+    },
+    {
+      "id": "design.core.room.electrical.length",
+      "title": "Electrical room on each floor, inside length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "A Kitchener apartment tower, one project",
+        "clause": "PDF 11",
+        "text": "About 3.4 by 1.8 m for 12 homes a floor, scaled from the drawing."
+      },
+      "status": "open-question",
+      "value": 3.4,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.room.electrical.width",
+      "title": "Electrical room on each floor, inside width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "A Kitchener apartment tower, one project",
+        "clause": "PDF 11",
+        "text": "About 3.4 by 1.8 m for 12 homes a floor, scaled from the drawing."
+      },
+      "status": "open-question",
+      "value": 1.8,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.room.pipes.length",
+      "title": "Pipe space on each floor, inside length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Cores",
+        "text": "2 m2 on one Ottawa plan, drawn here 2 by 1 m."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.core.room.pipes.width",
+      "title": "Pipe space on each floor, inside width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Cores",
+        "text": "2 m2 on one Ottawa plan, drawn here 2 by 1 m."
+      },
+      "status": "open-question",
+      "value": 1
+    },
+    {
+      "id": "design.core.ground.moving",
+      "title": "Moving room",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "A Toronto ground floor plan (2025), one project",
+        "clause": "PDF 12",
+        "text": "Printed on the drawing.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2025/cc/bgrd/backgroundfile-256361.pdf"
+      },
+      "status": "open-question",
+      "value": 9,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.ground.shopGarbage",
+      "title": "Garbage room for the shops",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "A Toronto ground floor plan (2025), one project",
+        "clause": "PDF 12",
+        "text": "Printed on the drawing.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2025/cc/bgrd/backgroundfile-256361.pdf"
+      },
+      "status": "open-question",
+      "value": 9,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.ground.bulk",
+      "title": "Bulky waste room",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "A Toronto ground floor plan (2025), one project",
+        "clause": "PDF 12",
+        "text": "Printed on the drawing.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2025/cc/bgrd/backgroundfile-256361.pdf"
+      },
+      "status": "open-question",
+      "value": 16,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.ground.fireControl",
+      "title": "Fire control room",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "A Toronto ground floor plan (2025), one project",
+        "clause": "PDF 12",
+        "text": "Printed on the drawing.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2025/cc/bgrd/backgroundfile-256361.pdf"
+      },
+      "status": "open-question",
+      "value": 16,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.ground.garbage",
+      "title": "Garbage room",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "A Toronto ground floor plan (2025), one project",
+        "clause": "PDF 12",
+        "text": "Printed on the drawing.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2025/cc/bgrd/backgroundfile-256361.pdf"
+      },
+      "status": "open-question",
+      "value": 132,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.ground.mechanical",
+      "title": "Mechanical rooms",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "An Ottawa apartment building (2024), one project",
+        "clause": "PDF 41",
+        "text": "17.7, 26.9 and 36.3 m2 in one basement."
+      },
+      "status": "open-question",
+      "value": 80.9,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.ground.water",
+      "title": "Water entry and stormwater tank room",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "An Ottawa apartment building (2024), one project",
+        "clause": "PDF 41",
+        "text": "Printed on the drawing."
+      },
+      "status": "open-question",
+      "value": 56.6,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.ground.bulk.toronto",
+      "title": "Bulky waste room",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "PDF 27",
+        "text": "25 m2 for the first 50 homes, 0.26 m2 for each extra, 10 m2 for bulky items."
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.core.ground.vault.length.toronto",
+      "title": "Transformer vault, length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Toronto Hydro, How to Power Up Your Medium or Large Development (2025)",
+        "clause": "PDF 9",
+        "text": "8 by 6 m up to 2,000 kVA, 10 by 8 m up to 2,500 kVA. At ground level, not beside or below homes.",
+        "url": "https://www.torontohydro.com/documents/d/guest/how-to-power-up-your-medium-or-large-development-as-of-january-1-2025"
+      },
+      "status": "open-question",
+      "value": 8
+    },
+    {
+      "id": "design.core.ground.vault.width.toronto",
+      "title": "Transformer vault, width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Toronto Hydro, How to Power Up Your Medium or Large Development (2025)",
+        "clause": "PDF 9",
+        "text": "8 by 6 m up to 2,000 kVA, 10 by 8 m up to 2,500 kVA. At ground level, not beside or below homes.",
+        "url": "https://www.torontohydro.com/documents/d/guest/how-to-power-up-your-medium-or-large-development-as-of-january-1-2025"
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.core.ground.lobby",
+      "title": "Lobby width drawn",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Ground floor",
+        "text": "No source read gives a lobby size."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.core.ground.service.width",
+      "title": "Service corridor and way out to loading, width drawn",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Ground floor",
+        "text": "No source read gives the width."
+      },
+      "status": "open-question",
+      "value": 1.8
+    },
+    {
+      "id": "design.core.ground.shop.depth",
+      "title": "Shop depth from the street to the service corridor",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Brampton MTSA Commercial Report (2025)",
+        "clause": "PDF 9 and 10",
+        "text": "Shops in mixed-use transit areas are 10 to 20 m deep. A consultant report, not a rule.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/Plans-and-Policies/MTSA%20Document%20Library/City%20of%20Brampton%20MTSA%20Commercial%20Report%20Final%20Report%203.10.pdf"
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.core.home.depth.least",
+      "title": "Least depth of a home from window to corridor",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Floor plans",
+        "text": "Suggestion. Homes shallower than about 5 m are hard to plan."
+      },
+      "status": "open-question",
+      "value": 5
+    },
+    {
+      "id": "design.core.risers.share",
+      "title": "Walls between homes that stand over one another",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Floor plans",
+        "text": "Suggestion. Pipes and ducts run straight where the walls between homes line up from floor to floor."
+      },
+      "status": "open-question",
+      "value": 75
+    },
+    {
+      "id": "design.core.fire.high",
+      "title": "Height of the top floor past which a residential building is a high building",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium",
+        "clause": "3.2.6.1",
+        "text": "From the ground to the floor of the top storey. Not checked against the text for this version: confirm.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "open-question",
+      "value": 18
+    },
+    {
+      "id": "design.core.penthouse.height.toronto",
+      "title": "Rooftop mechanical room, extra height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "PDF 139",
+        "text": "Apartment zones: up to 5.0 m over the height limit, on up to 30% of the roof.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/07/97ec-City-Planning-Zoning-Zoning-By-law-Part-1.pdf"
+      },
+      "status": "transcribed",
+      "value": 5
+    },
+    {
+      "id": "design.core.penthouse.share.toronto",
+      "title": "Rooftop mechanical room, share of the roof",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "PDF 139",
+        "text": "Apartment zones: up to 5.0 m over the height limit, on up to 30% of the roof.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/07/97ec-City-Planning-Zoning-Zoning-By-law-Part-1.pdf"
+      },
+      "status": "transcribed",
+      "value": 30
+    },
+    {
+      "id": "design.core.penthouse.tower.height.toronto",
+      "title": "Rooftop mechanical room of a tower, extra height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "PDF 140",
+        "text": "Towers whose floors average 750 m2 or less above 24 m: up to 6.5 m and 450 m2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/07/97ec-City-Planning-Zoning-Zoning-By-law-Part-1.pdf"
+      },
+      "status": "transcribed",
+      "value": 6.5
+    },
+    {
+      "id": "design.core.penthouse.tower.area.toronto",
+      "title": "Rooftop mechanical room of a tower, area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "PDF 140",
+        "text": "Towers whose floors average 750 m2 or less above 24 m: up to 6.5 m and 450 m2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/07/97ec-City-Planning-Zoning-Zoning-By-law-Part-1.pdf"
+      },
+      "status": "transcribed",
+      "value": 450
+    },
+    {
+      "id": "design.core.penthouse.height.oakville",
+      "title": "Rooftop mechanical room, extra height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Part 4, PDF 6",
+        "text": "Up to 6.0 m over the height limit."
+      },
+      "status": "transcribed",
+      "value": 6
+    },
+    {
+      "id": "design.core.penthouse.height.milton",
+      "title": "Rooftop lift equipment, extra height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Milton Zoning By-law",
+        "clause": "PDF 81",
+        "text": "Up to 6.0 m over the height limit, 3.0 m in from the walls below."
+      },
+      "status": "transcribed",
+      "value": 6
+    },
+    {
+      "id": "design.core.penthouse.setback.milton",
+      "title": "Rooftop lift equipment, distance in from the walls below",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Milton Zoning By-law",
+        "clause": "PDF 81",
+        "text": "Up to 6.0 m over the height limit, 3.0 m in from the walls below."
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "design.core.penthouse.example",
+      "title": "Rooftop mechanical room, share of the roof, measured",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "An Ottawa apartment building (2024), one project",
+        "clause": "PDF 48",
+        "text": "About 24.2 by 17.2 m on one tower; the length is printed and the width scaled."
+      },
+      "status": "open-question",
+      "value": 48,
+      "notes": "Example. One project or one manufacturer, not a rule."
+    },
+    {
+      "id": "design.core.bikes.long.toronto",
+      "title": "Long-term bicycle spaces for each home",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "PDF 387",
+        "text": "0.9 in Bicycle Zone 1 and 0.68 in Bicycle Zone 2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/07/97ec-City-Planning-Zoning-Zoning-By-law-Part-1.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.9
+    },
+    {
+      "id": "design.core.bikes.long.low.toronto",
+      "title": "Long-term bicycle spaces for each home, Bicycle Zone 2",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "PDF 387",
+        "text": "0.9 in Bicycle Zone 1 and 0.68 in Bicycle Zone 2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/07/97ec-City-Planning-Zoning-Zoning-By-law-Part-1.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.68
+    },
+    {
+      "id": "design.core.bikes.short.toronto",
+      "title": "Short-term bicycle spaces for each home",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "PDF 387",
+        "text": "0.2 in Bicycle Zone 1 and 0.07 in Bicycle Zone 2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/07/97ec-City-Planning-Zoning-Zoning-By-law-Part-1.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.2
+    },
+    {
+      "id": "design.core.bikes.short.low.toronto",
+      "title": "Short-term bicycle spaces for each home, Bicycle Zone 2",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "PDF 387",
+        "text": "0.2 in Bicycle Zone 1 and 0.07 in Bicycle Zone 2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/07/97ec-City-Planning-Zoning-Zoning-By-law-Part-1.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.07
+    },
+    {
+      "id": "design.core.bikes.long.clarington",
+      "title": "Long-term bicycle spaces for each home",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Durham Region Bicycle Parking Guidelines (2026)",
+        "clause": "PDF 123",
+        "text": "1 for every 2 homes in apartments without garages.",
+        "url": "https://media-003-ca.cdn.govstack.com/durham-ca/media/lzwf0044/durham-region-bicycle-parking-guidelines-march-2026.pdf"
+      },
+      "status": "open-question",
+      "value": 0.5
+    },
+    {
+      "id": "design.core.bikes.short.clarington",
+      "title": "Short-term bicycle spaces for each home",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Durham Region Bicycle Parking Guidelines (2026)",
+        "clause": "PDF 123",
+        "text": "1 for every 30 homes.",
+        "url": "https://media-003-ca.cdn.govstack.com/durham-ca/media/lzwf0044/durham-region-bicycle-parking-guidelines-march-2026.pdf"
+      },
+      "status": "open-question",
+      "value": 0.0333
+    },
+    {
+      "id": "design.core.bikes.space.length",
+      "title": "Bicycle space, length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto bicycle parking guidelines (2024)",
+        "clause": "PDF 11",
+        "text": "1.8 by 0.6 m, 1.9 m high.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2025/ph/bgrd/backgroundfile-252034.pdf"
+      },
+      "status": "open-question",
+      "value": 1.8
+    },
+    {
+      "id": "design.core.bikes.space.width",
+      "title": "Bicycle space, width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto bicycle parking guidelines (2024)",
+        "clause": "PDF 11",
+        "text": "1.8 by 0.6 m, 1.9 m high.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2025/ph/bgrd/backgroundfile-252034.pdf"
+      },
+      "status": "open-question",
+      "value": 0.6
+    },
+    {
+      "id": "design.core.bikes.large.length",
+      "title": "Large bicycle space, length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto bicycle parking guidelines (2024)",
+        "clause": "PDF 17",
+        "text": "2.4 by 1.0 m, not stacked or hung.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2025/ph/bgrd/backgroundfile-252034.pdf"
+      },
+      "status": "open-question",
+      "value": 2.4
+    },
+    {
+      "id": "design.core.bikes.large.width",
+      "title": "Large bicycle space, width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto bicycle parking guidelines (2024)",
+        "clause": "PDF 17",
+        "text": "2.4 by 1.0 m, not stacked or hung.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2025/ph/bgrd/backgroundfile-252034.pdf"
+      },
+      "status": "open-question",
+      "value": 1
+    },
+    {
+      "id": "design.core.bikes.large.share",
+      "title": "Share of long-term spaces for large bicycles",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto bicycle parking guidelines (2024)",
+        "clause": "2.4",
+        "text": "At least 5% of the long-term spaces.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2025/ph/bgrd/backgroundfile-252034.pdf"
+      },
+      "status": "open-question",
+      "value": 5
+    },
+    {
+      "id": "design.core.bikes.aisle",
+      "title": "Aisle beside bicycle spaces",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto By-law 223-2025",
+        "clause": "230.5.1.10(14)",
+        "text": "1.8 m, or 2.5 m beside stacked or large bicycles.",
+        "url": "https://www.toronto.ca/legdocs/bylaws/2025/law0223.pdf"
+      },
+      "status": "open-question",
+      "value": 1.8
+    },
+    {
+      "id": "design.core.bikes.aisle.large",
+      "title": "Aisle beside large bicycle spaces",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto By-law 223-2025",
+        "clause": "230.5.1.10(14)",
+        "text": "1.8 m, or 2.5 m beside stacked or large bicycles.",
+        "url": "https://www.toronto.ca/legdocs/bylaws/2025/law0223.pdf"
+      },
+      "status": "open-question",
+      "value": 2.5
+    }
+  ]
+}

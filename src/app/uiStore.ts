@@ -154,6 +154,8 @@ interface Ui extends Saved {
   /** Suggested places for low impact development shown on the plan. */
   lidPlaces: boolean;
   setLidPlaces: (on: boolean) => void;
+  /** The floor drawn in one apartment block: 'ground', 'roof', or the first of some storeys. The lowest floor of homes otherwise. */
+  floorShown: { id: string; level: string } | null; setFloorShown: (v: { id: string; level: string } | null) => void;
   gradingShow: GradingShow;
   /** The Yield card, opened from the results strip or the Check step. */
   yieldOpen: boolean;
@@ -227,6 +229,8 @@ export const useUi = create<Ui>((set, get) => ({
   why: null,
   terrainView: defaultTerrainView(),
   lidPlaces: false,
+  floorShown: null,
+  setFloorShown: (floorShown) => set({ floorShown }),
   setLidPlaces: (lidPlaces) => set({ lidPlaces }),
   gradingShow: defaultGradingShow(),
   yieldOpen: false,

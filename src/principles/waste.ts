@@ -84,3 +84,12 @@ export interface WasteRoom {
   /** The least width of the lanes and aisles (m). */
   width: number;
 }
+
+/** The garbage room the municipality asks for in an apartment building (m2), and where it says so; null where it gives none. */
+export function garbageRoom(town: LoadedRuleset | null, homes: number): { area: number; source: string; url?: string } | null {
+  if (!town?.rules.has('waste.room.first') || !town.rules.has('waste.room.each')) return null;
+  const first = resolveIfApplicable(town, 'waste.room.first', { homes }), each = resolveIfApplicable(town, 'waste.room.each', { homes });
+  return first && each ? { area: first.value + Math.max(0, homes - FIRST_HOMES) * each.value, source: `${first.citation.document}, ${first.citation.clause}`, ...(first.citation.url ? { url: first.citation.url } : {}) } : null;
+}
+/** Homes the first part of a garbage room serves, in the one municipality's rule read so far. */
+const FIRST_HOMES = 50;

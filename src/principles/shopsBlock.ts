@@ -43,6 +43,8 @@ export interface ParkingEdit {
   truck?: 'none';
   /** Where residents park, or the homes on walkways in a townhouse block, whatever Plot would choose. */
   level?: 'surface' | 'underground';
+  /** Where pickup and drop-off goes: a lay-by on the street, or on the site. */
+  pickupAt?: 'street' | 'site';
   /** Gain in homes (%) at which Plot puts parking underground by itself. */
   uplift?: number;
   /** Pickup and drop-off spaces beside an apartment building, the accessible one included; 0 for none. */
@@ -89,7 +91,7 @@ export interface ShopsPlan {
   /** Marked crossings of the aisles, which are part of `parking`. */
   crossings: Crossing[];
   /** The door of each shop, or the lobbies of each apartment building: one on the street, one to parking behind. */
-  doors: { at: Pt; out: Pt }[];
+  doors: { at: Pt; out: Pt; /** Into a shop, under homes. */ shop?: true }[];
   /** Room for waste collection, where waste rules were given. */
   collection?: WasteRoom;
   /** Loading spaces past the first, which are part of `parking`. */
@@ -389,7 +391,7 @@ export function shopsBlock({ block, streets, entries, floor, params: p, bars, pa
     asked -= l * (b.y1 - b.y0);
     const xs = bars ? [...(l > 0 ? [b.x0 + l / 2] : []), ...(w - l > 1 ? [b.x0 + (w + l) / 2] : [])] : Array.from({ length: n }, (_, k) => b.x0 + (w * (k + 0.5)) / n);
     const rear = bars && b.y0 === ys && best!.place === 'behind' ? [{ at: at(xs.at(-1) ?? b.x0 + w / 2, b.y1), out: f.n }] : [];
-    return [...xs.map((x) => ({ at: at(x, b.y0), out: pt(-f.n.x, -f.n.y) })), ...rear];
+    return [...xs.map((x, k) => ({ at: at(x, b.y0), out: pt(-f.n.x, -f.n.y), ...(l > 0 && !k ? { shop: true as const } : {}) })), ...rear];
   });
   // A tree stands in each island, and in each row's part of the strip beside a walk through a large lot.
   const islandTrees = best.cells.filter((c) => c.kind === 'island').map((c) => at((c.box.x0 + c.box.x1) / 2, (c.box.y0 + c.box.y1) / 2));

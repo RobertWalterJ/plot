@@ -7,6 +7,7 @@
  */
 import { bufferLine, difference, intersection, offset, offsetRound, polygon, polygonArea, pt, signedArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { backFromEnd, circlePolygon } from '../generators/roads/ends.ts';
+import { CHECK_RULES, limitRow } from './apartmentFloor.ts';
 import type { StreetKey, StreetSection, StreetSide } from './streetSection.ts';
 
 export interface PlanStreet { id: string; roadClass: string; centreline: readonly Pt[]; section: StreetSection; /** The person has put the sidewalk on the other side. */ flip?: boolean }
@@ -21,6 +22,8 @@ export interface StreetPlanQuery {
   shoulder: number;
   /** Driveways and drives: each meets the street along an edge on the street line. */
   drives: readonly Polygon[];
+  /** Lay-bys: the paving, the level aisle beside it, and the sidewalk round behind. */
+  laybys?: readonly { pave: Polygon; aisle: Polygon; walk: readonly Polygon[] }[];
   /** The middle of the front of each lot. */
   homes: readonly Pt[];
   /** Shops, schools and parks: the sidewalk beside them is wider. */
@@ -46,6 +49,9 @@ const SAME = 0.05, ON = 0.25, STEP = 1;
 const LOOK = 5, EVERY = 8;
 /** Cosine of the most a driveway may lean from square to the street and still be carried on straight (45 degrees). */
 const SKEW = Math.SQRT1_2;
+
+/** Hydrants, lights and trees keep this far from a lay-by (m). */
+const LAYBY_CLEAR = limitRow(CHECK_RULES, 'layby.hydrant').value;
 
 const gone = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -171,7 +177,7 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
   for (const b of q.bulbs) put(q.shoulder, b.centre, b.curbRadius + q.shoulder);
   // Closing gaps also moves the curb a hair along every curve, so it is kept only near a corner.
   const returns = [...groups].flatMap(([r, at]) => intersection(offsetRound(offsetRound(lanes, r), -r), union(at.map((j) => circlePolygon(j.at, j.reach, 0.5)))));
-  const pavement = intersection(union(lanes, returns), row).filter((p) => polygonArea(p) > 0.01);
+  const laybys = q.laybys ?? [], pavement = intersection(union(union(lanes, returns), laybys.map((l) => l.pave)), row).filter((p) => polygonArea(p) > 0.01);
 
   // Sidewalks and cycle tracks as bands along the street, broken by pavement; wider beside shops, schools and parks.
   const circles = q.bulbs.map((b) => circlePolygon(b.centre, b.streetLineRadius)), wideAt = q.value['walk.wide'];
@@ -188,7 +194,7 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
   }
   const beside = wide.length ? offset(q.busy, reach + ON) : [];
   const walked = union(plain, beside.length ? intersection(union(wide), beside) : []);
-  const clean = (ps: Polygon[]) => ps.filter((p) => polygonArea(p) > 0.05), walks = clean(intersection(difference(walked, [...pavement, ...circles]), row)), cycle = tracks.length ? clean(intersection(difference(union(tracks), [...pavement, ...circles, ...walks]), row)) : [];
+  const clean = (ps: Polygon[]) => ps.filter((p) => polygonArea(p) > 0.05), walks = clean(intersection(difference(laybys.length ? union(walked, laybys.flatMap((l) => l.walk)) : walked, [...pavement, ...circles, ...laybys.map((l) => l.aisle)]), row)), cycle = tracks.length ? clean(intersection(difference(union(tracks), [...pavement, ...circles, ...walks, ...laybys.map((l) => l.aisle)]), row)) : [];
 
   const aprons = mouths.length ? clean(difference(intersection(union(mouths.map((m) => {
     const far = (sideOf(m.chain, m.left).boulevard + m.chain.section.pavement / 4) / SKEW, on = (p: Pt) => pt(p.x + m.toward.x * far, p.y + m.toward.y * far), ring = [...m.run, on(m.run[m.run.length - 1]!), on(m.run[0]!)];
@@ -209,6 +215,8 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
       const w = (end ? o.section.row : o.section.pavement) / 2 + q.curb(c.roadClass, o.roadClass);
       corners.push([x.t - w, x.t + w]);
     }
+    // Everything beside a lay-by keeps clear of it, a hydrant a little farther.
+    for (const l of laybys) { const at = l.pave.outer.map((p) => near(c, p)), side = near(c, l.aisle.outer[0]!); if (side.d < half + 6 && side.left === left && at.some((x) => x.d < half)) { const ts = at.map((x) => x.t); corners.push([Math.min(...ts) - LAYBY_CLEAR, Math.max(...ts) + LAYBY_CLEAR]); } }
     const free = (t: number, clear: number) => t > 1 && t < c.length - 1 && corners.every(([a, b]) => t < a || t > b) && drives.every(([a, b]) => t < a - clear || t > b + clear);
     const gap: Record<StreetItem, (o: StreetItem) => number> = {
       tree: (o) => (o === 'light' ? v['tree.light'] : o === 'tree' ? 0 : v['tree.hydrant']), light: (o) => (o === 'tree' ? v['tree.light'] : v['item.driveway'] * 2), hydrant: (o) => (o === 'tree' ? v['tree.hydrant'] : v['item.driveway'] * 2), transformer: (o) => (o === 'tree' ? v['tree.hydrant'] : v['item.driveway'] * 2),
