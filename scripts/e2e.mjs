@@ -1761,7 +1761,10 @@ try {
     const table = (await pg.locator('[data-testid^="standards-"]').allInnerTexts()).join(' ');
     check(/RES-4/.test(table) && /2019-051/.test(table) && /p\. \d/.test(table), 'the lot standards list the zone, the document and the page');
     await pick('vaughan-001-2021');
+    check(/under appeal, and site exceptions/.test(await pg.getByTestId('caution-note').innerText()), 'a by-law with sites under appeal says so');
+    await pick('clarington-84-63');
     check(/not confirmed/.test(await pg.getByTestId('unconfirmed-note').innerText()), 'a by-law not confirmed shows a warning');
+    await pick('vaughan-001-2021');
     // Streets follow the municipality: its cross-section on the street card, and settings for what it does not give.
     await pg.getByTestId('step-3').click();
     if (!(await pg.getByTestId('street-list').isVisible())) await pg.getByTestId('street-count').click();

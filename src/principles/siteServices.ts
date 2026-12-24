@@ -44,7 +44,7 @@ export const fireCorner = (r: ServiceRules, lane: number): number => cornerRadiu
 /** A pad-mounted transformer: its base, the space kept clear round it, and the way its door faces. */
 export interface TransformerSpot { pad: Polygon; clear: Polygon; door: Pt }
 
-export type ServiceItem = 'fire' | 'fireFace' | 'fireEnd' | 'fireClear' | 'transformer' | 'enclosureYard' | 'enclosureHomes' | 'enclosureRoof' | 'loadingYard' | 'schoolArea' | 'schoolFrontage' | 'schoolPark' | 'schoolFunded';
+export type ServiceItem = 'fire' | 'fireFace' | 'fireEnd' | 'fireClear' | 'transformer' | 'enclosureYard' | 'enclosureHomes' | 'enclosureLine' | 'enclosureRoof' | 'loadingYard' | 'schoolArea' | 'schoolFrontage' | 'schoolPark' | 'schoolFunded';
 export interface ServiceCheck extends Omit<WasteCheck, 'item' | 'basis'> { item: ServiceItem; basis: WasteCheck['basis'] | 'suggestion' | 'set' }
 export interface BlockServices {
   /** The fire route inside the block; empty where the public streets serve every entrance. */
@@ -153,8 +153,11 @@ export function checkYards(q: YardQuery, r: ServiceRules): ServiceCheck[] {
     if (!hard) { out.push({ ...base, basis: 'draft', status: 'note', text: `${where[0]!.toUpperCase()}${where.slice(1)}. The rule is not confirmed as in force: ${c.text}` }); continue; }
     out.push({ ...base, basis: 'by-law', status: bad ? 'below' : 'meets', text: bad ? `${what} ${where}, where the by-law allows none.` : `${where[0]!.toUpperCase()}${where.slice(1)}.`, ...(bad ? { violation: { ruleId: front.id, citation: c, comparator: 'max' as const, unit: 'count' as const, required: 0, provided: bad, delta: bad } } : {}) });
   }
+  const line = rule('enclosure.lotLine');
+  const edges = [...q.block.outer, q.block.outer[0]!], measured = (item: ServiceItem, label: string, r1: NonNullable<ReturnType<typeof rule>>, d: number) => out.push({ item, label, basis: 'by-law', source: `${r1.citation.document}, ${r1.citation.clause}`, ...(r1.citation.url ? { url: r1.citation.url } : {}), status: d < r1.value! - 0.005 ? 'below' : 'meets', text: `${n1(d)} m provided. At least ${n1(r1.value!)} m is required.`, ...(d < r1.value! - 0.005 ? { violation: { ruleId: r1.id, citation: r1.citation, comparator: 'min' as const, unit: 'm' as const, required: r1.value!, provided: d, delta: d - r1.value! } } : {}) });
+  if (line && law(line.status) && q.enclosures.length) measured('enclosureLine', 'Waste enclosure setback from the lot lines', line, Math.min(...q.enclosures.flatMap((e) => e.outer.map((p) => nearest(p, edges)))));
   const homes = rule('enclosure.homes'), roof = rule('enclosure.roof');
-  if (homes && q.enclosures.length && q.near.length) { const d = Math.min(...q.enclosures.flatMap((e) => q.near.map((h) => Math.min(...e.outer.map((p) => (pointInPolygon(p, h) ? 0 : nearest(p, [...h.outer, h.outer[0]!]))), ...h.outer.map((p) => nearest(p, [...e.outer, e.outer[0]!])))))); out.push({ item: 'enclosureHomes', label: 'Waste enclosure setback from residential lots', basis: 'draft', source: `${homes.citation.document}, ${homes.citation.clause}`, ...(homes.citation.url ? { url: homes.citation.url } : {}), status: 'note', text: `${n1(d)} m provided. ${n1(homes.value!)} m is proposed but not in force.` }); }
+  if (homes && q.enclosures.length && q.near.length) { const d = Math.min(...q.enclosures.flatMap((e) => q.near.map((h) => Math.min(...e.outer.map((p) => (pointInPolygon(p, h) ? 0 : nearest(p, [...h.outer, h.outer[0]!]))), ...h.outer.map((p) => nearest(p, [...e.outer, e.outer[0]!])))))); if (law(homes.status)) measured('enclosureHomes', 'Waste enclosure setback from residential lots', homes, d); else out.push({ item: 'enclosureHomes', label: 'Waste enclosure setback from residential lots', basis: 'draft', source: `${homes.citation.document}, ${homes.citation.clause}`, ...(homes.citation.url ? { url: homes.citation.url } : {}), status: 'note', text: `${n1(d)} m provided. ${n1(homes.value!)} m is proposed but not in force.` }); }
   if (roof && q.enclosures.length && q.shared) out.push({ item: 'enclosureRoof', label: 'Waste enclosure roof', basis: 'by-law', source: `${roof.citation.document}, ${roof.citation.clause}`, ...(roof.citation.url ? { url: roof.citation.url } : {}), status: 'note', text: 'A full enclosure with a roof or lid is required. The plan does not show roofs.' });
   return out;
 }

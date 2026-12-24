@@ -70,20 +70,22 @@
         "toronto-569-2013/chapter-200-parking.json",
         "toronto-569-2013/apartment-zones.json"
       ],
+      "caution": "This by-law is under appeal on the sites it lists, and site exceptions can change these values. Check the site with the City of Richmond Hill.",
       "borrows": "Parking and apartment rules for this municipality are not loaded yet. Plot uses those of Toronto By-law 569-2013 in their place."
     },
     {
       "id": "vaughan-001-2021",
-      "label": "Vaughan: Zoning By-law 001-2021 (2021 text, not confirmed)",
+      "label": "Vaughan: Zoning By-law 001-2021",
       "kind": "zoning",
       "jurisdiction": "City of Vaughan, Ontario",
       "town": "vaughan",
       "files": [
         "vaughan-001-2021/residential-zones.json",
-        "toronto-569-2013/chapter-200-parking.json",
+        "vaughan-001-2021/parking.json",
         "toronto-569-2013/apartment-zones.json"
       ],
-      "borrows": "Parking and apartment rules for this municipality are not loaded yet. Plot uses those of Toronto By-law 569-2013 in their place."
+      "caution": "Some sites are still under appeal, and site exceptions can change these values. Check the site with the City of Vaughan. Changes to the by-law after February 24, 2026 are not included.",
+      "borrows": "Apartment rules for this municipality are not loaded yet. Plot uses those of Toronto By-law 569-2013 in their place."
     },
     {
       "id": "kitchener-2019-051",
@@ -347,7 +349,8 @@
       "name": "Vaughan",
       "waste": "waste-collection/vaughan",
       "loading": "loading/vaughan",
-      "services": "site-services/york",
+      "planting": "block-planting/vaughan",
+      "services": "site-services/vaughan",
       "streets": "street-standards/vaughan"
     }
   ]

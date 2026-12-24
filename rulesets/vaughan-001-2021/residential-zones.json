@@ -1,26 +1,26 @@
 {
   "$schema": "../../schema/ruleset.schema.json",
   "id": "vaughan-001-2021/residential-zones",
-  "name": "Vaughan Comprehensive Zoning By-law 001-2021: residential zones (2021 text, not confirmed)",
+  "name": "Vaughan Comprehensive Zoning By-law 001-2021: residential zones",
   "jurisdiction": "City of Vaughan, Ontario",
   "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-  "sourceVersion": "2021 text; later amendments not checked",
-  "sourceUrl": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf",
-  "review": "Not confirmed: the 2021 text only, read by a separate study. Later amendments and table footnotes were not checked. Values guide the layout and are shown with a warning; no lot fails on them.",
+  "sourceVersion": "Office consolidation, February 24, 2026",
+  "sourceUrl": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021",
+  "review": "Lot values checked on 2026-12-24 against the text of the by-law pages cited. Some sites are still under appeal and site exceptions can change these values: check the site with the City. Not loaded: block townhouses, townhouses on private roads, and the RM and mixed-use zones.",
   "options": [
     {
       "id": "frontageMeasurement",
       "title": "Where lot frontage is measured",
-      "description": "The definition was not found in the pages read. Choose the method the City confirms.",
+      "description": "The by-law measures 6.4 m back from the front lot line, square to the line joining the middles of the front and rear lot lines.",
       "choices": [
         {
           "value": "front-setback",
-          "label": "Not found: Plot measures at the required front yard until you choose",
+          "label": "6.4 m back, square to the middle line of the lot (by-law definition)",
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Definition not found",
-            "text": "The definition of lot frontage was not in the pages read. Confirm with the City where the width of a pie-shaped lot is measured.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Definition of lot frontage (by-law p. 37)",
+            "text": "Lot frontage: the width of a lot between the side lot lines, measured perpendicular to the line joining the mid-point of the front lot line and mid-point of the rear lot line, at a point 6.4 m from the front lot line.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -62,9 +62,10 @@
             "R1D",
             "R1E",
             "RE",
-            "Table 7-7"
+            "RT1",
+            "RT2"
           ],
-          "description": "Residential zone. 'Table 7-7' stands for the zones that allow street townhouses, whose names were not in the pages read."
+          "description": "Residential zone. RT1 and RT2 allow street townhouses."
         },
         {
           "name": "typology",
@@ -75,24 +76,39 @@
             "townhouse"
           ],
           "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        },
+        {
+          "name": "lane",
+          "type": "boolean",
+          "description": "Whether the lot is reached by a rear lane."
         }
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Section 7 tables (by-law pp. 101 to 108)",
+        "clause": "Tables 7-3, 7-4, 7-5 and 7-7 (by-law pp. 109 to 116)",
         "text": "Minimum lot frontage by zone and building type.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
-      "status": "open-question",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RE' && typology == 'detached'",
           "value": 45,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot frontage: 45 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached' && lane",
+          "value": 12,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum lot frontage, lot reached by a lane: 12 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -100,9 +116,9 @@
           "value": 18,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot frontage: 18 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -110,9 +126,9 @@
           "value": 18,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot frontage: 18 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -120,9 +136,9 @@
           "value": 18,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot frontage: 18 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -130,9 +146,9 @@
           "value": 24,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot frontage: 24 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -140,9 +156,9 @@
           "value": 24,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot frontage: 24 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -150,9 +166,9 @@
           "value": 30,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot frontage: 30 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -160,9 +176,19 @@
           "value": 15,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum lot frontage: 15 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R2A' && typology == 'detached' && lane",
+          "value": 12,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum lot frontage, lot reached by a lane: 12 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -170,9 +196,19 @@
           "value": 15,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum lot frontage: 15 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'detached' && lane",
+          "value": 9,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum lot frontage, lot reached by a lane: 9 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -180,9 +216,9 @@
           "value": 12,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum lot frontage: 12 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -190,9 +226,9 @@
           "value": 12,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum lot frontage: 12 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -200,9 +236,9 @@
           "value": 9,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum lot frontage: 9 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -210,9 +246,9 @@
           "value": 9,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum lot frontage: 9 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -220,9 +256,9 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum lot frontage: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -230,9 +266,9 @@
           "value": 9,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum lot frontage: 9 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -240,9 +276,19 @@
           "value": 9,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum lot frontage: 9 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R4A' && typology == 'semi-detached' && lane",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum lot frontage, lot reached by a lane: 5.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -250,9 +296,9 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum lot frontage: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -260,9 +306,19 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum lot frontage: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R5A' && typology == 'semi-detached' && lane",
+          "value": 4,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum lot frontage, lot reached by a lane: 4 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -270,23 +326,66 @@
           "value": 6,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum lot frontage: 6 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
-          "when": "zone == 'Table 7-7' && typology == 'townhouse'",
+          "when": "zone == 'RT1' && typology == 'townhouse' && lane",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum lot frontage, lot reached by a lane: 5.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT1' && typology == 'townhouse'",
           "value": 6,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Table 7-7 (by-law pp. 101 to 108)",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
             "text": "Minimum lot frontage: 6 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse' && lane",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum lot frontage, lot reached by a lane: 5.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse'",
+          "value": 6,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum lot frontage: 6 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         }
-      ],
-      "notes": "Where the width of a lot that is not square is measured was not found. Plot measures it at the required front yard, square to the lot centreline: confirm with the City."
+      ]
+    },
+    {
+      "id": "lot.frontage.measureAt",
+      "title": "Distance from the front lot line at which the width is measured",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Definition of lot frontage (by-law p. 37)",
+        "text": "Lot frontage: the width of a lot between the side lot lines, measured perpendicular to the line joining the mid-point of the front lot line and mid-point of the rear lot line, at a point 6.4 m from the front lot line.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "value": 6.4
     },
     {
       "id": "lot.area.min",
@@ -313,9 +412,10 @@
             "R1D",
             "R1E",
             "RE",
-            "Table 7-7"
+            "RT1",
+            "RT2"
           ],
-          "description": "Residential zone. 'Table 7-7' stands for the zones that allow street townhouses, whose names were not in the pages read."
+          "description": "Residential zone. RT1 and RT2 allow street townhouses."
         },
         {
           "name": "typology",
@@ -326,24 +426,29 @@
             "townhouse"
           ],
           "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        },
+        {
+          "name": "lane",
+          "type": "boolean",
+          "description": "Whether the lot is reached by a rear lane."
         }
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Section 7 tables (by-law pp. 101 to 108)",
+        "clause": "Tables 7-3, 7-4, 7-5 and 7-7 (by-law pp. 109 to 116)",
         "text": "Minimum lot area by zone and building type.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
-      "status": "open-question",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RE' && typology == 'detached'",
           "value": 4000,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot area: 4000 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -351,9 +456,9 @@
           "value": 420,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot area: 420 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -361,9 +466,9 @@
           "value": 540,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot area: 540 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -371,9 +476,9 @@
           "value": 600,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot area: 600 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -381,9 +486,9 @@
           "value": 950,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot area: 950 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -391,9 +496,9 @@
           "value": 1400,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot area: 1400 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -401,9 +506,9 @@
           "value": 845,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum lot area: 845 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -411,9 +516,9 @@
           "value": 350,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum lot area: 350 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -421,9 +526,9 @@
           "value": 450,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum lot area: 450 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -431,9 +536,9 @@
           "value": 315,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum lot area: 315 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -441,9 +546,9 @@
           "value": 320,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum lot area: 320 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -451,9 +556,9 @@
           "value": 240,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum lot area: 240 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -461,9 +566,9 @@
           "value": 225,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum lot area: 225 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -471,9 +576,9 @@
           "value": 225,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum lot area: 225 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -481,9 +586,9 @@
           "value": 225,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum lot area: 225 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -491,9 +596,9 @@
           "value": 240,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum lot area: 240 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -501,9 +606,9 @@
           "value": 165,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum lot area: 165 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -511,9 +616,9 @@
           "value": 200,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum lot area: 200 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -521,19 +626,49 @@
           "value": 180,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum lot area: 180 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
-          "when": "zone == 'Table 7-7' && typology == 'townhouse'",
+          "when": "zone == 'RT1' && typology == 'townhouse' && lane",
+          "value": 170,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum lot area, lot reached by a lane: 170 square metres.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT1' && typology == 'townhouse'",
           "value": 162,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Table 7-7 (by-law pp. 101 to 108)",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
             "text": "Minimum lot area: 162 square metres.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse' && lane",
+          "value": 170,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum lot area, lot reached by a lane: 170 square metres.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse'",
+          "value": 162,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum lot area: 162 square metres.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         }
       ]
@@ -563,9 +698,10 @@
             "R1D",
             "R1E",
             "RE",
-            "Table 7-7"
+            "RT1",
+            "RT2"
           ],
-          "description": "Residential zone. 'Table 7-7' stands for the zones that allow street townhouses, whose names were not in the pages read."
+          "description": "Residential zone. RT1 and RT2 allow street townhouses."
         },
         {
           "name": "typology",
@@ -580,20 +716,20 @@
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Section 7 tables (by-law pp. 101 to 108)",
+        "clause": "Tables 7-3, 7-4, 7-5 and 7-7 (by-law pp. 109 to 116)",
         "text": "Minimum front yard setback by zone and building type.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
-      "status": "open-question",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RE' && typology == 'detached'",
           "value": 15,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum front yard: 15 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -601,9 +737,9 @@
           "value": 4.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum front yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -611,9 +747,9 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum front yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -621,9 +757,9 @@
           "value": 9,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum front yard: 9 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -631,9 +767,9 @@
           "value": 10,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum front yard: 10 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -641,9 +777,9 @@
           "value": 10,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum front yard: 10 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -651,19 +787,20 @@
           "value": 9,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum front yard: 9 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "The existing front yard less 10%, or 9.0 m, whichever is greater."
         },
         {
           "when": "zone == 'R2' && typology == 'detached'",
           "value": 3,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum front yard: 3 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -671,9 +808,9 @@
           "value": 4.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum front yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -681,9 +818,9 @@
           "value": 4.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum front yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -691,9 +828,9 @@
           "value": 4.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum front yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -701,9 +838,9 @@
           "value": 4.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum front yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -711,9 +848,9 @@
           "value": 3,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum front yard: 3 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -721,9 +858,9 @@
           "value": 4.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum front yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -731,9 +868,9 @@
           "value": 3,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum front yard: 3 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -741,9 +878,9 @@
           "value": 4.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum front yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -751,9 +888,9 @@
           "value": 3,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum front yard: 3 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -761,9 +898,9 @@
           "value": 4.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum front yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -771,19 +908,29 @@
           "value": 3,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum front yard: 3 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
-          "when": "zone == 'Table 7-7' && typology == 'townhouse'",
+          "when": "zone == 'RT1' && typology == 'townhouse'",
           "value": 4.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Table 7-7 (by-law pp. 101 to 108)",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
             "text": "Minimum front yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum front yard: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         }
       ]
@@ -813,9 +960,10 @@
             "R1D",
             "R1E",
             "RE",
-            "Table 7-7"
+            "RT1",
+            "RT2"
           ],
-          "description": "Residential zone. 'Table 7-7' stands for the zones that allow street townhouses, whose names were not in the pages read."
+          "description": "Residential zone. RT1 and RT2 allow street townhouses."
         },
         {
           "name": "typology",
@@ -826,24 +974,29 @@
             "townhouse"
           ],
           "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        },
+        {
+          "name": "lane",
+          "type": "boolean",
+          "description": "Whether the lot is reached by a rear lane."
         }
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Section 7 tables (by-law pp. 101 to 108)",
+        "clause": "Tables 7-3, 7-4, 7-5 and 7-7 (by-law pp. 109 to 116)",
         "text": "Minimum rear yard setback by zone and building type.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
-      "status": "open-question",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RE' && typology == 'detached'",
           "value": 15,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum rear yard: 15 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -851,9 +1004,19 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1A' && typology == 'detached' && lane",
+          "value": 13,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum rear yard, lot reached by a lane: 13 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -861,9 +1024,19 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1B' && typology == 'detached' && lane",
+          "value": 13,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum rear yard, lot reached by a lane: 13 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -871,9 +1044,19 @@
           "value": 12,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum rear yard: 12 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1C' && typology == 'detached' && lane",
+          "value": 13,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum rear yard, lot reached by a lane: 13 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -881,9 +1064,19 @@
           "value": 9,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum rear yard: 9 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1D' && typology == 'detached' && lane",
+          "value": 13,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum rear yard, lot reached by a lane: 13 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -891,9 +1084,19 @@
           "value": 12,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum rear yard: 12 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1E' && typology == 'detached' && lane",
+          "value": 13,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum rear yard, lot reached by a lane: 13 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -901,9 +1104,9 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -911,9 +1114,19 @@
           "value": 6,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum rear yard: 6 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R2A' && typology == 'detached' && lane",
+          "value": 13,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum rear yard, lot reached by a lane: 13 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -921,9 +1134,19 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'detached' && lane",
+          "value": 13,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum rear yard, lot reached by a lane: 13 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -931,9 +1154,9 @@
           "value": 6,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum rear yard: 6 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -941,9 +1164,9 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -951,9 +1174,9 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -961,9 +1184,9 @@
           "value": 6,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum rear yard: 6 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -971,9 +1194,9 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -981,9 +1204,19 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R4' && typology == 'semi-detached' && lane",
+          "value": 15,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum rear yard, lot reached by a lane: 15 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -991,9 +1224,19 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R4A' && typology == 'semi-detached' && lane",
+          "value": 13,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum rear yard, lot reached by a lane: 13 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1001,9 +1244,19 @@
           "value": 6,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum rear yard: 6 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R5' && typology == 'semi-detached' && lane",
+          "value": 15,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum rear yard, lot reached by a lane: 15 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1011,9 +1264,19 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R5A' && typology == 'semi-detached' && lane",
+          "value": 13,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum rear yard, lot reached by a lane: 13 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1021,19 +1284,49 @@
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
-          "when": "zone == 'Table 7-7' && typology == 'townhouse'",
+          "when": "zone == 'RT1' && typology == 'townhouse' && lane",
+          "value": 15,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum rear yard, lot reached by a lane: 15 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT1' && typology == 'townhouse'",
           "value": 7.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Table 7-7 (by-law pp. 101 to 108)",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
             "text": "Minimum rear yard: 7.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse' && lane",
+          "value": 15,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum rear yard, lot reached by a lane: 15 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum rear yard: 7.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         }
       ]
@@ -1063,9 +1356,10 @@
             "R1D",
             "R1E",
             "RE",
-            "Table 7-7"
+            "RT1",
+            "RT2"
           ],
-          "description": "Residential zone. 'Table 7-7' stands for the zones that allow street townhouses, whose names were not in the pages read."
+          "description": "Residential zone. RT1 and RT2 allow street townhouses."
         },
         {
           "name": "typology",
@@ -1080,20 +1374,20 @@
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Section 7 tables (by-law pp. 101 to 108)",
+        "clause": "Tables 7-3, 7-4, 7-5 and 7-7 (by-law pp. 109 to 116)",
         "text": "Minimum side yard setback by zone and building type.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
-      "status": "open-question",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RE' && typology == 'detached'",
           "value": 4.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum interior side yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1101,9 +1395,9 @@
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1111,9 +1405,9 @@
           "value": 1.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum interior side yard: 1.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1121,9 +1415,9 @@
           "value": 1.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum interior side yard: 1.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1131,9 +1425,9 @@
           "value": 1.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum interior side yard: 1.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1141,9 +1435,9 @@
           "value": 1.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum interior side yard: 1.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1151,9 +1445,9 @@
           "value": 1.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Minimum interior side yard: 1.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1161,9 +1455,9 @@
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1171,9 +1465,9 @@
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1181,9 +1475,9 @@
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1191,9 +1485,9 @@
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1201,59 +1495,64 @@
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "0.6 m is allowed where the neighbouring side yard is 1.2 m or more. Plot uses 1.2 m."
         },
         {
           "when": "zone == 'R4A' && typology == 'detached'",
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "0.6 m is allowed where the neighbouring side yard is 1.2 m or more. Plot uses 1.2 m."
         },
         {
           "when": "zone == 'R5' && typology == 'detached'",
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "0.6 m is allowed where the neighbouring side yard is 1.2 m or more. Plot uses 1.2 m."
         },
         {
           "when": "zone == 'R5A' && typology == 'detached'",
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "0.6 m is allowed where the neighbouring side yard is 1.2 m or more. Plot uses 1.2 m."
         },
         {
           "when": "zone == 'R4' && typology == 'semi-detached'",
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "0.6 m is allowed where the neighbouring side yard is 1.2 m or more. Plot uses 1.2 m."
         },
         {
           "when": "zone == 'R4A' && typology == 'semi-detached'",
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1261,29 +1560,182 @@
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "0.6 m is allowed where the neighbouring side yard is 1.2 m or more. Plot uses 1.2 m."
         },
         {
           "when": "zone == 'R5A' && typology == 'semi-detached'",
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "0.6 m is allowed where the neighbouring side yard is 1.2 m or more. Plot uses 1.2 m."
         },
         {
-          "when": "zone == 'Table 7-7' && typology == 'townhouse'",
+          "when": "zone == 'RT1' && typology == 'townhouse'",
           "value": 1.2,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Table 7-7 (by-law pp. 101 to 108)",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
             "text": "Minimum interior side yard: 1.2 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum interior side yard: 1.2 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.walkway.min",
+      "title": "Minimum side yard beside a walkway",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R4A",
+            "R5",
+            "R5A",
+            "R4",
+            "R3",
+            "R3A",
+            "R2",
+            "R2A",
+            "R1",
+            "R1A",
+            "R1B",
+            "R1C",
+            "R1D",
+            "R1E",
+            "RE",
+            "RT1",
+            "RT2"
+          ],
+          "description": "Residential zone. RT1 and RT2 allow street townhouses."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Footnotes to Tables 7-3 to 7-7 (by-law pp. 109 to 116)",
+        "text": "The minimum interior side yard shall be 3.5 m where the interior side lot line abuts a walkway, greenway, or stormwater management facility.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "The minimum interior side yard shall be 3.5 m where the interior side lot line abuts a walkway, greenway, or stormwater management facility.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1A' && typology == 'detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "The minimum interior side yard shall be 3.5 m where the interior side lot line abuts a walkway, greenway, or stormwater management facility.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1B' && typology == 'detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "The minimum interior side yard shall be 3.5 m where the interior side lot line abuts a walkway, greenway, or stormwater management facility.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "The minimum interior side yard shall be 3.5 m where the interior side lot line abuts a walkway, greenway, or stormwater management facility.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R3A' && typology == 'detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "The minimum interior side yard shall be 3.5 m where the interior side lot line abuts a walkway, greenway, or stormwater management facility.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R4' && typology == 'semi-detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "The minimum interior side yard shall be 3.5 m where the interior side lot line abuts a walkway, greenway, or stormwater management facility.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R5' && typology == 'semi-detached'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "The minimum interior side yard shall be 3.5 m where the interior side lot line abuts a walkway, greenway, or stormwater management facility.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT1' && typology == 'townhouse'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "The minimum interior side yard shall be 3.5 m where the interior side lot line abuts a walkway, greenway, or stormwater management facility.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "The minimum interior side yard shall be 3.5 m where the interior side lot line abuts a walkway, greenway, or stormwater management facility.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         }
       ]
@@ -1313,9 +1765,298 @@
             "R1D",
             "R1E",
             "RE",
-            "Table 7-7"
+            "RT1",
+            "RT2"
           ],
-          "description": "Residential zone. 'Table 7-7' stands for the zones that allow street townhouses, whose names were not in the pages read."
+          "description": "Residential zone. RT1 and RT2 allow street townhouses."
+        },
+        {
+          "name": "typology",
+          "type": "string",
+          "enum": [
+            "detached",
+            "semi-detached",
+            "townhouse"
+          ],
+          "description": "Building type on the lot. A semi-detached lot is one half of the house, on its own lot; a townhouse lot holds one dwelling unit fronting a street."
+        },
+        {
+          "name": "lane",
+          "type": "boolean",
+          "description": "Whether the lot is reached by a rear lane."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Tables 7-3, 7-4, 7-5 and 7-7 (by-law pp. 109 to 116)",
+        "text": "Minimum side yard abutting a street (corner lot) by zone and building type.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RE' && typology == 'detached'",
+          "value": 10,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum exterior side yard: 10 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1' && typology == 'detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1A' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1B' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1C' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1D' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R1E' && typology == 'detached'",
+          "value": 9,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum exterior side yard: 9 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R2' && typology == 'detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R2A' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R3' && typology == 'detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R3A' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R4' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law p. 112)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R4A' && typology == 'detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law p. 112)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R5' && typology == 'detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law p. 112)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R5A' && typology == 'detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law p. 112)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R4' && typology == 'semi-detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R4A' && typology == 'semi-detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R5' && typology == 'semi-detached'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum exterior side yard: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'R5A' && typology == 'semi-detached'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum exterior side yard: 2.4 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT1' && typology == 'townhouse' && lane",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum exterior side yard, lot reached by a lane: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT1' && typology == 'townhouse'",
+          "value": 3,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum exterior side yard: 3 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "The table gives 2.4 m and its footnote gives 3.0 m beside a road, lane or sight triangle. Plot uses 3.0 m."
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse' && lane",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum exterior side yard, lot reached by a lane: 4.5 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse'",
+          "value": 3,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum exterior side yard: 3 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "The table gives 2.4 m and its footnote gives 3.0 m beside a road, lane or sight triangle. Plot uses 3.0 m."
+        }
+      ]
+    },
+    {
+      "id": "lot.setback.garage.min",
+      "title": "Minimum setback of the garage from the street line",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string",
+          "enum": [
+            "R4A",
+            "R5",
+            "R5A",
+            "R4",
+            "R3",
+            "R3A",
+            "R2",
+            "R2A",
+            "R1",
+            "R1A",
+            "R1B",
+            "R1C",
+            "R1D",
+            "R1E",
+            "RE",
+            "RT1",
+            "RT2"
+          ],
+          "description": "Residential zone. RT1 and RT2 allow street townhouses."
         },
         {
           "name": "typology",
@@ -1330,210 +2071,210 @@
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Section 7 tables (by-law pp. 101 to 108)",
-        "text": "Minimum side yard abutting a street (corner lot) by zone and building type.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "clause": "Tables 7-3, 7-4, 7-5 and 7-7 (by-law pp. 109 to 116)",
+        "text": "Minimum setback of the garage from the street line by zone and building type.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
-      "status": "open-question",
+      "status": "verified",
       "cases": [
         {
-          "when": "zone == 'RE' && typology == 'detached'",
-          "value": 10,
-          "citation": {
-            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 10 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
-        },
-        {
           "when": "zone == 'R1' && typology == 'detached'",
-          "value": 2.4,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 2.4 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R1A' && typology == 'detached'",
-          "value": 4.5,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R1B' && typology == 'detached'",
-          "value": 4.5,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R1C' && typology == 'detached'",
-          "value": 4.5,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R1D' && typology == 'detached'",
-          "value": 4.5,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R1E' && typology == 'detached'",
-          "value": 9,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 9 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-3 (by-law p. 109)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R2' && typology == 'detached'",
-          "value": 2.4,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 2.4 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R2A' && typology == 'detached'",
-          "value": 4.5,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R3' && typology == 'detached'",
-          "value": 2.4,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 2.4 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R3A' && typology == 'detached'",
-          "value": 4.5,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-4 (by-law p. 111)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R4' && typology == 'detached'",
-          "value": 4.5,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-5 (by-law p. 112)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R4A' && typology == 'detached'",
-          "value": 2.4,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 2.4 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-5 (by-law p. 112)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R5' && typology == 'detached'",
-          "value": 4.5,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-5 (by-law p. 112)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R5A' && typology == 'detached'",
-          "value": 2.4,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 2.4 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-5 (by-law p. 112)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R4' && typology == 'semi-detached'",
-          "value": 4.5,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R4A' && typology == 'semi-detached'",
-          "value": 2.4,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 2.4 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R5' && typology == 'semi-detached'",
-          "value": 4.5,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 4.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
           "when": "zone == 'R5A' && typology == 'semi-detached'",
-          "value": 2.4,
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 2.4 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
-          "when": "zone == 'Table 7-7' && typology == 'townhouse'",
-          "value": 2.4,
+          "when": "zone == 'RT1' && typology == 'townhouse'",
+          "value": 5.7,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Table 7-7 (by-law pp. 101 to 108)",
-            "text": "Minimum exterior side yard: 2.4 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse'",
+          "value": 5.7,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Minimum garage setback: 5.7 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         }
       ]
@@ -1563,9 +2304,10 @@
             "R1D",
             "R1E",
             "RE",
-            "Table 7-7"
+            "RT1",
+            "RT2"
           ],
-          "description": "Residential zone. 'Table 7-7' stands for the zones that allow street townhouses, whose names were not in the pages read."
+          "description": "Residential zone. RT1 and RT2 allow street townhouses."
         },
         {
           "name": "typology",
@@ -1580,20 +2322,20 @@
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Section 7 tables (by-law pp. 101 to 108)",
+        "clause": "Tables 7-3, 7-4, 7-5 and 7-7 (by-law pp. 109 to 116)",
         "text": "Maximum lot coverage by zone and building type.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
-      "status": "open-question",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'R1A' && typology == 'detached'",
           "value": 40,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum lot coverage: 40%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1601,9 +2343,9 @@
           "value": 40,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum lot coverage: 40%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1611,9 +2353,9 @@
           "value": 35,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum lot coverage: 35%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1621,9 +2363,9 @@
           "value": 35,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum lot coverage: 35%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1631,19 +2373,20 @@
           "value": 20,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum lot coverage: 20%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "23% where the building is no higher than 9.5 m."
         },
         {
           "when": "zone == 'R2' && typology == 'detached'",
           "value": 50,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Maximum lot coverage: 50%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1651,9 +2394,9 @@
           "value": 55,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Maximum lot coverage: 55%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1661,9 +2404,9 @@
           "value": 50,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Maximum lot coverage: 50%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1671,9 +2414,9 @@
           "value": 55,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Maximum lot coverage: 55%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1681,9 +2424,9 @@
           "value": 55,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Maximum lot coverage: 55%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1691,9 +2434,9 @@
           "value": 55,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Maximum lot coverage: 55%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1701,9 +2444,9 @@
           "value": 60,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Maximum lot coverage: 60%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1711,9 +2454,9 @@
           "value": 60,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Maximum lot coverage: 60%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1721,9 +2464,9 @@
           "value": 55,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Maximum lot coverage: 55%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1731,9 +2474,9 @@
           "value": 55,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Maximum lot coverage: 55%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1741,9 +2484,9 @@
           "value": 60,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Maximum lot coverage: 60%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1751,19 +2494,29 @@
           "value": 60,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Maximum lot coverage: 60%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
-          "when": "zone == 'Table 7-7' && typology == 'townhouse'",
+          "when": "zone == 'RT1' && typology == 'townhouse'",
           "value": 50,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Table 7-7 (by-law pp. 101 to 108)",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
             "text": "Maximum lot coverage: 50%.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse'",
+          "value": 50,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Maximum lot coverage: 50%.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         }
       ]
@@ -1793,9 +2546,10 @@
             "R1D",
             "R1E",
             "RE",
-            "Table 7-7"
+            "RT1",
+            "RT2"
           ],
-          "description": "Residential zone. 'Table 7-7' stands for the zones that allow street townhouses, whose names were not in the pages read."
+          "description": "Residential zone. RT1 and RT2 allow street townhouses."
         },
         {
           "name": "typology",
@@ -1810,20 +2564,20 @@
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Section 7 tables (by-law pp. 101 to 108)",
+        "clause": "Tables 7-3, 7-4, 7-5 and 7-7 (by-law pp. 109 to 116)",
         "text": "Maximum building height by zone and building type.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
-      "status": "open-question",
+      "status": "verified",
       "cases": [
         {
           "when": "zone == 'RE' && typology == 'detached'",
           "value": 9.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum building height: 9.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1831,9 +2585,9 @@
           "value": 9.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum building height: 9.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1841,9 +2595,9 @@
           "value": 9.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum building height: 9.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1851,9 +2605,9 @@
           "value": 11,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum building height: 11 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1861,9 +2615,9 @@
           "value": 9.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum building height: 9.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1871,9 +2625,9 @@
           "value": 11,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum building height: 11 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1881,9 +2635,9 @@
           "value": 11,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-3 (by-law p. 109)",
             "text": "Maximum building height: 11 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1891,9 +2645,9 @@
           "value": 11,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Maximum building height: 11 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1901,19 +2655,20 @@
           "value": 11,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Maximum building height: 11 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "9.5 m where lot coverage is over 40%."
         },
         {
           "when": "zone == 'R3' && typology == 'detached'",
           "value": 9.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Maximum building height: 9.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1921,19 +2676,20 @@
           "value": 11,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-4 (by-law p. 111)",
             "text": "Maximum building height: 11 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "9.5 m where lot coverage is over 40%."
         },
         {
           "when": "zone == 'R4' && typology == 'detached'",
           "value": 11,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Maximum building height: 11 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1941,9 +2697,9 @@
           "value": 9.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Maximum building height: 9.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1951,9 +2707,9 @@
           "value": 11,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Maximum building height: 11 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1961,9 +2717,9 @@
           "value": 9.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law p. 112)",
             "text": "Maximum building height: 9.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1971,9 +2727,9 @@
           "value": 11,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Maximum building height: 11 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1981,9 +2737,9 @@
           "value": 9.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Maximum building height: 9.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
         },
         {
@@ -1991,20 +2747,133 @@
           "value": 11,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Maximum building height: 11 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
-          }
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          },
+          "note": "9.5 m where lot coverage is over 45%."
         },
         {
           "when": "zone == 'R5A' && typology == 'semi-detached'",
           "value": 9.5,
           "citation": {
             "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-            "clause": "Section 7 tables (by-law pp. 101 to 108)",
+            "clause": "Table 7-5 (by-law pp. 112 and 113)",
             "text": "Maximum building height: 9.5 m.",
-            "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
           }
+        },
+        {
+          "when": "zone == 'RT1' && typology == 'townhouse'",
+          "value": 11,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RT2' && typology == 'townhouse'",
+          "value": 11,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "Table 7-7 (by-law pp. 115 and 116)",
+            "text": "Maximum building height: 11 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lot.driveway.width.min",
+      "title": "Minimum driveway width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 6.7.3 (by-law p. 97)",
+        "text": "In a Residential Zone, the minimum width of a driveway shall be 2.6 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "value": 2.6
+    },
+    {
+      "id": "lot.driveway.width.max",
+      "title": "Maximum driveway width",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "frontageRequired",
+          "type": "number",
+          "unit": "m",
+          "description": "Lot frontage."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-11 (by-law p. 97)",
+        "text": "Lot frontage under 6 m: 2.9 m. 6 to 6.99 m: 3.5 m. 7 to 8.99 m: 3.75 m. 9 to 11.99 m: 6.0 m. 12 m or more: 9.0 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "frontageRequired < 6",
+          "value": 2.9
+        },
+        {
+          "when": "frontageRequired < 7",
+          "value": 3.5
+        },
+        {
+          "when": "frontageRequired < 9",
+          "value": 3.75
+        },
+        {
+          "when": "frontageRequired < 12",
+          "value": 6
+        },
+        {
+          "when": "frontageRequired >= 12",
+          "value": 9
+        }
+      ]
+    },
+    {
+      "id": "lot.landscape.driveYard.min",
+      "title": "Minimum landscaped share of the yard with the driveway",
+      "unit": "percent",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "frontageRequired",
+          "type": "number",
+          "unit": "m",
+          "description": "Lot frontage."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 4.19.1 (by-law p. 61)",
+        "text": "Lot frontage from 6.0 to 11.99 m: 33%. 12.0 m or more: 50%. 60% of that must be soft landscape. Under 6.0 m, or with no driveway: 50% soft landscape in the front yard.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "frontageRequired < 6",
+          "value": 50
+        },
+        {
+          "when": "frontageRequired < 12",
+          "value": 33
+        },
+        {
+          "when": "frontageRequired >= 12",
+          "value": 50
         }
       ]
     }

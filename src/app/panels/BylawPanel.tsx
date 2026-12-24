@@ -51,6 +51,7 @@ export function BylawPanel() {
           </select>
         </label>
       )}
+      {preset?.caution && <p className="note" data-testid="caution-note">{preset.caution}</p>}
       {preset?.borrows && <p className="note" data-testid="borrows-note">{preset.borrows}</p>}
       {unconfirmed && <p className="note" data-testid="unconfirmed-note">Some values in this by-law are not confirmed. They guide the layout, but no lot fails on them. Check them with the municipality before relying on them.</p>}
       {combined.error && <p className="note error">{combined.error}</p>}

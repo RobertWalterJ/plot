@@ -4,8 +4,8 @@
   "name": "City of Vaughan: loading spaces",
   "jurisdiction": "City of Vaughan, Ontario",
   "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-  "sourceVersion": "2021 text",
-  "review": "Not confirmed: the 2021 text, read by a separate study; later amendments were not checked. Shown as notes; no plan fails on them.",
+  "sourceVersion": "Office consolidation, February 24, 2026",
+  "review": "Checked on 2026-12-24 against the text of the by-law pages cited. Loading for shops follows the row for commercial uses; a supermarket or hotel has its own row. Some sites are still under appeal and site exceptions can change these values: check the site with the City.",
   "rules": [
     {
       "id": "loading.count.typeA",
@@ -32,9 +32,9 @@
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Tables 6-17 and 6-18",
+        "clause": "Tables 6-17 and 6-18 (by-law pp. 104 and 105)",
         "text": "Commercial floor: 0 to 499 m2 none; 500 to 1,999 one B; 2,000 to 4,999 two B; 5,000 to 9,999 three B; 10,000 to 19,999 one A and three B; 20,000 or more one A, three B and one C. Apartments: 0 to 30 none; 31 to 399 one D; 400 or more one D and one C.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "cases": [
         {
@@ -62,8 +62,8 @@
           "value": 0
         }
       ],
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited. A supermarket of 1,000 m2 or more needs a Type A space."
     },
     {
       "id": "loading.count.typeB",
@@ -90,9 +90,9 @@
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Tables 6-17 and 6-18",
+        "clause": "Tables 6-17 and 6-18 (by-law pp. 104 and 105)",
         "text": "Commercial floor: 0 to 499 m2 none; 500 to 1,999 one B; 2,000 to 4,999 two B; 5,000 to 9,999 three B; 10,000 to 19,999 one A and three B; 20,000 or more one A, three B and one C. Apartments: 0 to 30 none; 31 to 399 one D; 400 or more one D and one C.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "cases": [
         {
@@ -128,8 +128,8 @@
           "value": 0
         }
       ],
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited. A supermarket of 1,000 m2 or more needs a Type A space."
     },
     {
       "id": "loading.count.typeC",
@@ -156,9 +156,9 @@
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Tables 6-17 and 6-18",
+        "clause": "Tables 6-17 and 6-18 (by-law pp. 104 and 105)",
         "text": "Commercial floor: 0 to 499 m2 none; 500 to 1,999 one B; 2,000 to 4,999 two B; 5,000 to 9,999 three B; 10,000 to 19,999 one A and three B; 20,000 or more one A, three B and one C. Apartments: 0 to 30 none; 31 to 399 one D; 400 or more one D and one C.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "cases": [
         {
@@ -182,8 +182,8 @@
           "value": 1
         }
       ],
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.count.typeD",
@@ -210,9 +210,9 @@
       ],
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Tables 6-17 and 6-18",
+        "clause": "Tables 6-17 and 6-18 (by-law pp. 104 and 105)",
         "text": "Commercial floor: 0 to 499 m2 none; 500 to 1,999 one B; 2,000 to 4,999 two B; 5,000 to 9,999 three B; 10,000 to 19,999 one A and three B; 20,000 or more one A, three B and one C. Apartments: 0 to 30 none; 31 to 399 one D; 400 or more one D and one C.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "cases": [
         {
@@ -236,8 +236,8 @@
           "value": 1
         }
       ],
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeA.length",
@@ -246,13 +246,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 17,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeA.width",
@@ -261,13 +261,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 3.5,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeA.height",
@@ -276,13 +276,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 4.4,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeB.length",
@@ -291,13 +291,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 11,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeB.width",
@@ -306,13 +306,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 3.5,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeB.height",
@@ -321,13 +321,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 4.0,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeC.length",
@@ -336,13 +336,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 6,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeC.width",
@@ -351,13 +351,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 3.5,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeC.height",
@@ -366,13 +366,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 3.0,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeD.length",
@@ -381,13 +381,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 13,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeD.width",
@@ -396,13 +396,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 4,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     },
     {
       "id": "loading.typeD.height",
@@ -411,13 +411,13 @@
       "comparator": "min",
       "citation": {
         "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
-        "clause": "Table 6-16",
+        "clause": "Table 6-16 (by-law p. 104)",
         "text": "Type A 3.5 x 17 x 4.4 m, B 3.5 x 11 x 4.0 m, C 3.5 x 6 x 3.0 m, D 4.0 x 13 x 6.1 m.",
-        "url": "https://www.vaughan.ca/sites/default/files/City%20of%20Vaughan%20Comprehensive%20Zoning%20By-law%20001-2021%20FINAL.pdf"
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
       },
       "value": 6.1,
-      "status": "open-question",
-      "notes": "Not confirmed. Later amendments were not checked."
+      "status": "verified",
+      "notes": "Checked on 2026-12-24 against the text of the page cited."
     }
   ]
 }

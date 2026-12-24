@@ -19,7 +19,7 @@ Every value keeps its document, page, link, status, notes, and what it is measur
 
 1. **Split and check.** About half of the lot rows hold several values in one cell. Each becomes one value, checked against its cited page before it becomes a rule.
 2. **Lots.** One zoning set for each town, with its residential zones to choose from.
-   - Vaughan: the 2021 text only, not confirmed. Shown with a warning; no design fails on it.
+   - Vaughan: the consolidation to February 24, 2026, checked against its pages. A warning says that appeals and site exceptions can change the values.
    - Ottawa: zone lot rules not read. Plot asks for them.
 3. **Lot width on pie-shaped lots,** measured by each town's own rule:
 
@@ -30,7 +30,8 @@ Every value keeps its document, page, link, status, notes, and what it is measur
    | Grand Valley | 7.5 m back, parallel to the chord of the front lot line |
    | Clarington, Richmond Hill | 6 m back, parallel to the chord |
    | Kitchener | At the required front yard |
-   | Vaughan, Ottawa | Not found: named in the list of standards, to confirm |
+   | Vaughan | 6.4 m back, square to the lot centreline |
+   | Ottawa | Not found: named in the list of standards, to confirm |
 
 4. **Loading.** Number, size, access and location of loading spaces. Toronto and Clarington are already in Plot. Hamilton has location rules only, and no number or size.
 5. **Waste.** The rules of whoever collects: Durham Region for Clarington, Region of Waterloo for Kitchener, Dufferin County for Grand Valley, otherwise the municipality. Hamilton's 2026 requirements are not confirmed, so the set Plot has now changes from guideline to not confirmed.

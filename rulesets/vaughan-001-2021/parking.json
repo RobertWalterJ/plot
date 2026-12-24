@@ -1,0 +1,266 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "vaughan-001-2021/parking",
+  "name": "Vaughan Comprehensive Zoning By-law 001-2021: parking space and aisle sizes",
+  "jurisdiction": "City of Vaughan, Ontario",
+  "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+  "sourceVersion": "Office consolidation, February 24, 2026",
+  "sourceUrl": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021",
+  "review": "Checked on 2026-12-24 against the text of the by-law pages cited. Some sites are still under appeal and site exceptions can change these values: check the site with the City. Not loaded: numbers of spaces by use (Table 6-2).",
+  "rules": [
+    {
+      "id": "parking.driveAisle.width",
+      "title": "Drive aisle width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "stallAngle",
+          "type": "number",
+          "unit": "degrees",
+          "description": "Parking angle."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 6.6.1 and Table 6-10 (by-law p. 96)",
+        "text": "Two directions: 6.0 m. One direction, by parking angle: 60 to 90 degrees 6.0 m, 45 to 59 degrees 5.0 m, 44 degrees or less 4.0 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "notes": "The narrower aisles are for one direction of traffic. Two directions need 6.0 m at any angle.",
+      "cases": [
+        {
+          "when": "stallAngle >= 60 && stallAngle <= 90",
+          "value": 6
+        },
+        {
+          "when": "stallAngle >= 45 && stallAngle < 60",
+          "value": 5
+        },
+        {
+          "when": "stallAngle >= 0 && stallAngle < 45",
+          "value": 4
+        }
+      ]
+    },
+    {
+      "id": "parking.space.length",
+      "title": "Parking space length",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "parallel",
+          "type": "boolean",
+          "description": "Whether the space is parallel to the aisle."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-1 (by-law pp. 79 and 80)",
+        "text": "90 degrees: 2.7 x 5.7 m. 45 degrees and tandem: 2.7 x 6.0 m. Parallel: 2.5 x 6.7 m, end spaces 7.3 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "parallel",
+          "value": 6.7
+        },
+        {
+          "when": "!parallel",
+          "value": 5.7
+        }
+      ],
+      "notes": "Tandem and 45 degree spaces need 6.0 m, and parallel end spaces 7.3 m."
+    },
+    {
+      "id": "parking.space.width",
+      "title": "Parking space width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "parallel",
+          "type": "boolean",
+          "description": "Whether the space is parallel to the aisle."
+        },
+        {
+          "name": "aisleWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Drive aisle width. This by-law does not use it."
+        },
+        {
+          "name": "obstructedSides",
+          "type": "number",
+          "description": "Sides with an obstruction (0 to 2)."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-1 and s. 6.3.3 (by-law pp. 79 and 80)",
+        "text": "2.7 m, or 2.5 m for a parallel space. Where a space is obstructed on one or both sides, its width must be increased by 0.3 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "parallel",
+          "expr": "2.5 + (obstructedSides > 0 ? 0.3 : 0)"
+        },
+        {
+          "when": "!parallel",
+          "expr": "2.7 + (obstructedSides > 0 ? 0.3 : 0)"
+        }
+      ]
+    },
+    {
+      "id": "parking.space.verticalClearance",
+      "title": "Parking space vertical clearance",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 6.3.2 (by-law p. 80)",
+        "text": "The minimum vertical clearance of a parking space shall be 2.0 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "value": 2
+    },
+    {
+      "id": "parking.accessible.length",
+      "title": "Accessible parking space length",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "parallel",
+          "type": "boolean",
+          "description": "Whether the space is parallel to the aisle."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-3 (by-law p. 90)",
+        "text": "Type A 3.4 x 5.7 m, Type B 2.4 x 5.7 m, each with an access aisle of 1.5 x 5.7 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "parallel || !parallel",
+          "value": 5.7
+        }
+      ]
+    },
+    {
+      "id": "parking.accessible.width",
+      "title": "Accessible parking space width, Type A",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "parallel",
+          "type": "boolean",
+          "description": "Whether the space is parallel to the aisle."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-3 (by-law p. 90)",
+        "text": "Type A 3.4 m wide, Type B 2.4 m wide.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "parallel || !parallel",
+          "value": 3.4
+        }
+      ],
+      "notes": "Half of the accessible spaces may be Type B, 2.4 m wide."
+    },
+    {
+      "id": "parking.accessible.verticalClearance",
+      "title": "Accessible parking space vertical clearance",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-3 (by-law p. 90)",
+        "text": "Minimum vertical clearance 2.0 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "value": 2
+    },
+    {
+      "id": "parking.accessible.barrierFreeAisle.width",
+      "title": "Access aisle width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-3 (by-law p. 90)",
+        "text": "Minimum barrier-free access aisle width 1.5 m. It may be shared by two spaces.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "value": 1.5
+    },
+    {
+      "id": "parking.accessible.count.shareOfProvided",
+      "title": "Accessible parking spaces, by spaces provided",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Use served. This by-law sets one table for all."
+        },
+        {
+          "name": "spacesProvided",
+          "type": "number",
+          "description": "Parking spaces provided."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-4 (by-law p. 91)",
+        "text": "12 or less: 1. 13 to 100: 4%. 101 to 200: 1 plus 3%. 201 to 1,000: 2 plus 2%. Over 1,000: 11 plus 1%. Fractions are rounded up.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "spacesProvided <= 0",
+          "value": 0
+        },
+        {
+          "when": "spacesProvided <= 12",
+          "value": 1
+        },
+        {
+          "when": "spacesProvided <= 100",
+          "expr": "spacesProvided * 4 / 100"
+        },
+        {
+          "when": "spacesProvided <= 200",
+          "expr": "1 + spacesProvided * 3 / 100"
+        },
+        {
+          "when": "spacesProvided <= 1000",
+          "expr": "2 + spacesProvided * 2 / 100"
+        },
+        {
+          "when": "spacesProvided > 1000",
+          "expr": "11 + spacesProvided / 100"
+        }
+      ]
+    }
+  ]
+}

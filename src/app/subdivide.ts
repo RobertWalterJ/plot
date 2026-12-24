@@ -460,7 +460,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     return {
       blocks: jobs.map((j) => j.polygon), row: q.row, typologies: inZones(rules, jobs[0]!.rows ? [mainRowType(q.typologies)] : own?.typologies ?? q.typologies), mixBasis: own?.mixBasis ?? q.mixBasis, rules, mode: b.mode,
       resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio,
-      exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), lotLineOverrides: q.lotLineOverrides, cache,
+      exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides, cache,
       openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && OPEN_LAND.includes(r.use)).map((r) => r.polygon),
     };
   };
@@ -532,7 +532,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const layout = patternLayout({
       blocks: jobs.map((j) => j.polygon), row: q.row, typologies: inZones(rules, q.typologies), mixBasis: q.mixBasis, rules, mode: b.mode,
       resolveOptions, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, network,
-      exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), lotLineOverrides: q.lotLineOverrides,
+      exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides,
       tod: { station: pr!.station!, coreDistance: t.coreDistance, edgeDistance: t.edgeDistance, apartmentDistance: t.apartmentDistance, coreMix: t.coreMix, edgeMix: t.edgeMix },
       massing: pr!.massing,
     });

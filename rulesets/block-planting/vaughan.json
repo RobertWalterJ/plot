@@ -1,0 +1,126 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "block-planting/vaughan",
+  "name": "City of Vaughan: planting inside blocks",
+  "jurisdiction": "City of Vaughan, Ontario",
+  "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+  "sourceVersion": "Office consolidation, February 24, 2026",
+  "sourceUrl": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021",
+  "review": "Checked on 2026-12-24 against the text of the by-law pages cited. Where zones differ the largest value is used, and the text names the zones. Some sites are still under appeal and site exceptions can change these values: check the site with the City.",
+  "rules": [
+    {
+      "id": "planting.share.min",
+      "title": "Landscaped share of the lot",
+      "unit": "percent",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Tables 7-8, 8-3 and 9-3 (by-law pp. 117, 126 and 139)",
+        "text": "RM zones 10%. LMU, GMU, CMU and EMU 10%; none stated for MMU and HMU. GC, NC and SC 10%, CC 20%.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 20
+        },
+        {
+          "when": "use == 'mixed_use'",
+          "value": 10
+        },
+        {
+          "when": "use == 'apartment'",
+          "value": 10
+        },
+        {
+          "when": "use == 'townhouse'",
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": "planting.strip.street",
+      "title": "Planted strip along a street",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Tables 7-8, 8-3 and 9-3 (by-law pp. 117, 126 and 139)",
+        "text": "RM and commercial zones 3.0 m. LMU, GMU and CMU 3.5 m; MMU, HMU and EMU 5.0 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 3
+        },
+        {
+          "when": "use == 'mixed_use'",
+          "value": 5
+        },
+        {
+          "when": "use == 'apartment'",
+          "value": 3
+        },
+        {
+          "when": "use == 'townhouse'",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "planting.strip.houses",
+      "title": "Planted strip beside houses",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "use",
+          "type": "string",
+          "description": "Kind of block: 'commercial', 'mixed_use', 'apartment' or 'townhouse'. Other kinds have no case, so no rule."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Tables 7-8, 8-3 and 9-3 (by-law pp. 117, 126 and 139)",
+        "text": "RM and mixed-use zones 3.0 m. GC, NC and SC 6.0 m, CC 4.5 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "use == 'commercial'",
+          "value": 6
+        },
+        {
+          "when": "use == 'mixed_use'",
+          "value": 3
+        },
+        {
+          "when": "use == 'apartment'",
+          "value": 3
+        },
+        {
+          "when": "use == 'townhouse'",
+          "value": 3
+        }
+      ]
+    }
+  ]
+}

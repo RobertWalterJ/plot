@@ -283,8 +283,10 @@ function fit(site: Site, shape: Shape, garage: Side, p: HouseParams): Spot | nul
       // A shared wall stands on its line. A corner house keeps its extra yard on the street side.
       // Else it stands in the middle, or against a side yard where only that lets the driveway reach the street.
       for (const x of lone ? [party.left ? r[0] : r[1]] : streetSide ? [streetSide === 'left' ? r[1] : r[0]] : [(r[0] + r[1]) / 2, r[0], r[1]]) {
-        if (y < lineAhead(site.ahead[i]!, x, x + shape.width) + back - HAIR) continue;
-        const spot: Spot = { shape, frame: i, y, x, flip }, way = driveWay(site, spot, p);
+        // A hair short of the full distance from the street, the house moves back to it.
+        const least = lineAhead(site.ahead[i]!, x, x + shape.width) + back;
+        if (y < least - HAIR) continue;
+        const spot: Spot = { shape, frame: i, y: Math.max(y, least), x, flip }, way = driveWay(site, spot, p);
         if (!way || !clearOfHoles(site, spot)) continue;
         best = way === 'straight' ? spot : { ...spot, drive: way };
         return;
@@ -315,7 +317,9 @@ function fitJoined(site: Site, type: Type, plan: Plan, widest: number, garage: S
       const shape = shapeOf(width, type, plan, site.lot.frontage, p, corner), r = shape && room(env, shape, y, garage === 'right');
       if (!shape || !r) continue;
       const spot: Spot = { shape, frame: i, y, x: site.party.left ? r[0] : site.party.right ? r[1] : (r[0] + r[1]) / 2, flip: garage === 'right' };
-      if (y < lineAhead(site.ahead[i]!, spot.x, spot.x + width) + back - HAIR) continue;
+      const least = lineAhead(site.ahead[i]!, spot.x, spot.x + width) + back;
+      if (y < least - HAIR) continue;
+      spot.y = Math.max(y, least);
       const way = driveWay(site, spot, p);
       if (way && clearOfHoles(site, spot)) best = way === 'straight' ? spot : { ...spot, drive: way };
     }

@@ -11,7 +11,7 @@ export function zonesFor(rules: LoadedRuleset, t: Typology): string[] {
   return zones.filter((zone) => {
     try {
       return !!resolveIfApplicable(rules, 'lot.frontage.min', {
-        zone, typology: t.kind, position: 'interior', labelFrontage: t.labelFrontage ?? 0, labelArea: t.labelArea ?? 0,
+        zone, typology: t.kind, position: 'interior', lane: false, labelFrontage: t.labelFrontage ?? 0, labelArea: t.labelArea ?? 0,
         individualDriveway: t.individualDriveway ?? true, overlayCoverage: t.overlayCoverage ?? 0,
       });
     } catch { return false; }

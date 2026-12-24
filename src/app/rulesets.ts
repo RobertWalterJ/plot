@@ -13,6 +13,8 @@ export interface Preset {
   town?: string;
   /** What this preset takes from another municipality's by-law because its own is not loaded, said to the user. */
   borrows?: string;
+  /** What can change this by-law's values on a site, such as appeals and exceptions. */
+  caution?: string;
   /** A user-entered ruleset kept in the browser (files is empty). */
   custom?: boolean;
 }

@@ -11,7 +11,7 @@ import { townhouseBlock, townhouseParams } from '../../src/principles/townhouseB
 import { wasteRules } from '../../src/principles/waste.ts';
 
 const town = (id: string) => loadRuleset(JSON.parse(readFileSync(new URL(`../../rulesets/site-services/${id}.json`, import.meta.url), 'utf8')));
-const base = serviceRules(), oakville = serviceRules(town('oakville')), brampton = serviceRules(town('brampton')), hamilton = serviceRules(town('hamilton'));
+const base = serviceRules(), oakville = serviceRules(town('oakville')), brampton = serviceRules(town('brampton')), hamilton = serviceRules(town('hamilton')), vaughan = serviceRules(town('vaughan'));
 // Synthetic: a street 20 m wide along y = 0, land north of it.
 const street = { points: [pt(-200, 0), pt(400, 0)], width: 20 }, side = { points: [pt(-9, -50), pt(-9, 300)], width: 18 }, up = pt(0, 1), east = pt(1, 0);
 const status = (c: readonly { item: string; status: string }[], i: string) => c.find((x) => x.item === i)?.status;
@@ -70,6 +70,13 @@ describe('yards for waste and loading', () => {
   const block = rect(0, 10, 80, 90), bodies = [rect(20, 30, 60, 50)], streets = [street, side], front = rect(30, 14, 36, 18), flank = rect(4, 60, 10, 64), back = rect(40, 70, 46, 74);
   const q = { block, bodies, streets, loading: [], near: [], shared: true };
   it('tells the front yard, the flankage yard and the rest apart', () => expect([front, flank, back].map((p) => yardOf(p, bodies, streets, block))).toEqual(['front', 'flankage', null]));
+  it('holds an enclosure to the distances a by-law sets from the lot lines and from homes', () => {
+    const near = [rect(0, 100, 80, 140)], at = (e: ReturnType<typeof rect>) => { const c = checkYards({ ...q, near, enclosures: [e] }, vaughan); return [status(c, 'enclosureLine'), status(c, 'enclosureHomes')]; };
+    expect(at(rect(74, 52, 78, 56))).toEqual(['below', 'meets']);
+    expect(at(back)).toEqual(['meets', 'below']);
+    expect(at(rect(40, 60, 46, 64))).toEqual(['meets', 'meets']);
+    expect(checkYards({ ...q, near, enclosures: [back] }, brampton).some((c) => c.item === 'enclosureLine')).toBe(false);
+  });
   it('fails a by-law in force, notes one under appeal, and asks for a municipality where none is chosen', () => {
     const law = checkYards({ ...q, enclosures: [front] }, oakville).find((c) => c.item === 'enclosureYard')!;
     expect([law.status, law.basis, law.violation?.provided]).toEqual(['below', 'by-law', 1]);

@@ -18,8 +18,8 @@ export function Source({ c }: { c: Citation }) {
 
 const UNIT: Record<string, string> = { m: ' m', m2: ' m\u00b2', percent: '%' };
 const ROWS: [string, string][] = [
-  ['lot.frontage.min', ''], ['lot.frontage.min', 'end'], ['lot.frontage.min', 'corner'], ['lot.area.min', ''], ['lot.setback.front.min', ''], ['lot.setback.garage.min', ''],
-  ['lot.setback.side.min', ''], ['lot.setback.sideStreet.min', ''], ['lot.setback.rear.min', ''], ['lot.coverage.max', ''], ['lot.landscape.min', ''], ['lot.height.max', ''],
+  ['lot.frontage.min', ''], ['lot.frontage.min', 'end'], ['lot.frontage.min', 'corner'], ['lot.frontage.min', 'lane'], ['lot.area.min', ''], ['lot.setback.front.min', ''], ['lot.setback.garage.min', ''],
+  ['lot.setback.side.min', ''], ['lot.setback.walkway.min', ''], ['lot.setback.sideStreet.min', ''], ['lot.setback.rear.min', ''], ['lot.setback.rear.min', 'lane'], ['lot.driveway.width.min', ''], ['lot.driveway.width.max', ''], ['lot.landscape.driveYard.min', ''], ['lot.coverage.max', ''], ['lot.landscape.min', ''], ['lot.height.max', ''],
 ];
 
 /** The by-law's values for one home type and its zone, each with where it is written. */
@@ -30,10 +30,10 @@ export function lotStandards(rules: LoadedRuleset, t: Parameters<typeof frontage
   for (const [id, at] of ROWS) {
     if (!rules.rules.has(id)) continue;
     try {
-      const r = resolveIfApplicable(rules, id, { ...ctx, ...(at ? { position: at } : {}), frontageRequired: fr, neighbourAverage: 0, adjacentLotFrontsSideStreet: true, lotDepth: t.targetDepth ?? 0 }, { settings });
-      if (!r || (at && r.value === fr)) continue;
+      const r = resolveIfApplicable(rules, id, { ...ctx, ...(at === 'lane' ? { lane: true } : at ? { position: at } : {}), frontageRequired: fr, neighbourAverage: 0, adjacentLotFrontsSideStreet: true, lotDepth: t.targetDepth ?? 0 }, { settings });
+      if (!r || (at && r.value === out.find((x) => x.r.ruleId === id)?.r.value)) continue;
       const rule = rules.rules.get(id)!.rule, note = (r.caseIndex !== undefined && rule.cases?.[r.caseIndex]?.note) || rule.notes;
-      out.push({ label: r.title + (at ? at === 'end' ? ', end unit' : ', corner lot' : ''), r, ...(note ? { note } : {}) });
+      out.push({ label: r.title + (at ? { end: ', end unit', corner: ', corner lot', lane: ', on a rear lane' }[at] ?? '' : ''), r, ...(note ? { note } : {}) });
     } catch { /* a rule that asks for something not known here is left out */ }
   }
   return out;

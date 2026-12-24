@@ -13,7 +13,7 @@ export interface FrontageRange {
 
 /** Inputs the lot generator gives the frontage rule for a typology. */
 export const frontageInputs = (t: Typology) => ({
-  zone: t.zone, typology: t.kind, position: 'interior', labelFrontage: t.labelFrontage ?? 0, labelArea: t.labelArea ?? 0,
+  zone: t.zone, typology: t.kind, position: 'interior', lane: false, labelFrontage: t.labelFrontage ?? 0, labelArea: t.labelArea ?? 0,
   individualDriveway: t.individualDriveway ?? true, overlayCoverage: t.overlayCoverage ?? 0,
 });
 

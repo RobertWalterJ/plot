@@ -1,0 +1,124 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "site-services/vaughan",
+  "name": "City of Vaughan: waste enclosures and school sites",
+  "jurisdiction": "City of Vaughan, Ontario",
+  "document": "City of Vaughan Comprehensive Zoning By-law 001-2021, and York Region District School Board policy on school sites",
+  "sourceVersion": "Office consolidation, February 24, 2026",
+  "sourceUrl": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021",
+  "review": "Waste enclosure rules checked on 2026-12-24 against the by-law page cited. School site sizes are those of the York Region board, read by a separate research session. No fire route sizes were found: ask the City. Some sites are still under appeal and site exceptions can change these values: check the site with the City.",
+  "rules": [
+    {
+      "id": "services.enclosure.front",
+      "title": "Waste enclosures in the front yard",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 4.24 (by-law p. 63)",
+        "text": "A waste storage enclosure shall be prohibited in any part of a front yard and exterior side yard.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "value": 0
+    },
+    {
+      "id": "services.enclosure.flankage",
+      "title": "Waste enclosures in the exterior side yard",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 4.24 (by-law p. 63)",
+        "text": "A waste storage enclosure shall be prohibited in any part of a front yard and exterior side yard.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "value": 0
+    },
+    {
+      "id": "services.enclosure.lotLine",
+      "title": "Waste enclosure: distance from a lot line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 4.24 (by-law p. 63)",
+        "text": "A waste storage enclosure shall be set back at least 3.0 m from any lot line.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "value": 3
+    },
+    {
+      "id": "services.enclosure.homes",
+      "title": "Waste enclosure: distance from a residential zone",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 4.24 (by-law p. 63)",
+        "text": "A waste storage enclosure shall be located no closer than 30.0 m from any lot line abutting a Residential zone.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "value": 30
+    },
+    {
+      "id": "services.school.elementary.area",
+      "title": "Elementary school: site area",
+      "unit": "ha",
+      "comparator": "min",
+      "citation": {
+        "document": "York Region District School Board, policy on school sites",
+        "clause": "web page",
+        "text": "2.4 ha.",
+        "url": "https://www2.yrdsb.ca/node/3105"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.school.elementary.frontage",
+      "title": "Elementary school: street frontage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "York Region District School Board, policy on school sites",
+        "clause": "web page",
+        "text": "140 m.",
+        "url": "https://www2.yrdsb.ca/node/3105"
+      },
+      "value": 140,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.school.secondary.area",
+      "title": "Secondary school: site area",
+      "unit": "ha",
+      "comparator": "min",
+      "citation": {
+        "document": "York Region District School Board, policy on school sites",
+        "clause": "web page",
+        "text": "6.47 ha.",
+        "url": "https://www2.yrdsb.ca/node/3105"
+      },
+      "value": 6.47,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.school.secondary.frontage",
+      "title": "Secondary school: street frontage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "York Region District School Board, policy on school sites",
+        "clause": "web page",
+        "text": "200 m.",
+        "url": "https://www2.yrdsb.ca/node/3105"
+      },
+      "value": 200,
+      "status": "transcribed"
+    }
+  ]
+}

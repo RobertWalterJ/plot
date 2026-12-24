@@ -126,6 +126,8 @@ export interface LotInput {
   buildingKeepClear?: Polygon[];
   /** Rear lanes beside the blocks (SPEC 7.5). A lot line along one is known as such from the first cut, so lots are judged by whether a lane home, with its garage on the lane, stands on them. */
   lanes?: readonly { id: string; polygon: readonly Polygon[] }[];
+  /** Public walkways between the blocks. A by-law can ask a wider side yard beside one. */
+  walkways?: LotInput['lanes'];
   /** The person's lot line roles (SPEC 4.5): each replaces the role `lotLineRoles` gives the edge of that lot whose middle is at `at`. */
   lotLineOverrides?: LotLineOverride[];
 }
@@ -258,6 +260,7 @@ type BuildOpts = ResolveOptions & {
   /** The by-law measures a lot that is not square parallel to the chord of its front lot line. */
   chordWidth?: boolean;
   lanes?: LotInput['lanes'];
+  walkways?: LotInput['lanes'];
   shape: ShapeParams;
   /** Right-of-way polygons, to confirm a front lot line really faces a street. */
   row: Polygon[];
@@ -609,7 +612,7 @@ export interface LotStep { done: number; lots: { polygon: Polygon; typology: str
 export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> {
   const { rules, mode, typologies } = input;
   const keepClear = (input.buildingKeepClear ?? []).filter((p) => p.outer.length >= 3);
-  const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row, ...(input.lanes?.length ? { lanes: input.lanes } : {}), ...(keepClear.length ? { keepClear: polygonIndex(keepClear) } : {}) };
+  const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row, ...(input.lanes?.length ? { lanes: input.lanes } : {}), ...(input.walkways?.length ? { walkways: input.walkways } : {}), ...(keepClear.length ? { keepClear: polygonIndex(keepClear) } : {}) };
   const openSpace: OpenSpaceParams = { ...DEFAULT_OPEN_SPACE_PARAMS, ...input.openSpace };
   const notes: string[] = [];
   const rowUnion = union(input.row);
@@ -628,13 +631,13 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const measureSetback = atLotLine ? 0 : widthLineAt(rules, frontSet, opts);
   const frontages = active.map((t) => resolve(rules, 'lot.frontage.min', inputsFor(t), ruleOnly).value);
   const minFrontage = Math.min(...active.map((t, k) => (relief ? Math.min(frontages[k]!, t.targetFrontage ?? frontages[k]!) : frontages[k]!)));
-  const rearSet = Math.min(...active.map((t) => resolve(rules, 'lot.setback.rear.min', { zone: t.zone, typology: t.kind, lotDepth: Number.isFinite(targetDepth) ? targetDepth : 0 }, ruleOnly).value));
+  const rearSet = Math.min(...active.map((t) => resolve(rules, 'lot.setback.rear.min', { zone: t.zone, typology: t.kind, lane: false, lotDepth: Number.isFinite(targetDepth) ? targetDepth : 0 }, ruleOnly).value));
   const minDepth = frontSet + DEFAULT_VALIDITY_PARAMS.buildDepth + rearSet;
   const graceDepth = Number.isFinite(maxDepth) ? maxDepth + ORPHAN_DEPTH_GRACE * (Number.isFinite(targetDepth) ? targetDepth : 0) : Infinity;
   const cornerExtra = cornerWidening(active, rules, opts) + designDefault('design.lot.cornerExtra');
   // None where the block has a rear lane: its garages open there, and no driveway crosses the street front.
   let driveway = designDefault('design.lot.drivewayFrontage');
-  const drivewayAtStreet = driveway, besideLane = (poly: Polygon) => (input.lanes ?? []).filter((l) => totalArea(intersection(offsetPolys([poly], ON_LANE), [...l.polygon])) > 0);
+  const drivewayAtStreet = driveway, beside = (poly: Polygon, strips: LotInput['lanes']) => (strips ?? []).filter((l) => totalArea(intersection(offsetPolys([poly], ON_LANE), [...l.polygon])) > 0);
   const widest = designDefault('design.lot.maxWidthFactor');
   const limitRatio = DEFAULT_VALIDITY_PARAMS.neighbourArea;
   const wallTurn = designDefault('design.lot.sharedWallTurn');
@@ -2411,7 +2414,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const rowsAndOthers = active.some((t) => t.kind === 'townhouse') && active.some((t) => t.kind !== 'townhouse');
   const doPiece = (piece: { block: number; poly: Polygon }, pi: number) => {
     const quick = input.leftovers === 'defer';
-    driveway = besideLane(piece.poly).length ? 0 : drivewayAtStreet;
+    driveway = beside(piece.poly, input.lanes).length ? 0 : drivewayAtStreet;
     const r0 = remnants.length, d0 = dropped, mix0 = mixNow();
     type Way = Division & { bends?: typeof onBends };
     const run = (how: Way, defer: boolean, rear = false) => {
@@ -2785,8 +2788,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // A block reads the blocks before it only through the mix tally and, by typology, their lots' count, frontage and
     // areas (the mix checks and the median lot area), so those are part of the key.
     const before = active.map((t) => { const l = built.slice(0, pi).flat().filter((b) => b.lot.typology === t.id); return [l.length, l.reduce((a, b) => a + b.lot.frontage, 0), l.map((b) => b.lot.area).sort((x, y) => x - y)]; });
-    const beside = besideLane(poly).map((l) => l.id + l.polygon.map(polyText).join());
-    const key = `${ctxKey}#${block}#${polyText(poly)}#${beside.join()}#${JSON.stringify([[...achieved], before])}`;
+    const strips = [...beside(poly, input.lanes), ...(rules.rules.has('lot.setback.walkway.min') ? beside(poly, input.walkways) : [])].map((l) => l.id + l.polygon.map(polyText).join());
+    const key = `${ctxKey}#${block}#${polyText(poly)}#${strips.join()}#${JSON.stringify([[...achieved], before])}`;
     const found = cache.get<Built, Remnant>(key);
     const hit = found.find((e) => nearEdges(edges, e.zones) === e.rowSig);
     if (!hit && found.length) cache.streetMisses++;
@@ -2874,9 +2877,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
 // ---------------------------------------------------------------------------
 // Rules and sizing
 
-function inputsFor(t: Typology, position: 'interior' | 'end' | 'corner' = 'interior') {
+function inputsFor(t: Typology, position: 'interior' | 'end' | 'corner' = 'interior', lane = false) {
   return {
-    position, zone: t.zone, typology: t.kind, labelFrontage: t.labelFrontage ?? 0, labelArea: t.labelArea ?? 0,
+    lane, position, zone: t.zone, typology: t.kind, labelFrontage: t.labelFrontage ?? 0, labelArea: t.labelArea ?? 0,
     individualDriveway: t.individualDriveway ?? true, overlayCoverage: t.overlayCoverage ?? 0,
   };
 }
@@ -2940,7 +2943,7 @@ function cornerWidening(active: Typology[], rules: LoadedRuleset, opts: ResolveO
   if (!rules.rules.has('lot.setback.sideStreet.min')) return extra;
   for (const t of active) {
     const fr = resolve(rules, 'lot.frontage.min', inputsFor(t), { settings: opts.settings }).value;
-    const street = resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, typology: t.kind, frontageRequired: fr, adjacentLotFrontsSideStreet: true }, { settings: opts.settings });
+    const street = resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, typology: t.kind, lane: false, frontageRequired: fr, adjacentLotFrontsSideStreet: true }, { settings: opts.settings });
     if (!street) continue;
     const side = resolve(rules, 'lot.setback.side.min', { zone: t.zone, typology: t.kind, frontageRequired: fr }, { settings: opts.settings }).value;
     extra = Math.max(extra, street.value - side);
@@ -3018,7 +3021,9 @@ function buildLot(
   const depth = chordLength(poly, inside, dir);
 
   const rowEnd = t.kind === 'townhouse' && (sl.openStart || sl.openEnd);
-  const ctx = inputsFor(t, corner ? 'corner' : rowEnd ? 'end' : 'interior');
+  // Some by-laws ask different sizes of a lot reached by a rear lane.
+  const lane = poly.outer.some((a, i) => { const b = poly.outer[(i + 1) % poly.outer.length]!; return Math.hypot(b.x - a.x, b.y - a.y) > ON_LANE && !!along(opts.lanes, pt((a.x + b.x) / 2, (a.y + b.y) / 2)); });
+  const ctx = inputsFor(t, corner ? 'corner' : rowEnd ? 'end' : 'interior', lane);
   const ruleOnly = { settings: opts.settings };
   const req: Record<string, Requirement> = {};
   const violations: Violation[] = [];
@@ -3055,10 +3060,11 @@ function buildLot(
     return p.value;
   };
   const frontSet = setback('front', 'lot.setback.front.min', { zone: t.zone, typology: t.kind, neighbourAverage: 0 });
-  const rearSet = setback('rear', 'lot.setback.rear.min', { zone: t.zone, typology: t.kind, lotDepth: depth });
+  const rearSet = setback('rear', 'lot.setback.rear.min', { zone: t.zone, typology: t.kind, lane, lotDepth: depth });
   const sideSet = setback('side', 'lot.setback.side.min', { zone: t.zone, typology: t.kind, frontageRequired: fr });
   const has = (id: string) => rules.rules.has(id);
-  const sideStreet = corner && has('lot.setback.sideStreet.min') ? resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, typology: t.kind, frontageRequired: fr, adjacentLotFrontsSideStreet: false }, ruleOnly) : null;
+  const walkSet = opts.walkways?.length && has('lot.setback.walkway.min') ? resolveIfApplicable(rules, 'lot.setback.walkway.min', { zone: t.zone, typology: t.kind }, ruleOnly) : null;
+  const sideStreet = corner && has('lot.setback.sideStreet.min') ? resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, typology: t.kind, lane, frontageRequired: fr, adjacentLotFrontsSideStreet: false }, ruleOnly) : null;
   if (sideStreet) req.sideStreet = sideStreet;
   const depthMax = has('building.depth.max') ? resolveIfApplicable(rules, 'building.depth.max', { zone: t.zone, frontageRequired: fr }, ruleOnly) : null;
   const lengthMax = has('building.length.max') ? resolveIfApplicable(rules, 'building.length.max', { zone: t.zone, frontageRequired: fr }, ruleOnly) : null;
@@ -3076,7 +3082,7 @@ function buildLot(
     let flank = sideStreet;
     const flankSetback = () => {
       if (!flank && has('lot.setback.sideStreet.min')) {
-        flank = resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, typology: t.kind, frontageRequired: fr, adjacentLotFrontsSideStreet: false }, ruleOnly);
+        flank = resolveIfApplicable(rules, 'lot.setback.sideStreet.min', { zone: t.zone, typology: t.kind, lane, frontageRequired: fr, adjacentLotFrontsSideStreet: false }, ruleOnly);
         if (flank) extra.sideStreet = flank;
       }
       return flank;
@@ -3093,8 +3099,11 @@ function buildLot(
       const role = o?.role ?? auto;
       // Building depth is measured from the street the lot fronts, so the house on a through lot stands there and not at the far street.
       if (role === 'front') frontEdges.push([a, b]);
-      const d = setbackFor[role](open);
-      const lane = role === 'front' ? undefined : opts.lanes?.find((l) => l.polygon.some((g) => g.outer.some((q, i) => closestOnSegment(m, q, g.outer[(i + 1) % g.outer.length]!).dist < ON_LANE)))?.id;
+      // A side yard beside a public walkway can be wider.
+      const walk = role === 'interiorSide' && walkSet && walkSet.value > sideSet && along(opts.walkways, m) ? walkSet : null;
+      if (walk) extra.walkway = walk;
+      const d = walk ? walk.value : setbackFor[role](open);
+      const lane = role === 'front' ? undefined : along(opts.lanes, m)?.id;
       out.push({ a, b, role, auto, setback: d, open, ...(lane ? { lane } : {}) });
       if (d > 0) bands.push(...bufferLine(extendSeg(a, b, d), d));
     }
@@ -3125,6 +3134,8 @@ function buildLot(
 
 /** How near a lot line lies to a lane to run along it (m). A drawing tolerance. */
 const ON_LANE = 0.05;
+/** The strip of land (a lane or walkway) whose edge passes through a point. */
+const along = (strips: LotInput['lanes'], m: Pt) => strips?.find((l) => l.polygon.some((g) => g.outer.some((q, i) => closestOnSegment(m, q, g.outer[(i + 1) % g.outer.length]!).dist < ON_LANE)));
 
 /** The role of a lot line, which sets its setback. One function assigns them, so a user override can replace it later. */
 export type LotLineRole = 'front' | 'secondFront' | 'exteriorSide' | 'interiorSide' | 'rear';

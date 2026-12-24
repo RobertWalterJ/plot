@@ -38,8 +38,8 @@ describe('houses on lots', () => {
         expect(outside(h, l)).toBeLessThan(0.05);
         expect(square(h)).toBe(true);
         expect(polygonArea(h.footprint)).toBeLessThanOrEqual((coverage / 100) * polygonArea(l.polygon) + 1e-6);
-        // Corners sit on a grid of 1e-6 m, so the distance between two can be a few steps short.
-        expect(h.garageSetback).toBeGreaterThanOrEqual(P['drive.length'] - 1e-5);
+        // Corners sit on a grid of 1e-6 m, so the distance between two can be a step short.
+        expect(h.garageSetback).toBeGreaterThanOrEqual(P['drive.length'] - 2e-6);
         expect(totalArea(difference([h.driveway!], [l.polygon]))).toBeLessThan(1e-3);
         expect(totalArea(difference([h.garage], [h.footprint]))).toBeLessThan(1e-3);
         // The porch stands before the entrance wall, off the house, and never behind the garage door.
@@ -53,6 +53,12 @@ describe('houses on lots', () => {
         expect(h.mainFloor).toBeCloseTo(polygonArea(h.footprint) - polygonArea(h.garage), 6);
       }
     }), { numRuns: 300 });
+  });
+
+  it('holds the full driveway and front yard where the street line is a hair off square', () => {
+    // Both were found by the test above: the house stood up to 1 mm short.
+    for (const [w, d, spread, kind, left, coverage] of [[7, 22.898999999999024, -0.000010424672738817975, 'townhouse', 'open', 34], [7, 31.214529911723638, -0.000054762383745603465, 'semi-detached', 'shared', 30]] as const)
+      for (const h of placeHouses([lot('a', 0, w, d, { kind, spread, coverage, left, right: kind === 'townhouse' ? 'shared' : 'open' })]).houses) expect(h.garageSetback).toBeGreaterThanOrEqual(P['drive.length'] - 2e-6);
   });
 
   it('gives a deeper lot a deeper yard, not a deeper house', () => {
