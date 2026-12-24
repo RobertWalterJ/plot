@@ -1,0 +1,67 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "turning/peel",
+  "name": "Region of Peel: trucks and snow",
+  "jurisdiction": "Region of Peel, Ontario",
+  "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+  "sourceVersion": "2026-12",
+  "review": "Read by a separate study in December 2026 and not yet checked again against each document.",
+  "rules": [
+    {
+      "id": "turning.most",
+      "title": "Longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 23",
+        "text": "15 m, never while turning.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 15,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.road",
+      "title": "Reversing over the property line",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 23",
+        "text": "No reversing onto a municipal road.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.turning",
+      "title": "Reversing while turning allowed (1) or not (0)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 23",
+        "text": "No reversing while turning.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.private",
+      "title": "Private collection open to homes (1) or not (0)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Peel, Waste Collection Design Standards Manual (2020)",
+        "clause": "PDF p. 21",
+        "text": "Private collection for homes needs the approval of Regional Council. Redesign first.",
+        "url": "https://peelregion.ca/sites/default/files/2024-08/waste-collection-design-standards-manual.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    }
+  ]
+}

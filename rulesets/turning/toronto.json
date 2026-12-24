@@ -1,0 +1,53 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "turning/toronto",
+  "name": "Toronto: trucks and snow",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+  "sourceVersion": "2026-12",
+  "review": "Read by a separate study in December 2026 and not yet checked again against each document.",
+  "rules": [
+    {
+      "id": "turning.most",
+      "title": "Longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 31",
+        "text": "One truck length: 10 m for a front-end truck. The truck enters and leaves going forward.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 10,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.road",
+      "title": "Reversing over the property line",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 31",
+        "text": "The truck enters and leaves going forward.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.private",
+      "title": "Private collection open to homes (1) or not (0)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 4",
+        "text": "Private collection is possible. The legal documents must say so and every future owner must be told, until the City's requirements are met.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 1,
+      "status": "transcribed"
+    }
+  ]
+}

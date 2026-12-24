@@ -14,10 +14,10 @@ export function PlanChecks({ checks, id, name }: { checks: readonly { item: stri
 }
 
 /** One check of a block, with whose figure it is and a link to where it was read. */
-export function CheckRow({ check: c, testid }: { check: { level?: string; label: string; text: string; basis: string; source: string; url?: string }; testid: string }) {
+export function CheckRow({ check: c, testid, words = LEVEL }: { check: { level?: string; label: string; text: string; basis: string; source: string; url?: string }; testid: string; /** What each level is called. */ words?: Record<string, string> }) {
   return (
     <p className="small" data-testid={testid}>
-      {c.level && <strong>{LEVEL[c.level]}. </strong>}{c.label}: {c.text} <span className="muted">({BASIS[c.basis] ?? c.basis}{c.source && c.basis !== 'none' && c.basis !== 'set' ? <>, {c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.source}</a> : c.source}</> : null})</span>
+      {c.level && <strong>{words[c.level]}. </strong>}{c.label}: {c.text} <span className="muted">({BASIS[c.basis] ?? c.basis}{c.source && c.basis !== 'none' && c.basis !== 'set' ? <>, {c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.source}</a> : c.source}</> : null})</span>
     </p>
   );
 }

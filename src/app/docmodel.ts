@@ -2,6 +2,7 @@
  * The saved project shape and the pure edits made to it. The store wraps
  * these in undoable commands; keeping them here makes them testable.
  */
+import { cleanTurning, type TurnSettings } from '../principles/blockTurning.ts';
 import { SERVICE_KEYS, type ServiceValues } from '../principles/siteServices.ts';
 import { STREET_KEYS, TRUCK_KEYS, type StreetValues } from '../principles/streetSection.ts';
 import { cleanMix, type BlockMix } from '../principles/blockParts.ts';
@@ -190,6 +191,8 @@ export interface Doc {
   nearbyHomes: number;
   /** Everyday shop floor nearby, built or planned (m2). Null: not known, which is not the same as none. */
   nearbyShops: number | null;
+  /** The vehicles turning is tested with where the person chose them, and the winter months snow is stored in. */
+  turning: TurnSettings;
   /** The person's lot line roles (SPEC 4.5), each replacing the auto role of one lot line. */
   lotLineRoles: LotLineOverride[];
   /** The survey and title constraint review (SPEC section 21), or null when no survey was reviewed. */
@@ -277,6 +280,7 @@ export const freshDoc = (): Doc => ({
   planned: [],
   nearbyHomes: 0,
   nearbyShops: null,
+  turning: {},
   lotLineRoles: [],
   survey: null,
   ground: null,
@@ -317,6 +321,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.planned = sanitisePlanned(r.planned);
   merged.nearbyShops = typeof r.nearbyShops === 'number' && r.nearbyShops >= 0 ? r.nearbyShops : null;
   merged.nearbyHomes = typeof r.nearbyHomes === 'number' && r.nearbyHomes > 0 ? Math.round(r.nearbyHomes) : 0;
+  merged.turning = cleanTurning(r.turning);
   merged.lotLineRoles = sanitiseLotLineRoles(r.lotLineRoles);
   merged.ground = sanitiseGround(r.ground);
   merged.grading = mergeGrading(r.grading);

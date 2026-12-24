@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTurnShown } from './turnRun.ts';
 import { Circle, Layer, Line, Shape, Stage } from 'react-konva';
 import type Konva from 'konva';
 import { pointInRing, type Pt } from '../geometry/index.ts';
@@ -76,7 +77,7 @@ export function Canvas() {
   const showEdgeDims = useUi((s) => s.showEdgeDims);
   const showBlockLabels = useUi((s) => s.showBlockLabels);
   const showHouses = useUi((s) => s.showHouses);
-  const floorShown = useUi((s) => s.floorShown);
+  const floorShown = useUi((s) => s.floorShown), turnShown = useTurnShown();
   const step = useUi((s) => s.step);
   // Streets and lots draw first. Houses, street parts and landscaping are worked out once that is on screen, and draw right after.
   const [detailFor, setDetailFor] = useState<unknown>(null);
@@ -404,7 +405,7 @@ export function Canvas() {
                   selectedMassing: selection.massing,
                   selectedStall: selection.stall,
                   flexLots, highlight: new Set(highlight), isolate: isolateSet,
-                  showNumbers: showNumbers && viewId !== 'grading', showEnvelopes, showCentrelines, showBlockLabels, showHouses: showHouses && detailed, hoverBlock, floorShown,
+                  showNumbers: showNumbers && viewId !== 'grading', showEnvelopes, showCentrelines, showBlockLabels, showHouses: showHouses && detailed, hoverBlock, floorShown, turnShown,
                   walkways: sub.fabric?.walkways ?? [],
                   lanes: sub.fabric?.lanes ?? [],
                   openSpace: sub.fabric?.openSpace ?? [],

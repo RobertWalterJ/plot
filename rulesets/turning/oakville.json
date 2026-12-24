@@ -1,0 +1,68 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "turning/oakville",
+  "name": "Oakville: trucks and snow",
+  "jurisdiction": "Town of Oakville, Ontario",
+  "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste",
+  "sourceVersion": "2026-12",
+  "review": "Read by a separate study in December 2026 and not yet checked again against each document.",
+  "rules": [
+    {
+      "id": "turning.most",
+      "title": "Longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste",
+        "clause": "PDF p. 20",
+        "text": "18 m, front wheel to front wheel, only where forward collection cannot be done and the Region agrees.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 18,
+      "status": "transcribed",
+      "notes": "Confirm that the Region agrees to any reverse."
+    },
+    {
+      "id": "turning.road",
+      "title": "Reversing over the property line",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste",
+        "clause": "PDF p. 20",
+        "text": "No reversing onto a road.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.private",
+      "title": "Private collection open to homes (1) or not (0)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste",
+        "clause": "PDF p. 16",
+        "text": "Private collection at the owner's cost where the agreement with the Region is not signed.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 1,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.snow",
+      "title": "Snow storage, share of parking and drives",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Livable by Design Manual Part C, Site Design and Development Standards (version 02.2017)",
+        "clause": "s. 4.4.3",
+        "text": "15 percent of all hard surface, or the snow is trucked away.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "value": 0.15,
+      "status": "transcribed"
+    }
+  ]
+}

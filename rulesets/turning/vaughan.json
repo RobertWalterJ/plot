@@ -1,0 +1,26 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "turning/vaughan",
+  "name": "Vaughan: trucks and snow",
+  "jurisdiction": "City of Vaughan, Ontario",
+  "document": "City of Vaughan, Waste Collection Design Standards (October 2022)",
+  "sourceVersion": "2026-12",
+  "review": "Read by a separate study in December 2026 and not yet checked again against each document.",
+  "rules": [
+    {
+      "id": "turning.most",
+      "title": "Longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan, Waste Collection Design Standards (October 2022)",
+        "clause": "s. 2.1.5",
+        "text": "11.0 m.",
+        "url": "https://www.vaughan.ca/sites/default/files/2022-12/Waste%20Collection%20Design%20Standards%20-%20October%202022.pdf"
+      },
+      "value": 11,
+      "status": "transcribed",
+      "notes": "Confirm against the document: read by a page-reading tool."
+    }
+  ]
+}

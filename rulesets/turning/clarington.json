@@ -1,0 +1,67 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "turning/clarington",
+  "name": "Clarington: trucks and snow",
+  "jurisdiction": "Municipality of Clarington, Ontario",
+  "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+  "sourceVersion": "2026-12",
+  "review": "Read by a separate study in December 2026 and not yet checked again against each document.",
+  "rules": [
+    {
+      "id": "turning.road",
+      "title": "Reversing over the property line",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF pp. 12 and 21",
+        "text": "No reversing onto a public road without a spotter and the Region's approval.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.private",
+      "title": "Private collection open to homes (1) or not (0)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 4",
+        "text": "The Region may refuse collection. Private collection is then at the owner's cost.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 1,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.snow",
+      "title": "Snow storage, share of parking and drives",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington, Site Plan Approval Handbook",
+        "clause": "PDF p. 21",
+        "text": "2 percent of paved parking and roads, shown on the plan.",
+        "url": "https://www.clarington.net/media/et0d0m1d/site-plan-approval-handbook-aoda.pdf"
+      },
+      "value": 0.02,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.required",
+      "title": "Snow on required parking spaces allowed (1) or not (0)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Municipality of Clarington, Site Plan Approval Handbook",
+        "clause": "PDF p. 21",
+        "text": "Not on required parking spaces, roads or fire routes.",
+        "url": "https://www.clarington.net/media/et0d0m1d/site-plan-approval-handbook-aoda.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    }
+  ]
+}

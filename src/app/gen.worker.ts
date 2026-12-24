@@ -5,7 +5,9 @@ import type { ParkingParams, ParkingResult } from '../generators/parking/types.t
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { ComplianceMode } from '../rules/index.ts';
 import type { CustomEntry } from './customRulesets.ts';
-import { loadCombined, setCustomEntries } from './rulesets.ts';
+import { loadCombined, loadTown, setCustomEntries } from './rulesets.ts';
+import { blockTurning, type BlockTurning, type BlockTurningQuery } from '../principles/blockTurning.ts';
+import { turnRules } from '../principles/vehicles.ts';
 import type { Measures } from '../core/scenarios.ts';
 import type { Doc } from './docmodel.ts';
 import { computeGrading, computeTerrain, type GradingRequest, type GradingRun, type TerrainResult } from './gradeRun.ts';
@@ -32,6 +34,7 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
   | { kind: 'scenario'; id: number; doc: Doc }
   | { kind: 'terrain'; id: number; ground: Ground }
   | ({ kind: 'grading'; id: number } & GradingRequest)
+  | { kind: 'turning'; id: number; query: BlockTurningQuery; townId: string | null }
 );
 
 export type WorkerResponse =
@@ -41,6 +44,7 @@ export type WorkerResponse =
   | { id: number; ok: true; kind: 'scenario'; result: Measures; wallMs: number }
   | { id: number; ok: true; kind: 'terrain'; result: TerrainResult | null; wallMs: number }
   | { id: number; ok: true; kind: 'grading'; result: GradingRun; wallMs: number }
+  | { id: number; ok: true; kind: 'turning'; result: BlockTurning; wallMs: number }
   | { id: number; ok: false; error: string }
   /** The worker has begun this request (the runner then knows an earlier one stopped between blocks). */
   | { id: number; started: true }
@@ -63,6 +67,8 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       send({ id: q.id, ok: true, kind: 'terrain', result: computeTerrain(q), wallMs: performance.now() - t0 });
     } else if (q.kind === 'grading') {
       send({ id: q.id, ok: true, kind: 'grading', result: computeGrading(q), wallMs: performance.now() - t0 });
+    } else if (q.kind === 'turning') {
+      send({ id: q.id, ok: true, kind: 'turning', result: blockTurning(q.query, turnRules(loadTown(q.townId, 'turning'))), wallMs: performance.now() - t0 });
     } else if (q.kind === 'scenario') {
       send({ id: q.id, ok: true, kind: 'scenario', result: computeScenario(q.doc), wallMs: performance.now() - t0 });
     } else {

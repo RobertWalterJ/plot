@@ -1,3 +1,4 @@
+import type { TurnResult } from '../principles/vehicleCheck.ts';
 import type { BlockServices } from '../principles/siteServices.ts';
 import type { BlockWaste } from '../principles/wasteChecks.ts';
 import type { BlockLandscape } from '../principles/blockLandscape.ts';
@@ -128,6 +129,8 @@ export interface SubScene {
   hoverBlock?: string;
   /** The floor drawn in one apartment block, where the person chose one. */
   floorShown?: { id: string; level: string } | null;
+  /** One drive of the turning check, and the spaces snow takes. */
+  turnShown?: { result: TurnResult | null; snow: Polygon[] } | null;
 }
 
 /** Front doors: a solid triangle outside the face, pointing in, as on a site plan. */
@@ -206,6 +209,30 @@ function drawWaste(g: CanvasRenderingContext2D, w: BlockWaste, v: View, C: Colou
   for (const e of w.room.enclosures) for (const p of [e.pad, ...e.bins]) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
   g.lineWidth = 0.5;
   for (const h of w.room.homes) if (h.storage) { g.beginPath(); ringPath(g, h.storage.outer, v); g.stroke(); }
+  g.restore();
+}
+
+/** A vehicle's drive: the ground its body and its wheels cover, its line with the reversing parts in red, and a ring at the tightest place. */
+function drawTurn(g: CanvasRenderingContext2D, t: { result: TurnResult | null; snow: Polygon[] }, v: View, C: Colours) {
+  g.save();
+  fillPolys(g, t.snow, v, mixHex(C.pond, C.bg, 0.6));
+  const r = t.result;
+  if (r) {
+    fillPolys(g, r.body, v, `${C.pond}40`);
+    fillPolys(g, r.wheels, v, `${C.pond}66`);
+    g.lineWidth = 1.2;
+    g.strokeStyle = C.pond;
+    for (const p of r.body) for (const ring of [p.outer, ...p.holes]) { g.beginPath(); ringPath(g, ring, v); g.stroke(); }
+    const line = (pts: readonly Pt[]) => { g.beginPath(); pts.forEach((p, i) => { const q = worldToScreen(p, v); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.stroke(); };
+    g.strokeStyle = C.ink;
+    g.setLineDash([8, 3, 2, 3]);
+    line(r.path);
+    g.setLineDash([]);
+    g.strokeStyle = C.red;
+    g.lineWidth = 2;
+    for (const b of r.back) line(b);
+    if (r.spot && r.level !== 'fine') { const q = worldToScreen(r.spot, v); g.beginPath(); g.arc(q.x, q.y, 11, 0, 2 * Math.PI); g.stroke(); }
+  }
   g.restore();
 }
 
@@ -648,6 +675,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) if (b.flats) { drawFloors(g, b.flats, v, C, s.floorShown?.id === b.id ? s.floorShown.level : undefined); if (b.flats.pickup && !b.flats.pickup.street) drawPickup(g, b.flats.pickup, v, C); }
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) for (const t of [b.flats, b.town]) if (t?.garage) drawGarage(g, t.garage, v, C);
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) { if (b.waste) drawWaste(g, b.waste, v, C); if (b.services) drawServices(g, b.services, v, C); }
+  if (s.turnShown) drawTurn(g, s.turnShown, v, C);
 
   if (v.scale >= DEFAULTS.envelopeScale && s.showEnvelopes !== false) {
     g.setLineDash([3, 2]);

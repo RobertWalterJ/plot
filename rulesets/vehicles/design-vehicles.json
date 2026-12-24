@@ -1,0 +1,1178 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "vehicles/design-vehicles",
+  "name": "Design vehicles",
+  "jurisdiction": "Ontario, by source",
+  "document": "Vehicle sizes from municipal guidelines and site plans",
+  "sourceVersion": "2026-12",
+  "review": "Sizes to test turning with. Not the current national guide, which a municipality may ask for. A size from one project is an example.",
+  "rules": [
+    {
+      "id": "vehicle.P.length",
+      "title": "Passenger car (P): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Length: 5.6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 5.6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.P.width",
+      "title": "Passenger car (P): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Width: 2.0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.P.front",
+      "title": "Passenger car (P): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Front overhang, bumper to front wheels: 1.1.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 1.1,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.P.wheelbase",
+      "title": "Passenger car (P): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Wheelbase: 3.2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 3.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.P.steer",
+      "title": "Passenger car (P): most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Most the front wheels turn: 36.2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 36.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.P.lock",
+      "title": "Passenger car (P): seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Seconds from full left to full right: 6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.LSU.length",
+      "title": "Light single unit truck (LSU): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Length: 6.4.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.LSU.width",
+      "title": "Light single unit truck (LSU): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Width: 2.6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.LSU.front",
+      "title": "Light single unit truck (LSU): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Front overhang, bumper to front wheels: 0.8.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 0.8,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.LSU.wheelbase",
+      "title": "Light single unit truck (LSU): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Wheelbase: 3.4.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 3.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.LSU.steer",
+      "title": "Light single unit truck (LSU): most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Most the front wheels turn: 40.8.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 40.8,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.LSU.lock",
+      "title": "Light single unit truck (LSU): seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Seconds from full left to full right: 6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.MSU.length",
+      "title": "Medium single unit truck (MSU): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Length: 10.0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 10.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.MSU.width",
+      "title": "Medium single unit truck (MSU): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Width: 2.6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.MSU.front",
+      "title": "Medium single unit truck (MSU): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Front overhang, bumper to front wheels: 0.8.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 0.8,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.MSU.wheelbase",
+      "title": "Medium single unit truck (MSU): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Wheelbase: 6.5.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.MSU.steer",
+      "title": "Medium single unit truck (MSU): most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Most the front wheels turn: 40.1.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 40.1,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.MSU.lock",
+      "title": "Medium single unit truck (MSU): seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Seconds from full left to full right: 6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.HSU.length",
+      "title": "Heavy single unit truck (HSU): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Length: 11.5.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 11.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.HSU.width",
+      "title": "Heavy single unit truck (HSU): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Width: 2.6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.HSU.front",
+      "title": "Heavy single unit truck (HSU): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Front overhang, bumper to front wheels: 0.8.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 0.8,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.HSU.wheelbase",
+      "title": "Heavy single unit truck (HSU): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Wheelbase: 8.4.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 8.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.HSU.steer",
+      "title": "Heavy single unit truck (HSU): most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Most the front wheels turn: 39.7.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 39.7,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.HSU.lock",
+      "title": "Heavy single unit truck (HSU): seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Seconds from full left to full right: 6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.B12.length",
+      "title": "Standard bus (B-12): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Length: 12.2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 12.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.B12.width",
+      "title": "Standard bus (B-12): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Width: 2.4.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.B12.front",
+      "title": "Standard bus (B-12): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Front overhang, bumper to front wheels: 2.2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.B12.wheelbase",
+      "title": "Standard bus (B-12): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Wheelbase: 7.2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 7.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.B12.steer",
+      "title": "Standard bus (B-12): most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Most the front wheels turn: 37.1.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 37.1,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.B12.lock",
+      "title": "Standard bus (B-12): seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Seconds from full left to full right: 6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB20.length",
+      "title": "Tractor and semi-trailer (WB-20): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Length: 22.7.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 22.7,
+      "status": "transcribed",
+      "notes": "The overall length is added up from the parts drawn."
+    },
+    {
+      "id": "vehicle.WB20.width",
+      "title": "Tractor and semi-trailer (WB-20): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Width: 2.6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB20.front",
+      "title": "Tractor and semi-trailer (WB-20): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Front overhang, bumper to front wheels: 0.8.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 0.8,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB20.wheelbase",
+      "title": "Tractor and semi-trailer (WB-20): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Wheelbase: 6.2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB20.steer",
+      "title": "Tractor and semi-trailer (WB-20): most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Most the front wheels turn: 28.3.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 28.3,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB20.lock",
+      "title": "Tractor and semi-trailer (WB-20): seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Seconds from full left to full right: 6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB20.hitch",
+      "title": "Tractor and semi-trailer (WB-20): hitch behind the rear wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Hitch behind the rear wheels: 0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB20.trailer.wheelbase",
+      "title": "Tractor and semi-trailer (WB-20): hitch to trailer wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Hitch to trailer wheels: 12.4.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 12.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB20.trailer.ahead",
+      "title": "Tractor and semi-trailer (WB-20): front of the trailer ahead of the hitch",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Front of the trailer ahead of the hitch: 1.3.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 1.3,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB20.trailer.length",
+      "title": "Tractor and semi-trailer (WB-20): trailer length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Trailer length: 17.0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 17.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB20.trailer.fold",
+      "title": "Tractor and semi-trailer (WB-20): most the trailer folds",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 23",
+        "text": "Most the trailer folds: 70.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 70,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.fireToronto.length",
+      "title": "Toronto aerial fire truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Length: 12.8.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 12.8,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.fireToronto.width",
+      "title": "Toronto aerial fire truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Width: 2.54.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.54,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.fireToronto.front",
+      "title": "Toronto aerial fire truck: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Front overhang, bumper to front wheels: 3.09.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 3.09,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.fireToronto.wheelbase",
+      "title": "Toronto aerial fire truck: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Wheelbase: 5.84.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 5.84,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.fireToronto.steer",
+      "title": "Toronto aerial fire truck: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Most the front wheels turn: 37.0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 37.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.fireToronto.lock",
+      "title": "Toronto aerial fire truck: seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 24",
+        "text": "Seconds from full left to full right: 6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.fireMississauga.length",
+      "title": "Mississauga 100 ft platform fire truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: maker data in a fire truck circulation review, Mississauga (August 2021)",
+        "clause": "PDF p. 9",
+        "text": "Length: 14.35."
+      },
+      "value": 14.35,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMississauga.width",
+      "title": "Mississauga 100 ft platform fire truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: maker data in a fire truck circulation review, Mississauga (August 2021)",
+        "clause": "PDF p. 9",
+        "text": "Width: 2.44."
+      },
+      "value": 2.44,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMississauga.front",
+      "title": "Mississauga 100 ft platform fire truck: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: maker data in a fire truck circulation review, Mississauga (August 2021)",
+        "clause": "PDF p. 9",
+        "text": "Front overhang, bumper to front wheels: 3.78."
+      },
+      "value": 3.78,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMississauga.wheelbase",
+      "title": "Mississauga 100 ft platform fire truck: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: maker data in a fire truck circulation review, Mississauga (August 2021)",
+        "clause": "PDF p. 9",
+        "text": "Wheelbase: 6.69."
+      },
+      "value": 6.69,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMississauga.steer",
+      "title": "Mississauga 100 ft platform fire truck: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: maker data in a fire truck circulation review, Mississauga (August 2021)",
+        "clause": "PDF p. 9",
+        "text": "Most the front wheels turn: 37.4."
+      },
+      "value": 37.4,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMississauga.lock",
+      "title": "Mississauga 100 ft platform fire truck: seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: maker data in a fire truck circulation review, Mississauga (August 2021)",
+        "clause": "PDF p. 9",
+        "text": "Seconds from full left to full right: 6."
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireOttawa.length",
+      "title": "Pumper on an Ottawa site plan: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: pumper on one site plan reviewed, Ottawa (2022)",
+        "clause": "sheet 1",
+        "text": "Length: 12.192."
+      },
+      "value": 12.192,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard. A 45 degree wheel angle is generous. Ask the fire department for the truck in service."
+    },
+    {
+      "id": "vehicle.fireOttawa.width",
+      "title": "Pumper on an Ottawa site plan: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: pumper on one site plan reviewed, Ottawa (2022)",
+        "clause": "sheet 1",
+        "text": "Width: 2.489."
+      },
+      "value": 2.489,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireOttawa.front",
+      "title": "Pumper on an Ottawa site plan: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: pumper on one site plan reviewed, Ottawa (2022)",
+        "clause": "sheet 1",
+        "text": "Front overhang, bumper to front wheels: 2.438."
+      },
+      "value": 2.438,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireOttawa.wheelbase",
+      "title": "Pumper on an Ottawa site plan: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: pumper on one site plan reviewed, Ottawa (2022)",
+        "clause": "sheet 1",
+        "text": "Wheelbase: 6.706."
+      },
+      "value": 6.706,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireOttawa.steer",
+      "title": "Pumper on an Ottawa site plan: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: pumper on one site plan reviewed, Ottawa (2022)",
+        "clause": "sheet 1",
+        "text": "Most the front wheels turn: 45.0."
+      },
+      "value": 45.0,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireOttawa.lock",
+      "title": "Pumper on an Ottawa site plan: seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: pumper on one site plan reviewed, Ottawa (2022)",
+        "clause": "sheet 1",
+        "text": "Seconds from full left to full right: 5."
+      },
+      "value": 5,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteFront.length",
+      "title": "Toronto front-end collection truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 47",
+        "text": "Length: 10.0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 10.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteFront.width",
+      "title": "Toronto front-end collection truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 47",
+        "text": "Width: 2.4.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteFront.front",
+      "title": "Toronto front-end collection truck: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 47",
+        "text": "Front overhang, bumper to front wheels: 1.6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 1.6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteFront.wheelbase",
+      "title": "Toronto front-end collection truck: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 47",
+        "text": "Wheelbase: 5.49.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 5.49,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteFront.steer",
+      "title": "Toronto front-end collection truck: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 47",
+        "text": "Worked out from the 14 m outside turning radius.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 26.8,
+      "status": "open-question",
+      "notes": "The City prints no steering angle. It is worked out from the 14 m outside radius at the front corner. The City calls its sizes approximate."
+    },
+    {
+      "id": "vehicle.wasteFront.height",
+      "title": "Toronto front-end collection truck: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 47",
+        "text": "Height: 4.2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 4.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteRear.length",
+      "title": "Toronto oversized rear-pack collection truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 48",
+        "text": "Length: 12.0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 12.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteRear.width",
+      "title": "Toronto oversized rear-pack collection truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 48",
+        "text": "Width: 2.4.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteRear.front",
+      "title": "Toronto oversized rear-pack collection truck: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 48",
+        "text": "Front overhang, bumper to front wheels: 1.3.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 1.3,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteRear.wheelbase",
+      "title": "Toronto oversized rear-pack collection truck: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 48",
+        "text": "Wheelbase: 6.9.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 6.9,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteRear.steer",
+      "title": "Toronto oversized rear-pack collection truck: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 48",
+        "text": "Worked out from the 14 m outside turning radius.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 34.2,
+      "status": "open-question",
+      "notes": "The City prints no steering angle. It is worked out from the 14 m outside radius at the front corner. The City calls its sizes approximate."
+    },
+    {
+      "id": "vehicle.wasteRear.height",
+      "title": "Toronto oversized rear-pack collection truck: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 48",
+        "text": "Height: 4.2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 4.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteSide.length",
+      "title": "Toronto side-load collection truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 49",
+        "text": "Length: 10.0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 10.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteSide.width",
+      "title": "Toronto side-load collection truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 49",
+        "text": "Width: 2.4.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteSide.front",
+      "title": "Toronto side-load collection truck: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 49",
+        "text": "Front overhang, bumper to front wheels: 1.7.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 1.7,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteSide.wheelbase",
+      "title": "Toronto side-load collection truck: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 49",
+        "text": "Wheelbase: 5.61.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 5.61,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteSide.steer",
+      "title": "Toronto side-load collection truck: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 49",
+        "text": "Worked out from the 14 m outside turning radius.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 27.6,
+      "status": "open-question",
+      "notes": "The City prints no steering angle. It is worked out from the 14 m outside radius at the front corner. The City calls its sizes approximate."
+    },
+    {
+      "id": "vehicle.wasteSide.height",
+      "title": "Toronto side-load collection truck: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 49",
+        "text": "Height: 4.0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 4.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteCurb.length",
+      "title": "Toronto rear-load curbside collection truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 50",
+        "text": "Length: 11.0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 11.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteCurb.width",
+      "title": "Toronto rear-load curbside collection truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 50",
+        "text": "Width: 2.4.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteCurb.front",
+      "title": "Toronto rear-load curbside collection truck: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 50",
+        "text": "Front overhang, bumper to front wheels: 1.6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 1.6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteCurb.wheelbase",
+      "title": "Toronto rear-load curbside collection truck: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 50",
+        "text": "Wheelbase: 5.61.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 5.61,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteCurb.steer",
+      "title": "Toronto rear-load curbside collection truck: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 50",
+        "text": "Worked out from the 14 m outside turning radius.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 27.4,
+      "status": "open-question",
+      "notes": "The City prints no steering angle. It is worked out from the 14 m outside radius at the front corner. The City calls its sizes approximate."
+    },
+    {
+      "id": "vehicle.wasteCurb.height",
+      "title": "Toronto rear-load curbside collection truck: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments and Redevelopments",
+        "clause": "PDF p. 50",
+        "text": "Height: 4.0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "value": 4.0,
+      "status": "transcribed"
+    }
+  ]
+}

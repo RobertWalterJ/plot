@@ -1,3 +1,4 @@
+import { cleanTurning, type TurnSettings } from '../principles/blockTurning.ts';
 import type { LidItem } from '../stormwater/lid.ts';
 import { safeRules } from './why.ts';
 import { siteRead, streetGround } from './siteGround.ts';
@@ -335,6 +336,7 @@ interface Store {
   removeBrief: (id: string) => void;
   setNearbyHomes: (n: number) => void;
   setNearbyShops: (m2: number | null) => void;
+  setTurning: (patch: Partial<TurnSettings>) => void;
   /** Fit the brief's blocks on the streets as they are, every one or one item's. */
   placeBrief: () => void;
   setPlannedUse: (id: string, use: BlockUse) => void;
@@ -767,6 +769,7 @@ export const useStore = create<Store>((set, get) => ({
   updateBrief: (id, patch) => get().run('Block list', editItem(get().doc, id, patch), `brief:${id}:${Object.keys(patch)[0]}`),
   removeBrief: (id) => { get().run('Remove block', removeItem(get().doc, id), `brief-remove:${id}`); set({ selection: {} }); },
   setNearbyHomes: (n) => get().run('Homes nearby', { nearbyHomes: Math.max(0, Math.round(n) || 0) }, 'nearby-homes'),
+  setTurning: (patch) => get().run('Vehicle turning settings', { turning: cleanTurning({ ...get().doc.turning, ...patch }) }, 'turning'),
   setNearbyShops: (m2) => get().run('Shops nearby', { nearbyShops: m2 !== null && m2 >= 0 ? m2 : null }, 'nearby-shops'),
   placeBrief: () => {
     const { doc } = get();

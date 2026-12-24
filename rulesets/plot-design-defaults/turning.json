@@ -1,0 +1,93 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/turning",
+  "name": "Turning check: defaults",
+  "jurisdiction": "None (design default)",
+  "document": "Plot design default",
+  "sourceVersion": "2026-12",
+  "review": "Settings of the planning check for turning vehicles. Suggestions, not standards.",
+  "rules": [
+    {
+      "id": "design.turning.gap",
+      "title": "Turning check: gap to curbs, walls and lane lines",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 17",
+        "text": "A minimum 300 mm offset from the face of curb. Plot shows less than this as at risk.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 0.3,
+      "status": "open-question",
+      "notes": "Toronto's guideline, used everywhere until a municipality gives its own."
+    },
+    {
+      "id": "design.turning.speed",
+      "title": "Turning check: speed of a turning truck (km/h)",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "Table 6.2.4.A",
+        "text": "Large trucks 5 km/h; single units 5 to 10; fire trucks 10 to 15.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 5,
+      "status": "open-question",
+      "notes": "Toronto's guideline, used everywhere until a municipality gives its own."
+    },
+    {
+      "id": "design.turning.reverse.most",
+      "title": "Turning check: longest reverse where the municipality gives none",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "turning check",
+        "text": "The Region of Peel's 15 m."
+      },
+      "value": 15,
+      "status": "open-question"
+    },
+    {
+      "id": "design.turning.reverse.times",
+      "title": "Turning check: reverse moves in one visit where the municipality gives none",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "turning check",
+        "text": "More than one is shown as at risk."
+      },
+      "value": 3,
+      "status": "open-question"
+    },
+    {
+      "id": "design.turning.lock",
+      "title": "Turning check: seconds from full left to full right, where a vehicle has none",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "turning check",
+        "text": "What Toronto's vehicle sheets print for its trucks."
+      },
+      "value": 6,
+      "status": "open-question"
+    },
+    {
+      "id": "design.turning.snow",
+      "title": "Turning check: snow storage where the municipality gives none, share of parking and drives",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "turning check",
+        "text": "Low end of advice from the Lake Simcoe region: 3 to 8 percent with piles 3 m high."
+      },
+      "value": 0.03,
+      "status": "open-question"
+    }
+  ]
+}

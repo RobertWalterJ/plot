@@ -188,6 +188,22 @@ Example: 60 stacked townhouses in Clarington at the guideline's 2.0 m2 indoor an
 
 **What it leaves out.** Private balconies and yards, the number of people a room may hold and its exits, wind, sun, and homes above shops on main street blocks. Rates not found stay blank (OPEN_QUESTIONS Y57).
 
+## 11. Vehicle turning
+
+**Question.** Can each truck and car reach its stop in a block and leave again?
+
+**Method.**
+
+1. The rear wheels follow the vehicle's heading and the front wheels steer it. On a steady curve the rear wheels run at wheelbase / tan(steering angle) from the centre. The wheels take 6 seconds to go from full left to full right, at 5 km/h.
+2. The search starts in the street, square to the drive, and tries 1 m moves forward and in reverse until the vehicle reaches its stop, then until it is back in the street facing out. Room is measured on a 0.25 m grid.
+3. It asks first for 0.3 m to curbs and solid objects, then for none. If both fail, it lets go of the reverse limit, then the property line, then the room, to say which one stands in the way and by how much.
+
+Example: a vehicle with a 6.69 m wheelbase and 37.4 degrees of steering turns in 12.0 m curb to curb; its maker prints 11.99 m.
+
+**Against published results.** Of 51 corners in Toronto's Curb Radii guideline, 40 match to the whole metre and 11 differ by 1 m: 9 for the medium truck, where Plot's radius is the smaller, and 2 for the car, where it is the larger. The platform fire truck comes out 0.24 m larger wall to wall than its maker prints.
+
+**What it leaves out.** The turn off the street, slopes, other traffic, and a driver's preference for easier moves. The search does not try every way, so a fail means no way was found. A truck that sweeps close to a curb may read up to about 0.2 m wide or narrow of the true room. Sizes and limits not found are listed in OPEN_QUESTIONS Y58.
+
 ## Adding a method
 
 State the question, the formula, each value with its source, a worked example, what is left out, and the open question number. A test should repeat the worked example.

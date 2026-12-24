@@ -265,7 +265,8 @@
       "waste": "waste-collection/peel",
       "loading": "loading/brampton",
       "services": "site-services/brampton",
-      "amenity": "amenity/brampton"
+      "amenity": "amenity/brampton",
+      "turning": "turning/peel"
     },
     {
       "id": "clarington",
@@ -275,7 +276,8 @@
       "waste": "waste-collection/durham",
       "loading": "loading/clarington",
       "services": "site-services/clarington",
-      "amenity": "amenity/clarington"
+      "amenity": "amenity/clarington",
+      "turning": "turning/clarington"
     },
     {
       "id": "grand-valley",
@@ -283,7 +285,8 @@
       "apartments": "apartment-buildings/grand-valley",
       "waste": "waste-collection/dufferin",
       "loading": "loading/grand-valley",
-      "streets": "street-standards/grand-valley"
+      "streets": "street-standards/grand-valley",
+      "turning": "turning/dufferin"
     },
     {
       "id": "hamilton",
@@ -291,7 +294,8 @@
       "apartments": "apartment-buildings/hamilton",
       "waste": "waste-collection/hamilton",
       "services": "site-services/hamilton",
-      "amenity": "amenity/hamilton"
+      "amenity": "amenity/hamilton",
+      "turning": "turning/hamilton"
     },
     {
       "id": "kitchener",
@@ -300,7 +304,8 @@
       "waste": "waste-collection/waterloo-region",
       "loading": "loading/kitchener",
       "streets": "street-standards/kitchener",
-      "amenity": "amenity/kitchener"
+      "amenity": "amenity/kitchener",
+      "turning": "turning/waterloo"
     },
     {
       "id": "markham",
@@ -308,7 +313,8 @@
       "planting": "block-planting/markham",
       "loading": "loading/markham",
       "services": "site-services/york",
-      "amenity": "amenity/markham"
+      "amenity": "amenity/markham",
+      "turning": "turning/markham"
     },
     {
       "id": "milton",
@@ -316,14 +322,16 @@
       "planting": "block-planting/milton",
       "waste": "waste-collection/halton",
       "loading": "loading/milton",
-      "amenity": "amenity/milton"
+      "amenity": "amenity/milton",
+      "turning": "turning/milton"
     },
     {
       "id": "mississauga",
       "name": "Mississauga",
       "waste": "waste-collection/peel",
       "loading": "loading/mississauga",
-      "amenity": "amenity/mississauga"
+      "amenity": "amenity/mississauga",
+      "turning": "turning/peel"
     },
     {
       "id": "oakville",
@@ -332,7 +340,8 @@
       "waste": "waste-collection/halton",
       "loading": "loading/oakville",
       "services": "site-services/oakville",
-      "amenity": "amenity/oakville"
+      "amenity": "amenity/oakville",
+      "turning": "turning/oakville"
     },
     {
       "id": "ottawa",
@@ -340,7 +349,8 @@
       "waste": "waste-collection/ottawa",
       "loading": "loading/ottawa",
       "missing": "Lot rules by zone for Ottawa have not been read. Enter them under Quick zoning.",
-      "amenity": "amenity/ottawa"
+      "amenity": "amenity/ottawa",
+      "turning": "turning/ottawa"
     },
     {
       "id": "richmond-hill",
@@ -349,7 +359,8 @@
       "loading": "loading/richmond-hill",
       "services": "site-services/york",
       "streets": "street-standards/richmond-hill",
-      "amenity": "amenity/richmond-hill"
+      "amenity": "amenity/richmond-hill",
+      "turning": "turning/richmond-hill"
     },
     {
       "id": "toronto",
@@ -358,7 +369,8 @@
       "waste": "waste-collection/toronto",
       "loading": "loading/toronto",
       "streets": "toronto-dips/local-streets",
-      "amenity": "amenity/toronto"
+      "amenity": "amenity/toronto",
+      "turning": "turning/toronto"
     },
     {
       "id": "vaughan",
@@ -369,7 +381,8 @@
       "planting": "block-planting/vaughan",
       "services": "site-services/vaughan",
       "streets": "street-standards/vaughan",
-      "amenity": "amenity/vaughan"
+      "amenity": "amenity/vaughan",
+      "turning": "turning/vaughan"
     }
   ]
 }

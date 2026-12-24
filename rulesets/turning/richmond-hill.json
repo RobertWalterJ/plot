@@ -1,0 +1,40 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "turning/richmond-hill",
+  "name": "Richmond Hill: trucks and snow",
+  "jurisdiction": "City of Richmond Hill, Ontario",
+  "document": "City of Richmond Hill, Standards and Specifications Manual, Division J, Waste Management",
+  "sourceVersion": "2026-12",
+  "review": "Read by a separate study in December 2026 and not yet checked again against each document.",
+  "rules": [
+    {
+      "id": "turning.most",
+      "title": "Longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division J, Waste Management",
+        "clause": "PDF pp. 15 and 50",
+        "text": "21 m in the standard and 16.5 m in the checklist. The shorter is used.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 16.5,
+      "status": "transcribed",
+      "notes": "Confirm which of the two figures applies."
+    },
+    {
+      "id": "turning.road",
+      "title": "Reversing over the property line",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division J, Waste Management",
+        "clause": "PDF p. 15",
+        "text": "The truck enters and leaves going forward.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "turning/dufferin",
+  "name": "Dufferin County: trucks and snow",
+  "jurisdiction": "Dufferin County, Ontario",
+  "document": "Example: County comments on one application reviewed, Dufferin County (2026)",
+  "sourceVersion": "2026-12",
+  "review": "Read by a separate study in December 2026 and not yet checked again against each document.",
+  "rules": [
+    {
+      "id": "turning.most",
+      "title": "Longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: County comments on one application reviewed, Dufferin County (2026)",
+        "clause": "PDF p. 5",
+        "text": "No reversing: a turnaround is needed."
+      },
+      "value": 0,
+      "status": "transcribed",
+      "notes": "Example from comments on one application."
+    },
+    {
+      "id": "turning.private",
+      "title": "Private collection open to homes (1) or not (0)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: County comments on one application reviewed, Dufferin County (2026)",
+        "clause": "PDF p. 5",
+        "text": "The owner may opt out of County collection."
+      },
+      "value": 1,
+      "status": "transcribed",
+      "notes": "Example from comments on one application."
+    }
+  ]
+}

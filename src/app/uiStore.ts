@@ -3,6 +3,7 @@
  * "More" sections are open, the palette, the theme. Only the theme and view
  * options are kept, under a plot: key.
  */
+import type { TurnState } from './turnRun.ts';
 import type { Pt } from '../geometry/index.ts';
 import type { MeasureState } from './measure.ts';
 import { create } from 'zustand';
@@ -154,6 +155,8 @@ interface Ui extends Saved {
   /** Suggested places for low impact development shown on the plan. */
   lidPlaces: boolean;
   setLidPlaces: (on: boolean) => void;
+  /** The turning check of one block: what it was asked, how far it is, its result, and the drive drawn on the plan. */
+  turn: TurnState | null; setTurn: (v: TurnState | null) => void;
   /** The floor drawn in one apartment block: 'ground', 'roof', or the first of some storeys. The lowest floor of homes otherwise. */
   floorShown: { id: string; level: string } | null; setFloorShown: (v: { id: string; level: string } | null) => void;
   gradingShow: GradingShow;
@@ -229,6 +232,8 @@ export const useUi = create<Ui>((set, get) => ({
   why: null,
   terrainView: defaultTerrainView(),
   lidPlaces: false,
+  turn: null,
+  setTurn: (turn) => set({ turn }),
   floorShown: null,
   setFloorShown: (floorShown) => set({ floorShown }),
   setLidPlaces: (lidPlaces) => set({ lidPlaces }),

@@ -190,6 +190,6 @@ export function rampChecks(r: Ramp, p: GarageParams): PlanCheck[] {
   add('transition', 'Gentler slope at each end', T <= 0 ? 'stop' : T < p[least] - 1e-6 ? 'warn' : 'fine', least, `${T.toFixed(2)} m at ${n1(p['ramp.transitionSlope'])}% at the top and bottom.`);
   add('clear', 'Clear height', 'fine', 'clear', `${n1(p.clear)} m under the roof of the garage.`);
   if (r.drive) add('landing', 'Drive from the street', 'ask', 'landing.slope', `The first ${p.landing.toFixed(2)} m may slope ${n1(p['landing.slope'])}% at most. Confirm it when the grades are set.`);
-  add('turning', 'Turning path and sight line', 'ask', c ? 'curve.radius' : 'ramp.width', `The turn in at the top, the turn out at the bottom${c ? ', two cars passing on the curve' : ''} and the view at each end have not been tested. A traffic engineer should run a turning path.`);
+  add('turning', 'Turning path and sight line', 'ask', c ? 'curve.radius' : 'ramp.width', `The turn in at the top, the turn out at the bottom${c ? ', two cars passing on the curve' : ''} and the view at each end are not tested here. Vehicle turning, lower on this card, drives a car to the top of the ramp and checks cars passing on a curve. The view and the turn at the bottom need a traffic engineer.`);
   return out;
 }

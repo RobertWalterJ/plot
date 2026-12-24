@@ -1,0 +1,39 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "turning/ottawa",
+  "name": "Ottawa: trucks and snow",
+  "jurisdiction": "City of Ottawa, Ontario",
+  "document": "Example: waste notes on one site plan reviewed, Ottawa (2024)",
+  "sourceVersion": "2026-12",
+  "review": "Read by a separate study in December 2026 and not yet checked again against each document.",
+  "rules": [
+    {
+      "id": "turning.road",
+      "title": "Reversing over the property line",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: waste notes on one site plan reviewed, Ottawa (2024)",
+        "clause": "sheet notes",
+        "text": "The truck enters and leaves going forward. No reversing onto a public road."
+      },
+      "value": 0,
+      "status": "transcribed",
+      "notes": "Example from one site. Find the City's own rule before relying on it."
+    },
+    {
+      "id": "turning.required",
+      "title": "Snow on required parking spaces allowed (1) or not (0)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: usual site plan condition in Ottawa staff reports",
+        "clause": "conditions",
+        "text": "No snow on driveways, aisles, required parking spaces or the road allowance."
+      },
+      "value": 0,
+      "status": "transcribed",
+      "notes": "Example of a usual condition, not a by-law."
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "turning/markham",
+  "name": "Markham: trucks and snow",
+  "jurisdiction": "City of Markham, Ontario",
+  "document": "City of Markham Zoning By-law 2024-19",
+  "sourceVersion": "2026-12",
+  "review": "Read by a separate study in December 2026 and not yet checked again against each document.",
+  "rules": [
+    {
+      "id": "turning.required",
+      "title": "Snow on required parking spaces allowed (1) or not (0)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Markham Zoning By-law 2024-19",
+        "clause": "PDF p. 103",
+        "text": "No snow storage on required parking spaces.",
+        "url": "https://www.markham.ca/sites/default/files/2026-07/COM-Consolidated-Zoning-By-law-2024-19.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    }
+  ]
+}

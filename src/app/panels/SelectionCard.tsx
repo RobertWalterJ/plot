@@ -3,6 +3,7 @@ import { BlockBuilding, GarageFacts } from './BlockBuilding.tsx';
 import { BlockParking } from './BlockParking.tsx';
 import { BlockMix } from './BlockMix.tsx';
 import { BlockPlanting } from './BlockPlanting.tsx';
+import { BlockTurning } from './BlockTurning.tsx';
 import { BlockServices } from './BlockServices.tsx';
 import { BlockWaste } from './BlockWaste.tsx';
 import { centroid, polygonArea, type Pt } from '../../geometry/index.ts';
@@ -33,6 +34,8 @@ const BLOCK_PROGRAMS: ProgramKind[] = ['lot_fabric', 'surface_parking', 'open_sp
 
 type Kind = 'lot' | 'massing' | 'remnant' | 'stall' | 'street' | 'edge' | 'block' | 'spot';
 
+/** Where the card stands beside a drawn drive: from the right and the top, on a screen at least this wide (px). */
+const DOCK = { width: 250, top: 70, from: 900 };
 /** A small machine card next to whatever is selected, with its key numbers and a Details button. */
 export function SelectionCard() {
   const selection = useStore((s) => s.selection);
@@ -52,6 +55,7 @@ export function SelectionCard() {
   const fabric = sub.fabric;
   const lot = selection.lot ? fabric?.lots.find((l) => l.id === selection.lot) : undefined;
   const massing = selection.massing !== undefined ? fabric?.massings[selection.massing] : undefined;
+  const docked = useUi((x) => !!x.turn?.shown);
   const remnant = selection.remnant !== undefined ? fabric?.remnants[selection.remnant] : undefined;
   const layout = gen.result?.options[optionIndex];
   const stall = selection.stall ? layout?.stalls.find((x) => x.id === selection.stall) : undefined;
@@ -76,7 +80,8 @@ export function SelectionCard() {
 
   const s = worldToScreen(anchor, view);
   const tall = viewId === 'grading' && (kind === 'lot' || kind === 'spot');
-  const { x: left, y: top } = cardRect(s, viewport, tall);
+  // While a vehicle's drive is drawn on the block, the card stands at the side so the drive can be seen.
+  const { x: left, y: top } = docked && kind === 'remnant' && viewport.w > DOCK.from ? { x: viewport.w - DOCK.width, y: DOCK.top } : cardRect(s, viewport, tall);
   const hasDetails = kind === 'lot' || kind === 'massing' || kind === 'remnant' || kind === 'block';
 
   const placed = remnant?.planned ? fabric?.placed?.find((b) => b.id === remnant.planned) : undefined;
@@ -154,6 +159,7 @@ export function SelectionCard() {
             {placed && <BlockPlanting key={`${placed.id}-planting`} block={placed} />}
             {placed && <BlockWaste key={`${placed.id}-waste`} block={placed} />}
             {placed && <BlockServices key={`${placed.id}-services`} block={placed} />}
+            {placed && <BlockTurning key={`${placed.id}-turning`} block={placed} />}
             {placed && (
               <>
                 <label className="field"><span>Use</span>

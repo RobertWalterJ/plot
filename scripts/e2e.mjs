@@ -1206,7 +1206,7 @@ try {
     check(/Zoning envelope used\d+%; about 70% is a guide/i.test(await pg.getByTestId('card-building').evaluate((e) => e.textContent)), 'an apartment block shows how much of the zoning envelope it uses');
     // Amenity space: with no municipality its rate is not found, and the person's own rates are used and tested.
     const amen = () => pg.getByTestId('card-amenity').evaluate((e) => e.textContent);
-    check(/not found/i.test(await amen()) && /Indoor amenity/.test(await amen()), 'with no municipality chosen the amenity rate reads not found, never zero');
+    check(/Choose a municipality to look its rate up/.test(await amen()) && /Indoor amenity/.test(await amen()), 'with no municipality chosen the amenity card says no rate was looked up, never zero');
     await pg.getByTestId('card-amenity').getByText('Amenity settings', { exact: true }).click();
     await pg.getByTestId('amenity-rate-indoor').fill('2');
     await pg.getByTestId('amenity-rate-outdoor').fill('2');
@@ -1216,6 +1216,28 @@ try {
     await pg.getByTestId('amenity-place').selectOption('ground');
     await pg.waitForFunction(() => /ground floor/i.test(document.querySelector('[data-testid="amenity-indoor"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
     check(/ground floor/i.test(await pg.getByTestId('amenity-indoor').innerText()), 'the person chooses where the amenity rooms go');
+    // Vehicles are driven through the block on request, in a worker, and the drive is drawn; an edited vehicle and a changed setting ask for a new check.
+    const turned = () => pg.getByTestId('card-turning').evaluate((e) => e.textContent), ready = () => pg.waitForFunction(() => !/Checking|Not checked/.test(document.querySelector('[data-testid="turning-status"]')?.textContent ?? 'Checking'), null, { timeout: 120000 }).catch(() => {});
+    await settled();
+    check(/Not checked/.test(await pg.getByTestId('turning-status').innerText()), 'vehicle turning is not checked until it is asked for');
+    await pg.getByTestId('turning-run').click();
+    await ready();
+    check(/Collection truck to waste/.test(await turned()) && /(Pass|At risk|Fails)\./.test(await turned()) && /planning check/i.test(await turned()), `the turning check drives the collection truck and says it is a planning check (${await pg.getByTestId('turning-status').innerText()})`);
+    check((await pg.locator('[data-testid^="turning-show-"][aria-pressed="true"]').count()) === 1 && (await pg.getByTestId('turning-key').count()) === 1, 'one drive is shown on the plan with a key');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/vehicle-turning.png` });
+    await pg.getByText('Vehicles to test', { exact: true }).click();
+    await pg.getByTestId('vehicle-waste').getByText('Sizes', { exact: true }).click();
+    await pg.getByTestId('vehicle-waste-wheelbase').fill('5');
+    await pg.getByTestId('vehicle-waste-wheelbase').blur();
+    check(/custom/i.test(await pg.getByTestId('vehicle-waste').innerText()) && /Not checked/.test(await pg.getByTestId('turning-status').innerText()), 'a vehicle with a changed size is marked custom, and the old result is taken away');
+    await pg.getByTestId('vehicle-waste-pick').selectOption('');
+    await pg.getByText('Winter snow', { exact: true }).click();
+    await pg.getByTestId('turning-winter').check();
+    await pg.getByTestId('turning-run').click();
+    await ready();
+    const summer = Number(await pg.getByTestId('turning-summer-count').innerText()), winter = Number(await pg.getByTestId('turning-winter-count').innerText()), asked = await pg.getByTestId('turning-required').innerText();
+    check(summer > 0 && winter <= summer && (winter === summer || winter >= Number(asked)), `winter snow takes only spare spaces (${summer} in summer, ${winter} in winter, ${asked} asked for)`);
+    await pg.getByTestId('turning-winter').uncheck();
     // The floor drawn, the lifts and the service rooms.
     // The shape of the garage ramp is the person's to choose, and a curve is held to its inside lane.
     await pg.getByTestId('parking-level').selectOption('underground');

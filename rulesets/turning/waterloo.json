@@ -1,0 +1,53 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "turning/waterloo",
+  "name": "Region of Waterloo: trucks and snow",
+  "jurisdiction": "Region of Waterloo, Ontario",
+  "document": "Region of Waterloo, Waste Collection Requirements (effective March 2026)",
+  "sourceVersion": "2026-12",
+  "review": "Read by a separate study in December 2026 and not yet checked again against each document.",
+  "rules": [
+    {
+      "id": "turning.most",
+      "title": "Longest reverse",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Waterloo, Waste Collection Requirements (effective March 2026)",
+        "clause": "PDF p. 6",
+        "text": "The truck must be able to leave without reversing.",
+        "url": "https://www.regionofwaterloo.ca/media/ai2expxj/2025-12-11-region-of-waterloo-waste-collection-requirements-effective-march-2026-aoda.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.road",
+      "title": "Reversing over the property line",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Waterloo, Waste Collection Requirements (effective March 2026)",
+        "clause": "PDF p. 6",
+        "text": "The truck must be able to leave without reversing.",
+        "url": "https://www.regionofwaterloo.ca/media/ai2expxj/2025-12-11-region-of-waterloo-waste-collection-requirements-effective-march-2026-aoda.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    },
+    {
+      "id": "turning.private",
+      "title": "Private collection open to homes (1) or not (0)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Waterloo, Waste Collection Requirements (effective March 2026)",
+        "clause": "PDF p. 8",
+        "text": "If trucks cannot reach some homes, the whole development needs private collection until safe access exists.",
+        "url": "https://www.regionofwaterloo.ca/media/ai2expxj/2025-12-11-region-of-waterloo-waste-collection-requirements-effective-march-2026-aoda.pdf"
+      },
+      "value": 1,
+      "status": "transcribed"
+    }
+  ]
+}
