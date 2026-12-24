@@ -26,7 +26,7 @@ export interface BlockPart { use: MixUse; polygon: Polygon; rows?: RowMix; /** H
 type Group = 'apartment' | 'backToBack' | 'rows';
 
 export interface PartsInput {
-  block: Polygon; use: MixUse; mix: BlockMix; streets: readonly BesideStreet[]; entries: readonly Pt[]; params: TownhouseParams; /** Leave room for waste collection. */ waste?: WasteRules;
+  block: Polygon; use: MixUse; mix: BlockMix; streets: readonly BesideStreet[]; entries: readonly Pt[]; params: TownhouseParams; /** Leave room for waste collection. */ waste?: WasteRules; /** Least curb radius where lanes meet, for a fire route (m). */ corner?: number;
   /** Homes in the whole block, where the person gave them. */
   homes?: number;
   /** Homes an apartment building would hold on a piece of the block; null where none fits. */
@@ -136,7 +136,7 @@ export function blockParts(q: PartsInput): { parts: BlockPart[]; front: BesideSt
     parts.forEach((p, i) => {
       const wide = deep ? 1 : i === 0 ? at[0]! : (at[i] ?? 1) - at[i - 1]!;
       if (p.use === 'apartment') { const n = q.flats(p.polygon, p.homes); if (!n) missing++; homes.set('apartment', n ?? 0); long.set('apartment', wide); return; }
-      const plan = layPart(p, front, q.streets, q.params, q.waste);
+      const plan = layPart(p, front, q.streets, q.params, q.waste, q.corner);
       if (!plan) { missing++; return; }
       const tally = rowTally(plan, q.params), all = [...tally.values()].reduce((t, v) => t + v.long, 0);
       for (const [u, v] of tally) { homes.set(u, (homes.get(u) ?? 0) + v.homes); long.set(u, (long.get(u) ?? 0) + (wide * v.long) / all); }
@@ -162,8 +162,8 @@ export function blockParts(q: PartsInput): { parts: BlockPart[]; front: BesideSt
 
 const formOf = (u: MixUse): TownhouseForm => (u === 'stacked_townhouse' ? 'stackedTownhouse' : u === 'back_to_back_townhouse' ? 'backToBackTownhouse' : 'condoTownhouse');
 /** The rows of a part. */
-export const layPart = (p: BlockPart, front: BesideStreet, streets: readonly BesideStreet[], params: TownhouseParams, waste: WasteRules | null = null): TownhousePlan | null =>
-  (p.use === 'apartment' ? null : townhouseBlock({ block: p.polygon, form: formOf(p.use), streets, front: p.front ?? front, params, ...(p.rows ? { mix: p.rows } : {}), ...(waste ? { waste } : {}) }));
+export const layPart = (p: BlockPart, front: BesideStreet, streets: readonly BesideStreet[], params: TownhouseParams, waste: WasteRules | null = null, corner = 0): TownhousePlan | null =>
+  (p.use === 'apartment' ? null : townhouseBlock({ block: p.polygon, form: formOf(p.use), streets, front: p.front ?? front, params, ...(p.rows ? { mix: p.rows } : {}), ...(waste ? { waste, corner } : {}) }));
 
 /** Asked against drawn. `drawn`: homes and length of front (or of lots) by kind. `near`: how far a share may be off and still be what was asked (percentage points). */
 export function mixReport(mix: BlockMix, main: string, uses: readonly string[], drawn: ReadonlyMap<string, { homes: number; long: number }>, label: (id: string) => string, near: number, whole: 'buildings' | 'lots'): MixReport {

@@ -1,0 +1,174 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "site-services/hamilton",
+  "name": "City of Hamilton: fire routes, road cross-sections and loading areas",
+  "jurisdiction": "City of Hamilton, Ontario",
+  "document": "Hamilton Site Plan Guidelines and standard road drawings",
+  "sourceVersion": "Read December 2026",
+  "review": "Read by a separate research session; not yet checked by a person. A guideline unless a rule says it is a by-law. The loading area rule was under appeal when read.",
+  "rules": [
+    {
+      "id": "services.fire.width",
+      "title": "Fire route: clear width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton, Site Plan Guidelines, Section 3",
+        "clause": "PDF p. 15",
+        "text": "6.0 m.",
+        "url": "https://www.hamilton.ca/sites/default/files/2022-11/pedpolicies-site-plan-guidelines-sec3.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.clear",
+      "title": "Fire route: vertical clearance",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton, Site Plan Guidelines, Section 3",
+        "clause": "PDF p. 15",
+        "text": "5.0 m.",
+        "url": "https://www.hamilton.ca/sites/default/files/2022-11/pedpolicies-site-plan-guidelines-sec3.pdf"
+      },
+      "value": 5,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.radius",
+      "title": "Fire route: centreline radius",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton, Site Plan Guidelines, Section 3",
+        "clause": "PDF p. 15",
+        "text": "12.0 m.",
+        "url": "https://www.hamilton.ca/sites/default/files/2022-11/pedpolicies-site-plan-guidelines-sec3.pdf"
+      },
+      "value": 12,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.deadEnd",
+      "title": "Fire route: dead end before a turnaround is needed",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Hamilton, Site Plan Guidelines, Section 3",
+        "clause": "PDF p. 15",
+        "text": "A turnaround where a dead end is over 90 m.",
+        "url": "https://www.hamilton.ca/sites/default/files/2022-11/pedpolicies-site-plan-guidelines-sec3.pdf"
+      },
+      "value": 90,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.road.pavement",
+      "title": "Road: pavement width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "row",
+          "type": "number",
+          "unit": "m",
+          "description": "Right-of-way width."
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton, standard road drawings",
+        "clause": "RD-113.02, PDF p. 21; RD-113.01, PDF p. 20",
+        "text": "18 m right-of-way: 9 m; 20 m right-of-way: 9 m.",
+        "url": "https://www.hamilton.ca/media/4600"
+      },
+      "cases": [
+        {
+          "when": "row == 18",
+          "value": 9
+        },
+        {
+          "when": "row == 20",
+          "value": 9
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "services.road.side",
+      "title": "Road: boulevard on the narrower side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "row",
+          "type": "number",
+          "unit": "m",
+          "description": "Right-of-way width."
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton, standard road drawings",
+        "clause": "RD-113.02, PDF p. 21; RD-113.01, PDF p. 20",
+        "text": "18 m right-of-way: 3.5 m; 20 m right-of-way: 5.5 m.",
+        "url": "https://www.hamilton.ca/media/4600"
+      },
+      "cases": [
+        {
+          "when": "row == 18",
+          "value": 3.5
+        },
+        {
+          "when": "row == 20",
+          "value": 5.5
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "services.road.wide",
+      "title": "Road: boulevard on the wider side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "row",
+          "type": "number",
+          "unit": "m",
+          "description": "Right-of-way width."
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton, standard road drawings",
+        "clause": "RD-113.02, PDF p. 21; RD-113.01, PDF p. 20",
+        "text": "18 m right-of-way: 5.5 m; 20 m right-of-way: 5.5 m.",
+        "url": "https://www.hamilton.ca/media/4600"
+      },
+      "cases": [
+        {
+          "when": "row == 18",
+          "value": 5.5
+        },
+        {
+          "when": "row == 20",
+          "value": 5.5
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "services.loading.front",
+      "title": "Loading areas in the front yard",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Hamilton By-law 24-052, Section 5 of Zoning By-law 05-200",
+        "clause": "PDF p. 33",
+        "text": "Not in a front yard, nor in a required yard beside homes or institutions.",
+        "url": "https://hamilton.ca/sites/default/files/2024-04/24-052.pdf"
+      },
+      "value": 0,
+      "status": "under-appeal"
+    }
+  ]
+}

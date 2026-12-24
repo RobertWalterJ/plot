@@ -119,6 +119,8 @@ export interface ShopsInput {
   room?: PlantingRoom | null;
   /** Leave room for a collection truck and shared bins; `homes` is what the bins serve besides shops. */
   waste?: { rules: WasteRules; homes: number } | null;
+  /** Least curb radius where aisles of a width meet, for a fire route (m). */
+  corner?: (aisle: number) => number;
   /** The loading spaces the by-law asks for, largest first (m). One of the default size where left out. */
   loads?: readonly { length: number; width: number }[];
 }
@@ -130,7 +132,7 @@ interface Box { x0: number; x1: number; y0: number; y1: number }
 interface Curb { x: number; y: number; dx: 1 | -1; dy: 1 | -1 }
 
 /** Lay a shops block out. Null where the block is on no street, or no building fits. */
-export function shopsBlock({ block, streets, entries, floor, params: p, bars, parking: law, edit = {}, room: land = null, waste: collect = null, loads }: ShopsInput): ShopsPlan | null {
+export function shopsBlock({ block, streets, entries, floor, params: p, bars, parking: law, edit = {}, room: land = null, waste: collect = null, corner, loads }: ShopsInput): ShopsPlan | null {
   const base = law ?? { width: p['stall.width'], length: p['stall.length'], aisle: p['width.aisle'], islandEvery: 0, islandWidth: 0, accessible: () => [] };
   const std = land ? { ...base, islandWidth: Math.max(base.islandWidth, land.island), islandEvery: Math.min(...[base.islandEvery, land.every].filter((n) => n > 0), Infinity) } : base;
   if (std.islandEvery === Infinity) std.islandEvery = 0;
@@ -182,7 +184,7 @@ export function shopsBlock({ block, streets, entries, floor, params: p, bars, pa
   const drafts: Draft[] = [];
   // Parking behind: rows along the front, one bay or more, with or without a building at the back.
   const back = ys + D + walk;
-  const R = collect ? cornerRadius(truckOf(collect.rules), aisle) : 0, bins = collect && (collect.homes ? binsFor(collect.homes, collect.rules, true) : null), wv = collect?.rules.value;
+  const R = collect ? Math.max(cornerRadius(truckOf(collect.rules), aisle), corner?.(aisle) ?? 0) : 0, bins = collect && (collect.homes ? binsFor(collect.homes, collect.rules, true) : null), wv = collect?.rules.value;
   const dock = loads ?? [{ length: p['loading.length'], width: p['loading.width'] }], dockLong = dock.reduce((t, l) => t + l.length, 0);
   for (const round of collect ? [false, true] : [false]) for (const rear of [false, true]) for (let rows = 1; rows <= 8; rows++) {
     if (rear && rows % 2) continue; // the building at the back faces a full bay across its walk
@@ -196,6 +198,9 @@ export function shopsBlock({ block, streets, entries, floor, params: p, bars, pa
     const frontB = !side || (round && side === 'near' && bays === 1), hasA = round && !(side === 'near' && bays === 1), frontA = hasA && (bays === 1 || (!side && bays === 2));
     const cross = bays > 1 || frontB ? { x0: s.b - aisle, x1: s.b } : null, to = cross ? cross.x0 : s.b, crossA = hasA ? { x0: s.a, x1: s.a + aisle } : null, inA = crossA ? crossA.x1 : s.a;
     if (round && (rows % 2 || to - inA < 2 * R + unit)) continue;
+    // A building at the back has its doors on the last aisle, so a fire route turns there even where a collection truck has no way round.
+    const bends = !round && rear && corner && cross ? [...(side === 'far' && bays > 1 ? [{ row: -1, x: cross.x1, y: back + stall + aisle, dx: 1 as const, dy: 1 as const }] : []), ...(side === 'near' && bays > 1 ? [{ row: 1, x: cross.x0, y: back + stall + aisle, dx: -1 as const, dy: 1 as const }] : []), ...(frontB || bays > 1 ? [{ row: 2 * (bays - 1), x: cross.x0, y: back + (bays - 1) * bay + stall, dx: -1 as const, dy: -1 as const }] : [])] : [];
+    const bent = (i: number) => (round && cross) || bends.some((q) => q.row === i);
     // Buildings may stand further off the neighbours than the parking does.
     const own = span(ys, ys + D, unit, open, frontA ? inA + walk : s.a, frontB ? cross!.x0 - walk : s.b), behind = rear ? span(end + walk, y1, unit, open, s.a, s.b) : null;
     if (!own || (rear && !behind)) continue;
@@ -208,7 +213,7 @@ export function shopsBlock({ block, streets, entries, floor, params: p, bars, pa
     if (crossA) pave.push({ ...crossA, y0: frontA ? f.lead - 1 : aisles[0]!.y0, y1: aisles[bays - 1]!.y1 });
     if (side) pave.push(side === 'far' ? { ...aisles[0]!, x1: maxX + 1 } : { ...aisles[0]!, x0: minX - 1 });
     // Planted islands close the rows where the cross aisle passes them; loading and waste stand inside the end one.
-    const tip = Math.max(land && cross ? std.islandWidth : 0, round && cross ? R : 0), bin = round ? 0 : land?.waste ?? 0, lo = round && crossA ? inA + R : s.a;
+    const tip = Math.max(land && cross ? std.islandWidth : 0, bent(0) ? R : 0), bin = round ? 0 : land?.waste ?? 0, lo = round && crossA ? inA + R : s.a;
     const spots: Box[] = [];
     { let x = to - tip; for (const l of dock) { spots.push({ x0: x - l.length, x1: x, y0: aisles[0]!.y0 - l.width, y1: aisles[0]!.y0 }); x -= l.length; } }
     const loading: Box | null = spots[0] ?? null, dockEnd = to - tip - dockLong;
@@ -231,7 +236,7 @@ export function shopsBlock({ block, streets, entries, floor, params: p, bars, pa
     const place = (x: number) => Math.max(lo, Math.min(x, cap - walk - beside));
     // The last row needs no walk through it unless something is past it.
     const crossed = (i: number) => rear || rows % 2 === 1 || i < rows - 1;
-    const fill = (x: number | null) => fillRows(Array.from({ length: rows }, (_, i) => ({ lo, hi: i ? to - (round && cross ? Math.max(0, R - std.islandWidth) : 0) : cap, endIsland: !!(land && cross) && i > 0, gaps: x !== null && crossed(i) ? [{ lo: x, hi: x + walk + beside }] : [] })), std, given);
+    const fill = (x: number | null) => fillRows(Array.from({ length: rows }, (_, i) => ({ lo, hi: i ? to - (bent(i) ? Math.max(0, R - (land ? std.islandWidth : 0)) : 0) : cap, endIsland: !!(land && cross) && i > 0, gaps: x !== null && crossed(i) ? [{ lo: x, hi: x + walk + beside }] : [] })), std, given);
     const long = (n: number) => { const t = Math.min(floor, serves(n), room * D + space * p['depth.building']); return Math.max(unit, Math.min(t, room * D) / D); };
     // Shops with a way through the middle have the walk in line with it.
     const route = () => {
@@ -258,7 +263,7 @@ export function shopsBlock({ block, streets, entries, floor, params: p, bars, pa
     const curbs: Curb[] = round ? aisles.flatMap((q, k) => [
       ...(cross ? [...(frontB || k ? [{ x: cross.x0, y: q.y0, dx: -1, dy: -1 } as Curb] : []), ...(k < bays - 1 ? [{ x: cross.x0, y: q.y1, dx: -1, dy: 1 } as Curb] : []), ...(side === 'far' && !k && bays > 1 ? [{ x: cross.x1, y: q.y1, dx: 1, dy: 1 } as Curb] : [])] : []),
       ...(crossA ? [...(frontA || k ? [{ x: crossA.x1, y: q.y0, dx: 1, dy: -1 } as Curb] : []), ...(k < bays - 1 ? [{ x: crossA.x1, y: q.y1, dx: 1, dy: 1 } as Curb] : []), ...(side === 'near' && !k && bays > 1 ? [{ x: crossA.x0, y: q.y1, dx: -1, dy: 1 } as Curb] : [])] : []),
-    ]) : [];
+    ]) : bends;
     const gates = [...(frontB ? [{ x: cross!.x0 + aisle / 2, y: back, dx: 0, dy: 1 }] : []), ...(frontA ? [{ x: crossA!.x0 + aisle / 2, y: back, dx: 0, dy: 1 }] : []), ...(side ? [{ x: (s.a + s.b) / 2, y: first, dx: side === 'far' ? -1 : 1, dy: 0 }] : [])];
     drafts.push({ ...(collect ? { truck: { curbs, heads, gates } } : {}), ...(spots.length > 1 ? { more: spots.slice(1) } : {}), place: 'behind', drive: side ? 'side' : 'front', form: rear ? 'plaza' : 'strip', floor: L * D + rest * p['depth.building'], buildings, pave, cells, spaces, loading, ...(waste ? { waste } : {}), walks, bays: aisles.map((q, i) => ({ ...q, y0: q.y0 - stall, y1: Math.min(end, q.y1 + (rows % 2 && i === bays - 1 ? 0 : stall)) })), cross: lane === null ? [] : aisles.filter((_, i) => rear || rows % 2 === 0 || i < bays - 1).map((q) => ({ x0: lane, x1: lane + walk, y0: q.y0, y1: q.y1 })), ...(beside ? { strips: Array.from({ length: rows }, (_, i) => i).filter(crossed).map((i) => { const y = back + Math.floor(i / 2) * bay + (i % 2 ? stall + aisle : 0); return { x0: lane! + walk, x1: lane! + walk + beside, y0: y, y1: y + stall }; }) } : {}) });
   }

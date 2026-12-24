@@ -44,7 +44,7 @@ describe('the building mix of a placed block', () => {
     expect(Math.abs(b.mix!.lines.find((l) => l.id === 'apartment')!.share - 50)).toBeLessThan(15);
   });
   it('covers its land once, buildings, paving, walks and open land together', () => {
-    const land = b.land!, parts = [...b.town!.rows.map((r) => r.polygon), ...b.flats!.buildings.map((x) => x.polygon), ...b.town!.parking, ...b.flats!.parking, ...b.town!.walkways, ...b.flats!.walkways, ...b.town!.green, ...b.town!.yard, ...b.flats!.yard, ...land.racks, ...(land.patio ? [land.patio] : [])];
+    const land = b.land!, parts = [...b.town!.rows.map((r) => r.polygon), ...b.flats!.buildings.map((x) => x.polygon), ...b.town!.parking, ...b.flats!.parking, ...b.town!.walkways, ...b.flats!.walkways, ...b.town!.green, ...b.town!.yard, ...b.flats!.yard, ...land.racks, ...(land.transformer ? [land.transformer.pad] : []), ...(land.patio ? [land.patio] : [])];
     expect(Math.abs(totalArea(union(parts)) - polygonArea(b.polygon))).toBeLessThan(2e-2);
     expect(Math.abs(parts.reduce((s, p) => s + polygonArea(p), 0) - polygonArea(b.polygon))).toBeLessThan(2e-2);
   });

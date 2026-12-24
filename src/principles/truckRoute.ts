@@ -29,6 +29,8 @@ export interface TruckQuery {
   reach?: number;
   /** The heads of T turnarounds: the middle of each, the way it runs, and its length. The truck may back the length of the head. */
   turns?: readonly { at: Pt; along: Pt; head: number }[];
+  /** Give every place the vehicle can be driven to, with the way in to each. For a route that need not lead out again. */
+  places?: boolean;
 }
 export interface TruckTrip {
   bins: boolean[];
@@ -38,6 +40,8 @@ export interface TruckTrip {
   /** One trip to the farthest place served: in, round and out, and the ground the truck covers. */
   route: Pt[];
   swept: Polygon[];
+  /** One place for each metre of the ground, where asked for. */
+  places?: { at: Pt; trip: () => Pt[] }[];
 }
 
 /** Search settings, not standards: grid of the pavement and of positions (m), headings in a full turn, and how far a truck beside a stop may be from it (m). */
@@ -107,6 +111,14 @@ export function truckTrip(q: TruckQuery): TruckTrip {
   for (const k of queue.slice()) if ((k % TURNS) % quarter === 0) reverse(k, back, 2);
   drive(2);
 
+  const trip = (k: number) => { const list: number[] = []; for (let c = k; c >= 0 && list.length < 5000; c = from[c]!) list.push(c); return list.reverse(); };
+  if (q.places) {
+    const seen = new Set<string>(), places: NonNullable<TruckTrip['places']> = [];
+    // The search is breadth first, so the first way to a place is the shortest.
+    for (const k of queue) { const x = px[k]!, y = py[k]!, id = `${Math.round(x)},${Math.round(y)}`; if (seen.has(id) || !inside(x, y)) continue; seen.add(id); places.push({ at: world(x, y), trip: () => eased(trip(k).map((j) => world(px[j]!, py[j]!))) }); }
+    return { ...none, enters: places.length > 0, places };
+  }
+
   const half = TURNS / 2;
   /** The same place facing the other way, where the truck can be driven to it: its way out. */
   const out = (k: number) => {
@@ -126,7 +138,6 @@ export function truckTrip(q: TruckQuery): TruckTrip {
       return good.find(({ k }) => { const h = k % TURNS, dx = p.x - px[k]!, dy = p.y - py[k]!, u = Math.abs(dx * cos[h]! + dy * sin[h]!) - t.length / 2, v = Math.abs(dy * cos[h]! - dx * sin[h]!) - t.width / 2; return Math.hypot(Math.max(0, u), Math.max(0, v)) <= (q.reach ?? 0) + 1e-6; }) ?? null;
     }),
   ];
-  const trip = (k: number) => { const list: number[] = []; for (let c = k; c >= 0 && list.length < 5000; c = from[c]!) list.push(c); return list.reverse(); };
   // The trip drawn is the one to the bins, or else to the stop farthest in.
   const served = at.filter((s): s is { k: number; m: number } => !!s), show = bins.length && at[0] ? at[0] : served.map((s) => ({ s, n: trip(s.k).length + trip(s.m).length })).sort((a, b) => b.n - a.n)[0]?.s ?? null;
   const route: Pt[] = [], shapes: Polygon[] = [];
@@ -147,9 +158,9 @@ const NEAR = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1]
  * How far to round the corner between two lanes that meet square, so the truck's own curve fits (m): the radius of a curb
  * from each side of the corner. The truck starts and ends the curve against the far curb of each lane.
  */
-export function cornerRadius(t: TruckSize, laneA: number, laneB = laneA): number {
-  const outer = Math.hypot(t.radius + t.width / 2, t.length / 2), inner = t.radius - t.width / 2, a = outer + SLACK - laneA, b = outer + SLACK - laneB;
-  if (a <= SLACK || b <= SLACK) return 0;
+export function cornerRadius(t: TruckSize, laneA: number, laneB = laneA, slack = SLACK): number {
+  const outer = Math.hypot(t.radius + t.width / 2, t.length / 2), inner = t.radius - t.width / 2, a = outer + slack - laneA, b = outer + slack - laneB;
+  if (a <= slack || b <= slack) return 0;
   // Pavement is needed from where the inside of the truck's path leaves each lane; a curb of radius r clears the corner by r(sqrt 2 - 1).
   const deep = Math.hypot(a, b) - inner;
   return deep <= 0 ? 0 : deep / (Math.SQRT2 - 1);

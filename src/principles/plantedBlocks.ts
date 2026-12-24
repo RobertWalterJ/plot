@@ -12,11 +12,14 @@ import type { MainStreetPlan, MainStreetInput, BesideStreet } from './mainStreet
 import { shopsBlock, type ParkingEdit, type ShopsInput, type ShopsPlan } from './shopsBlock.ts';
 import { TOWNHOUSE_DEFAULTS, type TownhousePlan } from './townhouseBlock.ts';
 import type { Polygon } from '../geometry/index.ts';
+import type { ServiceRules } from './siteServices.ts';
 import type { WasteRoom } from './waste.ts';
 
 type Open = { yard: Polygon[]; walkways: Polygon[]; green?: Polygon[]; crossings?: Crossing[] };
 export interface PlantingRules {
   params: LandscapeParams; town: TownRules;
+  /** Keep a place for a transformer. */
+  utility?: Pick<ServiceRules, 'value'>;
   /** Join the public walkways that end at the block to its own walks, before anything is planted in their way. */
   join?: <T extends Open>(plan: T) => T;
 }
@@ -28,7 +31,7 @@ const took = (a: { spaces: number; homes: number; floor: number } | null, b: { s
 type Ground = { block: Polygon; streets: readonly BesideStreet[] };
 
 const planted = <T extends { yard: Polygon[]; walkways: Polygon[] }>(g: Ground, use: LandscapeUse, r: PlantingRules, plan: T, lay: Parameters<typeof planLandscape>[0]['lay'], more: { homes: number; shops: boolean; green?: Parameters<typeof planLandscape>[0]['green']; rowsOnly?: boolean }, room?: WasteRoom): BlockLandscape =>
-  planLandscape({ block: g.block, use, streets: g.streets, params: r.params, town: r.town, lay: { ...lay, ...(room?.enclosures.length ? { waste: room.enclosures[0]!.pad } : {}) }, ...more });
+  planLandscape({ block: g.block, use, streets: g.streets, params: r.params, town: r.town, ...(r.utility ? { utility: r.utility } : {}), lay: { ...lay, ...(room?.enclosures.length ? { waste: room.enclosures[0]!.pad } : {}) }, ...more });
 /** The plan with the open land and walks the planting left it. */
 const withLand = <T extends { yard: Polygon[]; walkways: Polygon[] }>(plan: T, land: BlockLandscape): T => ({ ...plan, yard: land.yard, walkways: land.walkways });
 
@@ -77,7 +80,7 @@ export function joinLand(lands: readonly { land: BlockLandscape; area: number }[
   const all = <T>(f: (l: BlockLandscape) => readonly T[]) => lands.flatMap((x) => f(x.land)), whole = lands.reduce((s, x) => s + x.area, 0);
   const items = [...new Set(all((l) => l.checks.map((c) => c.item)))];
   return {
-    yard: all((l) => l.yard), walkways: all((l) => l.walkways), patio: lands.find((x) => x.land.patio)?.land.patio ?? null, racks: all((l) => l.racks), trees: all((l) => l.trees), hedges: all((l) => l.hedges), beds: all((l) => l.beds), shrubs: all((l) => l.shrubs), berms: all((l) => l.berms),
+    yard: all((l) => l.yard), walkways: all((l) => l.walkways), patio: lands.find((x) => x.land.patio)?.land.patio ?? null, racks: all((l) => l.racks), ...(lands.some((x) => x.land.transformer !== undefined) ? { transformer: lands.find((x) => x.land.transformer)?.land.transformer ?? null } : {}), trees: all((l) => l.trees), hedges: all((l) => l.hedges), beds: all((l) => l.beds), shrubs: all((l) => l.shrubs), berms: all((l) => l.berms),
     seatWalls: all((l) => l.seatWalls), planters: all((l) => l.planters), snow: all((l) => l.snow), amenity: all((l) => l.amenity), soft: lands.reduce((s, x) => s + x.land.soft, 0), hard: lands.reduce((s, x) => s + x.land.hard, 0),
     checks: items.map((item) => {
       const own = lands.flatMap((x) => x.land.checks.filter((c) => c.item === item).map((c) => ({ c, area: x.area }))), first = own.find((x) => x.c.status === 'below')?.c ?? own.find((x) => x.c.required !== null)?.c ?? own[0]!.c;

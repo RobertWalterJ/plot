@@ -64,7 +64,7 @@ export interface WasteRoom {
   /** The pavement the truck may use, and where it comes in. */
   pavement: Polygon[];
   gates: { at: Pt; in: Pt }[];
-  turns: { at: Pt; along: Pt; head: number }[];
+  turns: { at: Pt; along: Pt; /** The head the collection vehicle needs (m). */ head: number; /** The head there is, equal to each side (m). */ length: number }[];
   axis: Pt;
   /** The least width of the lanes and aisles (m). */
   width: number;

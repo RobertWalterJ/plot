@@ -1129,6 +1129,10 @@ try {
       await pg.getByTestId('card-waste').locator('summary').click();
       const wasteText = await pg.getByTestId('card-waste').innerText();
       check(/Collection vehicle route: /.test(wasteText) && /guideline, /.test(wasteText) && /Select a municipality/.test(wasteText), 'a laid-out block has its waste collection checked, with sources, and says loading needs a municipality');
+      // Site services: the fire route and a transformer, each with whose figure it is.
+      await pg.getByTestId('card-services').locator('summary').click();
+      const served = await pg.getByTestId('card-services').innerText();
+      check(/Fire route: .*maximum/.test(served) && /Transformer: Space provided/.test(served) && /suggestion, /.test(served) && /Not assessed/.test(served), 'a laid-out block has its fire route and transformer checked, with sources, and says what is not assessed');
       await pg.getByTestId('waste-truck').selectOption('none');
       await settledBlocks();
       check(/Not provided/.test(await pg.getByTestId('waste-status').innerText()), 'the room kept for the collection truck can be given back');

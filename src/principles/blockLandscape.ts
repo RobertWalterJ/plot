@@ -12,6 +12,7 @@ import { loadRuleset, resolve, resolveIfApplicable, type Citation, type LoadedRu
 import { frontOf, nearest, type BesideStreet } from './mainStreet.ts';
 import { bedFor, bermAt, plantGroups, plantParams, shrubsIn, type Berm, type GroupPlace, type Plant, type PlantKind, type PlantParams } from './plantGroups.ts';
 import type { PlantingRoom } from './shopsBlock.ts';
+import { transformerSpot, type ServiceRules, type TransformerSpot } from './siteServices.ts';
 
 export const LANDSCAPE_DEFAULTS: LoadedRuleset = loadRuleset(data);
 
@@ -67,6 +68,8 @@ export interface BlockLandscape {
   walkways: Polygon[];
   patio: Polygon | null;
   racks: Polygon[];
+  /** A place kept for a transformer, where asked for; null where none was found. Its base is paved, the clear space round it is lawn. */
+  transformer?: TransformerSpot | null;
   /** Drawn over the open land, not areas of their own. */
   trees: Plant[];
   hedges: Polygon[];
@@ -93,6 +96,8 @@ export interface LandscapeInput {
   plants?: PlantParams;
   /** Only what the parking checks count: no groups, beds or seats. For trying layouts. */
   rowsOnly?: boolean;
+  /** Keep a place for a transformer. */
+  utility?: Pick<ServiceRules, 'value'>;
   town: TownRules;
   lay: {
     bodies: readonly Polygon[]; parking: readonly Polygon[]; walkways: readonly Polygon[]; green?: readonly Polygon[]; yard: readonly Polygon[];
@@ -164,11 +169,15 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
     q ??= wall([-d / 2 - 0.02, d / 2 + 0.02], f.u, f.n) ?? wall(Array.from({ length: 8 * reach + 1 }, (_, i) => i / 4 - reach), f.n, f.u);
     if (q) { racks.push(q); yard = difference(yard, [q]); walkways = difference(walkways, [q]); }
   }
-  const soft = [...yard, ...green], paved = [...walkways, ...racks, ...(patio ? [patio] : [])];
+  const spotOf = input.utility && transformerSpot({ block, yard, paving: parking, streets, solid: [...bodies, ...lay.stalls, ...racks, ...(patio ? [patio] : []), ...[lay.loading, lay.waste, ...(lay.moreLoading ?? [])].filter((q): q is Polygon => !!q)], doors: lay.doors, u: f.u, n: f.n }, input.utility);
+  if (spotOf) yard = difference(yard, [spotOf.pad]);
+  // Nothing is planted in the clear space, and trees stand farther off.
+  const kept = spotOf ? [spotOf.clear] : [], treesOff = spotOf ? offset([spotOf.pad], input.utility!.value['transformer.tree']) : [];
+  const soft = [...yard, ...green], paved = [...walkways, ...racks, ...(patio ? [patio] : []), ...(spotOf ? [spotOf.pad] : [])];
 
   // Shared outdoor space: land wide enough to use, large enough to count, and not a front strip.
   const wide = (land: readonly Polygon[], w: number) => intersection(offset(offset(land, -w / 2 + 1e-3), w / 2 - 1e-3), land);
-  const homesNeed = input.homes > 0 && !town_, usable = homesNeed ? wide(yard, p['amenity.width']).filter((q) => polygonArea(q) >= p['amenity.least']) : [], amenityNeed = homesNeed ? input.homes * (town['amenity.home']?.value ?? p['amenity.home']) : 0;
+  const homesNeed = input.homes > 0 && !town_, usable = homesNeed ? wide(kept.length ? difference(yard, kept) : yard, p['amenity.width']).filter((q) => polygonArea(q) >= p['amenity.least']) : [], amenityNeed = homesNeed ? input.homes * (town['amenity.home']?.value ?? p['amenity.home']) : 0;
   // The part nearest the doors is the shared space; the rest stays open lawn.
   const amenity: Polygon[] = [], doorAt = lay.doors.map((d) => d.at), near = (q: Polygon) => least(doorAt.map((d) => away(d, q)));
   let still = amenityNeed;
@@ -187,7 +196,7 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
   // Landform: a low berm between the parking and a street, where the land is wide enough for its slopes.
   const pads = [...lay.stalls, ...(lay.loading ? [lay.loading] : []), ...(lay.moreLoading ?? [])], berms: Berm[] = [];
   if (!input.rowsOnly && pads.length && roadside.length) {
-    const room = difference(offset(yard, -BY), [...amenity, ...offset(paved, BY)]), long = 2 * g['gap.least'];
+    const room = difference(offset(yard, -BY), [...amenity, ...kept, ...offset(paved, BY)]), long = 2 * g['gap.least'];
     for (const s of roadside) {
       const l = gap(s.a, s.b), u = pt((s.b.x - s.a.x) / l, (s.b.y - s.a.y) / l), side = inward(s);
       for (let i = 0, k = Math.floor(l / long); i < k; i++) for (const depth of [g['berm.height'], g['berm.least']].map((h) => h * g['berm.slope'] + 2 * BY + 0.5)) {
@@ -200,7 +209,7 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
   // Trees: each clear of paving, walks, buildings, street corners and other trees, and each with its own soil.
   const room = union(soft).map((q) => ({ q, left: polygonArea(q) * p['soil.depth'] })), trees: Plant[] = [], ends = roadside.flatMap((s) => roadside.filter((t) => t !== s && gap(s.b, t.a) < 1).map((t) => t.a));
   const soilAt = (c: Pt, kind: PlantKind) => room.find((r) => r.left >= g[`${kind}.soil`] - 1e-9 && pointInPolygon(c, r.q));
-  const clear = (c: Pt) => nearest(c, [...o, o[0]!]) >= p['tree.walk'] && ends.every((e) => gap(e, c) >= g['corner.clear']) && farFrom(c, parking, p['tree.paving']) && farFrom(c, paved, p['tree.walk']) && farFrom(c, bodies, p['tree.building']);
+  const clear = (c: Pt) => nearest(c, [...o, o[0]!]) >= p['tree.walk'] && ends.every((e) => gap(e, c) >= g['corner.clear']) && farFrom(c, treesOff, 0.01) && farFrom(c, parking, p['tree.paving']) && farFrom(c, paved, p['tree.walk']) && farFrom(c, bodies, p['tree.building']);
   const nudges = [0, 0.7, -0.7, 1.4, -1.4], plant = (c: Pt, along = f.u, out = f.n) => {
     for (const j of nudges) for (const i of nudges) {
       const q = pt(c.x + along.x * i + out.x * j, c.y + along.y * i + out.y * j), land = soilAt(q, 'medium');
@@ -226,7 +235,7 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
 
   // Screens: a low hedge where parking faces a street or other land, broken by the beds of the groups below.
   const line = (s: readonly { a: Pt; b: Pt }[], d: number) => s.flatMap((x) => bufferLine([x.a, x.b], d));
-  const clearOfWalks = offset(paved, BY);
+  const clearOfWalks = [...offset(paved, BY), ...kept];
   const facing = pads.length && roadside.length ? intersection(offset(pads, HEDGE + BY), line(roadside, Math.max(p['strip.street'], town['strip.street']?.value ?? 0) + BY)) : [];
   const screens = [
     ...(facing.length ? difference(intersection(difference(facing, offset(pads, BY)), soft), clearOfWalks) : []),
@@ -237,7 +246,7 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
   const hardArea = totalArea(parking) + totalArea(paved), wanted = hardArea * p['snow.share'], snow: Polygon[] = [];
   if (!town_ && parking.length) {
     const front = main ? roadside.filter((s) => nearest(mid(s), main.points) < main.width / 2 + 1.5) : [], away_ = p['strip.street'];
-    const open = difference(intersection(yard, offset(parking, 3 * p['snow.width'])), [...line(front, away_), ...offset(screens, BY), ...trees.map((t) => box(t, 2 * TRUNK, 2 * TRUNK)), ...amenity, ...berms.map((b) => b.base), ...offset(paved, BY)]);
+    const open = difference(intersection(yard, offset(parking, 3 * p['snow.width'])), [...line(front, away_), ...offset(screens, BY), ...trees.map((t) => box(t, 2 * TRUNK, 2 * TRUNK)), ...amenity, ...kept, ...berms.map((b) => b.base), ...offset(paved, BY)]);
     const by = houses.length ? line(houses, 3 * p['snow.width']) : [], first = by.length ? difference(open, by) : open, rest = by.length ? intersection(open, by) : [];
     let left = wanted;
     for (const land of [first, rest]) for (const q of wide(land, p['snow.width']).sort((a, b) => polygonArea(b) - polygonArea(a))) { if (left <= 0 || polygonArea(q) < HEAP) continue; snow.push(q); left -= polygonArea(q); }
@@ -247,7 +256,7 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
   // by the doors, large shade trees at the ends of the street side. The middle of a lawn stays open.
   const beds: Polygon[] = [], shrubs: Pt[] = [], seatWalls: Polygon[] = [], planters: Polygon[] = [], rows = [...trees];
   if (!input.rowsOnly) {
-    const area = difference(offset(soft, -p['tree.walk']), [...offset(parking, p['tree.paving']), ...offset(paved, p['tree.walk']), ...offset(bodies, p['tree.building']), ...offset(snow, TRUNK)]);
+    const area = difference(offset(soft, -p['tree.walk']), [...offset(parking, p['tree.paving']), ...offset(paved, p['tree.walk']), ...offset(bodies, p['tree.building']), ...offset(snow, TRUNK), ...treesOff]);
     const service = [lay.loading, lay.waste].filter((q): q is Polygon => !!q), c0 = centroid(o), tips = sides.flatMap((s) => (onStreet(s) ? [s.a, s.b] : [])), by = lay.doors.map((d) => d.at), rowEnds = town_ ? bodies.flatMap((b) => b.outer) : [];
     const rim = (c: Pt) => least(soft.filter((q) => pointInPolygon(c, q)).flatMap((q) => [q.outer, ...q.holes].map((r) => nearest(c, [...r, r[0]!]))));
     const place = (c: Pt): GroupPlace | null => {
@@ -265,7 +274,7 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
     const allowed = (c: Pt, kind: PlantKind) => !!soilAt(c, kind) && ends.every((e) => gap(e, c) >= g['corner.clear']) && rim(c) >= g[`${kind}.bed`] / 2 - 0.01 && farFrom(c, bodies, Math.max(p['tree.building'], g[`${kind}.width`] * CROWN));
     const spent = new Map<string, (typeof room)[number]>(), id = (c: Pt) => `${c.x},${c.y}`;
     const take = (c: Pt, kind: PlantKind, back = false) => { const r = back ? spent.get(id(c)) : soilAt(c, kind); if (!r) return; r.left += (back ? 1 : -1) * g[`${kind}.soil`]; spent.set(id(c), r); };
-    const groups = plantGroups({ area, trees: rows, place, allowed, take, between: 1.9 * g['gap.least'], params: g }), offBed = [...offset(parking, g['shrub.curb']), ...offset(paved, BY), ...bodies, ...snow];
+    const groups = plantGroups({ area, trees: rows, place, allowed, take, between: 1.9 * g['gap.least'], params: g }), offBed = [...offset(parking, g['shrub.curb']), ...offset(paved, BY), ...bodies, ...snow, ...kept];
     for (const t of groups) { trees.push(...t); beds.push(...bedFor(t, g, soft, offBed)); }
     // A bed along the foot of an apartment building, and one at each corner of a townhouse row.
     const foot = input.use === 'apartment' ? offset(bodies, g['base.width']) : town_ ? intersection(offset(bodies, g['base.width']), rowEnds.map((c) => box(c, 2 * g['base.width'], 2 * g['base.width']))) : [];
@@ -315,7 +324,7 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
     add('snow', 'Snow storage', totalArea(snow), wanted, 'm\u00b2', 'least', 'guideline', guide('snow.share'));
     add('bicycles', 'Bicycle racks by the doors', racks.length, doorsOf.filter((d, i) => d.length && (!lay.racksFor || lay.racksFor.includes(bodies[i]!))).length, '', 'least', 'guideline', guide('bicycle.far'));
   }
-  return { yard, walkways, patio, racks, trees, beds, shrubs, berms, seatWalls, planters, hedges, snow, amenity, soft: softArea, hard: hardArea, checks };
+  return { yard, walkways, patio, racks, ...(input.utility ? { transformer: spotOf ?? null } : {}), trees, beds, shrubs, berms, seatWalls, planters, hedges, snow, amenity, soft: softArea, hard: hardArea, checks };
 }
 
 /** The rule in force behind a check. */

@@ -2,6 +2,7 @@
  * The saved project shape and the pure edits made to it. The store wraps
  * these in undoable commands; keeping them here makes them testable.
  */
+import { SERVICE_KEYS, type ServiceValues } from '../principles/siteServices.ts';
 import { cleanMix, type BlockMix } from '../principles/blockParts.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { mainRowType } from '../principles/mainRows.ts';
@@ -80,8 +81,10 @@ export interface Principles {
     labelUnits: number | null;
   };
   metrics: { walkshedRadii: number[]; parkRadius: number };
-  /** The municipality whose planting, waste and loading rules the blocks are checked against (`towns` in rulesets/index.json), or null for the defaults alone. */
+  /** The municipality whose planting, waste, loading and site service rules the blocks are checked against (`towns` in rulesets/index.json), or null for the defaults alone. */
   planting: string | null;
+  /** The person's own values for fire routes, transformers and school sites, used where the municipality has none. */
+  services: ServiceValues;
   /** Street layout style for Propose streets (SPEC 6.1): hierarchy, grid or cluster, with their settings. */
   layout: LayoutSettings;
 }
@@ -105,6 +108,7 @@ export function defaultPrinciples(): Principles {
     massing: { ...DEFAULTS.massing, overlayHeight: null, overlayStoreys: null, labelDensity: null, labelUnits: null },
     metrics: { walkshedRadii: [...tod.metrics.walkshedRadii], parkRadius: tod.metrics.parkRadius },
     planting: null,
+    services: {},
     layout: copyLayout(LAYOUT_DEFAULTS),
   };
 }
@@ -123,6 +127,7 @@ export function mergePrinciples(r: Partial<Principles> | undefined): Principles 
     massing: { ...b.massing, ...r.massing },
     metrics: { ...b.metrics, ...r.metrics },
     planting: typeof r.planting === 'string' ? r.planting : null,
+    services: Object.fromEntries(SERVICE_KEYS.flatMap((k) => { const x = (r.services as ServiceValues | undefined)?.[k]; return typeof x === 'number' && Number.isFinite(x) && x > 0 ? [[k, x]] : []; })),
     layout: { ...b.layout, ...r.layout, grid: { ...b.layout.grid, ...r.layout?.grid }, cluster: { ...b.layout.cluster, ...r.layout?.cluster } },
   };
 }

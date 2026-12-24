@@ -1,3 +1,4 @@
+import type { BlockServices } from '../principles/siteServices.ts';
 import type { BlockWaste } from '../principles/wasteChecks.ts';
 import type { BlockLandscape } from '../principles/blockLandscape.ts';
 import type { ParkPlanting } from '../principles/parkPlanting.ts';
@@ -189,6 +190,27 @@ function drawWaste(g: CanvasRenderingContext2D, w: BlockWaste, v: View, C: Colou
   for (const e of w.room.enclosures) for (const p of [e.pad, ...e.bins]) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
   g.lineWidth = 0.5;
   for (const h of w.room.homes) if (h.storage) { g.beginPath(); ringPath(g, h.storage.outer, v); g.stroke(); }
+  g.restore();
+}
+
+/** The fire route by its two edges, and a transformer as its symbol (T in a square) with the space kept clear round it. */
+function drawServices(g: CanvasRenderingContext2D, x: BlockServices, v: View, C: Colours) {
+  g.save();
+  g.lineWidth = 1.2;
+  g.strokeStyle = C.cut; // orange: red is kept for faults
+  for (const p of x.fireRoute) { g.beginPath(); ringPath(g, p.outer, v); for (const h of p.holes) ringPath(g, h, v); g.stroke(); }
+  if (x.transformer) {
+    const { pad, clear } = x.transformer, at = worldToScreen(centroid(pad.outer), v), size = Math.abs(v.scale) * 1.1;
+    g.lineWidth = 0.7;
+    g.strokeStyle = C.ink;
+    g.setLineDash([3, 2]);
+    g.beginPath(); ringPath(g, clear.outer, v); g.stroke();
+    g.setLineDash([]);
+    fillPolys(g, [pad], v, C.bg);
+    g.lineWidth = 1;
+    g.beginPath(); ringPath(g, pad.outer, v); g.stroke();
+    if (size >= 6) { g.fillStyle = C.ink; g.font = `600 ${size}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('T', at.x, at.y); }
+  }
   g.restore();
 }
 
@@ -394,7 +416,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.doors, v, C.ink);
   }
 
-  if (v.scale >= DEFAULTS.doorScale) for (const b of s.placed ?? []) if (b.waste) drawWaste(g, b.waste, v, C);
+  if (v.scale >= DEFAULTS.doorScale) for (const b of s.placed ?? []) { if (b.waste) drawWaste(g, b.waste, v, C); if (b.services) drawServices(g, b.services, v, C); }
 
   if (v.scale >= DEFAULTS.envelopeScale && s.showEnvelopes !== false) {
     g.setLineDash([3, 2]);

@@ -1,5 +1,6 @@
 import { useStore } from '../store.ts';
 import type { PlacedBrief } from '../subdivide.ts';
+import { CheckRow } from './CheckRow.tsx';
 
 const n = (v: number) => v.toLocaleString('en-CA', { maximumFractionDigits: 0 });
 const some = (v: number, one: string, many: string) => (v > 0 ? [`${n(v)} ${v === 1 ? one : many}`] : []);
@@ -26,9 +27,7 @@ export function BlockWaste({ block }: { block: PlacedBrief }) {
           </label>
         )}
         {waste?.checks.map((c) => (
-          <p className="small" key={c.item} data-testid={`waste-check-${c.item}`}>
-            {c.label}: {c.text} <span className="muted">({c.basis === 'none' ? 'no rule' : c.basis === 'draft' ? 'not confirmed' : c.basis}{c.source && c.basis !== 'none' ? <>, {c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.source}</a> : c.source}</> : null})</span>
-          </p>
+          <CheckRow key={c.item} check={c} testid={`waste-check-${c.item}`} />
         ))}
       </details>
     </div>

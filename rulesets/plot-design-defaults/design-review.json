@@ -91,12 +91,13 @@
       "unit": "m",
       "comparator": "min",
       "citation": {
-        "document": "City of Ottawa, Building Better and Smarter Suburbs (2015)",
-        "clause": "schools",
-        "text": "Preference for a square or rectangular school site adjacent to a park with minimum frontage of 50 metres and depth of 100 metres."
+        "document": "York Region District School Board, policy on school sites",
+        "clause": "web page",
+        "text": "Elementary school: frontage of not less than 140 m, on a minor collector. Each board sets its own.",
+        "url": "https://www2.yrdsb.ca/node/3105"
       },
       "status": "open-question",
-      "value": 50
+      "value": 140
     },
     {
       "id": "design.review.school.park",

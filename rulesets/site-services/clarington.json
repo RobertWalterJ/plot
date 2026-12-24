@@ -1,0 +1,279 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "site-services/clarington",
+  "name": "Municipality of Clarington: fire routes, road cross-sections, transformers and loading areas",
+  "jurisdiction": "Municipality of Clarington, Ontario",
+  "document": "Clarington Site Plan Approval Handbook, standard drawings and Zoning By-law 84-63",
+  "sourceVersion": "Read December 2026",
+  "review": "Read by a separate research session; not yet checked by a person. A guideline unless a rule says it is a by-law. No Elexicon clearance sheet was found. Collector and arterial roads have several pavement widths; the narrowest is used.",
+  "rules": [
+    {
+      "id": "services.fire.width",
+      "title": "Fire route: clear width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington, Site Plan Approval Handbook (2017)",
+        "clause": "PDF p. 23",
+        "text": "6.0 m.",
+        "url": "https://www.clarington.net/media/et0d0m1d/site-plan-approval-handbook-aoda.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.radius",
+      "title": "Fire route: centreline radius",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington, Site Plan Approval Handbook (2017)",
+        "clause": "PDF p. 23",
+        "text": "12 m, and 3 m clear from the centreline to islands or parking.",
+        "url": "https://www.clarington.net/media/et0d0m1d/site-plan-approval-handbook-aoda.pdf"
+      },
+      "value": 12,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.clear",
+      "title": "Fire route: vertical clearance",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington, Site Plan Approval Handbook (2017)",
+        "clause": "PDF p. 23",
+        "text": "5 m.",
+        "url": "https://www.clarington.net/media/et0d0m1d/site-plan-approval-handbook-aoda.pdf"
+      },
+      "value": 5,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.faceMin",
+      "title": "Fire route: distance from the building face, least",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington, Site Plan Approval Handbook (2017)",
+        "clause": "PDF p. 23",
+        "text": "3 to 15 m.",
+        "url": "https://www.clarington.net/media/et0d0m1d/site-plan-approval-handbook-aoda.pdf"
+      },
+      "value": 3,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.faceMax",
+      "title": "Fire route: distance from the building face, most",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Municipality of Clarington, Site Plan Approval Handbook (2017)",
+        "clause": "PDF p. 23",
+        "text": "3 to 15 m.",
+        "url": "https://www.clarington.net/media/et0d0m1d/site-plan-approval-handbook-aoda.pdf"
+      },
+      "value": 15,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.deadEnd",
+      "title": "Fire route: dead end before a turnaround is needed",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Municipality of Clarington, Site Plan Approval Handbook (2017)",
+        "clause": "PDF p. 23",
+        "text": "A turnaround where a dead end is over 90 m.",
+        "url": "https://www.clarington.net/media/et0d0m1d/site-plan-approval-handbook-aoda.pdf"
+      },
+      "value": 90,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.hydrant",
+      "title": "Fire hydrant: distance to the building",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Municipality of Clarington, Site Plan Approval Handbook (2017)",
+        "clause": "PDF p. 23",
+        "text": "90 m to the building perimeter.",
+        "url": "https://www.clarington.net/media/et0d0m1d/site-plan-approval-handbook-aoda.pdf"
+      },
+      "value": 90,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.road.pavement",
+      "title": "Road: pavement width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "row",
+          "type": "number",
+          "unit": "m",
+          "description": "Right-of-way width."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington, Design Guidelines and Standard Drawings (2025)",
+        "clause": "C-202, PDF p. 61; C-204, PDF p. 63; PDF p. 64; PDF p. 65; PDF p. 66; PDF p. 67",
+        "text": "18 m right-of-way: 8.5 m; 20 m right-of-way: 8.5 m; 23 m right-of-way: 8.5 m; 26 m right-of-way: 10 m; 30 m right-of-way: 14 m; 36 m right-of-way: 14 m.",
+        "url": "https://www.clarington.net/media/lzlb2iiv/designguidelinesandstandarddrawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "row == 18",
+          "value": 8.5
+        },
+        {
+          "when": "row == 20",
+          "value": 8.5
+        },
+        {
+          "when": "row == 23",
+          "value": 8.5
+        },
+        {
+          "when": "row == 26",
+          "value": 10
+        },
+        {
+          "when": "row == 30",
+          "value": 14
+        },
+        {
+          "when": "row == 36",
+          "value": 14
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "services.road.side",
+      "title": "Road: boulevard on the narrower side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "row",
+          "type": "number",
+          "unit": "m",
+          "description": "Right-of-way width."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington, Design Guidelines and Standard Drawings (2025)",
+        "clause": "C-202, PDF p. 61; C-204, PDF p. 63; PDF p. 64; PDF p. 65; PDF p. 66; PDF p. 67",
+        "text": "18 m right-of-way: 4.75 m; 20 m right-of-way: 5.75 m; 23 m right-of-way: 7.25 m; 26 m right-of-way: 8 m; 30 m right-of-way: 8 m; 36 m right-of-way: 11 m.",
+        "url": "https://www.clarington.net/media/lzlb2iiv/designguidelinesandstandarddrawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "row == 18",
+          "value": 4.75
+        },
+        {
+          "when": "row == 20",
+          "value": 5.75
+        },
+        {
+          "when": "row == 23",
+          "value": 7.25
+        },
+        {
+          "when": "row == 26",
+          "value": 8
+        },
+        {
+          "when": "row == 30",
+          "value": 8
+        },
+        {
+          "when": "row == 36",
+          "value": 11
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "services.road.wide",
+      "title": "Road: boulevard on the wider side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "row",
+          "type": "number",
+          "unit": "m",
+          "description": "Right-of-way width."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington, Design Guidelines and Standard Drawings (2025)",
+        "clause": "C-202, PDF p. 61; C-204, PDF p. 63; PDF p. 64; PDF p. 65; PDF p. 66; PDF p. 67",
+        "text": "18 m right-of-way: 4.75 m; 20 m right-of-way: 5.75 m; 23 m right-of-way: 7.25 m; 26 m right-of-way: 8 m; 30 m right-of-way: 8 m; 36 m right-of-way: 11 m.",
+        "url": "https://www.clarington.net/media/lzlb2iiv/designguidelinesandstandarddrawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "row == 18",
+          "value": 4.75
+        },
+        {
+          "when": "row == 20",
+          "value": 5.75
+        },
+        {
+          "when": "row == 23",
+          "value": 7.25
+        },
+        {
+          "when": "row == 26",
+          "value": 8
+        },
+        {
+          "when": "row == 30",
+          "value": 8
+        },
+        {
+          "when": "row == 36",
+          "value": 11
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "services.transformer.tree",
+      "title": "Transformer: distance to a tree",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington, Design Guidelines and Standard Drawings (2025)",
+        "clause": "PDF p. 26",
+        "text": "1.5 m to a street tree.",
+        "url": "https://www.clarington.net/media/lzlb2iiv/designguidelinesandstandarddrawings.pdf"
+      },
+      "value": 1.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.loading.front",
+      "title": "Loading spaces in the front yard",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "PDF p. 59",
+        "text": "Beside the building, in a side or rear yard, not in tandem.",
+        "url": "https://www.clarington.net/media/zo1hfx1j/zoning-by-law-84-63-aoda.pdf"
+      },
+      "value": 0,
+      "status": "transcribed",
+      "notes": "By-law in force."
+    }
+  ]
+}

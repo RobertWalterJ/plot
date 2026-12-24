@@ -38,7 +38,7 @@ function edgePoints(p: Polygon): { at: Pt; side: number; length: number }[] {
 }
 
 /** How a block meets the streets: the length on each street, and whether its longest side is on one. */
-export function streetEdges(p: Polygon, streets: ReviewDoc['streets'], row: readonly Polygon[]): { lengths: number[]; longest: boolean } {
+export function streetEdges(p: Polygon, streets: readonly { id: string; points: readonly Pt[] }[], row: readonly Polygon[]): { lengths: number[]; longest: boolean } {
   const near = offset([...row], ON), pts = edgePoints(p), by = new Map<string, number>(), sides = new Map<number, { all: number; on: number }>();
   for (const q of pts) {
     const s = sides.get(q.side) ?? { all: 0, on: 0 };
@@ -117,7 +117,7 @@ export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly
   }
   for (const b of schools) {
     const m = streetEdges(b.polygon, doc.streets, row), widest = Math.max(0, ...m.lengths), need = rule('school.frontage').value, beside = parks.some((p) => sharedBoundary(b.polygon, [p]) >= LEAST);
-    say('school.frontage', widest >= need, `The school fronts a street for about ${n0(widest)} m; Ottawa asks for ${need} m.`);
+    say('school.frontage', widest >= need, `The school fronts a street for about ${n0(widest)} m; the York Region public board asks for ${need} m.`);
     say('school.park', beside, beside ? 'The school is beside a park, so the two can share land.' : 'The school is not beside a park. Beside one, the two can share land.');
   }
   return out;

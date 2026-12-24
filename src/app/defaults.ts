@@ -56,6 +56,8 @@ export const DEFAULTS = {
   /** Draw houses on the lots at or above this many pixels per metre. */
   houseScale: 1.8,
   /** Pixels per metre from which front doors are drawn, and the size of the symbol on the ground (m). Drawing only. */
+  /** Least shared edge that counts as beside a park (m). */
+  sharedEdge: 12,
   doorScale: 3,
   doorSize: 1.6,
   /** The share of a tree's grown canopy it is drawn at, so what stands under it stays readable. */

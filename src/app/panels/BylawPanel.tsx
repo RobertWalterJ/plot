@@ -1,3 +1,4 @@
+import { ServiceDefaults } from './ServiceDefaults.tsx';
 import { useMemo } from 'react';
 import { allPresets, findPreset, loadCombined, TOWNS, townOf } from '../rulesets.ts';
 import { useStore } from '../store.ts';
@@ -58,13 +59,14 @@ export function BylawPanel() {
             {engineering.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <label className="field" title="The municipality whose planting, waste collection and loading rules the shops, apartment and townhouse blocks keep. Plot's defaults apply where none was found.">
+        <label className="field" title="The municipality whose planting, waste collection, loading and site service rules the shops, apartment and townhouse blocks keep. Plot's defaults apply where none was found.">
           <span>Municipal standards for development blocks</span>
           <select value={townOf(doc.principles.planting)?.id ?? ''} onChange={(e) => run('Municipal standards for blocks', { principles: { ...doc.principles, planting: e.target.value || null } }, 'planting')} data-testid="planting-select">
             <option value="">Plot defaults</option>
             {TOWNS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
+        <ServiceDefaults />
         {example && <p className="note" data-testid="example-note">Right-of-way widths are example values. Replace them with your municipality{'\u2019'}s standards before relying on the layout.</p>}
         {combined.rules && [...combined.rules.options.values()].map((o) => (
           <label className="field" key={o.id}>

@@ -1,0 +1,86 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "ontario-20-98/school-sites",
+  "name": "Ontario: largest school site education development charges can fund",
+  "jurisdiction": "Province of Ontario",
+  "document": "O. Reg. 20/98",
+  "sourceVersion": "As printed in the Halton boards' 2023 background study",
+  "review": "Read from the background study, not the regulation; hectares converted from acres. A cap on funding, not a limit on the size of a site.",
+  "rules": [
+    {
+      "id": "school.funded.area",
+      "title": "School site: largest area development charges can fund",
+      "unit": "ha",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "level",
+          "type": "string",
+          "description": "'elementary' or 'secondary'."
+        },
+        {
+          "name": "students",
+          "type": "number",
+          "description": "Pupil places."
+        }
+      ],
+      "citation": {
+        "document": "O. Reg. 20/98, as printed in the Halton boards' Education Development Charges Background Study (2023)",
+        "clause": "PDF p. 42",
+        "text": "Elementary: 4 acres to 400 pupils, then 5, 6 and 7 acres for each further 100, and 8 acres above 700. Secondary: 12 acres to 1,000 pupils, one more acre for each further 100, and 18 acres above 1,500.",
+        "url": "https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf"
+      },
+      "cases": [
+        {
+          "when": "level == 'elementary' && students <= 400",
+          "value": 1.62
+        },
+        {
+          "when": "level == 'elementary' && students <= 500",
+          "value": 2.02
+        },
+        {
+          "when": "level == 'elementary' && students <= 600",
+          "value": 2.43
+        },
+        {
+          "when": "level == 'elementary' && students <= 700",
+          "value": 2.83
+        },
+        {
+          "when": "level == 'elementary'",
+          "value": 3.24
+        },
+        {
+          "when": "level == 'secondary' && students <= 1000",
+          "value": 4.86
+        },
+        {
+          "when": "level == 'secondary' && students <= 1100",
+          "value": 5.26
+        },
+        {
+          "when": "level == 'secondary' && students <= 1200",
+          "value": 5.67
+        },
+        {
+          "when": "level == 'secondary' && students <= 1300",
+          "value": 6.07
+        },
+        {
+          "when": "level == 'secondary' && students <= 1400",
+          "value": 6.47
+        },
+        {
+          "when": "level == 'secondary' && students <= 1500",
+          "value": 6.88
+        },
+        {
+          "when": "level == 'secondary'",
+          "value": 7.28
+        }
+      ],
+      "status": "transcribed"
+    }
+  ]
+}

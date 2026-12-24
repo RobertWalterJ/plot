@@ -124,6 +124,8 @@ export interface SitePlanSheetInput {
   /** Trees, beds, berms, hedges and the paved places among them. A tree carries the radius it is drawn at. */
   planting?: { trees: { at: Pt; radius: number; kind: 'deciduous' | 'evergreen' | 'small' }[]; beds: Polygon[]; shrubs: Pt[]; contours: Polygon[]; seats: Polygon[]; planters: Polygon[]; hedges: Polygon[]; snow: Polygon[]; racks: Polygon[]; patio?: Polygon; waste?: Polygon };
   /** Waste collection: the middle of the truck's route, bin enclosures, and each home's set-out spot and storage; and loading spaces. */
+  /** The fire route, and a transformer with its clear space. */
+  services?: { fireRoute: Polygon[]; transformer?: { pad: Polygon; clear: Polygon } };
   collection?: { route: Pt[]; enclosures: { pad: Polygon; bins: Polygon[] }[]; setouts: Polygon[]; storage: Polygon[]; loading: Polygon[] };
   /** Further statistics rows (zoning values the user enters, GFA by use, and so on). */
   extraRows?: StatRow[];
@@ -377,6 +379,15 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   if (input.spaces?.stalls.length) {
     for (const p of input.spaces.stalls) s.polygon('parkStalls', p);
     legend.add({ id: 'space', label: input.spaces.label.toUpperCase(), swatch: { kind: 'outline', layer: 'parkStalls' } });
+  }
+  if (input.services) {
+    const { fireRoute, transformer } = input.services;
+    for (const p of fireRoute) { s.polygon('fireRoute', p); s.text('fireRoute', labelPoint(p), 'FIRE ROUTE', hL * 0.8, { align: 'center' }); }
+    if (fireRoute.length) legend.add({ id: 'fire', label: 'FIRE ROUTE', swatch: { kind: 'outline', layer: 'fireRoute' } });
+    if (transformer) {
+      s.polygon('envelopes', transformer.clear); s.polygon('sidewalks', transformer.pad); s.text('sidewalks', ringCentroidLocal(transformer.pad.outer), 'T', hL * 0.7, { align: 'center' });
+      legend.add({ id: 'transformer', label: 'TRANSFORMER (T) AND CLEAR SPACE (DASHED)', swatch: { kind: 'outline', layer: 'sidewalks' } });
+    }
   }
   if (input.collection) {
     const { route, enclosures, setouts, storage, loading } = input.collection;

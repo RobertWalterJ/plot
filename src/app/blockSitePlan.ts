@@ -71,6 +71,7 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     return { item: c.label, clause: c.basis === 'none' ? 'no rule found' : c.basis, ...(c.required === null ? {} : { required: `${c.sense === 'least' ? 'MIN' : 'MAX'} ${show(c.required)}` }), provided: show(c.provided), unit: c.unit === 'm\u00b2' ? 'm2' : c.unit, ...(c.basis === 'none' ? {} : { note: c.source }) };
   }));
   if (b.waste) rows.push(...b.waste.checks.filter((c) => c.status !== 'note' && c.item !== 'loading').map((c): StatRow => ({ item: c.label, clause: c.basis, provided: c.status === 'meets' ? 'MET' : 'NOT MET', unit: '', note: c.source })));
+  if (b.services) rows.push(...b.services.checks.filter((c) => c.status !== 'note').map((c): StatRow => ({ item: c.label, clause: c.basis, provided: c.status === 'meets' ? 'MET' : 'NOT MET', unit: '', note: c.source })));
   return {
     curves: roads.flatMap((r) => detectArcs(r.centreline).map((c) => ({ centre: c.centre, radii: [c.radius - r.width / 2, c.radius + r.width / 2] }))),
     boundary: b.polygon, buildings, streets, extraRows: rows,
@@ -81,6 +82,7 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     ...(land ? { planting: { trees: land.trees.map((t) => ({ at: { x: t.x, y: t.y }, radius: (PLANTS[`${t.kind}.width`] / 2) * DEFAULTS.crownShare, kind: t.kind === 'evergreen' || t.kind === 'small' ? t.kind : 'deciduous' as const })), beds: land.beds, shrubs: land.shrubs, contours: land.berms.flatMap((b) => b.contours), seats: land.seatWalls, planters: land.planters, hedges: land.hedges, snow: land.snow, racks: land.racks, ...(land.patio ? { patio: land.patio } : {}), ...((lot ?? b.plan)?.waste ? { waste: (lot ?? b.plan)!.waste! } : {}) } } : {}),
     ...(whole.some((x) => x.stalls.length) ? { spaces: { label: t && !lot ? 'Visitor parking space' : 'Parking space', stalls: whole.flatMap((x) => x.stalls) } } : {}),
     ...(t ? { widths: t.widths } : {}),
+    ...(b.services && (b.services.fireRoute.length || b.services.transformer) ? { services: { fireRoute: b.services.fireRoute, ...(b.services.transformer ? { transformer: b.services.transformer } : {}) } } : {}),
     ...(b.waste ? { collection: { route: b.waste.route, enclosures: b.waste.room.enclosures.map((e) => ({ pad: e.pad, bins: e.bins })), setouts: b.waste.room.homes.flatMap((h) => (h.setout ? [h.setout] : [])), storage: b.waste.room.homes.flatMap((h) => (h.storage ? [h.storage] : [])), loading: whole.flatMap((x) => ('stalls' in x && 'loading' in x ? [...(x.loading ? [x.loading] : []), ...(x.moreLoading ?? [])] : [])) } } : {}),
   };
 }

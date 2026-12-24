@@ -1,0 +1,240 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "site-services/oakville",
+  "name": "Town of Oakville: fire routes, transformers, waste enclosures and loading areas",
+  "jurisdiction": "Town of Oakville, Ontario",
+  "document": "Oakville fire route package, Livable by Design Manual and Zoning By-law 2014-014",
+  "sourceVersion": "Read December 2026",
+  "review": "Read by a separate research session; not yet checked by a person. A guideline unless a rule says it is a by-law. No local road cross-section and no Oakville Hydro clearance sheet was found.",
+  "rules": [
+    {
+      "id": "services.fire.width",
+      "title": "Fire route: clear width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville, Fire Route Application package",
+        "clause": "PDF p. 4",
+        "text": "6.0 m.",
+        "url": "https://www.oakville.ca/getmedia/c4d6c5cd-dfca-4839-ad70-a9d7ee644cd6/fire-route-application.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.radius",
+      "title": "Fire route: centreline radius",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville, Fire Route Application package",
+        "clause": "PDF p. 4",
+        "text": "12.0 m.",
+        "url": "https://www.oakville.ca/getmedia/c4d6c5cd-dfca-4839-ad70-a9d7ee644cd6/fire-route-application.pdf"
+      },
+      "value": 12,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.clear",
+      "title": "Fire route: vertical clearance",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville, Fire Route Application package",
+        "clause": "PDF p. 4",
+        "text": "5.0 m.",
+        "url": "https://www.oakville.ca/getmedia/c4d6c5cd-dfca-4839-ad70-a9d7ee644cd6/fire-route-application.pdf"
+      },
+      "value": 5,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.faceMin",
+      "title": "Fire route: distance from the building face, least",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville, Fire Route Application package",
+        "clause": "PDF p. 4",
+        "text": "3 to 15 m, for buildings of 3 or more storeys or over 600 square metres.",
+        "url": "https://www.oakville.ca/getmedia/c4d6c5cd-dfca-4839-ad70-a9d7ee644cd6/fire-route-application.pdf"
+      },
+      "value": 3,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.faceMax",
+      "title": "Fire route: distance from the building face, most",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Oakville, Fire Route Application package",
+        "clause": "PDF p. 4",
+        "text": "3 to 15 m, for buildings of 3 or more storeys or over 600 square metres.",
+        "url": "https://www.oakville.ca/getmedia/c4d6c5cd-dfca-4839-ad70-a9d7ee644cd6/fire-route-application.pdf"
+      },
+      "value": 15,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.deadEnd",
+      "title": "Fire route: dead end before a turnaround is needed",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Oakville, Fire Route Application package",
+        "clause": "PDF p. 4",
+        "text": "A turnaround where a dead end is over 90 m.",
+        "url": "https://www.oakville.ca/getmedia/c4d6c5cd-dfca-4839-ad70-a9d7ee644cd6/fire-route-application.pdf"
+      },
+      "value": 90,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.turnHead",
+      "title": "Fire route: length of the head of a T turnaround",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville, Fire Route Application package",
+        "clause": "PDF p. 4",
+        "text": "Hammerhead 35 x 6 m with 12 m centreline radii.",
+        "url": "https://www.oakville.ca/getmedia/c4d6c5cd-dfca-4839-ad70-a9d7ee644cd6/fire-route-application.pdf"
+      },
+      "value": 35,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.turnCircle",
+      "title": "Fire route: diameter of a turning circle",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville, Fire Route Application package",
+        "clause": "PDF p. 4",
+        "text": "30 m.",
+        "url": "https://www.oakville.ca/getmedia/c4d6c5cd-dfca-4839-ad70-a9d7ee644cd6/fire-route-application.pdf"
+      },
+      "value": 30,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.fire.slopeChange",
+      "title": "Fire route: change in grade over 15 m",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Oakville, Fire Route Application package",
+        "clause": "PDF p. 4",
+        "text": "1 in 12.5 over 15 m.",
+        "url": "https://www.oakville.ca/getmedia/c4d6c5cd-dfca-4839-ad70-a9d7ee644cd6/fire-route-application.pdf"
+      },
+      "value": 8,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.transformer.door",
+      "title": "Transformer: clear space on the door side",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville, Livable by Design Manual Part C (2017)",
+        "clause": "PDF p. 19",
+        "text": "Shrubs 3.0 m from the door side.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "value": 3,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.transformer.side",
+      "title": "Transformer: clear space on the other sides",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville, Livable by Design Manual Part C (2017)",
+        "clause": "PDF p. 19",
+        "text": "Shrubs 1.5 m from the other sides.",
+        "url": "https://oakville.ca/getmedia/fe15a336-e070-4e24-8f84-cde2ad37199b/planning-urban-design-livable-by-design-manual-part-c-site-design-development-standards.pdf"
+      },
+      "value": 1.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "services.enclosure.front",
+      "title": "Waste enclosures in the front yard",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Part 4, PDF p. 7",
+        "text": "Not in a front yard, a flankage yard, a required yard beside homes or required landscaping.",
+        "url": "https://www.oakville.ca/getmedia/ae93a884-590a-46bc-8a05-070522d8357f/zoning-by-law-2014-014-part-04-general-provisions.pdf"
+      },
+      "value": 0,
+      "status": "transcribed",
+      "notes": "By-law in force."
+    },
+    {
+      "id": "services.enclosure.flankage",
+      "title": "Waste enclosures in the flankage yard",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Part 4, PDF p. 7",
+        "text": "Not in a front yard, a flankage yard, a required yard beside homes or required landscaping.",
+        "url": "https://www.oakville.ca/getmedia/ae93a884-590a-46bc-8a05-070522d8357f/zoning-by-law-2014-014-part-04-general-provisions.pdf"
+      },
+      "value": 0,
+      "status": "transcribed",
+      "notes": "By-law in force."
+    },
+    {
+      "id": "services.enclosure.roof",
+      "title": "Waste enclosures without a roof or lid, for apartments, stacked townhouses and mixed use",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Part 4, PDF p. 7",
+        "text": "Fully enclosed, with a roof or lid: mixed use, E1 offices, apartments, stacked and condominium back-to-back townhouses.",
+        "url": "https://www.oakville.ca/getmedia/ae93a884-590a-46bc-8a05-070522d8357f/zoning-by-law-2014-014-part-04-general-provisions.pdf"
+      },
+      "value": 0,
+      "status": "transcribed",
+      "notes": "By-law in force."
+    },
+    {
+      "id": "services.loading.front",
+      "title": "Loading spaces in the front yard",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Part 5, PDF p. 14",
+        "text": "Not in a front yard, a required yard, or between a building and a side street.",
+        "url": "https://www.oakville.ca/getmedia/b7368bd8-945e-4ee5-ba57-4b6f12d41cd6/zoning-by-law-2014-014-part-05-parking.pdf"
+      },
+      "value": 0,
+      "status": "transcribed",
+      "notes": "By-law in force."
+    },
+    {
+      "id": "services.loading.flankage",
+      "title": "Loading spaces in the flankage yard",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Oakville Zoning By-law 2014-014",
+        "clause": "Part 5, PDF p. 14",
+        "text": "Not in a front yard, a required yard, or between a building and a side street.",
+        "url": "https://www.oakville.ca/getmedia/b7368bd8-945e-4ee5-ba57-4b6f12d41cd6/zoning-by-law-2014-014-part-05-parking.pdf"
+      },
+      "value": 0,
+      "status": "transcribed",
+      "notes": "By-law in force."
+    }
+  ]
+}

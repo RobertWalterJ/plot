@@ -1,0 +1,294 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/site-services",
+  "name": "Plot design defaults: fire routes, transformers and school sites",
+  "jurisdiction": "None: design defaults",
+  "document": "Plot design defaults: site services",
+  "sourceVersion": "December 2026",
+  "review": "Suggestions a person can change, used where a municipality has no value of its own. Not confirmed as rules anywhere else.",
+  "rules": [
+    {
+      "id": "design.services.fire.width",
+      "title": "Fire route: clear width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y51",
+        "text": "The value Oakville asks for, and Clarington and Hamilton where they give one. The Ontario Building Code itself is not transcribed (OPEN_QUESTIONS P1)."
+      },
+      "value": 6,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.fire.radius",
+      "title": "Fire route: centreline radius",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y51",
+        "text": "The value Oakville asks for, and Clarington and Hamilton where they give one. The Ontario Building Code itself is not transcribed (OPEN_QUESTIONS P1)."
+      },
+      "value": 12,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.fire.clear",
+      "title": "Fire route: vertical clearance",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y51",
+        "text": "The value Oakville asks for, and Clarington and Hamilton where they give one. The Ontario Building Code itself is not transcribed (OPEN_QUESTIONS P1)."
+      },
+      "value": 5,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.fire.faceMin",
+      "title": "Fire route: distance from the building face, least",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y51",
+        "text": "The value Oakville asks for, and Clarington and Hamilton where they give one. The Ontario Building Code itself is not transcribed (OPEN_QUESTIONS P1)."
+      },
+      "value": 3,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.fire.faceMax",
+      "title": "Fire route: distance from the building face, most",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y51",
+        "text": "The value Oakville asks for, and Clarington and Hamilton where they give one. The Ontario Building Code itself is not transcribed (OPEN_QUESTIONS P1)."
+      },
+      "value": 15,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.fire.deadEnd",
+      "title": "Fire route: dead end before a turnaround is needed",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y51",
+        "text": "The value Oakville asks for, and Clarington and Hamilton where they give one. The Ontario Building Code itself is not transcribed (OPEN_QUESTIONS P1)."
+      },
+      "value": 90,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.fire.turnHead",
+      "title": "Fire route: length of the head of a T turnaround",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y51",
+        "text": "The value Oakville asks for, and Clarington and Hamilton where they give one. The Ontario Building Code itself is not transcribed (OPEN_QUESTIONS P1)."
+      },
+      "value": 35,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.fire.turnCircle",
+      "title": "Fire route: diameter of a turning circle",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y51",
+        "text": "The value Oakville asks for, and Clarington and Hamilton where they give one. The Ontario Building Code itself is not transcribed (OPEN_QUESTIONS P1)."
+      },
+      "value": 30,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.fire.slopeChange",
+      "title": "Fire route: change in grade over 15 m",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y51",
+        "text": "The value Oakville asks for, and Clarington and Hamilton where they give one. The Ontario Building Code itself is not transcribed (OPEN_QUESTIONS P1)."
+      },
+      "value": 8,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.fire.walk",
+      "title": "Townhouse entrance: walking distance from the fire route",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Pickering, Fire Services Development Design Guidelines",
+        "clause": "PDF p. 7",
+        "text": "Row houses: 45 m from the fire route to the entrance. Used as a suggestion elsewhere."
+      },
+      "value": 45,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.fire.hydrant",
+      "title": "Fire hydrant: distance to the building",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Municipality of Clarington, Site Plan Approval Handbook (2017)",
+        "clause": "PDF p. 23",
+        "text": "90 m. Used as a suggestion elsewhere."
+      },
+      "value": 90,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.transformer.size",
+      "title": "Transformer: side of the square base",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Hydro Ottawa, UTS0012 Transformer clearances, residential trench (2022)",
+        "clause": "PDF p. 1",
+        "text": "1300 x 1300 mm. The serving utility decides.",
+        "url": "https://static.hydroottawa.com/documents/specifications/UTS0012.pdf"
+      },
+      "value": 1.3,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.transformer.door",
+      "title": "Transformer: clear space on the door side",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Hydro Ottawa, UTS0038 Transformer clearances (2015)",
+        "clause": "PDF p. 1",
+        "text": "3000 on all sides with access doors.",
+        "url": "https://static.hydroottawa.com/documents/specifications/UTS0038.pdf"
+      },
+      "value": 3,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.transformer.side",
+      "title": "Transformer: clear space on the other sides",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Hydro Ottawa, UTS0038 Transformer clearances (2015)",
+        "clause": "PDF p. 1",
+        "text": "1500. No planting or structures inside the clearance area.",
+        "url": "https://static.hydroottawa.com/documents/specifications/UTS0038.pdf"
+      },
+      "value": 1.5,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.transformer.tree",
+      "title": "Transformer: distance to a tree",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Hydro Ottawa, UCS0004 Transformer or switchgear base and pad (2020)",
+        "clause": "PDF p. 1",
+        "text": "3.0 m to plants and hydrants.",
+        "url": "https://static.hydroottawa.com/documents/specifications/UCS0004.pdf"
+      },
+      "value": 3,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.transformer.road",
+      "title": "Transformer: distance to pavement a heavy truck can use",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Alectra Utilities, Conditions of Service (2024)",
+        "clause": "PDF p. 75",
+        "text": "Within 3.0 m.",
+        "url": "https://alectrautilities.com/sites/default/files/assets/pdf/alectra_utilities_corporation_conditions_of_service.pdf"
+      },
+      "value": 3,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.school.elementary.area",
+      "title": "Elementary school: site area",
+      "unit": "ha",
+      "comparator": "min",
+      "citation": {
+        "document": "York Region District School Board, policy on school sites",
+        "clause": "web page",
+        "text": "2.4 ha. Used as a suggestion for other boards.",
+        "url": "https://www2.yrdsb.ca/node/3105"
+      },
+      "value": 2.4,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.school.elementary.frontage",
+      "title": "Elementary school: street frontage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "York Region District School Board, policy on school sites",
+        "clause": "web page",
+        "text": "140 m. Used as a suggestion for other boards.",
+        "url": "https://www2.yrdsb.ca/node/3105"
+      },
+      "value": 140,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.school.secondary.area",
+      "title": "Secondary school: site area",
+      "unit": "ha",
+      "comparator": "min",
+      "citation": {
+        "document": "York Region District School Board, policy on school sites",
+        "clause": "web page",
+        "text": "6.47 ha. Used as a suggestion for other boards.",
+        "url": "https://www2.yrdsb.ca/node/3105"
+      },
+      "value": 6.47,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.school.secondary.frontage",
+      "title": "Secondary school: street frontage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "York Region District School Board, policy on school sites",
+        "clause": "web page",
+        "text": "200 m. Used as a suggestion for other boards.",
+        "url": "https://www2.yrdsb.ca/node/3105"
+      },
+      "value": 200,
+      "status": "open-question"
+    },
+    {
+      "id": "design.services.road.tree",
+      "title": "Boulevard: distance from a street tree to the curb",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton, standard road drawing RD-113.01",
+        "clause": "PDF p. 20",
+        "text": "1.0 m to tree.",
+        "url": "https://www.hamilton.ca/media/4600"
+      },
+      "value": 1,
+      "status": "open-question"
+    }
+  ]
+}

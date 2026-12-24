@@ -80,7 +80,7 @@ export function gridStreets(boundary: readonly Pt[], g: Principles['grid'], road
 }
 
 /** Immutable section patch for the principles panel. */
-export function patchPrinciples<K extends Exclude<keyof Principles, 'pattern' | 'planting'>>(p: Principles, section: K, patch: Partial<Principles[K]>): Principles {
+export function patchPrinciples<K extends Exclude<keyof Principles, 'pattern' | 'planting' | 'services'>>(p: Principles, section: K, patch: Partial<Principles[K]>): Principles {
   return { ...p, [section]: { ...p[section], ...patch } };
 }
 

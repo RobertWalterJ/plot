@@ -218,7 +218,7 @@ export function computeGrading(q: GradingRequest): GradingRun {
 const SOFT: readonly string[] = ['park', 'landscape', 'conservation', 'stormwater'];
 
 /** The paved places the planting of a block added. */
-const placesOf = (b: { land?: { racks: Polygon[]; patio: Polygon | null } }) => (b.land ? [...b.land.racks, ...(b.land.patio ? [b.land.patio] : [])] : []);
+const placesOf = (b: { land?: { racks: Polygon[]; patio: Polygon | null; transformer?: { pad: Polygon } | null } }) => (b.land ? [...b.land.racks, ...(b.land.transformer ? [b.land.transformer.pad] : []), ...(b.land.patio ? [b.land.patio] : [])] : []);
 
 /** Hard surface off the streets: the houses, garages and driveways drawn, and the blocks laid out. A lot no house plan fits keeps its envelope. */
 export function hardSurface(fabric: Pick<FabricResult, 'lots' | 'placed'>): HardSurface {

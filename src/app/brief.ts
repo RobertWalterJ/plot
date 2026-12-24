@@ -2,6 +2,7 @@
  * The block brief (SPEC 24 step 5, Phase 17): which blocks the person needs, and the blocks placed for them. The person
  * names uses and counts; size, amount and rough location are optional. Plot proposes places, and says what did not fit.
  */
+import { serviceRules, type SchoolLevel } from '../principles/siteServices.ts';
 import data from '../../rulesets/plot-design-defaults/blocks.json' with { type: 'json' };
 import { polygon, polygonArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { mainStreetDepth, mainStreetParams } from '../principles/mainStreet.ts';
@@ -23,6 +24,8 @@ export interface BriefItem {
   homes?: number;
   floor?: number;
   students?: number;
+  /** A secondary school; elementary where left out. */
+  level?: SchoolLevel;
   /** What a pond left without a size is estimated from: land draining to each (ha; the site if blank), its hard surface (percent) and flood storage in each (m3). */
   drainage?: number;
   hard?: number;
@@ -46,6 +49,9 @@ export const SHOP_FLOOR_USES: readonly BlockUse[] = [...SHOP_USES, 'apartment'];
 
 const RULES = loadRuleset(data);
 const SIZE: Partial<Record<BlockUse, string>> = { commercial: 'commercial', mixed_use: 'mixedUse', apartment: 'apartment', stacked_townhouse: 'townhouse', back_to_back_townhouse: 'townhouse', condo_townhouse: 'townhouse', park: 'park', school: 'school', future: 'other', undecided: 'other' };
+
+/** The site a school is proposed at: area (ha) or frontage (m). */
+const school = (level: SchoolLevel, k: 'area' | 'frontage') => serviceRules().value[`school.${level}.${k}`];
 
 /** The size proposed for a use, or null where it depends on the site (a pond: see pondFor). */
 export const defaultBlockArea = (use: BlockUse): number | null => (SIZE[use] ? resolve(RULES, `design.block.area.${SIZE[use]}`).value : null);
@@ -114,10 +120,10 @@ export function openFronts(blocks: readonly { fronts: readonly number[]; floor?:
 export function blockAsks(brief: readonly BriefItem[], support?: number, siteArea = 0): BlockAsk[] {
   const count = brief.reduce((s, b) => s + (b.use === 'commercial' ? b.count : 0), 0);
   return brief.flatMap((b) => {
-    const area = b.area ?? (b.use === 'commercial' ? (b.floor ? shopsBlockArea(b.floor, true) : shopsBlockArea(support === undefined ? undefined : support / count)) : b.use === 'stormwater' ? pondFor(b, brief, siteArea)?.area : defaultBlockArea(b.use));
+    const area = b.area ?? (b.use === 'commercial' ? (b.floor ? shopsBlockArea(b.floor, true) : shopsBlockArea(support === undefined ? undefined : support / count)) : b.use === 'stormwater' ? pondFor(b, brief, siteArea)?.area : b.use === 'school' && b.level === 'secondary' ? school(b.level, 'area') * 10_000 : defaultBlockArea(b.use));
     if (!area) return [];
     // The frontage goes with the default size: a person who sets a smaller school has their own site in mind.
-    const frontage = b.use === 'school' && b.area === null ? resolve(RULES, 'design.block.frontage.school').value : undefined;
+    const frontage = b.use === 'school' && b.area === null ? (b.level === 'secondary' ? school(b.level, 'frontage') : resolve(RULES, 'design.block.frontage.school').value) : undefined;
     // Mixed use lines the main street at the depth of its typology instead of filling a pad.
     const main = mainStreetParams(), depth = b.use === 'mixed_use' ? mainStreetDepth(main) : undefined;
     // Townhouse rows fill some depths and leave land idle at others.
@@ -226,9 +232,9 @@ export function splitBlock(s: BriefState, id: string, own: string, patch: Partia
   const block = s.planned.find((p) => p.id === id), item = block && s.brief.find((b) => b.id === block.item);
   if (!block || !item) return s;
   const alone = item.count <= 1, key = alone ? item.id : own;
-  const { homes, floor, students, ...base } = item;
+  const { homes, floor, students, level, ...base } = item;
   // Another use holds different things, so what the person gave for the old one does not carry over.
-  const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(homes ? { homes } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}) };
+  const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(homes ? { homes } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}), ...(level ? { level } : {}) };
   const next: BriefItem = { ...base, ...holds, ...patch, id: key, count: 1 };
   const brief = alone ? s.brief.map((b) => (b.id === item.id ? next : b)) : [...s.brief.map((b) => (b.id === item.id ? { ...b, count: b.count - 1 } : b)), next];
   return { brief, planned: s.planned.map((p) => (p.id === id ? { ...used(p, next.use), item: key } : p)) };
@@ -243,7 +249,7 @@ export function sanitiseBrief(raw: unknown): BriefItem[] {
     const b = x as Partial<BriefItem> | null;
     if (!b || typeof b.id !== 'string' || !isUse(b.use)) return [];
     const num = (k: 'homes' | 'floor' | 'students' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
-    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...num('homes'), ...num('floor'), ...num('students'), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
+    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...num('homes'), ...num('floor'), ...num('students'), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
   });
 }
 

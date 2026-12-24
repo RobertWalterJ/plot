@@ -14,7 +14,7 @@ export type LayerKey =
   // Formal sheets (draft plan, registered plan, site plan)
   | 'frame' | 'bearings' | 'keyPlan' | 'legend' | 'notes' | 'features' | 'contours' | 'existingRoad' | 'reserves' | 'daylight'
   | 'adjacent' | 'monuments' | 'stamp'
-  | 'setbacks' | 'buildings' | 'hatchBuilding' | 'hatchPlanting' | 'entrances' | 'driveways' | 'sidewalks';
+  | 'setbacks' | 'buildings' | 'hatchBuilding' | 'hatchPlanting' | 'entrances' | 'driveways' | 'sidewalks' | 'fireRoute';
 
 export interface LayerDef { name: string; color: number; linetype: Linetype; description: string; /** Plot weight, paper mm. */ weight?: number }
 export type LayerMap = Record<LayerKey, LayerDef>;
@@ -58,6 +58,7 @@ export const DEFAULT_LAYERS: LayerMap = {
   adjacent: { name: 'C-ADJN', color: GREY, linetype: 'CONTINUOUS', description: 'Adjoining lands and their existing uses' },
   monuments: { name: 'C-PROP-MNMT', color: WHITE, linetype: 'CONTINUOUS', description: 'Monument symbols' },
   stamp: { name: 'C-ANNO-STMP', color: WHITE, linetype: 'DASHED', description: 'Municipal stamp area' },
+  fireRoute: { name: 'C-FIRE-ROUT', color: RED, linetype: 'DASHED', description: 'Fire routes' },
   setbacks: { name: 'C-PROP-SETB', color: RED, linetype: 'CENTER', description: 'Setback lines' },
   buildings: { name: 'C-BLDG-PROP', color: WHITE, linetype: 'CONTINUOUS', description: 'Building footprints' },
   hatchBuilding: { name: 'C-BLDG-HTCH', color: GREY, linetype: 'CONTINUOUS', description: 'Building hatch' },

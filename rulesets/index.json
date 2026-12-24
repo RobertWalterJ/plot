@@ -146,25 +146,29 @@
       "name": "Brampton",
       "planting": "block-planting/brampton",
       "waste": "waste-collection/peel",
-      "loading": "loading/brampton"
+      "loading": "loading/brampton",
+      "services": "site-services/brampton"
     },
     {
       "id": "clarington",
       "name": "Clarington",
       "planting": "block-planting/clarington",
       "waste": "waste-collection/durham",
-      "loading": "loading/clarington"
+      "loading": "loading/clarington",
+      "services": "site-services/clarington"
     },
     {
       "id": "hamilton",
       "name": "Hamilton",
-      "waste": "waste-collection/hamilton"
+      "waste": "waste-collection/hamilton",
+      "services": "site-services/hamilton"
     },
     {
       "id": "markham",
       "name": "Markham",
       "planting": "block-planting/markham",
-      "loading": "loading/markham"
+      "loading": "loading/markham",
+      "services": "site-services/york"
     },
     {
       "id": "milton",
@@ -184,7 +188,8 @@
       "name": "Oakville",
       "planting": "block-planting/oakville",
       "waste": "waste-collection/halton",
-      "loading": "loading/oakville"
+      "loading": "loading/oakville",
+      "services": "site-services/oakville"
     },
     {
       "id": "toronto",

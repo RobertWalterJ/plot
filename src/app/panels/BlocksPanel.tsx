@@ -52,6 +52,7 @@ export function BlocksPanel() {
                 <Num label="Roofs and paving (% of land)" value={item.hard} hint={PONDS.hardSurface} onChange={(v) => st().updateBrief(item.id, { hard: v && Math.min(100, v) })} testid="brief-hard" />
                 <Num label={'Flood storage in each (m\u00b3)'} value={item.flood} onChange={(v) => st().updateBrief(item.id, { flood: v })} testid="brief-flood" />
               </>}
+              {item.use === 'school' && <label className="field"><span>School level</span><select value={item.level ?? 'elementary'} onChange={(e) => st().updateBrief(item.id, { level: e.target.value === 'secondary' ? 'secondary' : undefined })} data-testid="brief-level"><option value="elementary">Elementary</option><option value="secondary">Secondary</option></select></label>}
               {item.use === 'school' && <Num label="Students" value={item.students} onChange={(v) => st().updateBrief(item.id, { students: v })} testid="brief-students" />}
             </div>
             <div className="row">

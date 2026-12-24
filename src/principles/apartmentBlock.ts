@@ -34,6 +34,8 @@ export interface ApartmentInput extends Pick<ShopsInput, 'block' | 'streets' | '
   params: ApartmentParams;
   /** Leave room for a collection truck and shared bins. */
   waste?: WasteRules | null;
+  /** Least curb radius where aisles meet, for a fire route (m). */
+  corner?: (aisle: number) => number;
   /** Sizes shared with a shops block: loading, walks and the spaces shops need. */
   shopsParams: ShopsParams;
   /** Design choices: share of a floor that is homes, the average home (m2), and the share of the ground floor behind a shop front that is shop. */
@@ -49,7 +51,7 @@ export function apartmentBlock(q: ApartmentInput): ApartmentPlan | null {
     // The shops need the ground floor to themselves, so a low building with many shops is long.
     const footprint = Math.max((q.homes * each + ground) / storeys, ground), need = q.homes * p['parking.home'] + q.shops / perShop;
     const plan = shopsBlock({
-      block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: q.edit, room: q.room, ...(q.loads ? { loads: q.loads } : {}), ...(q.waste ? { waste: { rules: q.waste, homes: q.homes } } : {}), floor: footprint,
+      block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: q.edit, room: q.room, ...(q.loads ? { loads: q.loads } : {}), ...(q.corner ? { corner: q.corner } : {}), ...(q.waste ? { waste: { rules: q.waste, homes: q.homes } } : {}), floor: footprint,
       params: { ...q.shopsParams, 'setback.street': p['setback.street'], 'setback.houses': p.strip, 'depth.building': p.depth, 'width.unit': p['length.least'], 'parking.floor': footprint / need, 'corner.floor': 0 },
       bars: { longest: p['length.most'], apart: p['distance.buildings'], clear: p['setback.houses'], shops: ground },
     });

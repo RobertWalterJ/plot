@@ -1,0 +1,156 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "site-services/brampton",
+  "name": "City of Brampton: road cross-sections and waste enclosures",
+  "jurisdiction": "City of Brampton, Ontario",
+  "document": "Brampton Standard Drawings and Zoning By-law 14-2026 (under appeal)",
+  "sourceVersion": "Read December 2026",
+  "review": "Read by a separate research session; not yet checked by a person. A guideline unless a rule says it is a by-law. Brampton's fire route package gives no width, radius or turnaround. By-law 14-2026 is under appeal, so its rules are notes only.",
+  "rules": [
+    {
+      "id": "services.road.pavement",
+      "title": "Road: pavement width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "row",
+          "type": "number",
+          "unit": "m",
+          "description": "Right-of-way width."
+        }
+      ],
+      "citation": {
+        "document": "City of Brampton, Standard Drawings, 200 series",
+        "clause": "Std 200; Std 201; Std 202; Std 203",
+        "text": "17 m right-of-way: 8 m; 20 m right-of-way: 8 m; 23 m right-of-way: 10 m; 30 m right-of-way: 14 m.",
+        "url": "https://www.brampton.ca/EN/residents/Roads-and-Traffic/Engineering-and-Construction/StandardDrawings/200-Series.pdf"
+      },
+      "cases": [
+        {
+          "when": "row == 17",
+          "value": 8
+        },
+        {
+          "when": "row == 20",
+          "value": 8
+        },
+        {
+          "when": "row == 23",
+          "value": 10
+        },
+        {
+          "when": "row == 30",
+          "value": 14
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "services.road.side",
+      "title": "Road: boulevard on the narrower side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "row",
+          "type": "number",
+          "unit": "m",
+          "description": "Right-of-way width."
+        }
+      ],
+      "citation": {
+        "document": "City of Brampton, Standard Drawings, 200 series",
+        "clause": "Std 200; Std 201; Std 202; Std 203",
+        "text": "17 m right-of-way: 3 m; 20 m right-of-way: 6 m; 23 m right-of-way: 6.5 m; 30 m right-of-way: 7 m.",
+        "url": "https://www.brampton.ca/EN/residents/Roads-and-Traffic/Engineering-and-Construction/StandardDrawings/200-Series.pdf"
+      },
+      "cases": [
+        {
+          "when": "row == 17",
+          "value": 3
+        },
+        {
+          "when": "row == 20",
+          "value": 6
+        },
+        {
+          "when": "row == 23",
+          "value": 6.5
+        },
+        {
+          "when": "row == 30",
+          "value": 7
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "services.road.wide",
+      "title": "Road: boulevard on the wider side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "row",
+          "type": "number",
+          "unit": "m",
+          "description": "Right-of-way width."
+        }
+      ],
+      "citation": {
+        "document": "City of Brampton, Standard Drawings, 200 series",
+        "clause": "Std 200; Std 201; Std 202; Std 203",
+        "text": "17 m right-of-way: 6 m; 20 m right-of-way: 6 m; 23 m right-of-way: 6.5 m; 30 m right-of-way: 9 m.",
+        "url": "https://www.brampton.ca/EN/residents/Roads-and-Traffic/Engineering-and-Construction/StandardDrawings/200-Series.pdf"
+      },
+      "cases": [
+        {
+          "when": "row == 17",
+          "value": 6
+        },
+        {
+          "when": "row == 20",
+          "value": 6
+        },
+        {
+          "when": "row == 23",
+          "value": 6.5
+        },
+        {
+          "when": "row == 30",
+          "value": 9
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "services.enclosure.front",
+      "title": "Waste enclosures in the front yard",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Brampton Comprehensive Zoning By-law 14-2026",
+        "clause": "PDF p. 74",
+        "text": "Not in a front yard, a required side street yard or required landscaping.",
+        "url": "https://www1.brampton.ca/EN/City-Hall/Zoning-By-law-Review/Documents/Final%20Draft/Brampton%20ZBL%20-%20Final%20for%20Adoption.pdf"
+      },
+      "value": 0,
+      "status": "under-appeal"
+    },
+    {
+      "id": "services.enclosure.homes",
+      "title": "Waste enclosure: distance from homes, a school or a park",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton Comprehensive Zoning By-law 14-2026",
+        "clause": "PDF p. 74",
+        "text": "15.0 m from homes, a school, park or open space zone.",
+        "url": "https://www1.brampton.ca/EN/City-Hall/Zoning-By-law-Review/Documents/Final%20Draft/Brampton%20ZBL%20-%20Final%20for%20Adoption.pdf"
+      },
+      "value": 15,
+      "status": "under-appeal"
+    }
+  ]
+}

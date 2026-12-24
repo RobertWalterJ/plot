@@ -1,6 +1,7 @@
 import { BlockParking } from './BlockParking.tsx';
 import { BlockMix } from './BlockMix.tsx';
 import { BlockPlanting } from './BlockPlanting.tsx';
+import { BlockServices } from './BlockServices.tsx';
 import { BlockWaste } from './BlockWaste.tsx';
 import { centroid, polygonArea, type Pt } from '../../geometry/index.ts';
 import { lineLength } from '../../geometry/index.ts';
@@ -9,7 +10,8 @@ import { defaultPresetIds } from '../docmodel.ts';
 import { worldToScreen } from '../draw.ts';
 import { cardRect } from '../drawGrading.ts';
 import { DEFAULTS } from '../defaults.ts';
-import { loadCombined, roadClasses } from '../rulesets.ts';
+import { loadCombined, loadTown, roadClasses, townOf } from '../rulesets.ts';
+import { sectionOf, serviceRules } from '../../principles/siteServices.ts';
 import { freeEnds } from '../streets.ts';
 import { useStore } from '../store.ts';
 import { BLOCK_USES, type BlockUse } from '../../principles/blocks.ts';
@@ -138,6 +140,7 @@ export function SelectionCard() {
             {placed && <BlockParking key={placed.id} block={placed} />}
             {placed && <BlockPlanting key={`${placed.id}-planting`} block={placed} />}
             {placed && <BlockWaste key={`${placed.id}-waste`} block={placed} />}
+            {placed && <BlockServices key={`${placed.id}-services`} block={placed} />}
             {placed && (
               <>
                 <label className="field"><span>Use</span>
@@ -198,12 +201,15 @@ function StreetBody({ id }: { id: string }) {
   const corner = street.corner ?? DEFAULTS.cornerRadius;
   const canBulb = (() => { try { return loadCombined(defaultPresetIds(doc)).rules.has('road.culdesac.radius.streetline'); } catch { return false; } })();
   const free = freeEnds(street, roads, doc.boundary);
+  const town = townOf(doc.principles.planting), rules = serviceRules(loadTown(doc.principles.planting, 'services'), doc.principles.services), section = width === undefined ? null : sectionOf(rules, width);
   return (
     <>
       <dl className="facts">
         <dt>Length</dt><dd>{Math.round(road?.length ?? lineLength(street.points))} m</dd>
         <dt>ROW</dt><dd>{width === undefined ? '' : `${fmt(width)} m`}</dd>
+        {section && <><dt>Pavement</dt><dd data-testid="card-street-pavement">{fmt(section.pavement)} m</dd><dt>Boulevards</dt><dd>{section.side === section.wide ? `${fmt(section.side)} m each side` : `${fmt(section.side)} and ${fmt(section.wide)} m`}</dd></>}
       </dl>
+      {town && <p className="muted small" data-testid="card-street-section">{section ? <>Municipal cross-section: {section.url ? <a href={section.url} target="_blank" rel="noreferrer">{section.source}</a> : section.source}. {section.side >= rules.value['transformer.size'] + 2 * rules.value['transformer.side'] ? 'The boulevards have room for a transformer.' : 'The narrower boulevard has no room for a transformer with its clear space.'}</> : `No ${town.name} cross-section was found for this right-of-way width.`}</p>}
       <label className="field"><span>Corner radius (m)</span>
         <input type="number" min={0} max={500} step={1} value={corner} onChange={(e) => st().setStreetProps(street.id, { corner: Math.max(0, Number(e.target.value) || 0) })} data-testid="card-street-radius" />
       </label>
