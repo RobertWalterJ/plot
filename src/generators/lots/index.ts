@@ -2431,8 +2431,17 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // shallow for a row, kept where that comes out better.
     if (best.rem.some((r) => r.kind === 'remnant' || !r.use)) { const seam = run(best.how, false, true); if (seam.score > best.score + 1e-9) best = seam; }
     // One straight rear line leaves the rows unlike each other in depth, so it has to save lots: more of them the further it may stray.
-    // Each is cut quickly first, and finished only where that beats the usual way cut as quickly.
-    for (const [straightRear, saves] of STRAIGHT_SAVES) if (best.built.length - best.score >= saves && run({ straightRear }, true).score > first + 1e-9) { const x = run({ straightRear }, false); if (x.score >= best.score + saves) best = x; }
+    // Where a way makes the same strips as one already cut, the rear line was straight already and cutting it again would change nothing.
+    const stripsOf = (how: Way) => JSON.stringify(blockStrips(piece.poly, input.row, settingsFor(piece.poly), how).strips.map((x) => x.ring));
+    const cut = new Set<string>();
+    for (const [straightRear, saves] of STRAIGHT_SAVES) if (best.built.length - best.score >= saves) {
+      if (!cut.size) cut.add(stripsOf({}));
+      const strips = stripsOf({ straightRear });
+      if (cut.has(strips)) continue;
+      cut.add(strips);
+      const x = run({ straightRear }, false);
+      if (x.score >= best.score + saves) best = x;
+    }
     sharedRear = false; onBends = undefined;
     built[pi] = best.built; remnants.length = r0; remnants.push(...best.rem); dropped = best.dropped; mixBack(best.mix);
     fitCorners(built[pi]!, piece.block);

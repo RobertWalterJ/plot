@@ -76,6 +76,19 @@ describe('street plan', () => {
     const dot = (c: Pt) => polygon([pt(c.x - 0.05, c.y - 0.05), pt(c.x + 0.05, c.y - 0.05), pt(c.x + 0.05, c.y + 0.05), pt(c.x - 0.05, c.y + 0.05)]);
     expect(totalArea(intersection(p.items.map((i) => dot(i.at)), [...p.pavement, ...p.walks]))).toBeLessThan(1e-6);
   });
+  it('carries a driveway on a turning circle to the curb at its full width, in line with it', () => {
+    const R = 18.75, C = 13.25, line = [pt(0, -80), pt(0, 0)], ring = Array.from({ length: 180 }, (_, i) => pt(R * Math.cos((i * Math.PI) / 90), R * Math.sin((i * Math.PI) / 90)));
+    // 3 m wide, leaning 15 degrees from the line to the centre, its street end on the circle's many short pieces.
+    const lean = (15 * Math.PI) / 180, dir = pt(Math.sin(lean), Math.cos(lean)), side = pt(Math.cos(lean), -Math.sin(lean)), slab = polygon([[-1.5, 14], [1.5, 14], [1.5, 27], [-1.5, 27]].map(([a, b]) => pt(side.x * a! + dir.x * b!, side.y * a! + dir.y * b!)).reverse());
+    const circle = polygon(ring), drive = difference([slab], [circle]), row = union(bufferLine(line, 8.75), [circle]);
+    const p = streetPlan(query({ streets: [street('c', line)], row, junctions: [], bulbs: [{ roadId: 'c', end: 'end', centre: pt(0, 0), streetLineRadius: R, curbRadius: C }], drives: drive }));
+    expect(p.aprons).toHaveLength(1);
+    // The apron is the driveway carried on: all of it lies in the driveway's own strip, and it fills that strip as far as the curb.
+    const strip = polygon([[-1.5, 5], [1.5, 5], [1.5, 27], [-1.5, 27]].map(([a, b]) => pt(side.x * a! + dir.x * b!, side.y * a! + dir.y * b!)).reverse());
+    expect(totalArea(difference(p.aprons, [strip]))).toBeLessThan(0.1);
+    expect(totalArea(difference(intersection([strip], [circle]), [...p.aprons, ...p.pavement]))).toBeLessThan(0.1);
+    expect(p.items.filter((i) => i.kind === 'tree' && Math.hypot(i.at.x, i.at.y) < R).length).toBeGreaterThan(4);
+  });
   const one = streetSection(vaughan, 'local', 17.5), oneSided = { ...one, a: { ...one.a, walk: 0 } }, along = [pt(0, 0), pt(100, 0)];
   const single = (o: Partial<StreetPlanQuery>, flip = false) => streetPlan(query({ streets: [{ ...street('s', along, flip), section: oneSided }], row: bufferLine(along, 8.75), junctions: [], ...o })).side.get('s');
   it('puts a lone sidewalk across from a park, unless the person moves it', () => {

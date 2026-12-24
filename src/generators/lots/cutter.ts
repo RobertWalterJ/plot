@@ -319,6 +319,20 @@ export interface Division {
   straightRear?: 'straight' | 'chord';
 }
 
+/** Cells already found, for the blocks beside each right-of-way: every way of dividing a block starts from the same ones. Nothing changes them once made. */
+const CELLS_KEPT = 200;
+const cellsMemo = new WeakMap<object, Map<string, ReturnType<typeof cellsOf>>>();
+function keptCells(row: readonly Polygon[], key: string, find: () => ReturnType<typeof cellsOf>): ReturnType<typeof cellsOf> {
+  const kept = cellsMemo.get(row) ?? new Map<string, ReturnType<typeof cellsOf>>();
+  cellsMemo.set(row, kept);
+  const had = kept.get(key), got = had ?? find();
+  // Used last, dropped last.
+  kept.delete(key);
+  kept.set(key, got);
+  if (kept.size > CELLS_KEPT) kept.delete(kept.keys().next().value!);
+  return got;
+}
+
 export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSettings, how: Division = {}): BlockStrips {
   const outline = cleanOutline(block.outer).map(snap);
   const whole: Polygon = { outer: outline, holes: block.holes };
@@ -326,7 +340,9 @@ export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSet
   const chains = frontageChains(outline, row, { ...s, concaveTurn: Infinity });
   let active = chains.map((_, i) => i).filter((i) => i !== how.without || chains.length < 2);
   const lengthOf = chains.map((c) => cumulative(c.pts).at(-1)!);
-  let cells = cellsOf(whole, chains, active, row, s);
+  const same = JSON.stringify([outline, block.holes, s]);
+  const cellsFor = (list: readonly number[]) => keptCells(row, `${same}|${list.join()}`, () => cellsOf(whole, chains, list, row, s));
+  let cells = cellsFor(active);
   const dissolved: number[] = [];
   for (let guard = 0; guard < chains.length && active.length > 1; guard++) {
     const cellOf = new Map(cells.cells.map((c) => [c.chain, c]));
@@ -339,7 +355,7 @@ export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSet
     // Never the last chain of a block: a block with one street keeps it.
     active = active.filter((i) => i !== out);
     dissolved.push(out);
-    cells = cellsOf(whole, chains, active, row, s);
+    cells = cellsFor(active);
   }
   const ends = (i: number, atEnd: boolean): EndKind => {
     const e = atEnd ? chains[i]!.end : chains[i]!.start;

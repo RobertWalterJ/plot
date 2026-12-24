@@ -15,6 +15,7 @@ import { effectiveChoice } from '../survey/state.ts';
 import { drawDrawing } from './drawDrawing.ts';
 import { useFormalSheet } from './useSheet.ts';
 import { drawSubdivision, type SubScene } from './drawSub.ts';
+import { housesOf } from '../principles/houses.ts';
 import { STREET_SCALE, streetPlanOf } from './streetModel.ts';
 import { drawTerrain } from './drawTerrain.ts';
 import { drawLid } from './drawLid.ts';
@@ -76,6 +77,21 @@ export function Canvas() {
   const showBlockLabels = useUi((s) => s.showBlockLabels);
   const showHouses = useUi((s) => s.showHouses);
   const step = useUi((s) => s.step);
+  // Streets and lots draw first. Houses, street parts and landscaping are worked out once that is on screen, and draw right after.
+  const [detailFor, setDetailFor] = useState<unknown>(null);
+  const close = view.scale >= STREET_SCALE, detailed = close && detailFor === (sub.fabric ?? null) && !!sub.roads;
+  useEffect(() => {
+    if (!close || !showHouses || detailed || sub.fabricStale || !sub.roads) return;
+    let timer = 0;
+    const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => {
+      const { doc: d, sub: now } = store.getState();
+      if (!now.roads) return;
+      housesOf(now.fabric?.lots ?? []);
+      streetPlanOf(d, now.roads, now.fabric ?? null);
+      setDetailFor(now.fabric ?? null);
+    }, 0); });
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+  }, [close, showHouses, detailed, sub.fabric, sub.fabricStale, sub.roads]); // eslint-disable-line react-hooks/exhaustive-deps
   const [hoverEdge, setHoverEdge] = useState<number | null>(null);
   const [hoverBlock, setHoverBlock] = useState<string | undefined>(undefined);
   const viewId = useUi((s) => s.view);
@@ -376,7 +392,7 @@ export function Canvas() {
                   liveWork: sub.fabric?.liveWork ?? [],
                   parking: sub.fabric?.parking ?? [],
                   row: sub.roads?.row ?? [],
-                  streetPlan: showHouses && sub.roads && !sub.fabricStale && view.scale >= STREET_SCALE ? streetPlanOf(doc, sub.roads, sub.fabric ?? null) : undefined,
+                  streetPlan: showHouses && sub.roads && !sub.fabricStale && detailed ? streetPlanOf(doc, sub.roads, sub.fabric ?? null) : undefined,
                   streets,
                   smooth,
                   bulbs: sub.roads?.bulbs,
@@ -387,7 +403,7 @@ export function Canvas() {
                   selectedMassing: selection.massing,
                   selectedStall: selection.stall,
                   flexLots, highlight: new Set(highlight), isolate: isolateSet,
-                  showNumbers: showNumbers && viewId !== 'grading', showEnvelopes, showCentrelines, showBlockLabels, showHouses, hoverBlock,
+                  showNumbers: showNumbers && viewId !== 'grading', showEnvelopes, showCentrelines, showBlockLabels, showHouses: showHouses && detailed, hoverBlock,
                   walkways: sub.fabric?.walkways ?? [],
                   lanes: sub.fabric?.lanes ?? [],
                   openSpace: sub.fabric?.openSpace ?? [],

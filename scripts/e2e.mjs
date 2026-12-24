@@ -1763,7 +1763,7 @@ try {
     await pick('vaughan-001-2021');
     check(/not confirmed/.test(await pg.getByTestId('unconfirmed-note').innerText()), 'a by-law not confirmed shows a warning');
     // Streets follow the municipality: its cross-section on the street card, and settings for what it does not give.
-    await go4(pg);
+    await pg.getByTestId('step-3').click();
     if (!(await pg.getByTestId('street-list').isVisible())) await pg.getByTestId('street-count').click();
     await pg.locator('[data-testid="street-list"] button').nth(1).click();
     const section = await pg.getByTestId('card-street-section').innerText();

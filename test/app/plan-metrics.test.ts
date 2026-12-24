@@ -102,8 +102,8 @@ const site = (key: string): (() => Layout) => MEASUREMENT_SITES.find((x) => x.ke
  * Then houses only where a driveway reaches the street, and no semi-detached pair on a corner that stops one (2026-12-23): no count moved up.
  *
  * Bounds after rear lines run down the middle of a block (2026-12-24, SPEC 7.3): no more red land, and every lot
- * but two has room for a house. Rows back to back are now about as deep as each other. Better: the Sample suburb
- * cluster has 91 lots, not 90. Worse: it holds one lot for the person; the 10 ha cluster joins 2 lots to land beside them and
+ * but two has room for a house. Rows back to back are now about as deep as each other. Worse: the Sample suburb
+ * cluster has 89 lots, not 90, and joins 8 to land beside them, not 4, so that none is held for the person; the 10 ha cluster joins 2 lots to land beside them and
  * marks 3 for review, not 1; and the 10 ha hierarchy holds one lone semi. More lots are over 1.6 times the median, since the median itself fell.
  */
 const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number; maxReview: number; known?: string[] }[] = [
@@ -118,7 +118,7 @@ const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: nu
   { key: 'g10', minLots: 182, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'c10', minLots: 80, maxMerged: 0.0250, maxMergedOld: 0.0250, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 2, maxReview: 3 },
   { key: 'gS', minLots: 189, maxMerged: 0.0106, maxMergedOld: 0.0106, maxBackLand: 0.0, maxRed: 0, maxOversized: 11, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1, known: ['through-lots'] },
-  { key: 'cS', minLots: 91, maxMerged: 0.0330, maxMergedOld: 0.0330, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 1 },
+  { key: 'cS', minLots: 89, maxMerged: 0.0900, maxMergedOld: 0.0900, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1 },
   { key: 'rect', minLots: 120, maxMerged: 0.0750, maxMergedOld: 0.0750, maxBackLand: 0.0, maxRed: 0, maxOversized: 7, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 3 },
   { key: 'trap', minLots: 120, maxMerged: 0.075, maxMergedOld: 0.075, maxBackLand: 0.0, maxRed: 0, maxOversized: 8, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 7, known: [] },
 ];

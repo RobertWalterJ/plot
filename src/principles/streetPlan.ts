@@ -44,6 +44,8 @@ export interface StreetPlan {
 const SAME = 0.05, ON = 0.25, STEP = 1;
 /** How far beside the street line the use of the land is read (m), and how finely. */
 const LOOK = 5, EVERY = 8;
+/** Cosine of the most a driveway may lean from square to the street and still be carried on straight (45 degrees). */
+const SKEW = Math.SQRT1_2;
 
 const gone = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -101,8 +103,11 @@ function chains(q: StreetPlanQuery): Chain[] {
   }
   return list.map((s) => {
     const at = measure(s.line), xs = s.line.map((p) => p.x), ys = s.line.map((p) => p.y), w = s.section.row;
-    const c: Chain = { ids: s.ids, line: s.line, at, length: at[at.length - 1]!, section: s.section, roadClass: s.roadClass, bulbs: [], walkLeft: s.flips % 2 === 1, box: [Math.min(...xs) - w, Math.min(...ys) - w, Math.max(...xs) + w, Math.max(...ys) + w] };
+    const c: Chain = { ids: s.ids, line: s.line, at, length: at[at.length - 1]!, section: s.section, roadClass: s.roadClass, bulbs: [], walkLeft: s.flips % 2 === 1, box: [0, 0, 0, 0] };
     c.bulbs = q.bulbs.filter((b) => s.ids.includes(b.roadId)).map((b) => ({ at: near(c, b.centre).t, radius: b.streetLineRadius }));
+    // The whole of its turning circles is within reach of a street, not only the street up to them.
+    for (const b of q.bulbs) if (s.ids.includes(b.roadId)) { xs.push(b.centre.x - b.streetLineRadius, b.centre.x + b.streetLineRadius); ys.push(b.centre.y - b.streetLineRadius, b.centre.y + b.streetLineRadius); }
+    c.box = [Math.min(...xs) - w, Math.min(...ys) - w, Math.max(...xs) + w, Math.max(...ys) + w];
     return c;
   });
 }
@@ -114,20 +119,25 @@ const inside = (p: Pt, polys: readonly Polygon[]) => polys.some((q) => inRing(p,
 export function streetPlan(q: StreetPlanQuery): StreetPlan {
   const all = chains(q), row = [...q.row], side = new Map<string, 'left' | 'right'>();
 
-  // Each driveway meets a street along the edge that lies on the street line.
-  interface Mouth { chain: Chain; left: boolean; from: number; to: number; edge: [Pt, Pt]; toward: Pt }
+  // Each driveway meets a street along the run of its outline that lies on the street line, which on a curve or a turning circle has many short pieces.
+  interface Mouth { chain: Chain; left: boolean; from: number; to: number; run: Pt[]; toward: Pt }
   const mouths: Mouth[] = [];
-  for (const d of q.drives) for (let i = 0; i < d.outer.length; i++) {
-    const a = d.outer[i]!, b = d.outer[(i + 1) % d.outer.length]!;
-    if (gone(a, b) < 1) continue;
-    for (const c of all) {
-      if (!within(c, a)) continue;
-      const m = near(c, a), n = near(c, b), half = c.section.row / 2, bulb = q.bulbs.find((x) => c.ids.includes(x.roadId) && Math.abs(gone(x.centre, a) - x.streetLineRadius) < ON && Math.abs(gone(x.centre, b) - x.streetLineRadius) < ON);
-      if (bulb) { const mid = pt((a.x + b.x) / 2, (a.y + b.y) / 2), l = gone(mid, bulb.centre) || 1; mouths.push({ chain: c, left: m.left, from: m.t, to: m.t, edge: [a, b], toward: pt((bulb.centre.x - mid.x) / l, (bulb.centre.y - mid.y) / l) }); break; }
-      if (m.d > half + ON || n.d > half + ON || m.left !== n.left) continue;
-      const mid = pt((a.x + b.x) / 2, (a.y + b.y) / 2), f = near(c, mid), l = f.d || 1;
-      mouths.push({ chain: c, left: m.left, from: Math.min(m.t, n.t), to: Math.max(m.t, n.t), edge: [a, b], toward: pt((f.foot.x - mid.x) / l, (f.foot.y - mid.y) / l) });
-      break;
+  for (const d of q.drives) for (const c of all) {
+    if (!d.outer.some((p) => within(c, p))) continue;
+    const n = d.outer.length, at = d.outer.map((p) => ({ m: near(c, p), bulb: q.bulbs.find((x) => c.ids.includes(x.roadId) && Math.abs(gone(x.centre, p) - x.streetLineRadius) < ON) }));
+    const on = at.map((x) => !!x.bulb || Math.abs(x.m.d - c.section.row / 2) < ON), start = on.findIndex((x, k) => x && !on[(k + n - 1) % n]);
+    if (start < 0) continue;
+    for (let k = 0; k < n; ) {
+      if (!on[(start + k) % n]) { k++; continue; }
+      const first = start + k;
+      while (k < n && on[(start + k) % n]) k++;
+      const ids = Array.from({ length: start + k - first }, (_, j) => (first + j) % n), run = ids.map((j) => d.outer[j]!), a = run[0]!, b = run[run.length - 1]!;
+      if (gone(a, b) < 1) continue;
+      const mid = pt((a.x + b.x) / 2, (a.y + b.y) / 2), f = near(c, mid), bulb = ids.map((j) => at[j]!.bulb).find((x) => x), foot = bulb ? bulb.centre : f.foot, l = gone(mid, foot) || 1, square = pt((foot.x - mid.x) / l, (foot.y - mid.y) / l);
+      // It runs on the way the driveway does, unless its sides turn too far from square to the street to be a driveway's.
+      const from = d.outer[(ids[0]! + n - 1) % n]!, back = d.outer[(ids[ids.length - 1]! + 1) % n]!, la = gone(a, from) || 1, lb = gone(b, back) || 1, x = (a.x - from.x) / la + (b.x - back.x) / lb, y = (a.y - from.y) / la + (b.y - back.y) / lb, lx = Math.hypot(x, y) || 1;
+      const own = pt(x / lx, y / lx), toward = own.x * square.x + own.y * square.y > SKEW ? own : square, ts = bulb ? [f.t] : ids.map((j) => at[j]!.m.t);
+      mouths.push({ chain: c, left: f.left, from: Math.min(...ts), to: Math.max(...ts), run, toward });
     }
   }
 
@@ -181,7 +191,7 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
   const clean = (ps: Polygon[]) => ps.filter((p) => polygonArea(p) > 0.05), walks = clean(intersection(difference(walked, [...pavement, ...circles]), row)), cycle = tracks.length ? clean(intersection(difference(union(tracks), [...pavement, ...circles, ...walks]), row)) : [];
 
   const aprons = mouths.length ? clean(difference(intersection(union(mouths.map((m) => {
-    const far = sideOf(m.chain, m.left).boulevard + m.chain.section.pavement / 4, [a, b] = m.edge, ring = [a, b, pt(b.x + m.toward.x * far, b.y + m.toward.y * far), pt(a.x + m.toward.x * far, a.y + m.toward.y * far)];
+    const far = (sideOf(m.chain, m.left).boulevard + m.chain.section.pavement / 4) / SKEW, on = (p: Pt) => pt(p.x + m.toward.x * far, p.y + m.toward.y * far), ring = [...m.run, on(m.run[m.run.length - 1]!), on(m.run[0]!)];
     return polygon(signedArea(ring) < 0 ? ring.reverse() : ring);
   })), row), pavement)) : [];
 
@@ -235,6 +245,19 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
       }
     }
     for (const o of own) { const at = place(c, o.t, o.off), street = c.ids.length === 1 ? c.ids[0]! : c.ids.reduce((b, id) => { const l = q.streets.find((x) => x.id === id)!.centreline, d = Math.min(...l.map((p) => gone(p, at))); return d < b.d ? { id, d } : b; }, { id: c.ids[0]!, d: Infinity }).id; items.push({ kind: o.kind, at, street }); }
+  }
+  // Trees round a turning circle, in the middle of its boulevard, clear of driveways and of what stands along the street.
+  const keepOff = aprons.length ? offset(aprons, v['tree.driveway']) : [];
+  for (const b of q.bulbs) {
+    const c = chainOf.get(b.roadId), r = (b.streetLineRadius + b.curbRadius) / 2;
+    if (!c || (c.section.a.tree === null && c.section.b.tree === null)) continue;
+    const turn = STEP / r / 2, placed: Pt[] = [];
+    for (let k = 0; k * turn < 2 * Math.PI; k++) {
+      const p = pt(b.centre.x + r * Math.cos(k * turn), b.centre.y + r * Math.sin(k * turn));
+      if (placed.some((o) => gone(o, p) < v['tree.spacing']) || inside(p, keepOff) || inside(p, pavement) || inside(p, walks) || items.some((o) => gone(o.at, p) < (o.kind === 'tree' ? v['tree.spacing'] / 2 : o.kind === 'light' ? v['tree.light'] : v['tree.hydrant']))) continue;
+      placed.push(p);
+      items.push({ kind: 'tree', at: p, street: b.roadId });
+    }
   }
   // Rounding at a bend can put a place outside the street or on a sidewalk of another.
   return { pavement, walks, cycle, aprons, items: items.filter((i) => inside(i.at, row) && !inside(i.at, pavement) && !inside(i.at, walks)), side };
