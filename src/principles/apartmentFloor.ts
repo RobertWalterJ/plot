@@ -34,6 +34,8 @@ export interface FloorPlan {
   middle: Box[];
   /** The middle of each lift core. */
   lifts: Pt[];
+  /** A shared amenity room beside a roof terrace, in place of the homes there. */
+  amenity?: Box[];
 }
 /** A stair, and the end its door from the corridor is on. */
 export interface StairBox extends Box { door: StairEnd }

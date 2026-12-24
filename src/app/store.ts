@@ -25,7 +25,7 @@ import type { ConstraintStatus, PdfItemState, PdfReviewResult, SurveyReviewResul
 import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referenceFromImport, rotateGeorefAbout, shiftPolygon, surveyOrigin, type SurveyPreview } from './georefTools.ts';
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
 import { applyHouseStyle, applyPattern, blocksOnStreets, curvedStreets, gridStreets } from './pattern.ts';
-import { cleanMix, type BlockMix } from '../principles/blockParts.ts';
+import { cleanMix, isMixUse, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
 import type { BuildingEdit } from '../principles/apartmentBlock.ts';
 import { cleanBuilding, cleanParking, editItem, removeItem, splitBlock, type BriefItem } from './brief.ts';
@@ -341,6 +341,8 @@ interface Store {
   /** The parking of one placed block; null gives it back to Plot. */
   setPlannedParking: (id: string, patch: ParkingEdit | null) => void;
   setPlannedBuilding: (id: string, patch: BuildingEdit) => void;
+  /** The amenity rates of one block given to every block with homes. */
+  setAmenityEverywhere: (id: string) => void;
   /** A block's own building or lot mix; null goes back to the block's use, or to its share of the site's mix. */
   setBlockMix: (id: string, mix: BlockMix | null) => void;
   /** Makes a lot a park block, which counts as parkland conveyed. */
@@ -775,6 +777,10 @@ export const useStore = create<Store>((set, get) => ({
   },
   setPlannedParking: (id, patch) => {
     get().run('Block parking', { planned: get().doc.planned.map((p) => { if (p.id !== id) return p; const { parking, ...rest } = p, next = patch && cleanParking({ ...parking, ...patch }); return next ? { ...rest, parking: next } : rest; }) }, `planned-parking:${id}`);
+  },
+  setAmenityEverywhere: (id) => {
+    const { doc, run } = get(), { indoor, outdoor } = doc.planned.find((p) => p.id === id)?.building?.amenity ?? {};
+    run('Amenity rates on every block', { planned: doc.planned.map((p) => { if (!isMixUse(p.use)) return p; const { building, ...rest } = p, { amenity, ...other } = building ?? {}, next = cleanBuilding({ ...other, amenity: { ...(amenity?.place ? { place: amenity.place } : {}), ...(indoor !== undefined ? { indoor } : {}), ...(outdoor !== undefined ? { outdoor } : {}) } }); return next ? { ...rest, building: next } : rest; }) });
   },
   setPlannedBuilding: (id, patch) => {
     get().run('Apartment building', { planned: get().doc.planned.map((p) => { if (p.id !== id) return p; const { building, ...rest } = p, next = cleanBuilding({ ...building, ...patch }); return next ? { ...rest, building: next } : rest; }) }, `planned-building:${id}`);

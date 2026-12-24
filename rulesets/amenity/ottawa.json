@@ -1,0 +1,232 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "amenity/ottawa",
+  "name": "City of Ottawa: amenity space",
+  "jurisdiction": "City of Ottawa, Ontario",
+  "document": "City of Ottawa Zoning By-law 2026-50",
+  "sourceVersion": "Printed December 2026",
+  "sourceUrl": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions",
+  "review": "Read by a separate study in December 2026 and not yet checked again. Rates for kinds of homes and zones not listed were not found. The by-law text carries appeal tag OLT-26-000364.",
+  "rules": [
+    {
+      "id": "amenity.from",
+      "title": "Fewest homes that need amenity space",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa Zoning By-law 2026-50",
+        "clause": "s. 208, PDF p. 22",
+        "text": "More than 8 homes on the lot.",
+        "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "value": 9
+        }
+      ]
+    },
+    {
+      "id": "amenity.total",
+      "title": "Amenity space, indoor and outdoor together",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa Zoning By-law 2026-50",
+        "clause": "s. 208, PDF p. 22",
+        "text": "6 m2 a home, half of it shared: 3 m2 a home is the shared part. One shared area is at least 54 m2.",
+        "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "expr": "homes * 3"
+        }
+      ]
+    },
+    {
+      "id": "amenity.private",
+      "title": "Private outdoor space for each home",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa Zoning By-law 2026-50",
+        "clause": "s. 208, PDF p. 22",
+        "text": "The other half of the 6 m2 may be private.",
+        "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "amenity.edge",
+      "title": "Shared roof terrace, distance from the roof edge",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa Zoning By-law 2026-50",
+        "clause": "Part 2, PDF p. 8",
+        "text": "On a building of 4 storeys or less, a terrace stands 1.5 m in from the walls of the top storey.",
+        "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "(type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse') && storeys <= 4",
+          "value": 1.5
+        }
+      ]
+    }
+  ]
+}

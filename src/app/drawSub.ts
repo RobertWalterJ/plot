@@ -5,7 +5,8 @@ import type { StreetPlan } from '../principles/streetPlan.ts';
 import type { ParkPlanting } from '../principles/parkPlanting.ts';
 import { plantParams, type Berm, type Plant } from '../principles/plantGroups.ts';
 import { crossingBars, type Crossing } from '../principles/blockWalks.ts';
-import { difference, pt, union, type Pt, centroid, labelPoint, type Polygon } from '../geometry/index.ts';
+import { difference, pt, union, type Pt, centroid, labelPoint, offset, polygonArea, type Polygon } from '../geometry/index.ts';
+import type { AmenityBuilding } from '../principles/amenity.ts';
 import { PENDING } from '../generators/lots/index.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { BLOCK_LABELS } from './brief.ts';
@@ -16,7 +17,7 @@ import { boxArea, heightOf, onGround, type Box } from '../principles/apartmentFo
 import { stairDoor, stairSymbol, coreRow, doorOn, type StairEnd } from '../principles/buildingCore.ts';
 import type { PickupPlan } from '../principles/pickup.ts';
 import type { Garage } from '../principles/undergroundParking.ts';
-import { rampArrow } from '../principles/garageRamp.ts';
+import { rampMarks } from '../principles/garageRamp.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import { drawLayout, fillAlpha, fillPolys, hatchPattern, labelBox, mixHex, monoFont, ringPath, worldToScreen } from './draw.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -231,7 +232,17 @@ function drawServices(g: CanvasRenderingContext2D, x: BlockServices, v: View, C:
 
 /** The inside of the lowest floor of homes: its corridor, the division between homes, exit stairs with their treads, and lifts as a crossed box. */
 /** Short names of service rooms, drawn where the room is wide enough. */
-const ROOM_NAMES: Record<string, string> = { garbage: 'Garbage', bulk: 'Bulky waste', shopGarbage: 'Shop waste', moving: 'Moving room', vault: 'Transformer', fireControl: 'Fire control', bikes: 'Bicycles', mechanical: 'Mechanical', water: 'Water entry', penthouse: 'Mechanical' };
+const ROOM_NAMES: Record<string, string> = { garbage: 'Garbage', bulk: 'Bulky waste', shopGarbage: 'Shop waste', moving: 'Moving room', vault: 'Transformer', fireControl: 'Fire control', bikes: 'Bicycles', mechanical: 'Mechanical', water: 'Water entry', amenity: 'Amenity', penthouse: 'Mechanical' };
+
+/** The middle of the widest part of a shape, for its name. */
+const inside1 = (p: Polygon): Pt => { for (let d = 8; d > 0.5; d /= 1.5) { const q = offset([p], -d); if (q.length) return centroid([...q].sort((a, b) => polygonArea(b) - polygonArea(a))[0]!.outer); } return centroid(p.outer); };
+/** A shared amenity building, its name and its door. */
+function drawHall(g: CanvasRenderingContext2D, h: AmenityBuilding, v: View, C: Colours) {
+  fillPolys(g, [h.polygon], v, mixHex(landFill(C, 'park'), C.bg, 0.55)); g.lineWidth = 0.9; g.strokeStyle = C.outline; g.beginPath(); ringPath(g, h.polygon.outer, v); g.stroke();
+  if (v.scale < DEFAULTS.doorScale) return;
+  drawDoors(g, [{ at: h.door.at, out: h.door.out, kind: 'principal' }, { at: h.garden.at, out: h.garden.out, kind: 'secondary' }], v, C.ink);
+  const c = worldToScreen(centroid(h.polygon.outer), v); g.save(); g.font = monoFont(9); g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Amenity', c.x, c.y); g.restore();
+}
 
 /** The inside of one floor of each building: its homes, corridor, stairs and lifts, or the service rooms at the ground or on the roof. */
 function drawFloors(g: CanvasRenderingContext2D, x: ApartmentPlan, v: View, C: Colours, level?: string) {
@@ -294,6 +305,18 @@ function drawFloors(g: CanvasRenderingContext2D, x: ApartmentPlan, v: View, C: C
     }
     g.lineWidth = 0.6; g.strokeStyle = C.ink;
     if (!low && !high) for (const h of f.homes) for (const p of h.more ? union([on(h), ...h.more.map(on)]) : [on(h)]) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+    // The shared amenity room of this floor, and the terrace it opens on.
+    if (!low && !high && f.amenity?.length) {
+      for (const t of x.amenity?.terraces ?? []) if (t.building === i && t.level === f.from) {
+        fillPolys(g, [t.polygon], v, landFill(C, 'park')); g.setLineDash([4, 3]); g.beginPath(); ringPath(g, t.polygon.outer, v); g.stroke(); g.setLineDash([]);
+        if (v.scale >= DEFAULTS.stairScale) { const c = worldToScreen(inside1(t.polygon), v); g.font = monoFont(9); g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Terrace', c.x, c.y); }
+      }
+      const room = union(f.amenity.map((b) => on({ x0: b.x0 - 0.01, x1: b.x1 + 0.01, y0: b.y0 - 0.01, y1: b.y1 + 0.01 })));
+      fillPolys(g, room, v, mixHex(landFill(C, 'park'), C.bg, 0.55)); g.lineWidth = 0.9;
+      for (const p of room) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+      named('Amenity', [...f.amenity].sort((a, b) => boxArea(b) - boxArea(a))[0]!);
+      if (v.scale >= DEFAULTS.doorScale) drawDoors(g, x.amenity!.doors, v, C.ink);
+    }
     if (!high) fillPolys(g, union(halls.map(on)), v, C.bg);
     if (low && gp?.lobby) { const l = gp.lobby; g.strokeStyle = C.bg; g.lineWidth = 2.5; path([pt(l.x0 + 0.1, l.y1), pt(l.x1 - 0.1, l.y1)]); g.strokeStyle = C.ink; }
     if (!high) fillPolys(g, [...(low ? [] : f.middle), ...f.cores].map(on), v, mixHex(C.ink, C.bg, 0.88));
@@ -372,10 +395,13 @@ function drawGarage(g: CanvasRenderingContext2D, x: Garage, v: View, C: Colours)
     g.setLineDash([]);
     fillPolys(g, [r.open], v, mixHex(C.parking, C.ink, 0.25));
     g.beginPath(); ringPath(g, r.open.outer, v); g.stroke();
-    const { line, head } = rampArrow(r), trace = (points: readonly Pt[]) => { for (const [k, q] of points.entries()) { const p = worldToScreen(q, v); if (k) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); } };
+    const { centre, lanes } = rampMarks(r), trace = (points: readonly Pt[]) => { for (const [k, q] of points.entries()) { const p = worldToScreen(q, v); if (k) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); } };
     g.beginPath();
-    trace(line); trace([head[0], line.at(-1)!, head[1]]);
+    for (const l of lanes) { trace(l.line); trace([l.head[0], l.line.at(-1)!, l.head[1]]); }
     g.stroke();
+    g.setLineDash([8, 3, 2, 3]); g.beginPath(); trace(centre); g.stroke(); g.setLineDash([]);
+    const size = Math.min(Math.abs(v.scale) * 1.3, 12);
+    if (size >= 6) { g.fillStyle = C.ink; g.font = `600 ${size}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const l of lanes) { const p = worldToScreen(l.at, v); g.fillText(l.word, p.x, p.y); } }
     g.setLineDash([3, 3]);
     g.beginPath(); ringPath(g, r.covered.outer, v); g.stroke();
   }
@@ -587,6 +613,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       ringPath(g, u.outer, v);
       g.stroke();
     }
+    if (t.hall) drawHall(g, t.hall, v, C);
     // A block that also has apartments is planted once, with them below.
     if (!flats) drawPlanting(g, land, v, C);
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.rows.flatMap((r) => r.doors), v, C.ink);
@@ -613,6 +640,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       const upper = flats.tiers.filter((x) => x.from > 1);
       for (const x of upper) { fillPolys(g, [x.polygon], v, mixHex(landFill(C, 'apartment'), C.bg, Math.min(0.6, 0.15 + 0.35 * ((x.from - 1) / flats.storeys)))); g.beginPath(); ringPath(g, x.polygon.outer, v); g.stroke(); }
     }
+    if (flats?.amenity?.building) drawHall(g, flats.amenity.building, v, C);
     drawPlanting(g, land, v, C);
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, flats ? flats.entrances : t.doors, v, C.ink);
   }

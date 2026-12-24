@@ -1,0 +1,162 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/amenity",
+  "name": "Amenity space: Plot design defaults",
+  "jurisdiction": "Ontario",
+  "document": "Plot design defaults",
+  "sourceVersion": "December 2026",
+  "review": "Suggestions are named as such and are never shown as rules. Building Code rows were read by a separate study and are to be confirmed.",
+  "rules": [
+    {
+      "id": "design.amenity.edge",
+      "title": "Shared roof terrace: distance from the roof edge",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "amenity",
+        "text": "A suggestion, used where the municipality has no figure."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.amenity.buffer",
+      "title": "Planted strip between a shared terrace and the homes beside it",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "amenity",
+        "text": "A suggestion."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.amenity.width",
+      "title": "Narrowest shared terrace that is counted",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "amenity",
+        "text": "A suggestion. Milton has the same width in force for shared outdoor space at the ground."
+      },
+      "status": "open-question",
+      "value": 6
+    },
+    {
+      "id": "design.amenity.lifts",
+      "title": "From the lifts to an amenity room",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "amenity",
+        "text": "A suggestion. Real plans read: 6 to 37 m."
+      },
+      "status": "open-question",
+      "value": 20
+    },
+    {
+      "id": "design.amenity.walk",
+      "title": "From any home to a shared amenity building",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "amenity",
+        "text": "A suggestion. No municipality read gives a distance."
+      },
+      "status": "open-question",
+      "value": 150
+    },
+    {
+      "id": "design.amenity.apart",
+      "title": "Shared amenity building: distance from other buildings",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "amenity",
+        "text": "A drawing choice. The Building Code spacing depends on walls and windows."
+      },
+      "status": "open-question",
+      "value": 3
+    },
+    {
+      "id": "design.amenity.side",
+      "title": "Least side of an amenity room",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "amenity",
+        "text": "A drawing choice."
+      },
+      "status": "open-question",
+      "value": 4
+    },
+    {
+      "id": "design.amenity.start.outdoor",
+      "title": "Starting size of shared outdoor space where no rate was found, for each apartment",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Amenity Guidelines (1993)",
+        "clause": "PDF p. 4",
+        "text": "4.0 m2 a home outdoors.",
+        "url": "https://www.clarington.net/media/mnxnvyq2/amenity-guidelines-exempt.pdf"
+      },
+      "status": "open-question",
+      "notes": "Example from one municipality: a starting size for the drawing, never a requirement elsewhere.",
+      "value": 4
+    },
+    {
+      "id": "design.amenity.people.space",
+      "title": "Floor for each person at tables and chairs",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Building Code (O. Reg. 163/24), 2024 Building Code Compendium, Division B, Part 3",
+        "clause": "Table 3.1.17.1",
+        "text": "0.95 m2 a person where there are tables and chairs.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "open-question",
+      "notes": "Confirm the sentence number and whether a room for residents only is an assembly use with a Building Code consultant.",
+      "value": 0.95
+    },
+    {
+      "id": "design.amenity.people.room",
+      "title": "People in a room with one door",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Ontario Building Code (O. Reg. 163/24), 2024 Building Code Compendium, Division B, Part 3",
+        "clause": "3.3.1.5.(1)",
+        "text": "A room for more than 60 people has two doors.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "open-question",
+      "notes": "Confirm the sentence number and whether a room for residents only is an assembly use with a Building Code consultant.",
+      "value": 60
+    },
+    {
+      "id": "design.amenity.people.roof",
+      "title": "People on a roof with one way out",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Ontario Building Code (O. Reg. 163/24), 2024 Building Code Compendium, Division B, Part 3",
+        "clause": "3.3.1.3.(4)",
+        "text": "A roof used by more than 60 people has two separate ways out.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "open-question",
+      "notes": "Confirm the sentence number and whether a room for residents only is an assembly use with a Building Code consultant.",
+      "value": 60
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { BlockAmenity } from './BlockAmenity.tsx';
 import { BlockBuilding, GarageFacts } from './BlockBuilding.tsx';
 import { BlockParking } from './BlockParking.tsx';
 import { BlockMix } from './BlockMix.tsx';
@@ -148,6 +149,7 @@ export function SelectionCard() {
               : <dl className="facts"><dt>Walks</dt><dd data-testid="card-walks">All joined to the street</dd></dl>)}
             {placed && <BlockMix key={`${placed.id}-mix`} id={placed.id} use={placed.use} report={placed.mix} />}
             {placed?.flats && <BlockBuilding key={`${placed.id}-building`} id={placed.id} flats={placed.flats} />}
+            {placed && <BlockAmenity key={`${placed.id}-amenity`} block={placed} />}
             {placed && <BlockParking key={placed.id} block={placed} />}
             {placed && <BlockPlanting key={`${placed.id}-planting`} block={placed} />}
             {placed && <BlockWaste key={`${placed.id}-waste`} block={placed} />}

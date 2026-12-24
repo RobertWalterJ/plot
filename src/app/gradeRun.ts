@@ -230,7 +230,7 @@ export function hardSurface(fabric: Pick<FabricResult, 'lots' | 'placed'>): Hard
   for (const b of fabric.placed ?? []) {
     if (b.plan) out.blocks += area([...b.plan.buildings.map((x) => x.polygon), ...b.plan.parking, ...b.plan.walkways, ...placesOf(b)]);
     else if (b.shops ?? b.flats) { const x = (b.shops ?? b.flats)!; out.blocks += area([...x.buildings.map((y) => y.polygon), ...x.parking, ...x.walkways, ...placesOf(b)]); }
-    if (b.town) out.blocks += area([...b.town.rows.map((r) => r.polygon), ...b.town.parking, ...b.town.walkways]);
+    if (b.town) out.blocks += area([...b.town.rows.map((r) => r.polygon), ...(b.town.hall ? [b.town.hall.polygon] : []), ...b.town.parking, ...b.town.walkways]);
     if (!b.plan && !b.shops && !b.flats && !b.town && !SOFT.includes(b.use)) out.uncounted.push(b.label);
   }
   return out;

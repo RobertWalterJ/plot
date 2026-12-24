@@ -1,0 +1,67 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "amenity/milton",
+  "name": "Town of Milton: amenity space",
+  "jurisdiction": "Town of Milton, Ontario",
+  "document": "Town of Milton Zoning By-law 016-2014",
+  "sourceVersion": "Consolidation dated March 2026",
+  "sourceUrl": "https://media-003-ca.cdn.govstack.com/milton-ca/media/vxlktkse/zoning-by-law-016-2014.pdf",
+  "review": "Transcribed by a separate study in December 2026 and not yet checked again. The RO zone only.",
+  "rules": [
+    {
+      "id": "amenity.outdoor",
+      "title": "Outdoor amenity space",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "Town of Milton Zoning By-law 016-2014",
+        "clause": "s. 6.1, Table 6A",
+        "text": "4 m2 a home outdoors at the ground (RO zone).",
+        "url": "https://media-003-ca.cdn.govstack.com/milton-ca/media/vxlktkse/zoning-by-law-016-2014.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "expr": "homes * 4"
+        }
+      ]
+    }
+  ]
+}

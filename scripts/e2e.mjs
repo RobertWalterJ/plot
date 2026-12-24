@@ -1204,6 +1204,18 @@ try {
     const floorText = await pg.getByTestId('floor').evaluate((e) => e.textContent), stopText = await pg.getByTestId('card-parking').evaluate((e) => e.textContent);
     check(/Building depth: /.test(floorText) && /Dead-end corridor: .*at most 6 m.*Building Code/.test(floorText), 'an apartment block shows its floor depth and corridor checks, with the Building Code named');
     check(/Zoning envelope used\d+%; about 70% is a guide/i.test(await pg.getByTestId('card-building').evaluate((e) => e.textContent)), 'an apartment block shows how much of the zoning envelope it uses');
+    // Amenity space: with no municipality its rate is not found, and the person's own rates are used and tested.
+    const amen = () => pg.getByTestId('card-amenity').evaluate((e) => e.textContent);
+    check(/not found/i.test(await amen()) && /Indoor amenity/.test(await amen()), 'with no municipality chosen the amenity rate reads not found, never zero');
+    await pg.getByTestId('card-amenity').getByText('Amenity settings', { exact: true }).click();
+    await pg.getByTestId('amenity-rate-indoor').fill('2');
+    await pg.getByTestId('amenity-rate-outdoor').fill('2');
+    await pg.getByTestId('amenity-rate-outdoor').blur();
+    await pg.waitForFunction(() => /[1-9][\d,]* m\u00b2/.test(document.querySelector('[data-testid="amenity-indoor"]')?.textContent ?? '') && /, at 2 m\u00b2/.test(document.querySelector('[data-testid="card-amenity"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+    check(/[1-9][\d,]* m\u00b2/.test(await pg.getByTestId('amenity-indoor').innerText()) && /, at 2 m\u00b2/.test(await amen()), 'indoor and outdoor amenity rates typed by the person place the space and are tested');
+    await pg.getByTestId('amenity-place').selectOption('ground');
+    await pg.waitForFunction(() => /ground floor/i.test(document.querySelector('[data-testid="amenity-indoor"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+    check(/ground floor/i.test(await pg.getByTestId('amenity-indoor').innerText()), 'the person chooses where the amenity rooms go');
     // The floor drawn, the lifts and the service rooms.
     // The shape of the garage ramp is the person's to choose, and a curve is held to its inside lane.
     await pg.getByTestId('parking-level').selectOption('underground');

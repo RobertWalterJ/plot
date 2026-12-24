@@ -3,9 +3,9 @@ import * as fc from 'fast-check';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cleanParking } from '../../src/app/brief.ts';
-import { difference, intersection, polygonArea, polygon, pt, totalArea, type Polygon } from '../../src/geometry/index.ts';
+import { difference, intersection, pointInPolygon, polygonArea, polygon, pt, totalArea, type Polygon, type Pt } from '../../src/geometry/index.ts';
 import { apartmentBlock, apartmentParams } from '../../src/principles/apartmentBlock.ts';
-import { drawRamp, firstLevel, garageParams, rampArrow, rampChecks, rampLegs, rampLength, RAMP_SHAPES, type GarageParams, type Ramp, type RampShape } from '../../src/principles/garageRamp.ts';
+import { drawRamp, firstLevel, garageParams, rampChecks, rampMarks, rampNotes, rampLegs, rampLength, RAMP_SHAPES, type GarageParams, type Ramp, type RampShape } from '../../src/principles/garageRamp.ts';
 import { worstChecks } from '../../src/principles/limits.ts';
 import { shopsParams } from '../../src/principles/shopsBlock.ts';
 import { planGarage } from '../../src/principles/undergroundParking.ts';
@@ -60,11 +60,24 @@ describe('the shape of a garage ramp', () => {
     expect(rampLegs(G, firstLevel(G), 'circle')).not.toBeNull();
     expect(rampLegs(G, 2.5, 'circle')).toBeNull();
   });
-  it('points its arrow down the open part', () => {
+  it('marks a lane each way on the open part, with cars keeping right', () => {
     for (const shape of RAMP_SHAPES) {
-      const r = asRamp(G, shape), a = rampArrow(r), long = a.line.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - a.line[i]!.x, q.y - a.line[i]!.y), 0);
-      expect(long, shape).toBeCloseTo(r.openTo * 0.8, 0);
-      for (const h of a.head) expect(Math.hypot(h.x - a.line.at(-1)!.x, h.y - a.line.at(-1)!.y)).toBeCloseTo(Math.hypot(2, 1.2), 6);
+      const r = asRamp(G, shape), { lanes: [down, up], centre } = rampMarks(r), long = (l: Pt[]) => l.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - l[i]!.x, q.y - l[i]!.y), 0);
+      expect(long(centre), shape).toBeCloseTo(r.openTo, 1);
+      for (const l of [down, up]) for (const q of [...l.line, l.at]) expect(pointInPolygon(q, r.open), shape).toBe(true);
+      // The ramp starts along x, so the lane down is on the right, below the centre line, and is driven away from the top.
+      expect(down.at.y).toBeLessThan(0); expect(down.word).toBe('DN');
+      expect(up.line.at(-1)!.y).toBeGreaterThan(0); expect(up.word).toBe('UP');
+      expect(Math.hypot(up.line.at(-1)!.x, up.line.at(-1)!.y)).toBeLessThan(Math.hypot(up.line[0]!.x, up.line[0]!.y) + (shape === 'circle' ? 99 : 0));
+    }
+  });
+  it('gives the slope of each stretch, and they add up to the depth', () => {
+    for (const shape of RAMP_SHAPES) {
+      const r = asRamp(G, shape);
+      expect(r.grades[0]!.from).toBe(0); expect(r.grades.at(-1)!.to).toBeCloseTo(r.length, 6);
+      expect(r.grades.reduce((s, g) => s + ((g.to - g.from) * g.slope) / 100, 0), shape).toBeCloseTo(r.depth, 6);
+      expect(r.depth).toBeCloseTo(firstLevel(G), 6);
+      expect(rampNotes(r).some((t) => t.startsWith('CURVE'))).toBe(shape !== 'straight');
     }
   });
 });
@@ -89,9 +102,9 @@ describe('what a garage ramp is held against', () => {
     for (const p of [G, K, garageParams(town('toronto'))]) expect(text(p).text).not.toContain('not found');
     expect(text(K).source).toContain('Kitchener');
   });
-  it('leaves the turning path untested, on a curve only', () => {
+  it('leaves the turning path untested, on every ramp', () => {
     for (const s of CURVED) expect(level(asRamp(G, s), G, 'turning')).toBe('ask');
-    expect(level(asRamp(G, 'straight'), G, 'turning')).toBeUndefined();
+    expect(level(asRamp(G, 'straight'), G, 'turning')).toBe('ask');
   });
   it('keeps the worst result where a block has several garages', () => {
     const fine = rampChecks(asRamp(G, 'quarter', 12), G), warn = rampChecks(asRamp(G, 'quarter', 14), G), all = worstChecks([fine, warn]);

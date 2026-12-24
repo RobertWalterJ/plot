@@ -1,0 +1,138 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "amenity/vaughan",
+  "name": "City of Vaughan: amenity space",
+  "jurisdiction": "City of Vaughan, Ontario",
+  "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+  "sourceVersion": "Office consolidation, February 24, 2026",
+  "sourceUrl": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021",
+  "review": "Read by a separate study in December 2026 and not yet checked again. Rates for kinds of homes and zones not listed were not found. Some sites are under appeal and site exceptions can change these. Private balconies may be up to 10 percent of the total. No rate was found for back-to-back townhouses.",
+  "rules": [
+    {
+      "id": "amenity.total",
+      "title": "Amenity space, indoor and outdoor together",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 4.3, PDF pp. 51 and 52",
+        "text": "Apartments: 8.0 m2 for each of the first 8 homes, then 5.0. Block townhouses: 10.0. Stacked and podium townhouses: 10.0 for each of the first 8, then 8.0. Each kind of home has its own rate.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "expr": "min(homes, 8) * 8 + max(homes - 8, 0) * 5"
+        },
+        {
+          "when": "type == 'condo_townhouse'",
+          "expr": "homes * 10"
+        },
+        {
+          "when": "type == 'stacked_townhouse'",
+          "expr": "min(homes, 8) * 10 + max(homes - 8, 0) * 8"
+        }
+      ]
+    },
+    {
+      "id": "amenity.outdoor",
+      "title": "Outdoor amenity space",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 4.3, PDF pp. 51 and 52",
+        "text": "At least half is outdoors.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "expr": "(min(homes, 8) * 8 + max(homes - 8, 0) * 5) / 2"
+        },
+        {
+          "when": "type == 'condo_townhouse'",
+          "expr": "homes * 5"
+        },
+        {
+          "when": "type == 'stacked_townhouse'",
+          "expr": "(min(homes, 8) * 10 + max(homes - 8, 0) * 8) / 2"
+        }
+      ]
+    }
+  ]
+}

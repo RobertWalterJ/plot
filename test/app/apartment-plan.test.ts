@@ -17,7 +17,7 @@ describe('an apartment block in a plan', () => {
     const b = of(again({ parking: { level: 'underground' } })), { info } = buildSitePlanSheet(blockSitePlan(b, [])), row = (i: string) => info.statistics.find((r) => r.item === i);
     expect(b.flats!.garage).toBeDefined();
     expect(row('Underground parking')).toMatchObject({ required: String(b.flats!.garage!.spaces), provided: String(b.flats!.garage!.capacity) });
-    expect(row('Garage ramp slope')?.provided).toBe('15.0');
+    expect(row('Garage ramp slopes, from the top')?.provided).toMatch(/^7, 15, 7$/);
     expect(row('Surface parking')).toMatchObject({ required: String(b.flats!.surfaceNeeded), provided: String(b.flats!.stalls.length) });
     expect(row('Dwelling units')?.provided).toBe(String(Math.min(250, b.flats!.homes)));
     const input = blockSitePlan(b, []), text = input.buildings!.map((x) => x.label!.join(' '));
@@ -39,4 +39,24 @@ describe('an apartment block in a plan', () => {
   it('holds a building over three storeys to the Building Code for its fire route', () => {
     for (const town of ['vaughan', 'hamilton']) expect(of(again({}, town)).services!.checks.find((c) => c.item === 'fire'), town).toMatchObject({ basis: 'code', status: 'meets' });
   }, 60_000);
+
+  it('gives every town its own amenity rate, draws the rooms beside a terrace or the ground, and says where no rate was found', () => {
+    for (const town of ['toronto', 'hamilton', 'clarington', 'vaughan', 'grand-valley']) {
+      const b = of(again({}, town)), a = b.flats!.amenity!;
+      expect(a.need.state, town).toBe(town === 'grand-valley' ? 'not-found' : 'asked');
+      if (town === 'grand-valley') { expect(a.checks.find((c) => c.item === 'rate')).toMatchObject({ level: 'ask' }); expect(a.need.aim.indoor).toBe(0); continue; }
+      expect(a.made!.indoor, town).toBeGreaterThan(0);
+      for (const t of a.terraces) expect(t.level).toBeGreaterThan(1);
+    }
+  }, 120_000);
+
+  it('takes the person\u2019s own rates and a building of its own, on the card and the sheet', () => {
+    const b = of(again({ building: { amenity: { place: 'building', indoor: 1.5, outdoor: 3 } } }, 'grand-valley')), a = b.flats!.amenity!;
+    expect(a.need.aim.indoor).toBeCloseTo(1.5 * b.flats!.homes);
+    expect(a.building).not.toBeNull();
+    expect(a.checks.find((c) => c.item === 'set-indoor')).toMatchObject({ level: 'fine', basis: 'set' });
+    const { info } = buildSitePlanSheet(blockSitePlan(b, [])), row = info.statistics.find((r) => r.item === 'Indoor amenity space')!;
+    expect(row.clause).toBe('entered rate');
+    expect(blockSitePlan(b, []).buildings!.some((x) => x.label![0] === 'AMENITY BUILDING')).toBe(true);
+  }, 120_000);
 });

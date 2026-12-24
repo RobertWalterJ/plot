@@ -1,0 +1,296 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "amenity/hamilton",
+  "name": "City of Hamilton: amenity space",
+  "jurisdiction": "City of Hamilton, Ontario",
+  "document": "City of Hamilton Zoning By-law 05-200",
+  "sourceVersion": "December 2026",
+  "sourceUrl": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-4-mrr-small-scale-r3-zone-dec2026.pdf",
+  "review": "Read by a separate study in December 2026 and not yet checked again. Rates for kinds of homes and zones not listed were not found. The R4 page carries amendments marked not final and binding. Homes above shops in the TOC4 zone have a rate of their own by size of home (s. 11.4) that is not loaded.",
+  "rules": [
+    {
+      "id": "amenity.from",
+      "title": "Fewest homes that need amenity space",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 15.4.2.2, PDF p. 8",
+        "text": "More than 10 homes.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-4-mrr-small-scale-r3-zone-dec2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "value": 11
+        }
+      ]
+    },
+    {
+      "id": "amenity.total",
+      "title": "Amenity space, indoor and outdoor together",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "ss. 15.4.2.2, PDF p. 8, and 15.5, PDF p. 6",
+        "text": "5.0 m2 a home in R3 and R4.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-4-mrr-small-scale-r3-zone-dec2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "For stacked and back-to-back homes this is the 4.0 m2 of shared outdoor space (s. 15.4.2.1); the 5.0 m2 a home beside it may be private.",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "expr": "homes * 5"
+        },
+        {
+          "when": "type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "expr": "homes * 4"
+        }
+      ]
+    },
+    {
+      "id": "amenity.indoor",
+      "title": "Indoor amenity space",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "ss. 15.4.2.2, PDF p. 8, and 15.5, PDF p. 6",
+        "text": "2.0 m2 a home indoors.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-4-mrr-small-scale-r3-zone-dec2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "expr": "homes * 2"
+        }
+      ]
+    },
+    {
+      "id": "amenity.outdoor",
+      "title": "Outdoor amenity space",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "ss. 15.4.2.1, PDF p. 5, and 15.4.2.2, PDF p. 8",
+        "text": "Apartments: 3.0 m2 a home outdoors, at least half in one piece. Stacked and back-to-back homes: 4.0 m2 a home of shared outdoor space at the ground, in areas of 20 m2 or more.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-4-mrr-small-scale-r3-zone-dec2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "expr": "homes * 3"
+        },
+        {
+          "when": "type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "expr": "homes * 4"
+        }
+      ]
+    },
+    {
+      "id": "amenity.private",
+      "title": "Private outdoor space for each home",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 15.4.2.1, PDF p. 5",
+        "text": "5.0 m2 a townhouse, which private balconies and patios may meet.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-4-mrr-small-scale-r3-zone-dec2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "value": 5
+        }
+      ]
+    }
+  ]
+}

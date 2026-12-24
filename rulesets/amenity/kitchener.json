@@ -1,0 +1,71 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "amenity/kitchener",
+  "name": "City of Kitchener: amenity space",
+  "jurisdiction": "City of Kitchener, Ontario",
+  "document": "City of Kitchener Zoning By-law 2019-051",
+  "sourceVersion": "Read December 2026",
+  "sourceUrl": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/PublishedCurrentText/SECTION%206%20-%20Strategic%20Growth%20Area%20(SGA)%20Zones//Section%206.pdf",
+  "review": "Read by a separate study in December 2026 and not yet checked again. Rates for kinds of homes and zones not listed were not found. Strategic growth area (SGA) zones only: no shared rate was found for the residential (RES) zones. Private balconies at least 1.2 m deep and 4 m2 count.",
+  "rules": [
+    {
+      "id": "amenity.total",
+      "title": "Amenity space, indoor and outdoor together",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "s. 6.7, PDF p. 14",
+        "text": "4 m2 a home in SGA-2; 8 m2 in SGA-3 and SGA-4.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/PublishedCurrentText/SECTION%206%20-%20Strategic%20Growth%20Area%20(SGA)%20Zones//Section%206.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment' && zone == 'SGA-2'",
+          "expr": "homes * 4"
+        },
+        {
+          "when": "type == 'apartment' && (zone == 'SGA-3' || zone == 'SGA-4')",
+          "expr": "homes * 8"
+        }
+      ]
+    }
+  ]
+}

@@ -11,6 +11,7 @@ import { planGround, type GroundInput, type GroundPlan } from './groundFloor.ts'
 import type { Box } from './apartmentForm.ts';
 import { boxArea } from './apartmentForm.ts';
 import { coreRow, townRow } from './buildingCore.ts';
+import { amenityRow } from './amenity.ts';
 import { planCheck, type LimitBasis, type LimitRow, type PlanCheck } from './limits.ts';
 
 export type RoomFloor = 'ground' | 'below' | 'roof';
@@ -34,6 +35,8 @@ export interface ServiceInput {
   loadingAt: ((from: Pt) => number) | null;
   /** The top floor, the middle of the lifts, whether it is a tower, and the height of a storey (m). */
   roof: Box; lift: { x: number; y: number }; tower: boolean; storey: number; /** Height of the floor of the top storey over the ground (m). */ topFloor: number;
+  /** A shared amenity room on this floor (m2). */
+  amenity?: number;
   /** Sizes the person sets (m2). */
   own?: Readonly<Record<string, number>>;
 }
@@ -84,7 +87,7 @@ export function serviceRooms(q: ServiceInput): ServicePlan {
   add('generator', 'Generator room', level, null, null, 'No published size was found. It needs a room of its own with a 2-hour fire separation.');
   add('firePump', 'Fire pump room', level, null, null, 'No published size was found.');
 
-  const wanted = rooms.filter((r) => r.floor === 'ground' && r.area), plan = planGround({ ...q.ground, wanted: wanted.map((r) => ({ id: r.id, area: r.area!, ...(r.id === 'vault' && vw && own.vault === undefined ? { side: vw.value } : {}) })) });
+  const wanted = rooms.filter((r) => r.floor === 'ground' && r.area), plan = planGround({ ...q.ground, wanted: [...wanted.map((r) => ({ id: r.id, area: r.area!, ...(r.id === 'vault' && vw && own.vault === undefined ? { side: vw.value } : {}) })), ...(q.amenity ? [{ id: 'amenity', area: q.amenity, side: amenityRow('side').value, shrink: true }] : [])] });
   for (const p of plan.placed) { const r = rooms.find((x) => x.id === p.id); if (r) r.box = p.box; }
   const left = wanted.filter((r) => plan.left.includes(r.id)), need = wanted.reduce((s, r) => s + r.area!, 0), row = coreRow('ground.lobby');
   if (wanted.length) checks.push(planCheck('rooms', 'Service rooms at the ground floor', left.length ? 'warn' : 'fine', row, left.length

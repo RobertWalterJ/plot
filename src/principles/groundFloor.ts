@@ -12,7 +12,7 @@ import { boxArea } from './apartmentForm.ts';
 import { GOOD_WIDTH } from './apartmentFloor.ts';
 import { coreRow, type CoreRoom, type StairEnd } from './buildingCore.ts';
 
-export interface GroundRoom { id: string; area: number; /** Least side (m). */ side?: number }
+export interface GroundRoom { id: string; area: number; /** Least side (m). */ side?: number; /** Take the largest stretch left where the whole room does not fit. */ shrink?: boolean }
 export interface GroundInput {
   ground: Box;
   /** Stairs at the outside wall, and the lifts and rooms or the core, which stand on every floor. */
@@ -23,6 +23,8 @@ export interface GroundInput {
   shops: readonly Box[]; /** The part of that which is shop floor; the rest is for the rooms and corridor behind. */ shopShare: number; shopDoors: readonly number[];
   /** The lobby door along the street wall. */
   door: number | null;
+  /** Where along the building a shared amenity room goes, beside its outdoor space; by the entrance where left out. */
+  amenityAt?: number;
   /** A second way in from the parking, along the back wall; null where there is none. */
   rear: number | null;
   /** Whether a walk reaches the back wall here; every spot will do when not given. */
@@ -140,16 +142,22 @@ export function planGround(given: GroundInput): GroundPlan {
 
   // Rooms: garbage under its chute, the shops' waste behind the shops, the rest beside the way out, and fire control by the entrance.
   const chute = q.rooms.find((r) => r.kind === 'chute')?.box, shopX = q.shops[0] ? (q.shops[0].x0 + q.shops[0].x1) / 2 : middle, wayX = out.out?.x ?? middle;
-  const first = (id: string) => (id === 'garbage' ? 0 : id === 'vault' ? 1 : 2);
+  const first = (id: string) => (id === 'garbage' ? 0 : id === 'vault' ? 1 : id === 'amenity' ? 3 : 2);
   for (const r of [...q.wanted].sort((a, b) => first(a.id) - first(b.id) || b.area - a.area)) {
-    const front = r.id === 'fireControl', outside = r.id === 'vault', side = r.side ?? LEAST, goal = r.id === 'garbage' && chute ? (chute.x0 + chute.x1) / 2 : r.id === 'shopGarbage' ? shopX : front ? q.door ?? middle : wayX;
+    const front = r.id === 'fireControl', outside = r.id === 'vault', side = r.side ?? LEAST, goal = r.id === 'garbage' && chute ? (chute.x0 + chute.x1) / 2 : r.id === 'shopGarbage' ? shopX : front ? q.door ?? middle : r.id === 'amenity' ? q.amenityAt ?? q.door ?? middle : wayX;
     const at = free.filter((s) => s.on || (outside && s.back)).flatMap((s) => {
       // A room takes the whole of a stretch that would be left too narrow to use.
       const deep = s.y1 - s.y0, all = s.x1 - s.x0, least = Math.max(side, r.area / deep), wide = all - least < LEAST && all >= least && r.area / all >= side ? all : least;
       if (wide > s.x1 - s.x0 + 1e-6 || r.area / wide < Math.min(side, LEAST) - 1e-6 || (s.shop && !s.back)) return [];
       return [s.x0, s.x1 - wide].map((x0) => ({ s, x0, wide, rank: (s.back === front ? 2 : 0) + (s.shop && r.id !== 'shopGarbage' ? 1 : 0), far: Math.abs(x0 + wide / 2 - goal) }));
     }).sort((a, b) => a.rank - b.rank || a.far - b.far)[0];
-    if (!at) { out.left.push(r.id); continue; }
+    if (!at) {
+      const s = r.shrink ? free.filter((o) => o.on && (o.back || !o.shop) && o.x1 - o.x0 >= side && o.y1 - o.y0 >= side).sort((a, b) => Number(b.back) - Number(a.back) || boxArea(b) - boxArea(a))[0] : undefined;
+      if (!s) { out.left.push(r.id); continue; }
+      out.placed.push({ id: r.id, box: { x0: s.x0, x1: s.x1, y0: s.y0, y1: s.y1 } });
+      take(s, s.x0, s.x1);
+      continue;
+    }
     const { s, x0, wide } = at, deep = r.area / wide, wall = outside === s.back;
     out.placed.push({ id: r.id, box: { x0, x1: x0 + wide, y0: wall ? s.y1 - deep : s.y0, y1: wall ? s.y1 : s.y0 + deep } });
     if (!s.back && !outside) out.placed.at(-1)!.box = { x0, x1: x0 + wide, y0: s.y1 - deep, y1: s.y1 };

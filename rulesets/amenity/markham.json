@@ -1,0 +1,249 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "amenity/markham",
+  "name": "City of Markham: amenity space",
+  "jurisdiction": "City of Markham, Ontario",
+  "document": "City of Markham Comprehensive Zoning By-law 2024-19",
+  "sourceVersion": "Consolidated July 20, 2026",
+  "sourceUrl": "https://www.markham.ca/sites/default/files/2026-07/COM-Consolidated-Zoning-By-law-2024-19.pdf",
+  "review": "Read by a separate study in December 2026 and not yet checked again. Rates for kinds of homes and zones not listed were not found. With no zone set, apartments take the RES-MR2 and RES-HR1 rate; RES-MR1 asks more.",
+  "rules": [
+    {
+      "id": "amenity.total",
+      "title": "Amenity space, indoor and outdoor together",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Markham Comprehensive Zoning By-law 2024-19",
+        "clause": "RES-MR2 and RES-HR1, PDF pp. 227 and 234; RES-MR1, PDF p. 223",
+        "text": "RES-MR2 and RES-HR1: 5.0 m2 a home, or 10 percent of the lot where that is more. RES-MR1: 20 m2 a home or 25 percent of the lot.",
+        "url": "https://www.markham.ca/sites/default/files/2026-07/COM-Consolidated-Zoning-By-law-2024-19.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment' && zone == 'RES-MR1'",
+          "expr": "max(homes * 20, lot * 0.25)"
+        },
+        {
+          "when": "type == 'apartment'",
+          "expr": "max(homes * 5, lot * 0.1)"
+        }
+      ]
+    },
+    {
+      "id": "amenity.indoor",
+      "title": "Indoor amenity space",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Markham Comprehensive Zoning By-law 2024-19",
+        "clause": "RES-MR2 and RES-HR1, PDF pp. 227 and 234",
+        "text": "At least 25 percent is indoors.",
+        "url": "https://www.markham.ca/sites/default/files/2026-07/COM-Consolidated-Zoning-By-law-2024-19.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment' && zone != 'RES-MR1'",
+          "expr": "max(homes * 5, lot * 0.1) * 0.25"
+        }
+      ]
+    },
+    {
+      "id": "amenity.outdoor",
+      "title": "Outdoor amenity space",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Markham Comprehensive Zoning By-law 2024-19",
+        "clause": "RES-MR2 and RES-HR1, PDF pp. 227 and 234; RES-MR1, PDF p. 223; RES-LR6 and RES-LR7, PDF pp. 215 and 218",
+        "text": "RES-MR2 and RES-HR1: at least half is outdoors. RES-MR1: all of it. Condominium townhouses: 36 m2 a home or 25 percent of the lot.",
+        "url": "https://www.markham.ca/sites/default/files/2026-07/COM-Consolidated-Zoning-By-law-2024-19.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Confirm whether private yards count toward the townhouse figure; the study does not say.",
+      "cases": [
+        {
+          "when": "type == 'apartment' && zone == 'RES-MR1'",
+          "expr": "max(homes * 20, lot * 0.25)"
+        },
+        {
+          "when": "type == 'apartment'",
+          "expr": "max(homes * 5, lot * 0.1) * 0.5"
+        },
+        {
+          "when": "type == 'condo_townhouse'",
+          "expr": "max(homes * 36, lot * 0.25)"
+        }
+      ]
+    },
+    {
+      "id": "amenity.together",
+      "title": "Outdoor amenity space joined to an indoor room",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Markham Comprehensive Zoning By-law 2024-19",
+        "clause": "RES-MR2, PDF p. 227; RES-HR1, PDF p. 234",
+        "text": "40 m2 in RES-MR2 and 100 m2 in RES-HR1 is outdoors and joined to an indoor area of the same least size.",
+        "url": "https://www.markham.ca/sites/default/files/2026-07/COM-Consolidated-Zoning-By-law-2024-19.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment' && zone == 'RES-HR1'",
+          "value": 100
+        },
+        {
+          "when": "type == 'apartment' && zone != 'RES-MR1'",
+          "value": 40
+        }
+      ]
+    }
+  ]
+}

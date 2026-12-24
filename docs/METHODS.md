@@ -173,6 +173,21 @@ Example: 10 ha at 55% needs 1,900 m3 and about 2,700 m2 of land.
 
 **What it leaves out.** Flood and erosion storage are separate. They depend on what the receiving stream and municipality allow, and often make a pond larger. The person can enter a flood storage volume and the block grows for it. Ground water, soils, the forebay and maintenance access are not considered. Under 5 ha the manual says a wet pond may not stay wet, and Plot says so. It is an estimate for planning the land, and an engineer sets the size.
 
+## 10. Amenity space
+
+**Question.** How much shared indoor and outdoor space do the homes of a block need, and does the plan hold it?
+
+**Method.**
+
+1. Count the homes by building type and find the municipality's rate for that type, zone and number of homes. Below the number that triggers the rule, none is asked for.
+2. Work out the total, the indoor share and the outdoor share separately. A rate the person types replaces the one it stands for.
+3. Count rooms by floor area, roof terraces after the setback from the roof edge, and land at the ground only where it is wide enough to use. Parking islands, and roofs with no amenity room beside them, are not counted.
+4. Homes given up are the area of the rooms divided by the average home with its share of corridor.
+
+Example: 60 stacked townhouses in Clarington at the guideline's 2.0 m2 indoor and 4.0 m2 outdoor need 120 m2 indoors and 240 m2 outdoors.
+
+**What it leaves out.** Private balconies and yards, the number of people a room may hold and its exits, wind, sun, and homes above shops on main street blocks. Rates not found stay blank (OPEN_QUESTIONS Y57).
+
 ## Adding a method
 
 State the question, the formula, each value with its source, a worked example, what is left out, and the open question number. A test should repeat the worked example.

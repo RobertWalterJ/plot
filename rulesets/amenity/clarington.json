@@ -1,0 +1,185 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "amenity/clarington",
+  "name": "Municipality of Clarington: amenity space",
+  "jurisdiction": "Municipality of Clarington, Ontario",
+  "document": "Municipality of Clarington Amenity Guidelines (1993)",
+  "sourceVersion": "1993",
+  "sourceUrl": "https://www.clarington.net/media/mnxnvyq2/amenity-guidelines-exempt.pdf",
+  "review": "A Council guideline of 1993: confirm that it is still used. The zoning by-law has no town-wide rate, only site exceptions.",
+  "rules": [
+    {
+      "id": "amenity.from",
+      "title": "Fewest homes that need amenity space",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Amenity Guidelines (1993)",
+        "clause": "PDF p. 4",
+        "text": "16 homes or more.",
+        "url": "https://www.clarington.net/media/mnxnvyq2/amenity-guidelines-exempt.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "value": 16
+        }
+      ]
+    },
+    {
+      "id": "amenity.indoor",
+      "title": "Indoor amenity space",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Amenity Guidelines (1993)",
+        "clause": "PDF p. 4",
+        "text": "50 m2 for 16 to 25 homes; 2.0 m2 a home for 26 or more.",
+        "url": "https://www.clarington.net/media/mnxnvyq2/amenity-guidelines-exempt.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "(type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse') && homes >= 26",
+          "expr": "homes * 2"
+        },
+        {
+          "when": "type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "value": 50
+        }
+      ]
+    },
+    {
+      "id": "amenity.outdoor",
+      "title": "Outdoor amenity space",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "Municipality of Clarington Amenity Guidelines (1993)",
+        "clause": "PDF p. 4",
+        "text": "100 m2 for 16 to 25 homes; 4.0 m2 a home for 26 or more.",
+        "url": "https://www.clarington.net/media/mnxnvyq2/amenity-guidelines-exempt.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "(type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse') && homes >= 26",
+          "expr": "homes * 4"
+        },
+        {
+          "when": "type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "value": 100
+        }
+      ]
+    }
+  ]
+}

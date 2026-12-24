@@ -24,12 +24,12 @@ export const landscapeParams = (rules: LoadedRuleset = LANDSCAPE_DEFAULTS): Land
 export type LandscapeUse = 'commercial' | 'mixed_use' | 'apartment' | 'townhouse';
 
 /** What a municipality's by-law asks of a block, where it has a rule: each with where it is written. */
-export type TownKey = 'share.min' | 'strip.street' | 'strip.houses' | 'amenity.home';
+export type TownKey = 'share.min' | 'strip.street' | 'strip.houses';
 const cite = (rules: LoadedRuleset, id: string) => { const c = rules.rules.get(id)!.rule.citation; return `${c.document}, ${c.clause}`; };
 export type TownRules = Partial<Record<TownKey, { value: number; source: string; /** The rule itself, for a violation. */ rule?: { id: string; title: string; unit: Unit; citation: Citation } }>>;
 export function townRules(rules: LoadedRuleset, use: LandscapeUse): TownRules {
   const out: TownRules = {};
-  for (const k of ['share.min', 'strip.street', 'strip.houses', 'amenity.home'] as const) {
+  for (const k of ['share.min', 'strip.street', 'strip.houses'] as const) {
     const id = `planting.${k}`, r = rules.rules.has(id) ? resolveIfApplicable(rules, id, { use }) : null;
     if (r) { const { title, unit, citation } = rules.rules.get(id)!.rule; out[k] = { value: r.value, source: cite(rules, id), rule: { id, title, unit, citation } }; }
   }
@@ -37,8 +37,8 @@ export function townRules(rules: LoadedRuleset, use: LandscapeUse): TownRules {
 }
 
 /** The room a layout keeps for planting. Where the person favours parking, only what the by-law asks is kept. */
-export function plantingRoom(p: LandscapeParams, town: TownRules, o: { homes?: number; every?: number; favour?: 'parking' } = {}): PlantingRoom {
-  const own = o.favour !== 'parking', rate = town['amenity.home']?.value ?? (own ? p['amenity.home'] : 0), want = (o.homes ?? 0) * rate;
+export function plantingRoom(p: LandscapeParams, town: TownRules, o: { /** Shared outdoor space to keep room for (m2), and whether a by-law in force asks for it. */ green?: number; law?: boolean; every?: number; favour?: 'parking' } = {}): PlantingRoom {
+  const own = o.favour !== 'parking', want = own || o.law ? o.green ?? 0 : 0;
   return {
     island: own ? p['island.width'] : 0, every: own ? o.every ?? 0 : 0,
     street: Math.max(own ? p['strip.street'] : 0, town['strip.street']?.value ?? 0), houses: town['strip.houses']?.value ?? 0,
@@ -106,6 +106,8 @@ export interface LandscapeInput {
   homes: number;
   /** Shops on the ground floor, for a patio. */
   shops: boolean;
+  /** Shared outdoor space to mark at the ground (m2), and the door it goes beside. The block's amenity checks hold it to its rate. */
+  shared?: { area: number; at?: Pt };
   /** The shared green the layout already holds the block to (m2), where it has its own rule for one. */
   green?: { area: number; needed: number; source: string };
 }
@@ -177,9 +179,11 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
 
   // Shared outdoor space: land wide enough to use, large enough to count, and not a front strip.
   const wide = (land: readonly Polygon[], w: number) => intersection(offset(offset(land, -w / 2 + 1e-3), w / 2 - 1e-3), land);
-  const homesNeed = input.homes > 0 && !town_, usable = homesNeed ? wide(kept.length ? difference(yard, kept) : yard, p['amenity.width']).filter((q) => polygonArea(q) >= p['amenity.least']) : [], amenityNeed = homesNeed ? input.homes * (town['amenity.home']?.value ?? p['amenity.home']) : 0;
+  // An island with paving on most of its sides is not a place to sit.
+  const island = (q: Polygon) => { const ring = difference(offset([q], STEP), [q]); return totalArea(intersection(ring, [...parking, ...lay.stalls])) > totalArea(ring) * 0.6; };
+  const homesNeed = input.homes > 0 && !town_, usable = homesNeed ? wide(kept.length ? difference(yard, kept) : yard, p['amenity.width']).filter((q) => polygonArea(q) >= p['amenity.least'] && !island(q)) : [], amenityNeed = homesNeed ? input.shared?.area ?? input.homes * p['amenity.home'] : 0;
   // The part nearest the doors is the shared space; the rest stays open lawn.
-  const amenity: Polygon[] = [], doorAt = lay.doors.map((d) => d.at), near = (q: Polygon) => least(doorAt.map((d) => away(d, q)));
+  const amenity: Polygon[] = [], doorAt = input.shared?.at ? [input.shared.at] : lay.doors.map((d) => d.at), near = (q: Polygon) => least(doorAt.map((d) => away(d, q)));
   let still = amenityNeed;
   for (const q of [...usable].sort((a, b) => near(a) - near(b))) {
     if (still <= 0) break;
@@ -318,7 +322,7 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
   }
   const softArea = totalArea(soft), share = town['share.min'];
   add('share', 'Planted share', (100 * softArea) / polygonArea(block), share?.value ?? null, '%', 'least', share ? 'by-law' : 'none', share?.source ?? none);
-  if (homesNeed) { const law = town['amenity.home']; add('amenity', 'Shared outdoor space', totalArea(amenity), amenityNeed, 'm\u00b2', 'least', law ? 'by-law' : 'guideline', law?.source ?? guide('amenity.home')); }
+  if (homesNeed && !input.shared) add('amenity', 'Shared outdoor space', totalArea(amenity), amenityNeed, 'm\u00b2', 'least', 'guideline', guide('amenity.home'));
   if (input.green) add('amenity', 'Shared green', input.green.area, input.green.needed, 'm\u00b2', 'least', 'guideline', input.green.source);
   if (!town_) {
     add('snow', 'Snow storage', totalArea(snow), wanted, 'm\u00b2', 'least', 'guideline', guide('snow.share'));
@@ -328,7 +332,7 @@ export function planLandscape(input: LandscapeInput): BlockLandscape {
 }
 
 /** The rule in force behind a check. */
-const LAW_OF: Partial<Record<LandscapeCheck['item'], TownKey>> = { share: 'share.min', streetStrip: 'strip.street', houseStrip: 'strip.houses', amenity: 'amenity.home' };
+const LAW_OF: Partial<Record<LandscapeCheck['item'], TownKey>> = { share: 'share.min', streetStrip: 'strip.street', houseStrip: 'strip.houses' };
 /** A by-law rule in force that the planting falls short of fails the design. Guidelines stay on the block's card. */
 export function plantingViolations(land: BlockLandscape, town: TownRules, block: { id: string; label: string }): Violation[] {
   return land.checks.flatMap((c) => {

@@ -1,0 +1,177 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "amenity/brampton",
+  "name": "City of Brampton: amenity space",
+  "jurisdiction": "City of Brampton, Ontario",
+  "document": "City of Brampton Zoning By-law 14-2026 (passed, under appeal)",
+  "sourceVersion": "Final for adoption, 2026",
+  "sourceUrl": "https://www1.brampton.ca/EN/City-Hall/Zoning-By-law-Review/Documents/Final%20Draft/Brampton%20ZBL%20-%20Final%20for%20Adoption.pdf",
+  "review": "Read by a separate study in December 2026 and not yet checked again. Rates for kinds of homes and zones not listed were not found. By-law 14-2026 is under appeal and not in force. The by-law in force, 270-2004, has no city-wide rate.",
+  "rules": [
+    {
+      "id": "amenity.from",
+      "title": "Fewest homes that need amenity space",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Brampton Zoning By-law 14-2026 (passed, under appeal)",
+        "clause": "s. 5.2.G, PDF p. 111",
+        "text": "8 homes or more.",
+        "url": "https://www1.brampton.ca/EN/City-Hall/Zoning-By-law-Review/Documents/Final%20Draft/Brampton%20ZBL%20-%20Final%20for%20Adoption.pdf"
+      },
+      "status": "under-appeal",
+      "cases": [
+        {
+          "when": "type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "id": "amenity.total",
+      "title": "Amenity space, indoor and outdoor together",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Brampton Zoning By-law 14-2026 (passed, under appeal)",
+        "clause": "s. 5.2.G, PDF p. 111",
+        "text": "5.0 m2 a home of common space. 50 m2 of it is at the ground.",
+        "url": "https://www1.brampton.ca/EN/City-Hall/Zoning-By-law-Review/Documents/Final%20Draft/Brampton%20ZBL%20-%20Final%20for%20Adoption.pdf"
+      },
+      "status": "under-appeal",
+      "cases": [
+        {
+          "when": "type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "expr": "homes * 5"
+        }
+      ]
+    },
+    {
+      "id": "amenity.ground",
+      "title": "Outdoor amenity space at the ground",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Brampton Zoning By-law 14-2026 (passed, under appeal)",
+        "clause": "s. 5.2.G, PDF p. 111",
+        "text": "50 m2 at the ground.",
+        "url": "https://www1.brampton.ca/EN/City-Hall/Zoning-By-law-Review/Documents/Final%20Draft/Brampton%20ZBL%20-%20Final%20for%20Adoption.pdf"
+      },
+      "status": "under-appeal",
+      "cases": [
+        {
+          "when": "type == 'apartment' || type == 'condo_townhouse' || type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "value": 50
+        }
+      ]
+    }
+  ]
+}

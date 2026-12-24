@@ -129,9 +129,11 @@ export interface SitePlanSheetInput {
   services?: { fireRoute: Polygon[]; transformer?: { pad: Polygon; clear: Polygon } };
   collection?: { route: Pt[]; enclosures: { pad: Polygon; bins: Polygon[] }[]; setouts: Polygon[]; storage: Polygon[]; loading: Polygon[] };
   /** An underground garage: its outline, and each ramp with an arrow down it. */
-  garage?: { outline: Polygon[]; ramps: { open: Polygon; covered: Polygon; line: Pt[]; head: Pt[]; middle: Pt; label: string }[] };
+  garage?: { outline: Polygon[]; ramps: { open: Polygon; covered: Polygon; centre: Pt[]; lanes: { line: Pt[]; head: Pt[]; word: string; at: Pt }[]; middle: Pt; /** Width, slopes and curve, one line each. */ notes: string[] }[] };
   /** Pickup and drop-off: where vehicles stop, the level aisle of the accessible loading zone, and its curb ramp. */
   pickup?: { layby: Polygon; cut: Polygon; from: Pt; to: Pt; vehicle: Polygon; aisle: Polygon; ramp: Polygon; spaces: Polygon[] };
+  /** Shared outdoor amenity space: terraces on a lower roof, and ground. */
+  amenity?: { terraces: { polygon: Polygon; note: string }[]; ground: Polygon[] };
   /** Outlines of the floors that stand back from the ones below. */
   upperFloors?: Polygon[];
   /** Further statistics rows (zoning values the user enters, GFA by use, and so on). */
@@ -399,9 +401,20 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   if (input.garage) {
     const { outline, ramps } = input.garage;
     for (const p of outline) s.polygon('envelopes', p);
-    for (const r of ramps) { s.polygon('sidewalks', r.open); s.polygon('envelopes', r.covered); r.line.slice(1).forEach((q, i) => s.line('sidewalks', r.line[i]!, q)); for (const w of r.head) s.line('sidewalks', w, r.line.at(-1)!); s.text('sidewalks', r.middle, r.label, hL * 0.7, { align: 'center' }); }
+    for (const r of ramps) {
+      s.polygon('sidewalks', r.open); s.polygon('envelopes', r.covered);
+      r.centre.slice(1).forEach((q, i) => s.line('roadCentre', r.centre[i]!, q));
+      for (const l of r.lanes) { l.line.slice(1).forEach((q, i) => s.line('sidewalks', l.line[i]!, q)); for (const w of l.head) s.line('sidewalks', w, l.line.at(-1)!); s.text('sidewalks', l.at, l.word, hL * 0.7, { align: 'center' }); }
+      // The notes stand on the side of the ramp with the most room inside the property line, clear of its arrows.
+      const xs = r.open.outer.map((q) => q.x), ys = r.open.outer.map((q) => q.y), h = hL * 0.65, wide = Math.max(...r.notes.map((t) => t.length)) * h * 0.62, tall = hL * r.notes.length, gap = hL * 0.8;
+      const spots = [{ x: Math.max(...xs) + gap, y: r.middle.y + tall / 2 }, { x: Math.min(...xs) - gap - wide, y: r.middle.y + tall / 2 }, { x: r.middle.x - wide / 2, y: Math.min(...ys) - gap }, { x: r.middle.x - wide / 2, y: Math.max(...ys) + gap + tall }];
+      const box = (p: Pt) => polygon([{ x: p.x, y: p.y - tall }, { x: p.x + wide, y: p.y - tall }, { x: p.x + wide, y: p.y }, { x: p.x, y: p.y }]);
+      const solid = [...(input.buildings ?? []).map((b) => b.footprint), ...(input.driveways ?? []), r.covered], free = difference(offset([input.boundary], -mm(4)), solid);
+      const at = spots.map((p) => ({ p, a: totalArea(intersection([box(p)], free)) })).sort((a, b) => b.a - a.a)[0]!.p;
+      r.notes.forEach((t, i) => s.text('sidewalks', { x: at.x, y: at.y - h - i * hL }, t, h, { align: 'left' }));
+    }
     legend.add({ id: 'garage', label: 'UNDERGROUND GARAGE BELOW (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
-    legend.add({ id: 'ramp', label: 'GARAGE RAMP, ARROW DOWN', swatch: { kind: 'outline', layer: 'sidewalks' } });
+    legend.add({ id: 'ramp', label: 'GARAGE RAMP, TWO-WAY: DN DOWN, UP UP, SLOPES FROM THE TOP', swatch: { kind: 'outline', layer: 'sidewalks' } });
   }
   if (input.pickup) {
     const { layby, cut, from, to, vehicle, aisle, ramp, spaces } = input.pickup, dx = (to.x - from.x) / 9, dy = (to.y - from.y) / 9;
@@ -416,6 +429,12 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   if (input.upperFloors?.length) {
     for (const p of input.upperFloors) s.polygon('envelopes', p);
     legend.add({ id: 'upper', label: 'UPPER FLOORS STEPPED BACK (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
+  }
+  if (input.amenity) {
+    const { terraces, ground } = input.amenity;
+    for (const t of terraces) { s.polygon('planting', t.polygon); s.text('planting', ringCentroidLocal(t.polygon.outer), t.note, hL * 0.6, { align: 'center' }); }
+    for (const p of ground) { s.polygon('planting', p); s.text('planting', ringCentroidLocal(p.outer), 'AMENITY', hL * 0.6, { align: 'center' }); }
+    if (terraces.length || ground.length) legend.add({ id: 'amenity', label: 'SHARED OUTDOOR AMENITY SPACE', swatch: { kind: 'outline', layer: 'planting' } });
   }
   if (input.collection) {
     const { route, enclosures, setouts, storage, loading } = input.collection;

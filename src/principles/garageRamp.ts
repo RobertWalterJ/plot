@@ -42,6 +42,10 @@ export interface Ramp {
   length: number; width: number; slope: number;
   /** The curve: centre line radius, width of the inside and outside lanes (m), and slope along the centre and the inside lane (%). */
   curve?: { radius: number; inside: number; outside: number; slope: number; insideSlope: number };
+  /** Each stretch of one slope from the top down: where it starts and ends along the centre line (m), and its slope (%). */
+  grades: { from: number; to: number; slope: number }[];
+  /** How far the bottom is below the top (m). */
+  depth: number;
 }
 
 /** Floor of the first level below the ground (m). */
@@ -82,7 +86,7 @@ export const openLength = (p: GarageParams): number => openTo(p, rampLegs(p, fir
 const FINE = Math.PI / 36, INTO = 1;
 
 /** A ramp drawn from the origin along x, ready to be set down at a place. */
-export interface RampShapeAt extends Pick<Ramp, 'shape' | 'open' | 'covered' | 'line' | 'openTo' | 'length' | 'width' | 'slope' | 'curve'> {
+export interface RampShapeAt extends Pick<Ramp, 'shape' | 'open' | 'covered' | 'line' | 'openTo' | 'length' | 'width' | 'slope' | 'curve' | 'grades' | 'depth'> {
   /** Points well inside each part: a place that does not hold them is passed over before the full test. */
   probeOpen: Pt[]; probeCovered: Pt[];
 }
@@ -118,27 +122,53 @@ export function drawRamp(p: GarageParams, shape: RampShape, legs: readonly Leg[]
   const curve = k < 0 ? undefined : { radius: R, inside: p['curve.inside'], outside: p['curve.outside'], slope: 100 * legs[k]!.slope, insideSlope: (100 * legs[k]!.slope * R) / insideRadius(p) };
   return {
     shape, open, covered: band(sky, length + INTO), line: between(0, length).map((d) => side(d, 0)), openTo: sky, length, width: p['ramp.width'], slope: 100 * Math.max(...legs.map((l) => l.slope)), ...(curve ? { curve } : {}),
+    grades: legs.map((l, i) => ({ from: starts[i]!, to: starts[i]! + l.length, slope: 100 * l.slope })).reduce<Ramp['grades']>((all, g) => { const last = all.at(-1); if (last && Math.abs(last.slope - g.slope) < 0.05) last.to = g.to; else all.push(g); return all; }, []),
+    depth: legs.reduce((a, l) => a + l.length * l.slope, 0),
     probeOpen: probe(0, sky), probeCovered: probe(sky, length + INTO),
   };
 }
 
-/** An arrow down the open part of a ramp: its line and the two ends of its head, for the plan and the sheets alike. */
-export function rampArrow(r: Pick<Ramp, 'line' | 'openTo'>): { line: Pt[]; head: [Pt, Pt]; middle: Pt } {
-  const from = r.openTo * 0.1, to = r.openTo * 0.9, out: Pt[] = [];
-  let along = 0, middle = r.line[0]!;
-  const cut = (a: Pt, b: Pt, l: number, d: number) => pt(a.x + ((b.x - a.x) * (d - along)) / l, a.y + ((b.y - a.y) * (d - along)) / l);
-  for (let i = 1; i < r.line.length; i++) {
-    const a = r.line[i - 1]!, b = r.line[i]!, l = Math.hypot(b.x - a.x, b.y - a.y);
-    if (from >= along && from < along + l) out.push(cut(a, b, l, from));
-    if (r.openTo / 2 >= along && r.openTo / 2 < along + l) middle = cut(a, b, l, r.openTo / 2);
-    if (along + l > from && along + l < to) out.push(b);
-    if (to >= along && to < along + l) out.push(cut(a, b, l, to));
-    along += l;
+/** The part of a line between two distances along it. */
+function along(line: readonly Pt[], from: number, to: number): Pt[] {
+  const out: Pt[] = [];
+  let at = 0;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]!, b = line[i]!, l = Math.hypot(b.x - a.x, b.y - a.y), cut = (d: number) => pt(a.x + ((b.x - a.x) * (d - at)) / l, a.y + ((b.y - a.y) * (d - at)) / l);
+    if (from >= at && from < at + l) out.push(cut(from));
+    if (at + l > from && at + l < to) out.push(b);
+    if (to >= at && to < at + l) out.push(cut(to));
+    at += l;
   }
-  const tip = out.at(-1)!, back = [...out].reverse().find((q) => Math.hypot(q.x - tip.x, q.y - tip.y) > 0.5) ?? out[0]!, l = Math.hypot(tip.x - back.x, tip.y - back.y), u = pt((tip.x - back.x) / l, (tip.y - back.y) / l);
-  const wing = (k: number) => pt(tip.x - u.x * 2 - u.y * k, tip.y - u.y * 2 + u.x * k);
-  return { line: out, head: [wing(1.2), wing(-1.2)], middle };
+  return out;
 }
+/** A line moved over to its left (m). */
+function beside(line: readonly Pt[], off: number): Pt[] {
+  return line.map((q, i) => { const a = line[Math.max(0, i - 1)]!, b = line[Math.min(line.length - 1, i + 1)]!, l = Math.hypot(b.x - a.x, b.y - a.y) || 1; return pt(q.x - ((b.y - a.y) / l) * off, q.y + ((b.x - a.x) / l) * off); });
+}
+const longOf = (line: readonly Pt[]) => line.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - line[i]!.x, q.y - line[i]!.y), 0);
+
+/** One lane of a ramp: the arrow the way it is driven, and the word at its tail. */
+export interface RampLane { line: Pt[]; head: [Pt, Pt]; word: 'DN' | 'UP'; at: Pt }
+/** What a drawing of a two-way ramp shows on its open part: the centre line between the lanes, and an arrow in each. */
+export interface RampMarks { centre: Pt[]; lanes: [RampLane, RampLane]; middle: Pt }
+/** Drawing sizes: the tail and tip of an arrow as shares of the open part, and its head (m). */
+const TAIL = 0.2, TIP = 0.88, HEAD = 1.4, WING = 0.6;
+/** The marks on a ramp, for the plan and the sheets alike. Cars keep right, so the lane down is on the right going down. */
+export function rampMarks(r: Pick<Ramp, 'line' | 'openTo' | 'width'>): RampMarks {
+  const centre = along(r.line, 0, r.openTo);
+  const lane = (off: number, word: 'DN' | 'UP'): RampLane => {
+    const side = beside(centre, off), whole = word === 'DN' ? side : [...side].reverse(), l = longOf(whole), line = along(whole, l * TAIL, l * TIP), tip = line.at(-1)!, back = [...line].reverse().find((q) => Math.hypot(q.x - tip.x, q.y - tip.y) > 0.5) ?? line[0]!, d = Math.hypot(tip.x - back.x, tip.y - back.y) || 1, u = pt((tip.x - back.x) / d, (tip.y - back.y) / d);
+    const wing = (k: number) => pt(tip.x - u.x * HEAD - u.y * k, tip.y - u.y * HEAD + u.x * k);
+    return { line, head: [wing(WING), wing(-WING)], word, at: along(whole, (l * TAIL) / 2, l)[0]! };
+  };
+  return { centre, lanes: [lane(-r.width / 4, 'DN'), lane(r.width / 4, 'UP')], middle: along(r.line, r.openTo / 2, r.openTo)[0]! };
+}
+/** The slope of each stretch from the top down, as written on a drawing. */
+export const rampGrades = (r: Pick<Ramp, 'grades'>): string => r.grades.map((g) => `${g.slope.toFixed(0)}%`).join(', ');
+/** What is written beside a ramp on a sheet: its width, slopes and curve, and how far it drops. */
+export const rampNotes = (r: Pick<Ramp, 'grades' | 'width' | 'curve' | 'depth'>): string[] => [
+  'GARAGE RAMP, TWO-WAY', `${r.width.toFixed(2)} CLEAR, SLOPE ${rampGrades(r)}`, ...(r.curve ? [`CURVE R ${r.curve.radius.toFixed(2)}, LANES ${r.curve.inside.toFixed(2)} AND ${r.curve.outside.toFixed(2)}`] : []), `BOTTOM ${r.depth.toFixed(2)} BELOW TOP`,
+];
 
 const n1 = (v: number) => v.toFixed(1);
 /** What a ramp is held against, with whose figure each one is. */
@@ -160,6 +190,6 @@ export function rampChecks(r: Ramp, p: GarageParams): PlanCheck[] {
   add('transition', 'Gentler slope at each end', T <= 0 ? 'stop' : T < p[least] - 1e-6 ? 'warn' : 'fine', least, `${T.toFixed(2)} m at ${n1(p['ramp.transitionSlope'])}% at the top and bottom.`);
   add('clear', 'Clear height', 'fine', 'clear', `${n1(p.clear)} m under the roof of the garage.`);
   if (r.drive) add('landing', 'Drive from the street', 'ask', 'landing.slope', `The first ${p.landing.toFixed(2)} m may slope ${n1(p['landing.slope'])}% at most. Confirm it when the grades are set.`);
-  if (c) add('turning', 'Turning path and sight line', 'ask', 'curve.radius', 'Two cars passing on the curve, and the view where it meets the garage, have not been tested. A traffic engineer should run a turning path.');
+  add('turning', 'Turning path and sight line', 'ask', c ? 'curve.radius' : 'ramp.width', `The turn in at the top, the turn out at the bottom${c ? ', two cars passing on the curve' : ''} and the view at each end have not been tested. A traffic engineer should run a turning path.`);
   return out;
 }

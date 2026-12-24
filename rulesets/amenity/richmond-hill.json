@@ -1,0 +1,232 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "amenity/richmond-hill",
+  "name": "City of Richmond Hill: amenity space",
+  "jurisdiction": "City of Richmond Hill, Ontario",
+  "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+  "sourceVersion": "August 31, 2026",
+  "sourceUrl": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf",
+  "review": "Read by a separate study in December 2026 and not yet checked again. Rates for kinds of homes and zones not listed were not found. Under appeal on listed sites.",
+  "rules": [
+    {
+      "id": "amenity.from",
+      "title": "Fewest homes that need amenity space",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "s. 3.3, PDF p. 25",
+        "text": "20 or more homes.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "value": 20
+        }
+      ]
+    },
+    {
+      "id": "amenity.total",
+      "title": "Amenity space, indoor and outdoor together",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "s. 3.3, PDF p. 25",
+        "text": "2.0 m2 a home, half of it in one shared piece.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "expr": "homes * 2"
+        }
+      ]
+    },
+    {
+      "id": "amenity.outdoor",
+      "title": "Outdoor amenity space",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "s. 3.3, PDF p. 25, and definition, PDF p. 101",
+        "text": "Amenity space is outdoor space; terraces and roofs count.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "expr": "homes * 2"
+        }
+      ]
+    },
+    {
+      "id": "amenity.indoorCounts",
+      "title": "Indoor space counts toward the rate",
+      "unit": "none",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Comprehensive Zoning By-law 93-25",
+        "clause": "definition of amenity space, PDF p. 101",
+        "text": "Indoor space is not amenity space.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "value": 0
+        }
+      ]
+    }
+  ]
+}

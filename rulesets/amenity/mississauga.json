@@ -1,0 +1,342 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "amenity/mississauga",
+  "name": "City of Mississauga: amenity space",
+  "jurisdiction": "City of Mississauga, Ontario",
+  "document": "City of Mississauga Zoning By-law 0225-2007",
+  "sourceVersion": "As amended by By-law 055-2026",
+  "sourceUrl": "https://www7.mississauga.ca/Departments/PB/ZoneBylaw/DZBR1/Part%204%20-%20RA1.pdf",
+  "review": "Read by a separate study in December 2026 and not yet checked again. Rates for kinds of homes and zones not listed were not found. Apartments built before April 29, 2026 were under 5.6 m2 a home or 10 percent of the site.",
+  "rules": [
+    {
+      "id": "amenity.total",
+      "title": "Amenity space, indoor and outdoor together",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Mississauga Zoning By-law 0225-2007",
+        "clause": "Part 4, line 15.4.1, PDF p. 4, as amended by By-law 055-2026",
+        "text": "3.0 m2 a home for apartments built on or after April 29, 2026, RA1 to RA5. The same for new homes in RA6 and RA7.",
+        "url": "https://www7.mississauga.ca/Departments/PB/ZoneBylaw/DZBR1/Part%204%20-%20RA1.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "expr": "homes * 3"
+        }
+      ]
+    },
+    {
+      "id": "amenity.ground",
+      "title": "Outdoor amenity space at the ground",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Mississauga Zoning By-law 0225-2007",
+        "clause": "Part 4, PDF p. 4",
+        "text": "55 m2 is outdoors at the ground.",
+        "url": "https://www7.mississauga.ca/Departments/PB/ZoneBylaw/DZBR1/Part%204%20-%20RA1.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'apartment'",
+          "value": 55
+        }
+      ]
+    },
+    {
+      "id": "amenity.from",
+      "title": "Fewest homes that need amenity space",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Mississauga Back to Back and Stacked Townhouses Urban Design Guidelines (2018)",
+        "clause": "PDF pp. 9 to 17",
+        "text": "Over 20 homes.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2020/02/06112315/Back-to-Back-and-Stacked-Townhouses-Urban-Design-Guidelines.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "value": 21
+        }
+      ]
+    },
+    {
+      "id": "amenity.outdoor",
+      "title": "Outdoor amenity space",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Mississauga Back to Back and Stacked Townhouses Urban Design Guidelines (2018)",
+        "clause": "PDF pp. 9 to 17",
+        "text": "Over 20 homes: 2.8 m2 a home or 5 percent of the site, whichever is more, in one central area. The walkway between rows does not count.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2020/02/06112315/Back-to-Back-and-Stacked-Townhouses-Urban-Design-Guidelines.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "(type == 'stacked_townhouse' || type == 'back_to_back_townhouse') && homes > 20",
+          "expr": "max(homes * 2.8, lot * 0.05)"
+        }
+      ]
+    },
+    {
+      "id": "amenity.private",
+      "title": "Private outdoor space for each home",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Mississauga Back to Back and Stacked Townhouses Urban Design Guidelines (2018)",
+        "clause": "PDF pp. 9 to 17",
+        "text": "6 m2 a home of private outdoor space; 4.5 m2 where it is an upper balcony.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2020/02/06112315/Back-to-Back-and-Stacked-Townhouses-Urban-Design-Guidelines.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "value": 6
+        }
+      ]
+    },
+    {
+      "id": "amenity.edge",
+      "title": "Shared roof terrace, distance from the roof edge",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "Kind of homes: 'apartment', 'condo_townhouse', 'stacked_townhouse' or 'back_to_back_townhouse'."
+        },
+        {
+          "name": "zone",
+          "type": "string",
+          "description": "Zone of the block, blank where not set."
+        },
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes of this kind on the lot."
+        },
+        {
+          "name": "all",
+          "type": "number",
+          "unit": "count",
+          "description": "All homes on the lot."
+        },
+        {
+          "name": "lot",
+          "type": "number",
+          "unit": "m2",
+          "description": "Area of the lot."
+        },
+        {
+          "name": "storeys",
+          "type": "number",
+          "unit": "count",
+          "description": "Storeys of the building."
+        }
+      ],
+      "citation": {
+        "document": "City of Mississauga Back to Back and Stacked Townhouses Urban Design Guidelines (2018)",
+        "clause": "PDF pp. 9 to 17",
+        "text": "A roof terrace stands at least 1 m in from the roof edge near low-density houses.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2020/02/06112315/Back-to-Back-and-Stacked-Townhouses-Urban-Design-Guidelines.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "type == 'stacked_townhouse' || type == 'back_to_back_townhouse'",
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

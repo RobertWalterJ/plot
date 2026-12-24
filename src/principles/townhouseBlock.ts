@@ -13,6 +13,8 @@
  *
  * Every dimension comes from rulesets/plot-design-defaults/townhouse-block.json, with its source. Pure functions.
  */
+import type { AmenityBuilding, AmenityMade, AmenityNeed } from './amenity.ts';
+import type { PlanCheck } from './limits.ts';
 import data from '../../rulesets/plot-design-defaults/townhouse-block.json' with { type: 'json' };
 import { centroid, difference, intersection, offset, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
@@ -41,6 +43,10 @@ export interface RowMix { basis: 'homes' | 'frontage' | 'count'; form: RowForm; 
 export interface TownhouseRow { polygon: Polygon; /** Ordinary or stacked homes; left out for a back-to-back building. */ form?: RowForm; /** One for each width of the row, or two back to back. */ units: Polygon[]; homes: number; /** True for the row on the public street. */ street: boolean; /** Homes on both faces, sharing the wall between. */ backToBack?: true; /** Entrances on pedestrian walkways only, with no lane or driveway. */ walkway?: true; /** The front door of each home at the ground: a point on the face, and the way out of it. */ doors: { at: Pt; out: Pt }[] }
 
 export interface TownhousePlan {
+  /** A shared amenity building in the green or the yard. */
+  hall?: AmenityBuilding;
+  /** What amenity space the rows need, and what there is. */
+  amenity?: { need: AmenityNeed; made: AmenityMade; checks: PlanCheck[] };
   rows: TownhouseRow[];
   /** Lanes, the drive from the street, driveways and visitor spaces. */
   parking: Polygon[];

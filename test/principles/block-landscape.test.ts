@@ -119,7 +119,8 @@ describe('planting inside a laid-out block', () => {
   });
 
   it('leaves the by-law room only, when parking is favoured', () => {
-    expect(plantingRoom(P, {}, { favour: 'parking', homes: 50 })).toMatchObject({ island: 0, every: 0, street: 0, houses: 0, green: 0 });
+    expect(plantingRoom(P, {}, { favour: 'parking', green: 200 })).toMatchObject({ island: 0, every: 0, street: 0, houses: 0, green: 0 });
+    expect(plantingRoom(P, {}, { favour: 'parking', green: 200, law: true }).green).toBeGreaterThan(0);
     expect(plantingRoom(P, { 'strip.houses': { value: 7.5, source: 'x' } }, { favour: 'parking' }).houses).toBe(7.5);
   });
 

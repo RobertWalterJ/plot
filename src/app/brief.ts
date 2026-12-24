@@ -2,6 +2,7 @@
  * The block brief (SPEC 24 step 5, Phase 17): which blocks the person needs, and the blocks placed for them. The person
  * names uses and counts; size, amount and rough location are optional. Plot proposes places, and says what did not fit.
  */
+import { AMENITY_PLACES, type AmenityEdit, type AmenityPlace } from '../principles/amenity.ts';
 import { serviceRules, type SchoolLevel } from '../principles/siteServices.ts';
 import data from '../../rulesets/plot-design-defaults/blocks.json' with { type: 'json' };
 import { polygon, polygonArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
@@ -149,6 +150,12 @@ export function cleanParking(raw: unknown): ParkingEdit | undefined {
 const STOREYS_MOST = 60, LIFTS_MOST = 12;
 export function cleanBuilding(raw: unknown): BuildingEdit | undefined {
   const p = (raw ?? {}) as BuildingEdit, rooms = Object.entries(p.rooms && typeof p.rooms === 'object' ? p.rooms : {}).filter(([, v]) => Number.isFinite(v) && v > 0), out: BuildingEdit = { ...(typeof p.zone === 'string' && p.zone ? { zone: p.zone } : {}), ...(Number.isFinite(p.storeys) && p.storeys! >= 1 ? { storeys: Math.min(STOREYS_MOST, Math.round(p.storeys!)) } : {}), ...(p.core && p.core.length > 0 && p.core.width > 0 && Number.isFinite(p.core.length + p.core.width) ? { core: { length: p.core.length, width: p.core.width } } : {}), ...(p.stairs === 'scissor' || p.stairs === 'separate' ? { stairs: p.stairs } : {}), ...(Number.isFinite(p.lifts) && p.lifts! >= 1 ? { lifts: Math.min(LIFTS_MOST, Math.round(p.lifts!)) } : {}), ...(rooms.length ? { rooms: Object.fromEntries(rooms) } : {}) };
+  const a = cleanAmenity(p.amenity);
+  if (a) out.amenity = a;
+  return Object.keys(out).length ? out : undefined;
+}
+function cleanAmenity(raw: unknown): AmenityEdit | undefined {
+  const a = (raw ?? {}) as AmenityEdit, rate = (v: unknown): v is number => Number.isFinite(v) && (v as number) >= 0, out: AmenityEdit = { ...(AMENITY_PLACES.includes(a.place as AmenityPlace) ? { place: a.place! } : {}), ...(rate(a.indoor) ? { indoor: a.indoor } : {}), ...(rate(a.outdoor) ? { outdoor: a.outdoor } : {}) };
   return Object.keys(out).length ? out : undefined;
 }
 
