@@ -136,7 +136,7 @@ export function blockAsks(brief: readonly BriefItem[], support?: number, siteAre
 export function cleanParking(raw: unknown): ParkingEdit | undefined {
   const p = (raw ?? {}) as ParkingEdit, out: ParkingEdit = {
     ...(Number.isFinite(p.spaces) && p.spaces! >= 0 ? { spaces: Math.round(p.spaces!) } : {}),
-    ...(p.place === 'behind' || p.place === 'beside' ? { place: p.place } : {}), ...(p.drive === 'front' || p.drive === 'side' ? { drive: p.drive } : {}), ...(p.favour === 'parking' ? { favour: p.favour } : {}), ...(p.truck === 'none' ? { truck: p.truck } : {}),
+    ...(p.place === 'behind' || p.place === 'beside' ? { place: p.place } : {}), ...(p.drive === 'front' || p.drive === 'side' ? { drive: p.drive } : {}), ...(p.favour === 'parking' ? { favour: p.favour } : {}), ...(p.truck === 'none' ? { truck: p.truck } : {}), ...(p.walkwayRows === 'underground' ? { walkwayRows: p.walkwayRows } : {}),
   };
   return Object.keys(out).length ? out : undefined;
 }

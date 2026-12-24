@@ -40,6 +40,8 @@ export interface ParkingEdit {
   favour?: 'parking';
   /** 'none' lays the block out without room for a collection truck. */
   truck?: 'none';
+  /** Townhouse rows on pedestrian walkways park underground, not in shared surface spaces. */
+  walkwayRows?: 'underground';
 }
 
 /** Planting the layout leaves room for before it counts spaces. */

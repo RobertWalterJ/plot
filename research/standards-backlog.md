@@ -58,7 +58,7 @@ Sources:
 | Single-loaded street boulevard | DIPS 3.1, PDF p. 5 | May be reduced to 1.0 m on the side with no utilities or sidewalk; 3.0 m where trees are planted | |
 | Rear lane setback | DIPS 3.2, PDF p. 5 | 0.5 m minimum setback to any structure | |
 | Boulevard trees | DIPS 3.3 note 8, PDF p. 6 | At least 1.5 m from the curb | |
-| Private streets (mews) | DIPS 4.2, PDF p. 9 | 8.0 m pavement; 45 m maximum length from the curb of a public street; 10 units maximum; one 1.7 m sidewalk or none; one tree per 8 m of frontage with 15 m3 of soil per tree; hammerhead per DIPS-6 | The diagrams are scanned images |
+| Private streets (mews) | DIPS 4.2, PDF p. 9 | 8.0 m pavement; 45 m maximum length from the curb of a public street; 10 units maximum; one 1.7 m sidewalk or none; one tree per 8 m of frontage with 15 m3 of soil per tree; hammerhead per DIPS-6: head 34 m by 5 m, curb radius at least 9.5 m, stem as wide as the street (read from the drawing) | The diagrams are scanned images |
 | Curb radius at one-way and no-right-turn corners | CRG 6.4.1, p. 18 | 1.0 m radius | Fire trucks must still manoeuvre right turns |
 | Curb radius design tables | CRG 6.5.4, p. 27 | Tables assume intersection angle 70 to 110 degrees | Use vehicle tracking software outside the tables |
 | Water quality exemption | WWFM 2.2.2.2(2), p. 17 | 80 percent TSS not applicable to residential infill or intensification with site area under 0.1 ha | |

@@ -1158,6 +1158,45 @@ try {
     await ctx.close();
   }
 
+  // A deep block of stacked townhouses has a row on walkways, and its parking can go underground.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
+    const pg = await ctx.newPage();
+    await guardNetwork(pg, {});
+    const errs = [];
+    pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(url);
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+    await pg.keyboard.press('Control+k');
+    await pg.getByTestId('palette-input').fill('sample suburb');
+    await pg.getByTestId('palette-input').press('Enter');
+    const settled = async () => { await pg.waitForTimeout(400); await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 120000 }); };
+    const status = () => pg.getByTestId('brief-status').first().innerText();
+    await settled();
+    await pg.getByTestId('pattern-chip-curvilinear').click();
+    await pg.getByTestId('brief-add').selectOption('commercial');
+    await pg.getByTestId('brief-item').first().locator('summary').click();
+    await pg.getByTestId('brief-floor').first().fill('300');
+    await pg.getByTestId('brief-use').first().selectOption('stacked_townhouse');
+    await pg.getByTestId('brief-area').first().fill('20000');
+    await pg.getByTestId('brief-propose').click();
+    await pg.waitForFunction(() => /1 placed/.test(document.querySelector('[data-testid="brief-status"]')?.textContent ?? ''), null, { timeout: 60000 });
+    await settled();
+    const card = pg.getByTestId('walkway-homes');
+    // Inside the block, clear of the boundary: a click on the boundary would add a point to it.
+    await pg.mouse.click(700, 300);
+    await card.waitFor({ timeout: 30000 });
+    const surface = Number(await card.innerText()), body = await pg.locator('body').innerText();
+    await pg.getByTestId('walkway-parking').selectOption('underground');
+    await settled();
+    await pg.waitForFunction((n) => Number(document.querySelector('[data-testid="walkway-homes"]')?.textContent) > n, surface, { timeout: 60000 }).catch(() => {});
+    const under = Number(await card.innerText());
+    check(surface > 0 && under > surface, `a deep block has a row of homes on walkways, and more of them with underground parking (${surface}, ${under}; ${await status()})`);
+    check(!/SHOP FLOOR/i.test(body) && !/Local demand/i.test(body), 'a shops block changed to townhouses keeps no shop floor');
+    check(errs.length === 0, `no page errors on the walkway rows (${errs.join('; ')})`);
+    await ctx.close();
+  }
+
   // Phase 7c: streets meet the boundary only at access points. With none set, Propose streets asks for one and draws
   // nothing; on the L-shaped fixture with its two invented access points it proposes a network joined to them.
   {

@@ -1,9 +1,11 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { difference, intersection, polygon, polygonArea, pt, totalArea } from '../../src/geometry/index.ts';
+import { difference, intersection, offset, polygon, polygonArea, pt, totalArea } from '../../src/geometry/index.ts';
 import { townhouseBlock, townhouseFaults, townhouseParams, type TownhouseForm } from '../../src/principles/townhouseBlock.ts';
+import { wasteRules } from '../../src/principles/waste.ts';
 
 const P = townhouseParams();
+const disc = (c: { x: number; y: number }) => polygon([pt(c.x - 0.3, c.y - 0.3), pt(c.x + 0.3, c.y - 0.3), pt(c.x + 0.3, c.y + 0.3), pt(c.x - 0.3, c.y + 0.3)]);
 const FORMS: TownhouseForm[] = ['condoTownhouse', 'stackedTownhouse', 'backToBackTownhouse'];
 /** A block beside a street along y = 0, its far side leaning, turned by an angle. */
 const make = (length: number, depth: number, lean: number, turn: number, side: boolean, rear: boolean) => {
@@ -98,13 +100,45 @@ describe('townhouse block', () => {
   });
 });
 
+describe('turning round in a townhouse block', () => {
+  it('joins the lanes into a loop where one would run past 45 m with one way out, or where the loop costs few homes', () => {
+    let loops = 0;
+    for (const form of FORMS) for (const length of [80, 110, 145, 180, 200]) for (const depth of [70, 110, 141]) {
+      const g = make(length, depth, 0, 0, false, false), plan = townhouseBlock({ block: g.block, form, streets: g.streets, params: P, waste: wasteRules(), corner: 9 });
+      if (!plan) continue;
+      if (length >= 110) expect([form, length, depth, plan.deadEnd <= P['length.laneEnd']]).toEqual([form, length, depth, true]);
+      if (plan.deadEnd < 0.01) loops++; else if (plan.deadEnd > 17) expect(plan.notes.join()).toContain('without a turnaround');
+    }
+    expect(loops).toBeGreaterThan(30);
+  });
+
+  it('keeps the walk behind the parking spaces: none is between a space and the pavement it opens to', () => {
+    let spaces = 0;
+    for (const form of ['condoTownhouse', 'stackedTownhouse'] as const) for (const [length, depth] of [[80, 70], [110, 110], [145, 141], [180, 141]] as const) for (const side of [false, true]) {
+      const g = make(length, depth, 0, 0, side, false), plan = townhouseBlock({ block: g.block, form, streets: g.streets, params: P, waste: wasteRules(), corner: 9 });
+      if (!plan) continue;
+      const pavement = plan.collection!.pavement, touch = (q: (typeof plan.stalls)[number]) => totalArea(intersection(offset([q], 0.1), pavement));
+      for (const q of plan.stalls) { spaces++; expect([form, length, depth, side, touch(q) > 0.2]).toEqual([form, length, depth, side, true]); }
+    }
+    expect(spaces).toBeGreaterThan(150);
+  });
+
+  it('leads every front walk to a path or a street, past the drives of a loop as well', () => {
+    for (const lean of [-40, 0, 40]) for (const under of [false, true]) {
+      const g = make(150, 141, lean, 0, false, false), plan = townhouseBlock({ block: g.block, form: 'stackedTownhouse', streets: g.streets, params: P, waste: wasteRules(), corner: 9, underground: under })!;
+      // A walk on its own is no longer than the green is deep: every separate piece of walkway reaches a drive, a lane or a street.
+      for (const q of plan.walkways) expect([lean, under, totalArea(intersection(offset([q], 0.1), [...plan.parking, polygon([pt(-50, 0), pt(300, 0), pt(300, 10), pt(-50, 10)])])) > 0.01]).toEqual([lean, under, true]);
+    }
+  });
+});
+
 describe('people on foot in a townhouse block', () => {
   it('gives every home at the ground a front door that opens to a street, a green, a yard or a sidewalk, never into another row', async () => {
     await fc.assert(fc.property(arb, (a) => {
       const g = make(a.length, a.depth, a.lean, a.turn, a.side, a.rear), plan = townhouseBlock({ block: g.block, form: a.form, streets: g.streets, params: P });
       if (!plan) return;
       for (const r of plan.rows) {
-        expect(r.doors).toHaveLength(r.units.length);
+        expect(r.doors).toHaveLength(r.units.length * (r.walkway && r.form === 'stackedTownhouse' ? 2 : 1));
         for (const d of r.doors) {
           const box = (k: number) => { const c = pt(d.at.x + d.out.x * k, d.at.y + d.out.y * k); return polygon([pt(c.x - 0.1, c.y - 0.1), pt(c.x + 0.1, c.y - 0.1), pt(c.x + 0.1, c.y + 0.1), pt(c.x - 0.1, c.y + 0.1)]); };
           expect(totalArea(intersection([box(1)], plan.rows.map((q) => q.polygon)))).toBeLessThan(1e-6);
@@ -122,4 +156,27 @@ describe('people on foot in a townhouse block', () => {
       expect(totalArea(plan.walkways)).toBeGreaterThan(P['width.laneWalk'] * 60);
     }
   });
+
+  it('stands one more row on the walkways of a deep green, each of its homes with a shared space, and more of them underground', async () => {
+    let seen = 0;
+    await fc.assert(fc.property(fc.double({ min: 80, max: 180, noNaN: true }), fc.double({ min: 137, max: 160, noNaN: true }), fc.double({ min: -10, max: 10, noNaN: true }), fc.double({ min: 0, max: 6.28, noNaN: true }), fc.constantFrom('condoTownhouse' as const, 'stackedTownhouse' as const), fc.boolean(), fc.boolean(), (length, depth, lean, turn, form, side, collected) => {
+      const g = make(length, depth, lean, turn, side, false), q = { block: g.block, form, streets: g.streets, params: P, ...(collected ? { waste: wasteRules() } : {}) }, on = townhouseBlock(q), under = townhouseBlock({ ...q, underground: true });
+      if (!on || !under) return;
+      for (const plan of [on, under]) {
+        const f = townhouseFaults(g.block, plan), rows = plan.rows.filter((r) => r.walkway), homes = rows.reduce((s, r) => s + r.homes, 0);
+        expect([f.gap < 1e-2, Math.abs(f.overlap) < 1e-2]).toEqual([true, true]);
+        expect(plan.shared?.homes ?? 0).toBe(homes);
+        expect(totalArea(intersection(plan.stalls, plan.rows.map((r) => r.polygon)))).toBeLessThan(1e-3);
+        // Spaces do not stand on each other.
+        expect(plan.stalls.reduce((s, x) => s + polygonArea(x), 0) - totalArea(plan.stalls)).toBeLessThan(1e-3);
+        // No lane or driveway touches a row reached on foot, and each entrance is on a walkway.
+        for (const r of rows) { expect(r.homes).toBeGreaterThanOrEqual(P['units.rowMin']); for (const d of r.doors) expect(totalArea(intersection([disc(d.at)], plan.walkways))).toBeGreaterThan(0.01); }
+        if (!homes) continue;
+        seen++;
+        expect(plan.stalls.length).toBe(plan.shared!.underground ? plan.visitors - plan.shared!.visitors : plan.visitorsNeeded + plan.shared!.spaces);
+      }
+      expect(under.homes).toBeGreaterThanOrEqual(on.homes);
+    }), { numRuns: 30 });
+    expect(seen).toBeGreaterThan(10);
+  }, 20000);
 });

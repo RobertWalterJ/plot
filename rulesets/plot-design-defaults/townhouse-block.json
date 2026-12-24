@@ -60,6 +60,19 @@
       "value": 15
     },
     {
+      "id": "design.townhouse.distance.walkway",
+      "title": "Distance across a walkway between facing rows, where one row has no lane",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto, Townhouse and Low-Rise Apartment Guidelines (January 2018)",
+        "clause": "4.2, Table 1, Facing Distance",
+        "text": "11.0 m for faces under 9.5 m high, 13.0 m for 9.5 to 11.5 m, 15.0 m above. Plot takes 13.0 m, for three storeys. Brampton's guideline asks for 15 m."
+      },
+      "status": "open-question",
+      "value": 13
+    },
+    {
       "id": "design.townhouse.distance.end",
       "title": "Gap between rows, end to end",
       "unit": "m",
@@ -268,6 +281,33 @@
       "value": 90
     },
     {
+      "id": "design.townhouse.length.laneEnd",
+      "title": "Longest lane with one way out before the lanes must form a loop",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, Policy and Standards for Public Local Residential Streets and Private Streets (November 2005)",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/8d98-ecs-misc-dips.pdf",
+        "clause": "4.2, item 2, and 4.3",
+        "text": "Length of Street: maximum 45m from the curb of an existing public street. Where the mews is a dead-end street, the standard turning circle (DIPS-5) or a hammerhead (DIPS-6) has to be provided. Plot measures from the drive the lane opens to."
+      },
+      "status": "open-question",
+      "value": 45
+    },
+    {
+      "id": "design.townhouse.loop.homes",
+      "title": "Share of the homes a loop may cost where a shorter lane has one way out",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y53",
+        "text": "Lanes that form a loop need no turnaround. Plot takes the loop where it costs no more than this share of the homes."
+      },
+      "status": "open-question",
+      "value": 0.05
+    },
+    {
       "id": "design.townhouse.strip",
       "title": "Planting between a lane and other land",
       "unit": "m",
@@ -344,6 +384,19 @@
       },
       "status": "open-question",
       "value": 2.1
+    },
+    {
+      "id": "design.townhouse.parking.shared",
+      "title": "Shared spaces for each home on a pedestrian walkway",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y52",
+        "text": "A home reached only by a walkway has no driveway. One space each matches what a stacked home on a lane gets. The zoning of the site governs."
+      },
+      "status": "open-question",
+      "value": 1
     }
   ]
 }

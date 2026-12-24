@@ -70,7 +70,7 @@ export function joinTown(plans: readonly TownhousePlan[]): TownhousePlan | null 
   if (plans.length < 2) return plans[0] ?? null;
   return {
     rows: all('rows'), parking: all('parking'), walkways: all('walkways'), crossings: all('crossings'), stalls: all('stalls'), widths: all('widths'), green: all('green'), yard: all('yard'),
-    homes: sum('homes'), visitors: sum('visitors'), visitorsNeeded: sum('visitorsNeeded'), greenArea: sum('greenArea'), greenNeeded: sum('greenNeeded'), deadEnd: Math.max(...plans.map((p) => p.deadEnd)), notes: [...new Set(plans.flatMap((p) => p.notes))],
+    homes: sum('homes'), visitors: sum('visitors'), visitorsNeeded: sum('visitorsNeeded'), greenArea: sum('greenArea'), greenNeeded: sum('greenNeeded'), ...(plans.some((p) => p.shared) ? { shared: { homes: plans.reduce((s, p) => s + (p.shared?.homes ?? 0), 0), spaces: plans.reduce((s, p) => s + (p.shared?.spaces ?? 0), 0), underground: plans.some((p) => p.shared?.underground), visitors: plans.reduce((s, p) => s + (p.shared?.visitors ?? 0), 0) } } : {}), ...(plans.some((p) => p.moreUnderground) ? { moreUnderground: plans.reduce((s, p) => s + (p.moreUnderground ?? 0), 0) } : {}), deadEnd: Math.max(...plans.map((p) => p.deadEnd)), notes: [...new Set(plans.flatMap((p) => p.notes))],
   };
 }
 

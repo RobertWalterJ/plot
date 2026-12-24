@@ -127,9 +127,17 @@ export function SelectionCard() {
                 <dl className="facts">
                   <dt>Rows</dt><dd>{placed.town.rows.length}</dd>
                   <dt>Visitor spaces</dt><dd>{placed.town.visitors} of {placed.town.visitorsNeeded}</dd>
+                  {placed.town.shared && <><dt>Homes on walkways</dt><dd data-testid="walkway-homes">{placed.town.shared.homes}</dd><dt>Shared parking</dt><dd>{placed.town.shared.spaces} spaces, {placed.town.shared.underground ? 'underground' : 'surface'}</dd></>}
                   <dt>Shared green</dt><dd>{Math.round(placed.town.greenArea)} m{'\u00b2'}</dd>
                 </dl>
                 {placed.homes > placed.town.homes + (placed.flats?.homes ?? 0) && <p className="small">{placed.mix ? 'The buildings' : 'The rows'} drawn hold {placed.town.homes + (placed.flats?.homes ?? 0)} homes, fewer than the {placed.homes} you entered.</p>}
+                {(placed.town.shared || placed.town.moreUnderground) && (
+                  <label className="field"><span>Parking for homes on walkways</span>
+                    <select value={placed.town.shared?.underground ? 'underground' : ''} data-testid="walkway-parking" onChange={(e) => st().setPlannedParking(placed.id, { walkwayRows: (e.target.value || undefined) as 'underground' | undefined })}>
+                      <option value="">Shared surface spaces</option><option value="underground">Underground</option>
+                    </select>
+                  </label>
+                )}
                 {placed.town.notes.map((n) => <p className="small" key={n}>{n}</p>)}
               </div>
             )}
