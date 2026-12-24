@@ -630,7 +630,7 @@ describe('a townhouse block in each view', () => {
   it('is its buildings, homes, lanes and figures on the site plan', () => {
     expect(siteBlocks({ placed: [placed] })).toHaveLength(1);
     const { drawing, info } = buildSitePlanSheet(blockSitePlan(placed, [{ centreline: street, width: 18 }]));
-    for (const t of ['BUILDING 1', 'STREET A', 'FRONT DOOR', 'DIVISION BETWEEN HOMES', 'VISITOR PARKING SPACE']) expect(hasText(drawing, t), t).toBe(true);
+    for (const t of ['BUILDING 1', 'STREET A', 'FRONT DOOR', 'DIVISION BETWEEN UNITS', 'VISITOR PARKING SPACE']) expect(hasText(drawing, t), t).toBe(true);
     expect(info.statistics.find((r) => r.item === 'Dwelling units')?.provided).toBe(String(town.homes));
     writersAccept(drawing);
   });

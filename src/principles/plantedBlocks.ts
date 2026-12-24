@@ -5,13 +5,14 @@
  */
 import { totalArea } from '../geometry/index.ts';
 import type { RowStandards } from '../generators/parking/index.ts';
-import { apartmentBlock, type ApartmentPlan } from './apartmentBlock.ts';
+import { apartmentBlock, parkingLevel, type ApartmentPlan } from './apartmentBlock.ts';
 import { planLandscape, plantingRoom, withTrees, type BlockLandscape, type LandscapeParams, type LandscapeUse, type TownRules } from './blockLandscape.ts';
 import type { Crossing } from './blockWalks.ts';
 import type { MainStreetPlan, MainStreetInput, BesideStreet } from './mainStreet.ts';
 import { shopsBlock, type ParkingEdit, type ShopsInput, type ShopsPlan } from './shopsBlock.ts';
 import { TOWNHOUSE_DEFAULTS, type TownhousePlan } from './townhouseBlock.ts';
 import type { Polygon } from '../geometry/index.ts';
+import type { GarageParams } from './undergroundParking.ts';
 import type { ServiceRules } from './siteServices.ts';
 import type { WasteRoom } from './waste.ts';
 
@@ -44,7 +45,9 @@ export function plantedShops(input: ShopsInput, rules: PlantingRules, withCost =
   return { plan: withLand(best.plan, best.land), land: best.land, cost: bare && { spaces: bare.stalls.length - best.plan.stalls.length, homes: 0, floor: Math.round(bare.floor - best.plan.floor) }, wasteCost: withCost && input.waste ? took(sum(lay(0, favour, null)), sum(lay(0))) : null };
 }
 
-export function plantedFlats(input: Parameters<typeof apartmentBlock>[0], rules: PlantingRules): { plan: ApartmentPlan; land: BlockLandscape; cost: PlantingCost | null; wasteCost: PlantingCost | null } | null {
+export function plantedFlats(asked: Parameters<typeof apartmentBlock>[0], rules: PlantingRules, garage: GarageParams | null = null): { plan: ApartmentPlan; land: BlockLandscape; cost: PlantingCost | null; wasteCost: PlantingCost | null } | null {
+  // Where residents park is settled once, on the block before its trees.
+  const level = garage ? parkingLevel({ ...asked, room: plantingRoom(rules.params, rules.town, { homes: 0, every: 0 }) }, garage) : null, input = { ...asked, below: level?.below ?? null };
   const favour = input.edit?.favour, lay = (every: number, homes: number, f = favour, waste = input.waste) => joined(rules, apartmentBlock({ ...input, waste: waste ?? null, room: plantingRoom(rules.params, rules.town, { homes, every, ...(f ? { favour: f } : {}) }) }));
   const grow = (homes: number) => withTrees((every) => lay(every, homes), (p, rowsOnly = false) => planted(input, 'apartment', rules, p, { ...p, bodies: p.buildings.map((b) => b.polygon) }, { homes: p.homes, shops: p.buildings.some((b) => b.front), rowsOnly }, p.collection), !favour);
   // Open land already there may hold the shared space; only where it does not does the building give way to it.
@@ -52,7 +55,9 @@ export function plantedFlats(input: Parameters<typeof apartmentBlock>[0], rules:
   if (best && best.land.checks.some((c) => c.item === 'amenity' && c.status === 'below') && (!favour || rules.town['amenity.home'])) best = grow(best.plan.homes) ?? best;
   if (!best) return null;
   const bare = favour ? null : lay(0, 0, 'parking'), sum = (p: ApartmentPlan | null) => p && { spaces: Math.min(p.stalls.length, p.spacesNeeded), homes: p.homes, floor: p.shops };
-  return { plan: withLand(best.plan, best.land), land: best.land, cost: bare && { spaces: bare.stalls.length - best.plan.stalls.length, homes: bare.homes - best.plan.homes, floor: 0 }, wasteCost: input.waste ? took(sum(lay(0, 0, favour, null)), sum(lay(0, 0))) : null };
+  const note = level?.note ?? (level?.below && input.edit?.level !== 'underground' ? `Parking is underground: it adds ${level.more} homes over surface parking.` : level?.more && !level.below ? `Underground parking would add ${level.more} homes.` : null);
+  const plan = { ...withLand(best.plan, best.land), ...(level?.more && !level.below ? { moreUnderground: level.more } : {}), notes: [...best.plan.notes, ...(note ? [note] : [])] };
+  return { plan, land: best.land, cost: bare && { spaces: bare.stalls.length - best.plan.stalls.length, homes: bare.homes - best.plan.homes, floor: 0 }, wasteCost: input.waste ? took(sum(lay(0, 0, favour, null)), sum(lay(0, 0))) : null };
 }
 
 /** The parking court of a main street block, with or without room for trees. */
@@ -66,10 +71,10 @@ export function plantedMain(g: Ground & { rows: RowStandards | null; walk: numbe
 
 /** The parts of one block put back together: its rows as one plan, and its planting as one. */
 export function joinTown(plans: readonly TownhousePlan[]): TownhousePlan | null {
-  const all = <K extends 'rows' | 'parking' | 'walkways' | 'crossings' | 'stalls' | 'widths' | 'green' | 'yard'>(k: K) => plans.flatMap((p) => p[k] as unknown[]) as TownhousePlan[K], sum = (k: 'homes' | 'visitors' | 'visitorsNeeded' | 'greenArea' | 'greenNeeded') => plans.reduce((s, p) => s + p[k], 0);
+  const dug = plans.flatMap((p) => (p.garage ? [p.garage] : [])), all = <K extends 'rows' | 'lanes' | 'parking' | 'walkways' | 'crossings' | 'stalls' | 'widths' | 'green' | 'yard'>(k: K) => plans.flatMap((p) => p[k] as unknown[]) as TownhousePlan[K], sum = (k: 'homes' | 'visitors' | 'visitorsNeeded' | 'greenArea' | 'greenNeeded') => plans.reduce((s, p) => s + p[k], 0);
   if (plans.length < 2) return plans[0] ?? null;
   return {
-    rows: all('rows'), parking: all('parking'), walkways: all('walkways'), crossings: all('crossings'), stalls: all('stalls'), widths: all('widths'), green: all('green'), yard: all('yard'),
+    rows: all('rows'), lanes: all('lanes'), ...(dug.length ? { garage: { ...dug[0]!, outline: dug.flatMap((g) => g.outline), spaces: dug.reduce((t, g) => t + g.spaces, 0), capacity: dug.reduce((t, g) => t + g.capacity, 0), cost: [dug.reduce((t, g) => t + g.cost[0], 0), dug.reduce((t, g) => t + g.cost[1], 0)] as [number, number], ...(dug.length > 1 ? { more: dug.slice(1).map((g) => g.ramp) } : {}) } } : {}), parking: all('parking'), walkways: all('walkways'), crossings: all('crossings'), stalls: all('stalls'), widths: all('widths'), green: all('green'), yard: all('yard'),
     homes: sum('homes'), visitors: sum('visitors'), visitorsNeeded: sum('visitorsNeeded'), greenArea: sum('greenArea'), greenNeeded: sum('greenNeeded'), ...(plans.some((p) => p.shared) ? { shared: { homes: plans.reduce((s, p) => s + (p.shared?.homes ?? 0), 0), spaces: plans.reduce((s, p) => s + (p.shared?.spaces ?? 0), 0), underground: plans.some((p) => p.shared?.underground), visitors: plans.reduce((s, p) => s + (p.shared?.visitors ?? 0), 0) } } : {}), ...(plans.some((p) => p.moreUnderground) ? { moreUnderground: plans.reduce((s, p) => s + (p.moreUnderground ?? 0), 0) } : {}), deadEnd: Math.max(...plans.map((p) => p.deadEnd)), notes: [...new Set(plans.flatMap((p) => p.notes))],
   };
 }

@@ -2,6 +2,7 @@
  * The site plan of one block of a subdivision: its buildings, homes, front doors, lanes, visitor spaces, walkways and
  * greens, with the figures the layout was drawn to. The draft plan shows the same block as a number, a use and an area.
  */
+import { heightOf } from '../principles/apartmentForm.ts';
 import { plantParams } from '../principles/plantGroups.ts';
 import { DEFAULTS } from './defaults.ts';
 import { crossingBars } from '../principles/blockWalks.ts';
@@ -33,19 +34,37 @@ function beside(points: readonly Pt[], ring: readonly Pt[]): Pt[] {
 export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: readonly Pt[]; width: number }[]): SitePlanSheetInput {
   const area = polygonArea(b.polygon), clause = 'layout default', f1 = (v: number) => v.toFixed(1);
   const streets = roads.flatMap((r, i) => { const part = beside(r.centreline, b.polygon.outer); return part.length > 5 ? [{ name: placeholderStreetName(i), centreline: part, width: r.width }] : []; });
-  const rowsOf: SiteBuilding[] = (b.town?.rows ?? []).map((r, i) => ({ id: `row${i + 1}`, footprint: r.polygon, units: r.units, doors: r.doors, label: [`BUILDING ${i + 1}`, `${r.homes} ${b.mix && r.backToBack ? 'BACK-TO-BACK ' : b.mix && r.form === 'stackedTownhouse' ? 'STACKED ' : ''}HOMES`] }));
+  // Each building is labelled as on a site plan submission: what it is, its height, its units and its footprint.
+  const letter = (i: number) => `BUILDING ${String.fromCharCode(65 + (i % 26))}${i >= 26 ? Math.floor(i / 26) : ''}`, size = (f: Polygon) => `FOOTPRINT ${polygonArea(f).toFixed(0)} m\u00b2`;
+  const TOWN: Record<string, string> = { condoTownhouse: 'TOWNHOUSES', stackedTownhouse: 'STACKED TOWNHOUSES' };
+  const rowsOf: SiteBuilding[] = (b.town?.rows ?? []).map((r, i) => ({ id: `row${i + 1}`, footprint: r.polygon, units: r.units, doors: r.doors, label: [`BUILDING ${i + 1}`, `${r.homes} ${r.backToBack ? 'BACK-TO-BACK TOWNHOUSES' : r.form ? TOWN[r.form] ?? 'TOWNHOUSES' : 'TOWNHOUSES'}`] }));
+  const flatLabels = () => {
+    const x = b.flats!, floor = x.buildings.map((_, i) => x.tiers.filter((t) => t.building === i).reduce((s, t) => s + polygonArea(t.polygon) * (t.to - t.from + 1), 0) - polygonArea(x.buildings[i]!.front ?? { outer: [], holes: [] })), all = floor.reduce((s, v) => s + v, 0);
+    // Units are shared out by floor area, and add up to the units of the block.
+    let run = 0, given = 0;
+    return x.buildings.map((q, i) => {
+      run += floor[i]!;
+      const units = Math.round((x.homes * run) / all) - given, storeys = Math.max(...x.tiers.filter((t) => t.building === i).map((t) => t.to));
+      given += units;
+      return [letter(i), `PROPOSED ${storeys}-STOREY ${q.front ? 'MIXED-USE' : 'APARTMENT'} BUILDING`, `${heightOf(storeys, x.shops > 0).toFixed(1)} m HIGH, ${units} UNITS`, size(q.polygon)];
+    });
+  };
+  const labels = b.flats ? flatLabels() : [];
   const blocksOf: SiteBuilding[] = b.town && !b.flats
     ? []
-    : b.shops ? b.shops.buildings.map((x, i) => ({ id: `s${i + 1}`, footprint: x.polygon, units: x.units, use: 'Shops' }))
-    : b.flats ? b.flats.buildings.map((x, i) => ({ id: `a${i + 1}`, footprint: x.polygon, use: x.front ? 'Homes with shops below' : 'Homes' }))
-    : b.plan!.buildings.map((x, i) => ({ id: `b${i + 1}`, footprint: x.polygon, use: x.front ? 'Shops with homes above' : 'Homes' }));
+    : b.shops ? b.shops.buildings.map((x, i) => ({ id: `s${i + 1}`, footprint: x.polygon, units: x.units, label: [letter(i), 'PROPOSED COMMERCIAL BUILDING', size(x.polygon)] }))
+    : b.flats ? b.flats.buildings.map((x, i) => ({ id: `a${i + 1}`, footprint: x.polygon, label: labels[i]! }))
+    : b.plan!.buildings.map((x, i) => ({ id: `b${i + 1}`, footprint: x.polygon, label: [letter(i), `PROPOSED ${x.storeys}-STOREY ${x.kind === 'live_work' ? 'LIVE-WORK' : x.front ? 'MIXED-USE' : 'APARTMENT'} BUILDING`, size(x.polygon)] }));
   const doorsOn = (f: Polygon, ds: readonly { at: Pt; out: Pt }[]) => ds.filter((d) => intersection([polygon([{ x: d.at.x - 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y - 0.05 }, { x: d.at.x + 0.05, y: d.at.y + 0.05 }, { x: d.at.x - 0.05, y: d.at.y + 0.05 }])], [f]).length > 0);
   for (const x of blocksOf) x.doors = doorsOn(x.footprint, (b.shops ?? b.flats ?? b.plan!).doors);
   const buildings = [...rowsOf, ...blocksOf];
   const shops = b.shops, flats = b.flats, lot = shops ?? flats, land = b.land, whole = [b.town, lot, b.plan].filter((x) => !!x), inside = { parking: whole.flatMap((x) => x.parking), walkways: whole.flatMap((x) => x.walkways), crossings: whole.flatMap((x) => x.crossings) };
+  // The homes drawn, where fewer fit than were asked for.
+  const drawn = (b.flats?.homes ?? 0) + (b.town?.homes ?? 0), homes = drawn && b.homes ? Math.min(b.homes, drawn) : b.homes;
+  const garages = [b.flats?.garage, b.town?.garage].filter((g) => !!g);
   const built = totalArea(buildings.map((x) => x.footprint)), paved = totalArea(inside.parking);
   const rows: StatRow[] = [
-    ...(b.homes ? [{ item: 'Dwelling units', clause: 'derived', provided: String(b.homes), unit: 'units' }, { item: 'Net density', clause: 'derived', provided: f1(b.homes / (area / 10_000)), unit: 'units/ha' }] : []),
+    ...(homes ? [{ item: 'Dwelling units', clause: 'derived', provided: String(homes), unit: 'units' }, { item: 'Net density', clause: 'derived', provided: f1(homes / (area / 10_000)), unit: 'units/ha' }] : []),
     { item: 'Building coverage', clause: 'derived', provided: f1((100 * built) / area), unit: '%' },
     { item: 'Driveways, lanes and parking', clause: 'derived', provided: f1((100 * paved) / area), unit: '%' },
     ...(b.floor ? [{ item: 'Shop floor area', clause: 'derived', provided: b.floor.toFixed(0), unit: 'm2' }] : []),
@@ -61,10 +80,11 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     );
   }
   if (lot) {
-    const need = flats ? flats.spacesNeeded : shops!.form === 'corner' ? undefined : Math.ceil(shops!.floor / shopsParams()['parking.floor'] - 1e-6);
-    rows.push(...(flats ? [{ item: 'Storeys', clause, provided: String(flats.storeys), unit: '' }] : []), { item: 'Parking', clause, ...(need !== undefined ? { required: String(need) } : {}), provided: String(lot.stalls.length), unit: 'spaces', note: 'the zoning of the site governs' },
+    const need = flats ? flats.surfaceNeeded : shops!.form === 'corner' ? undefined : Math.ceil(shops!.floor / shopsParams()['parking.floor'] - 1e-6);
+    rows.push(...(flats ? [{ item: 'Storeys', clause, provided: String(flats.storeys), unit: '' }, ...(flats.zone ? [{ item: 'Apartment zone', clause: 'by-law', provided: flats.zone, unit: '' }] : []), ...flats.checks.map((c): StatRow => ({ item: c.label, clause: c.basis, provided: c.status === 'meets' ? 'MET' : 'NOT MET', unit: '', note: c.source }))] : []), { item: flats?.garage ? 'Surface parking' : 'Parking', clause, ...(need !== undefined ? { required: String(need) } : {}), provided: String(lot.stalls.length), unit: 'spaces', note: 'the zoning of the site governs' },
       { item: 'Accessible parking', clause, provided: String(lot.accessible.length), unit: 'spaces' }, { item: 'Loading', clause, provided: String((lot.loading ? 1 : 0) + (lot.moreLoading?.length ?? 0)), unit: 'spaces' });
   }
+  for (const g of garages) rows.push({ item: 'Underground parking', clause, required: String(g.spaces), provided: String(g.capacity), unit: 'spaces', note: 'by floor area; the layout of the garage is not drawn' }, { item: 'Garage levels', clause, provided: String(g.levels), unit: '' }, { item: 'Garage ramp slope', clause, provided: g.ramp.slope.toFixed(1), unit: '%', note: 'heated' });
   if (b.plan?.stalls.length) rows.push({ item: 'Parking', clause, provided: String(b.plan.stalls.length), unit: 'spaces', note: 'the zoning of the site governs' });
   // A by-law or guideline where one was found; otherwise the figure drawn, with no requirement made up.
   if (land) rows.push({ item: 'Trees', clause: 'derived', provided: String(land.trees.length), unit: '' }, ...land.checks.filter((c) => c.item !== 'run' && !(t && c.item === 'amenity')).map((c): StatRow => {
@@ -83,6 +103,8 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
     ...(land ? { planting: { trees: land.trees.map((t) => ({ at: { x: t.x, y: t.y }, radius: (PLANTS[`${t.kind}.width`] / 2) * DEFAULTS.crownShare, kind: t.kind === 'evergreen' || t.kind === 'small' ? t.kind : 'deciduous' as const })), beds: land.beds, shrubs: land.shrubs, contours: land.berms.flatMap((b) => b.contours), seats: land.seatWalls, planters: land.planters, hedges: land.hedges, snow: land.snow, racks: land.racks, ...(land.patio ? { patio: land.patio } : {}), ...((lot ?? b.plan)?.waste ? { waste: (lot ?? b.plan)!.waste! } : {}) } } : {}),
     ...(whole.some((x) => x.stalls.length) ? { spaces: { label: t && !lot ? (t.shared && !t.shared.underground ? 'Visitor or shared parking space' : 'Visitor parking space') : 'Parking space', stalls: whole.flatMap((x) => x.stalls) } } : {}),
     ...(t ? { widths: t.widths } : {}),
+    ...(garages.length ? { garage: { outline: garages.flatMap((g) => g.outline), ramps: garages.flatMap((g) => [g.ramp, ...(g.more ?? [])]).map((r) => { const o = r.open.outer, long = Math.hypot(o[2]!.x - o[1]!.x, o[2]!.y - o[1]!.y), on = (d: number, k = 0) => ({ x: r.at.x + r.down.x * d - r.down.y * k, y: r.at.y + r.down.y * d + r.down.x * k }); return { open: r.open, covered: r.covered, from: on(long * 0.1), to: on(long * 0.9), head: [on(long * 0.9 - 2, 1.2), on(long * 0.9 - 2, -1.2)], label: `RAMP DOWN ${r.slope.toFixed(0)}%` }; }) } } : {}),
+    ...(flats && flats.tiers.some((x) => x.from > 1) ? { upperFloors: flats.tiers.filter((x) => x.from > 1).map((x) => x.polygon) } : {}),
     ...(b.services && (b.services.fireRoute.length || b.services.transformer) ? { services: { fireRoute: b.services.fireRoute, ...(b.services.transformer ? { transformer: b.services.transformer } : {}) } } : {}),
     ...(b.waste ? { collection: { route: b.waste.route, enclosures: b.waste.room.enclosures.map((e) => ({ pad: e.pad, bins: e.bins })), setouts: b.waste.room.homes.flatMap((h) => (h.setout ? [h.setout] : [])), storage: b.waste.room.homes.flatMap((h) => (h.storage ? [h.storage] : [])), loading: whole.flatMap((x) => ('stalls' in x && 'loading' in x ? [...(x.loading ? [x.loading] : []), ...(x.moreLoading ?? [])] : [])) } } : {}),
   };

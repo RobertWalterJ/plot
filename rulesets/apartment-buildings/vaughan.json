@@ -1,0 +1,735 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "apartment-buildings/vaughan",
+  "name": "City of Vaughan: apartment buildings",
+  "jurisdiction": "City of Vaughan, Ontario",
+  "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+  "sourceVersion": "Office consolidation, February 24, 2026",
+  "sourceUrl": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021",
+  "review": "Checked on 2026-12-24 against the by-law pages cited. Mixed-use zones are not included. Some sites are still under appeal and site exceptions can change these values: check the site with the City.",
+  "rules": [
+    {
+      "id": "apartment.height.max",
+      "title": "Apartment building: greatest height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Maximum height (m): RM1 11.0; RM2 44; RM3 48.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM1'",
+          "value": 11,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Maximum height (m): RM1 11.0; RM2 44; RM3 48.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM2'",
+          "value": 44,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Maximum height (m): RM1 11.0; RM2 44; RM3 48.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 48,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Maximum height (m): RM1 11.0; RM2 44; RM3 48.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.street",
+      "title": "Apartment building: front yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Minimum front yard (m): RM1 4.5; RM2 4.5; RM3 7.5.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM1'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum front yard (m): RM1 4.5; RM2 4.5; RM3 7.5.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM2'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum front yard (m): RM1 4.5; RM2 4.5; RM3 7.5.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum front yard (m): RM1 4.5; RM2 4.5; RM3 7.5.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.sideStreet",
+      "title": "Apartment building: exterior side yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Minimum exterior side yard (m): RM1 2.4; RM2 4.5; RM3 7.5.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM1'",
+          "value": 2.4,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum exterior side yard (m): RM1 2.4; RM2 4.5; RM3 7.5.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM2'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum exterior side yard (m): RM1 2.4; RM2 4.5; RM3 7.5.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum exterior side yard (m): RM1 2.4; RM2 4.5; RM3 7.5.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.side",
+      "title": "Apartment building: interior side yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Minimum interior side yard (m): RM1 1.2; RM2 4.5; RM3 7.5. RM1 and RM2: 7.5 m where the zone abuts any other Residential Zone, except RM1 or RM2.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "notes": "Plot uses 7.5 m on every side, the yard asked for beside houses.",
+      "cases": [
+        {
+          "when": "zone == 'RM1'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum interior side yard (m): RM1 1.2; RM2 4.5; RM3 7.5. RM1 and RM2: 7.5 m where the zone abuts any other Residential Zone, except RM1 or RM2.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM2'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum interior side yard (m): RM1 1.2; RM2 4.5; RM3 7.5. RM1 and RM2: 7.5 m where the zone abuts any other Residential Zone, except RM1 or RM2.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum interior side yard (m): RM1 1.2; RM2 4.5; RM3 7.5. RM1 and RM2: 7.5 m where the zone abuts any other Residential Zone, except RM1 or RM2.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.rear",
+      "title": "Apartment building: rear yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Minimum rear yard (m): 7.5 in RM1, RM2 and RM3.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM1'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum rear yard (m): 7.5 in RM1, RM2 and RM3.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM2'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum rear yard (m): 7.5 in RM1, RM2 and RM3.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum rear yard (m): 7.5 in RM1, RM2 and RM3.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.coverage",
+      "title": "Apartment building: greatest lot coverage",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Maximum lot coverage (%): RM1 50.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM1'",
+          "value": 50,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Maximum lot coverage (%): RM1 50.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.lotArea.home",
+      "title": "Apartments: lot area for each home",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Minimum lot area (m2): RM1 100.0/unit; RM2 80.0/unit; RM3 65.0/unit.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM1'",
+          "value": 100,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum lot area (m2): RM1 100.0/unit; RM2 80.0/unit; RM3 65.0/unit.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM2'",
+          "value": 80,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum lot area (m2): RM1 100.0/unit; RM2 80.0/unit; RM3 65.0/unit.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 65,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum lot area (m2): RM1 100.0/unit; RM2 80.0/unit; RM3 65.0/unit.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.tower.from",
+      "title": "Height above which podium and tower rules apply",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "The podium and tower requirements shall apply to any building with a height greater than 20.0 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM2'",
+          "value": 20,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "The podium and tower requirements shall apply to any building with a height greater than 20.0 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 20,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "The podium and tower requirements shall apply to any building with a height greater than 20.0 m.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.podium.least",
+      "title": "Podium: least height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Minimum podium height (m): 10.5.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM2'",
+          "value": 10.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum podium height (m): 10.5.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 10.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum podium height (m): 10.5.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.podium.most",
+      "title": "Podium: greatest height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Maximum podium height (m): 20.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM2'",
+          "value": 20,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Maximum podium height (m): 20.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 20,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Maximum podium height (m): 20.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.tower.step",
+      "title": "Tower: step-back from the podium",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Minimum tower step-back (m): 3.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM2'",
+          "value": 3,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum tower step-back (m): 3.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 3,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum tower step-back (m): 3.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.tower.plate",
+      "title": "Tower: largest floor",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Maximum tower floor plate (m2): 850.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM2'",
+          "value": 850,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Maximum tower floor plate (m2): 850.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 850,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Maximum tower floor plate (m2): 850.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.tower.apart",
+      "title": "Tower: distance between towers",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Minimum tower separation (m): 30.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM2'",
+          "value": 30,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum tower separation (m): 30.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 30,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum tower separation (m): 30.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.tower.lotLine",
+      "title": "Tower: distance from side and rear lot lines",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "Minimum tower setback from any rear lot line and interior side lot line (m): 12.5.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM2'",
+          "value": 12.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum tower setback from any rear lot line and interior side lot line (m): 12.5.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 12.5,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "Minimum tower setback from any rear lot line and interior side lot line (m): 12.5.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.plane",
+      "title": "Angular plane from the rear lot line beside lower residential zones",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+        "text": "A 45-degree angular plane shall be applied from the rear lot line where the RM2 or RM3 Zone abuts any other Residential Zone except another RM2 or RM3 Zone.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RM2'",
+          "value": 45,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "A 45-degree angular plane shall be applied from the rear lot line where the RM2 or RM3 Zone abuts any other Residential Zone except another RM2 or RM3 Zone.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        },
+        {
+          "when": "zone == 'RM3'",
+          "value": 45,
+          "citation": {
+            "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+            "clause": "s. 7.3.3, Table 7-8 (by-law pp. 116-118)",
+            "text": "A 45-degree angular plane shall be applied from the rear lot line where the RM2 or RM3 Zone abuts any other Residential Zone except another RM2 or RM3 Zone.",
+            "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.parking.home",
+      "title": "Apartments: resident parking for each home",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-2 (by-law p. 81)",
+        "text": "Apartment dwelling: 1 parking space per dwelling unit.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "transcribed",
+      "notes": "Zones outside the mixed-use zones and the Metropolitan Centre. No minimum applies in a Protected Major Transit Station Area.",
+      "value": 1
+    },
+    {
+      "id": "apartment.parking.visitor",
+      "title": "Apartments: visitor parking for each home",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "Table 6-2 (by-law p. 81)",
+        "text": "Apartment dwelling: 0.2 visitor parking spaces per dwelling unit.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "transcribed",
+      "value": 0.2
+    },
+    {
+      "id": "garage.setback.street",
+      "title": "Underground garage: distance from a street line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 4.27.2 (by-law pp. 65-66)",
+        "text": "The minimum setback of a below-grade parking structure from a street line shall be 1.8 m, and from an interior side lot line or rear lot line 0.0 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "value": 1.8
+    },
+    {
+      "id": "garage.setback.line",
+      "title": "Underground garage: distance from side and rear lot lines",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 4.27.2 (by-law pp. 65-66)",
+        "text": "The minimum setback of a below-grade parking structure from a street line shall be 1.8 m, and from an interior side lot line or rear lot line 0.0 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "verified",
+      "value": 0
+    }
+  ]
+}

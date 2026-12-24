@@ -1192,6 +1192,22 @@ try {
     await pg.waitForFunction((n) => Number(document.querySelector('[data-testid="walkway-homes"]')?.textContent) > n, surface, { timeout: 60000 }).catch(() => {});
     const under = Number(await card.innerText());
     check(surface > 0 && under > surface, `a deep block has a row of homes on walkways, and more of them with underground parking (${surface}, ${under}; ${await status()})`);
+    check((await pg.getByTestId('card-garage').count()) > 0 || /no room for a garage ramp/.test(await pg.locator('body').innerText()), 'underground parking shows its garage and ramp, or says that no ramp fits');
+    // The same block as apartments: storeys are the person's to set, and the garage follows. Its 300 m2 of shops take a 4.5 m ground floor.
+    await pg.getByTestId('brief-use').first().selectOption('apartment');
+    await settled();
+    await pg.mouse.click(700, 300);
+    await pg.getByTestId('building-storeys').waitFor({ timeout: 30000 });
+    await pg.getByTestId('building-storeys').fill('8');
+    await pg.waitForFunction(() => /^8 \(25\.5 m\)/.test(document.querySelector('[data-testid="building-storeys-drawn"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+    check(/^8 \(25\.5 m\)/.test(await pg.getByTestId('building-storeys-drawn').innerText()), 'an apartment block is drawn with the storeys asked for');
+    if ((await pg.getByTestId('parking-level').count()) && !(await pg.getByTestId('parking-level').isVisible())) await pg.getByTestId('card-parking').locator('summary').click();
+    await pg.getByTestId('parking-level').selectOption('underground');
+    await pg.getByTestId('card-garage').waitFor({ timeout: 60000 });
+    check(/m long, .* m wide, 15% heated/.test(await pg.getByTestId('card-garage').innerText()), 'underground parking gives the length, width and slope of the ramp');
+    await pg.getByTestId('parking-level').selectOption('surface');
+    await pg.waitForFunction(() => !document.querySelector('[data-testid="card-garage"]'), null, { timeout: 60000 }).catch(() => {});
+    check((await pg.getByTestId('card-garage').count()) === 0, 'choosing surface parking removes the garage');
     check(!/SHOP FLOOR/i.test(body) && !/Local demand/i.test(body), 'a shops block changed to townhouses keeps no shop floor');
     check(errs.length === 0, `no page errors on the walkway rows (${errs.join('; ')})`);
     await ctx.close();

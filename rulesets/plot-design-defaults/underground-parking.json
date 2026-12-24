@@ -1,0 +1,286 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/underground-parking",
+  "name": "Plot: underground parking",
+  "jurisdiction": "Plot design defaults, not law",
+  "document": "Plot design defaults, with figures from Richmond Hill, Vaughan, Brampton and Kitchener",
+  "sourceVersion": "December 2026",
+  "sourceUrl": "https://www.brampton.ca/EN/Business/planning-development/transportation/Brampton-Parking-Plan/Pages/FAQs.aspx",
+  "review": "A garage is drawn as an outline, a number of levels and a ramp. Columns, aisles and the spaces inside it are not drawn. The two Kitchener figures were read from a search result, not from the document, and are not confirmed.",
+  "rules": [
+    {
+      "id": "garage.uplift",
+      "title": "Gain in homes at which parking goes underground by itself",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Underground parking",
+        "text": "Share of homes gained over surface parking. No standard gives a figure: the person can change it."
+      },
+      "status": "open-question",
+      "value": 50
+    },
+    {
+      "id": "garage.space",
+      "title": "Garage floor for each space, aisles and ramps included",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Brampton Parking Plan, questions and answers",
+        "clause": "Cost per space",
+        "text": "Cost per space (400 sq. ft.): underground parking garages, low $64,000, high $80,000. Source: 2021 Canadian Cost Guide, Altus Group.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/transportation/Brampton-Parking-Plan/Pages/FAQs.aspx"
+      },
+      "status": "transcribed",
+      "notes": "400 square feet.",
+      "value": 37.2
+    },
+    {
+      "id": "garage.cost.low",
+      "title": "Underground parking: construction cost of a space, low (2021 dollars)",
+      "unit": "none",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Brampton, Brampton Parking Plan, questions and answers",
+        "clause": "Cost per space",
+        "text": "Cost per space (400 sq. ft.): underground parking garages, low $64,000, high $80,000. Source: 2021 Canadian Cost Guide, Altus Group.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/transportation/Brampton-Parking-Plan/Pages/FAQs.aspx"
+      },
+      "status": "transcribed",
+      "value": 64000
+    },
+    {
+      "id": "garage.cost.high",
+      "title": "Underground parking: construction cost of a space, high (2021 dollars)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Brampton, Brampton Parking Plan, questions and answers",
+        "clause": "Cost per space",
+        "text": "Cost per space (400 sq. ft.): underground parking garages, low $64,000, high $80,000. Source: 2021 Canadian Cost Guide, Altus Group.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/transportation/Brampton-Parking-Plan/Pages/FAQs.aspx"
+      },
+      "status": "transcribed",
+      "value": 80000
+    },
+    {
+      "id": "garage.levels",
+      "title": "Underground parking: most levels proposed",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Underground parking",
+        "text": "More levels are for the person and their engineer to decide."
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "garage.level",
+      "title": "Underground parking: height of a level below the first",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Underground parking",
+        "text": "Clear height, structure and services."
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "garage.clear",
+      "title": "Underground parking: clear height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Underground parking",
+        "text": "Ontario Building Code 3.3.5.4 asks for at least 2.0 m; 2.1 m leaves room for signs and pipes."
+      },
+      "status": "open-question",
+      "value": 2.1
+    },
+    {
+      "id": "garage.roof",
+      "title": "Underground parking: roof structure and services",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Underground parking",
+        "text": "Slab, beams and pipes over the first level."
+      },
+      "status": "transcribed",
+      "value": 0.6
+    },
+    {
+      "id": "garage.soil",
+      "title": "Underground parking: soil over the garage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Underground parking",
+        "text": "Depth for planting over the garage."
+      },
+      "status": "transcribed",
+      "value": 1
+    },
+    {
+      "id": "garage.depth.least",
+      "title": "Underground parking: narrowest garage",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Underground parking",
+        "text": "One aisle with a row of spaces on each side, and walls."
+      },
+      "status": "transcribed",
+      "value": 18
+    },
+    {
+      "id": "garage.setback.street",
+      "title": "Underground garage: distance from a street line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 4.27.2 (by-law pp. 65-66)",
+        "text": "The minimum setback of a below-grade parking structure from a street line shall be 1.8 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "transcribed",
+      "value": 1.8
+    },
+    {
+      "id": "garage.setback.line",
+      "title": "Underground garage: distance from side and rear lot lines",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Comprehensive Zoning By-law 001-2021",
+        "clause": "s. 4.27.2 (by-law pp. 65-66)",
+        "text": "The minimum setback of a below-grade parking structure from a street line shall be 1.8 m.",
+        "url": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021"
+      },
+      "status": "transcribed",
+      "value": 0
+    },
+    {
+      "id": "garage.ramp.width",
+      "title": "Garage ramp: clear width, two-way",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Parking Structures",
+        "clause": "not confirmed",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "text": "Two-way ramp, 6.10 m at least."
+      },
+      "status": "open-question",
+      "value": 6.1
+    },
+    {
+      "id": "garage.ramp.wall",
+      "title": "Garage ramp: thickness of each side wall",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Underground parking",
+        "text": "Retaining wall and curb."
+      },
+      "status": "transcribed",
+      "value": 0.3
+    },
+    {
+      "id": "garage.ramp.slope",
+      "title": "Garage ramp: steepest slope, heated",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division C",
+        "clause": "C1.4.2 (PDF p. 13)",
+        "text": "Commercial and high-density underground garage ramps: maximum grade 10 percent unheated, 15 percent heated; 6 m transitions at not more than 7 percent.",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Vaughan gives the same figure, heated where over 5 percent.",
+      "value": 15
+    },
+    {
+      "id": "garage.ramp.unheated",
+      "title": "Garage ramp: steepest slope, not heated",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division C",
+        "clause": "C1.4.2 (PDF p. 13)",
+        "text": "Commercial and high-density underground garage ramps: maximum grade 10 percent unheated, 15 percent heated; 6 m transitions at not more than 7 percent.",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "status": "transcribed",
+      "value": 10
+    },
+    {
+      "id": "garage.ramp.transition",
+      "title": "Garage ramp: length of the gentler slope at each end",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division C",
+        "clause": "C1.4.2 (PDF p. 13)",
+        "text": "Commercial and high-density underground garage ramps: maximum grade 10 percent unheated, 15 percent heated; 6 m transitions at not more than 7 percent.",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "status": "transcribed",
+      "value": 6
+    },
+    {
+      "id": "garage.ramp.transitionSlope",
+      "title": "Garage ramp: steepest slope at each end",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division C",
+        "clause": "C1.4.2 (PDF p. 13)",
+        "text": "Commercial and high-density underground garage ramps: maximum grade 10 percent unheated, 15 percent heated; 6 m transitions at not more than 7 percent.",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "status": "transcribed",
+      "value": 7
+    },
+    {
+      "id": "garage.landing",
+      "title": "Garage ramp: near-level drive between the street line and the ramp",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Urban Design Manual, Parking Structures",
+        "clause": "not confirmed",
+        "url": "https://www.kitchener.ca/media/fpgf0ttm/dsd_plan_ud_10_parking_structures.pdf",
+        "text": "Driveway entrance, 4 percent at most for 7.62 m from the street edge."
+      },
+      "status": "open-question",
+      "value": 7.62
+    },
+    {
+      "id": "garage.corner",
+      "title": "Garage ramp: distance from the line of an intersecting street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "PDF p. 44",
+        "text": "A driveway ramp shall be 7.5 m or more from the intersecting street line.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 7.5
+    }
+  ]
+}

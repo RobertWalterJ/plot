@@ -340,7 +340,7 @@ S4. **Vertical datum reading. OPEN.** Every sampled topographic survey that name
 
 Raised while specifying site plan mode (SPEC.md section 20, 2026-12-19). No values are proposed here: each item says what is missing. Until an item is answered, the generator reports the rule as "not checked: no standard loaded".
 
-P1. **OBC fire access route values. OPEN.** OBC Division B 3.2.5.5 (location of access routes, entrance and hydrant distances) and 3.2.5.6 (route width, centreline radius, overhead clearance, change of gradient, dead end turnaround, surface and loads) are summarised in `research/engineering-standards.md` section 3 but are not in a ruleset. Please confirm the edition in force on the application date, whether Toronto applies the same figures, and give the verbatim text and page for each so `ontario-building-code/fire-access.json` can be transcribed. Gradient and hydrant distance checks also need a proposed surface and hydrant points.
+P1. **OBC fire access route values. OPEN.** OBC Division B 3.2.5.5 (location of access routes, entrance and hydrant distances) and 3.2.5.6 (route width, centreline radius, overhead clearance, change of gradient, dead end turnaround, surface and loads) are in `rulesets/ontario-building-code/fire-routes.json` (2024 Compendium), transcribed from a separate reading and used for blocks; the verbatim text was not checked. Please confirm the edition in force on the application date, whether Toronto applies the same figures, and give the verbatim text and page for each so `ontario-building-code/fire-access.json` can be transcribed. Gradient and hydrant distance checks also need a proposed surface and hydrant points.
 
 P2. **Toronto Fire Services apparatus and route minimums. OPEN.** Municipal Code Ch. 880 leaves minimums to what Fire Services vehicles need, and the fire route designation form carries no geometry. The Toronto Aerial Fire Truck dimensions (Curb Radii Guideline 6.0, p. 7; tables on pp. 23 to 25 are images) are not published in reachable text. Until answered the fire apparatus is a user-entered design vehicle, marked unverified. Please obtain the apparatus drawing and turning radii from Fire Services.
 
@@ -362,7 +362,7 @@ P10. **Accessible exterior paths of travel. OPEN (source not read).** O. Reg. 19
 
 P11. **Private streets and common element roads. OPEN.** DIPS 4.2 (mews: pavement, length, unit cap, sidewalk, trees, hammerhead per DIPS-6) is read but its diagrams are scans, and the hammerhead geometry is not captured. Whether a POTL or condominium road is held to the same standard is not stated. Please confirm.
 
-P12. **Underground parking structure. OPEN.** Plot carries a quantity and extent only. Requirements for ramp grade, headroom, ramp width and the structure itself (OBC and the zoning text) are not transcribed. 10.5.80.10(2) says at least 50 percent of apartment parking, other than required visitor parking, must be "in a building or underground structure"; whether a podium garage above grade counts as "in a building" for the layout generator needs confirming.
+P12. **Underground parking structure. OPEN.** Plot draws an outline, a ramp and a count of spaces by floor area. To confirm: Kitchener's ramp width (6.1 m) and level landing (7.62 m), read only in a search excerpt; the 50% gain in homes at which Plot goes underground by itself, and the cost of a space (Brampton, 2021 dollars), which are defaults and not standards. Requirements for ramp grade, headroom, ramp width and the structure itself (OBC and the zoning text) are not transcribed. 10.5.80.10(2) says at least 50 percent of apartment parking, other than required visitor parking, must be "in a building or underground structure"; whether a podium garage above grade counts as "in a building" for the layout generator needs confirming.
 
 P13. **Driveway spacing, sight triangles, snow storage, lay-by and drop-off. OPEN.** Municipal Code 743-43A leaves sight distances to the General Manager with no number; no Toronto driveway spacing, snow storage allowance or lay-by dimension was found. These stay advisory or "not checked". Please say whether Toronto Transportation Services publishes them.
 
@@ -376,13 +376,13 @@ P17. **Visitor parking and on-street credit. OPEN.** Required rates differ (0.25
 
 P18. **Snow storage rate. OPEN.** No standard found (see P13). Sampled sites draw 0.6 to 2.7 m2 per unit and one 184-unit site trucks snow off. Keep as an optional quantity with a user-entered rate?
 
-P19. **Fire route geometry as drawn. OPEN.** Sampled sheets label 6.0 m width, 12 m centreline radius and 6 to 9 m curb radii; the code values are not confirmed. See P1.
+P19. **Fire route geometry as drawn. OPEN.** Sampled sheets label 6.0 m width, 12 m centreline radius and 6 to 9 m curb radii; the code's values (6 m, 12 m, 5 m, 1 in 12.5, 90 m) are now in `rulesets/ontario-building-code/fire-routes.json`, transcribed and not yet checked against the text. See P1.
 
 P20. **Facing block separation geometry. OPEN.** Guideline separations (15 m between facing townhouse blocks across a lane or open space; 6.0, 4.5 and 3.0 m along walkways) apply to different geometries. Which geometry does each test?
 
 P21. **Condominium and freehold statistics. OPEN.** Many sites mix common-element and freehold lots and print separate tables. Section 20 plans one parcel at a time: how should freehold lots inside a condominium site be reported (form C)?
 
-P22. **Tower separation to neighbouring buildings. OPEN.** Sheets dimension separation to an existing neighbouring building, not only the site's own towers. Include neighbouring buildings in the check?
+P22. **Tower separation to neighbouring buildings. OPEN.** Plot checks towers on the same block and the distance to lot lines. Sheets dimension separation to an existing neighbouring building, not only the site's own towers. Include neighbouring buildings in the check?
 
 P23. **Background imagery. OPEN.** Some sheets overlay the site plan on aerial photos with grading percentages. Is an aerial layer an export option, and under what licence?
 
@@ -636,7 +636,7 @@ Y53. **Turnarounds on private lanes. OPEN.** Toronto's DIPS (November 2005) limi
 
 Y54. **Lots, loading and waste by municipality. OPEN.** Lot values for Hamilton, Grand Valley, Clarington, Richmond Hill, Kitchener and Vaughan were checked against the by-law pages cited (Vaughan: the consolidation to February 24, 2026). Not found, so left blank:
    - *Lots:* Toronto, coverage in the R zone and any minimum lot depth; Ottawa, lot rules by zone.
-   - *Vaughan, to settle:* fire route sizes (not in the by-law; ask the City). Table 7-7 gives a standard townhouse lot an exterior side yard of 2.4 m and its footnote gives 3.0 m beside a road; Plot uses 3.0 m. Plot cuts lots on a rear lane at the ordinary width, though the by-law allows 0.5 to 6.0 m less for most. Side yards beside a greenway or pond are not widened to 3.5 m; those beside a walkway are. Shown but not checked: driveway width, landscaped share of the yard with the driveway, garage setback. Numbers of parking spaces (Table 6-2) are not loaded.
+   - *Vaughan, to settle:* the size of a fire route turnaround (confirm with Vaughan Fire and Rescue Service; the 6 m width is in Parking By-law 064-2019, consolidated May 28, 2024, and the other sizes are the Building Code's). Table 7-7 gives a standard townhouse lot an exterior side yard of 2.4 m and its footnote gives 3.0 m beside a road; Plot uses 3.0 m. Plot cuts lots on a rear lane at the ordinary width, though the by-law allows 0.5 to 6.0 m less for most. Side yards beside a greenway or pond are not widened to 3.5 m; those beside a walkway are. Shown but not checked: driveway width, landscaped share of the yard with the driveway, garage setback. Numbers of parking spaces (Table 6-2) are not loaded.
    - *Loading:* Hamilton, number and size; Grand Valley, any requirement for homes, clearance and yards; Clarington, any requirement for townhouses and distance from homes; Richmond Hill, distance from homes; Kitchener, size and clearance.
    - *Waste:* Durham, reversing distance and room size; Waterloo Region, truck size and grade; Dufferin County, truck, grade and containers.
 

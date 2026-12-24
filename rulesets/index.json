@@ -269,6 +269,7 @@
     {
       "id": "clarington",
       "name": "Clarington",
+      "apartments": "apartment-buildings/clarington",
       "planting": "block-planting/clarington",
       "waste": "waste-collection/durham",
       "loading": "loading/clarington",
@@ -277,6 +278,7 @@
     {
       "id": "grand-valley",
       "name": "Grand Valley",
+      "apartments": "apartment-buildings/grand-valley",
       "waste": "waste-collection/dufferin",
       "loading": "loading/grand-valley",
       "streets": "street-standards/grand-valley"
@@ -284,12 +286,14 @@
     {
       "id": "hamilton",
       "name": "Hamilton",
+      "apartments": "apartment-buildings/hamilton",
       "waste": "waste-collection/hamilton",
       "services": "site-services/hamilton"
     },
     {
       "id": "kitchener",
       "name": "Kitchener",
+      "apartments": "apartment-buildings/kitchener",
       "waste": "waste-collection/waterloo-region",
       "loading": "loading/kitchener",
       "streets": "street-standards/kitchener"
@@ -340,6 +344,7 @@
     {
       "id": "toronto",
       "name": "Toronto",
+      "apartments": "apartment-buildings/toronto",
       "waste": "waste-collection/toronto",
       "loading": "loading/toronto",
       "streets": "toronto-dips/local-streets"
@@ -347,6 +352,7 @@
     {
       "id": "vaughan",
       "name": "Vaughan",
+      "apartments": "apartment-buildings/vaughan",
       "waste": "waste-collection/vaughan",
       "loading": "loading/vaughan",
       "planting": "block-planting/vaughan",

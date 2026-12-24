@@ -1,0 +1,309 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "apartment-buildings/hamilton",
+  "name": "City of Hamilton: apartment buildings",
+  "jurisdiction": "City of Hamilton, Ontario",
+  "document": "City of Hamilton Zoning By-law 05-200",
+  "sourceVersion": "Sections 15.4 and 15.5, December 2026; Section 5, November 2026",
+  "sourceUrl": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf",
+  "review": "Read by a separate research session in December 2026, with the page of each value. Lots shown on Figure 46 of the by-law have other yards. Parking differs by Parking Rate Area: the values here are for areas outside them.",
+  "rules": [
+    {
+      "id": "apartment.height.max",
+      "title": "Apartment building: greatest height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 15.5.2.1",
+        "text": "Multiple dwelling, R4 zone.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'R3'",
+          "value": 12,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.4.2.2 d)",
+            "text": "Maximum height 12.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-4-mrr-small-scale-r3-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4'",
+          "value": 22,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.5.2.1 d)",
+            "text": "Maximum height 22.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.street",
+      "title": "Apartment building: front yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 15.5.2.1",
+        "text": "Multiple dwelling, R4 zone.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'R3'",
+          "value": 4,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.4.2.2 a)",
+            "text": "Street line setback 4.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-4-mrr-small-scale-r3-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.5.2.1 a)",
+            "text": "Street line setback 4.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.sideStreet",
+      "title": "Apartment building: exterior side yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 15.5.2.1",
+        "text": "Multiple dwelling, R4 zone.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'R3'",
+          "value": 4,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.4.2.2 a)",
+            "text": "Street line setback 4.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-4-mrr-small-scale-r3-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.5.2.1 a)",
+            "text": "Street line setback 4.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.side",
+      "title": "Apartment building: interior side yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 15.5.2.1 b)",
+        "text": "Side yard 4.5 m; 7.5 m facing habitable windows.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Homes have windows on every side, so the yards facing habitable windows are used.",
+      "cases": [
+        {
+          "when": "zone == 'R3'",
+          "value": 4,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.4.2.2 b)",
+            "text": "Side yard 1.2 m; 4.0 m facing habitable windows.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-4-mrr-small-scale-r3-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4' && height > 14",
+          "value": 10,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.5.2.1 b)",
+            "text": "10.0 m facing habitable windows above 14 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.5.2.1 b)",
+            "text": "7.5 m facing habitable windows.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the building."
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.rear",
+      "title": "Apartment building: rear yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 15.5.2.1",
+        "text": "Multiple dwelling, R4 zone.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'R3'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.4.2.2 c)",
+            "text": "Rear yard 7.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-4-mrr-small-scale-r3-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.5.2.1 c)",
+            "text": "Rear yard 7.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.distance",
+      "title": "Apartment buildings: distance between buildings",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 15.5.2.1 e)",
+        "text": "Between buildings with windows: 15.0 m up to 14 m high, 20.0 m above.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'R4' && height > 14",
+          "value": 20,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.5.2.1 e)",
+            "text": "20.0 m between walls with windows above 14 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4'",
+          "value": 15,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.5.2.1 e)",
+            "text": "15.0 m between walls with windows up to 14 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the building."
+        }
+      ]
+    },
+    {
+      "id": "apartment.parking.home",
+      "title": "Apartments: resident parking for each home",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 5.7.1",
+        "text": "Multiple dwelling, all other areas: 1 space per unit.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-11/zoningby-law05-200-section5-parking-not-final-nov25-2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 1
+    },
+    {
+      "id": "apartment.parking.visitor",
+      "title": "Apartments: visitor parking for each home",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 5.7.1",
+        "text": "Multiple dwelling, all other areas: 0.3 visitor spaces per unit.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-11/zoningby-law05-200-section5-parking-not-final-nov25-2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.3
+    }
+  ]
+}

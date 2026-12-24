@@ -169,4 +169,4 @@ export function joinWaste(parts: readonly BlockWaste[]): BlockWaste {
 
 /** Only a rule in force is a violation; a guideline not met stays with the block as advice. */
 export const wasteViolations = (w: { checks: readonly (Pick<WasteCheck, 'label' | 'violation'> & { basis: string })[] }, block: { id: string; label: string }): Violation[] =>
-  w.checks.flatMap((c) => (c.violation && c.basis === 'by-law' ? [{ ...c.violation, title: `${block.label}: ${c.label.toLowerCase()} does not meet the by-law`, geometryRef: block.id }] : []));
+  w.checks.flatMap((c) => (c.violation && (c.basis === 'by-law' || c.basis === 'code') ? [{ ...c.violation, title: `${block.label}: ${c.label.toLowerCase()} does not meet the ${c.basis === 'code' ? 'Building Code' : 'by-law'}`, geometryRef: block.id }] : []));

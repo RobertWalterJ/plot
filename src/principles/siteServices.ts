@@ -3,10 +3,12 @@
  * where waste enclosures and loading spaces stand, and the size and frontage of a school site.
  *
  * Values come from the municipality chosen (rulesets/site-services), then from what the person set, then from the
- * suggestions in rulesets/plot-design-defaults/site-services.json. Only a by-law in force can fail a plan; a guideline is
- * a warning; a value under appeal or not found is a note. Pure functions.
+ * suggestions in rulesets/plot-design-defaults/site-services.json. Fire routes also keep to the Ontario Building Code
+ * (rulesets/ontario-building-code), and the stricter figure wins. Only the code or a by-law in force can fail a plan; a
+ * guideline is a warning; a value under appeal or not found is a note. Pure functions.
  */
 import data from '../../rulesets/plot-design-defaults/site-services.json' with { type: 'json' };
+import code from '../../rulesets/ontario-building-code/fire-routes.json' with { type: 'json' };
 import caps from '../../rulesets/ontario-20-98/school-sites.json' with { type: 'json' };
 import { bufferLine, difference, intersection, offset, pointInPolygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { loadRuleset, resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
@@ -18,20 +20,26 @@ import type { WasteCheck } from './wasteChecks.ts';
 
 export const SERVICE_DEFAULTS: LoadedRuleset = loadRuleset(data);
 const CAPS: LoadedRuleset = loadRuleset(caps);
+/** What the Ontario Building Code asks of a fire route, in every municipality. */
+export const FIRE_CODE: LoadedRuleset = loadRuleset(code);
+const CODE = (k: 'storeys' | 'area') => FIRE_CODE.rules.get(`services.fire.${k}`)!.rule.value!;
 
-export const SERVICE_KEYS = ['fire.width', 'fire.radius', 'fire.clear', 'fire.faceMin', 'fire.faceMax', 'fire.deadEnd', 'fire.turnHead', 'fire.turnCircle', 'fire.slopeChange', 'fire.walk', 'fire.hydrant', 'transformer.size', 'transformer.door', 'transformer.side', 'transformer.tree', 'transformer.road', 'school.elementary.area', 'school.elementary.frontage', 'school.secondary.area', 'school.secondary.frontage', 'road.tree'] as const;
+export const SERVICE_KEYS = ['fire.width', 'fire.radius', 'fire.clear', 'fire.faceMin', 'fire.faceMax', 'fire.deadEnd', 'fire.turnHead', 'fire.turnCircle', 'fire.slopeChange', 'fire.walk', 'fire.hydrant', 'fire.truck.length', 'fire.truck.width', 'transformer.size', 'transformer.door', 'transformer.side', 'transformer.tree', 'transformer.road', 'school.elementary.area', 'school.elementary.frontage', 'school.secondary.area', 'school.secondary.frontage', 'road.tree'] as const;
 export type ServiceKey = (typeof SERVICE_KEYS)[number];
 export type ServiceValues = Partial<Record<ServiceKey, number>>;
 export interface ServiceRules {
   value: Record<ServiceKey, number>;
-  /** Whose value it is: the municipality's, the person's, or Plot's suggestion. */
-  source: Record<ServiceKey, { text: string; url?: string; basis: 'guideline' | 'set' | 'suggestion' }>;
+  /** Whose value it is: the Building Code's, the municipality's, the person's, or Plot's suggestion. */
+  source: Record<ServiceKey, { text: string; url?: string; basis: 'code' | 'guideline' | 'set' | 'suggestion' }>;
   town: LoadedRuleset | null;
 }
 export function serviceRules(town: LoadedRuleset | null = null, own: ServiceValues = {}): ServiceRules {
   const value = {} as ServiceRules['value'], source = {} as ServiceRules['source'];
   for (const k of SERVICE_KEYS) {
     const theirs = town?.rules.get(`services.${k}`)?.rule, r = theirs ?? SERVICE_DEFAULTS.rules.get(`design.services.${k}`)!.rule, set = theirs ? undefined : own[k];
+    // The Province sets the least; a figure that asks for no more than the code is the code's.
+    const law = FIRE_CODE.rules.get(`services.${k}`)?.rule, ours = theirs?.value ?? set, stricter = law && ours !== undefined && (law.comparator === 'min' ? ours > law.value! : ours < law.value!);
+    if (law && !stricter) { value[k] = law.value!; source[k] = { text: `${law.citation.document}, ${law.citation.clause}`, ...(law.citation.url ? { url: law.citation.url } : {}), basis: 'code' }; continue; }
     value[k] = set ?? r.value!;
     source[k] = set !== undefined ? { text: 'Set in this project', basis: 'set' } : { text: r.citation.document === 'Plot design default' ? r.citation.document : `${r.citation.document}, ${r.citation.clause}`, ...(r.citation.url ? { url: r.citation.url } : {}), basis: theirs ? 'guideline' : 'suggestion' };
   }
@@ -44,8 +52,8 @@ export const fireCorner = (r: ServiceRules, lane: number): number => cornerRadiu
 /** A pad-mounted transformer: its base, the space kept clear round it, and the way its door faces. */
 export interface TransformerSpot { pad: Polygon; clear: Polygon; door: Pt }
 
-export type ServiceItem = 'fire' | 'fireFace' | 'fireEnd' | 'fireClear' | 'transformer' | 'enclosureYard' | 'enclosureHomes' | 'enclosureLine' | 'enclosureRoof' | 'loadingYard' | 'schoolArea' | 'schoolFrontage' | 'schoolPark' | 'schoolFunded';
-export interface ServiceCheck extends Omit<WasteCheck, 'item' | 'basis'> { item: ServiceItem; basis: WasteCheck['basis'] | 'suggestion' | 'set' }
+export type ServiceItem = 'fire' | 'fireFace' | 'fireEnd' | 'fireTurn' | 'fireRows' | 'fireSlab' | 'fireClear' | 'transformer' | 'enclosureYard' | 'enclosureHomes' | 'enclosureLine' | 'enclosureRoof' | 'loadingYard' | 'schoolArea' | 'schoolFrontage' | 'schoolPark' | 'schoolFunded';
+export interface ServiceCheck extends Omit<WasteCheck, 'item' | 'basis'> { item: ServiceItem; basis: WasteCheck['basis'] | 'code' | 'suggestion' | 'set' }
 export interface BlockServices {
   /** The fire route inside the block; empty where the public streets serve every entrance. */
   fireRoute: Polygon[];
@@ -75,6 +83,8 @@ export interface FireQuery {
   rows: boolean;
   /** The longest lane with one way out, where the layout knows it (m). */
   deadEnd?: number;
+  /** Storeys of the buildings, where the layout knows them. */
+  storeys?: number;
 }
 
 /** Pavement width of a street of this right-of-way in the municipality's cross-sections, or null where none was found. */
@@ -92,24 +102,36 @@ function reachOf(d: Pt, body: Body | undefined, to: (p: Pt) => { d: number; at: 
 export function checkFire(q: FireQuery, r: ServiceRules): Pick<BlockServices, 'fireRoute' | 'fireLines' | 'checks'> {
   const v = r.value, checks: ServiceCheck[] = [], most = v[q.rows ? 'fire.walk' : 'fire.faceMax'], key: ServiceKey = q.rows ? 'fire.walk' : 'fire.faceMax', where = q.rows ? 'walking distance' : 'distance';
   if (!q.doors.length) return { fireRoute: [], fireLines: [], checks };
+  // The code asks for a route to a building over three storeys or over 600 m2; for others its figures are only a suggestion.
+  const over = q.bodies.map((b) => (q.storeys ?? 0) > CODE('storeys') || polygonArea(b) > CODE('area')), applies = over.some(Boolean);
+  const cite = (k: ServiceKey) => { const c = cited(r, k); return c.basis === 'code' && !applies ? { ...c, basis: 'suggestion' as const } : c; };
+  const fails = (k: ServiceKey, bad: boolean, provided: number, count = false): Pick<ServiceCheck, 'violation'> => { const rule = FIRE_CODE.rules.get(`services.${k}`)?.rule; return bad && applies && r.source[k].basis === 'code' && rule ? { violation: count ? { ruleId: rule.id, citation: rule.citation, comparator: 'max', unit: 'count', required: 0, provided, delta: provided } : { ruleId: rule.id, citation: rule.citation, comparator: rule.comparator, unit: rule.unit, required: rule.value!, provided, delta: provided - rule.value! } } : {}; };
   const add = (c: ServiceCheck) => checks.push(c), shapes = q.bodies.map((b): Body => ({ corners: b.outer, core: offset([b], -LOOK) })), bodyOf = q.doors.map((d) => shapes[q.bodies.findIndex((b) => nearest(d.at, [...b.outer, b.outer[0]!]) < 0.1)]);
   const curb = (p: Pt) => { let best = { d: Infinity, at: p }; for (const s of q.streets) { const half = (pavementOf(r, s.width) ?? s.width * PAVED) / 2; s.points.forEach((a, i) => { const b = s.points[i + 1]; if (!b) return; const l2 = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l2)), at = pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t), d = Math.max(0, Math.hypot(p.x - at.x, p.y - at.y) - half); if (d < best.d) best = { d, at }; }); } return best; };
   const byStreet = q.doors.map((d, i) => reachOf(d.at, bodyOf[i], curb)), inner = q.doors.map((_, i) => i).filter((i) => byStreet[i]! > most + 1e-6), farStreet = Math.max(0, ...byStreet.filter((d) => d <= most + 1e-6));
-  const hydrant = `A hydrant is needed within ${n1(v['fire.hydrant'])} m of each building; hydrants are not on the plan.`, note = (): ServiceCheck => ({ item: 'fireClear', label: 'Fire route clearance and hydrants', ...cited(r, 'fire.clear'), status: 'note', text: `Not assessed. ${n1(v['fire.clear'])} m vertical clearance and no more than ${n1(v['fire.slopeChange'])}% change in grade over 15 m along the route. ${hydrant}` });
+  const hydrant = `A hydrant is needed within ${n1(v['fire.hydrant'])} m of each building; hydrants are not on the plan.`, note = (): ServiceCheck => ({ item: 'fireClear', label: 'Fire route clearance and hydrants', ...cite('fire.clear'), status: 'note', text: `Not assessed. ${n1(v['fire.clear'])} m vertical clearance and no more than ${n1(v['fire.slopeChange'])}% change in grade over 15 m along the route. ${hydrant}` });
+  // A long row counts as one building unless firewalls divide it, and its entrances are then held to the distance of any other.
+  const rowsNear = (to: (p: Pt) => number) => {
+    const rows = over.filter(Boolean).length, most15 = v['fire.faceMax'];
+    if (!rows) return;
+    const far15 = q.doors.filter((d) => over[q.bodies.findIndex((b) => nearest(d.at, [...b.outer, b.outer[0]!]) < 0.1)] && to(d.at) > most15 + 1e-6).length;
+    add({ item: 'fireRows', label: 'Rows over 600 m\u00b2 in building area', ...cite('fire.faceMax'), status: far15 ? 'below' : 'meets', text: far15 ? `${plural(rows, 'row is', 'rows are')} over ${CODE('area')} m\u00b2, and ${plural(far15, 'entrance is', 'entrances are')} more than ${n1(most15)} m from a fire route. Firewalls that divide a row into smaller buildings, or shorter rows, would answer this.` : `${plural(rows, 'row is', 'rows are')} over ${CODE('area')} m\u00b2, with every entrance within ${n1(most15)} m of a fire route.` });
+  };
   if (!inner.length) {
-    add({ item: 'fire', label: 'Fire route', ...cited(r, key), status: 'meets', text: `The public street serves every entrance: at most ${n1(farStreet)} m ${where} from the curb, ${n1(most)} m maximum.` });
+    add({ item: 'fire', label: 'Fire route', ...cite(key), status: 'meets', text: `The public street serves every entrance: at most ${n1(farStreet)} m ${where} from the curb, ${n1(most)} m maximum.` });
+    if (q.rows) rowsNear((p) => curb(p).d);
     add(note());
     return { fireRoute: [], fireLines: [], checks };
   }
   if (!q.room?.pavement.length) {
-    add({ item: 'fire', label: 'Fire route', ...cited(r, key), status: 'below', text: `${plural(inner.length, 'entrance is', 'entrances are')} more than ${n1(most)} m from the public street, and the block has no route a fire truck can use.` });
+    add({ item: 'fire', label: 'Fire route', ...cite(key), status: 'below', text: `${plural(inner.length, 'entrance is', 'entrances are')} more than ${n1(most)} m from the public street, and the block has no route a fire truck can use.`, ...fails(key, true, inner.length, true) });
     return { fireRoute: [], fireLines: [], checks };
   }
   const W = v['fire.width'], drive = truckTrip({ pavement: q.room.pavement, gates: q.room.gates, truck: { length: 1, width: W - 2 * PLAY, radius: v['fire.radius'], reverse: 0 }, axis: q.room.axis, places: true });
   const places = drive.places ?? [], near = (p: Pt) => { let k = -1, d = Infinity; places.forEach((x, i) => { const e = (x.at.x - p.x) ** 2 + (x.at.y - p.y) ** 2; if (e < d) { d = e; k = i; } }); return { k, d: Math.max(0, Math.sqrt(d) - W / 2), at: k < 0 ? p : places[k]!.at }; };
   const got = inner.map((i) => { const c = near(q.doors[i]!.at); return { i, k: c.k, d: reachOf(q.doors[i]!.at, bodyOf[i], near) }; }), miss = got.filter((g) => g.d > most + 1e-6), far = Math.max(0, ...got.filter((g) => g.d <= most + 1e-6).map((g) => g.d));
   const size = `A ${n1(W)} m wide route with a ${n1(v['fire.radius'])} m centreline radius`;
-  add({ item: 'fire', label: 'Fire route', ...cited(r, key), status: miss.length ? 'below' : 'meets', text: miss.length ? `${size} leaves ${plural(miss.length, 'entrance', 'entrances')} of ${q.doors.length} beyond the ${n1(most)} m maximum ${where}.` : `${size} serves every entrance the public street does not: at most ${n1(far)} m ${where}, ${n1(most)} m maximum.` });
+  add({ item: 'fire', label: 'Fire route', ...cite(key), status: miss.length ? 'below' : 'meets', text: miss.length ? `${size} leaves ${plural(miss.length, 'entrance', 'entrances')} of ${q.doors.length} beyond the ${n1(most)} m maximum ${where}.` : `${size} serves every entrance the public street does not: at most ${n1(far)} m ${where}, ${n1(most)} m maximum.`, ...fails(key, miss.length > 0, miss.length, true) });
   const lines = [...new Set(got.filter((g) => g.d <= most + 1e-6 && g.k >= 0).map((g) => g.k))].map((k) => places[k]!.trip());
   // Ways to different entrances run a little apart on the same lane, so the route is the pavement round them, out to the curb where lanes meet.
   const strips = lines.flatMap((l) => (l.length > 1 ? bufferLine(l, W / 2) : []));
@@ -117,15 +139,20 @@ export function checkFire(q: FireQuery, r: ServiceRules): Pick<BlockServices, 'f
   if (band.length) {
     // The face with the entrances counts: a drive may pass closer to the end of a building.
     const least = Math.min(...inner.flatMap((i) => band.map((b) => (pointInPolygon(q.doors[i]!.at, b) ? 0 : nearest(q.doors[i]!.at, [...b.outer, b.outer[0]!])))));
-    add({ item: 'fireFace', label: 'Fire route setback from entrances', ...cited(r, 'fire.faceMin'), status: least >= v['fire.faceMin'] - 0.05 ? 'meets' : 'below', text: `${n1(least)} m provided, ${n1(v['fire.faceMin'])} m minimum.` });
+    add({ item: 'fireFace', label: 'Fire route setback from entrances', ...cite('fire.faceMin'), status: least >= v['fire.faceMin'] - 0.05 ? 'meets' : 'below', text: `${n1(least)} m provided, ${n1(v['fire.faceMin'])} m minimum.`, ...fails('fire.faceMin', least < v['fire.faceMin'] - 0.05, least) });
     // A route that loops, or has a second way out, has no dead end.
     const round = q.room.pavement.some((p) => p.holes.length) || q.room.pavement.some((p) => q.room!.gates.filter((g) => nearest(g.at, [...p.outer, p.outer[0]!]) < 1).length > 1);
     // With one way in, the dead end runs from the public street. A T on the way lets a truck turn, and then only the lane past it counts.
     const along = (l: readonly Pt[], from = 0) => l.reduce((s, p, i) => (i > from ? s + Math.hypot(p.x - l[i - 1]!.x, p.y - l[i - 1]!.y) : s), 0), tees = q.room.turns.filter((t) => t.length >= v['fire.turnHead'] - 0.05);
     const whole = round ? q.deadEnd ?? 0 : Math.max(...lines.map((l) => along(l))), after = (l: readonly Pt[]) => along(l, Math.max(0, ...tees.map((t) => { let k = 0, d = W; l.forEach((p, i) => { const e = Math.hypot(p.x - t.at.x, p.y - t.at.y); if (e < d) { d = e; k = i; } }); return k; })));
     const past = round ? whole : Math.max(...lines.map(after)), head = Math.max(0, ...q.room.turns.map((t) => t.length)), most = v['fire.deadEnd'], long = whole > most + 0.5, turned = tees.length > 0, need = `a T with a ${n1(v['fire.turnHead'])} m head or a circle ${n1(v['fire.turnCircle'])} m across`;
-    add({ item: 'fireEnd', label: 'Fire route dead end', ...cited(r, 'fire.deadEnd'), status: long && !(turned && past <= most + 0.5) ? 'below' : 'meets', text: whole < 1 ? 'None: the route has a second way out.' : !long ? `${Math.round(whole)} m, no turnaround needed up to ${n1(most)} m.` : turned ? `${Math.round(whole)} m from the public street, with a turnaround: a T with a ${n1(v['fire.turnHead'])} m head. ${Math.round(past)} m beyond a turnaround, ${n1(most)} m maximum.` : `${Math.round(whole)} m long. Over ${n1(most)} m a turnaround is needed: ${need}. ${turned ? `One is provided, ${Math.round(past)} m from the end.` : head ? `The T provided has a ${n1(head)} m head.` : 'None is provided.'}` });
+    add({ item: 'fireEnd', label: 'Fire route dead end', ...cite('fire.deadEnd'), status: long && !(turned && past <= most + 0.5) ? 'below' : 'meets', text: whole < 1 ? 'None: the route has a second way out.' : !long ? `${Math.round(whole)} m, no turnaround needed up to ${n1(most)} m.` : turned ? `${Math.round(whole)} m from the public street, with a turnaround: a T with a ${n1(v['fire.turnHead'])} m head. ${Math.round(past)} m beyond a turnaround, ${n1(most)} m maximum.` : `${Math.round(whole)} m long. Over ${n1(most)} m a turnaround is needed: ${need}. ${turned ? `One is provided, ${Math.round(past)} m from the end.` : head ? `The T provided has a ${n1(head)} m head.` : 'None is provided.'}`, ...fails('fire.deadEnd', long && !(turned && past <= most + 0.5), turned ? past : whole) });
+    if (long && turned) {
+      const L = v['fire.truck.length'], B = v['fire.truck.width'], ends = lines.map((l) => l.at(-1)!), trip = truckTrip({ pavement: q.room.pavement, gates: q.room.gates, truck: { length: L, width: B, radius: v['fire.radius'], reverse: 0 }, axis: q.room.axis, spots: ends, reach: W, turns: tees.map((t) => ({ at: t.at, along: t.along, head: t.length })) }), out = trip.spots.every(Boolean);
+      add({ item: 'fireTurn', label: 'Fire truck turnaround', ...cite('fire.truck.length'), status: out ? 'meets' : 'below', text: `A ${n1(L)} x ${B.toFixed(2)} m fire truck ${out ? 'turns and exits in forward motion' : 'cannot turn and exit in forward motion'}. No standard gives the size of the turnaround: confirm it with the fire department.` });
+    }
   }
+  if (q.rows) rowsNear((p) => Math.min(curb(p).d, band.length ? near(p).d : Infinity));
   add(note());
   return { fireRoute: band, fireLines: lines, checks };
 }

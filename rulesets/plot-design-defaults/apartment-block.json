@@ -136,6 +136,19 @@
       },
       "status": "open-question",
       "value": 1.2
+    },
+    {
+      "id": "design.apartment.parking.visitor",
+      "title": "Apartments: visitor parking for each home, part of the spaces for each home",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Milton Zoning By-law",
+        "clause": "apartment, resident and visitor parking",
+        "text": "1.0 for residents and 0.20 for visitors, in force in Milton only. Others in force run from about 1.0 to 1.5."
+      },
+      "status": "open-question",
+      "value": 0.2
     }
   ]
 }

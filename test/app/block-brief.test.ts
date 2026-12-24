@@ -21,6 +21,7 @@ import { yieldFromLayout } from '../../src/app/yieldRun.ts';
 import { landUseSchedule } from '../../src/drafting/subdivisionPlan.ts';
 import { findPattern, LAYOUT_DEFAULTS } from '../../src/principles/presets.ts';
 import { fabricRequest, layoutStreets } from '../fabricChecks.ts';
+import { layBrief as lay } from '../layBrief.ts';
 
 const item = (id: string, use: BriefItem['use'], more: Partial<BriefItem> = {}): BriefItem => ({ id, use, count: 1, area: null, ...more });
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -29,13 +30,6 @@ const BRIEF = [item('mu', 'mixed_use', { count: 2 }), item('apt', 'apartment', {
 const layouts = new Map<string, ReturnType<typeof lay>>();
 /** Each style is laid out once for the whole file. */
 const laid = (style: 'hierarchy' | 'grid' | 'cluster') => { if (!layouts.has(style)) layouts.set(style, lay(style, BRIEF)); return layouts.get(style)!; };
-const lay = (style: 'hierarchy' | 'grid' | 'cluster', brief: BriefItem[]) => {
-  const base = layoutStreets([...SAMPLE_SUBURB_SITE], 'propose', 'curvilinear', style, SAMPLE_SUBURB_ACCESS).doc;
-  const ask: Doc = { ...base, brief, openSpace: [], streets: [] }, ids = defaultPresetIds(ask);
-  const r = curvedStreets(ask, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids));
-  const doc: Doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned }, roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea });
-  return { doc, roads, fab: computeFabric(fabricRequest(doc, roads)) };
-};
 
 for (const style of ['hierarchy', 'grid', 'cluster'] as const) {
   describe(`blocks asked for, ${style} style`, () => {

@@ -1,4 +1,4 @@
-const BASIS: Record<string, string> = { none: 'no rule', draft: 'not confirmed', set: 'your value', suggestion: 'suggestion' };
+const BASIS: Record<string, string> = { code: 'Building Code', none: 'no rule', draft: 'not confirmed', set: 'your value', suggestion: 'suggestion' };
 
 /** One check of a block, with whose figure it is and a link to where it was read. */
 export function CheckRow({ check: c, testid }: { check: { label: string; text: string; basis: string; source: string; url?: string }; testid: string }) {

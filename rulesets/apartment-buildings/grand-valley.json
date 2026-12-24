@@ -1,0 +1,209 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "apartment-buildings/grand-valley",
+  "name": "Town of Grand Valley: apartment buildings",
+  "jurisdiction": "Town of Grand Valley, Ontario",
+  "document": "Town of Grand Valley Zoning By-law 2009-10",
+  "sourceVersion": "Office consolidation, October 31, 2026",
+  "sourceUrl": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf",
+  "review": "Read by a separate research session in December 2026 and checked against the page image. A footnote gives a density of 50 homes a hectare; which column it applies to is unclear, so it is not used.",
+  "rules": [
+    {
+      "id": "apartment.height.max",
+      "title": "Apartment building: greatest height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF p. 68)",
+        "text": "Apartment dwelling: maximum height 14.0 m.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'UR'",
+          "value": 14,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Apartment dwelling: maximum height 14.0 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.street",
+      "title": "Apartment building: front yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF p. 68)",
+        "text": "Front yard 6.0 m.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'UR'",
+          "value": 6,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Front yard 6.0 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.sideStreet",
+      "title": "Apartment building: exterior side yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF p. 68)",
+        "text": "Exterior side yard 6.0 m.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'UR'",
+          "value": 6,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Exterior side yard 6.0 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.side",
+      "title": "Apartment building: interior side yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF p. 68)",
+        "text": "Interior side yard 6.0 m.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'UR'",
+          "value": 6,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Interior side yard 6.0 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.rear",
+      "title": "Apartment building: rear yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 5.2.2 (PDF p. 68)",
+        "text": "Rear yard 7.5 m.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'UR'",
+          "value": 7.5,
+          "citation": {
+            "document": "Town of Grand Valley Zoning By-law 2009-10",
+            "clause": "Table 5.2.2 (PDF p. 68)",
+            "text": "Rear yard 7.5 m.",
+            "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.parking.home",
+      "title": "Apartments: resident parking for each home",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 2 (PDF p. 47)",
+        "text": "1 parking space per dwelling unit, and 1 additional visitor parking space per 10 dwelling units.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 1
+    },
+    {
+      "id": "apartment.parking.visitor",
+      "title": "Apartments: visitor parking for each home",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "Table 2 (PDF p. 47)",
+        "text": "1 parking space per dwelling unit, and 1 additional visitor parking space per 10 dwelling units.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.1
+    },
+    {
+      "id": "garage.corner",
+      "title": "Garage ramp: distance from the line of an intersecting street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley Zoning By-law 2009-10",
+        "clause": "PDF p. 44",
+        "text": "A driveway ramp shall be 7.5 m or more from the intersecting street line.",
+        "url": "https://www.townofgrandvalley.ca/media/k1tmnaij/grand-valley-zbl-office-consolidation_oct-31-2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 7.5
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import { PENDING } from '../generators/lots/index.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { BLOCK_LABELS } from './brief.ts';
 import { housesOf } from '../principles/houses.ts';
+import type { Garage } from '../principles/undergroundParking.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import { drawLayout, fillAlpha, fillPolys, hatchPattern, labelBox, mixHex, monoFont, ringPath, worldToScreen } from './draw.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -216,6 +217,26 @@ function drawServices(g: CanvasRenderingContext2D, x: BlockServices, v: View, C:
     g.lineWidth = 1;
     g.beginPath(); ringPath(g, pad.outer, v); g.stroke();
     if (size >= 6) { g.fillStyle = C.ink; g.font = `600 ${size}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('T', at.x, at.y); }
+  }
+  g.restore();
+}
+
+/** The ramp to an underground garage with an arrow the way down, its covered part and the garage below dashed. */
+function drawGarage(g: CanvasRenderingContext2D, x: Garage, v: View, C: Colours) {
+  g.save();
+  g.strokeStyle = C.ink;
+  g.lineWidth = 0.8;
+  g.setLineDash([6, 4]);
+  for (const p of x.outline) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+  for (const r of [x.ramp, ...(x.more ?? [])]) {
+    g.setLineDash([]);
+    fillPolys(g, [r.open], v, mixHex(C.parking, C.ink, 0.25));
+    g.beginPath(); ringPath(g, r.open.outer, v); g.stroke();
+    const long = Math.hypot(r.open.outer[2]!.x - r.open.outer[1]!.x, r.open.outer[2]!.y - r.open.outer[1]!.y), on = (d: number, s = 0) => worldToScreen({ x: r.at.x + r.down.x * d - r.down.y * s, y: r.at.y + r.down.y * d + r.down.x * s }, v);
+    g.beginPath();
+    for (const [k, p] of [on(long * 0.15), on(long * 0.85)].entries()) (k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y));
+    for (const [k, p] of [on(long * 0.85 - 2, 1.2), on(long * 0.85), on(long * 0.85 - 2, -1.2)].entries()) (k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y));
+    g.stroke();
   }
   g.restore();
 }
@@ -443,11 +464,17 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
       ringPath(g, u.outer, v);
       g.stroke();
     }
-    if (flats) fillPolys(g, t.buildings.flatMap((b) => b.front ?? []), v, landFill(C, 'commercial'));
+    if (flats) {
+      fillPolys(g, t.buildings.flatMap((b) => b.front ?? []), v, landFill(C, 'commercial'));
+      // Floors that step back stand paler on the ones below, the higher the paler.
+      const upper = flats.tiers.filter((x) => x.from > 1);
+      for (const x of upper) { fillPolys(g, [x.polygon], v, mixHex(landFill(C, 'apartment'), C.bg, Math.min(0.6, 0.15 + 0.35 * ((x.from - 1) / flats.storeys)))); g.beginPath(); ringPath(g, x.polygon.outer, v); g.stroke(); }
+    }
     drawPlanting(g, land, v, C);
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.doors, v, C.ink);
   }
 
+  if (v.scale >= DEFAULTS.doorScale) for (const b of inside) for (const t of [b.flats, b.town]) if (t?.garage) drawGarage(g, t.garage, v, C);
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) { if (b.waste) drawWaste(g, b.waste, v, C); if (b.services) drawServices(g, b.services, v, C); }
 
   if (v.scale >= DEFAULTS.envelopeScale && s.showEnvelopes !== false) {

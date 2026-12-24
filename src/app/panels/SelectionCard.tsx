@@ -1,3 +1,4 @@
+import { BlockBuilding, GarageFacts } from './BlockBuilding.tsx';
 import { BlockParking } from './BlockParking.tsx';
 import { BlockMix } from './BlockMix.tsx';
 import { BlockPlanting } from './BlockPlanting.tsx';
@@ -133,11 +134,12 @@ export function SelectionCard() {
                 {placed.homes > placed.town.homes + (placed.flats?.homes ?? 0) && <p className="small">{placed.mix ? 'The buildings' : 'The rows'} drawn hold {placed.town.homes + (placed.flats?.homes ?? 0)} homes, fewer than the {placed.homes} you entered.</p>}
                 {(placed.town.shared || placed.town.moreUnderground) && (
                   <label className="field"><span>Parking for homes on walkways</span>
-                    <select value={placed.town.shared?.underground ? 'underground' : ''} data-testid="walkway-parking" onChange={(e) => st().setPlannedParking(placed.id, { walkwayRows: (e.target.value || undefined) as 'underground' | undefined })}>
-                      <option value="">Shared surface spaces</option><option value="underground">Underground</option>
+                    <select value={st().doc.planned.find((p) => p.id === placed.id)?.parking?.level ?? ''} data-testid="walkway-parking" onChange={(e) => st().setPlannedParking(placed.id, { level: (e.target.value || undefined) as 'underground' | undefined })}>
+                      <option value="">Plot decides</option><option value="surface">Shared surface spaces</option><option value="underground">Underground</option>
                     </select>
                   </label>
                 )}
+                <GarageFacts id={placed.id} garage={placed.town.garage} more={placed.town.moreUnderground} />
                 {placed.town.notes.map((n) => <p className="small" key={n}>{n}</p>)}
               </div>
             )}
@@ -145,6 +147,7 @@ export function SelectionCard() {
               ? <p className="small" data-testid="card-walks">{placed.walk.gaps.join(' ')}</p>
               : <dl className="facts"><dt>Walks</dt><dd data-testid="card-walks">All joined to the street</dd></dl>)}
             {placed && <BlockMix key={`${placed.id}-mix`} id={placed.id} use={placed.use} report={placed.mix} />}
+            {placed?.flats && <BlockBuilding key={`${placed.id}-building`} id={placed.id} flats={placed.flats} />}
             {placed && <BlockParking key={placed.id} block={placed} />}
             {placed && <BlockPlanting key={`${placed.id}-planting`} block={placed} />}
             {placed && <BlockWaste key={`${placed.id}-waste`} block={placed} />}

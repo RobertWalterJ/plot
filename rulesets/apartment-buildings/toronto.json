@@ -1,0 +1,194 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "apartment-buildings/toronto",
+  "name": "City of Toronto: apartment buildings, RA zone",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "City of Toronto Zoning By-law 569-2013",
+  "sourceVersion": "As in toronto-569-2013/apartment-zones",
+  "sourceUrl": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm",
+  "review": "The RA zone only. The greatest height, density and coverage are on the zoning map and are not known here: the width of the street sets the height until the person enters one.",
+  "rules": [
+    {
+      "id": "apartment.setback.street",
+      "title": "Apartment building: front yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.70(1)",
+        "text": "The required minimum front yard setback in the RA zone is 6.0 metres.",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RA'",
+          "value": 6,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.70(1)",
+            "text": "The required minimum front yard setback in the RA zone is 6.0 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.side",
+      "title": "Apartment building: interior side yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.70(3), (4)",
+        "text": "Minimum Side Yard Setback",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RA' && (portionHeight > 11.0)",
+          "expr": "7.5 + ceil((portionHeight - 11.0) / 2.0) * 1.0",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.70(4)",
+            "text": "Despite regulation 15.10.40.70(2) and (3), for any portion of an apartment building in the RA zone with a height greater than 11.0 metres, the required minimum rear yard setback and required minimum side yard setbacks for each portion of the building above 11.0 metres in height must be increased by 1.0 metre for each additional 2.0 metres, or part thereof, above 11.0 metres in height.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "zone == 'RA'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.70(3)",
+            "text": "The required minimum side yard setback in the RA zone is 7.5 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        },
+        {
+          "name": "portionHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the top of the storey."
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.rear",
+      "title": "Apartment building: rear yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.70(2), (4)",
+        "text": "Minimum Rear Yard Setback",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RA' && (portionHeight > 11.0)",
+          "expr": "7.5 + ceil((portionHeight - 11.0) / 2.0) * 1.0",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.70(4)",
+            "text": "Despite regulation 15.10.40.70(2) and (3), for any portion of an apartment building in the RA zone with a height greater than 11.0 metres, the required minimum rear yard setback and required minimum side yard setbacks for each portion of the building above 11.0 metres in height must be increased by 1.0 metre for each additional 2.0 metres, or part thereof, above 11.0 metres in height.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "zone == 'RA'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.70(2)",
+            "text": "The required minimum rear yard setback in the RA zone is 7.5 metres.",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        },
+        {
+          "name": "portionHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the top of the storey."
+        }
+      ]
+    },
+    {
+      "id": "apartment.distance",
+      "title": "Apartment buildings: distance between buildings",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Zoning By-law 569-2013",
+        "clause": "15.10.40.80(2)",
+        "text": "Distance Between Residential Buildings on the Same Lot",
+        "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+      },
+      "status": "verified",
+      "cases": [
+        {
+          "when": "zone == 'RA' && (height > 11.0)",
+          "expr": "height",
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.80(2)(B)",
+            "text": "(B) for any portion of the buildings with a height greater than 11.0 metres, a distance equal to the average height of those buildings .",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "zone == 'RA' && (height > 0)",
+          "value": 11,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.80(2)(A)(ii)",
+            "text": "(A) for any portion of the buildings with a height equal to or less than 11.0 metres: ... (ii) 11.0 metres if each main wall has an opening to a dwelling unit",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        },
+        {
+          "when": "zone == 'RA'",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Toronto Zoning By-law 569-2013",
+            "clause": "15.10.40.80(2)(A)(i)",
+            "text": "(A) for any portion of the buildings with a height equal to or less than 11.0 metres: (i) 5.5 metres if there are no openings to dwelling units in the main wall of one or more of the buildings",
+            "url": "https://www.toronto.ca/zoning/bylaw_amendments/ZBL_NewProvision_Chapter15_10.htm"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the building."
+        }
+      ]
+    }
+  ]
+}

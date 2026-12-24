@@ -127,6 +127,10 @@ export interface SitePlanSheetInput {
   /** The fire route, and a transformer with its clear space. */
   services?: { fireRoute: Polygon[]; transformer?: { pad: Polygon; clear: Polygon } };
   collection?: { route: Pt[]; enclosures: { pad: Polygon; bins: Polygon[] }[]; setouts: Polygon[]; storage: Polygon[]; loading: Polygon[] };
+  /** An underground garage: its outline, and each ramp with an arrow down it. */
+  garage?: { outline: Polygon[]; ramps: { open: Polygon; covered: Polygon; from: Pt; to: Pt; head: Pt[]; label: string }[] };
+  /** Outlines of the floors that stand back from the ones below. */
+  upperFloors?: Polygon[];
   /** Further statistics rows (zoning values the user enters, GFA by use, and so on). */
   extraRows?: StatRow[];
   tgs?: boolean | TgsRow[];
@@ -389,6 +393,17 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
       legend.add({ id: 'transformer', label: 'TRANSFORMER (T) AND CLEAR SPACE (DASHED)', swatch: { kind: 'outline', layer: 'sidewalks' } });
     }
   }
+  if (input.garage) {
+    const { outline, ramps } = input.garage;
+    for (const p of outline) s.polygon('envelopes', p);
+    for (const r of ramps) { s.polygon('sidewalks', r.open); s.polygon('envelopes', r.covered); s.line('sidewalks', r.from, r.to); for (const w of r.head) s.line('sidewalks', w, r.to); s.text('sidewalks', ringCentroidLocal(r.open.outer), r.label, hL * 0.7, { align: 'center' }); }
+    legend.add({ id: 'garage', label: 'UNDERGROUND GARAGE BELOW (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
+    legend.add({ id: 'ramp', label: 'GARAGE RAMP, ARROW DOWN', swatch: { kind: 'outline', layer: 'sidewalks' } });
+  }
+  if (input.upperFloors?.length) {
+    for (const p of input.upperFloors) s.polygon('envelopes', p);
+    legend.add({ id: 'upper', label: 'UPPER FLOORS STEPPED BACK (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
+  }
   if (input.collection) {
     const { route, enclosures, setouts, storage, loading } = input.collection;
     for (const p of loading) { s.polygon('parkStalls', p); s.text('parkStalls', ringCentroidLocal(p.outer), 'LOADING', hL * 0.7, { align: 'center' }); }
@@ -456,16 +471,16 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
     const size = hL * (bld.units?.length ? 1.2 : 1);
     s.polygon(layer, bld.footprint);
     if (status === 'proposed') {
-      // The hatch stops round the label of a townhouse row, so it can be read.
+      // The hatch stops round the label of a building, so it can be read.
       const u = { x: Math.cos(ra), y: Math.sin(ra) }, w = Math.max(...lines.map((x) => textWidth(x, size))) * 0.6 + hL * 0.6, h = hL * 0.75 * lines.length + hL * 0.4;
       const corner = (i: number, j: number) => ({ x: c.x + u.x * w * i - u.y * h * j, y: c.y + u.y * w * i + u.x * h * j });
       const clear = polygon([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)]);
-      for (const part of bld.units?.length ? difference([bld.footprint], [clear]) : [bld.footprint]) hatchPolygon(s, 'hatchBuilding', part, mm(2), 45);
+      for (const part of bld.label ? difference([bld.footprint], [clear]) : [bld.footprint]) hatchPolygon(s, 'hatchBuilding', part, mm(2), 45);
       legend.add({ id: 'bldg', label: m && !input.buildings ? 'PROPOSED BUILDING ENVELOPE (HATCHED)' : 'PROPOSED BUILDING (HATCHED)', swatch: { kind: 'hatch', layer: 'hatchBuilding', outline: 'buildings', angle: 45 } });
     } else if (status === 'existing') legend.add({ id: 'exist', label: 'EXISTING BUILDING', swatch: { kind: 'outline', layer: 'buildings' } });
     else legend.add({ id: 'demo', label: 'EXISTING BUILDING TO BE DEMOLISHED (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
     for (const u of bld.units ?? []) s.polygon('buildings', u);
-    if (bld.units?.length) legend.add({ id: 'party', label: 'DIVISION BETWEEN HOMES', swatch: { kind: 'line', layer: 'buildings' } });
+    if (bld.units?.length) legend.add({ id: 'party', label: 'DIVISION BETWEEN UNITS', swatch: { kind: 'line', layer: 'buildings' } });
     lines.forEach((t, i) => { const k = hL * 1.5 * (lines.length / 2 - i - 0.5); s.text('buildings', { x: c.x - Math.sin(ra) * k, y: c.y + Math.cos(ra) * k }, t, size, { align: 'center', rotation: rot }); });
     for (const { at, out } of bld.doors ?? []) {
       const r = mm(1.6), side = { x: -out.y * r * 0.5, y: out.x * r * 0.5 }, base = { x: at.x + out.x * r, y: at.y + out.y * r };

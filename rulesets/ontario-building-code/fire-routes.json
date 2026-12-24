@@ -1,0 +1,166 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "ontario-building-code/fire-routes",
+  "name": "Ontario Building Code: fire access routes",
+  "jurisdiction": "Province of Ontario",
+  "document": "2024 Ontario Building Code Compendium, Part 3",
+  "sourceVersion": "2024",
+  "sourceUrl": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility",
+  "review": "Read by a separate research session on 2026-12-24, with the article of each value. The least the Province asks for: a municipality or its fire department can ask for more. The code asks for a turnaround on a long dead end and gives no size for it.",
+  "rules": [
+    {
+      "id": "services.fire.storeys",
+      "title": "Building height above which a fire route is needed",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.2.5.4",
+        "text": "A fire route is needed for a building over 3 storeys in building height or over 600 m2 in building area.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "services.fire.area",
+      "title": "Building area above which a fire route is needed",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.2.5.4",
+        "text": "A fire route is needed for a building over 3 storeys in building height or over 600 m2 in building area.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 600
+    },
+    {
+      "id": "services.fire.width",
+      "title": "Fire route width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.2.5.6(1)(a)",
+        "text": "Clear width of not less than 6 m, unless less is shown to be satisfactory.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 6
+    },
+    {
+      "id": "services.fire.radius",
+      "title": "Fire route centreline radius",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.2.5.6(1)(b)",
+        "text": "Centreline radius of not less than 12 m.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 12
+    },
+    {
+      "id": "services.fire.clear",
+      "title": "Fire route vertical clearance",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.2.5.6(1)(c)",
+        "text": "Overhead clearance of not less than 5 m.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 5
+    },
+    {
+      "id": "services.fire.slopeChange",
+      "title": "Fire route: change in grade",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.2.5.6(1)(d)",
+        "text": "Change of gradient of not more than 1 in 12.5 over a minimum distance of 15 m.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 8
+    },
+    {
+      "id": "services.fire.deadEnd",
+      "title": "Fire route dead end without a turnaround",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.2.5.6(1)(f)",
+        "text": "Turnaround facilities for any dead-end portion of the route more than 90 m long.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 90
+    },
+    {
+      "id": "services.fire.faceMin",
+      "title": "Fire route to the main entrance: least distance",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.2.5.5(1)",
+        "text": "Not less than 3 m and not more than 15 m from the closest portion of the route to the main entrance and each access opening, measured horizontally.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "services.fire.faceMax",
+      "title": "Fire route to the main entrance: greatest distance",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.2.5.5(1)",
+        "text": "Not less than 3 m and not more than 15 m from the closest portion of the route to the main entrance and each access opening, measured horizontally.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 15
+    },
+    {
+      "id": "services.fire.walk",
+      "title": "Fire truck to the building: longest path",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.2.5.5(2)",
+        "text": "Path of travel from the fire department vehicle to the building of not more than 45 m.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 45
+    },
+    {
+      "id": "services.fire.hydrant",
+      "title": "Hydrant to the fire truck to the building: longest path",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.2.5.5(2)",
+        "text": "Path of travel from a hydrant to the vehicle, plus from the vehicle to the building, of not more than 90 m, where there is no fire department connection.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 90
+    }
+  ]
+}

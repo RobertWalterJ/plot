@@ -1,0 +1,365 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "apartment-buildings/kitchener",
+  "name": "City of Kitchener: apartment buildings",
+  "jurisdiction": "City of Kitchener, Ontario",
+  "document": "City of Kitchener Zoning By-law 2019-051",
+  "sourceVersion": "Published text read on 2026-12-23",
+  "sourceUrl": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf",
+  "review": "Read by a separate research session in December 2026, with the page of each value. RES-7 gives a least height of 14.0 m and no greatest one.",
+  "rules": [
+    {
+      "id": "apartment.height.max",
+      "title": "Apartment building: greatest height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Table 7-6",
+        "text": "Multiple dwelling, maximum building height: RES-5 11.0 m (3 storeys); RES-6 25.0 m (8 storeys).",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RES-5'",
+          "value": 11,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Multiple dwelling, maximum building height: RES-5 11.0 m (3 storeys); RES-6 25.0 m (8 storeys).",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-6'",
+          "value": 25,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Multiple dwelling, maximum building height: RES-5 11.0 m (3 storeys); RES-6 25.0 m (8 storeys).",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.street",
+      "title": "Apartment building: front yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Table 7-6",
+        "text": "Front or exterior side yard: RES-5 4.5 m; RES-6 and RES-7 3.0 m.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RES-5'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Front or exterior side yard: RES-5 4.5 m; RES-6 and RES-7 3.0 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-6'",
+          "value": 3,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Front or exterior side yard: RES-5 4.5 m; RES-6 and RES-7 3.0 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-7'",
+          "value": 3,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Front or exterior side yard: RES-5 4.5 m; RES-6 and RES-7 3.0 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.sideStreet",
+      "title": "Apartment building: exterior side yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Table 7-6",
+        "text": "Front or exterior side yard: RES-5 4.5 m; RES-6 and RES-7 3.0 m.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RES-5'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Front or exterior side yard: RES-5 4.5 m; RES-6 and RES-7 3.0 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-6'",
+          "value": 3,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Front or exterior side yard: RES-5 4.5 m; RES-6 and RES-7 3.0 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-7'",
+          "value": 3,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Front or exterior side yard: RES-5 4.5 m; RES-6 and RES-7 3.0 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.side",
+      "title": "Apartment building: interior side yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Table 7-6",
+        "text": "Interior side yard: RES-5 3.0 m; RES-6 and RES-7 4.5 m.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RES-5'",
+          "value": 3,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Interior side yard: RES-5 3.0 m; RES-6 and RES-7 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-6'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Interior side yard: RES-5 3.0 m; RES-6 and RES-7 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-7'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Interior side yard: RES-5 3.0 m; RES-6 and RES-7 4.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.rear",
+      "title": "Apartment building: rear yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Table 7-6",
+        "text": "Rear yard 7.5 m.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RES-5'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Rear yard 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-6'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Rear yard 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-7'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Rear yard 7.5 m.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.fsr",
+      "title": "Apartment building: greatest floor space ratio",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Table 7-6",
+        "text": "Maximum floor space ratio: RES-5 0.6; RES-6 2.0; RES-7 4.0.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'RES-5'",
+          "value": 0.6,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Maximum floor space ratio: RES-5 0.6; RES-6 2.0; RES-7 4.0.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-6'",
+          "value": 2,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Maximum floor space ratio: RES-5 0.6; RES-6 2.0; RES-7 4.0.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RES-7'",
+          "value": 4,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 7-6",
+            "text": "Maximum floor space ratio: RES-5 0.6; RES-6 2.0; RES-7 4.0.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%207%20-%20residential%20(res)%20zones//Section%207.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.parking.home",
+      "title": "Apartments: resident parking for each home",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Table 5-5",
+        "text": "Multiple dwelling, all other zones: 1.0 space per unit.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%205%20-%20parking,%20loading,%20and%20stacking//Section%205.pdf"
+      },
+      "status": "transcribed",
+      "value": 1
+    },
+    {
+      "id": "apartment.parking.visitor",
+      "title": "Apartments: visitor parking for each home",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener Zoning By-law 2019-051",
+        "clause": "Table 5-5",
+        "text": "Visitor parking: 0.15 per unit for 5 to 80 units; 0.1 for 81 or more.",
+        "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%205%20-%20parking,%20loading,%20and%20stacking//Section%205.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "homes <= 80",
+          "value": 0.15,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 5-5",
+            "text": "0.15 per unit for 5 to 80 units.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%205%20-%20parking,%20loading,%20and%20stacking//Section%205.pdf"
+          }
+        },
+        {
+          "when": "homes > 80",
+          "value": 0.1,
+          "citation": {
+            "document": "City of Kitchener Zoning By-law 2019-051",
+            "clause": "Table 5-5",
+            "text": "0.1 per unit for 81 units or more.",
+            "url": "https://app2.kitchener.ca/appdocs/Zonebylaw2019/publishedcurrenttext/section%205%20-%20parking,%20loading,%20and%20stacking//Section%205.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "unit": "count",
+          "description": "Homes in the building."
+        }
+      ]
+    }
+  ]
+}

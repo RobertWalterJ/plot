@@ -1,0 +1,243 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/apartment-form",
+  "name": "Plot: apartment building form",
+  "jurisdiction": "Plot design defaults, not law",
+  "document": "Plot design defaults and City of Toronto guidelines",
+  "sourceVersion": "December 2026",
+  "sourceUrl": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf",
+  "review": "Used where the municipality has no rule of its own. The Toronto guidelines are advice, in Toronto too: a building outside them is noted, never failed.",
+  "rules": [
+    {
+      "id": "design.form.storey",
+      "title": "Apartments: height of a storey",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Building form",
+        "text": "Floor to floor, a home above the ground floor."
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "design.form.ground",
+      "title": "Apartments: height of a ground floor with shops",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.6(a), p. 82 (PDF p. 88)",
+        "text": "Ground floor heights should be a minimum of 4.5 metres (floor to floor, measured from average grade) to accommodate retail uses and provide sufficient clearance for trucks into internal spaces of a building.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 4.5
+    },
+    {
+      "id": "design.form.height",
+      "title": "Apartments: greatest height, by the width of the street",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.1(a), p. 50 (PDF p. 56)",
+        "text": "The Official Plan states that “mid-rise buildings will be designed to have heights generally no greater than the width of the right-of-way that it fronts onto”. a. Mid-rise building scale is contextual and maximum building height corresponds to the right-of-way (ROW) width ranging from 5 storeys (16.5m) up to 14 storeys (45m).",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "expr": "min(rowWidth, 45)",
+      "inputs": [
+        {
+          "name": "rowWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Width of the street the building faces."
+        }
+      ]
+    },
+    {
+      "id": "design.form.streetwall",
+      "title": "Apartments: greatest height of the wall at the street",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.2.2(d), p. 55 (PDF p. 61)",
+        "text": "In the absence of an existing or planned streetwall height context, provide a streetwall height between 3 storeys (10.5m) and 80% of the adjacent street right-of-way width, up to a limit of 8 storeys (25.5m) in height.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "expr": "min(0.8 * rowWidth, 25.5)",
+      "inputs": [
+        {
+          "name": "rowWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Width of the street the building faces."
+        }
+      ]
+    },
+    {
+      "id": "design.form.step.front",
+      "title": "Apartments: step-back above the wall at the street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.2.2(g), p. 55 (PDF p. 61)",
+        "text": "The minimum dimension of the pedestrian perception step-back above the streetwall height should be no less than 3.0 metres to maintain the legibility and prominence of the streetwall and create opportunities for terraces and balconies above of a sufficient depth.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "design.form.step.rear",
+      "title": "Apartments: step-back at the rear above 20 m",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.3.1(c), p. 63 (PDF p. 69)",
+        "text": "For mid-rise buildings with heights greater than 20 metres (6 storeys), a 2.5-metre stepback should be provided along the rear of the building,",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.5
+    },
+    {
+      "id": "design.form.step.rearFrom",
+      "title": "Apartments: height above which the rear steps back",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Mid-Rise Building Design Guidelines (2024)",
+        "clause": "3.3.1(c), p. 63 (PDF p. 69)",
+        "text": "For mid-rise buildings with heights greater than 20 metres (6 storeys), a 2.5-metre stepback should be provided along the rear of the building,",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "transcribed",
+      "value": 20
+    },
+    {
+      "id": "design.form.tower.step",
+      "title": "Tower: step-back from the base",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.2.2(b), p. 51",
+        "text": "Step back the tower, including balconies, 3 metres or greater from the face of the base building, along all street, park, and open space frontages (including publicly accessible or private shared open space and rooftop amenity within the site).",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "design.form.tower.plate",
+      "title": "Tower: largest floor",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.2.1, p. 50",
+        "text": "Limit the tower floor plate to 750 square metres or less per floor, including all built area within the building, but excluding balconies.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 750
+    },
+    {
+      "id": "design.form.tower.apart",
+      "title": "Tower: distance between towers",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.2.3, p. 52",
+        "text": "Provide separation distance between towers on the same site of 25 metres or greater, measured from the exterior wall of the buildings, excluding balconies.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 25
+    },
+    {
+      "id": "design.form.tower.lotLine",
+      "title": "Tower: distance from side and rear lot lines",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.2.3, p. 52",
+        "text": "Setback tall building towers 12.5 metres or greater from the side and rear property lines or centre line of an abutting lane.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 12.5
+    },
+    {
+      "id": "design.form.podium.least",
+      "title": "Base of a tower: least height",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.1.1(b), p. 42",
+        "text": "In the absence of a consistent streetwall height context, provide a minimum base building height between 10.5 metres and 80% of the adjacent street right-of-way width (A), up to a limit of 24 metres* in height.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "value": 10.5
+    },
+    {
+      "id": "design.form.podium.most",
+      "title": "Base of a tower: greatest height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto Tall Building Design Guidelines (adopted by City Council, May 2013)",
+        "clause": "3.1.1(b), p. 42",
+        "text": "In the absence of a consistent streetwall height context, provide a minimum base building height between 10.5 metres and 80% of the adjacent street right-of-way width (A), up to a limit of 24 metres* in height.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/01/96ea-cityplanning-tall-buildings-may2013-final-AODA.pdf"
+      },
+      "status": "transcribed",
+      "expr": "min(0.8 * rowWidth, 24)",
+      "inputs": [
+        {
+          "name": "rowWidth",
+          "type": "number",
+          "unit": "m",
+          "description": "Width of the street the building faces."
+        }
+      ]
+    },
+    {
+      "id": "design.form.podium.depth",
+      "title": "Base of a tower: depth",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Building form",
+        "text": "Deep enough for a tower floor of about 25 m behind the step-back at the street."
+      },
+      "status": "transcribed",
+      "value": 28
+    },
+    {
+      "id": "design.form.least",
+      "title": "Apartments: least width and depth of a floor above a step-back",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Building form",
+        "text": "A floor narrower than this cannot hold a corridor with homes."
+      },
+      "status": "transcribed",
+      "value": 12
+    }
+  ]
+}

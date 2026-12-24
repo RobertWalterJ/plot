@@ -15,14 +15,14 @@ export function ServiceDefaults() {
   return (
     <details data-testid="service-defaults">
       <summary>Site service defaults</summary>
-      <p className="muted small">Suggested values for fire routes, transformers and school sites. The municipality{'\u2019'}s own value applies where one was found.</p>
+      <p className="muted small">Suggested values for fire routes, transformers and school sites. The municipality{'\u2019'}s own value applies where one was found. Fire routes are never less than the Ontario Building Code asks: enter a value only where the fire department asks for more.</p>
       <div className="grid2">
         {SHOWN.map((k) => {
           const rule = SERVICE_DEFAULTS.rules.get(`design.services.${k}`)!.rule, theirs = r.source[k].basis === 'guideline';
           return (
             <label className="field" key={k} title={theirs ? r.source[k].text : rule.citation.text}>
               <span>{rule.title} ({rule.unit === 'm2' ? 'm\u00b2' : rule.unit})</span>
-              <input type="number" min={0} step="any" disabled={theirs} value={theirs ? r.value[k] : principles.services[k] ?? ''} placeholder={String(rule.value)} data-testid={`service-${k}`} onChange={(e) => { const v = Number(e.target.value); set(k, v > 0 ? v : undefined); }} />
+              <input type="number" min={0} step="any" disabled={theirs} value={theirs ? r.value[k] : principles.services[k] ?? ''} placeholder={String(r.source[k].basis === 'code' ? r.value[k] : rule.value)} data-testid={`service-${k}`} onChange={(e) => { const v = Number(e.target.value); set(k, v > 0 ? v : undefined); }} />
             </label>
           );
         })}

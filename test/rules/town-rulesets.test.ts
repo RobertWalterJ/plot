@@ -17,7 +17,7 @@ const type = (kind: Typology['kind'], zone: string): Typology => ({ id: kind, ki
 
 describe('the list of municipalities', () => {
   it('names only files that exist, and by-laws only for municipalities in the list', () => {
-    for (const t of index.towns) for (const part of ['planting', 'waste', 'loading', 'services']) if (t[part]) expect(existsSync(`rulesets/${t[part]}.json`), `${t.id} ${part}`).toBe(true);
+    for (const t of index.towns) for (const part of ['planting', 'waste', 'loading', 'services', 'apartments']) if (t[part]) expect(existsSync(`rulesets/${t[part]}.json`), `${t.id} ${part}`).toBe(true);
     for (const p of index.presets) if (p.town) expect(index.towns.some((t) => t.id === p.town), p.id).toBe(true);
   });
 

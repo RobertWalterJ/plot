@@ -27,7 +27,8 @@ import { loadExportSettings, persistExportSettings, type ExportSettings } from '
 import { applyHouseStyle, applyPattern, blocksOnStreets, curvedStreets, gridStreets } from './pattern.ts';
 import { cleanMix, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
-import { cleanParking, editItem, removeItem, splitBlock, type BriefItem } from './brief.ts';
+import type { BuildingEdit } from '../principles/apartmentBlock.ts';
+import { cleanBuilding, cleanParking, editItem, removeItem, splitBlock, type BriefItem } from './brief.ts';
 import type { BlockUse } from '../principles/blocks.ts';
 import { HOUSE_STYLES, findPattern } from '../principles/presets.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -339,6 +340,7 @@ interface Store {
   setPlannedUse: (id: string, use: BlockUse) => void;
   /** The parking of one placed block; null gives it back to Plot. */
   setPlannedParking: (id: string, patch: ParkingEdit | null) => void;
+  setPlannedBuilding: (id: string, patch: BuildingEdit) => void;
   /** A block's own building or lot mix; null goes back to the block's use, or to its share of the site's mix. */
   setBlockMix: (id: string, mix: BlockMix | null) => void;
   /** Makes a lot a park block, which counts as parkland conveyed. */
@@ -773,6 +775,9 @@ export const useStore = create<Store>((set, get) => ({
   },
   setPlannedParking: (id, patch) => {
     get().run('Block parking', { planned: get().doc.planned.map((p) => { if (p.id !== id) return p; const { parking, ...rest } = p, next = patch && cleanParking({ ...parking, ...patch }); return next ? { ...rest, parking: next } : rest; }) }, `planned-parking:${id}`);
+  },
+  setPlannedBuilding: (id, patch) => {
+    get().run('Apartment building', { planned: get().doc.planned.map((p) => { if (p.id !== id) return p; const { building, ...rest } = p, next = cleanBuilding({ ...building, ...patch }); return next ? { ...rest, building: next } : rest; }) }, `planned-building:${id}`);
   },
   setBlockMix: (id, mix) => {
     const { doc } = get(), next = cleanMix(mix), key = `block-mix:${id}`;

@@ -10,6 +10,7 @@ import { townhouseDepths, townhouseForm, townhouseParams } from '../principles/t
 import { BLOCK_USES, type BlockAsk, type BlockUse, type PlacedBlock } from '../principles/blocks.ts';
 import { cleanMix, isMixUse, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
+import type { BuildingEdit } from '../principles/apartmentBlock.ts';
 import { TRAFFIC_DEFAULTS } from '../principles/trafficDefaults.ts';
 import { loadRuleset, resolve } from '../rules/index.ts';
 import { estimatePond, type PondEstimate } from '../stormwater/pondSize.ts';
@@ -35,7 +36,7 @@ export interface BriefItem {
 }
 
 /** A block placed for the brief. */
-export interface PlannedBlock { id: string; item: string; use: BlockUse; ring: Ring; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit; /** The person's own building mix; blank, the block is all of its use. */ mix?: BlockMix }
+export interface PlannedBlock { id: string; item: string; use: BlockUse; ring: Ring; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit; /** The zone and storeys the person set for an apartment building. */ building?: BuildingEdit; /** The person's own building mix; blank, the block is all of its use. */ mix?: BlockMix }
 
 export const BLOCK_LABELS: Record<BlockUse, string> = {
   commercial: 'Shops', mixed_use: 'Mixed use', apartment: 'Apartments', stacked_townhouse: 'Stacked townhouses', back_to_back_townhouse: 'Back-to-back townhouses',
@@ -134,10 +135,17 @@ export function blockAsks(brief: readonly BriefItem[], support?: number, siteAre
 
 /** A parking setting read back or typed in: only what is valid, or undefined where nothing is set. */
 export function cleanParking(raw: unknown): ParkingEdit | undefined {
-  const p = (raw ?? {}) as ParkingEdit, out: ParkingEdit = {
+  const p = (raw ?? {}) as ParkingEdit & { walkwayRows?: string }, level = p.level ?? (p.walkwayRows === 'underground' ? 'underground' : undefined), out: ParkingEdit = {
     ...(Number.isFinite(p.spaces) && p.spaces! >= 0 ? { spaces: Math.round(p.spaces!) } : {}),
-    ...(p.place === 'behind' || p.place === 'beside' ? { place: p.place } : {}), ...(p.drive === 'front' || p.drive === 'side' ? { drive: p.drive } : {}), ...(p.favour === 'parking' ? { favour: p.favour } : {}), ...(p.truck === 'none' ? { truck: p.truck } : {}), ...(p.walkwayRows === 'underground' ? { walkwayRows: p.walkwayRows } : {}),
+    ...(p.place === 'behind' || p.place === 'beside' ? { place: p.place } : {}), ...(p.drive === 'front' || p.drive === 'side' ? { drive: p.drive } : {}), ...(p.favour === 'parking' ? { favour: p.favour } : {}), ...(p.truck === 'none' ? { truck: p.truck } : {}), ...(level === 'surface' || level === 'underground' ? { level } : {}), ...(Number.isFinite(p.uplift) && p.uplift! >= 0 ? { uplift: p.uplift! } : {}),
   };
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** The most storeys a person may enter: a slip of the keyboard, not a planning limit. */
+const STOREYS_MOST = 60;
+export function cleanBuilding(raw: unknown): BuildingEdit | undefined {
+  const p = (raw ?? {}) as BuildingEdit, out: BuildingEdit = { ...(typeof p.zone === 'string' && p.zone ? { zone: p.zone } : {}), ...(Number.isFinite(p.storeys) && p.storeys! >= 1 ? { storeys: Math.min(STOREYS_MOST, Math.round(p.storeys!)) } : {}) };
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -145,9 +153,9 @@ export function cleanParking(raw: unknown): ParkingEdit | undefined {
 export function keepParking(before: readonly PlannedBlock[], after: readonly PlannedBlock[]): PlannedBlock[] {
   const nth = (list: readonly PlannedBlock[], i: number) => list.slice(0, i).filter((q) => q.item === list[i]!.item).length;
   return after.map((b, i) => {
-    if (b.parking || b.mix || before.some((q) => q.id === b.id)) return b;
+    if (b.parking || b.building || b.mix || before.some((q) => q.id === b.id)) return b;
     const was = before.filter((q) => q.item === b.item && q.use === b.use)[nth(after, i)];
-    return was?.parking || was?.mix ? { ...b, ...(was.parking ? { parking: was.parking } : {}), ...(was.mix ? { mix: was.mix } : {}) } : b;
+    return was?.parking || was?.building || was?.mix ? { ...b, ...(was.parking ? { parking: was.parking } : {}), ...(was.building ? { building: was.building } : {}), ...(was.mix ? { mix: was.mix } : {}) } : b;
   });
 }
 
@@ -258,6 +266,6 @@ export function sanitisePlanned(raw: unknown): PlannedBlock[] {
   return raw.flatMap((x): PlannedBlock[] => {
     const p = x as Partial<PlannedBlock> | null;
     if (!p || typeof p.id !== 'string' || typeof p.item !== 'string' || !isUse(p.use) || !Array.isArray(p.ring) || p.ring.length < 3 || !p.ring.every(isPt)) return [];
-    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}), ...(isMixUse(p.use) && cleanMix(p.mix) ? { mix: cleanMix(p.mix)! } : {}) }];
+    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}), ...(cleanBuilding(p.building) ? { building: cleanBuilding(p.building)! } : {}), ...(isMixUse(p.use) && cleanMix(p.mix) ? { mix: cleanMix(p.mix)! } : {}) }];
   });
 }

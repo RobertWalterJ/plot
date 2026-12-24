@@ -1,0 +1,259 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "apartment-buildings/clarington",
+  "name": "Municipality of Clarington: apartment buildings",
+  "jurisdiction": "Municipality of Clarington, Ontario",
+  "document": "Municipality of Clarington Zoning By-law 84-63",
+  "sourceVersion": "Consolidation read on 2026-12-23",
+  "sourceUrl": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf",
+  "review": "Read by a separate research session in December 2026, with the page of each value.",
+  "rules": [
+    {
+      "id": "apartment.height.max",
+      "title": "Apartment building: greatest height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "s. 15.2 g.",
+        "text": "Maximum building height 12 m.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "transcribed",
+      "notes": "A taller building is allowed with yards larger in proportion; Plot does not work that out.",
+      "cases": [
+        {
+          "when": "zone == 'R4'",
+          "value": 12,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "s. 15.2 g.",
+            "text": "Maximum building height 12 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.street",
+      "title": "Apartment building: front yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "s. 15.2",
+        "text": "All yards 7.5 m.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'R4'",
+          "value": 7.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "s. 15.2",
+            "text": "All yards 7.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.sideStreet",
+      "title": "Apartment building: exterior side yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "s. 15.2",
+        "text": "All yards 7.5 m.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'R4'",
+          "value": 7.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "s. 15.2",
+            "text": "All yards 7.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.side",
+      "title": "Apartment building: interior side yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "s. 15.2",
+        "text": "All yards 7.5 m.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'R4'",
+          "value": 7.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "s. 15.2",
+            "text": "All yards 7.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.setback.rear",
+      "title": "Apartment building: rear yard",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "s. 15.2",
+        "text": "All yards 7.5 m.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'R4'",
+          "value": 7.5,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "s. 15.2",
+            "text": "All yards 7.5 m.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.coverage",
+      "title": "Apartment building: greatest lot coverage",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "s. 15.2 e.",
+        "text": "Maximum lot coverage 40 percent.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'R4'",
+          "value": 40,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "s. 15.2 e.",
+            "text": "Maximum lot coverage 40 percent.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.density",
+      "title": "Apartments: most homes on a hectare",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "s. 15.2",
+        "text": "Maximum density 80 units per hectare.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "transcribed",
+      "cases": [
+        {
+          "when": "zone == 'R4'",
+          "value": 80,
+          "citation": {
+            "document": "Municipality of Clarington Zoning By-law 84-63",
+            "clause": "s. 15.2",
+            "text": "Maximum density 80 units per hectare.",
+            "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+          }
+        }
+      ],
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "id": "apartment.parking.home",
+      "title": "Apartments: resident parking for each home",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "s. 3.16",
+        "text": "1 bedroom apartment, 1 space per unit; 2 bedroom, 1.25; 3 or more bedrooms, 1.5.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Plot uses the rate for two bedrooms.",
+      "value": 1.25
+    },
+    {
+      "id": "apartment.parking.visitor",
+      "title": "Apartments: visitor parking for each home",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Municipality of Clarington Zoning By-law 84-63",
+        "clause": "s. 3.16",
+        "text": "0.25 visitor spaces per unit.",
+        "url": "https://www.clarington.net/media/hq0jc0up/zoning-by-law-84-63-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.25
+    }
+  ]
+}

@@ -1,23 +1,34 @@
 import { useState } from 'react';
 import { useStore } from '../store.ts';
+import { GarageFacts } from './BlockBuilding.tsx';
 import type { PlacedBrief } from '../subdivide.ts';
 
 const n0 = (v: number) => Math.round(v).toLocaleString('en-CA');
 
 /** The parking of a shops or apartment block: what is drawn, and the person's own settings. The layout reruns on each. */
 export function BlockParking({ block }: { block: PlacedBrief }) {
-  const own = useStore((s) => s.doc.planned.find((p) => p.id === block.id)?.parking), set = useStore((s) => s.setPlannedParking), lot = block.shops ?? block.flats;
+  const own = useStore((s) => s.doc.planned.find((p) => p.id === block.id)?.parking), set = useStore((s) => s.setPlannedParking), flats = block.flats, lot = block.shops ?? flats;
   // Open while the person works in it, even when a box is cleared to type a new number.
   const [open, setOpen] = useState(!!own);
   // The parking behind a main street is drawn to the depth of its court, so there is a count and nothing to set.
   if (!lot) return block.plan?.stalls.length ? <dl className="facts"><dt>Parking behind</dt><dd data-testid="main-parking">{n0(block.plan.stalls.length)} spaces</dd></dl> : null;
-  const notes = [...lot.editNotes, ...(own ? lot.notes : [])];
+  const notes = [...lot.editNotes, ...(own || flats?.garage || flats?.moreUnderground ? lot.notes : [])];
   return (
     <div data-testid="card-parking">
       <dl className="facts">
-        <dt>Parking</dt><dd data-testid="parking-count">{n0(lot.stalls.length)} spaces, {n0(lot.spacesNeeded)} needed</dd>
+        <dt>Parking</dt><dd data-testid="parking-count">{n0(lot.stalls.length)} {flats?.garage ? 'surface spaces' : 'spaces'}, {n0(flats?.surfaceNeeded ?? lot.spacesNeeded)} needed</dd>
         <dt>Accessible</dt><dd>{lot.accessible.length}</dd>
       </dl>
+      {flats && (
+        <>
+          <label className="field"><span>Resident parking</span>
+            <select value={own?.level ?? ''} data-testid="parking-level" onChange={(e) => set(block.id, { level: (e.target.value || undefined) as 'surface' | undefined })}>
+              <option value="">Plot decides</option><option value="surface">Surface</option><option value="underground">Underground</option>
+            </select>
+          </label>
+          <GarageFacts id={block.id} garage={flats.garage} more={flats.moreUnderground} />
+        </>
+      )}
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>Edit parking</summary>
         <label className="field"><span>Spaces</span>

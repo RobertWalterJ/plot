@@ -39,6 +39,28 @@ describe('fire route', () => {
     expect(status(checkFire({ ...q, room: { ...room, turns: [{ at: pt(17, 127), along: east, head: 31, length: 36 }] } }, base).checks, 'fireEnd')).toBe('meets');
   });
 
+  it('is law for a building over three storeys or 600 m2, and a suggestion for others', () => {
+    const q = { doors: [{ at: pt(20, 60) }], streets: [street], rows: false, room: null }, fire = (body: ReturnType<typeof rect>, storeys?: number) => checkFire({ ...q, bodies: [body], ...(storeys ? { storeys } : {}) }, base).checks.find((c) => c.item === 'fire')!;
+    const small = rect(10, 60, 40, 80), large = rect(10, 60, 40, 80.1);
+    expect([fire(small).status, fire(small).basis, fire(small).violation]).toEqual(['below', 'suggestion', undefined]);
+    expect(fire(small, 3).violation).toBeUndefined();
+    for (const c of [fire(large), fire(small, 4)]) expect(c).toMatchObject({ status: 'below', basis: 'code', violation: { unit: 'count', required: 0, provided: 1 } });
+  });
+
+  it('turns a 14.0 x 2.74 m fire truck at the end of a dead end over 90 m, and says who confirms the size', () => {
+    const q = { doors: [{ at: pt(24, 125) }], bodies: [rect(24, 100, 60, 135)], streets: [street], rows: false }, stem = rect(14, 10, 20, 130), gates = [{ at: pt(17, 10), in: up }];
+    const at = (half: number) => checkFire({ ...q, room: { pavement: [stem, rect(17 - half, 124, 17 + half, 130), polygon([pt(8, 124), pt(14, 118), pt(14, 124)]), polygon([pt(26, 124), pt(20, 118), pt(20, 124)])], gates, turns: [{ at: pt(17, 127), along: east, head: 2 * half, length: 2 * half }], axis: east } }, base).checks;
+    const none = checkFire({ ...q, room: { pavement: [stem], gates, turns: [], axis: east } }, base).checks.find((c) => c.item === 'fireEnd')!;
+    expect(none).toMatchObject({ status: 'below', basis: 'code', violation: { required: 90 } });
+    // A head too short for the truck is no turnaround.
+    expect([status(at(5), 'fireEnd'), status(at(5), 'fireTurn')]).toEqual(['below', undefined]);
+    const turn = at(24).find((c) => c.item === 'fireTurn')!;
+    expect(turn.text).toMatch(/14 x 2\.74 m fire truck.*confirm it with the fire department/);
+    // The size of a turnaround is in no standard, so the test of it is a warning and never a violation.
+    expect(turn.violation).toBeUndefined();
+    expect(turn.status).toBe('meets');
+  });
+
   it('serves every entrance of a townhouse block laid out for it', () => fc.assert(fc.property(fc.integer({ min: 80, max: 180 }), fc.integer({ min: 60, max: 110 }), fc.constantFrom('condoTownhouse' as const, 'stackedTownhouse' as const, 'backToBackTownhouse' as const), fc.boolean(), (w, d, form, corner) => {
     const params = townhouseParams(), streets = [street, ...(corner ? [side] : [])], t = townhouseBlock({ block: rect(0, 10, w, 10 + d), form, streets, params, waste: wasteRules(), corner: fireCorner(base, params['width.lane']) });
     if (!t?.collection?.pavement.length) return;
@@ -97,10 +119,15 @@ describe('schools, cross-sections and whose figure it is', () => {
     expect(s.pavement + s.side + s.wide).toBeCloseTo(20, 6);
     expect([sectionOf(hamilton, 21), sectionOf(base, 20)]).toEqual([null, null]);
   });
-  it('puts the municipality first, then the person, then the suggestion', () => {
+  it('puts the municipality first, then the person, then the suggestion, and never less than the Building Code', () => {
     const own = serviceRules(town('oakville'), { 'fire.hydrant': 75, 'transformer.door': 9 });
     expect([own.value['fire.hydrant'], own.source['fire.hydrant'].basis]).toEqual([75, 'set']);
     expect([own.value['transformer.door'], own.source['transformer.door'].basis]).toEqual([oakville.value['transformer.door'], 'guideline']);
-    expect(base.source['fire.width'].basis).toBe('suggestion');
+    expect(base.source['fire.width'].basis).toBe('code');
+    expect(base.source['fire.turnHead'].basis).toBe('suggestion');
+    const less = serviceRules(null, { 'fire.width': 5, 'fire.radius': 14 }), vaughan = serviceRules(town('vaughan'));
+    expect([less.value['fire.width'], less.source['fire.width'].basis, less.value['fire.radius'], less.source['fire.radius'].basis]).toEqual([6, 'code', 14, 'set']);
+    expect([vaughan.value['fire.width'], vaughan.value['fire.radius'], vaughan.value['fire.deadEnd'], vaughan.value['fire.truck.length']]).toEqual([6, 12, 90, 14]);
+    expect(vaughan.source['fire.width'].basis).toBe('code');
   });
 });

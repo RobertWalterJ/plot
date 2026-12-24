@@ -1,12 +1,12 @@
 {
   "$schema": "../../schema/ruleset.schema.json",
   "id": "site-services/vaughan",
-  "name": "City of Vaughan: waste enclosures and school sites",
+  "name": "City of Vaughan: fire routes, waste enclosures and school sites",
   "jurisdiction": "City of Vaughan, Ontario",
-  "document": "City of Vaughan Comprehensive Zoning By-law 001-2021, and York Region District School Board policy on school sites",
+  "document": "City of Vaughan Comprehensive Zoning By-law 001-2021 and Parking By-law 064-2019, and York Region District School Board policy on school sites",
   "sourceVersion": "Office consolidation, February 24, 2026",
   "sourceUrl": "https://www.vaughan.ca/residential/building-and-construction/vaughans-planning-process/citys-comprehensive-zoning-by-law-001-2021",
-  "review": "Waste enclosure rules checked on 2026-12-24 against the by-law page cited. School site sizes are those of the York Region board, read by a separate research session. No fire route sizes were found: ask the City. Some sites are still under appeal and site exceptions can change these values: check the site with the City.",
+  "review": "Waste enclosure rules checked on 2026-12-24 against the by-law page cited. School site sizes are those of the York Region board, read by a separate research session. The fire route width is from the Parking By-law; the other fire route sizes are those of the Ontario Building Code. No turnaround size was found: confirm it with Vaughan Fire and Rescue Service. Some sites are still under appeal and site exceptions can change these values: check the site with the City.",
   "rules": [
     {
       "id": "services.enclosure.front",
@@ -119,6 +119,49 @@
       },
       "value": 200,
       "status": "transcribed"
+    },
+    {
+      "id": "services.fire.width",
+      "title": "Fire route width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Parking By-law 064-2019",
+        "clause": "s. 3.0(1)(t) (p. 6)",
+        "text": "Fire route: a private road or public lane at least 6 m wide (from the definition).",
+        "url": "https://www.vaughan.ca/sites/default/files/064-2019%20(Consolidated).pdf"
+      },
+      "status": "transcribed",
+      "notes": "Consolidated May 28, 2024. Later changes were not checked.",
+      "value": 6
+    },
+    {
+      "id": "services.fire.truck.length",
+      "title": "Fire truck length, to test turns",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Engineering Design Criteria, Section 1.2 Roads",
+        "clause": "Table 1-3-1 (PDF p. 3)",
+        "text": "Fire truck used to test turns: 14.0 m long, 2.74 m wide.",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "status": "transcribed",
+      "value": 14
+    },
+    {
+      "id": "services.fire.truck.width",
+      "title": "Fire truck width, to test turns",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan Engineering Design Criteria, Section 1.2 Roads",
+        "clause": "Table 1-3-1 (PDF p. 3)",
+        "text": "Fire truck used to test turns: 14.0 m long, 2.74 m wide.",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.74
     }
   ]
 }
