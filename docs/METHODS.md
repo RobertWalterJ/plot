@@ -206,6 +206,48 @@ Example: a vehicle with a 6.69 m wheelbase and 37.4 degrees of steering turns in
 
 **What it leaves out.** The turn off the street, slopes, other traffic, and a driver's preference for easier moves. The search does not try every way, so a fail means no way was found. A truck that sweeps close to a curb may read up to about 0.2 m wide or narrow of the true room. Sizes and limits not found are listed in OPEN_QUESTIONS Y58.
 
+## 12. Shops by kind of business
+
+**Question.** What kinds of shops could the people on the site and nearby support, how many, and can the shop spaces drawn hold them? Section 1 still sizes the shops; this section only informs.
+
+**Method**, as Ontario market studies do it, for each of 17 kinds:
+
+- floor supported = people x floor for each resident x share they buy locally / (1 - share of sales from outside)
+
+| Step | Where the number comes from |
+|---|---|
+| Floor for each resident | Seven studies, shown from lowest to highest: Arnprior (Tate, 2026), Caledon and Meaford (Parcel, 2026 and 2024), Hamilton, Bradford and Mississauga (urbanMetrics, 2022 and 2023) and Orillia (urbanMetrics, 2021) |
+| Share bought locally | The middle of the figures in five of those studies, by kind, until the person enters one share for all. They are the consultants' judgement, not a standard |
+| Sales from outside | None, until the person enters a share. Plot does not estimate it |
+| Size of a typical store | Convenience, specialty food and supermarkets from Waterloo (Tate, 2023); pharmacies, restaurants and hair and beauty from the United States, 2008 |
+
+**What Plot says.** *Supported*: the low estimate holds one typical store. *Possible*: the high estimate holds one with the trade from outside the person entered, or the middle of the studies' where none was. *Too few people*: neither. Where no store size was found (health, banks, liquor), the floor is shown with no judgement. A kind with no local share is blank.
+
+**Fit.** A store fits where one building's shop floor is at least the smaller typical store. Many small shops do not add up to a large one.
+
+**Worked example.** Meaford, supermarkets: 32,450 people x 3.5 sq ft x 65% / 80% = 92,300 sq ft. The study then takes off 58,500 sq ft of existing stores, which leaves 33,800.
+
+**General table.** `docs/data/shop-floor-per-person.csv` holds every figure read, in square feet and square metres, with its source, page and link: the planning rates above, and the floor measured in towns. Each study's kinds add up to the total it prints.
+
+| Measured: all shops and services, sq ft a person | |
+|---|---|
+| Mississauga, Erin Mills (vacant space included) | 36.7 |
+| Bolton | 40.6 |
+| The Blue Mountains | 42.9 |
+| North Perth | 43.5 |
+| Oakville (South Oakville alone: 71) | 48 |
+| Alliston | 52.5 |
+| Strathroy | 54 |
+| Arnprior | 66.3 |
+
+What a town has is not what its residents need: a centre that serves the country round it has more. Plot therefore uses the planning rates (30 to 38.5 sq ft in all) and not the measured ones.
+
+**Kinds are not cut the same way in every study.** Hamilton and Bradford put entertainment under other services, and Orillia puts insurance and real estate there, so those rows are left out for those towns. Mississauga and Orillia list only the kinds that suit a neighbourhood centre.
+
+**Cross-check.** Everyday kinds together come to 8.2 to 13.0 sq ft a person after the local share. Section 1 uses 9, from two other studies, so it stays as it is.
+
+**Left out.** Existing shops by kind (only their total is entered, in section 8), incomes, jobs nearby, online shopping, and ceiling height, kitchens and docks for each kind. People two sites share are counted in both. Open question Y59.
+
 ## Adding a method
 
 State the question, the formula, each value with its source, a worked example, what is left out, and the open question number. A test should repeat the worked example.

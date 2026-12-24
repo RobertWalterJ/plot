@@ -336,6 +336,8 @@ interface Store {
   removeBrief: (id: string) => void;
   setNearbyHomes: (n: number) => void;
   setNearbyShops: (m2: number | null) => void;
+  /** Shares behind shops by kind, in percent; null goes back to the studies'. */
+  setShopRates: (patch: Partial<Pick<Doc, 'shopShare' | 'shopTrade'>>) => void;
   setTurning: (patch: Partial<TurnSettings>) => void;
   /** Fit the brief's blocks on the streets as they are, every one or one item's. */
   placeBrief: () => void;
@@ -771,6 +773,7 @@ export const useStore = create<Store>((set, get) => ({
   setNearbyHomes: (n) => get().run('Homes nearby', { nearbyHomes: Math.max(0, Math.round(n) || 0) }, 'nearby-homes'),
   setTurning: (patch) => get().run('Vehicle turning settings', { turning: cleanTurning({ ...get().doc.turning, ...patch }) }, 'turning'),
   setNearbyShops: (m2) => get().run('Shops nearby', { nearbyShops: m2 !== null && m2 >= 0 ? m2 : null }, 'nearby-shops'),
+  setShopRates: (patch) => get().run('Shops by kind', patch, `shop-rates:${Object.keys(patch)[0]}`),
   placeBrief: () => {
     const { doc } = get();
     if (doc.boundary.length < 3 || !doc.streets.length) return;

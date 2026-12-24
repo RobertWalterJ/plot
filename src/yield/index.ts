@@ -10,3 +10,4 @@ export * from './quickZoning.ts';
 export * from './densityLimits.ts';
 export * from './retail.ts';
 export * from './rulesets.ts';
+export * from './shopKinds.ts';

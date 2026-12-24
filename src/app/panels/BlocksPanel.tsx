@@ -5,6 +5,7 @@ import { PONDS, type PondEstimate } from '../../stormwater/pondSize.ts';
 import { BLOCK_LABELS, HOME_USES, SHOP_FLOOR_USES, SHOP_USES, briefReport, defaultBlockArea, homesFromSize, pondFor, shopDemand, uncounted, type BriefItem } from '../brief.ts';
 import { mixedUseCheck } from '../mixedUse.ts';
 import { useStore } from '../store.ts';
+import { ShopKinds } from './ShopKinds.tsx';
 import { useLayoutYield } from './YieldPanels.tsx';
 
 const n0 = (v: number) => Math.round(v).toLocaleString('en-CA');
@@ -97,6 +98,7 @@ export function BlocksPanel() {
           {check.pass && !check.asked && <button onClick={() => st().addBrief('mixed_use')} data-testid="mixed-use-add">Add a mixed use block</button>}
         </details>
       )}
+      {homes > 0 && <ShopKinds people={people * (1 + doc.nearbyHomes / homes)} blocks={blocks} floor={floor} />}
       {tight.length > 0 && <p className="small" data-testid="homes-short">{tight.length === 1 ? 'One block holds' : `${tight.length} blocks hold`} {n0(sum('homes'))} homes, fewer than the {n0(sum('homesAsked'))} asked for. The totals count the homes that fit.</p>}
       {guessed > 0 && <p className="muted small" data-testid="homes-guessed">Apartment and townhouse blocks left blank are counted as about {n0(guessed)} homes, from the rows drawn or the size of each block. Enter your own number under Size, contents and location.</p>}
       {blank.length > 0 && <p className="muted small">Traffic does not count the school until you enter its students.</p>}

@@ -1,0 +1,3123 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/shop-kinds",
+  "name": "Plot design defaults: shops by kind of business",
+  "jurisdiction": "None: consultants' figures, not a municipal standard",
+  "document": "Plot docs/METHODS.md section 12",
+  "sourceVersion": "December 2026. See rulesets/OPEN_QUESTIONS.md item Y59.",
+  "review": "Floor for each resident, local shares and outside sales read from each study's own table, December 2026. The store sizes were read by a separate study and are to be confirmed.",
+  "rules": [
+    {
+      "id": "design.shopKind.supermarket.rate.arnprior",
+      "title": "Supermarkets: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "3.2 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.2
+    },
+    {
+      "id": "design.shopKind.convenience.rate.arnprior",
+      "title": "Convenience and specialty food: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "0.8 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.8
+    },
+    {
+      "id": "design.shopKind.liquor.rate.arnprior",
+      "title": "Beer, wine and liquor: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "0.4 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.4
+    },
+    {
+      "id": "design.shopKind.general.rate.arnprior",
+      "title": "General merchandise: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "7.8 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 7.8
+    },
+    {
+      "id": "design.shopKind.clothing.rate.arnprior",
+      "title": "Clothing, shoes and accessories: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "0.9 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.9
+    },
+    {
+      "id": "design.shopKind.furniture.rate.arnprior",
+      "title": "Furniture, home goods and electronics: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "0.8 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.8
+    },
+    {
+      "id": "design.shopKind.pharmacy.rate.arnprior",
+      "title": "Pharmacy and personal care: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "1.0 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.0
+    },
+    {
+      "id": "design.shopKind.building.rate.arnprior",
+      "title": "Building and garden supplies: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "3.6 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.6
+    },
+    {
+      "id": "design.shopKind.other.rate.arnprior",
+      "title": "Other shops: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "1.9 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.9
+    },
+    {
+      "id": "design.shopKind.car.rate.arnprior",
+      "title": "Car parts: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "0.6 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.6
+    },
+    {
+      "id": "design.shopKind.restaurant.rate.arnprior",
+      "title": "Restaurants and bars: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "5.1 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 5.1
+    },
+    {
+      "id": "design.shopKind.personal.rate.arnprior",
+      "title": "Hair, beauty and laundry: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "2.5 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.5
+    },
+    {
+      "id": "design.shopKind.office.rate.arnprior",
+      "title": "Banks, insurance, legal and real estate: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "2.3 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.3
+    },
+    {
+      "id": "design.shopKind.health.rate.arnprior",
+      "title": "Health and social services: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "3.3 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.3
+    },
+    {
+      "id": "design.shopKind.recreation.rate.arnprior",
+      "title": "Entertainment and recreation: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "1.8 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.8
+    },
+    {
+      "id": "design.shopKind.services.rate.arnprior",
+      "title": "Other services: floor for each resident (sq ft), Typical ratio, firm's inventories",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Arnprior Retail Demand Study (Tate Economic Research, 2026)",
+        "clause": "PDF p. 38",
+        "text": "2.5 sq ft a person.",
+        "url": "https://media-003-ca.cdn.govstack.com/arnprior-ca/media/dmcg3qcc/arnprior-retail-demand-study_final-sept-17_26-aoda.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.5
+    },
+    {
+      "id": "design.shopKind.supermarket.rate.meaford",
+      "title": "Supermarkets: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "3.5 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.5
+    },
+    {
+      "id": "design.shopKind.supermarket.share.meaford",
+      "title": "Supermarkets: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 65%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 65
+    },
+    {
+      "id": "design.shopKind.supermarket.trade.meaford",
+      "title": "Supermarkets: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 20%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 20
+    },
+    {
+      "id": "design.shopKind.convenience.rate.meaford",
+      "title": "Convenience and specialty food: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.convenience.share.meaford",
+      "title": "Convenience and specialty food: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 65%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 65
+    },
+    {
+      "id": "design.shopKind.convenience.trade.meaford",
+      "title": "Convenience and specialty food: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 40%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 40
+    },
+    {
+      "id": "design.shopKind.liquor.rate.meaford",
+      "title": "Beer, wine and liquor: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "0.4 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 0.4
+    },
+    {
+      "id": "design.shopKind.liquor.share.meaford",
+      "title": "Beer, wine and liquor: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 90%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 90
+    },
+    {
+      "id": "design.shopKind.liquor.trade.meaford",
+      "title": "Beer, wine and liquor: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 40%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 40
+    },
+    {
+      "id": "design.shopKind.building.rate.meaford",
+      "title": "Building and garden supplies: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "3.0 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "design.shopKind.building.share.meaford",
+      "title": "Building and garden supplies: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 90%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 90
+    },
+    {
+      "id": "design.shopKind.building.trade.meaford",
+      "title": "Building and garden supplies: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 20%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 20
+    },
+    {
+      "id": "design.shopKind.furniture.rate.meaford",
+      "title": "Furniture, home goods and electronics: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "3.0 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "design.shopKind.furniture.share.meaford",
+      "title": "Furniture, home goods and electronics: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 40%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 40
+    },
+    {
+      "id": "design.shopKind.furniture.trade.meaford",
+      "title": "Furniture, home goods and electronics: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 30%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 30
+    },
+    {
+      "id": "design.shopKind.pharmacy.rate.meaford",
+      "title": "Pharmacy and personal care: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.pharmacy.share.meaford",
+      "title": "Pharmacy and personal care: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 90%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 90
+    },
+    {
+      "id": "design.shopKind.pharmacy.trade.meaford",
+      "title": "Pharmacy and personal care: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 30%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 30
+    },
+    {
+      "id": "design.shopKind.clothing.rate.meaford",
+      "title": "Clothing, shoes and accessories: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.clothing.share.meaford",
+      "title": "Clothing, shoes and accessories: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 20%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 20
+    },
+    {
+      "id": "design.shopKind.clothing.trade.meaford",
+      "title": "Clothing, shoes and accessories: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 40%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 40
+    },
+    {
+      "id": "design.shopKind.general.rate.meaford",
+      "title": "General merchandise: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "3.0 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "design.shopKind.general.share.meaford",
+      "title": "General merchandise: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 20%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 20
+    },
+    {
+      "id": "design.shopKind.general.trade.meaford",
+      "title": "General merchandise: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 20%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 20
+    },
+    {
+      "id": "design.shopKind.other.rate.meaford",
+      "title": "Other shops: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.other.share.meaford",
+      "title": "Other shops: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 50%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.other.trade.meaford",
+      "title": "Other shops: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 40%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 40
+    },
+    {
+      "id": "design.shopKind.office.rate.meaford",
+      "title": "Banks, insurance, legal and real estate: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.office.share.meaford",
+      "title": "Banks, insurance, legal and real estate: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 50%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.office.trade.meaford",
+      "title": "Banks, insurance, legal and real estate: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 20%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 20
+    },
+    {
+      "id": "design.shopKind.business.rate.meaford",
+      "title": "Professional and business services: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.business.share.meaford",
+      "title": "Professional and business services: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 50%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.business.trade.meaford",
+      "title": "Professional and business services: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 10%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 10
+    },
+    {
+      "id": "design.shopKind.health.rate.meaford",
+      "title": "Health and social services: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.health.share.meaford",
+      "title": "Health and social services: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 80%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 80
+    },
+    {
+      "id": "design.shopKind.health.trade.meaford",
+      "title": "Health and social services: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 20%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 20
+    },
+    {
+      "id": "design.shopKind.restaurant.rate.meaford",
+      "title": "Restaurants and bars: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "3.5 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.5
+    },
+    {
+      "id": "design.shopKind.restaurant.share.meaford",
+      "title": "Restaurants and bars: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 50%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.restaurant.trade.meaford",
+      "title": "Restaurants and bars: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 50%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.recreation.rate.meaford",
+      "title": "Entertainment and recreation: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.recreation.share.meaford",
+      "title": "Entertainment and recreation: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 25%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 25
+    },
+    {
+      "id": "design.shopKind.recreation.trade.meaford",
+      "title": "Entertainment and recreation: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 10%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 10
+    },
+    {
+      "id": "design.shopKind.personal.rate.meaford",
+      "title": "Hair, beauty and laundry: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.personal.share.meaford",
+      "title": "Hair, beauty and laundry: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 50%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.personal.trade.meaford",
+      "title": "Hair, beauty and laundry: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 30%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 30
+    },
+    {
+      "id": "design.shopKind.services.rate.meaford",
+      "title": "Other services: floor for each resident (sq ft), Meaford",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "3.0 sq ft a person.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "design.shopKind.services.share.meaford",
+      "title": "Other services: share residents buy locally, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Target capture 50%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.services.trade.meaford",
+      "title": "Other services: share of sales from outside, Meaford",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Meaford Commercial Needs Assessment (Parcel Economics, 2024)",
+        "clause": "PDF p. 24",
+        "text": "Inflow 10%.",
+        "url": "https://www.meaford.ca/wp-content/uploads/2026/07/3.-Commercial-Needs-Assessment_Parkbridge-Meaford.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 10
+    },
+    {
+      "id": "design.shopKind.office.rate.caledon",
+      "title": "Banks, insurance, legal and real estate: floor for each resident (sq ft), Caledon, Innis Lake",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.office.share.caledon",
+      "title": "Banks, insurance, legal and real estate: share residents buy locally, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Target capture 50%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.office.trade.caledon",
+      "title": "Banks, insurance, legal and real estate: share of sales from outside, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Inflow 15%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.business.rate.caledon",
+      "title": "Professional and business services: floor for each resident (sq ft), Caledon, Innis Lake",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.business.share.caledon",
+      "title": "Professional and business services: share residents buy locally, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Target capture 50%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.business.trade.caledon",
+      "title": "Professional and business services: share of sales from outside, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Inflow 10%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 10
+    },
+    {
+      "id": "design.shopKind.health.rate.caledon",
+      "title": "Health and social services: floor for each resident (sq ft), Caledon, Innis Lake",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.health.share.caledon",
+      "title": "Health and social services: share residents buy locally, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Target capture 65%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 65
+    },
+    {
+      "id": "design.shopKind.health.trade.caledon",
+      "title": "Health and social services: share of sales from outside, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Inflow 15%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.restaurant.rate.caledon",
+      "title": "Restaurants and bars: floor for each resident (sq ft), Caledon, Innis Lake",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "3.5 sq ft a person.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.5
+    },
+    {
+      "id": "design.shopKind.restaurant.share.caledon",
+      "title": "Restaurants and bars: share residents buy locally, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Target capture 60%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 60
+    },
+    {
+      "id": "design.shopKind.restaurant.trade.caledon",
+      "title": "Restaurants and bars: share of sales from outside, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Inflow 15%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.personal.rate.caledon",
+      "title": "Hair, beauty and laundry: floor for each resident (sq ft), Caledon, Innis Lake",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.personal.share.caledon",
+      "title": "Hair, beauty and laundry: share residents buy locally, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Target capture 50%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.personal.trade.caledon",
+      "title": "Hair, beauty and laundry: share of sales from outside, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Inflow 10%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 10
+    },
+    {
+      "id": "design.shopKind.recreation.rate.caledon",
+      "title": "Entertainment and recreation: floor for each resident (sq ft), Caledon, Innis Lake",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "1.0 sq ft a person.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.0
+    },
+    {
+      "id": "design.shopKind.recreation.share.caledon",
+      "title": "Entertainment and recreation: share residents buy locally, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Target capture 30%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 30
+    },
+    {
+      "id": "design.shopKind.recreation.trade.caledon",
+      "title": "Entertainment and recreation: share of sales from outside, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Inflow 10%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 10
+    },
+    {
+      "id": "design.shopKind.services.rate.caledon",
+      "title": "Other services: floor for each resident (sq ft), Caledon, Innis Lake",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.services.share.caledon",
+      "title": "Other services: share residents buy locally, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Target capture 30%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 30
+    },
+    {
+      "id": "design.shopKind.services.trade.caledon",
+      "title": "Other services: share of sales from outside, Caledon, Innis Lake",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Innis Lake Secondary Plan Commercial Impact Study (Parcel Economics, 2026)",
+        "clause": "PDF p. 73",
+        "text": "Inflow 5%.",
+        "url": "https://www.caledon.ca/assets/uploads/14/Commercial-Impact-Study---05.05.2026.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 5
+    },
+    {
+      "id": "design.shopKind.convenience.rate.hamilton",
+      "title": "Convenience and specialty food: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "1.0 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.0
+    },
+    {
+      "id": "design.shopKind.convenience.share.hamilton",
+      "title": "Convenience and specialty food: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 65%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 65
+    },
+    {
+      "id": "design.shopKind.convenience.trade.hamilton",
+      "title": "Convenience and specialty food: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.supermarket.rate.hamilton",
+      "title": "Supermarkets: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "3.5 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.5
+    },
+    {
+      "id": "design.shopKind.supermarket.share.hamilton",
+      "title": "Supermarkets: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 65%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 65
+    },
+    {
+      "id": "design.shopKind.supermarket.trade.hamilton",
+      "title": "Supermarkets: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.liquor.rate.hamilton",
+      "title": "Beer, wine and liquor: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "1.0 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.0
+    },
+    {
+      "id": "design.shopKind.liquor.share.hamilton",
+      "title": "Beer, wine and liquor: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 50%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.liquor.trade.hamilton",
+      "title": "Beer, wine and liquor: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.clothing.rate.hamilton",
+      "title": "Clothing, shoes and accessories: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "1.0 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.0
+    },
+    {
+      "id": "design.shopKind.clothing.share.hamilton",
+      "title": "Clothing, shoes and accessories: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 30%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 30
+    },
+    {
+      "id": "design.shopKind.clothing.trade.hamilton",
+      "title": "Clothing, shoes and accessories: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.building.rate.hamilton",
+      "title": "Building and garden supplies: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "2.5 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.5
+    },
+    {
+      "id": "design.shopKind.building.share.hamilton",
+      "title": "Building and garden supplies: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 60%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 60
+    },
+    {
+      "id": "design.shopKind.building.trade.hamilton",
+      "title": "Building and garden supplies: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.furniture.rate.hamilton",
+      "title": "Furniture, home goods and electronics: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "2.5 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.5
+    },
+    {
+      "id": "design.shopKind.furniture.share.hamilton",
+      "title": "Furniture, home goods and electronics: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 30%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 30
+    },
+    {
+      "id": "design.shopKind.furniture.trade.hamilton",
+      "title": "Furniture, home goods and electronics: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.general.rate.hamilton",
+      "title": "General merchandise: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.general.share.hamilton",
+      "title": "General merchandise: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 65%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 65
+    },
+    {
+      "id": "design.shopKind.general.trade.hamilton",
+      "title": "General merchandise: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.other.rate.hamilton",
+      "title": "Other shops: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.other.share.hamilton",
+      "title": "Other shops: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 30%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 30
+    },
+    {
+      "id": "design.shopKind.other.trade.hamilton",
+      "title": "Other shops: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.pharmacy.rate.hamilton",
+      "title": "Pharmacy and personal care: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.pharmacy.share.hamilton",
+      "title": "Pharmacy and personal care: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 80%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 80
+    },
+    {
+      "id": "design.shopKind.pharmacy.trade.hamilton",
+      "title": "Pharmacy and personal care: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.restaurant.rate.hamilton",
+      "title": "Restaurants and bars: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "3.0 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "design.shopKind.restaurant.share.hamilton",
+      "title": "Restaurants and bars: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 60%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 60
+    },
+    {
+      "id": "design.shopKind.restaurant.trade.hamilton",
+      "title": "Restaurants and bars: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.office.rate.hamilton",
+      "title": "Banks, insurance, legal and real estate: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.office.share.hamilton",
+      "title": "Banks, insurance, legal and real estate: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 60%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 60
+    },
+    {
+      "id": "design.shopKind.office.trade.hamilton",
+      "title": "Banks, insurance, legal and real estate: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.health.rate.hamilton",
+      "title": "Health and social services: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.health.share.hamilton",
+      "title": "Health and social services: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 70%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 70
+    },
+    {
+      "id": "design.shopKind.health.trade.hamilton",
+      "title": "Health and social services: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.personal.rate.hamilton",
+      "title": "Hair, beauty and laundry: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.personal.share.hamilton",
+      "title": "Hair, beauty and laundry: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 70%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 70
+    },
+    {
+      "id": "design.shopKind.personal.trade.hamilton",
+      "title": "Hair, beauty and laundry: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.business.rate.hamilton",
+      "title": "Professional and business services: floor for each resident (sq ft), Hamilton, White Church",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.business.share.hamilton",
+      "title": "Professional and business services: share residents buy locally, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Target capture 30%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 30
+    },
+    {
+      "id": "design.shopKind.business.trade.hamilton",
+      "title": "Professional and business services: share of sales from outside, Hamilton, White Church",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "White Church Secondary Plan Preliminary Commercial Needs Assessment (urbanMetrics, 2023)",
+        "clause": "PDF p. 10",
+        "text": "Inflow 15%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2024-12/ube-application-whitechurchsecplan-preliminary-commercial-needs-assessment.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.convenience.rate.bradford",
+      "title": "Convenience and specialty food: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "1.0 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.0
+    },
+    {
+      "id": "design.shopKind.convenience.share.bradford",
+      "title": "Convenience and specialty food: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 75%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 75
+    },
+    {
+      "id": "design.shopKind.convenience.trade.bradford",
+      "title": "Convenience and specialty food: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.supermarket.rate.bradford",
+      "title": "Supermarkets: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "3.0 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "design.shopKind.supermarket.share.bradford",
+      "title": "Supermarkets: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 75%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 75
+    },
+    {
+      "id": "design.shopKind.supermarket.trade.bradford",
+      "title": "Supermarkets: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 40%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 40
+    },
+    {
+      "id": "design.shopKind.liquor.rate.bradford",
+      "title": "Beer, wine and liquor: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "1.0 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.0
+    },
+    {
+      "id": "design.shopKind.liquor.share.bradford",
+      "title": "Beer, wine and liquor: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 70%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 70
+    },
+    {
+      "id": "design.shopKind.liquor.trade.bradford",
+      "title": "Beer, wine and liquor: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.clothing.rate.bradford",
+      "title": "Clothing, shoes and accessories: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "1.5 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.clothing.share.bradford",
+      "title": "Clothing, shoes and accessories: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 20%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 20
+    },
+    {
+      "id": "design.shopKind.clothing.trade.bradford",
+      "title": "Clothing, shoes and accessories: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.building.rate.bradford",
+      "title": "Building and garden supplies: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "3.0 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "design.shopKind.building.share.bradford",
+      "title": "Building and garden supplies: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 60%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 60
+    },
+    {
+      "id": "design.shopKind.building.trade.bradford",
+      "title": "Building and garden supplies: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.furniture.rate.bradford",
+      "title": "Furniture, home goods and electronics: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "3.0 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "design.shopKind.furniture.share.bradford",
+      "title": "Furniture, home goods and electronics: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 20%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 20
+    },
+    {
+      "id": "design.shopKind.furniture.trade.bradford",
+      "title": "Furniture, home goods and electronics: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.general.rate.bradford",
+      "title": "General merchandise: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "3.0 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "design.shopKind.general.share.bradford",
+      "title": "General merchandise: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 50%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.general.trade.bradford",
+      "title": "General merchandise: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.other.rate.bradford",
+      "title": "Other shops: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "2.0 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.other.share.bradford",
+      "title": "Other shops: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 30%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 30
+    },
+    {
+      "id": "design.shopKind.other.trade.bradford",
+      "title": "Other shops: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.pharmacy.rate.bradford",
+      "title": "Pharmacy and personal care: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "1.5 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.pharmacy.share.bradford",
+      "title": "Pharmacy and personal care: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 75%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 75
+    },
+    {
+      "id": "design.shopKind.pharmacy.trade.bradford",
+      "title": "Pharmacy and personal care: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.restaurant.rate.bradford",
+      "title": "Restaurants and bars: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "3.0 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0
+    },
+    {
+      "id": "design.shopKind.restaurant.share.bradford",
+      "title": "Restaurants and bars: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 60%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 60
+    },
+    {
+      "id": "design.shopKind.restaurant.trade.bradford",
+      "title": "Restaurants and bars: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.office.rate.bradford",
+      "title": "Banks, insurance, legal and real estate: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "2.0 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.office.share.bradford",
+      "title": "Banks, insurance, legal and real estate: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 60%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 60
+    },
+    {
+      "id": "design.shopKind.office.trade.bradford",
+      "title": "Banks, insurance, legal and real estate: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.health.rate.bradford",
+      "title": "Health and social services: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "1.5 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.health.share.bradford",
+      "title": "Health and social services: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 80%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 80
+    },
+    {
+      "id": "design.shopKind.health.trade.bradford",
+      "title": "Health and social services: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.personal.rate.bradford",
+      "title": "Hair, beauty and laundry: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "2.0 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.personal.share.bradford",
+      "title": "Hair, beauty and laundry: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 80%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 80
+    },
+    {
+      "id": "design.shopKind.personal.trade.bradford",
+      "title": "Hair, beauty and laundry: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.business.rate.bradford",
+      "title": "Professional and business services: floor for each resident (sq ft), Bradford West Gwillimbury",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "1.5 sq ft a person.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.business.share.bradford",
+      "title": "Professional and business services: share residents buy locally, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Target capture 60%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 60
+    },
+    {
+      "id": "design.shopKind.business.trade.bradford",
+      "title": "Professional and business services: share of sales from outside, Bradford West Gwillimbury",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Bradford Highlands Commercial Needs Study (urbanMetrics, 2023)",
+        "clause": "PDF p. 35",
+        "text": "Inflow 55%.",
+        "url": "https://simcoe.ca/wp-content/uploads/2025/08/6Commercial-Needs-Study.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.convenience.rate.mississauga",
+      "title": "Convenience and specialty food: floor for each resident (sq ft), Mississauga, Erin Mills",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "1.0 sq ft a person.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.0
+    },
+    {
+      "id": "design.shopKind.convenience.share.mississauga",
+      "title": "Convenience and specialty food: share residents buy locally, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Target capture 55%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.convenience.trade.mississauga",
+      "title": "Convenience and specialty food: share of sales from outside, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Inflow 15%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.pharmacy.rate.mississauga",
+      "title": "Pharmacy and personal care: floor for each resident (sq ft), Mississauga, Erin Mills",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.pharmacy.share.mississauga",
+      "title": "Pharmacy and personal care: share residents buy locally, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Target capture 65%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 65
+    },
+    {
+      "id": "design.shopKind.pharmacy.trade.mississauga",
+      "title": "Pharmacy and personal care: share of sales from outside, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Inflow 20%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 20
+    },
+    {
+      "id": "design.shopKind.other.rate.mississauga",
+      "title": "Other shops: floor for each resident (sq ft), Mississauga, Erin Mills",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.other.share.mississauga",
+      "title": "Other shops: share residents buy locally, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Target capture 40%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 40
+    },
+    {
+      "id": "design.shopKind.other.trade.mississauga",
+      "title": "Other shops: share of sales from outside, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Inflow 15%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 15
+    },
+    {
+      "id": "design.shopKind.office.rate.mississauga",
+      "title": "Banks, insurance, legal and real estate: floor for each resident (sq ft), Mississauga, Erin Mills",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.office.share.mississauga",
+      "title": "Banks, insurance, legal and real estate: share residents buy locally, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Target capture 50%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 50
+    },
+    {
+      "id": "design.shopKind.office.trade.mississauga",
+      "title": "Banks, insurance, legal and real estate: share of sales from outside, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Inflow 10%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 10
+    },
+    {
+      "id": "design.shopKind.restaurant.rate.mississauga",
+      "title": "Restaurants and bars: floor for each resident (sq ft), Mississauga, Erin Mills",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "4.0 sq ft a person.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "value": 4.0
+    },
+    {
+      "id": "design.shopKind.restaurant.share.mississauga",
+      "title": "Restaurants and bars: share residents buy locally, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Target capture 60%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 60
+    },
+    {
+      "id": "design.shopKind.restaurant.trade.mississauga",
+      "title": "Restaurants and bars: share of sales from outside, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Inflow 10%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 10
+    },
+    {
+      "id": "design.shopKind.personal.rate.mississauga",
+      "title": "Hair, beauty and laundry: floor for each resident (sq ft), Mississauga, Erin Mills",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.personal.share.mississauga",
+      "title": "Hair, beauty and laundry: share residents buy locally, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Target capture 55%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.personal.trade.mississauga",
+      "title": "Hair, beauty and laundry: share of sales from outside, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Inflow 10%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 10
+    },
+    {
+      "id": "design.shopKind.recreation.rate.mississauga",
+      "title": "Entertainment and recreation: floor for each resident (sq ft), Mississauga, Erin Mills",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.recreation.share.mississauga",
+      "title": "Entertainment and recreation: share residents buy locally, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Target capture 55%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 55
+    },
+    {
+      "id": "design.shopKind.recreation.trade.mississauga",
+      "title": "Entertainment and recreation: share of sales from outside, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Inflow 10%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 10
+    },
+    {
+      "id": "design.shopKind.health.rate.mississauga",
+      "title": "Health and social services: floor for each resident (sq ft), Mississauga, Erin Mills",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "2.0 sq ft a person.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.health.share.mississauga",
+      "title": "Health and social services: share residents buy locally, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Target capture 60%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 60
+    },
+    {
+      "id": "design.shopKind.health.trade.mississauga",
+      "title": "Health and social services: share of sales from outside, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Inflow 20%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 20
+    },
+    {
+      "id": "design.shopKind.business.rate.mississauga",
+      "title": "Professional and business services: floor for each resident (sq ft), Mississauga, Erin Mills",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "1.5 sq ft a person.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.business.share.mississauga",
+      "title": "Professional and business services: share residents buy locally, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Target capture 45%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 45
+    },
+    {
+      "id": "design.shopKind.business.trade.mississauga",
+      "title": "Professional and business services: share of sales from outside, Mississauga, Erin Mills",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Erin Mills Retail Market Study, Mississauga (urbanMetrics, 2022)",
+        "clause": "PDF p. 38",
+        "text": "Inflow 10%.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2022/12/W8_4099_Retail-Market-Study_November_2022.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Example from one study area, not a standard.",
+      "value": 10
+    },
+    {
+      "id": "design.shopKind.convenience.rate.orillia",
+      "title": "Convenience and specialty food: floor for each resident (sq ft), Orillia, West Ridge",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "West Ridge Trailside Commercial Needs Analysis, Orillia (urbanMetrics, 2021)",
+        "clause": "PDF p. 30",
+        "text": "1.0 sq ft a person.",
+        "url": "https://media-001-ca.cdn.govstack.com/orilliarecreation-004-ca/media/zlgdyrqb/trailside-commercial-needs-assessment-feb-2-2021.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.0
+    },
+    {
+      "id": "design.shopKind.pharmacy.rate.orillia",
+      "title": "Pharmacy and personal care: floor for each resident (sq ft), Orillia, West Ridge",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "West Ridge Trailside Commercial Needs Analysis, Orillia (urbanMetrics, 2021)",
+        "clause": "PDF p. 30",
+        "text": "1.0 sq ft a person.",
+        "url": "https://media-001-ca.cdn.govstack.com/orilliarecreation-004-ca/media/zlgdyrqb/trailside-commercial-needs-assessment-feb-2-2021.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.0
+    },
+    {
+      "id": "design.shopKind.other.rate.orillia",
+      "title": "Other shops: floor for each resident (sq ft), Orillia, West Ridge",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "West Ridge Trailside Commercial Needs Analysis, Orillia (urbanMetrics, 2021)",
+        "clause": "PDF p. 30",
+        "text": "2.0 sq ft a person.",
+        "url": "https://media-001-ca.cdn.govstack.com/orilliarecreation-004-ca/media/zlgdyrqb/trailside-commercial-needs-assessment-feb-2-2021.pdf"
+      },
+      "status": "transcribed",
+      "value": 2.0
+    },
+    {
+      "id": "design.shopKind.restaurant.rate.orillia",
+      "title": "Restaurants and bars: floor for each resident (sq ft), Orillia, West Ridge",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "West Ridge Trailside Commercial Needs Analysis, Orillia (urbanMetrics, 2021)",
+        "clause": "PDF p. 30",
+        "text": "3.5 sq ft a person.",
+        "url": "https://media-001-ca.cdn.govstack.com/orilliarecreation-004-ca/media/zlgdyrqb/trailside-commercial-needs-assessment-feb-2-2021.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.5
+    },
+    {
+      "id": "design.shopKind.personal.rate.orillia",
+      "title": "Hair, beauty and laundry: floor for each resident (sq ft), Orillia, West Ridge",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "West Ridge Trailside Commercial Needs Analysis, Orillia (urbanMetrics, 2021)",
+        "clause": "PDF p. 30",
+        "text": "1.5 sq ft a person.",
+        "url": "https://media-001-ca.cdn.govstack.com/orilliarecreation-004-ca/media/zlgdyrqb/trailside-commercial-needs-assessment-feb-2-2021.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.recreation.rate.orillia",
+      "title": "Entertainment and recreation: floor for each resident (sq ft), Orillia, West Ridge",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "West Ridge Trailside Commercial Needs Analysis, Orillia (urbanMetrics, 2021)",
+        "clause": "PDF p. 30",
+        "text": "1.5 sq ft a person.",
+        "url": "https://media-001-ca.cdn.govstack.com/orilliarecreation-004-ca/media/zlgdyrqb/trailside-commercial-needs-assessment-feb-2-2021.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.health.rate.orillia",
+      "title": "Health and social services: floor for each resident (sq ft), Orillia, West Ridge",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "West Ridge Trailside Commercial Needs Analysis, Orillia (urbanMetrics, 2021)",
+        "clause": "PDF p. 30",
+        "text": "1.5 sq ft a person.",
+        "url": "https://media-001-ca.cdn.govstack.com/orilliarecreation-004-ca/media/zlgdyrqb/trailside-commercial-needs-assessment-feb-2-2021.pdf"
+      },
+      "status": "transcribed",
+      "value": 1.5
+    },
+    {
+      "id": "design.shopKind.supermarket.least",
+      "title": "Supermarkets: typical store, smaller (sq ft)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Waterloo Commons Retail Impact Study (Tate Economic Research, 2023)",
+        "clause": "PDF pp. 29 and 31",
+        "text": "33,600 sq ft: printed floor area divided by the printed number of stores.",
+        "url": "https://hdp-ca-prod-app-wr-engage-files.s3.ca-central-1.amazonaws.com/2017/3951/9834/39ed0a1d5d528f80724185e91d45bb1a_TER_Waterloo_Commons_Retail_Impact_Study_December_15_2023.pdf"
+      },
+      "status": "open-question",
+      "notes": "Averages worked out from the study's table.",
+      "value": 33600
+    },
+    {
+      "id": "design.shopKind.supermarket.most",
+      "title": "Supermarkets: typical store, larger (sq ft)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Waterloo Commons Retail Impact Study (Tate Economic Research, 2023)",
+        "clause": "PDF pp. 29 and 31",
+        "text": "77,500 sq ft: printed floor area divided by the printed number of stores.",
+        "url": "https://hdp-ca-prod-app-wr-engage-files.s3.ca-central-1.amazonaws.com/2017/3951/9834/39ed0a1d5d528f80724185e91d45bb1a_TER_Waterloo_Commons_Retail_Impact_Study_December_15_2023.pdf"
+      },
+      "status": "open-question",
+      "notes": "Averages worked out from the study's table.",
+      "value": 77500
+    },
+    {
+      "id": "design.shopKind.convenience.least",
+      "title": "Convenience and specialty food: typical store, smaller (sq ft)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Waterloo Commons Retail Impact Study (Tate Economic Research, 2023)",
+        "clause": "PDF pp. 29 and 31",
+        "text": "2,600 sq ft: printed floor area divided by the printed number of stores.",
+        "url": "https://hdp-ca-prod-app-wr-engage-files.s3.ca-central-1.amazonaws.com/2017/3951/9834/39ed0a1d5d528f80724185e91d45bb1a_TER_Waterloo_Commons_Retail_Impact_Study_December_15_2023.pdf"
+      },
+      "status": "open-question",
+      "notes": "Averages worked out from the study's table.",
+      "value": 2600
+    },
+    {
+      "id": "design.shopKind.convenience.most",
+      "title": "Convenience and specialty food: typical store, larger (sq ft)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "Waterloo Commons Retail Impact Study (Tate Economic Research, 2023)",
+        "clause": "PDF pp. 29 and 31",
+        "text": "5,600 sq ft: printed floor area divided by the printed number of stores.",
+        "url": "https://hdp-ca-prod-app-wr-engage-files.s3.ca-central-1.amazonaws.com/2017/3951/9834/39ed0a1d5d528f80724185e91d45bb1a_TER_Waterloo_Commons_Retail_Impact_Study_December_15_2023.pdf"
+      },
+      "status": "open-question",
+      "notes": "Averages worked out from the study's table.",
+      "value": 5600
+    },
+    {
+      "id": "design.shopKind.pharmacy.least",
+      "title": "Pharmacy and personal care: typical store, smaller (sq ft)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "United States, 2008: Gibbs Planning Group, Alexandria, Virginia",
+        "clause": "PDF p. 56",
+        "text": "9,100 sq ft: printed floor area divided by the printed number of stores.",
+        "url": "https://media.alexandriava.gov/docs-archives/planning/info/landmark-vandorn/lvd2008=07=17cmp.pdf"
+      },
+      "status": "open-question",
+      "notes": "Outside Ontario, 2008. Averages worked out from the study's table.",
+      "value": 9100
+    },
+    {
+      "id": "design.shopKind.pharmacy.most",
+      "title": "Pharmacy and personal care: typical store, larger (sq ft)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "United States, 2008: Gibbs Planning Group, Alexandria, Virginia",
+        "clause": "PDF p. 56",
+        "text": "11,400 sq ft: printed floor area divided by the printed number of stores.",
+        "url": "https://media.alexandriava.gov/docs-archives/planning/info/landmark-vandorn/lvd2008=07=17cmp.pdf"
+      },
+      "status": "open-question",
+      "notes": "Outside Ontario, 2008. Averages worked out from the study's table.",
+      "value": 11400
+    },
+    {
+      "id": "design.shopKind.restaurant.least",
+      "title": "Restaurants and bars: typical store, smaller (sq ft)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "United States, 2008: Gibbs Planning Group, Alexandria, Virginia",
+        "clause": "PDF p. 56",
+        "text": "3,100 sq ft: printed floor area divided by the printed number of stores.",
+        "url": "https://media.alexandriava.gov/docs-archives/planning/info/landmark-vandorn/lvd2008=07=17cmp.pdf"
+      },
+      "status": "open-question",
+      "notes": "Outside Ontario, 2008. Averages worked out from the study's table.",
+      "value": 3100
+    },
+    {
+      "id": "design.shopKind.restaurant.most",
+      "title": "Restaurants and bars: typical store, larger (sq ft)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "United States, 2008: Gibbs Planning Group, Alexandria, Virginia",
+        "clause": "PDF p. 56",
+        "text": "4,300 sq ft: printed floor area divided by the printed number of stores.",
+        "url": "https://media.alexandriava.gov/docs-archives/planning/info/landmark-vandorn/lvd2008=07=17cmp.pdf"
+      },
+      "status": "open-question",
+      "notes": "Outside Ontario, 2008. Averages worked out from the study's table.",
+      "value": 4300
+    },
+    {
+      "id": "design.shopKind.personal.least",
+      "title": "Hair, beauty and laundry: typical store, smaller (sq ft)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "United States, 2008: Gibbs Planning Group, Alexandria, Virginia",
+        "clause": "PDF p. 56",
+        "text": "2,000 sq ft: printed floor area divided by the printed number of stores.",
+        "url": "https://media.alexandriava.gov/docs-archives/planning/info/landmark-vandorn/lvd2008=07=17cmp.pdf"
+      },
+      "status": "open-question",
+      "notes": "Outside Ontario, 2008. Averages worked out from the study's table.",
+      "value": 2000
+    },
+    {
+      "id": "design.shopKind.personal.most",
+      "title": "Hair, beauty and laundry: typical store, larger (sq ft)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
+        "document": "United States, 2008: Gibbs Planning Group, Alexandria, Virginia",
+        "clause": "PDF p. 56",
+        "text": "3,000 sq ft: printed floor area divided by the printed number of stores.",
+        "url": "https://media.alexandriava.gov/docs-archives/planning/info/landmark-vandorn/lvd2008=07=17cmp.pdf"
+      },
+      "status": "open-question",
+      "notes": "Outside Ontario, 2008. Averages worked out from the study's table.",
+      "value": 3000
+    }
+  ]
+}

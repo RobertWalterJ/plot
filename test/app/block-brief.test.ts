@@ -141,12 +141,12 @@ describe('editing the block list', () => {
   }, 60_000);
   it('counts the homes that fit where fewer fit than were asked for, and keeps the number asked', () => {
     const { doc, roads } = laid('hierarchy'), at = (homes: number) => { const d = { ...doc, brief: doc.brief.map((b) => (b.id === 'apt' ? item('apt', 'apartment', { homes }) : b)) }, fab = computeFabric(fabricRequest(d, roads)); return { d, fab, apt: fab.placed!.find((b) => b.use === 'apartment')! }; };
-    const many = at(5000), few = at(60);
+    const many = at(5000), few = at(20);
     expect(many.apt.homes).toBe(many.apt.flats!.homes);
     expect([many.apt.homesAsked, many.apt.estimated]).toEqual([5000, false]);
     expect(many.apt.trips / many.apt.homes).toBeCloseTo(few.apt.trips / few.apt.homes, 6);
     expect(yieldFromLayout(many.d, roads, many.fab)!.byKey['units.total']!.value).toBe(many.fab.metrics.units + many.fab.placed!.reduce((s, b) => s + b.homes, 0));
-    expect(few.apt.homes).toBe(60);
+    expect(few.apt.homes).toBe(20);
     expect(few.apt.homesAsked).toBeUndefined();
   }, 60_000);
   it('estimates the homes in apartments left blank, and the person\'s own number replaces it', () => {
@@ -156,7 +156,9 @@ describe('editing the block list', () => {
     expect(apt.homes).toBeLessThanOrEqual(blockHomes('apartment', polygonArea(apt.polygon)));
     expect(apt.floor).toBe(0);
     expect(apt.homes).toBeGreaterThan(30);
-    expect([apt.estimated, own.homes, own.estimated]).toEqual([true, 60, false]);
+    // 60 were asked for; this block holds fewer.
+    expect([apt.estimated, own.homes, own.homesAsked, own.estimated]).toEqual([true, own.flats!.homes, 60, false]);
+    expect(own.homes).toBeLessThan(60);
     expect(apt.trips).toBeCloseTo((own.trips * apt.homes) / own.homes, 6);
     const y = yieldFromLayout(left, roads, now)!;
     expect(y.byKey['units.total']!.value).toBe(now.metrics.units + now.placed!.reduce((s, b) => s + b.homes, 0));

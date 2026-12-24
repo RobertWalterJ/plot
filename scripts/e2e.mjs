@@ -1059,6 +1059,15 @@ try {
     const shops = await pg.getByTestId('shop-demand').innerText();
     check(/Local demand/.test(shops) && /within that/.test(shops) && /sized the shops/.test(shops), 'the shops are sized to local demand by default, and the list says so');
     check(/about \d+ homes/.test(await pg.getByTestId('homes-guessed').innerText()), 'apartments left blank are counted from the size of the block, and the list says so');
+    // By kind of business: a range for each, and a share the person enters changes it.
+    const kinds = pg.getByTestId('shop-kinds'), kindFloor = () => pg.getByTestId('shop-kind-convenience').locator('td').nth(1).innerText();
+    await kinds.locator('summary').first().click();
+    const usual = await kindFloor();
+    check(/^[\d,]+ to [\d,]+$/.test(usual) && /Too few people|Possible|Supported/.test(await pg.getByTestId('shop-kind-supermarket').innerText()) && /size not found/.test(await pg.getByTestId('shop-kind-health').innerText()), `shops are listed by kind, with the floor people here support (convenience ${usual} m2)`);
+    await pg.getByTestId('shopShare').fill('100');
+    check((await kindFloor()) !== usual, 'a local share entered by the person changes the floor supported');
+    await pg.getByTestId('shopShare').fill('');
+    check((await kindFloor()) === usual, 'cleared, the share goes back to the studies\'');
     await pg.getByTestId('brief-item').first().locator('summary').click();
     await pg.getByTestId('brief-floor').first().fill('1000');
     await settledBlocks();

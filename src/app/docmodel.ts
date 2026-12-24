@@ -191,6 +191,9 @@ export interface Doc {
   nearbyHomes: number;
   /** Everyday shop floor nearby, built or planned (m2). Null: not known, which is not the same as none. */
   nearbyShops: number | null;
+  /** Shops by kind: share of their shopping residents do here, and share of sales from outside, in percent. Null: the middle share of the studies, and none from outside. */
+  shopShare: number | null;
+  shopTrade: number | null;
   /** The vehicles turning is tested with where the person chose them, and the winter months snow is stored in. */
   turning: TurnSettings;
   /** The person's lot line roles (SPEC 4.5), each replacing the auto role of one lot line. */
@@ -280,6 +283,8 @@ export const freshDoc = (): Doc => ({
   planned: [],
   nearbyHomes: 0,
   nearbyShops: null,
+  shopShare: null,
+  shopTrade: null,
   turning: {},
   lotLineRoles: [],
   survey: null,
@@ -320,6 +325,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.brief = sanitiseBrief(r.brief);
   merged.planned = sanitisePlanned(r.planned);
   merged.nearbyShops = typeof r.nearbyShops === 'number' && r.nearbyShops >= 0 ? r.nearbyShops : null;
+  for (const [k, most] of [['shopShare', 100], ['shopTrade', 90]] as const) merged[k] = typeof r[k] === 'number' && r[k] >= 0 && r[k] <= most ? r[k] : null;
   merged.nearbyHomes = typeof r.nearbyHomes === 'number' && r.nearbyHomes > 0 ? Math.round(r.nearbyHomes) : 0;
   merged.turning = cleanTurning(r.turning);
   merged.lotLineRoles = sanitiseLotLineRoles(r.lotLineRoles);
