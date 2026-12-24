@@ -10,6 +10,9 @@ import { PENDING } from '../generators/lots/index.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { BLOCK_LABELS } from './brief.ts';
 import { housesOf } from '../principles/houses.ts';
+import type { ApartmentPlan } from '../principles/apartmentBlock.ts';
+import { onGround, type Box } from '../principles/apartmentForm.ts';
+import type { PickupPlan } from '../principles/pickup.ts';
 import type { Garage } from '../principles/undergroundParking.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import { drawLayout, fillAlpha, fillPolys, hatchPattern, labelBox, mixHex, monoFont, ringPath, worldToScreen } from './draw.ts';
@@ -219,6 +222,47 @@ function drawServices(g: CanvasRenderingContext2D, x: BlockServices, v: View, C:
     if (size >= 6) { g.fillStyle = C.ink; g.font = `600 ${size}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('T', at.x, at.y); }
   }
   g.restore();
+}
+
+/** The inside of the lowest floor of homes: its corridor, the division between homes, exit stairs with their treads, and lifts as a crossed box. */
+function drawFloors(g: CanvasRenderingContext2D, x: ApartmentPlan, v: View, C: Colours) {
+  g.save();
+  const on = (b: Box) => onGround(x.frame, b), line = (a: Pt, b: Pt) => { const p = worldToScreen(a, v), q = worldToScreen(b, v); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke(); };
+  for (const i of new Set(x.floors.map((f) => f.building))) {
+    const f = x.floors.find((o) => o.building === i)!, halls = f.corridors.map(on), stairs = f.stairs.map(on), cores = f.cores.map(on);
+    g.lineWidth = 0.6; g.strokeStyle = C.ink;
+    for (const h of f.homes.map(on)) { g.beginPath(); ringPath(g, h.outer, v); g.stroke(); }
+    fillPolys(g, halls, v, C.bg);
+    fillPolys(g, [...stairs, ...cores], v, mixHex(C.ink, C.bg, 0.72));
+    for (const s of [...stairs, ...cores]) { g.beginPath(); ringPath(g, s.outer, v); g.stroke(); }
+    for (const s of stairs) {
+      // Treads run across the long way of the stair.
+      const o = s.outer, long = Math.hypot(o[1]!.x - o[0]!.x, o[1]!.y - o[0]!.y) > Math.hypot(o[2]!.x - o[1]!.x, o[2]!.y - o[1]!.y) ? [o[0]!, o[1]!, o[3]!, o[2]!] : [o[1]!, o[2]!, o[0]!, o[3]!], n = 9, at = (a: Pt, b: Pt, t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      for (let k = 1; k < n; k++) line(at(long[0]!, long[1]!, k / n), at(long[2]!, long[3]!, k / n));
+    }
+    if (!f.cores.length) for (const l of f.lifts) { const o = on({ x0: l.x - 0.9, x1: l.x + 0.9, y0: l.y - 0.9, y1: l.y + 0.9 }); fillPolys(g, [o], v, C.bg); g.beginPath(); ringPath(g, o.outer, v); g.stroke(); line(o.outer[0]!, o.outer[2]!); line(o.outer[1]!, o.outer[3]!); }
+  }
+  g.restore();
+}
+
+/** Pickup and drop-off: where vehicles stop, the hatched level aisle, and the curb ramp to the walk. */
+function drawPickup(g: CanvasRenderingContext2D, x: PickupPlan, v: View, C: Colours) {
+  g.save();
+  fillPolys(g, [x.layby, ...x.spaces], v, mixHex(C.parking, C.access, 0.3));
+  fillPolys(g, [x.aisle], v, mixHex(C.walkway, C.access, 0.35));
+  fillPolys(g, [x.ramp, x.cut], v, C.access);
+  g.lineWidth = 0.9; g.strokeStyle = C.ink;
+  for (const p of [x.layby, x.aisle, x.ramp, x.cut, ...x.spaces]) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }
+  // The arrow points the way it is driven, at the head of the stop.
+  const head = worldToScreen(x.to, v), tail = worldToScreen(x.from, v), long = Math.hypot(head.x - tail.x, head.y - tail.y) || 1, dx = (head.x - tail.x) / long, dy = (head.y - tail.y) / long, size0 = Math.abs(v.scale) * 1.1;
+  g.beginPath(); g.moveTo(head.x, head.y); g.lineTo(head.x - (dx - dy * 0.6) * size0, head.y - (dy + dx * 0.6) * size0); g.lineTo(head.x - (dx + dy * 0.6) * size0, head.y - (dy - dx * 0.6) * size0); g.closePath(); g.fillStyle = C.ink; g.fill();
+  g.beginPath(); ringPath(g, x.aisle.outer, v); g.clip();
+  const o = x.aisle.outer.map((p) => worldToScreen(p, v)), lo = Math.min(...o.map((p) => p.x)), hi = Math.max(...o.map((p) => p.x)), top = Math.min(...o.map((p) => p.y)), low = Math.max(...o.map((p) => p.y));
+  g.lineWidth = 0.7;
+  for (let a = lo - (low - top); a < hi; a += 6) { g.beginPath(); g.moveTo(a, low); g.lineTo(a + low - top, top); g.stroke(); }
+  g.restore();
+  const size = Math.abs(v.scale) * 1.6;
+  if (size >= 7) { g.save(); g.fillStyle = C.ink; g.font = `600 ${size}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const c of [x.at, ...x.spaces.map((p) => centroid(p.outer))]) { const p = worldToScreen(c, v); g.fillText('P/U', p.x, p.y); } g.restore(); }
 }
 
 /** The ramp to an underground garage with an arrow the way down, its covered part and the garage below dashed. */
@@ -474,6 +518,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     if (v.scale >= DEFAULTS.doorScale) drawDoors(g, t.doors, v, C.ink);
   }
 
+  if (v.scale >= DEFAULTS.doorScale) for (const b of inside) if (b.flats) { drawFloors(g, b.flats, v, C); if (b.flats.pickup) drawPickup(g, b.flats.pickup, v, C); }
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) for (const t of [b.flats, b.town]) if (t?.garage) drawGarage(g, t.garage, v, C);
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) { if (b.waste) drawWaste(g, b.waste, v, C); if (b.services) drawServices(g, b.services, v, C); }
 

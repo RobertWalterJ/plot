@@ -1102,7 +1102,7 @@ try {
       check(found, 'a shops or apartment block shows its parking on its card');
       check(/joined to the street/.test(await pg.getByTestId('card-walks').innerText()), 'every entrance, accessible space and parking bay of the block has a walk to the street');
       const count = async () => Number((await pg.getByTestId('parking-count').innerText()).split(' ')[0]), was = await count();
-      await pg.getByTestId('card-parking').locator('summary').click();
+      await pg.getByTestId('card-parking').getByText('Edit parking', { exact: true }).click();
       await pg.getByTestId('parking-spaces').fill('9');
       await settledBlocks();
       check((await count()) === 9 && was !== 9, `the block is drawn again with the spaces asked for (${was} to ${await count()})`);
@@ -1201,7 +1201,11 @@ try {
     await pg.getByTestId('building-storeys').fill('8');
     await pg.waitForFunction(() => /^8 \(25\.5 m\)/.test(document.querySelector('[data-testid="building-storeys-drawn"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
     check(/^8 \(25\.5 m\)/.test(await pg.getByTestId('building-storeys-drawn').innerText()), 'an apartment block is drawn with the storeys asked for');
-    if ((await pg.getByTestId('parking-level').count()) && !(await pg.getByTestId('parking-level').isVisible())) await pg.getByTestId('card-parking').locator('summary').click();
+    const floorText = await pg.getByTestId('floor').evaluate((e) => e.textContent), stopText = await pg.getByTestId('card-parking').evaluate((e) => e.textContent);
+    check(/Building depth: /.test(floorText) && /Dead-end corridor: .*at most 6 m.*Building Code/.test(floorText), 'an apartment block shows its floor depth and corridor checks, with the Building Code named');
+    check(/Zoning envelope used\d+%; about 70% is a guide/i.test(await pg.getByTestId('card-building').evaluate((e) => e.textContent)), 'an apartment block shows how much of the zoning envelope it uses');
+    check(/\d+ spaces, one an accessible loading zone/.test(stopText) && /Side aisle: 7\.4 by 2\.44 m|Side aisle: 7\.925 by 3\.4 m/.test(stopText), 'an apartment block has pickup spaces and an accessible loading zone with its side aisle');
+    if ((await pg.getByTestId('parking-level').count()) && !(await pg.getByTestId('parking-level').isVisible())) await pg.getByTestId('card-parking').getByText('Edit parking', { exact: true }).click();
     await pg.getByTestId('parking-level').selectOption('underground');
     await pg.getByTestId('card-garage').waitFor({ timeout: 60000 });
     check(/m long, .* m wide, 15% heated/.test(await pg.getByTestId('card-garage').innerText()), 'underground parking gives the length, width and slope of the ramp');

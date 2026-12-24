@@ -46,7 +46,13 @@ export const storeysWithin = (height: number, shops: boolean): number => Math.ma
 
 export interface Box { x0: number; x1: number; y0: number; y1: number }
 /** Some storeys of a building with one outline: from the `from`th to the `to`th. */
-export interface Tier { box: Box; from: number; to: number }
+export interface Tier {
+  box: Box; from: number; to: number;
+  /** The tower whose core serves this part: its homes stand round the core, not along a corridor. */
+  core?: Box;
+  /** Floor in the middle of a deep ground floor, too far from a window for homes (m2). */
+  dark?: number;
+}
 export interface FormLimits {
   tall: boolean;
   /** Greatest height of the wall at the street, or of the base of a tower. */
@@ -95,9 +101,11 @@ export interface StackInput {
   boxes: readonly Box[]; storeys: number; shops: boolean; limits: FormLimits; lines: readonly Line[];
   /** Yard asked for at a height, from a lot line that is not a street (m). */
   yard: (top: number) => number;
+  /** Depth of the floors with homes along a corridor, where the ground floor is deeper (m). */
+  bar?: number;
 }
 /** The floors of each building. A floor too narrow to hold homes ends the building there. */
-export function stackFloors({ boxes, storeys, shops, limits: q, lines, yard }: StackInput): Tier[][] {
+export function stackFloors({ boxes, storeys, shops, limits: q, lines, yard, bar = Infinity }: StackInput): Tier[][] {
   const least = fixed('least'), rearFrom = fixed('step.rearFrom'), height = heightOf(storeys, shops), base = q.tall ? Math.min(storeys, storeysWithin(q.wall.value, shops)) : storeys;
   const ok = (b: Box | null): b is Box => !!b && b.x1 - b.x0 >= least - HAIR && b.y1 - b.y0 >= least - HAIR;
   const sidesOn = (b: Box) => ({ left: lines.some((l) => l.street && gap({ ...b, x1: b.x0 }, l) < gap({ ...b, x0: b.x1 }, l) && gap(b, l) < 2 * q.step.value + 6 && Math.abs(l.b.y - l.a.y) > Math.abs(l.b.x - l.a.x)), right: lines.some((l) => l.street && gap({ ...b, x0: b.x1 }, l) < gap({ ...b, x1: b.x0 }, l) && gap(b, l) < 2 * q.step.value + 6 && Math.abs(l.b.y - l.a.y) > Math.abs(l.b.x - l.a.x)) });
@@ -116,31 +124,60 @@ export function stackFloors({ boxes, storeys, shops, limits: q, lines, yard }: S
     const tiers: Tier[] = [];
     const add = (box: Box, k: number) => { const last = tiers.at(-1); if (last && last.to === k - 1 && Math.abs(area(last.box) - area(box)) < 0.05) last.to = k; else tiers.push({ box, from: k, to: k }); };
     let on: Box = b;
-    for (let k = 1; k <= base; k++) { const f = k === 1 ? b : within(floorOf(b, heightOf(k, shops)), on); if (!f) return tiers; on = f; add(on, k); }
-    if (base === storeys) return tiers;
+    const base1: Box[] = [];
+    for (let k = 1; k <= base; k++) { const f = k === 1 ? b : within(floorOf(b, heightOf(k, shops)), on); if (!f) break; on = f; base1.push(f); }
+    const own: Box[] = [], strip = 1.5 * q.step.value + HAIR;
+    /** The base: a deep ground floor, then homes along the street, and round the core under each tower. */
+    const stand = () => {
+      if (!q.tall) { base1.forEach((f, i) => add(f, i + 1)); return; }
+      const parts = (f: Box): Tier[] => {
+        const out: Tier[] = [], y1 = Math.min(f.y1, f.y0 + bar);
+        let x = f.x0;
+        for (const t of own) {
+          // A strip beside the tower too narrow for homes of its own goes with the homes round the core.
+          const x0 = t.x0 - x <= strip ? x : t.x0, x1 = f.x1 - t.x1 <= strip ? f.x1 : t.x1;
+          if (x0 > x) out.push({ box: { ...f, x0: x, x1: x0, y1 }, from: 0, to: 0 });
+          out.push({ box: { ...f, x0, x1 }, from: 0, to: 0, core: t }); x = x1;
+        }
+        if (f.x1 - x > HAIR) out.push({ box: { ...f, x0: x, y1 }, from: 0, to: 0 });
+        return out;
+      };
+      const homes = base1[0] ? parts(base1[0]).reduce((n, t) => n + area(t.box), 0) : 0;
+      base1.forEach((f, i) => {
+        const k = i + 1;
+        if (k === 1) { tiers.push({ box: f, from: 1, to: 1, ...(area(f) - homes > 0.05 ? { dark: area(f) - homes } : {}) }); return; }
+        for (const t of parts(f)) { const last = tiers.find((o) => o.to === k - 1 && o.from > 1 && Math.abs(o.box.x0 - t.box.x0) < 0.01 && Math.abs(area(o.box) - area(t.box)) < 0.05); if (last) last.to = k; else tiers.push({ ...t, from: k, to: k }); }
+      });
+    };
+    if (base === storeys || base1.length < base) { stand(); return tiers; }
     // Towers stand back from the street and the ends of the base, clear of the lot lines and of each other.
     const y0 = on.y0 + q.step.value, deep = on.y1 - y0, long = Math.min(q.plate.value / deep, on.x1 - on.x0 - 2 * q.step.value);
-    if (deep < least || long < least) return tiers;
-    const own: Box[] = [];
-    for (let x = on.x0 + q.step.value; x + long <= on.x1 - q.step.value + HAIR; x += 1) {
+    if (deep < least || long < least) { stand(); return tiers; }
+    const xs: number[] = [];
+    for (let x = on.x0 + q.step.value; x + long <= on.x1 - q.step.value + HAIR; x += 1) xs.push(x);
+    // A base with no room for homes beside the tower has it in the middle.
+    if (on.x1 - on.x0 - long <= 2 * strip) xs.unshift((on.x0 + on.x1 - long) / 2);
+    for (const x of xs) {
       const t = { x0: x, x1: x + long, y0, y1: on.y1 };
       if (lines.some((l) => !l.street && gap(t, l) < Math.max(q.lotLine.value, yard(height)) - HAIR) || towers.some((o) => between(o, t) < q.apart.value - HAIR)) continue;
       towers.push(t); own.push(t);
     }
+    stand();
     for (const t of own) {
       let top: Box = t;
       for (let k = base + 1, from = k; k <= storeys; k++) {
         const f = floorOf(top, heightOf(k, shops));
-        if (!f || Math.abs(area(f) - area(top)) > 0.05) { if (k > from) tiers.push({ box: top, from, to: k - 1 }); from = k; }
+        if (!f || Math.abs(area(f) - area(top)) > 0.05) { if (k > from) tiers.push({ box: top, from, to: k - 1, core: t }); from = k; }
         if (!f) break;
         top = f;
-        if (k === storeys) tiers.push({ box: top, from, to: k });
+        if (k === storeys) tiers.push({ box: top, from, to: k, core: t });
       }
     }
     return tiers;
   });
 }
-export const floorArea = (stacks: readonly (readonly Tier[])[]): number => stacks.flat().reduce((s, t) => s + area(t.box) * (t.to - t.from + 1), 0);
+/** Floor that can hold homes or shops (m2). */
+export const floorArea = (stacks: readonly (readonly Tier[])[]): number => stacks.flat().reduce((s, t) => s + area(t.box) * (t.to - t.from + 1) - (t.dark ?? 0), 0);
 
 export interface FormCheck { item: string; label: string; status: 'meets' | 'below' | 'note'; basis: Figure['basis']; text: string; source: string; url?: string; ruleId: string; required: number; provided: number }
 const n1 = (v: number) => v.toLocaleString('en-CA', { maximumFractionDigits: 2 });

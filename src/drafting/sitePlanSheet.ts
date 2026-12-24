@@ -129,6 +129,8 @@ export interface SitePlanSheetInput {
   collection?: { route: Pt[]; enclosures: { pad: Polygon; bins: Polygon[] }[]; setouts: Polygon[]; storage: Polygon[]; loading: Polygon[] };
   /** An underground garage: its outline, and each ramp with an arrow down it. */
   garage?: { outline: Polygon[]; ramps: { open: Polygon; covered: Polygon; from: Pt; to: Pt; head: Pt[]; label: string }[] };
+  /** Pickup and drop-off: where vehicles stop, the level aisle of the accessible loading zone, and its curb ramp. */
+  pickup?: { layby: Polygon; cut: Polygon; from: Pt; to: Pt; vehicle: Polygon; aisle: Polygon; ramp: Polygon; spaces: Polygon[] };
   /** Outlines of the floors that stand back from the ones below. */
   upperFloors?: Polygon[];
   /** Further statistics rows (zoning values the user enters, GFA by use, and so on). */
@@ -399,6 +401,16 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
     for (const r of ramps) { s.polygon('sidewalks', r.open); s.polygon('envelopes', r.covered); s.line('sidewalks', r.from, r.to); for (const w of r.head) s.line('sidewalks', w, r.to); s.text('sidewalks', ringCentroidLocal(r.open.outer), r.label, hL * 0.7, { align: 'center' }); }
     legend.add({ id: 'garage', label: 'UNDERGROUND GARAGE BELOW (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } });
     legend.add({ id: 'ramp', label: 'GARAGE RAMP, ARROW DOWN', swatch: { kind: 'outline', layer: 'sidewalks' } });
+  }
+  if (input.pickup) {
+    const { layby, cut, from, to, vehicle, aisle, ramp, spaces } = input.pickup, dx = (to.x - from.x) / 9, dy = (to.y - from.y) / 9;
+    for (const p of [layby, ...spaces]) s.polygon('parkStalls', p);
+    for (const p of [vehicle, ...spaces]) s.text('parkStalls', ringCentroidLocal(p.outer), 'P/U', hL * 0.7, { align: 'center' });
+    s.polygon('envelopes', vehicle); s.polygon('sidewalks', cut);
+    for (const k of [1, -1]) s.line('parkStalls', { x: to.x - dx - k * dy * 0.6, y: to.y - dy + k * dx * 0.6 }, to);
+    s.polygon('parkAccessible', aisle); hatchPolygon(s, 'parkAccessible', aisle, mm(1.2), 45); s.polygon('sidewalks', ramp);
+    legend.add({ id: 'pickup', label: 'PICKUP AND DROP-OFF (P/U): LAY-BY, ARROW IN DIRECTION OF TRAVEL, AND SPACES', swatch: { kind: 'outline', layer: 'parkStalls' } });
+    legend.add({ id: 'zone', label: 'ACCESSIBLE LOADING ZONE: LEVEL SIDE AISLE (HATCHED), CURB RAMP AND CURB CUT', swatch: { kind: 'hatch', layer: 'parkAccessible', outline: 'parkAccessible', angle: 45 } });
   }
   if (input.upperFloors?.length) {
     for (const p of input.upperFloors) s.polygon('envelopes', p);

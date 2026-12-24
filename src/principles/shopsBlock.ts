@@ -45,6 +45,8 @@ export interface ParkingEdit {
   level?: 'surface' | 'underground';
   /** Gain in homes (%) at which Plot puts parking underground by itself. */
   uplift?: number;
+  /** Pickup and drop-off spaces beside an apartment building, the accessible one included; 0 for none. */
+  pickup?: number;
 }
 
 /** Planting the layout leaves room for before it counts spaces. */
@@ -327,7 +329,7 @@ export function shopsBlock({ block, streets, entries, floor, params: p, bars, pa
   }
   // The arrangement that holds the floor wanted with the least paving; short of that, the one that holds the most.
   const area = (b: Box) => (b.x1 - b.x0) * (b.y1 - b.y0), paved = (d: Draft) => [...d.pave, ...d.cells.filter((c) => c.kind !== 'island').map((c) => c.box)].reduce((s, b) => s + area(b), 0);
-  const editNotes: string[] = [], own = Object.keys(edit).some((k) => !['truck', 'level', 'uplift'].includes(k));
+  const editNotes: string[] = [], own = Object.keys(edit).some((k) => !['truck', 'level', 'uplift', 'pickup'].includes(k));
   // The person's own settings come first. One that fits no arrangement is said, and the rest still hold.
   let pool = given === 0 ? [] : drafts;
   const keep = (ok: (d: Draft) => boolean, note: string) => { if (given === 0) return; const kept = pool.filter(ok); if (kept.length) pool = kept; else editNotes.push(note); };

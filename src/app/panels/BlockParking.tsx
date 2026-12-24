@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store.ts';
 import { GarageFacts } from './BlockBuilding.tsx';
+import { PlanChecks } from './CheckRow.tsx';
 import type { PlacedBrief } from '../subdivide.ts';
 
 const n0 = (v: number) => Math.round(v).toLocaleString('en-CA');
@@ -18,6 +19,7 @@ export function BlockParking({ block }: { block: PlacedBrief }) {
       <dl className="facts">
         <dt>Parking</dt><dd data-testid="parking-count">{n0(lot.stalls.length)} {flats?.garage ? 'surface spaces' : 'spaces'}, {n0(flats?.surfaceNeeded ?? lot.spacesNeeded)} needed</dd>
         <dt>Accessible</dt><dd>{lot.accessible.length}</dd>
+        {flats?.pickup && <><dt>Pickup and drop-off</dt><dd data-testid="pickup-count">{1 + flats.pickup.spaces.length} {flats.pickup.spaces.length ? 'spaces' : 'space'}, one an accessible loading zone</dd></>}
       </dl>
       {flats && (
         <>
@@ -29,12 +31,19 @@ export function BlockParking({ block }: { block: PlacedBrief }) {
           <GarageFacts id={block.id} garage={flats.garage} more={flats.moreUnderground} />
         </>
       )}
+      {flats && flats.pickupChecks.length > 0 && <PlanChecks checks={flats.pickupChecks} id="pickup" name="pickup and drop-off" />}
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>Edit parking</summary>
         <label className="field"><span>Spaces</span>
           <input type="number" min={0} step={1} value={own?.spaces ?? ''} placeholder={String(lot.stalls.length)} data-testid="parking-spaces"
             onChange={(e) => set(block.id, { spaces: e.target.value === '' ? undefined : Number(e.target.value) })} />
         </label>
+        {flats && (
+          <label className="field"><span>Pickup and drop-off spaces</span>
+            <input type="number" min={0} step={1} value={own?.pickup ?? ''} placeholder={String(flats.pickup ? 1 + flats.pickup.spaces.length : 0)} data-testid="parking-pickup"
+              onChange={(e) => set(block.id, { pickup: e.target.value === '' ? undefined : Number(e.target.value) })} />
+          </label>
+        )}
         <label className="field"><span>Position</span>
           <select value={own?.place ?? ''} data-testid="parking-place" onChange={(e) => set(block.id, { place: (e.target.value || undefined) as 'behind' | undefined })}>
             <option value="">Plot decides</option><option value="behind">Behind the building</option><option value="beside">Beside the building</option>

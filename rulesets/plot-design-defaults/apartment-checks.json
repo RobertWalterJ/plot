@@ -1,0 +1,560 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/apartment-checks",
+  "name": "Checks of an apartment building: depth, corridors, pickup and drop-off",
+  "jurisdiction": "Province of Ontario",
+  "document": "Plot design defaults",
+  "sourceVersion": "2026-12",
+  "review": "The one place these limits are set. Rows that cite the Building Code are law, rows that cite a city or transit guide are guidelines, and rows that cite Plot are suggestions. No source read gives the size of a lift, or of the core of a tower, so neither has a row.",
+  "rules": [
+    {
+      "id": "design.check.depth.both.fine",
+      "title": "Depth of a floor with homes on both sides, no concern",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Building depth",
+        "text": "Plot's reading: Toronto treats 18 m as the usual depth, and Ontario bars measured run from 15.8 to 18.8 m.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "open-question",
+      "value": 19
+    },
+    {
+      "id": "design.check.depth.both.stop",
+      "title": "Depth of a floor with homes on both sides, most",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Building depth",
+        "text": "Plot's reading: homes 9.5 m deep on both sides of a corridor make 21.6 m. Past that the middle has no daylight. 19 to 22 m is common in the United States and deeper than Toronto's usual depth.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2025/01/8e11-city-planning-mid-rise-building-design-guidelines.pdf"
+      },
+      "status": "open-question",
+      "value": 22
+    },
+    {
+      "id": "design.check.depth.both.thin",
+      "title": "Depth of a floor with homes on both sides, least",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Building depth",
+        "text": "The shallowest Ontario building measured with homes on both sides."
+      },
+      "status": "open-question",
+      "value": 15.8
+    },
+    {
+      "id": "design.check.depth.one.fine",
+      "title": "Depth of a floor with homes on one side, no concern",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Building depth",
+        "text": "Worked out from one home and a corridor."
+      },
+      "status": "open-question",
+      "value": 12
+    },
+    {
+      "id": "design.check.depth.one.stop",
+      "title": "Depth of a floor with homes on one side, most",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Building depth",
+        "text": "Worked out from one home and a corridor."
+      },
+      "status": "open-question",
+      "value": 14
+    },
+    {
+      "id": "design.check.depth.window.fine",
+      "title": "Window to corridor in a tower, no concern",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Building depth",
+        "text": "New South Wales asks for no more than 8 m from a window to the back of an open living space. Outside Ontario, for reference.",
+        "url": "https://richmondvalley.nsw.gov.au/wp-content/uploads/2021/07/Apartment-Design-Guide-July-2015-1.pdf"
+      },
+      "status": "open-question",
+      "value": 8
+    },
+    {
+      "id": "design.check.depth.window.stop",
+      "title": "Window to corridor in a tower, most",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Building depth",
+        "text": "Toronto's sample family homes are 7.25 to 9.5 m deep; one is 11 m and the City calls it deeper than typical.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2020/ph/bgrd/backgroundfile-148362.pdf"
+      },
+      "status": "open-question",
+      "value": 9.5
+    },
+    {
+      "id": "design.check.envelope",
+      "title": "Share of the zoning envelope that floor area fills, a guide",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "New South Wales Apartment Design Guide (2015)",
+        "clause": "PDF 32",
+        "text": "Floor area should fill about 70 percent of the building envelope. Outside Ontario, for reference.",
+        "url": "https://richmondvalley.nsw.gov.au/wp-content/uploads/2021/07/Apartment-Design-Guide-July-2015-1.pdf"
+      },
+      "status": "transcribed",
+      "notes": "A guide to compare with, not a target.",
+      "value": 70
+    },
+    {
+      "id": "design.check.corridor.deadEnd",
+      "title": "Dead-end corridor",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "2012 Building Code, quoted in the Toronto Single Exit Stair Feasibility Study (2024)",
+        "clause": "PDF 25; also read at 3.3.1.9 of the 2024 Code",
+        "text": "A dead-end corridor in an apartment building is not longer than 6 m.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2024/ph/bgrd/backgroundfile-247234.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Confirm against the 2024 Building Code.",
+      "value": 6
+    },
+    {
+      "id": "design.check.corridor.walk",
+      "title": "Walk along the corridor to the nearest exit, with sprinklers",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Ontario Building Code, quoted in the Neptis Missing Middle Study (2026)",
+        "clause": "PDF 52",
+        "text": "Travel distance to an exit is not more than 45 m.",
+        "url": "https://neptis.cdn.prismic.io/neptis/L1DmKJpG5MCdKWeM_OBCMissingMiddleStudy2026-bookmarks-.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Confirm against the 2024 Building Code.",
+      "value": 45
+    },
+    {
+      "id": "design.check.corridor.exits",
+      "title": "Exits from each floor",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "2012 Building Code, quoted in the Toronto Single Exit Stair Feasibility Study (2024)",
+        "clause": "PDF 17",
+        "text": "At least two exits from each floor of a building of three storeys or more.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2024/ph/bgrd/backgroundfile-247234.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Confirm against the 2024 Building Code.",
+      "value": 2
+    },
+    {
+      "id": "design.check.corridor.apart",
+      "title": "Distance between two exits on a floor",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Ontario Building Code, quoted in the Neptis Missing Middle Study (2026)",
+        "clause": "PDF 59",
+        "text": "Half the longest diagonal of the floor, but need not be more than 9 m.",
+        "url": "https://neptis.cdn.prismic.io/neptis/L1DmKJpG5MCdKWeM_OBCMissingMiddleStudy2026-bookmarks-.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Confirm against the 2024 Building Code.",
+      "value": 9
+    },
+    {
+      "id": "design.check.corridor.least",
+      "title": "Corridor width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium, Part 3",
+        "clause": "3.3.1.9",
+        "text": "A public corridor is at least 1.1 m wide.",
+        "url": "https://www.ontario.ca/document/2024-building-code-compendium/part-3-fire-protection-occupant-safety-and-accessibility"
+      },
+      "status": "transcribed",
+      "value": 1.1
+    },
+    {
+      "id": "design.check.corridor.width",
+      "title": "Corridor width drawn",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Corridor",
+        "text": "Ontario buildings measured use 1.7 to 1.8 m."
+      },
+      "status": "open-question",
+      "value": 1.8
+    },
+    {
+      "id": "design.check.corridor.light",
+      "title": "Corridor from the lift without a window",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Corridor",
+        "text": "New South Wales asks for a window, a seat or a wider place where a corridor runs more than 12 m from the lift. Outside Ontario, for reference.",
+        "url": "https://richmondvalley.nsw.gov.au/wp-content/uploads/2021/07/Apartment-Design-Guide-July-2015-1.pdf"
+      },
+      "status": "open-question",
+      "value": 12
+    },
+    {
+      "id": "design.check.corridor.share",
+      "title": "Share of a floor taken by corridor and stairs",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Corridor",
+        "text": "Past about 25 percent the corridor is a poor one. Manitoba's housing agency uses the same limit.",
+        "url": "https://www.gov.mb.ca/housing/pubs/procurement/design-guidelines-for-multi-unit-affordable-and-social-housing.pdf"
+      },
+      "status": "open-question",
+      "value": 25
+    },
+    {
+      "id": "design.check.core.homes",
+      "title": "Homes that share one lift core on a floor",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Homes for each core",
+        "text": "London aims for 8 and New South Wales stops at 12. Ontario bars measured have 14 to 17.",
+        "url": "https://richmondvalley.nsw.gov.au/wp-content/uploads/2021/07/Apartment-Design-Guide-July-2015-1.pdf"
+      },
+      "status": "open-question",
+      "value": 12
+    },
+    {
+      "id": "design.check.stair.length",
+      "title": "Exit stair, length drawn",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Exit stair",
+        "text": "Measured on one Ontario project."
+      },
+      "status": "open-question",
+      "value": 6.4
+    },
+    {
+      "id": "design.check.stair.width",
+      "title": "Exit stair, width drawn",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Exit stair",
+        "text": "Measured on one Ontario project."
+      },
+      "status": "open-question",
+      "value": 3.2
+    },
+    {
+      "id": "design.check.pickup.rate",
+      "title": "Pickup and drop-off spaces for each home",
+      "unit": "ratio",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Pickup and drop-off, PDF 5 of the study",
+        "text": "Counts at north Toronto and Markham buildings, filed with one application in 2025: 0.006 cars there at once for each home at the 95th percentile. No zoning by-law read sets a number.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2025/cc/bgrd/backgroundfile-256361.pdf"
+      },
+      "status": "open-question",
+      "value": 0.006
+    },
+    {
+      "id": "design.check.pickup.least",
+      "title": "Fewest pickup and drop-off spaces",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Pickup and drop-off",
+        "text": "At least 2 for 50 homes or more."
+      },
+      "status": "open-question",
+      "value": 2
+    },
+    {
+      "id": "design.check.pickup.from",
+      "title": "Homes from which pickup and drop-off is laid out",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Pickup and drop-off",
+        "text": "A space on the site for 50 homes or more."
+      },
+      "status": "open-question",
+      "value": 50
+    },
+    {
+      "id": "design.check.zone.vehicle.length",
+      "title": "Vehicle space of an accessible loading zone, length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Mississauga Facility Accessibility Design Standards 2.0 (2026)",
+        "clause": "PDF 142",
+        "text": "Vehicle pull-up space 9.0 m long.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2026/05/06115140/Facility-Accessibility-Design-Standards-2.0.pdf"
+      },
+      "status": "transcribed",
+      "notes": "The Building Code gives no size for the vehicle space.",
+      "value": 9.0
+    },
+    {
+      "id": "design.check.zone.vehicle.width",
+      "title": "Vehicle space of an accessible loading zone, width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Mississauga Facility Accessibility Design Standards 2.0 (2026)",
+        "clause": "PDF 142",
+        "text": "Vehicle pull-up space 3.4 m wide.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2026/05/06115140/Facility-Accessibility-Design-Standards-2.0.pdf"
+      },
+      "status": "transcribed",
+      "notes": "The Building Code gives no size for the vehicle space.",
+      "value": 3.4
+    },
+    {
+      "id": "design.check.zone.aisle.length",
+      "title": "Side aisle of an accessible loading zone, length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium",
+        "clause": "3.8.2.2",
+        "text": "A side aisle at least 2.44 m wide and 7.4 m long beside the vehicle, a curb ramp where there is a curb, and at least 3.6 m of clear height at the stop and all the way in and out.",
+        "url": "https://www.ontario.ca/page/2024-ontario-building-code"
+      },
+      "status": "transcribed",
+      "value": 7.4
+    },
+    {
+      "id": "design.check.zone.aisle.width",
+      "title": "Side aisle of an accessible loading zone, width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium",
+        "clause": "3.8.2.2",
+        "text": "A side aisle at least 2.44 m wide and 7.4 m long beside the vehicle, a curb ramp where there is a curb, and at least 3.6 m of clear height at the stop and all the way in and out.",
+        "url": "https://www.ontario.ca/page/2024-ontario-building-code"
+      },
+      "status": "transcribed",
+      "value": 2.44
+    },
+    {
+      "id": "design.check.zone.height",
+      "title": "Clear height at an accessible loading zone and its way in and out",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "2024 Ontario Building Code Compendium",
+        "clause": "3.8.2.2",
+        "text": "A side aisle at least 2.44 m wide and 7.4 m long beside the vehicle, a curb ramp where there is a curb, and at least 3.6 m of clear height at the stop and all the way in and out.",
+        "url": "https://www.ontario.ca/page/2024-ontario-building-code"
+      },
+      "status": "transcribed",
+      "value": 3.6
+    },
+    {
+      "id": "design.check.toronto.aisle.length",
+      "title": "Side aisle of an accessible loading zone in Toronto, length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Toronto Accessibility Design Guidelines (2021)",
+        "clause": "PDF 122",
+        "text": "An access aisle 7.925 m long by 3.4 m wide.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2021/08/8ee5-Revised-TADG.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Required for City buildings and encouraged elsewhere.",
+      "value": 7.925
+    },
+    {
+      "id": "design.check.toronto.aisle.width",
+      "title": "Side aisle of an accessible loading zone in Toronto, width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Toronto Accessibility Design Guidelines (2021)",
+        "clause": "PDF 122",
+        "text": "An access aisle 7.925 m long by 3.4 m wide.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2021/08/8ee5-Revised-TADG.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Required for City buildings and encouraged elsewhere. Page 121 of the same guide says 2.44 m; the safer figure is used.",
+      "value": 3.4
+    },
+    {
+      "id": "design.check.toronto.height",
+      "title": "Clear height at an accessible loading zone in Toronto",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Toronto Accessibility Design Guidelines (2021)",
+        "clause": "PDF 122",
+        "text": "Overhead clearance of at least 5.0 m.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2021/08/8ee5-Revised-TADG.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Required for City buildings and encouraged elsewhere.",
+      "value": 5.0
+    },
+    {
+      "id": "design.check.zone.door",
+      "title": "Accessible loading zone to an accessible door",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Mississauga Facility Accessibility Design Standards 2.0 (2026)",
+        "clause": "PDF 142",
+        "text": "Within 30 m of an accessible entrance. Toronto, Ottawa and Windsor say the same.",
+        "url": "https://www.mississauga.ca/wp-content/uploads/2026/05/06115140/Facility-Accessibility-Design-Standards-2.0.pdf"
+      },
+      "status": "transcribed",
+      "value": 30
+    },
+    {
+      "id": "design.check.zone.door.stop",
+      "title": "Accessible stop to an accessible door, farthest",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "TTC Surface Transit Requirements Guide for Developers (March 2023)",
+        "clause": "PDF 3",
+        "text": "A stop on the street is within 70 m of an accessible entrance.",
+        "url": "https://pw.ttc.ca/-/media/Project/TTC/DevProto/Documents/Home/Doing-business-with-the-TTC/TTC-Surface-Transit-Requirements-Guide-for-Developers.pdf"
+      },
+      "status": "transcribed",
+      "value": 70
+    },
+    {
+      "id": "design.check.transit.vehicle",
+      "title": "Accessible transit vehicle, length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "TTC Surface Transit Requirements Guide for Developers (March 2023)",
+        "clause": "PDF 3",
+        "text": "Design for a 7 m Wheel-Trans vehicle.",
+        "url": "https://pw.ttc.ca/-/media/Project/TTC/DevProto/Documents/Home/Doing-business-with-the-TTC/TTC-Surface-Transit-Requirements-Guide-for-Developers.pdf"
+      },
+      "status": "transcribed",
+      "value": 7
+    },
+    {
+      "id": "design.check.transit.circle",
+      "title": "Turning circle for an accessible transit vehicle, radius wall to wall",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "TTC Surface Transit Requirements Guide for Developers (March 2023)",
+        "clause": "PDF 3",
+        "text": "A turning circle of 10 m radius, wall to wall. A smaller one needs a turning path drawing.",
+        "url": "https://pw.ttc.ca/-/media/Project/TTC/DevProto/Documents/Home/Doing-business-with-the-TTC/TTC-Surface-Transit-Requirements-Guide-for-Developers.pdf"
+      },
+      "status": "transcribed",
+      "value": 10
+    },
+    {
+      "id": "design.check.layby.width",
+      "title": "Lay-by on the street, width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "TTC Surface Transit Requirements Guide for Developers (March 2023)",
+        "clause": "PDF 3",
+        "text": "A lay-by 3 m wide, with 11 m in, 9 m to stop and 8 m out, and a curb cut in the way out.",
+        "url": "https://pw.ttc.ca/-/media/Project/TTC/DevProto/Documents/Home/Doing-business-with-the-TTC/TTC-Surface-Transit-Requirements-Guide-for-Developers.pdf"
+      },
+      "status": "transcribed",
+      "value": 3
+    },
+    {
+      "id": "design.check.layby.in",
+      "title": "Lay-by on the street, way in",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "TTC Surface Transit Requirements Guide for Developers (March 2023)",
+        "clause": "PDF 3",
+        "text": "A lay-by 3 m wide, with 11 m in, 9 m to stop and 8 m out, and a curb cut in the way out.",
+        "url": "https://pw.ttc.ca/-/media/Project/TTC/DevProto/Documents/Home/Doing-business-with-the-TTC/TTC-Surface-Transit-Requirements-Guide-for-Developers.pdf"
+      },
+      "status": "transcribed",
+      "value": 11
+    },
+    {
+      "id": "design.check.layby.stop",
+      "title": "Lay-by on the street, place to stop",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "TTC Surface Transit Requirements Guide for Developers (March 2023)",
+        "clause": "PDF 3",
+        "text": "A lay-by 3 m wide, with 11 m in, 9 m to stop and 8 m out, and a curb cut in the way out.",
+        "url": "https://pw.ttc.ca/-/media/Project/TTC/DevProto/Documents/Home/Doing-business-with-the-TTC/TTC-Surface-Transit-Requirements-Guide-for-Developers.pdf"
+      },
+      "status": "transcribed",
+      "value": 9
+    },
+    {
+      "id": "design.check.layby.out",
+      "title": "Lay-by on the street, way out",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "TTC Surface Transit Requirements Guide for Developers (March 2023)",
+        "clause": "PDF 3",
+        "text": "A lay-by 3 m wide, with 11 m in, 9 m to stop and 8 m out, and a curb cut in the way out.",
+        "url": "https://pw.ttc.ca/-/media/Project/TTC/DevProto/Documents/Home/Doing-business-with-the-TTC/TTC-Surface-Transit-Requirements-Guide-for-Developers.pdf"
+      },
+      "status": "transcribed",
+      "value": 8
+    },
+    {
+      "id": "design.check.layby.cut",
+      "title": "Curb cut of a lay-by, in the way out",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Toronto standard drawing T-310.030-10, Curb Ramp (2024)",
+        "clause": "PDF 1",
+        "text": "Dropped curb at least 2.5 m wide without signals.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2024/10/8ddb-ecs-specs-roadwd-T-310.030-10-Rev3-Sep2024.pdf"
+      },
+      "status": "transcribed",
+      "notes": "Drawn for street corners. The TTC guide sends lay-by curb cuts to it.",
+      "value": 2.5
+    }
+  ]
+}

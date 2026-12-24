@@ -133,11 +133,13 @@ export function blockAsks(brief: readonly BriefItem[], support?: number, siteAre
   });
 }
 
+/** The most pickup spaces a person may enter: a slip of the keyboard, not a planning limit. */
+const PICKUP_MOST = 30;
 /** A parking setting read back or typed in: only what is valid, or undefined where nothing is set. */
 export function cleanParking(raw: unknown): ParkingEdit | undefined {
   const p = (raw ?? {}) as ParkingEdit & { walkwayRows?: string }, level = p.level ?? (p.walkwayRows === 'underground' ? 'underground' : undefined), out: ParkingEdit = {
     ...(Number.isFinite(p.spaces) && p.spaces! >= 0 ? { spaces: Math.round(p.spaces!) } : {}),
-    ...(p.place === 'behind' || p.place === 'beside' ? { place: p.place } : {}), ...(p.drive === 'front' || p.drive === 'side' ? { drive: p.drive } : {}), ...(p.favour === 'parking' ? { favour: p.favour } : {}), ...(p.truck === 'none' ? { truck: p.truck } : {}), ...(level === 'surface' || level === 'underground' ? { level } : {}), ...(Number.isFinite(p.uplift) && p.uplift! >= 0 ? { uplift: p.uplift! } : {}),
+    ...(p.place === 'behind' || p.place === 'beside' ? { place: p.place } : {}), ...(p.drive === 'front' || p.drive === 'side' ? { drive: p.drive } : {}), ...(p.favour === 'parking' ? { favour: p.favour } : {}), ...(p.truck === 'none' ? { truck: p.truck } : {}), ...(level === 'surface' || level === 'underground' ? { level } : {}), ...(Number.isFinite(p.uplift) && p.uplift! >= 0 ? { uplift: p.uplift! } : {}), ...(Number.isFinite(p.pickup) && p.pickup! >= 0 ? { pickup: Math.min(PICKUP_MOST, Math.round(p.pickup!)) } : {}),
   };
   return Object.keys(out).length ? out : undefined;
 }
@@ -145,7 +147,7 @@ export function cleanParking(raw: unknown): ParkingEdit | undefined {
 /** The most storeys a person may enter: a slip of the keyboard, not a planning limit. */
 const STOREYS_MOST = 60;
 export function cleanBuilding(raw: unknown): BuildingEdit | undefined {
-  const p = (raw ?? {}) as BuildingEdit, out: BuildingEdit = { ...(typeof p.zone === 'string' && p.zone ? { zone: p.zone } : {}), ...(Number.isFinite(p.storeys) && p.storeys! >= 1 ? { storeys: Math.min(STOREYS_MOST, Math.round(p.storeys!)) } : {}) };
+  const p = (raw ?? {}) as BuildingEdit, out: BuildingEdit = { ...(typeof p.zone === 'string' && p.zone ? { zone: p.zone } : {}), ...(Number.isFinite(p.storeys) && p.storeys! >= 1 ? { storeys: Math.min(STOREYS_MOST, Math.round(p.storeys!)) } : {}), ...(p.core && p.core.length > 0 && p.core.width > 0 && Number.isFinite(p.core.length + p.core.width) ? { core: { length: p.core.length, width: p.core.width } } : {}) };
   return Object.keys(out).length ? out : undefined;
 }
 
