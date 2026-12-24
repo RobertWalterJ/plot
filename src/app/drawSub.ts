@@ -923,7 +923,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   if (!s.isolate) for (const b of s.placed ?? []) {
     const xs = b.polygon.outer.map((q) => q.x * v.scale), room = Math.max(...xs) - Math.min(...xs);
     const c = worldToScreen(labelPoint(b.polygon), v), holds = [b.homes ? `${b.homes} homes` : '', b.floor ? `${Math.round(b.floor)} m\u00b2 shops` : ''].filter(Boolean).join(', ');
-    const words = [b.label, holds].filter(Boolean);
+    const words = [b.label, holds, b.homesAsked ? `${b.homesAsked} homes asked` : ''].filter(Boolean);
     if (Math.max(...words.map((w) => g.measureText(w).width)) > room) continue;
     words.forEach((w, i) => labelBox(g, w, c.x, c.y + (i - (words.length - 1) / 2) * 14, C.ink, C.bg));
   }

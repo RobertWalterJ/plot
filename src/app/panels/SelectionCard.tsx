@@ -124,7 +124,7 @@ export function SelectionCard() {
         {kind === 'remnant' && (
           <>
             <dl className="facts"><dt>Area</dt><dd>{fmt(polygonArea(remnant!.polygon))} m{'\u00b2'}</dd>
-              {placed && placed.homes > 0 && <><dt>Homes</dt><dd>{placed.homes}</dd></>}
+              {placed && (placed.homes > 0 || placed.homesAsked) && <><dt>Homes</dt><dd data-testid="card-homes">{placed.homes}{placed.homesAsked ? ` of ${placed.homesAsked} asked` : ''}</dd></>}
               {placed && placed.floor > 0 && <><dt>Shop floor</dt><dd>{Math.round(placed.floor)} m{'\u00b2'}</dd></>}
               {placed && placed.students > 0 && <><dt>Students</dt><dd>{placed.students}</dd></>}
             </dl>
@@ -137,7 +137,7 @@ export function SelectionCard() {
                   {placed.town.shared && <><dt>Homes on walkways</dt><dd data-testid="walkway-homes">{placed.town.shared.homes}</dd><dt>Shared parking</dt><dd>{placed.town.shared.spaces} spaces, {placed.town.shared.underground ? 'underground' : 'surface'}</dd></>}
                   <dt>Shared green</dt><dd>{Math.round(placed.town.greenArea)} m{'\u00b2'}</dd>
                 </dl>
-                {placed.homes > placed.town.homes + (placed.flats?.homes ?? 0) && <p className="small">{placed.mix ? 'The buildings' : 'The rows'} drawn hold {placed.town.homes + (placed.flats?.homes ?? 0)} homes, fewer than the {placed.homes} you entered.</p>}
+                {placed.homesAsked && <p className="small">{placed.mix ? 'The buildings' : 'The rows'} drawn hold {placed.homes} homes, fewer than the {placed.homesAsked} you entered.</p>}
                 {(placed.town.shared || placed.town.moreUnderground) && (
                   <label className="field"><span>Parking for homes on walkways</span>
                     <select value={st().doc.planned.find((p) => p.id === placed.id)?.parking?.level ?? ''} data-testid="walkway-parking" onChange={(e) => st().setPlannedParking(placed.id, { level: (e.target.value || undefined) as 'underground' | undefined })}>

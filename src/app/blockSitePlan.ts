@@ -62,8 +62,7 @@ export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: read
   const halls = [b.flats?.amenity?.building, b.town?.hall].filter((h) => !!h).map((h, i): SiteBuilding => ({ id: `h${i + 1}`, footprint: h.polygon, doors: [{ ...h.door, kind: 'principal' }, { ...h.garden, kind: 'secondary' }], label: ['AMENITY BUILDING', size(h.polygon)] }));
   const buildings = [...rowsOf, ...blocksOf, ...halls];
   const shops = b.shops, flats = b.flats, lot = shops ?? flats, land = b.land, whole = [b.town, lot, b.plan].filter((x) => !!x), inside = { parking: whole.flatMap((x) => x.parking), walkways: whole.flatMap((x) => x.walkways), crossings: whole.flatMap((x) => x.crossings) };
-  // The homes drawn, where fewer fit than were asked for.
-  const drawn = (b.flats?.homes ?? 0) + (b.town?.homes ?? 0), homes = drawn && b.homes ? Math.min(b.homes, drawn) : b.homes;
+  const homes = b.homes;
   const garages = [b.flats?.garage, b.town?.garage].filter((g) => !!g);
   const built = totalArea(buildings.map((x) => x.footprint)), paved = totalArea(inside.parking);
   const rows: StatRow[] = [

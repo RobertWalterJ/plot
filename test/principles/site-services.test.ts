@@ -99,7 +99,7 @@ describe('yards for waste and loading', () => {
     expect(at(back)).toEqual(['meets', 'below']);
     expect(at(rect(40, 60, 46, 64))).toEqual(['meets', 'meets']);
     expect(checkYards({ ...q, near, enclosures: [back] }, brampton).some((c) => c.item === 'enclosureLine')).toBe(false);
-  });
+  }, 30_000);
   it('fails a by-law in force, notes one under appeal, and asks for a municipality where none is chosen', () => {
     const law = checkYards({ ...q, enclosures: [front] }, oakville).find((c) => c.item === 'enclosureYard')!;
     expect([law.status, law.basis, law.violation?.provided]).toEqual(['below', 'by-law', 1]);

@@ -25,6 +25,7 @@ export function BlocksPanel() {
   const shops = shopDemand(floor, homes, homes > 0 ? people / homes : 0, doc.nearbyHomes);
   const blank = uncounted(doc.brief), sized = doc.brief.some((b) => SHOP_USES.includes(b.use) && !b.floor && doc.planned.some((p) => p.item === b.id));
   const guessed = blocks.filter((b) => homesFromSize(b.use) && b.estimated).reduce((s, b) => s + b.homes, 0);
+  const tight = blocks.filter((b) => b.homesAsked), sum = (k: 'homes' | 'homesAsked') => tight.reduce((s, b) => s + (b[k] ?? 0), 0);
   return (
     <section className="panel" aria-label="Blocks you need" data-testid="blocks-panel">
       <h2>Blocks you need</h2>
@@ -96,6 +97,7 @@ export function BlocksPanel() {
           {check.pass && !check.asked && <button onClick={() => st().addBrief('mixed_use')} data-testid="mixed-use-add">Add a mixed use block</button>}
         </details>
       )}
+      {tight.length > 0 && <p className="small" data-testid="homes-short">{tight.length === 1 ? 'One block holds' : `${tight.length} blocks hold`} {n0(sum('homes'))} homes, fewer than the {n0(sum('homesAsked'))} asked for. The totals count the homes that fit.</p>}
       {guessed > 0 && <p className="muted small" data-testid="homes-guessed">Apartment and townhouse blocks left blank are counted as about {n0(guessed)} homes, from the rows drawn or the size of each block. Enter your own number under Size, contents and location.</p>}
       {blank.length > 0 && <p className="muted small">Traffic does not count the school until you enter its students.</p>}
     </section>

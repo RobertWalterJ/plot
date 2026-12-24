@@ -209,7 +209,10 @@ export interface BlockParking {
 
 export interface PlacedBrief {
   id: string; use: LandUse; label: string; polygon: Polygon;
+  /** Homes counted: those that fit, where the block is laid out. */
   homes: number;
+  /** The number the person asked for, where fewer fit. */
+  homesAsked?: number;
   /** Shop floor (m2). */
   floor: number;
   students: number;
@@ -763,7 +766,11 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const d = pr!.massing.design;
     return Math.floor((p.buildings.filter((b) => b.kind === 'mixed_use').reduce((s, b) => s + b.homes, 0) * d.efficiency) / d.averageUnitArea) + p.liveWork;
   };
-  const homesOf = (b: (typeof inPlan)[number], plan: MainStreetPlan | null) => b.planned.homes ?? (plan ? homesIn(plan) : b.town || b.flats ? (b.town?.homes ?? 0) + (b.flats?.homes ?? 0) : blockHomes(b.use, polygonArea(b.polygon)));
+  /** Homes of a block: those its layout holds, no more than the person asked for; without a layout, the number asked for or an estimate from its size. */
+  const homesOf = (b: (typeof inPlan)[number], plan: MainStreetPlan | null) => {
+    const fit = plan ? homesIn(plan) : b.town || b.flats ? (b.town?.homes ?? 0) + (b.flats?.homes ?? 0) : null;
+    return fit === null ? b.planned.homes ?? blockHomes(b.use, polygonArea(b.polygon)) : Math.min(fit, b.planned.homes ?? fit);
+  };
   // Shops are sized to what the homes would support, unless the person gives a floor. The rest of the ground floor is homes.
   const rowLots = lots.filter((l) => l.typology === MAIN_ROW_ID);
   const most = inPlan.some((b) => b.use === 'mixed_use' || b.use === 'commercial') ? shopFloorSupported(q, lots, massings, inPlan.map((b) => ({ use: b.use, homes: homesOf(b, b.full) }))) : 0;
@@ -817,7 +824,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     if (b.faults) violations.push(...b.faults.flatMap((f) => plantingViolations(f.land, f.rules, { id: b.planned.id, label: b.planned.label })));
     else if (done) violations.push(...plantingViolations(done.land, b.townPlanting, { id: b.planned.id, label: b.planned.label }));
     return {
-      id: b.planned.id, use: b.use, label: b.planned.label, polygon: b.polygon, homes, floor, students,
+      id: b.planned.id, use: b.use, label: b.planned.label, polygon: b.polygon, homes, ...((b.planned.homes ?? 0) > homes ? { homesAsked: b.planned.homes! } : {}), floor, students,
       trips: blockLoad({ use: b.use as BlockUse, homes, floor, students }).trips,
       estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' ? b.planned.floor === undefined : b.planned.homes === undefined && homes > 0, ...walks, ...(b.mix ? { mix: b.mix } : {}),
       ...(done ? { land: done.land } : {}), ...(done?.cost ? { cost: done.cost } : {}), ...(waste ? { waste } : {}), ...(waste && wasteCost ? { wasteCost } : {}), ...(served ? { services: served } : {}),

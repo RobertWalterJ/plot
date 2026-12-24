@@ -1202,6 +1202,14 @@ try {
     await pg.getByTestId('building-storeys').fill('8');
     await pg.waitForFunction(() => /^8 \(25\.5 m\)/.test(document.querySelector('[data-testid="building-storeys-drawn"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
     check(/^8 \(25\.5 m\)/.test(await pg.getByTestId('building-storeys-drawn').innerText()), 'an apartment block is drawn with the storeys asked for');
+    // More homes than fit: the block and the totals count those that fit, and the number asked is kept beside them.
+    const asks = pg.getByTestId('brief-homes').first(), had = await asks.inputValue(), some = () => pg.getByTestId('card-homes').evaluate((e) => e.textContent).catch(() => '');
+    await asks.evaluate((e) => { e.closest('details').open = true; });
+    await asks.fill('3000'); await asks.blur();
+    await pg.waitForFunction(() => /^\d+ of 3000 asked$/.test(document.querySelector('[data-testid="card-homes"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+    check(/^\d+ of 3000 asked$/.test(await some()) && /fewer than the 3,000 asked for/.test(await pg.getByTestId('homes-short').innerText()), `a block counts the homes that fit, with the number asked beside it (${await some()})`);
+    await asks.fill(had); await asks.blur();
+    await settled();
     const floorText = await pg.getByTestId('floor').evaluate((e) => e.textContent), stopText = await pg.getByTestId('card-parking').evaluate((e) => e.textContent);
     check(/Building depth: /.test(floorText) && /Dead-end corridor: .*at most 6 m.*Building Code/.test(floorText), 'an apartment block shows its floor depth and corridor checks, with the Building Code named');
     check(/Zoning envelope used\d+%; about 70% is a guide/i.test(await pg.getByTestId('card-building').evaluate((e) => e.textContent)), 'an apartment block shows how much of the zoning envelope it uses');

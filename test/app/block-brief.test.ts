@@ -139,6 +139,16 @@ describe('editing the block list', () => {
     expect(fab.lots.length).toBeGreaterThan(60);
     expect(doc.streets.filter((s) => s.culDeSac).length).toBeGreaterThan(3);
   }, 60_000);
+  it('counts the homes that fit where fewer fit than were asked for, and keeps the number asked', () => {
+    const { doc, roads } = laid('hierarchy'), at = (homes: number) => { const d = { ...doc, brief: doc.brief.map((b) => (b.id === 'apt' ? item('apt', 'apartment', { homes }) : b)) }, fab = computeFabric(fabricRequest(d, roads)); return { d, fab, apt: fab.placed!.find((b) => b.use === 'apartment')! }; };
+    const many = at(5000), few = at(60);
+    expect(many.apt.homes).toBe(many.apt.flats!.homes);
+    expect([many.apt.homesAsked, many.apt.estimated]).toEqual([5000, false]);
+    expect(many.apt.trips / many.apt.homes).toBeCloseTo(few.apt.trips / few.apt.homes, 6);
+    expect(yieldFromLayout(many.d, roads, many.fab)!.byKey['units.total']!.value).toBe(many.fab.metrics.units + many.fab.placed!.reduce((s, b) => s + b.homes, 0));
+    expect(few.apt.homes).toBe(60);
+    expect(few.apt.homesAsked).toBeUndefined();
+  }, 60_000);
   it('estimates the homes in apartments left blank, and the person\'s own number replaces it', () => {
     const { doc, roads, fab } = laid('hierarchy'), left = { ...doc, brief: doc.brief.map((b) => (b.id === 'apt' ? item('apt', 'apartment') : b)) };
     const now = computeFabric(fabricRequest(left, roads)), apt = now.placed!.find((b) => b.use === 'apartment')!, own = fab.placed!.find((b) => b.use === 'apartment')!;

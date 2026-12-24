@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useStore } from '../store.ts';
 import type { PlacedBrief } from '../subdivide.ts';
 import { CheckRow } from './CheckRow.tsx';
@@ -9,6 +10,8 @@ const some = (v: number, one: string, many: string) => (v > 0 ? [`${n(v)} ${v ==
 export function BlockWaste({ block }: { block: PlacedBrief }) {
   const off = useStore((s) => s.doc.planned.find((p) => p.id === block.id)?.parking?.truck === 'none'), set = useStore((s) => s.setPlannedParking), { waste, wasteCost: cost } = block;
   const kept = useStore((s) => s.doc.planned.find((p) => p.id === block.id)?.parking?.waste);
+  // Held here, so the list stays open while the block is laid out again and the checks are away for a moment.
+  const [open, setOpen] = useState(false);
   if (!waste && !off) return null;
   const below = waste?.checks.filter((c) => c.status === 'below') ?? [], took = cost ? [...some(cost.spaces, 'parking space', 'parking spaces'), ...some(cost.homes, 'dwelling unit', 'dwelling units'), ...some(cost.floor, 'm\u00b2 of commercial floor area', 'm\u00b2 of commercial floor area')] : [];
   return (
@@ -18,7 +21,7 @@ export function BlockWaste({ block }: { block: PlacedBrief }) {
         {took.length > 0 && <><dt>Reduced for truck access</dt><dd data-testid="waste-cost">{took.join(', ')}</dd></>}
       </dl>
       {below.length > 0 && <p className="small" data-testid="waste-below">{below.map((c) => `${c.label}: ${c.text}`).join(' ')}</p>}
-      <details>
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>Waste collection and loading checks</summary>
         {!block.plan && (
           <label className="field"><span>Collection vehicle access</span>
