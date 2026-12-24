@@ -315,6 +315,8 @@ export interface Division {
   without?: number;
   /** A rear line from one side of the block to the other keeps the bends of the true middle line where a straight one would stray far from it. */
   bentRear?: boolean;
+  /** A rear line from one side of the block to the other is one straight line: where that stays within a few metres of the middle, or ('chord') wherever it runs. */
+  straightRear?: 'straight' | 'chord';
 }
 
 export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSettings, how: Division = {}): BlockStrips {
@@ -416,7 +418,7 @@ export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSet
   }
   // Short edges between strips (cell lattice steps, near-duplicate points) are collapsed, the same in every strip.
   // The lines between strips are made straight where the strips still partition the block (one rear line, straight side walls).
-  const tidy = collapseShortEdges(straightenWalls(strips.map((x) => x.ring), outline, how.bentRear ? s.straightTolerance : s.rearTolerance, s.straightTolerance, how.bentRear || round ? s.straightTolerance : Infinity), outline, s.minEdge);
+  const tidy = collapseShortEdges(straightenWalls(strips.map((x) => x.ring), outline, how.bentRear ? s.straightTolerance : s.rearTolerance, s.straightTolerance, how.bentRear || round ? s.straightTolerance : Infinity, how.bentRear || round ? null : how.straightRear ?? 'middle'), outline, s.minEdge);
   const fronts = strips.map((x, k) => {
     const ring = tidy[k]!, i0 = ring.findIndex((q) => key(q) === key(x.front[0]!)), last = key(x.front[x.front.length - 1]!);
     if (i0 < 0) return null;

@@ -1,0 +1,233 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/streets",
+  "name": "Street layout suggestions",
+  "jurisdiction": "None: design suggestions",
+  "document": "Plot design default",
+  "sourceVersion": "December 2026",
+  "sourceUrl": "",
+  "review": "Suggestions for drawing the parts of a street where the municipality has no value loaded. None is a standard.",
+  "rules": [
+    {
+      "id": "design.street.pavement",
+      "title": "Pavement width where no cross-section was found",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "row",
+          "type": "number",
+          "unit": "m",
+          "description": "Right-of-way width."
+        }
+      ],
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "cases": [
+        {
+          "when": "row < 12",
+          "value": 6
+        },
+        {
+          "when": "row >= 12 && row < 22",
+          "value": 8
+        },
+        {
+          "when": "row >= 22 && row < 30",
+          "value": 10
+        },
+        {
+          "when": "row >= 30",
+          "value": 14
+        }
+      ],
+      "status": "open-question",
+      "notes": "Within the range of the municipal cross-sections loaded. For drawing only; grading does not use it."
+    },
+    {
+      "id": "design.street.gap",
+      "title": "Street line to sidewalk",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 0.5,
+      "status": "open-question",
+      "notes": "Municipal drawings range from 0.3 to 1.0 m."
+    },
+    {
+      "id": "design.street.walk",
+      "title": "Sidewalk width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 1.5,
+      "status": "open-question",
+      "notes": "The least in the municipal standards loaded."
+    },
+    {
+      "id": "design.street.walk.wide",
+      "title": "Sidewalk width beside shops, schools and parks",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 2.4,
+      "status": "open-question",
+      "notes": "City of Vaughan, Section 1.2 Roads, PDF p. 4."
+    },
+    {
+      "id": "design.street.curb",
+      "title": "Trees and street lights to the curb",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 1.5,
+      "status": "open-question",
+      "notes": "City of Toronto DIPS drawings; Hamilton asks for at least 0.8 m."
+    },
+    {
+      "id": "design.street.corner.radius",
+      "title": "Curb radius at a corner",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 7.5,
+      "status": "open-question",
+      "notes": "Municipal standards for local streets range from 6 to 10 m."
+    },
+    {
+      "id": "design.street.tree.spacing",
+      "title": "Spacing of street trees",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 9,
+      "status": "open-question",
+      "notes": "Municipal guidelines range from 6 to 10 m."
+    },
+    {
+      "id": "design.street.tree.driveway",
+      "title": "Street tree to a driveway",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 1.5,
+      "status": "open-question",
+      "notes": "Municipal guidelines range from 1 to 2 m."
+    },
+    {
+      "id": "design.street.tree.hydrant",
+      "title": "Street tree to a hydrant or transformer",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 2,
+      "status": "open-question",
+      "notes": "Municipal guidelines range from 1.2 to 3 m."
+    },
+    {
+      "id": "design.street.tree.light",
+      "title": "Street tree to a street light",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 4,
+      "status": "open-question",
+      "notes": "Richmond Hill asks for 6 m, Grand Valley 3 m."
+    },
+    {
+      "id": "design.street.light.spacing",
+      "title": "Spacing of street lights",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 40,
+      "status": "open-question",
+      "notes": "Not found for any municipality. A lighting design sets it."
+    },
+    {
+      "id": "design.street.hydrant.spacing",
+      "title": "Spacing of fire hydrants",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 90,
+      "status": "open-question",
+      "notes": "Grand Valley asks for 100 m. The fire department and water design set it."
+    },
+    {
+      "id": "design.street.transformer.homes",
+      "title": "Homes served by one transformer",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 12,
+      "status": "open-question",
+      "notes": "Not found for any municipality. The electrical utility sets it."
+    },
+    {
+      "id": "design.street.item.driveway",
+      "title": "Hydrants, lights and transformers to a driveway",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 1,
+      "status": "open-question",
+      "notes": "City of Vaughan asks for 1.0 m round a hydrant, Richmond Hill 1.2 m at a light."
+    }
+  ]
+}

@@ -33,7 +33,7 @@ import { LidPanel } from './LidPanel.tsx';
 import { TerrainControls } from './TopoPanel.tsx';
 import { SurveyCheckPanel } from './SurveyPanels.tsx';
 import { designReview } from '../designReview.ts';
-import { LAND_LABELS, landFill } from '../drawSub.ts';
+import { LAND_LABELS, landFill, pavementFill } from '../drawSub.ts';
 import { colours } from '../theme.ts';
 import { RIRO_ONLY_NOTE, riroOnly, SINGLE_ACCESS_NOTE, singleAccess } from '../access.ts';
 
@@ -554,6 +554,7 @@ export function Legend() {
             <button className={colour === 'typology' ? 'on' : ''} aria-pressed={colour === 'typology'} onClick={() => setLotColour('typology')} data-testid="colour-typology">Program</button>
             <button className={colour === 'status' ? 'on' : ''} aria-pressed={colour === 'status'} onClick={() => setLotColour('status')} data-testid="colour-status">Compliance</button>
           </div>
+          {mode === 'subdivision' && show.showHouses && doc.streets.length > 0 && <p className="muted small" data-testid="legend-streets">Closer in, streets show {sw(pavementFill(C))} pavement and {sw('var(--fill-walk)')} sidewalk. Ring with a dot: street light. Circle (H): fire hydrant. Square (T): transformer.</p>}
           {fabric?.placed?.some((b) => b.town) && <p className="muted small">Triangle: front door.</p>}
           {(fabric?.parkPlanting || fabric?.placed?.some((b) => b.land)) && <p className="muted small" data-testid="legend-trees">Trees: circle for shade, star for evergreen, rose for flowering. Dashed rings: berm.</p>}
           {fabric?.lots.some((l) => l.review) && <p className="muted small">Blue dashes: lot to review.</p>}

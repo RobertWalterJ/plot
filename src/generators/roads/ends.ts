@@ -68,3 +68,36 @@ export function cornerPieces(site: Polygon, row: readonly Polygon[], at: readonl
     return !onSiteCorner;
   });
 }
+
+/** A street line turns at a corner where it turns by at least this much (degrees); less is a bend. */
+const CORNER_TURN = 30;
+
+/**
+ * Sight triangles: at each corner of a block within `reach` of a junction, the land between the corner and the points `leg`
+ * metres back from it along each street line. Corners at the site's own vertices are left alone. The pieces lie inside the
+ * blocks, so blocks and right-of-way still tile the site once they are added to the right-of-way.
+ */
+export function sightTriangles(site: Polygon, row: readonly Polygon[], at: readonly Pt[], leg: number, reach: number): Polygon[] {
+  if (!(leg > 0) || !at.length) return [];
+  const raw = difference([site], row), out: Polygon[] = [];
+  for (const { outer: ring } of raw) for (let i = 0; i < ring.length; i++) {
+    const c = ring[i]!, n = ring.length, before = ring[(i + n - 1) % n]!, after = ring[(i + 1) % n]!;
+    const ax = c.x - before.x, ay = c.y - before.y, bx = after.x - c.x, by = after.y - c.y;
+    // Rings run counter-clockwise, so a corner that sticks out turns left.
+    if ((Math.atan2(ax * by - ay * bx, ax * bx + ay * by) * 180) / Math.PI < CORNER_TURN) continue;
+    if (!at.some((j) => Math.hypot(c.x - j.x, c.y - j.y) <= reach) || site.outer.some((v) => Math.hypot(v.x - c.x, v.y - c.y) < 1e-4)) continue;
+    /** The street line from the corner, one way round, `leg` metres long. */
+    const back = (step: number): Pt[] => {
+      const line: Pt[] = [];
+      for (let k = i, left = leg, m = 0; m < n; m++, k = (k + step + n) % n) {
+        const p = ring[k]!, q = ring[(k + step + n) % n]!, l = Math.hypot(q.x - p.x, q.y - p.y);
+        if (l >= left) { line.push(pt(p.x + ((q.x - p.x) * left) / l, p.y + ((q.y - p.y) * left) / l)); break; }
+        line.push(q);
+        left -= l;
+      }
+      return line;
+    };
+    out.push({ outer: [...back(-1).reverse(), c, ...back(1)], holes: [] });
+  }
+  return out.length ? intersection(out, raw) : [];
+}

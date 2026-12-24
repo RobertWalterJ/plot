@@ -9,7 +9,7 @@ import { siteBlocks } from './blockSitePlan.ts';
 import { BLOCK_LABELS, defaultBlockArea } from './brief.ts';
 import { defaultPresetIds } from './docmodel.ts';
 import { areaText, metres, newMeasure } from './measure.ts';
-import { roadClasses } from './rulesets.ts';
+import { className, roadClasses } from './rulesets.ts';
 import { useStore } from './store.ts';
 import { closestOnSegment } from '../geometry/index.ts';
 import { useUi } from './uiStore.ts';
@@ -80,7 +80,7 @@ function target(): Target | null {
     return {
       title: `Street ${i + 1}`, detail: road ? `${metres(road.length)} long, ${metres(road.width)} wide` : '', ring: road?.centreline ?? s.points,
       items: [
-        { id: 'class', label: 'Change class', sub: roadClasses(defaultPresetIds(doc)).map((c) => ({ id: `class-${c}`, label: c, on: c === s.roadClass, run: () => st().setStreetClass(c) })) },
+        { id: 'class', label: 'Change class', sub: roadClasses(defaultPresetIds(doc)).map((c) => ({ id: `class-${c}`, label: className(c), on: c === s.roadClass, run: () => st().setStreetClass(c) })) },
         { id: 'delete', label: 'Delete street', hint: 'Del', run: () => st().deleteSelectedStreet() },
       ],
     };

@@ -3,6 +3,7 @@
  * these in undoable commands; keeping them here makes them testable.
  */
 import { SERVICE_KEYS, type ServiceValues } from '../principles/siteServices.ts';
+import { STREET_KEYS, TRUCK_KEYS, type StreetValues } from '../principles/streetSection.ts';
 import { cleanMix, type BlockMix } from '../principles/blockParts.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { mainRowType } from '../principles/mainRows.ts';
@@ -45,6 +46,16 @@ export interface Street {
 /** The streets as the road generator takes them: absent corner radii take the design default. */
 export const centrelinesOf = (streets: readonly Street[]) =>
   streets.map((s) => ({ id: s.id, roadClass: s.roadClass, points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, culDeSac: s.culDeSac ?? false, ...(s.futureConnection ? { futureConnection: true } : {}) }));
+
+/** Street parts the person has set: spacing and clearances, truck sizes no municipality gives, and streets whose sidewalk goes on the other side from the one Plot picks. */
+export interface StreetDesign { values: StreetValues; flip: Record<string, true> }
+const streetDesignOf = (d: unknown): StreetDesign => {
+  const x = (d && typeof d === 'object' ? d : {}) as { values?: Record<string, unknown>; flip?: Record<string, unknown> };
+  return {
+    values: Object.fromEntries([...STREET_KEYS, ...TRUCK_KEYS].flatMap((k) => { const v = x.values?.[k]; return typeof v === 'number' && Number.isFinite(v) && v > 0 ? [[k, v]] : []; })),
+    flip: Object.fromEntries(Object.entries(x.flip ?? {}).filter(([, v]) => v === true)) as Record<string, true>,
+  };
+};
 
 /** Where a deviation stops being within the user's limits (the user's thresholds). */
 export interface ReliefSettings {
@@ -151,6 +162,8 @@ export interface Doc {
   zoningId: string;
   accessId: string;
   engineeringId: string;
+  /** How streets are drawn inside their right-of-way. No lot depends on it. */
+  streetDesign: StreetDesign;
   settings: Record<string, string>;
   params: ParamsForm;
   mode: EditorMode;
@@ -246,6 +259,7 @@ export const freshDoc = (): Doc => ({
   zoningId: defaultPresetId('zoning'),
   accessId: defaultPresetId('accessibility'),
   engineeringId: defaultPresetId('engineering'),
+  streetDesign: { values: {}, flip: {} },
   settings: {},
   params: structuredClone(DEFAULTS.params),
   mode: 'parking',
@@ -315,6 +329,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   };
   merged.zoningId = known(merged.zoningId, 'zoning', base.zoningId);
   merged.accessId = known(merged.accessId, 'accessibility', base.accessId);
+  merged.streetDesign = streetDesignOf(r.streetDesign);
   merged.engineeringId = known(merged.engineeringId, 'engineering', base.engineeringId);
   return merged;
 }

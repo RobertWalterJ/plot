@@ -1,6 +1,7 @@
 import { ServiceDefaults } from './ServiceDefaults.tsx';
+import { StreetDefaults } from './StreetDefaults.tsx';
 import { useMemo } from 'react';
-import { allPresets, findPreset, loadCombined, presetJson, TOWNS, townOf, zoningChange } from '../rulesets.ts';
+import { allPresets, findPreset, loadCombined, presetJson, roadStandardsChange, TOWNS, townOf, zoningChange } from '../rulesets.ts';
 import type { Ruleset } from '../../rules/index.ts';
 import { useStore } from '../store.ts';
 import { useUi } from '../uiStore.ts';
@@ -63,7 +64,7 @@ export function BylawPanel() {
         </label>
         <label className="field">
           <span>Road standards</span>
-          <select value={doc.engineeringId} onChange={(e) => run('Road standards', { engineeringId: e.target.value }, 'eng')} data-testid="engineering-select">
+          <select value={doc.engineeringId} onChange={(e) => run('Road standards', roadStandardsChange(doc, e.target.value), 'eng')} data-testid="engineering-select">
             {engineering.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
@@ -76,6 +77,7 @@ export function BylawPanel() {
         </label>
         {town?.missing && <p className="note" data-testid="town-missing">{town.missing}</p>}
         <ServiceDefaults />
+        <StreetDefaults />
         {example && <p className="note" data-testid="example-note">Right-of-way widths are example values. Replace them with your municipality{'\u2019'}s standards before relying on the layout.</p>}
         {combined.rules && [...combined.rules.options.values()].map((o) => (
           <label className="field" key={o.id}>

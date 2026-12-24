@@ -1,0 +1,2001 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "street-standards/vaughan",
+  "name": "Vaughan street standards: cross-sections, corners and turning circles",
+  "jurisdiction": "City of Vaughan, Ontario",
+  "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+  "sourceVersion": "August 2026; Section 1.2, December 2020",
+  "sourceUrl": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf",
+  "review": "Transcribed 2026-12 from dimensions read off the drawings and tables; every value is a guideline of the municipality, not a by-law. Positions are measured from the street line to the middle of each item. Ask the municipality for its current standards before relying on them.",
+  "rules": [
+    {
+      "id": "road.row.width",
+      "title": "Right-of-way width by road class",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16; R-105, PDF p. 20; R-106, PDF p. 21",
+        "text": "Local street: right-of-way 17.5 m; Major local street: right-of-way 19 m; Minor collector with lay-by parking: right-of-way 24 m; Minor collector without lay-by parking: right-of-way 24 m; Major collector: right-of-way 26 m; Buffer road beside a major collector or larger street: right-of-way 15 m; Rear lane: right-of-way 8 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 17.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: right-of-way 17.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 19,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: right-of-way 19 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 24,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: right-of-way 24 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 24,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: right-of-way 24 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          },
+          "note": "The drawing shows two rows of trees on the wider side."
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 26,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: right-of-way 26 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          },
+          "note": "Drawing dated March 2004, still in the August 2026 set."
+        },
+        {
+          "when": "roadClass == 'buffer'",
+          "value": 15,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-105, PDF p. 20",
+            "text": "Buffer road beside a major collector or larger street: right-of-way 15 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'laneway'",
+          "value": 8,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-106, PDF p. 21",
+            "text": "Rear lane: right-of-way 8 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.pavement.width",
+      "title": "Pavement width by road class",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16; R-105, PDF p. 20; R-106, PDF p. 21",
+        "text": "Local street: pavement 8 m; Major local street: pavement 8 m; Minor collector with lay-by parking: pavement 10 m; Minor collector without lay-by parking: pavement 7.5 m; Major collector: pavement 14 m; Buffer road beside a major collector or larger street: pavement 7 m; Rear lane: pavement 6 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 8,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: pavement 8 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 8,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: pavement 8 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 10,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: pavement 10 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: pavement 7.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 14,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: pavement 14 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'buffer'",
+          "value": 7,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-105, PDF p. 20",
+            "text": "Buffer road beside a major collector or larger street: pavement 7 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'laneway'",
+          "value": 6,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-106, PDF p. 21",
+            "text": "Rear lane: pavement 6 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.boulevard",
+      "title": "Boulevard, street line to curb, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16; R-105, PDF p. 20; R-106, PDF p. 21",
+        "text": "Local street: boulevard, street line to curb 4 m; Major local street: boulevard, street line to curb 5.5 m; Minor collector with lay-by parking: boulevard, street line to curb 7 m; Minor collector without lay-by parking: boulevard, street line to curb 7 m; Major collector: boulevard, street line to curb 6 m; Buffer road beside a major collector or larger street: boulevard, street line to curb 2.5 m; Rear lane: boulevard, street line to curb 1 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 4,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: boulevard, street line to curb 4 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: boulevard, street line to curb 5.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 7,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: boulevard, street line to curb 7 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 7,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: boulevard, street line to curb 7 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 6,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: boulevard, street line to curb 6 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'buffer'",
+          "value": 2.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-105, PDF p. 20",
+            "text": "Buffer road beside a major collector or larger street: boulevard, street line to curb 2.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'laneway'",
+          "value": 1,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-106, PDF p. 21",
+            "text": "Rear lane: boulevard, street line to curb 1 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.gap",
+      "title": "Street line to sidewalk, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16",
+        "text": "Major local street: street line to sidewalk 0.5 m; Minor collector with lay-by parking: street line to sidewalk 0.5 m; Minor collector without lay-by parking: street line to sidewalk 0.5 m; Major collector: street line to sidewalk 1 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 0.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: street line to sidewalk 0.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 0.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: street line to sidewalk 0.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 0.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: street line to sidewalk 0.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 1,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: street line to sidewalk 1 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.walk",
+      "title": "Sidewalk width, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16",
+        "text": "Major local street: sidewalk width 1.5 m; Minor collector with lay-by parking: sidewalk width 1.5 m; Minor collector without lay-by parking: sidewalk width 1.5 m; Major collector: sidewalk width 1.5 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: sidewalk width 1.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: sidewalk width 1.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: sidewalk width 1.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: sidewalk width 1.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.tree",
+      "title": "Street trees, from the street line, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16; R-105, PDF p. 20",
+        "text": "Local street: street trees, from the street line 2 m; Major local street: street trees, from the street line 3.4 m; Minor collector with lay-by parking: street trees, from the street line 5 m; Minor collector without lay-by parking: street trees, from the street line 5 m; Major collector: street trees, from the street line 3.4 m; Buffer road beside a major collector or larger street: street trees, from the street line 1.25 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 2,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: street trees, from the street line 2 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 3.4,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: street trees, from the street line 3.4 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: street trees, from the street line 5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: street trees, from the street line 5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 3.4,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: street trees, from the street line 3.4 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'buffer'",
+          "value": 1.25,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-105, PDF p. 20",
+            "text": "Buffer road beside a major collector or larger street: street trees, from the street line 1.25 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.light",
+      "title": "Street lights, from the street line, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16",
+        "text": "Local street: street lights, from the street line 2.25 m; Major local street: street lights, from the street line 3.75 m; Minor collector with lay-by parking: street lights, from the street line 5.25 m; Minor collector without lay-by parking: street lights, from the street line 5.25 m; Major collector: street lights, from the street line 4.25 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 2.25,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: street lights, from the street line 2.25 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 3.75,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: street lights, from the street line 3.75 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 5.25,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: street lights, from the street line 5.25 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 5.25,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: street lights, from the street line 5.25 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 4.25,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: street lights, from the street line 4.25 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.transformer",
+      "title": "Transformers, from the street line, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-101, PDF p. 16; R-105, PDF p. 20",
+        "text": "Local street: transformers, from the street line 1.5 m; Major local street: transformers, from the street line 3.4 m; Major collector: transformers, from the street line 3.75 m; Buffer road beside a major collector or larger street: transformers, from the street line 1 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: transformers, from the street line 1.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 3.4,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: transformers, from the street line 3.4 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 3.75,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: transformers, from the street line 3.75 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'buffer'",
+          "value": 1,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-105, PDF p. 20",
+            "text": "Buffer road beside a major collector or larger street: transformers, from the street line 1 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.cycle",
+      "title": "Middle of the cycle track, from the street line, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-102, PDF p. 17; R-103, PDF p. 18",
+        "text": "Minor collector with lay-by parking: middle of the cycle track, from the street line 2.9 m; Minor collector without lay-by parking: middle of the cycle track, from the street line 2.9 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'collector'",
+          "value": 2.9,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: middle of the cycle track, from the street line 2.9 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 2.9,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: middle of the cycle track, from the street line 2.9 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.cycle.width",
+      "title": "Cycle track width, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-102, PDF p. 17; R-103, PDF p. 18",
+        "text": "Minor collector with lay-by parking: cycle track width 1.8 m; Minor collector without lay-by parking: cycle track width 1.8 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'collector'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: cycle track width 1.8 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: cycle track width 1.8 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.boulevard",
+      "title": "Boulevard, street line to curb, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16; R-105, PDF p. 20; R-106, PDF p. 21",
+        "text": "Local street: boulevard, street line to curb 5.5 m; Major local street: boulevard, street line to curb 5.5 m; Minor collector with lay-by parking: boulevard, street line to curb 7 m; Minor collector without lay-by parking: boulevard, street line to curb 9.5 m; Major collector: boulevard, street line to curb 6 m; Buffer road beside a major collector or larger street: boulevard, street line to curb 5.5 m; Rear lane: boulevard, street line to curb 1 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: boulevard, street line to curb 5.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: boulevard, street line to curb 5.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 7,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: boulevard, street line to curb 7 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 9.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: boulevard, street line to curb 9.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 6,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: boulevard, street line to curb 6 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'buffer'",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-105, PDF p. 20",
+            "text": "Buffer road beside a major collector or larger street: boulevard, street line to curb 5.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'laneway'",
+          "value": 1,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-106, PDF p. 21",
+            "text": "Rear lane: boulevard, street line to curb 1 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.gap",
+      "title": "Street line to sidewalk, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16",
+        "text": "Local street: street line to sidewalk 1 m; Major local street: street line to sidewalk 0.5 m; Minor collector with lay-by parking: street line to sidewalk 0.5 m; Minor collector without lay-by parking: street line to sidewalk 0.5 m; Major collector: street line to sidewalk 1 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 1,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: street line to sidewalk 1 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 0.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: street line to sidewalk 0.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 0.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: street line to sidewalk 0.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 0.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: street line to sidewalk 0.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 1,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: street line to sidewalk 1 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.walk",
+      "title": "Sidewalk width, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16",
+        "text": "Local street: sidewalk width 1.5 m; Major local street: sidewalk width 1.5 m; Minor collector with lay-by parking: sidewalk width 1.5 m; Minor collector without lay-by parking: sidewalk width 1.5 m; Major collector: sidewalk width 1.5 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: sidewalk width 1.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: sidewalk width 1.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: sidewalk width 1.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: sidewalk width 1.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: sidewalk width 1.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.tree",
+      "title": "Street trees, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16",
+        "text": "Local street: street trees, from the street line 3.4 m; Major local street: street trees, from the street line 3.4 m; Minor collector with lay-by parking: street trees, from the street line 5 m; Minor collector without lay-by parking: street trees, from the street line 3.5 m; Major collector: street trees, from the street line 3.4 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 3.4,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: street trees, from the street line 3.4 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 3.4,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: street trees, from the street line 3.4 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: street trees, from the street line 5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: street trees, from the street line 3.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 3.4,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: street trees, from the street line 3.4 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.tree2",
+      "title": "Second row of trees, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-103, PDF p. 18",
+        "text": "Minor collector without lay-by parking: second row of trees, from the street line 7.5 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 7.5
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.light",
+      "title": "Street lights, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-102, PDF p. 17; R-103, PDF p. 18; R-101, PDF p. 16",
+        "text": "Local street: street lights, from the street line 3.75 m; Major local street: street lights, from the street line 3.75 m; Minor collector with lay-by parking: street lights, from the street line 5.25 m; Minor collector without lay-by parking: street lights, from the street line 7.75 m; Major collector: street lights, from the street line 4.25 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 3.75,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: street lights, from the street line 3.75 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 3.75,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: street lights, from the street line 3.75 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 5.25,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: street lights, from the street line 5.25 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 7.75,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: street lights, from the street line 7.75 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 4.25,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: street lights, from the street line 4.25 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.hydrant",
+      "title": "Fire hydrants, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-104, PDF p. 19; R-134, PDF p. 53; R-102, PDF p. 17; R-101, PDF p. 16",
+        "text": "Local street: fire hydrants, from the street line 3.25 m; Major local street: fire hydrants, from the street line 3.25 m; Minor collector with lay-by parking: fire hydrants, from the street line 4.75 m; Major collector: fire hydrants, from the street line 3.75 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 3.25,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-104, PDF p. 19",
+            "text": "Local street: fire hydrants, from the street line 3.25 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 3.25,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-134, PDF p. 53",
+            "text": "Major local street: fire hydrants, from the street line 3.25 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 4.75,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: fire hydrants, from the street line 4.75 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 3.75,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-101, PDF p. 16",
+            "text": "Major collector: fire hydrants, from the street line 3.75 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.transformer",
+      "title": "Transformers, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-103, PDF p. 18",
+        "text": "Minor collector without lay-by parking: transformers, from the street line 3.75 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 3.75
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.cycle",
+      "title": "Middle of the cycle track, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-102, PDF p. 17; R-103, PDF p. 18",
+        "text": "Minor collector with lay-by parking: middle of the cycle track, from the street line 2.9 m; Minor collector without lay-by parking: middle of the cycle track, from the street line 5.6 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'collector'",
+          "value": 2.9,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: middle of the cycle track, from the street line 2.9 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 5.6,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: middle of the cycle track, from the street line 5.6 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.cycle.width",
+      "title": "Cycle track width, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-102, PDF p. 17; R-103, PDF p. 18",
+        "text": "Minor collector with lay-by parking: cycle track width 1.8 m; Minor collector without lay-by parking: cycle track width 1.8 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'collector'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-102, PDF p. 17",
+            "text": "Minor collector with lay-by parking: cycle track width 1.8 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector-no-parking'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-103, PDF p. 18",
+            "text": "Minor collector without lay-by parking: cycle track width 1.8 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.walk.wide",
+      "title": "Sidewalk width beside shops, schools and parks",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Section 1.2 Roads (December 2020)",
+        "clause": "PDF p. 4",
+        "text": "Sidewalk by shops, schools, bus stops, parks and open space: 2.4 m",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "road.sightTriangle.leg",
+      "title": "Sight triangle at a corner, along each street line",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        },
+        {
+          "name": "other",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street it meets."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-110, PDF p. 25",
+        "text": "Corner of local street and local street: sight triangle 5 m; Corner of local street and minor collector: sight triangle 5 m; Corner of minor collector and minor collector: sight triangle 8 m; Corner of local street and major collector: sight triangle 8 m; Corner of major collector and minor collector: sight triangle 10 m; Corner of major collector and major collector: sight triangle 12 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "(roadClass == 'local' || roadClass == 'major-local' || roadClass == 'buffer' || roadClass == 'laneway') && (other == 'local' || other == 'major-local' || other == 'buffer' || other == 'laneway')",
+          "value": 5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of local street and local street: sight triangle 5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "((roadClass == 'local' || roadClass == 'major-local' || roadClass == 'buffer' || roadClass == 'laneway') && (other == 'collector' || other == 'collector-no-parking')) || ((roadClass == 'collector' || roadClass == 'collector-no-parking') && (other == 'local' || other == 'major-local' || other == 'buffer' || other == 'laneway'))",
+          "value": 5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of local street and minor collector: sight triangle 5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "(roadClass == 'collector' || roadClass == 'collector-no-parking') && (other == 'collector' || other == 'collector-no-parking')",
+          "value": 8,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of minor collector and minor collector: sight triangle 8 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "((roadClass == 'local' || roadClass == 'major-local' || roadClass == 'buffer' || roadClass == 'laneway') && (other == 'major-collector')) || ((roadClass == 'major-collector') && (other == 'local' || other == 'major-local' || other == 'buffer' || other == 'laneway'))",
+          "value": 8,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of local street and major collector: sight triangle 8 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "((roadClass == 'major-collector') && (other == 'collector' || other == 'collector-no-parking')) || ((roadClass == 'collector' || roadClass == 'collector-no-parking') && (other == 'major-collector'))",
+          "value": 10,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of major collector and minor collector: sight triangle 10 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "(roadClass == 'major-collector') && (other == 'major-collector')",
+          "value": 12,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of major collector and major collector: sight triangle 12 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.corner.radius",
+      "title": "Curb radius at a corner",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        },
+        {
+          "name": "other",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street it meets."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-110, PDF p. 25",
+        "text": "Corner of local street and local street: curb radius 9 m; Corner of local street and minor collector: curb radius 9 m; Corner of minor collector and minor collector: curb radius 12 m; Corner of local street and major collector: curb radius 12 m; Corner of major collector and minor collector: curb radius 15 m; Corner of major collector and major collector: curb radius 15 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "(roadClass == 'local' || roadClass == 'major-local' || roadClass == 'buffer' || roadClass == 'laneway') && (other == 'local' || other == 'major-local' || other == 'buffer' || other == 'laneway')",
+          "value": 9,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of local street and local street: curb radius 9 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "((roadClass == 'local' || roadClass == 'major-local' || roadClass == 'buffer' || roadClass == 'laneway') && (other == 'collector' || other == 'collector-no-parking')) || ((roadClass == 'collector' || roadClass == 'collector-no-parking') && (other == 'local' || other == 'major-local' || other == 'buffer' || other == 'laneway'))",
+          "value": 9,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of local street and minor collector: curb radius 9 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "(roadClass == 'collector' || roadClass == 'collector-no-parking') && (other == 'collector' || other == 'collector-no-parking')",
+          "value": 12,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of minor collector and minor collector: curb radius 12 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "((roadClass == 'local' || roadClass == 'major-local' || roadClass == 'buffer' || roadClass == 'laneway') && (other == 'major-collector')) || ((roadClass == 'major-collector') && (other == 'local' || other == 'major-local' || other == 'buffer' || other == 'laneway'))",
+          "value": 12,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of local street and major collector: curb radius 12 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "((roadClass == 'major-collector') && (other == 'collector' || other == 'collector-no-parking')) || ((roadClass == 'collector' || roadClass == 'collector-no-parking') && (other == 'major-collector'))",
+          "value": 15,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of major collector and minor collector: curb radius 15 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "(roadClass == 'major-collector') && (other == 'major-collector')",
+          "value": 15,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-110, PDF p. 25",
+            "text": "Corner of major collector and major collector: curb radius 15 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed",
+      "notes": "The City accepts smaller radii in denser areas, with a study."
+    },
+    {
+      "id": "road.culdesac.radius.streetline",
+      "title": "Turning circle radius to the street line",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-107, PDF p. 22",
+        "text": "Local street: street line radius 18.75 m; Minor collector: street line radius 21.5 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local' || roadClass == 'major-local' || roadClass == 'buffer'",
+          "value": 18.75,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-107, PDF p. 22",
+            "text": "Local street: street line radius 18.75 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector' || roadClass == 'collector-no-parking' || roadClass == 'major-collector'",
+          "value": 21.5,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-107, PDF p. 22",
+            "text": "Minor collector: street line radius 21.5 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.culdesac.radius.curb",
+      "title": "Turning circle radius to the curb",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-107, PDF p. 22",
+        "text": "Local street: curb radius 13.25 m; Minor collector: curb radius 16.0 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local' || roadClass == 'major-local' || roadClass == 'buffer'",
+          "value": 13.25,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-107, PDF p. 22",
+            "text": "Local street: curb radius 13.25 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector' || roadClass == 'collector-no-parking' || roadClass == 'major-collector'",
+          "value": 16,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-107, PDF p. 22",
+            "text": "Minor collector: curb radius 16.0 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.culdesac.boulevard.width",
+      "title": "Turning circle boulevard width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-107, PDF p. 22",
+        "text": "Boulevard 5.5 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local' || roadClass == 'major-local' || roadClass == 'buffer' || roadClass == 'collector' || roadClass == 'collector-no-parking' || roadClass == 'major-collector'",
+          "value": 5.5
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.culdesac.transition.radius.streetline",
+      "title": "Radius where the street line widens into the turning circle",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-107, PDF p. 22",
+        "text": "Entry radius at the street line 10.0 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "value": 10,
+      "status": "transcribed"
+    },
+    {
+      "id": "street.culdesac.homes",
+      "title": "Homes on a cul-de-sac",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-107, PDF p. 22",
+        "text": "Most homes on a cul-de-sac: 40",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "value": 40,
+      "status": "transcribed"
+    },
+    {
+      "id": "street.curve.radius",
+      "title": "Radius of a curve along the centreline",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "major-local",
+            "collector",
+            "collector-no-parking",
+            "major-collector",
+            "buffer",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-109, PDF p. 24",
+        "text": "Local or buffer road: 105 m; Collector: 180 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local' || roadClass == 'major-local' || roadClass == 'buffer'",
+          "value": 105,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-109, PDF p. 24",
+            "text": "Local or buffer road: 105 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector' || roadClass == 'collector-no-parking' || roadClass == 'major-collector'",
+          "value": 180,
+          "citation": {
+            "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+            "clause": "R-109, PDF p. 24",
+            "text": "Collector: 180 m",
+            "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+          }
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Drawing revised November 2024. The December 2020 road rules (Section 1.2, PDF p. 3) give 65 m for local streets, 115 m for minor collectors and 190 to 220 m for major collectors. The newer drawing is used: ask the City which applies."
+    },
+    {
+      "id": "street.truck.fire.length",
+      "title": "Fire truck for testing turns: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Section 1.2 Roads (December 2020)",
+        "clause": "PDF p. 3",
+        "text": "Fire truck: 14 x 2.74 m, steering angle 40 degrees",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "value": 14,
+      "status": "transcribed",
+      "notes": "For testing turns only. The width of the truck is not the width of a fire route."
+    },
+    {
+      "id": "street.truck.fire.width",
+      "title": "Fire truck for testing turns: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Section 1.2 Roads (December 2020)",
+        "clause": "PDF p. 3",
+        "text": "Fire truck: 14 x 2.74 m, steering angle 40 degrees",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "value": 2.74,
+      "status": "transcribed",
+      "notes": "For testing turns only. The width of the truck is not the width of a fire route."
+    },
+    {
+      "id": "street.truck.fire.steer",
+      "title": "Fire truck for testing turns: steering angle",
+      "unit": "degrees",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Section 1.2 Roads (December 2020)",
+        "clause": "PDF p. 3",
+        "text": "Fire truck: 14 x 2.74 m, steering angle 40 degrees",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "value": 40,
+      "status": "transcribed",
+      "notes": "For testing turns only. The width of the truck is not the width of a fire route."
+    },
+    {
+      "id": "street.truck.waste.length",
+      "title": "Garbage truck for testing turns: length",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Section 1.2 Roads (December 2020)",
+        "clause": "PDF p. 3",
+        "text": "Garbage truck: 12 x 2.4 m, steering angle 40 degrees",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "value": 12,
+      "status": "transcribed"
+    },
+    {
+      "id": "street.truck.waste.width",
+      "title": "Garbage truck for testing turns: width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Section 1.2 Roads (December 2020)",
+        "clause": "PDF p. 3",
+        "text": "Garbage truck: 12 x 2.4 m, steering angle 40 degrees",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "street.truck.waste.steer",
+      "title": "Garbage truck for testing turns: steering angle",
+      "unit": "degrees",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Section 1.2 Roads (December 2020)",
+        "clause": "PDF p. 3",
+        "text": "Garbage truck: 12 x 2.4 m, steering angle 40 degrees",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "value": 40,
+      "status": "transcribed"
+    }
+  ]
+}

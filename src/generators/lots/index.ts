@@ -449,6 +449,8 @@ function knuckles(strip: Strip): number[] {
 
 /** Land a block's division wastes, against the lots it makes: each lot's worth of it counts as this many lots. A search setting. */
 const WASTE_WEIGHT = 2;
+/** What one straight rear line must save (lots, by the score of a block) to be taken over one down the middle: near the middle, and wherever it runs. */
+const STRAIGHT_SAVES: readonly ['straight' | 'chord', number][] = [['straight', 1], ['chord', 3]];
 /** What a fault between lots (a side line off square, say) counts for in choosing a division, in lots: more than any gain a division brings by it. A search setting. */
 const FAULT_WEIGHT = 5;
 /** A quick division is finished only when it already scores this share of the usual one: a search setting. */
@@ -2311,6 +2313,86 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     }
   };
 
+  /** How far (m) the line between a corner lot and its neighbour is moved to give each room for a house: search steps. */
+  const APART_SHIFTS = [0.5, 1, 1.5, 2.5, 4];
+  /**
+   * A detached lot with a house on it from a corner piece: as the cutter reads its front, else fronting either one of
+   * its two streets and flanking the other, as a corner lot too shallow for a house on one street is wide enough on the other.
+   */
+  const cornerHome = (poly: Polygon, t: Typology, block: number): Built | null => {
+    const plain = freeLot(poly, t, block, true);
+    if (plain && !isBare(plain)) return plain;
+    const ring = signedArea(poly.outer) < 0 ? [...poly.outer].reverse() : poly.outer, n = ring.length;
+    const nextTo = (q: Pt, step: 1 | -1) => { const i = ring.findIndex((v) => len(v, q) <= SAME_POINT); return i < 0 ? null : ring[(i + step + n) % n]!; };
+    const own = frontageChains(cleanOutline(ring), input.row, settingsFor({ outer: ring, holes: [] })).filter((c) => (c.start.kind === 'corner') !== (c.end.kind === 'corner'));
+    for (const c of own) {
+      const a = c.pts[0]!, b = c.pts[c.pts.length - 1]!, before = nextTo(a, -1), after = nextTo(b, 1);
+      if (!before || !after) continue;
+      const one = buildLot({ outer: ring, holes: poly.holes }, { t, width: cumulative(c.pts).at(-1)!, group: 0, openStart: true, openEnd: true }, c.pts, c.start.kind === 'corner' ? null : [a, before], c.end.kind === 'corner' ? null : [b, after], true, block, rules, mode, opts, measureSetback);
+      const { envelope } = one.envelope();
+      if (!envelope || (!relief && one.lot.violations.length) || one.lot.depth > graceDepth + 0.05 || lotFaults({ ...one.lot, envelope }, input.row, {}, relief).length || isBare(one)) continue;
+      return one;
+    }
+    return null;
+  };
+  /**
+   * An attached lot at a street corner that no house fits, its shared wall being where the house would go, becomes a
+   * detached lot. The other half of its pair does too; a townhouse row carries on one lot shorter, its next lot the new
+   * end of the row. As many lots as before, each with a house, the line between the two moved along the street if need be.
+   */
+  const apartAtCorner = (list: Built[], block: number) => {
+    const detached = active.find((t) => t.kind === 'detached');
+    if (!detached) return;
+    const sharedBy = (b: Built) => b.envelope().lines.filter((l) => l.role === 'interiorSide' && !l.open);
+    const mateOver = (b: Built, l: LotLine) => list.find((y) => y !== b && y.lot.typology === b.lot.typology && distToRow(pt((l.a.x + l.b.x) / 2, (l.a.y + l.b.y) / 2), [y.lot.polygon]) <= SAME_POINT);
+    for (const x of [...list]) {
+      const t = active.find((v) => v.id === x.lot.typology);
+      if (!t || !list.includes(x) || !isBare(x)) continue;
+      if (t.kind === 'detached') {
+        const turned = cornerHome(x.lot.polygon, t, block), after = turned && [...list.filter((y) => y !== x), turned];
+        if (turned && after && !uneven(after, [turned]) && !fabricBad(after, [turned])) list.splice(0, list.length, ...after);
+        continue;
+      }
+      const walls = sharedBy(x), mate = walls.length === 1 ? mateOver(x, walls[0]!) : undefined;
+      if (!mate) continue;
+      // The row past the mate, for a townhouse: it must still be long enough, and its next wall stays a shared one.
+      const row = [x, mate];
+      let next: LotLine | undefined;
+      for (let at: Built | undefined = mate; at;) {
+        const on: { l: LotLine; y: Built } | undefined = sharedBy(at).flatMap((l) => { const y = mateOver(at!, l); return y && !row.includes(y) ? [{ l, y }] : []; })[0];
+        if (on && !next) next = on.l;
+        at = on?.y; if (at) row.push(at);
+      }
+      const least = t.kind === 'townhouse' ? (t.unitsPerRow?.min ?? 3) : 0;
+      const wall = next && { p: next.a, d: unit(pt(next.b.x - next.a.x, next.b.y - next.a.y)) };
+      const second = (q: Polygon) => (t.kind === 'townhouse' ? freeLot(q, t, block, false, wall) : cornerHome(q, detached, block));
+      const u = union([x.lot.polygon, mate.lot.polygon]);
+      if (u.length !== 1 || u[0]!.holes.length) continue;
+      const ways: [Polygon, Polygon | null][] = [[x.lot.polygon, mate.lot.polygon]];
+      // The line between them moved a little along the street, so the mate is wide enough to stand apart; then further.
+      const share = mate.lot.frontage / (mate.lot.frontage + x.lot.frontage), near = APART_SHIFTS.map((m) => m / (mate.lot.frontage + x.lot.frontage));
+      for (const c of cuts({ ...x, lot: { ...x.lot, polygon: u[0]! } }, [...near.flatMap((m) => [share + m, 1 - share - m]), ...SHARES].filter((v) => v > 0 && v < 1))) { const h = halves(u[0]!, c.p, c.d); if (h) ways.push(h, [h[1], h[0]]); }
+      // Last, one lot of the two: a lot fewer, but none that no house fits.
+      ways.push([u[0]!, null]);
+      for (const [a, b] of ways) {
+        if (t.kind === 'townhouse' && (b ? !next || (row.length - 1 < least && row.length !== 3) : row.length > 2 && row.length - 2 < least)) continue;
+        const one = cornerHome(a, detached, block);
+        // A row left with two lots is a pair of semi-detached lots.
+        const pair = t.kind === 'townhouse' && !!b && row.length === 3 && least > 2, semi = pair ? active.find((v) => v.kind === 'semi-detached') : undefined;
+        const others = !one || !b ? [] : pair ? (semi ? [freeLot(b, semi, block, false, wall), freeLot(row[2]!.lot.polygon, semi, block, false, wall)] : [null]) : [second(b)];
+        if (!one || others.some((v) => !v || isBare(v))) continue;
+        const gone = [x, mate, ...(pair ? [row[2]!] : [])], made = [one, ...others as Built[]], after = [...list.filter((y) => !gone.includes(y)), ...made];
+        if (uneven(after, made) || fabricBad(after, made)) continue;
+        for (const y of gone) tally(y, -1);
+        for (const y of made) tally(y, 1);
+        list.splice(0, list.length, ...after);
+        break;
+      }
+    }
+  };
+
+  const fitCorners = (list: Built[], block: number) => { pairOffCorner(list, block); apartAtCorner(list, block); };
+
   /** How bad a block's division is, in lots: land no lot or park uses counts by the lots it could have held, and lots left for the person count too. */
   const badness = (pi: number, from: number): number => {
     const areas = built[pi]!.map((b) => b.lot.area).sort((a, b) => a - b), typical = Math.max(leastArea, areas[areas.length >> 1] ?? 0);
@@ -2339,7 +2421,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       return { how, chains, built: built[pi]!, rem: remnants.slice(r0), dropped, mix: mixNow(), score: built[pi]!.length - badness(pi, r0) };
     };
     const usual = run({}, quick);
-    if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) { if (usual.built.length - usual.score >= 1) pairOffCorner(built[pi]!, piece.block); return; }
+    if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) { if (usual.built.length - usual.score >= 1) fitCorners(built[pi]!, piece.block); return; }
     const ways: Way[] = [{ shortKeeps: true }, { bentRear: true }, ...(rowsAndOthers ? [{ bends: 'mix' as const }, { bends: 'detached' as const }] : []), ...(usual.chains.length > 1 && usual.chains.length <= FEW_STREETS ? usual.chains.map((without) => ({ without })) : [])];
     const first = run({}, true).score;
     const next = ways.map((how) => run(how, true)).filter((x) => x.score > first + 1e-9 && x.score >= NEAR_USUAL * usual.score).sort((x, y) => y.score - x.score)[0];
@@ -2348,9 +2430,12 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // Then, where land is still left that no lot or park uses, the best way again with rear lines moved back over land too
     // shallow for a row, kept where that comes out better.
     if (best.rem.some((r) => r.kind === 'remnant' || !r.use)) { const seam = run(best.how, false, true); if (seam.score > best.score + 1e-9) best = seam; }
+    // One straight rear line leaves the rows unlike each other in depth, so it has to save lots: more of them the further it may stray.
+    // Each is cut quickly first, and finished only where that beats the usual way cut as quickly.
+    for (const [straightRear, saves] of STRAIGHT_SAVES) if (best.built.length - best.score >= saves && run({ straightRear }, true).score > first + 1e-9) { const x = run({ straightRear }, false); if (x.score >= best.score + saves) best = x; }
     sharedRear = false; onBends = undefined;
     built[pi] = best.built; remnants.length = r0; remnants.push(...best.rem); dropped = best.dropped; mixBack(best.mix);
-    pairOffCorner(built[pi]!, piece.block);
+    fitCorners(built[pi]!, piece.block);
   };
   /** One division of a block; returns the chains that fronted lots. */
   const divide = ({ block, poly }: { block: number; poly: Polygon }, pi: number, how: Division, defer: boolean): number[] => {

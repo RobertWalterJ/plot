@@ -1762,6 +1762,19 @@ try {
     check(/RES-4/.test(table) && /2019-051/.test(table) && /p\. \d/.test(table), 'the lot standards list the zone, the document and the page');
     await pick('vaughan-001-2021');
     check(/not confirmed/.test(await pg.getByTestId('unconfirmed-note').innerText()), 'a by-law not confirmed shows a warning');
+    // Streets follow the municipality: its cross-section on the street card, and settings for what it does not give.
+    await go4(pg);
+    if (!(await pg.getByTestId('street-list').isVisible())) await pg.getByTestId('street-count').click();
+    await pg.locator('[data-testid="street-list"] button').nth(1).click();
+    const section = await pg.getByTestId('card-street-section').innerText();
+    check(/Vaughan/.test(section) && /Municipal cross-section/.test(section), 'a street card names the municipal drawing its cross-section comes from');
+    check(/8(\.\d+)? m/.test(await pg.getByTestId('card-street-pavement').innerText()), 'a street card gives the pavement width');
+    check(/Not checked/.test(await pg.getByTestId('card-street-checks').innerText()), 'truck turns say they are not checked until the wheelbase is entered');
+    if (await pg.getByTestId('card-street-flip').count()) {
+      await pg.getByTestId('card-street-flip').click();
+      await pg.waitForTimeout(300);
+      check((await pg.getByTestId('results-strip').getAttribute('data-stale')) === '0', 'moving a sidewalk to the other side does not lay the lots out again');
+    }
     check(errs.length === 0, `no page errors changing the by-law (${errs.join('; ')})`);
     if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/town-bylaw.png` });
     await ctx.close();

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { lineLength } from '../../geometry/index.ts';
 import { defaultPresetIds } from '../docmodel.ts';
-import { roadClasses } from '../rulesets.ts';
+import { className, roadClasses } from '../rulesets.ts';
 import { useStore } from '../store.ts';
 
 /**
@@ -33,7 +33,7 @@ export function StreetsPanel() {
             {doc.streets.map((s, i) => (
               <li key={s.id} className={selection.street === s.id ? 'sel' : ''}>
                 <button className="link" onClick={() => st().select({ street: s.id })}>Street {i + 1}</button>
-                <span className="muted small">{s.roadClass}, {Math.round(lineLength(s.points))} m{widthOf(s.id) !== undefined ? `, ROW ${widthOf(s.id)} m` : ''}</span>
+                <span className="muted small">{className(s.roadClass)}, {Math.round(lineLength(s.points))} m{widthOf(s.id) !== undefined ? `, ROW ${widthOf(s.id)} m` : ''}</span>
               </li>
             ))}
           </ul>
@@ -54,7 +54,7 @@ export function NewStreetClass() {
     <label className="field">
       <span>Class for new streets</span>
       <select value={value} onChange={(e) => useStore.setState({ streetClass: e.target.value })} data-testid="street-class">
-        {classes.map((c) => <option key={c} value={c}>{c}</option>)}
+        {classes.map((c) => <option key={c} value={c}>{className(c)}</option>)}
       </select>
     </label>
   );

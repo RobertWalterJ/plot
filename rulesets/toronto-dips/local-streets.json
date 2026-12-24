@@ -6,7 +6,7 @@
   "document": "City of Toronto, Development Infrastructure Policy & Standards, Appendix A: Policy and Standards for Public Local Residential Streets and Private Streets (November 2005)",
   "sourceVersion": "November 2005 (posted March 2018); Road Engineering Design Guidelines, Curb Radii, Version 1.1.1, May 2018; Design Criteria for Sewers and Watermains, 3rd Edition July 2026",
   "sourceUrl": "https://www.toronto.ca/wp-content/uploads/2018/03/8d98-ecs-misc-dips.pdf",
-  "review": "Transcribed 2026-12-19 and checked the same day against the PDFs (DIPS Appendix A, Curb Radii Guideline, Design Criteria for Sewers and Watermains). Text is verbatim with line breaks joined; table cells are joined in reading order. DIPS pages have no printed page numbers, so the clause gives the PDF page (the cover is page 1). DIPS diagrams DIPS-1 to DIPS-6 are scanned images and were not read. Toronto publishes no minimum centreline radius, tangent between reverse curves, intersection angle or spacing, or maximum cul-de-sac length for local streets in any document found: see rulesets/OPEN_QUESTIONS.md. Those checks report 'not checked: no standard loaded'.",
+  "review": "Transcribed 2026-12-19 and checked the same day against the PDFs (DIPS Appendix A, Curb Radii Guideline, Design Criteria for Sewers and Watermains). Text is verbatim with line breaks joined; table cells are joined in reading order. DIPS pages have no printed page numbers, so the clause gives the PDF page (the cover is page 1). DIPS diagrams DIPS-1 to DIPS-3 are scanned images: the positions of sidewalks, trees, lights, hydrants and transformers were read from them on 2026-12-24. Toronto publishes no minimum centreline radius, tangent between reverse curves, intersection angle or spacing, or maximum cul-de-sac length for local streets in any document found: see rulesets/OPEN_QUESTIONS.md. Those checks report 'not checked: no standard loaded'.",
   "rules": [
     {
       "id": "road.row.width",
@@ -230,6 +230,712 @@
       "status": "verified",
       "value": 15.0,
       "notes": "A typical value, not a hard cap. The guideline adds that a design above 15.0 m should come with \"clear evidence\" that a larger radius is needed for the safe operation of the intersection, or a clear justification that truck traffic should be prioritized, and that District Traffic Operations should be consulted before curb radii over 15.0m are implemented. Plot caps the default at 15.0 m; a larger radius is a deliberate exception that needs that evidence (6.4.1)."
+    },
+    {
+      "id": "street.a.boulevard",
+      "title": "Boulevard, street line to curb, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4; Drawing DIPS-3A, PDF p. 5; Drawing DIPS-4, PDF p. 7",
+        "text": "Major local street, option B: boulevard, street line to curb 5.5 m; Intermediate local street, option B: boulevard, street line to curb 4.7 m; Minor local street, option A: boulevard, street line to curb 3.2 m; Rear lane: boulevard, street line to curb 0 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: boulevard, street line to curb 5.5 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 4.7,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: boulevard, street line to curb 4.7 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 3.2,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-3A, PDF p. 5",
+            "text": "Minor local street, option A: boulevard, street line to curb 3.2 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'rear-lane'",
+          "value": 0,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-4, PDF p. 7",
+            "text": "Rear lane: boulevard, street line to curb 0 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.gap",
+      "title": "Street line to sidewalk, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4; Drawing DIPS-3A, PDF p. 5",
+        "text": "Major local street, option B: street line to sidewalk 0.3 m; Intermediate local street, option B: street line to sidewalk 0.3 m; Minor local street, option A: street line to sidewalk 1.2 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 0.3,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: street line to sidewalk 0.3 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 0.3,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: street line to sidewalk 0.3 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-3A, PDF p. 5",
+            "text": "Minor local street, option A: street line to sidewalk 1.2 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.walk",
+      "title": "Sidewalk width, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4; Drawing DIPS-3A, PDF p. 5",
+        "text": "Major local street, option B: sidewalk width 1.7 m; Intermediate local street, option B: sidewalk width 1.7 m; Minor local street, option A: sidewalk width 2 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 1.7,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: sidewalk width 1.7 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 1.7,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: sidewalk width 1.7 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 2,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-3A, PDF p. 5",
+            "text": "Minor local street, option A: sidewalk width 2 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.tree",
+      "title": "Street trees, from the street line, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4; Drawing DIPS-3A, PDF p. 5",
+        "text": "Major local street, option B: street trees, from the street line 4 m; Intermediate local street, option B: street trees, from the street line 3.2 m; Minor local street, option A: street trees, from the street line 0.6 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 4,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: street trees, from the street line 4 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 3.2,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: street trees, from the street line 3.2 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 0.6,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-3A, PDF p. 5",
+            "text": "Minor local street, option A: street trees, from the street line 0.6 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.light",
+      "title": "Street lights, from the street line, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4",
+        "text": "Major local street, option B: street lights, from the street line 4 m; Intermediate local street, option B: street lights, from the street line 3.2 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 4,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: street lights, from the street line 4 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 3.2,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: street lights, from the street line 3.2 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.boulevard",
+      "title": "Boulevard, street line to curb, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4; Drawing DIPS-3A, PDF p. 5; Drawing DIPS-4, PDF p. 7",
+        "text": "Major local street, option B: boulevard, street line to curb 6 m; Intermediate local street, option B: boulevard, street line to curb 5.3 m; Minor local street, option A: boulevard, street line to curb 5.3 m; Rear lane: boulevard, street line to curb 0 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 6,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: boulevard, street line to curb 6 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 5.3,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: boulevard, street line to curb 5.3 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 5.3,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-3A, PDF p. 5",
+            "text": "Minor local street, option A: boulevard, street line to curb 5.3 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'rear-lane'",
+          "value": 0,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-4, PDF p. 7",
+            "text": "Rear lane: boulevard, street line to curb 0 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.gap",
+      "title": "Street line to sidewalk, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4; Drawing DIPS-3A, PDF p. 5",
+        "text": "Major local street, option B: street line to sidewalk 0.3 m; Intermediate local street, option B: street line to sidewalk 0.3 m; Minor local street, option A: street line to sidewalk 3.3 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 0.3,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: street line to sidewalk 0.3 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 0.3,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: street line to sidewalk 0.3 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 3.3,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-3A, PDF p. 5",
+            "text": "Minor local street, option A: street line to sidewalk 3.3 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.walk",
+      "title": "Sidewalk width, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4; Drawing DIPS-3A, PDF p. 5",
+        "text": "Major local street, option B: sidewalk width 1.7 m; Intermediate local street, option B: sidewalk width 1.7 m; Minor local street, option A: sidewalk width 2 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 1.7,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: sidewalk width 1.7 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 1.7,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: sidewalk width 1.7 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 2,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-3A, PDF p. 5",
+            "text": "Minor local street, option A: sidewalk width 2 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.tree",
+      "title": "Street trees, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4; Drawing DIPS-3A, PDF p. 5",
+        "text": "Major local street, option B: street trees, from the street line 4.5 m; Intermediate local street, option B: street trees, from the street line 3.8 m; Minor local street, option A: street trees, from the street line 2 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: street trees, from the street line 4.5 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 3.8,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: street trees, from the street line 3.8 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 2,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-3A, PDF p. 5",
+            "text": "Minor local street, option A: street trees, from the street line 2 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.light",
+      "title": "Street lights, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4; Drawing DIPS-3A, PDF p. 5",
+        "text": "Major local street, option B: street lights, from the street line 4.5 m; Intermediate local street, option B: street lights, from the street line 3.8 m; Minor local street, option A: street lights, from the street line 2 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: street lights, from the street line 4.5 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 3.8,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: street lights, from the street line 3.8 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 2,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-3A, PDF p. 5",
+            "text": "Minor local street, option A: street lights, from the street line 2 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.hydrant",
+      "title": "Fire hydrants, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4; Drawing DIPS-3A, PDF p. 5",
+        "text": "Major local street, option B: fire hydrants, from the street line 4.5 m; Intermediate local street, option B: fire hydrants, from the street line 3.8 m; Minor local street, option A: fire hydrants, from the street line 2 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: fire hydrants, from the street line 4.5 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 3.8,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: fire hydrants, from the street line 3.8 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 2,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-3A, PDF p. 5",
+            "text": "Minor local street, option A: fire hydrants, from the street line 2 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.transformer",
+      "title": "Transformers, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "major-local",
+            "intermediate-local",
+            "minor-local",
+            "rear-lane"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+        "clause": "Drawing DIPS-1B, PDF p. 2; Drawing DIPS-2B, PDF p. 4; Drawing DIPS-3A, PDF p. 5",
+        "text": "Major local street, option B: transformers, from the street line 2.7 m; Intermediate local street, option B: transformers, from the street line 2.7 m; Minor local street, option A: transformers, from the street line 2.7 m",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-local'",
+          "value": 2.7,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-1B, PDF p. 2",
+            "text": "Major local street, option B: transformers, from the street line 2.7 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'intermediate-local'",
+          "value": 2.7,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-2B, PDF p. 4",
+            "text": "Intermediate local street, option B: transformers, from the street line 2.7 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'minor-local'",
+          "value": 2.7,
+          "citation": {
+            "document": "City of Toronto, Development Infrastructure Policy & Standards, engineering cross-sections (November 2005)",
+            "clause": "Drawing DIPS-3A, PDF p. 5",
+            "text": "Minor local street, option A: transformers, from the street line 2.7 m",
+            "url": "https://www.toronto.ca/wp-content/uploads/2018/03/94cd-ecs-misc-dips-drawings.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
     }
   ]
 }

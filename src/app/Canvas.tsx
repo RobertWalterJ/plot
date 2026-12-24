@@ -15,6 +15,7 @@ import { effectiveChoice } from '../survey/state.ts';
 import { drawDrawing } from './drawDrawing.ts';
 import { useFormalSheet } from './useSheet.ts';
 import { drawSubdivision, type SubScene } from './drawSub.ts';
+import { STREET_SCALE, streetPlanOf } from './streetModel.ts';
 import { drawTerrain } from './drawTerrain.ts';
 import { drawLid } from './drawLid.ts';
 import { useLidPlaces } from './panels/LidPanel.tsx';
@@ -375,6 +376,7 @@ export function Canvas() {
                   liveWork: sub.fabric?.liveWork ?? [],
                   parking: sub.fabric?.parking ?? [],
                   row: sub.roads?.row ?? [],
+                  streetPlan: showHouses && sub.roads && !sub.fabricStale && view.scale >= STREET_SCALE ? streetPlanOf(doc, sub.roads, sub.fabric ?? null) : undefined,
                   streets,
                   smooth,
                   bulbs: sub.roads?.bulbs,

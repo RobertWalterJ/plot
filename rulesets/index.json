@@ -129,6 +129,42 @@
       ]
     },
     {
+      "id": "street-standards/vaughan",
+      "files": [
+        "street-standards/vaughan.json"
+      ],
+      "label": "Vaughan street standards",
+      "kind": "engineering",
+      "town": "vaughan"
+    },
+    {
+      "id": "street-standards/kitchener",
+      "files": [
+        "street-standards/kitchener.json"
+      ],
+      "label": "Kitchener street standards",
+      "kind": "engineering",
+      "town": "kitchener"
+    },
+    {
+      "id": "street-standards/richmond-hill",
+      "files": [
+        "street-standards/richmond-hill.json"
+      ],
+      "label": "Richmond Hill street standards",
+      "kind": "engineering",
+      "town": "richmond-hill"
+    },
+    {
+      "id": "street-standards/grand-valley",
+      "files": [
+        "street-standards/grand-valley.json"
+      ],
+      "label": "Grand Valley street standards",
+      "kind": "engineering",
+      "town": "grand-valley"
+    },
+    {
       "id": "ontario-planning-act/parkland",
       "label": "Ontario: Planning Act parkland conveyance and payment in lieu (ss. 42 and 51.1)",
       "kind": "parkland-act",
@@ -240,7 +276,8 @@
       "id": "grand-valley",
       "name": "Grand Valley",
       "waste": "waste-collection/dufferin",
-      "loading": "loading/grand-valley"
+      "loading": "loading/grand-valley",
+      "streets": "street-standards/grand-valley"
     },
     {
       "id": "hamilton",
@@ -252,7 +289,8 @@
       "id": "kitchener",
       "name": "Kitchener",
       "waste": "waste-collection/waterloo-region",
-      "loading": "loading/kitchener"
+      "loading": "loading/kitchener",
+      "streets": "street-standards/kitchener"
     },
     {
       "id": "markham",
@@ -294,20 +332,23 @@
       "name": "Richmond Hill",
       "waste": "waste-collection/richmond-hill",
       "loading": "loading/richmond-hill",
-      "services": "site-services/york"
+      "services": "site-services/york",
+      "streets": "street-standards/richmond-hill"
     },
     {
       "id": "toronto",
       "name": "Toronto",
       "waste": "waste-collection/toronto",
-      "loading": "loading/toronto"
+      "loading": "loading/toronto",
+      "streets": "toronto-dips/local-streets"
     },
     {
       "id": "vaughan",
       "name": "Vaughan",
       "waste": "waste-collection/vaughan",
       "loading": "loading/vaughan",
-      "services": "site-services/york"
+      "services": "site-services/york",
+      "streets": "street-standards/vaughan"
     }
   ]
 }

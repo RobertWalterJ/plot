@@ -20,7 +20,7 @@ export interface Preset {
 const files = import.meta.glob('../../rulesets/*/*.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 
 /** What each municipality's rules and guides ask of a laid-out block: planting, waste collection, loading and site services, each a ruleset of its own where one was found. */
-export interface Town { id: string; name: string; planting?: string; waste?: string; loading?: string; services?: string; /** What was not found for it, said to the user. */ missing?: string }
+export interface Town { id: string; name: string; planting?: string; waste?: string; loading?: string; services?: string; /** The preset of its road standards (an id in `presets`). */ streets?: string; /** What was not found for it, said to the user. */ missing?: string }
 export const TOWNS: Town[] = [...(index.towns as Town[])].sort((a, b) => a.name.localeCompare(b.name));
 /** A town by its id, or by the planting ruleset older projects saved in its place. */
 export const townOf = (id: string | null | undefined): Town | null => TOWNS.find((t) => id && (t.id === id || t.planting === id)) ?? null;
@@ -62,13 +62,30 @@ if (typeof localStorage !== 'undefined') setCustomEntries(loadCustoms());
 export const defaultPresetId = (kind: Preset['kind']) =>
   (PRESETS.find((p) => p.kind === kind && p.default) ?? PRESETS.find((p) => p.kind === kind))?.id ?? '';
 
+/** Widths of right-of-way by class in some road standards, narrowest first. */
+const widthsOf = (engineeringId: string): { roadClass: string; width: number }[] => {
+  const rules = loadCombined([engineeringId]);
+  return roadClasses([engineeringId]).flatMap((roadClass) => { const width = resolveIfApplicable(rules, 'road.row.width', { roadClass })?.value; return width === undefined ? [] : [{ roadClass, width }]; }).sort((a, b) => a.width - b.width);
+};
 /**
- * What changes with the zoning by-law: its options start again, and the municipal standards for blocks follow it, unless
- * the person chose those of another municipality.
+ * The road standards changed: each street keeps its class where the new standards have it, and otherwise takes the class
+ * nearest in width, a rear lane only for a rear lane.
  */
-export function zoningChange<P extends { planting: string | null }>(doc: { zoningId: string; principles: P }, id: string): { zoningId: string; settings: Record<string, string>; principles?: P } {
-  const now = townOf(doc.principles.planting)?.id ?? null, was = findPreset(doc.zoningId)?.town ?? null, to = findPreset(id)?.town;
-  return { zoningId: id, settings: {}, ...(to && (now === null || now === was) ? { principles: { ...doc.principles, planting: to } } : {}) };
+export function roadStandardsChange<S extends { roadClass: string }>(doc: { engineeringId: string; streets: S[] }, engineeringId: string): { engineeringId: string; streets?: S[] } {
+  const to = widthsOf(engineeringId), from = widthsOf(doc.engineeringId), known = new Set(to.map((x) => x.roadClass)), lane = (c: string) => LANE_CLASSES.includes(c);
+  if (!to.length || doc.streets.every((s) => known.has(s.roadClass))) return { engineeringId };
+  const nearest = (c: string) => { const w = from.find((x) => x.roadClass === c)?.width ?? 0, list = to.filter((x) => lane(x.roadClass) === lane(c)); return (list.length ? list : to).reduce((b, x) => (Math.abs(x.width - w) < Math.abs(b.width - w) ? x : b)).roadClass; };
+  return { engineeringId, streets: doc.streets.map((s) => (known.has(s.roadClass) ? s : { ...s, roadClass: nearest(s.roadClass) })) };
+}
+
+/**
+ * What changes with the zoning by-law: its options start again, and the municipal standards for blocks and for streets
+ * follow it, unless the person chose those of another municipality.
+ */
+export function zoningChange<P extends { planting: string | null }, S extends { roadClass: string }>(doc: { zoningId: string; principles: P; engineeringId?: string; streets?: S[] }, id: string): { zoningId: string; settings: Record<string, string>; principles?: P; engineeringId?: string; streets?: S[] } {
+  const now = townOf(doc.principles.planting)?.id ?? null, was = findPreset(doc.zoningId)?.town ?? null, to = findPreset(id)?.town, roads = townOf(to)?.streets;
+  const theirs = roads && doc.engineeringId !== undefined && doc.engineeringId !== roads && [defaultPresetId('engineering'), townOf(was)?.streets].includes(doc.engineeringId);
+  return { zoningId: id, settings: {}, ...(to && (now === null || now === was) ? { principles: { ...doc.principles, planting: to } } : {}), ...(theirs ? roadStandardsChange({ engineeringId: doc.engineeringId!, streets: doc.streets ?? [] }, roads) : {}) };
 }
 
 /** Find a preset by id or by an older id it replaced. */
@@ -118,3 +135,9 @@ export function roadClasses(presetIds: string[]): string[] {
     return [];
   }
 }
+
+/** What each road class is called on screen. */
+const CLASS_NAMES: Record<string, string> = {
+  local: 'Local street', 'minor-local': 'Minor local street', 'intermediate-local': 'Intermediate local street', 'major-local': 'Major local street', collector: 'Collector', 'collector-no-parking': 'Collector without parking', 'major-collector': 'Major collector', buffer: 'Buffer road', laneway: 'Rear lane', 'rear-lane': 'Rear lane',
+};
+export const className = (roadClass: string): string => CLASS_NAMES[roadClass] ?? roadClass;

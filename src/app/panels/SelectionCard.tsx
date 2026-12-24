@@ -10,8 +10,8 @@ import { defaultPresetIds } from '../docmodel.ts';
 import { worldToScreen } from '../draw.ts';
 import { cardRect } from '../drawGrading.ts';
 import { DEFAULTS } from '../defaults.ts';
-import { loadCombined, loadTown, roadClasses, townOf } from '../rulesets.ts';
-import { sectionOf, serviceRules } from '../../principles/siteServices.ts';
+import { className, loadCombined, loadTown, roadClasses, townOf } from '../rulesets.ts';
+import { sectionFor, streetChecks } from '../streetModel.ts';
 import { freeEnds } from '../streets.ts';
 import { useStore } from '../store.ts';
 import { BLOCK_USES, type BlockUse } from '../../principles/blocks.ts';
@@ -200,6 +200,7 @@ export function SelectionCard() {
 function StreetBody({ id }: { id: string }) {
   const doc = useStore((s) => s.doc);
   const roads = useStore((s) => s.sub.roads);
+  const fabric = useStore((s) => s.sub.fabric) ?? null;
   const st = useStore.getState;
   const street = doc.streets.find((x) => x.id === id);
   if (!street) return null;
@@ -209,25 +210,39 @@ function StreetBody({ id }: { id: string }) {
   const corner = street.corner ?? DEFAULTS.cornerRadius;
   const canBulb = (() => { try { return loadCombined(defaultPresetIds(doc)).rules.has('road.culdesac.radius.streetline'); } catch { return false; } })();
   const free = freeEnds(street, roads, doc.boundary);
-  const town = townOf(doc.principles.planting), rules = serviceRules(loadTown(doc.principles.planting, 'services'), doc.principles.services), section = width === undefined ? null : sectionOf(rules, width);
+  const section = road ? sectionFor(doc, road.roadClass, road.width) : null, one = !!section && !section.a.walk && !!section.b.walk, checks = roads ? streetChecks(doc, roads, fabric, id) : [];
+  const { a, b } = section ?? { a: null, b: null }, wider = section && a!.boulevard > b!.boulevard ? a : b, narrower = wider === a ? b : a;
   return (
     <>
       <dl className="facts">
         <dt>Length</dt><dd>{Math.round(road?.length ?? lineLength(street.points))} m</dd>
         <dt>ROW</dt><dd>{width === undefined ? '' : `${fmt(width)} m`}</dd>
-        {section && <><dt>Pavement</dt><dd data-testid="card-street-pavement">{fmt(section.pavement)} m</dd><dt>Boulevards</dt><dd>{section.side === section.wide ? `${fmt(section.side)} m each side` : `${fmt(section.side)} and ${fmt(section.wide)} m`}</dd></>}
+        {section && <><dt>Pavement</dt><dd data-testid="card-street-pavement">{fmt(section.pavement)} m</dd><dt>Boulevards</dt><dd>{Math.abs(a!.boulevard - b!.boulevard) < 0.005 ? `${fmt(a!.boulevard)} m each side` : `${fmt(narrower!.boulevard)} and ${fmt(wider!.boulevard)} m`}</dd></>}
+        {section && b!.walk > 0 && <><dt>Sidewalk</dt><dd data-testid="card-street-walk">{fmt(b!.walk)} m, {one ? 'one side' : 'both sides'}</dd></>}
       </dl>
-      {town && <p className="muted small" data-testid="card-street-section">{section ? <>Municipal cross-section: {section.url ? <a href={section.url} target="_blank" rel="noreferrer">{section.source}</a> : section.source}. {section.side >= rules.value['transformer.size'] + 2 * rules.value['transformer.side'] ? 'The boulevards have room for a transformer.' : 'The narrower boulevard has no room for a transformer with its clear space.'}</> : `No ${town.name} cross-section was found for this right-of-way width.`}</p>}
+      {section && (
+        <p className="muted small" data-testid="card-street-section">
+          {section.basis === 'suggestion' ? 'Suggested cross-section. No municipal one is loaded for this street.' : <>Municipal cross-section: {section.url ? <a href={section.url} target="_blank" rel="noreferrer">{section.source}</a> : section.source}.{section.basis === 'part' ? ' Positions it does not give are suggested.' : ''}</>}{section.note ? ` ${section.note}` : ''}
+        </p>
+      )}
+      {one && (
+        <button onClick={() => { const { [id]: was, ...rest } = doc.streetDesign.flip; st().run('Sidewalk side', { streetDesign: { ...doc.streetDesign, flip: was ? rest : { ...rest, [id]: true } } }, `walk-side:${id}`); }} data-testid="card-street-flip">Move sidewalk to the other side</button>
+      )}
+      {checks.length > 0 && (
+        <ul className="list small" data-testid="card-street-checks">
+          {checks.map((c) => <li key={c.id} data-status={c.status}><span><strong>{c.label}: {c.status === 'meets' ? 'meets the guideline' : c.status === 'below' ? 'below the guideline' : 'to confirm'}.</strong> {c.text} {c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.source}</a> : c.source}</span></li>)}
+        </ul>
+      )}
       <label className="field"><span>Corner radius (m)</span>
         <input type="number" min={0} max={500} step={1} value={corner} onChange={(e) => st().setStreetProps(street.id, { corner: Math.max(0, Number(e.target.value) || 0) })} data-testid="card-street-radius" />
       </label>
       <label className="check" title={canBulb ? 'A turning circle sized by the road standards' : 'The selected road standards have no turning circle size'}>
         <input type="checkbox" checked={!!street.culDeSac} disabled={!canBulb || (!free && !street.culDeSac)} onChange={(e) => st().setStreetProps(street.id, { culDeSac: e.target.checked })} data-testid="card-street-culdesac" /> Cul-de-sac end
       </label>
-      {!canBulb && <p className="muted small">Choose road standards with a turning circle (such as Toronto DIPS) to use a cul-de-sac end.</p>}
+      {!canBulb && <p className="muted small">Choose road standards with a turning circle (such as those of Toronto or Vaughan) to use a cul-de-sac end.</p>}
       <label className="field"><span>Class</span>
         <select value={street.roadClass} onChange={(e) => st().setStreetClass(e.target.value)} data-testid="card-street-class">
-          {classes.map((c) => <option key={c} value={c}>{c}</option>)}
+          {classes.map((c) => <option key={c} value={c}>{className(c)}</option>)}
         </select>
       </label>
       <div className="row"><button onClick={() => st().deleteSelectedStreet()} data-testid="card-delete-street">Delete street</button></div>

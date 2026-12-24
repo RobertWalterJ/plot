@@ -1,6 +1,7 @@
 import type { BlockServices } from '../principles/siteServices.ts';
 import type { BlockWaste } from '../principles/wasteChecks.ts';
 import type { BlockLandscape } from '../principles/blockLandscape.ts';
+import type { StreetPlan } from '../principles/streetPlan.ts';
 import type { ParkPlanting } from '../principles/parkPlanting.ts';
 import { plantParams, type Berm, type Plant } from '../principles/plantGroups.ts';
 import { crossingBars, type Crossing } from '../principles/blockWalks.ts';
@@ -53,6 +54,9 @@ export function landFill(C: Colours, use: LandUse | undefined): string {
   }
 }
 
+/** Pavement of streets, between the tone of a right-of-way and that of a driveway. */
+export const pavementFill = (C: Colours) => mixHex(C.road, C.parking, 0.4);
+
 /** What a row in a block of several kinds is: ordinary, stacked or back-to-back. */
 export const rowUse = (r: { form?: string; backToBack?: boolean }): LandUse => (r.backToBack ? 'back_to_back_townhouse' : r.form === 'stackedTownhouse' ? 'stacked_townhouse' : 'condo_townhouse');
 
@@ -70,6 +74,8 @@ export interface SubScene {
   parkPlanting?: ParkPlanting[];
   parking: BlockParking[];
   row: Polygon[];
+  /** Pavement, sidewalks and boulevards, from `houseScale` up. */
+  streetPlan?: StreetPlan;
   streets: Street[];
   /** The streets as generated (corners rounded), by street id; drawn in place of the sketch where present. */
   smooth?: Map<string, { x: number; y: number }[]>;
@@ -210,6 +216,29 @@ function drawServices(g: CanvasRenderingContext2D, x: BlockServices, v: View, C:
     g.lineWidth = 1;
     g.beginPath(); ringPath(g, pad.outer, v); g.stroke();
     if (size >= 6) { g.fillStyle = C.ink; g.font = `600 ${size}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('T', at.x, at.y); }
+  }
+  g.restore();
+}
+
+/** A street light is a ring with a dot, a hydrant an H in a circle, a transformer a T in a square. */
+function drawStreetItems(g: CanvasRenderingContext2D, plan: StreetPlan, v: View, C: Colours) {
+  const k = Math.abs(v.scale);
+  g.save();
+  g.lineWidth = 0.9;
+  g.strokeStyle = g.fillStyle = C.ink;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (const i of plan.items) {
+    if (i.kind === 'tree') continue;
+    const c = worldToScreen(i.at, v), r = Math.max(3, 0.6 * k);
+    g.beginPath();
+    if (i.kind === 'transformer') g.rect(c.x - r * 1.3, c.y - r * 1.3, r * 2.6, r * 2.6); else { g.moveTo(c.x + r, c.y); g.arc(c.x, c.y, r, 0, 2 * Math.PI); }
+    g.fillStyle = C.bg;
+    g.fill();
+    g.stroke();
+    g.fillStyle = C.ink;
+    if (i.kind === 'light') { g.beginPath(); g.arc(c.x, c.y, r * 0.35, 0, 2 * Math.PI); g.fill(); }
+    else if (r >= 4) { g.font = `600 ${r * 1.4}px sans-serif`; g.fillText(i.kind === 'hydrant' ? 'H' : 'T', c.x, c.y); }
   }
   g.restore();
 }
@@ -483,8 +512,20 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     }
   }
 
-  // Rights-of-way above blocks and lots.
-  fillPolys(g, s.row, v, C.road);
+  // Rights-of-way above blocks and lots: one tone from afar, then boulevard, driveways, pavement and sidewalks.
+  const parts = s.streetPlan;
+  fillPolys(g, s.row, v, parts ? mixHex(C.open, C.bg, 0.55) : C.road);
+  if (parts) {
+    fillPolys(g, parts.aprons, v, C.parking);
+    fillPolys(g, parts.pavement, v, pavementFill(C));
+    fillPolys(g, parts.cycle, v, mixHex(C.access, C.bg, 0.45));
+    fillPolys(g, parts.walks, v, C.walkway);
+    g.lineWidth = 0.6;
+    g.strokeStyle = C.faint;
+    for (const p of [...parts.pavement, ...parts.walks]) { g.beginPath(); ringPath(g, p.outer, v); for (const h of p.holes) ringPath(g, h, v); g.stroke(); }
+    drawGreenery(g, { trees: parts.items.filter((i) => i.kind === 'tree').map((i) => ({ x: i.at.x, y: i.at.y, kind: 'medium' as const })), beds: [], shrubs: [], berms: [] }, v, C);
+    if (v.scale >= DEFAULTS.doorScale) drawStreetItems(g, parts, v, C);
+  }
   g.lineWidth = 1;
   g.strokeStyle = C.outline;
   for (const p of s.row) {
@@ -501,10 +542,10 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.stroke();
   }
   g.setLineDash([]);
-  // Pavement edge of each turning circle.
+  // Pavement edge of each turning circle, where the pavement itself is not drawn.
   g.lineWidth = 1;
   g.strokeStyle = C.faint;
-  for (const b of s.bulbs ?? []) {
+  for (const b of parts ? (s.bulbs ?? []).filter((x) => x.temporary) : s.bulbs ?? []) {
     const q = worldToScreen(b.centre, v);
     // A temporary turning area at a future connection is dashed.
     g.setLineDash(b.temporary ? [4, 3] : []);
@@ -524,7 +565,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
 
   // Rear lanes as streets, with their centrelines when those are on.
   for (const l of s.lanes) {
-    fillPolys(g, l.polygon, v, C.road);
+    fillPolys(g, l.polygon, v, parts ? pavementFill(C) : C.road);
     g.lineWidth = 0.7;
     g.strokeStyle = C.outline;
     for (const p of l.polygon) { g.beginPath(); ringPath(g, p.outer, v); g.stroke(); }

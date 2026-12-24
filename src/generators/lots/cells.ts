@@ -408,6 +408,58 @@ function dp(points: readonly Pt[], tol: number): number[] {
   return points.map((_, i) => i).filter((i) => keep[i]);
 }
 
+/** A rear line right across a block bends less than this at any one point (degrees): a sharper bend is a notch in the back of a lot. */
+const GENTLE_BEND = 9;
+/** How far (m) such a line may leave the middle of the block: the rows then differ in depth by at most twice this. */
+const MOST_STRAY = 3;
+/** How far (m) it may leave the middle where one straight line is asked for and saves a lot. */
+const STRAIGHT_STRAY = 4;
+/** A bend is worth having where it saves moving at least this much land (m2) from one row to the other. */
+const BEND_WORTH = 50;
+/** The middle line is read to within this (m) in that search: a drawing tolerance. */
+const REAR_SHAPE = 0.1;
+/** A sharp bend is taken only where there is no way round it: its weight in the same search, above any land moved. */
+const SHARP_WEIGHT = 1e6;
+
+/**
+ * The rear line two rows share from one side of a block to the other, as the indices of `points` (the true middle line)
+ * kept: close to the middle, so the rows are about as deep as each other, with few bends and none sharp enough to notch
+ * a lot. A shortest path over the points, where a step costs the land it moves and a turn costs a bend.
+ */
+function rearLine(line: readonly Pt[]): number[] {
+  // Points that add nothing to its shape are dropped first: the search takes the cube of their number.
+  const shape = dp(line, REAR_SHAPE), points = shape.map((i) => line[i]!), n = points.length, gentle = (GENTLE_BEND * Math.PI) / 180;
+  /** Land between the middle line and the straight step i to j (m2), or null where it strays too far. */
+  const moved = (i: number, j: number): number | null => {
+    let area = 0, was = 0;
+    for (let k = i + 1; k <= j; k++) {
+      const d = k === j ? 0 : closestOnSegment(points[k]!, points[i]!, points[j]!).dist;
+      if (d > MOST_STRAY) return null;
+      area += ((was + d) / 2) * len(points[k - 1]!, points[k]!);
+      was = d;
+    }
+    return area;
+  };
+  // cost[j][i]: the cheapest line to point j whose last step came from i.
+  const cost = points.map(() => new Map<number, { cost: number; from: number }>());
+  for (let j = 1; j < n; j++) for (let i = 0; i < j; i++) {
+    const land = moved(i, j);
+    if (land === null) continue;
+    if (i === 0) { cost[j]!.set(0, { cost: land, from: -1 }); continue; }
+    let best = Infinity, from = -1;
+    for (const [h, c] of cost[i]!) {
+      const total = c.cost + land + BEND_WORTH + (Math.abs(turnAt(points[h]!, points[i]!, points[j]!)) >= gentle ? SHARP_WEIGHT : 0);
+      if (total < best) { best = total; from = h; }
+    }
+    if (from >= 0) cost[j]!.set(i, { cost: best, from });
+  }
+  let j = n - 1, i = -1, least = Infinity;
+  for (const [h, c] of cost[j]!) if (c.cost < least) { least = c.cost; i = h; }
+  const kept = [j];
+  while (i >= 0) { kept.push(i); const next = cost[j]!.get(i)!.from; j = i; i = next; }
+  return kept.reverse().map((k) => shape[k]!);
+}
+
 /** Points of one ring that lie on an edge of another (a T-junction) are added to that edge, so shared lines match point for point. */
 export function matchJunctions(rings: readonly Pt[][]): Pt[][] {
   const key = (p: Pt) => `${p.x},${p.y}`;
@@ -454,10 +506,12 @@ function selfCrossing(r: readonly Pt[]): boolean {
  * Make every wall two rings of a partition share (a shared line with an end on the outline) one straight segment, and
  * simplify the other shared lines to within `tol` (straight where within `straight`); all or nothing, kept only where
  * the rings still partition what they covered. With a finite `wall`, a line farther than that (m) from straight keeps its bends.
+ * With `across`, a line right across the region (both ends on the outline) follows its middle instead (`rearLine`),
+ * or for 'straight' is one straight line where that stays near enough the middle, or for 'chord' wherever it runs.
  */
-export function straightenWalls(rings: readonly Pt[][], outline: readonly Pt[], tol: number, straight: number, wall = Infinity): Pt[][] {
+export function straightenWalls(rings: readonly Pt[][], outline: readonly Pt[], tol: number, straight: number, wall = Infinity, across: 'middle' | 'straight' | 'chord' | null = null): Pt[][] {
   const before = rings.map((r) => [...r]);
-  const after = simplifyPartition(before, outline, tol, straight, wall);
+  const after = simplifyPartition(before, outline, tol, straight, wall, across);
   return partitionHolds(before, after) ? after : before;
 }
 
@@ -560,7 +614,7 @@ export function collapseShortEdges(rings: readonly Pt[][], outline: readonly Pt[
  * within `straight` of its chord; every ring that has the line drops the same points, so the partition stays exact.
  * Points on the outline (the street lines and the site boundary) are never moved or dropped.
  */
-export function simplifyPartition(rings: Pt[][], outline: readonly Pt[], tol: number, straight: number, wall = straight): Pt[][] {
+export function simplifyPartition(rings: Pt[][], outline: readonly Pt[], tol: number, straight: number, wall = straight, across: 'middle' | 'straight' | 'chord' | null = null): Pt[][] {
   const key = (p: Pt) => `${p.x},${p.y}`;
   const all = matchJunctions(rings);
   const count = new Map<string, Set<number>>();
@@ -597,8 +651,9 @@ export function simplifyPartition(rings: Pt[][], outline: readonly Pt[], tol: nu
             const canon = key(path[0]!) < key(path[path.length - 1]!) ? path : [...path].reverse();
             const p0 = canon[0]!, p1 = canon[canon.length - 1]!;
             const dev = Math.max(...canon.map((v) => closestOnSegment(v, p0, p1).dist));
-            const lim = onOutline(p0) || onOutline(p1) ? wall : straight;
-            const kept = new Set(dev <= lim ? [0, canon.length - 1] : dp(canon, tol));
+            const rear = !!across && across !== 'chord' && onOutline(p0) && onOutline(p1);
+            const lim = rear ? (across === 'straight' ? STRAIGHT_STRAY : straight) : onOutline(p0) || onOutline(p1) ? wall : straight;
+            const kept = new Set(dev <= lim ? [0, canon.length - 1] : rear ? rearLine(canon) : dp(canon, tol));
             canon.forEach((v, k) => { if (!kept.has(k)) drop.add(key(v)); });
           }
         }

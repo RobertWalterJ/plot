@@ -1,0 +1,395 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "street-standards/grand-valley",
+  "name": "Grand Valley street standards: cross-section and corners",
+  "jurisdiction": "Town of Grand Valley, Ontario",
+  "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+  "sourceVersion": "May 2016",
+  "sourceUrl": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf",
+  "review": "Transcribed 2026-12 from dimensions read off the drawings and tables; every value is a guideline of the municipality, not a by-law. Positions are measured from the street line to the middle of each item. Ask the municipality for its current standards before relying on them. The Official Plan discourages cul-de-sacs; no turning circle size was found. A lane right-of-way was not found.",
+  "rules": [
+    {
+      "id": "road.row.width",
+      "title": "Right-of-way width by road class",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "20 m road allowance section, PDF p. 51; s. 5.1, PDF p. 31",
+        "text": "Local street: right-of-way 20 m; Collector: right-of-way 26 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 20,
+          "citation": {
+            "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+            "clause": "20 m road allowance section, PDF p. 51",
+            "text": "Local street: right-of-way 20 m",
+            "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+          },
+          "note": "Pavement of 8.0 m asphalt with a 0.5 m gutter each side."
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 26,
+          "citation": {
+            "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+            "clause": "s. 5.1, PDF p. 31",
+            "text": "Collector: right-of-way 26 m",
+            "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+          },
+          "note": "A cross-section was not found."
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.pavement.width",
+      "title": "Pavement width by road class",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "20 m road allowance section, PDF p. 51",
+        "text": "Local street: pavement 9 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 9
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.boulevard",
+      "title": "Boulevard, street line to curb, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "20 m road allowance section, PDF p. 51",
+        "text": "Local street: boulevard, street line to curb 5.5 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 5.5
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.light",
+      "title": "Street lights, from the street line, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "20 m road allowance section, PDF p. 51",
+        "text": "Local street: street lights, from the street line 3.9 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 3.9
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.transformer",
+      "title": "Transformers, from the street line, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "20 m road allowance section, PDF p. 51",
+        "text": "Local street: transformers, from the street line 2 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 2
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.boulevard",
+      "title": "Boulevard, street line to curb, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "20 m road allowance section, PDF p. 51",
+        "text": "Local street: boulevard, street line to curb 5.5 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 5.5
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.gap",
+      "title": "Street line to sidewalk, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "20 m road allowance section, PDF p. 51",
+        "text": "Local street: street line to sidewalk 1 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 1
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.walk",
+      "title": "Sidewalk width, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "20 m road allowance section, PDF p. 51",
+        "text": "Local street: sidewalk width 1.5 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 1.5
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.hydrant",
+      "title": "Fire hydrants, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "20 m road allowance section, PDF p. 51",
+        "text": "Local street: fire hydrants, from the street line 0.5 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 0.5
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.corner.radius",
+      "title": "Curb radius at a corner",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector"
+          ],
+          "description": "Road class of the street."
+        },
+        {
+          "name": "other",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector"
+          ],
+          "description": "Road class of the street it meets."
+        }
+      ],
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "s. 5 item 11, PDF p. 32",
+        "text": "Minimum curb radius 10 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local' || roadClass == 'collector'",
+          "value": 10
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.tree.driveway",
+      "title": "Street tree to a driveway",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "PDF p. 34",
+        "text": "Boulevard trees, distance from driveway 2.0 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "value": 2,
+      "status": "transcribed"
+    },
+    {
+      "id": "street.tree.hydrant",
+      "title": "Street tree to a hydrant",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "PDF p. 34",
+        "text": "Boulevard trees, distance from hydrant 3.0 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "value": 3,
+      "status": "transcribed"
+    },
+    {
+      "id": "street.tree.light",
+      "title": "Street tree to a street light",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "PDF p. 34",
+        "text": "Boulevard trees, distance from street light 3.0 m",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "value": 3,
+      "status": "transcribed"
+    },
+    {
+      "id": "street.hydrant.spacing",
+      "title": "Spacing of fire hydrants",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Grand Valley, Engineering Standards (May 2016)",
+        "clause": "PDF p. 17",
+        "text": "Hydrants 100 m apart, 120 m at most",
+        "url": "https://www.townofgrandvalley.ca/media/wa1o0d0a/engineering-standards-consolidated-may-2016.pdf"
+      },
+      "value": 100,
+      "status": "transcribed"
+    }
+  ]
+}

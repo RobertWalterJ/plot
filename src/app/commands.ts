@@ -9,7 +9,7 @@ import { exportNow } from './exportAction.ts';
 import type { GisKind } from './exportGis.ts';
 import type { ExportKind } from './exportPlan.ts';
 import { SAMPLE_SITE } from './sample.ts';
-import { allPresets, zoningChange } from './rulesets.ts';
+import { allPresets, roadStandardsChange, zoningChange } from './rulesets.ts';
 import { useStore } from './store.ts';
 import { resolvedTheme } from './theme.ts';
 import { STEPS, useUi, type Reveal, type Step } from './uiStore.ts';
@@ -115,7 +115,7 @@ export function buildCommands(): Command[] {
   add('Rules', 'Change the by-law', () => reveal({ step: 2, more: 'bylaw', focus: 'zoning-select' }), { keywords: 'zoning toronto' });
   for (const p of allPresets().filter((x) => x.kind === 'zoning' || x.kind === 'accessibility' || x.kind === 'engineering')) {
     const key = p.kind === 'zoning' ? 'zoningId' : p.kind === 'accessibility' ? 'accessId' : 'engineeringId';
-    add('Rules', `Use ${p.kind === 'zoning' ? 'by-law' : p.kind === 'accessibility' ? 'accessibility standard' : 'road standards'}: ${p.label}`, () => st().run('Ruleset', p.kind === 'zoning' ? zoningChange(st().doc, p.id) : { [key]: p.id, ...(p.kind === 'engineering' ? {} : { settings: {} }) }, `ruleset:${p.kind}`), { keywords: p.kind });
+    add('Rules', `Use ${p.kind === 'zoning' ? 'by-law' : p.kind === 'accessibility' ? 'accessibility standard' : 'road standards'}: ${p.label}`, () => st().run('Ruleset', p.kind === 'zoning' ? zoningChange(st().doc, p.id) : p.kind === 'engineering' ? roadStandardsChange(st().doc, p.id) : { [key]: p.id, settings: {} }, `ruleset:${p.kind}`), { keywords: p.kind });
   }
   add('Rules', 'Edit rulesets', () => st().setRulesetEditor(true), { keywords: 'custom municipality new import export csv json' });
   add('Rules', 'New municipality (custom ruleset)', () => st().setRulesetEditor(true), { keywords: 'copy template' });

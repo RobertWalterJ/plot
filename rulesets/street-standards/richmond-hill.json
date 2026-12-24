@@ -1,0 +1,928 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "street-standards/richmond-hill",
+  "name": "Richmond Hill street standards: cross-sections, corners and turning circles",
+  "jurisdiction": "City of Richmond Hill, Ontario",
+  "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+  "sourceVersion": "November 2022",
+  "sourceUrl": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf",
+  "review": "Transcribed 2026-12 from dimensions read off the drawings and tables; every value is a guideline of the municipality, not a by-law. Positions are measured from the street line to the middle of each item. Ask the municipality for its current standards before relying on them.",
+  "rules": [
+    {
+      "id": "road.row.width",
+      "title": "Right-of-way width by road class",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51; urban collector, PDF p. 58; C-3, PDF p. 53; C-18, PDF p. 62",
+        "text": "Local street: right-of-way 20 m; Urban collector with in-boulevard cycle track: right-of-way 23 m; Major collector with in-boulevard cycle track: right-of-way 26 m; Urban laneway: right-of-way 8.5 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 20,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-1, PDF p. 51",
+            "text": "Local street: right-of-way 20 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 23,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "urban collector, PDF p. 58",
+            "text": "Urban collector with in-boulevard cycle track: right-of-way 23 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          },
+          "note": "The cycle track is 1.8 m each side; its position was not found, so it is not drawn."
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 26,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-3, PDF p. 53",
+            "text": "Major collector with in-boulevard cycle track: right-of-way 26 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          },
+          "note": "The cycle track is 1.8 m each side; its position was not found, so it is not drawn."
+        },
+        {
+          "when": "roadClass == 'laneway'",
+          "value": 8.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-18, PDF p. 62",
+            "text": "Urban laneway: right-of-way 8.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.pavement.width",
+      "title": "Pavement width by road class",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51; urban collector, PDF p. 58; C-3, PDF p. 53; C-18, PDF p. 62",
+        "text": "Local street: pavement 8.5 m; Urban collector with in-boulevard cycle track: pavement 9 m; Major collector with in-boulevard cycle track: pavement 11.6 m; Urban laneway: pavement 6 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 8.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-1, PDF p. 51",
+            "text": "Local street: pavement 8.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 9,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "urban collector, PDF p. 58",
+            "text": "Urban collector with in-boulevard cycle track: pavement 9 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 11.6,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-3, PDF p. 53",
+            "text": "Major collector with in-boulevard cycle track: pavement 11.6 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'laneway'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-18, PDF p. 62",
+            "text": "Urban laneway: pavement 6 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.boulevard",
+      "title": "Boulevard, street line to curb, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51; urban collector, PDF p. 58; C-3, PDF p. 53; C-18, PDF p. 62",
+        "text": "Local street: boulevard, street line to curb 5.5 m; Urban collector with in-boulevard cycle track: boulevard, street line to curb 6.8 m; Major collector with in-boulevard cycle track: boulevard, street line to curb 7.2 m; Urban laneway: boulevard, street line to curb 1 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-1, PDF p. 51",
+            "text": "Local street: boulevard, street line to curb 5.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 6.8,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "urban collector, PDF p. 58",
+            "text": "Urban collector with in-boulevard cycle track: boulevard, street line to curb 6.8 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 7.2,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-3, PDF p. 53",
+            "text": "Major collector with in-boulevard cycle track: boulevard, street line to curb 7.2 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'laneway'",
+          "value": 1,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-18, PDF p. 62",
+            "text": "Urban laneway: boulevard, street line to curb 1 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.gap",
+      "title": "Street line to sidewalk, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51",
+        "text": "Local street: street line to sidewalk 1 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 1
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.walk",
+      "title": "Sidewalk width, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51; urban collector, PDF p. 58; C-3, PDF p. 53",
+        "text": "Local street: sidewalk width 1.5 m; Urban collector with in-boulevard cycle track: sidewalk width 1.5 m; Major collector with in-boulevard cycle track: sidewalk width 1.5 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-1, PDF p. 51",
+            "text": "Local street: sidewalk width 1.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "urban collector, PDF p. 58",
+            "text": "Urban collector with in-boulevard cycle track: sidewalk width 1.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-3, PDF p. 53",
+            "text": "Major collector with in-boulevard cycle track: sidewalk width 1.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.tree",
+      "title": "Street trees, from the street line, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51; urban collector, PDF p. 58; C-3, PDF p. 53",
+        "text": "Local street: street trees, from the street line 3.5 m; Urban collector with in-boulevard cycle track: street trees, from the street line 5.2 m; Major collector with in-boulevard cycle track: street trees, from the street line 4.2 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-1, PDF p. 51",
+            "text": "Local street: street trees, from the street line 3.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 5.2,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "urban collector, PDF p. 58",
+            "text": "Urban collector with in-boulevard cycle track: street trees, from the street line 5.2 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 4.2,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-3, PDF p. 53",
+            "text": "Major collector with in-boulevard cycle track: street trees, from the street line 4.2 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.light",
+      "title": "Street lights, from the street line, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51; urban collector, PDF p. 58; C-3, PDF p. 53",
+        "text": "Local street: street lights, from the street line 3.5 m; Urban collector with in-boulevard cycle track: street lights, from the street line 4.8 m; Major collector with in-boulevard cycle track: street lights, from the street line 4.2 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 3.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-1, PDF p. 51",
+            "text": "Local street: street lights, from the street line 3.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 4.8,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "urban collector, PDF p. 58",
+            "text": "Urban collector with in-boulevard cycle track: street lights, from the street line 4.8 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 4.2,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-3, PDF p. 53",
+            "text": "Major collector with in-boulevard cycle track: street lights, from the street line 4.2 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.boulevard",
+      "title": "Boulevard, street line to curb, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51; urban collector, PDF p. 58; C-3, PDF p. 53; C-18, PDF p. 62",
+        "text": "Local street: boulevard, street line to curb 6 m; Urban collector with in-boulevard cycle track: boulevard, street line to curb 7.2 m; Major collector with in-boulevard cycle track: boulevard, street line to curb 7.2 m; Urban laneway: boulevard, street line to curb 1.5 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 6,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-1, PDF p. 51",
+            "text": "Local street: boulevard, street line to curb 6 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 7.2,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "urban collector, PDF p. 58",
+            "text": "Urban collector with in-boulevard cycle track: boulevard, street line to curb 7.2 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 7.2,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-3, PDF p. 53",
+            "text": "Major collector with in-boulevard cycle track: boulevard, street line to curb 7.2 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'laneway'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-18, PDF p. 62",
+            "text": "Urban laneway: boulevard, street line to curb 1.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.gap",
+      "title": "Street line to sidewalk, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51",
+        "text": "Local street: street line to sidewalk 1 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 1
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.walk",
+      "title": "Sidewalk width, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51; urban collector, PDF p. 58; C-3, PDF p. 53",
+        "text": "Local street: sidewalk width 1.5 m; Urban collector with in-boulevard cycle track: sidewalk width 1.5 m; Major collector with in-boulevard cycle track: sidewalk width 1.5 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-1, PDF p. 51",
+            "text": "Local street: sidewalk width 1.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "urban collector, PDF p. 58",
+            "text": "Urban collector with in-boulevard cycle track: sidewalk width 1.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-3, PDF p. 53",
+            "text": "Major collector with in-boulevard cycle track: sidewalk width 1.5 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.tree",
+      "title": "Street trees, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51; urban collector, PDF p. 58; C-3, PDF p. 53",
+        "text": "Local street: street trees, from the street line 4 m; Urban collector with in-boulevard cycle track: street trees, from the street line 5.6 m; Major collector with in-boulevard cycle track: street trees, from the street line 4.2 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 4,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-1, PDF p. 51",
+            "text": "Local street: street trees, from the street line 4 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 5.6,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "urban collector, PDF p. 58",
+            "text": "Urban collector with in-boulevard cycle track: street trees, from the street line 5.6 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 4.2,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-3, PDF p. 53",
+            "text": "Major collector with in-boulevard cycle track: street trees, from the street line 4.2 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.light",
+      "title": "Street lights, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-1, PDF p. 51; urban collector, PDF p. 58; C-3, PDF p. 53",
+        "text": "Local street: street lights, from the street line 4 m; Urban collector with in-boulevard cycle track: street lights, from the street line 5.2 m; Major collector with in-boulevard cycle track: street lights, from the street line 4.2 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 4,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-1, PDF p. 51",
+            "text": "Local street: street lights, from the street line 4 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 5.2,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "urban collector, PDF p. 58",
+            "text": "Urban collector with in-boulevard cycle track: street lights, from the street line 5.2 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 4.2,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "C-3, PDF p. 53",
+            "text": "Major collector with in-boulevard cycle track: street lights, from the street line 4.2 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.sightTriangle.leg",
+      "title": "Sight triangle at a corner, along each street line",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        },
+        {
+          "name": "other",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street it meets."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "Table C-3, PDF p. 12",
+        "text": "Local to local or minor collector: 4.5 m daylighting triangle",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local' || other == 'local' || roadClass == 'laneway' || other == 'laneway'",
+          "value": 4.5
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.corner.radius",
+      "title": "Curb radius at a corner",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        },
+        {
+          "name": "other",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street it meets."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "Table C-3, PDF p. 12",
+        "text": "Local to local or minor collector: 7.5 m curb radius",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local' || other == 'local' || roadClass == 'laneway' || other == 'laneway'",
+          "value": 7.5
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.culdesac.radius.streetline",
+      "title": "Turning circle radius to the street line",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-15, PDF p. 61",
+        "text": "20 m right-of-way: property line radius 20.75 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 20.75
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.culdesac.radius.curb",
+      "title": "Turning circle radius to the curb",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-15, PDF p. 61",
+        "text": "Curb radius 15.0 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 15
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.culdesac.boulevard.width",
+      "title": "Turning circle boulevard width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-15, PDF p. 61",
+        "text": "Property line radius 20.75 m, curb radius 15.0 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 5.75
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.curve.radius",
+      "title": "Radius of a curve along the centreline",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector",
+            "laneway"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "Table C-1, PDF p. 10",
+        "text": "Local road: 90 m; Minor collector of 26 m: 130 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 90,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "Table C-1, PDF p. 10",
+            "text": "Local road: 90 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 130,
+          "citation": {
+            "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+            "clause": "Table C-1, PDF p. 10",
+            "text": "Minor collector of 26 m: 130 m",
+            "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    }
+  ]
+}

@@ -1,0 +1,707 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "street-standards/kitchener",
+  "name": "Kitchener street standards: cross-sections, corners and turning circles",
+  "jurisdiction": "City of Kitchener, Ontario",
+  "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+  "sourceVersion": "2019; Development Manual 2021",
+  "sourceUrl": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf",
+  "review": "Transcribed 2026-12 from dimensions read off the drawings and tables; every value is a guideline of the municipality, not a by-law. Positions are measured from the street line to the middle of each item. Ask the municipality for its current standards before relying on them. The City withdrew its older typical road drawings. The boulevard width includes the curb. A lane right-of-way was not found.",
+  "rules": [
+    {
+      "id": "road.row.width",
+      "title": "Right-of-way width by road class",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "local street, preferred, PDF p. 15; minor collector, preferred, PDF p. 23; major collector, preferred, PDF p. 27",
+        "text": "Local street: right-of-way 18 m; Minor collector: right-of-way 20 m; Major collector: right-of-way 26 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 18,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "local street, preferred, PDF p. 15",
+            "text": "Local street: right-of-way 18 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 20,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "minor collector, preferred, PDF p. 23",
+            "text": "Minor collector: right-of-way 20 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 26,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "major collector, preferred, PDF p. 27",
+            "text": "Major collector: right-of-way 26 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.pavement.width",
+      "title": "Pavement width by road class",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "local street, preferred, PDF p. 15; minor collector, preferred, PDF p. 23; major collector, preferred, PDF p. 27",
+        "text": "Local street: pavement 7 m; Minor collector: pavement 7 m; Major collector: pavement 9 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 7,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "local street, preferred, PDF p. 15",
+            "text": "Local street: pavement 7 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 7,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "minor collector, preferred, PDF p. 23",
+            "text": "Minor collector: pavement 7 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 9,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "major collector, preferred, PDF p. 27",
+            "text": "Major collector: pavement 9 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.boulevard",
+      "title": "Boulevard, street line to curb, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "local street, preferred, PDF p. 15; minor collector, preferred, PDF p. 23; major collector, preferred, PDF p. 27",
+        "text": "Local street: boulevard, street line to curb 5.5 m; Minor collector: boulevard, street line to curb 6.5 m; Major collector: boulevard, street line to curb 8.5 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "local street, preferred, PDF p. 15",
+            "text": "Local street: boulevard, street line to curb 5.5 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 6.5,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "minor collector, preferred, PDF p. 23",
+            "text": "Minor collector: boulevard, street line to curb 6.5 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 8.5,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "major collector, preferred, PDF p. 27",
+            "text": "Major collector: boulevard, street line to curb 8.5 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.gap",
+      "title": "Street line to sidewalk, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "local street, preferred, PDF p. 15; minor collector, preferred, PDF p. 23; major collector, preferred, PDF p. 27",
+        "text": "Local street: street line to sidewalk 0.3 m; Minor collector: street line to sidewalk 0.3 m; Major collector: street line to sidewalk 0.4 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 0.3,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "local street, preferred, PDF p. 15",
+            "text": "Local street: street line to sidewalk 0.3 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 0.3,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "minor collector, preferred, PDF p. 23",
+            "text": "Minor collector: street line to sidewalk 0.3 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 0.4,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "major collector, preferred, PDF p. 27",
+            "text": "Major collector: street line to sidewalk 0.4 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.walk",
+      "title": "Sidewalk width, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "local street, preferred, PDF p. 15; minor collector, preferred, PDF p. 23; major collector, preferred, PDF p. 27",
+        "text": "Local street: sidewalk width 1.8 m; Minor collector: sidewalk width 1.8 m; Major collector: sidewalk width 1.8 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "local street, preferred, PDF p. 15",
+            "text": "Local street: sidewalk width 1.8 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "minor collector, preferred, PDF p. 23",
+            "text": "Minor collector: sidewalk width 1.8 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "major collector, preferred, PDF p. 27",
+            "text": "Major collector: sidewalk width 1.8 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.cycle",
+      "title": "Middle of the cycle track, from the street line, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "major collector, preferred, PDF p. 27",
+        "text": "Major collector: middle of the cycle track, from the street line 3.2 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 3.2
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.a.cycle.width",
+      "title": "Cycle track width, first side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "major collector, preferred, PDF p. 27",
+        "text": "Major collector: cycle track width 1.6 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 1.6
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.boulevard",
+      "title": "Boulevard, street line to curb, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "local street, preferred, PDF p. 15; minor collector, preferred, PDF p. 23; major collector, preferred, PDF p. 27",
+        "text": "Local street: boulevard, street line to curb 5.5 m; Minor collector: boulevard, street line to curb 6.5 m; Major collector: boulevard, street line to curb 8.5 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 5.5,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "local street, preferred, PDF p. 15",
+            "text": "Local street: boulevard, street line to curb 5.5 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 6.5,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "minor collector, preferred, PDF p. 23",
+            "text": "Minor collector: boulevard, street line to curb 6.5 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 8.5,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "major collector, preferred, PDF p. 27",
+            "text": "Major collector: boulevard, street line to curb 8.5 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.gap",
+      "title": "Street line to sidewalk, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "local street, preferred, PDF p. 15; minor collector, preferred, PDF p. 23; major collector, preferred, PDF p. 27",
+        "text": "Local street: street line to sidewalk 0.3 m; Minor collector: street line to sidewalk 0.3 m; Major collector: street line to sidewalk 0.4 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 0.3,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "local street, preferred, PDF p. 15",
+            "text": "Local street: street line to sidewalk 0.3 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 0.3,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "minor collector, preferred, PDF p. 23",
+            "text": "Minor collector: street line to sidewalk 0.3 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 0.4,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "major collector, preferred, PDF p. 27",
+            "text": "Major collector: street line to sidewalk 0.4 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.walk",
+      "title": "Sidewalk width, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "local street, preferred, PDF p. 15; minor collector, preferred, PDF p. 23; major collector, preferred, PDF p. 27",
+        "text": "Local street: sidewalk width 1.8 m; Minor collector: sidewalk width 1.8 m; Major collector: sidewalk width 1.8 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'local'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "local street, preferred, PDF p. 15",
+            "text": "Local street: sidewalk width 1.8 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'collector'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "minor collector, preferred, PDF p. 23",
+            "text": "Minor collector: sidewalk width 1.8 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "major collector, preferred, PDF p. 27",
+            "text": "Major collector: sidewalk width 1.8 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.cycle",
+      "title": "Middle of the cycle track, from the street line, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "major collector, preferred, PDF p. 27",
+        "text": "Major collector: middle of the cycle track, from the street line 3.2 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 3.2
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.b.cycle.width",
+      "title": "Cycle track width, second side",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "major collector, preferred, PDF p. 27",
+        "text": "Major collector: cycle track width 1.6 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass == 'major-collector'",
+          "value": 1.6
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "street.corner.radius",
+      "title": "Curb radius at a corner",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "roadClass",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street."
+        },
+        {
+          "name": "other",
+          "type": "string",
+          "enum": [
+            "local",
+            "collector",
+            "major-collector"
+          ],
+          "description": "Road class of the street it meets."
+        }
+      ],
+      "citation": {
+        "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+        "clause": "PDF p. 38",
+        "text": "Turning radius with a local street or minor collector: 6.0 m; Turning radius with a major collector: 6.0 to 7.5 m",
+        "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+      },
+      "cases": [
+        {
+          "when": "roadClass != 'major-collector' && other != 'major-collector'",
+          "value": 6,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "PDF p. 38",
+            "text": "Turning radius with a local street or minor collector: 6.0 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          }
+        },
+        {
+          "when": "roadClass == 'major-collector' || other == 'major-collector'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Kitchener, Complete Streets Guidelines (2019)",
+            "clause": "PDF p. 38",
+            "text": "Turning radius with a major collector: 6.0 to 7.5 m",
+            "url": "https://www.kitchener.ca/media/33rljp1s/dsd_transport_complete_streets_guidelines_kitchener.pdf"
+          },
+          "note": "The larger end of the range."
+        }
+      ],
+      "status": "transcribed"
+    },
+    {
+      "id": "road.culdesac.radius.streetline",
+      "title": "Turning circle radius to the street line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener, Development Manual (2021)",
+        "clause": "PDF p. 60",
+        "text": "Street allowance radius 20.0 m",
+        "url": "https://www.kitchener.ca/media/i3fma4r4/dsd_eng_development_manual_2021.pdf"
+      },
+      "value": 20,
+      "status": "transcribed"
+    },
+    {
+      "id": "road.culdesac.radius.curb",
+      "title": "Turning circle radius to the curb",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener, Development Manual (2021)",
+        "clause": "PDF p. 60",
+        "text": "Pavement radius 15.25 m",
+        "url": "https://www.kitchener.ca/media/i3fma4r4/dsd_eng_development_manual_2021.pdf"
+      },
+      "value": 15.25,
+      "status": "transcribed",
+      "notes": "The table on PDF p. 53 gives 15.75 m to the back of the curb."
+    },
+    {
+      "id": "road.culdesac.boulevard.width",
+      "title": "Turning circle boulevard width",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener, Development Manual (2021)",
+        "clause": "PDF p. 60",
+        "text": "Street allowance radius 20.0 m, pavement radius 15.25 m",
+        "url": "https://www.kitchener.ca/media/i3fma4r4/dsd_eng_development_manual_2021.pdf"
+      },
+      "value": 4.75,
+      "status": "transcribed"
+    },
+    {
+      "id": "street.tree.spacing",
+      "title": "Spacing of street trees",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Kitchener, Development Manual (2021)",
+        "clause": "Table 12, PDF p. 162",
+        "text": "Large and medium trees 10 m apart, small trees 7 m",
+        "url": "https://www.kitchener.ca/media/i3fma4r4/dsd_eng_development_manual_2021.pdf"
+      },
+      "value": 10,
+      "status": "transcribed"
+    }
+  ]
+}

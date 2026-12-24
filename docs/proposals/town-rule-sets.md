@@ -37,6 +37,8 @@ Every value keeps its document, page, link, status, notes, and what it is measur
 
 ## Stage 2: streets
 
+Built in December 2026 (SPEC 6.4), except the private street limits, which are to come with the walkway rows, and streets beside the block on the block site plan sheet.
+
 - Vaughan street sections: sidewalks, trees, lights, hydrants and transformers at the drawn offsets from the street line.
 - Sidewalk width by what is beside it: 1.5 m usually, 2.4 m at shops, schools, bus stops and parks, 3.0 m beside a bus bay, and 0.5 m more against the curb.
 - Turns tested with Vaughan's fire truck (14.0 x 2.74 m) and garbage truck (12.0 x 2.4 m). These are vehicles for testing turns, not fire route widths.
