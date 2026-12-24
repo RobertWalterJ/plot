@@ -132,7 +132,7 @@ export function cleanTurning(raw: unknown): TurnSettings {
   if (r.winter) out.winter = { ...(r.winter.on ? { on: true } : {}), from: month(r.winter.from, WINTER.from), to: month(r.winter.to, WINTER.to) };
   return out;
 }
-const NOTHING = { path: [], back: [], body: [], wheels: [], spot: null, clear: null };
+const NOTHING = { path: [], back: [], body: [], wheels: [], tracks: { front: [], rear: [] }, stands: [], vehicle: '', spot: null, clear: null };
 
 /** Two cars passing on the curve of a ramp: the width each takes on its own lane. */
 function passing(car: TestVehicle, c: NonNullable<Ramp['curve']>, gap: LimitRow, id: string): TurnReport['results'][number] {

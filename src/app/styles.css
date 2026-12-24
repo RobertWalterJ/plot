@@ -85,6 +85,7 @@ button.on, button[aria-pressed='true'] { background: var(--ink); color: var(--bg
 button.on:hover:not(:disabled), button[aria-pressed='true']:hover:not(:disabled) { background: var(--ink); }
 button.link { border: none; background: none; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
 button.link:hover:not(:disabled) { background: none; }
+button.link[aria-pressed='true'], button.link[aria-pressed='true']:hover:not(:disabled) { background: none; color: inherit; font-weight: 600; }
 button.icon { width: 30px; height: 30px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 14px; }
 label.btn { display: inline-block; padding: 5px 11px; border: 1px solid var(--ink); border-radius: 4px; cursor: pointer; font-size: 12px; }
 

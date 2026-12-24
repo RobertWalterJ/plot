@@ -212,26 +212,68 @@ function drawWaste(g: CanvasRenderingContext2D, w: BlockWaste, v: View, C: Colou
   g.restore();
 }
 
-/** A vehicle's drive: the ground its body and its wheels cover, its line with the reversing parts in red, and a ring at the tightest place. */
+/** The name of a small space, along its long side; `below` sets it just outside. Left out where it would be too small to read or would not fit. */
+function drawName(g: CanvasRenderingContext2D, p: Polygon, text: string, v: View, C: Colours, below = false) {
+  const o = p.outer.map((q) => worldToScreen(q, v)), sides = o.map((a, i) => { const b = o[(i + 1) % o.length]!; return { l: Math.hypot(b.x - a.x, b.y - a.y), h: Math.atan2(b.y - a.y, b.x - a.x) }; }), long = sides.reduce((a, b) => (b.l > a.l ? b : a)), short = Math.min(...sides.map((x) => x.l)), size = Math.min(12, short * 0.45, long.l / (text.length * 0.8));
+  if (size < 6.5) return;
+  const at = worldToScreen(centroid(p.outer), v);
+  let h = long.h; if (h > Math.PI / 2) h -= Math.PI; if (h <= -Math.PI / 2) h += Math.PI;
+  g.save();
+  g.translate(at.x, at.y); g.rotate(h);
+  g.font = `600 ${size}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = C.ink;
+  g.fillText(text, 0, below ? short / 2 + size * 0.75 : 0);
+  g.restore();
+}
+
+/** A vehicle's drive: the ground its body covers, the track of each wheel, the reversing parts in red, the vehicle from above where it starts, stops and ends, and a ring at the tightest place. */
 function drawTurn(g: CanvasRenderingContext2D, t: { result: TurnResult | null; snow: Polygon[] }, v: View, C: Colours) {
   g.save();
   fillPolys(g, t.snow, v, mixHex(C.pond, C.bg, 0.6));
   const r = t.result;
   if (r) {
-    fillPolys(g, r.body, v, `${C.pond}40`);
-    fillPolys(g, r.wheels, v, `${C.pond}66`);
-    g.lineWidth = 1.2;
+    fillPolys(g, r.body, v, `${C.pond}38`);
+    const line = (pts: readonly Pt[], shut = false) => { g.beginPath(); pts.forEach((p, i) => { const q = worldToScreen(p, v); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); if (shut) g.closePath(); g.stroke(); };
+    g.lineWidth = 1;
     g.strokeStyle = C.pond;
-    for (const p of r.body) for (const ring of [p.outer, ...p.holes]) { g.beginPath(); ringPath(g, ring, v); g.stroke(); }
-    const line = (pts: readonly Pt[]) => { g.beginPath(); pts.forEach((p, i) => { const q = worldToScreen(p, v); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.stroke(); };
+    for (const p of r.body) for (const ring of [p.outer, ...p.holes]) line(ring, true);
+    // Tire tracks: the rear wheels cut inside the front ones on a turn.
     g.strokeStyle = C.ink;
-    g.setLineDash([8, 3, 2, 3]);
-    line(r.path);
+    g.setLineDash([5, 3]);
+    for (const t of r.tracks.front) line(t);
     g.setLineDash([]);
+    g.lineWidth = 1.3;
+    for (const t of r.tracks.rear) line(t);
     g.strokeStyle = C.red;
     g.lineWidth = 2;
     for (const b of r.back) line(b);
-    if (r.spot && r.level !== 'fine') { const q = worldToScreen(r.spot, v); g.beginPath(); g.arc(q.x, q.y, 11, 0, 2 * Math.PI); g.stroke(); }
+    // The vehicle from above where it starts, stops and ends.
+    for (const { view } of r.stands) {
+      g.lineWidth = 1.5;
+      g.strokeStyle = C.ink;
+      fillPolys(g, view.outline.map((outer) => ({ outer, holes: [] })), v, C.bg);
+      fillPolys(g, view.tires.map((outer) => ({ outer, holes: [] })), v, C.ink);
+      for (const o of view.outline) line(o, true);
+      g.lineWidth = 1;
+      for (const l of view.lines) line(l);
+    }
+    g.font = monoFont(10);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    // Names stand clear of the vehicle, and of a name already there.
+    // The panels cover the plan at both sides of a wide window.
+    const put: Pt[] = [], wide = g.canvas.clientWidth > 900, edge = g.canvas.clientWidth - 270, start = wide ? 375 : 0;
+    for (const { name, view } of r.stands) {
+      const box = view.outline.flat().map((p) => worldToScreen(p, v)), at = worldToScreen(view.at, v), text = name === 'Stop' ? `Stop: ${r.vehicle}` : name;
+      const w = g.measureText(text).width, q = { x: at.x > start ? Math.max(start + w / 2, Math.min(at.x, edge - w / 2)) : at.x };
+      let y = Math.min(...box.map((p) => p.y)) - 12;
+      while (put.some((o) => Math.abs(o.y - y) < 15 && Math.abs(o.x - q.x) < 120)) y -= 18;
+      put.push({ x: q.x, y });
+      g.fillStyle = C.bg;
+      g.fillRect(q.x - w / 2 - 4, y - 8, w + 8, 16);
+      g.fillStyle = C.ink;
+      g.fillText(text, q.x, y);
+    }
+    if (r.spot && r.level !== 'fine') { g.strokeStyle = C.red; g.lineWidth = 2.5; const q = worldToScreen(r.spot, v); g.beginPath(); g.arc(q.x, q.y, 11, 0, 2 * Math.PI); g.stroke(); }
   }
   g.restore();
 }
@@ -674,8 +716,11 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
 
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) if (b.flats) { drawFloors(g, b.flats, v, C, s.floorShown?.id === b.id ? s.floorShown.level : undefined); if (b.flats.pickup && !b.flats.pickup.street) drawPickup(g, b.flats.pickup, v, C); }
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) for (const t of [b.flats, b.town]) if (t?.garage) drawGarage(g, t.garage, v, C);
+  if (v.scale >= DEFAULTS.doorScale) for (const b of inside) {
+    for (const lot of [b.shops, b.flats, b.plan]) if (lot) for (const p of [...(lot.loading ? [lot.loading] : []), ...(lot.moreLoading ?? [])]) drawName(g, p, 'LOADING', v, C);
+    for (const e of b.waste?.room.enclosures ?? []) drawName(g, e.pad, 'WASTE', v, C, true);
+  }
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) { if (b.waste) drawWaste(g, b.waste, v, C); if (b.services) drawServices(g, b.services, v, C); }
-  if (s.turnShown) drawTurn(g, s.turnShown, v, C);
 
   if (v.scale >= DEFAULTS.envelopeScale && s.showEnvelopes !== false) {
     g.setLineDash([3, 2]);
@@ -755,6 +800,8 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     if (v.scale >= DEFAULTS.doorScale) for (const b of inside) if (b.flats?.pickup?.street) drawPickup(g, b.flats.pickup, v, C);
     if (v.scale >= DEFAULTS.doorScale) drawStreetItems(g, parts, v, C);
   }
+  // Over the streets, so the vehicle shows where it waits in the street.
+  if (s.turnShown) drawTurn(g, s.turnShown, v, C);
   g.lineWidth = 1;
   g.strokeStyle = C.outline;
   for (const p of s.row) {

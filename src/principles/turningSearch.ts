@@ -5,9 +5,11 @@
  * search tries short moves in order of cost, where reversing costs more than driving on and each change of direction costs
  * again (a search over positions, headings and steering angles, often called hybrid A*). The wheels stay on the pavement and
  * the body stays clear of everything solid. The body may pass over a curb where nothing stands there. A vehicle in reverse
- * keeps inside the property line. Pure functions.
+ * keeps inside the property line. A way that is found is then driven again with less steering (turningSmooth.ts), and that
+ * drive is used only where it passes every test the first one did. Pure functions.
  */
 import { pt, type Polygon, type Pt } from '../geometry/index.ts';
+import { smoothDrive, type Guard, type Room } from './turningSmooth.ts';
 import { bodies, fold, move, poseAt, wheels, type Pose, type Vehicle } from './vehiclePath.ts';
 
 export interface TurnSite {
@@ -27,6 +29,8 @@ export interface TurnLimits {
   speed: number;
   /** Let it reverse over the property line: only to find out why nothing else works. */
   over?: true;
+  /** The most moves to try, where not the usual number. */
+  moves?: number;
 }
 export type TurnGoal =
   /** The front of the vehicle square to a point, such as the gates of an enclosure. */
@@ -37,7 +41,7 @@ export type TurnGoal =
   | { kind: 'near'; at: Pt; within: number }
   /** Out to the street, going forward. */
   | { kind: 'out' };
-export interface Drive { poses: Pose[]; /** The reverse moves, by length (m). */ reverses: number[] }
+export interface Drive { poses: Pose[]; /** The reverse moves, by length (m). */ reverses: number[]; /** Other stops in the same space, one at a time, for where this one leaves no way out: first the same stop left askew, then others the search comes to. */ others?: () => Generator<Drive> }
 export interface Failed { /** The place nearest the goal the vehicle gets to. */ last: Pose | null; /** The search stopped at its limit, so a way may exist. */ limit: boolean }
 
 /** Search settings, not standards: the grid (m), the size of a place and of a move (m), headings in a full turn, steps of the steering each side, and the most moves tried. */
@@ -46,6 +50,10 @@ const CELL = 0.25, PLACE = 0.5, MOVE = 1, SUB = 2, TURNS = 72, LEVELS = 4, MOST 
 const OUTSIDE = 26, HALF = 9;
 /** How near a stop counts as reached: to the side and ahead (m), and off its heading (radians). */
 const ASIDE = 0.5, SHORT = 1.5, SKEW = 0.09;
+/** How many stops in a space are tried for a way out, and how many more moves are searched for them. */
+const STOPS = 8, FURTHER = 20_000;
+/** A reverse shorter than this is left out where the drive works without it (m). */
+const NEEDLESS = 3.1;
 /** Spacing of the points tested round a vehicle (m). */
 const OUTLINE = 0.8;
 const COST = { back: 2.5, change: 14, steer: 0.15, hold: 0.05, weight: 1.4 };
@@ -115,10 +123,24 @@ function least(f: Field, m: Float32Array, pts: Float64Array, x: number, y: numbe
   return low;
 }
 
-/** Room round a vehicle at one place (m): from its wheels to the edge of the pavement, from its body to the nearest solid, and from its body to the property line. */
+/** Room at any point between cells, with its slope. */
+const roomAt = (f: Field, m: Float32Array): Room => (x, y, out) => {
+  const u = Math.max(0, Math.min(f.nx - 1.001, (x - f.x0) / CELL - 0.5)), w = Math.max(0, Math.min(f.ny - 1.001, (y - f.y0) / CELL - 0.5)), i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j, k = j * f.nx + i;
+  const p = m[k]!, q = m[k + 1]!, r = m[k + f.nx]!, s = m[k + f.nx + 1]!;
+  out[0] = p * (1 - a) * (1 - b) + q * a * (1 - b) + r * (1 - a) * b + s * a * b; out[1] = ((q - p) * (1 - b) + (s - r) * b) / CELL; out[2] = ((r - p) * (1 - a) + (s - q) * a) / CELL;
+};
+
+/** Each wheel with a point just ahead of it and behind it, so a corner of the curb is not missed between two places. */
+const longer = (w: Float64Array): Float64Array => Float64Array.from([0, 0.3, -0.3].flatMap((d) => Array.from(w, (x, i) => (i % 2 ? x : x + d))));
+/** Room round a vehicle at one place (m), read between cells: from its wheels to the edge of the pavement, from its body to the nearest solid, and from its body to the property line. */
 export const roomer = (f: Field, v: Vehicle): ((p: Pose) => { wheels: number; body: number; lot: number }) => {
-  const prints = printsOf(v, OUTLINE / 2), hitch = v.trailer?.hitch ?? 0, low = (m: Float32Array, k: 'body' | 'wheels', p: Pose) => Math.min(...prints.map((q, i) => least(f, m, q[k], i ? p.x - Math.cos(p.h) * hitch : p.x, i ? p.y - Math.sin(p.h) * hitch : p.y, i ? p.tail : p.h, -Infinity)));
-  return (p) => ({ wheels: low(f.road, 'wheels', p), body: low(f.solid, 'body', p), lot: low(f.lot, 'body', p) });
+  const prints = printsOf(v, OUTLINE / 2), hitch = v.trailer?.hitch ?? 0, got = new Float64Array(3), maps = { road: roomAt(f, f.road), solid: roomAt(f, f.solid), lot: roomAt(f, f.lot) };
+  const low = (m: Room, k: 'body' | 'wheels', p: Pose) => {
+    let least = Infinity;
+    prints.forEach((q, n) => { const h = n ? p.tail : p.h, x = n ? p.x - Math.cos(p.h) * hitch : p.x, y = n ? p.y - Math.sin(p.h) * hitch : p.y, c = Math.cos(h), s = Math.sin(h), o = q[k]; for (let i = 0; i < o.length; i += 2) { m(x + o[i]! * c - o[i + 1]! * s, y + o[i]! * s + o[i + 1]! * c, got); if (got[0]! < least) least = got[0]!; } });
+    return least;
+  };
+  return (p) => ({ wheels: low(maps.road, 'wheels', p), body: low(maps.solid, 'body', p), lot: low(maps.lot, 'body', p) });
 };
 
 /** Distance to the goal over the pavement, by coarse cell (m). */
@@ -150,29 +172,70 @@ export function driveTo(f: Field, v: Vehicle, from: readonly Pose[], goal: TurnG
   };
   const lead = (p: Pose) => (goal.kind === 'space' ? far(p.x + (Math.cos(p.h) * v.wheelbase) / 2, p.y + (Math.sin(p.h) * v.wheelbase) / 2) : goal.kind === 'out' ? far(p.x, p.y) : far(tip(p).x, tip(p).y));
 
-  const pose: Pose[] = [], parent: number[] = [], level: number[] = [], dir: number[] = [], cost: number[] = [], run: number[] = [], times: number[] = [], seen = new Set<number>(), heap: number[] = [], rank: number[] = [];
+  const pose: Pose[] = [], parent: number[] = [], level: number[] = [], dir: number[] = [], cost: number[] = [], run: number[] = [], times: number[] = [], seen = new Map<number, number>(), heap: number[] = [], rank: number[] = [];
   const up = (i: number) => { while (i > 0) { const q = (i - 1) >> 1; if (rank[heap[q]!]! <= rank[heap[i]!]!) break; [heap[q], heap[i]] = [heap[i]!, heap[q]!]; i = q; } };
   const down = () => { let i = 0; for (;;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && rank[heap[c]!]! < rank[heap[m]!]!) m = c; if (m === i) return; [heap[m], heap[i]] = [heap[i]!, heap[m]!]; i = m; } };
   const add = (p: Pose, par: number, lev: number, d: number, c: number, r: number, t: number) => { const h = lead(p); if (!Number.isFinite(h)) return; pose.push(p); parent.push(par); level.push(lev); dir.push(d); cost.push(c); run.push(r); times.push(t); rank.push(c + COST.weight * h); heap.push(pose.length - 1); up(heap.length - 1); };
   const prints = printsOf(v, OUTLINE), hitch = v.trailer?.hitch ?? 0;
   const ok = (p: Pose, back: boolean) => prints.every((q, i) => { const h = i ? p.tail : p.h, x = i ? p.x - Math.cos(p.h) * hitch : p.x, y = i ? p.y - Math.sin(p.h) * hitch : p.y; return least(f, f.road, q.wheels, x, y, h, gap) >= gap && least(f, f.solid, q.body, x, y, h, gap) >= gap && (!back || !!lim.over || least(f, f.lot, q.body, x, y, h, 0) >= 0); });
-  const W = Math.ceil((f.nx * CELL) / PLACE), key = (p: Pose, lev: number, d: number) => { const h = ((Math.round((p.h / (2 * Math.PI)) * TURNS) % TURNS) + TURNS) % TURNS, i = Math.floor((p.x - f.x0) / PLACE), j = Math.floor((p.y - f.y0) / PLACE), t = v.trailer ? Math.round(wrap(p.h - p.tail) / 0.12) + 16 : 0; return ((((j * W + i) * TURNS + h) * 5 + Math.round(lev / 2) + 2) * 2 + d) * 32 + t; };
-  for (const p of from) if (ok(p, false)) add(p, -1, 0, 0, 0, 0, 0);
+  // Steering counts as straight, slight or hard, the same on both sides, so easing the wheel either way is always a new place to go on from.
+  const W = Math.ceil((f.nx * CELL) / PLACE), key = (p: Pose, lev: number, d: number) => { const h = ((Math.round((p.h / (2 * Math.PI)) * TURNS) % TURNS) + TURNS) % TURNS, i = Math.floor((p.x - f.x0) / PLACE), j = Math.floor((p.y - f.y0) / PLACE), t = v.trailer ? Math.round(wrap(p.h - p.tail) / 0.12) + 16 : 0; return ((((j * W + i) * TURNS + h) * 5 + Math.sign(lev) * Math.ceil(Math.abs(lev) / 2) + 2) * 2 + d) * 32 + t; };
   const lock = (v.steer * Math.PI) / 180;
+  const known = (k: number, t: number, r: number) => { const was = seen.get(k); return was !== undefined && Math.floor(was / 1000) <= t && was % 1000 <= r + 2; };
+  for (const p of from) if (ok(p, false)) add(p, -1, Math.round((p.steer / lock) * LEVELS), 0, 0, 0, 0);
+  /** The same drive with less steering, where it stays within every limit. */
+  const steady = (d: Drive, dirs: number[], askew = false): Drive => {
+    let best = eased(d, dirs, askew);
+    // A reverse that has shrunk to a short one goes, where the drive works without it: a driver would not make it.
+    for (let again = !!best; best && again; ) {
+      again = false;
+      const w: { drive: Drive; dirs: number[] } = best, ends = w.dirs.flatMap((x, i) => (x < 0 && w.dirs[i + 1] !== -1 ? [i + 1] : [])), cuts = ends.map((e, k) => ({ e, from: w.dirs.lastIndexOf(1, e - 1) + 1, l: w.drive.reverses[k]! })).filter((c) => c.l < NEEDLESS && c.from > 0 && c.e < w.dirs.length).sort((x, y) => x.l - y.l);
+      for (const c of cuts) {
+        const less = eased({ poses: [...w.drive.poses.slice(0, c.from + 1), ...w.drive.poses.slice(c.e + 1)], reverses: [] }, w.dirs.filter((_, i) => i < c.from || i >= c.e), askew);
+        if (less) { best = less; again = true; break; }
+      }
+    }
+    return best ? best.drive : d;
+  };
+  const eased = (d: Drive, dirs: number[], askew: boolean): { drive: Drive; dirs: number[] } | null => {
+    const last = d.poses.at(-1)!, gate = goal.kind === 'out' && !lim.over ? f.site.gates.reduce((a, b) => (Math.hypot(a.at.x - last.x, a.at.y - last.y) < Math.hypot(b.at.x - last.x, b.at.y - last.y) ? a : b)) : null;
+    // It stops square to its place and in the middle of it, with the wheels straight, where that can be done.
+    const line = goal.kind === 'face' ? { at: goal.at, h: Math.atan2(goal.heading.y, goal.heading.x) } : goal.kind === 'space' ? alongSpace(goal.space, last.h) : null;
+    const off = line ? (last.x - line.at.x) * -Math.sin(line.h) + (last.y - line.at.y) * Math.cos(line.h) : 0;
+    const square = gate ? { ...last, h: Math.atan2(-gate.in.y, -gate.in.x) } : line ? { ...last, x: last.x + off * Math.sin(line.h), y: last.y - off * Math.cos(line.h), h: line.h } : null;
+    const room = roomer(f, v), guards: Guard[] = prints.flatMap((q, i) => [{ pts: longer(q.wheels), room: roomAt(f, f.road), trailer: i > 0, back: false, gap }, { pts: q.body, room: roomAt(f, f.solid), trailer: i > 0, back: false, gap }, ...(lim.over ? [] : [{ pts: q.body, room: roomAt(f, f.lot), trailer: i > 0, back: true, gap: 0 }])]);
+    for (const end of square && !askew ? [square, last] : [last]) {
+      const w = smoothDrive(v, { poses: d.poses, dirs }, end, guards, lim.speed, { reverse: lim.reverse, straight: !lim.turning, square: end === square });
+      if (!w || !(goal.kind === 'near' ? Math.hypot(tip(w.poses.at(-1)!).x - goal.at.x, tip(w.poses.at(-1)!).y - goal.at.y) <= goal.within + 0.05 : there(w.poses.at(-1)!, w.dirs.at(-1)! < 0))) continue;
+      const { poses } = w;
+      const reverses: number[] = [];
+      let fine = true;
+      for (let i = 1; i < poses.length && fine; i++) {
+        const back = w.dirs[i - 1]! < 0, a = poses[i - 1]!, b = poses[i]!;
+        if (back) { const l = Math.hypot(b.x - a.x, b.y - a.y); if (w.dirs[i - 2]! < 0) reverses[reverses.length - 1]! += l; else reverses.push(l); }
+        const r = room(b);
+        fine = r.wheels > gap - 0.03 && r.body > gap - 0.03 && (!back || !!lim.over || r.lot > -0.01) && fold(v, b) <= (v.trailer?.fold ?? 90) && !(back && !lim.turning && Math.abs(b.steer) > 0.03);
+      }
+      if (fine && reverses.every((r) => r <= lim.reverse + 1e-6)) return { drive: { poses, reverses }, dirs: w.dirs };
+    }
+    return null;
+  };
   let near = -1, best = Infinity, tried = 0;
-  while (heap.length) {
+  const search = (most: number): { raw: Drive; dirs: number[] } | null => { while (heap.length) {
     const n = heap[0]!, last = heap.pop()!; if (heap.length) { heap[0] = last; down(); }
     const p = pose[n]!, k = key(p, level[n]!, dir[n]!);
-    if (seen.has(k)) continue;
-    seen.add(k);
+    // A place is tried again only with fewer reverses used, or with more left of the one being made.
+    if (known(k, times[n]!, run[n]!)) continue;
+    { const was = seen.get(k); seen.set(k, was === undefined ? times[n]! * 1000 + run[n]! : Math.min(Math.floor(was / 1000), times[n]!) * 1000 + Math.min(was % 1000, run[n]!)); }
     const h = lead(p); if (h < best) { best = h; near = n; }
     if (parent[n]! >= 0 && there(p, dir[n] === 1)) {
       const list: number[] = []; for (let c = n; c >= 0; c = parent[c]!) list.push(c); list.reverse();
       const reverses: number[] = [], out: Pose[] = [pose[list[0]!]!];
       for (let i = 1; i < list.length; i++) { const a = list[i]!; let q = pose[list[i - 1]!]!; for (let s = 0; s < 4; s++) { q = move(v, q, ((dir[a] ? -1 : 1) * MOVE) / 4, (level[a]! / LEVELS) * lock, lim.speed); out.push(q); } out[out.length - 1] = pose[a]!; if (dir[a]) { if (dir[list[i - 1]!] && i > 1) reverses[reverses.length - 1]! += MOVE; else reverses.push(MOVE); } }
-      return { poses: out, reverses };
+      const dirs = list.slice(1).flatMap((a) => Array.from({ length: 4 }, () => (dir[a] ? -1 : 1))), raw = { poses: out, reverses };
+      return { raw, dirs };
     }
-    if (++tried > MOST) return { last: near >= 0 ? pose[near]! : null, limit: true };
+    if (++tried > most) return null;
     for (const d of [0, 1]) {
       const change = d !== dir[n] && parent[n]! >= 0, r = d ? (change || !dir[n] ? MOVE : run[n]! + MOVE) : 0, t = times[n]! + (d && !dir[n] ? 1 : 0);
       if (d && (r > lim.reverse + 1e-6 || t > lim.times)) continue;
@@ -181,12 +244,31 @@ export function driveTo(f: Field, v: Vehicle, from: readonly Pose[], goal: TurnG
         let q = p, fine = true;
         // Checked twice a metre along the way, at the size the drawing is made from.
         for (let i = 0; i < SUB && fine; i++) { for (let j = 0; j < 4 / SUB; j++) q = move(v, q, ((d ? -1 : 1) * MOVE) / 4, (lev / LEVELS) * lock, lim.speed); fine = ok(q, d === 1) && fold(v, q) <= (v.trailer?.fold ?? 90); }
-        if (!fine || seen.has(key(q, lev, d))) continue;
+        if (!fine || known(key(q, lev, d), t, r)) continue;
         add(q, n, lev, d, cost[n]! + MOVE * (d ? COST.back : 1) + (change ? COST.change : 0) + Math.abs(s) * COST.steer + Math.abs(lev) * COST.hold, r, t);
       }
     }
   }
-  return { last: near >= 0 ? pose[near]! : null, limit: false };
+  return null; };
+  const cap = lim.moves ?? MOST, first = search(cap);
+  if (!first) return { last: near >= 0 ? pose[near]! : null, limit: tried > cap };
+  const done = steady(first.raw, first.dirs);
+  if (goal.kind !== 'space') return done;
+  return { ...done, others: function* () {
+    yield steady(first.raw, first.dirs, true);
+    const been = [first.raw.poses.at(-1)!], until = tried + FURTHER;
+    while (been.length < STOPS) {
+      const more = search(until); if (!more) return;
+      const p = more.raw.poses.at(-1)!;
+      if (been.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 0.7 && Math.cos(p.h - q.h) > 0.9985)) continue;
+      been.push(p); yield steady(more.raw, more.dirs); yield steady(more.raw, more.dirs, true);
+    }
+  } };
+}
+/** The middle of a space and the way along it nearest a heading. */
+function alongSpace(space: Polygon, h: number): { at: Pt; h: number } {
+  const o = space.outer, long = o.map((a, i) => { const b = o[(i + 1) % o.length]!; return { l: Math.hypot(b.x - a.x, b.y - a.y), h: Math.atan2(b.y - a.y, b.x - a.x) }; }).reduce((a, b) => (b.l > a.l ? b : a)).h;
+  return { at: pt(o.reduce((s, p) => s + p.x, 0) / o.length, o.reduce((s, p) => s + p.y, 0) / o.length), h: Math.cos(long - h) < 0 ? long + Math.PI : long };
 }
 /** Whether every corner of a vehicle stands inside a space, less a hand's width. */
 function fieldOfSpace(space: Polygon): (rings: Pt[][]) => boolean {

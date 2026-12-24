@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { difference, intersection, pt, rect, totalArea, type Pt } from '../../src/geometry/index.ts';
 import { loadRuleset } from '../../src/rules/index.ts';
 import { blockTurning, cleanTurning, winterOf, type BlockTurningQuery, type TurnBlock } from '../../src/principles/blockTurning.ts';
-import { driveTo, drove, fieldOf, startsAt } from '../../src/principles/turningSearch.ts';
-import { bodies, shape, wheels } from '../../src/principles/vehiclePath.ts';
+import { driveTo, drove, fieldOf, startsAt, type Drive } from '../../src/principles/turningSearch.ts';
+import { steadiness } from '../../src/principles/turningSmooth.ts';
+import { bodies, move, planView, poseAt, shape, wheels, wheelTracks } from '../../src/principles/vehiclePath.ts';
 import { turnRules, usualVehicle, vehicleOf } from '../../src/principles/vehicles.ts';
 
 const town = (id: string) => turnRules(loadRuleset(JSON.parse(readFileSync(new URL(`../../rulesets/turning/${id}.json`, import.meta.url), 'utf8'))));
@@ -17,10 +18,12 @@ const room = (pavement: ReturnType<typeof rect>, at: Pt, face: Pt, pad: ReturnTy
 
 describe('driving a vehicle through a yard', () => {
   it('keeps the wheels on the pavement, the body off everything solid, and never reverses over the property line', () => {
-    const site = yard(8), v = vehicleOf({ id: 'MSU' })!.vehicle, f = fieldOf(site), a = driveTo(f, v, startsAt(v, site), { kind: 'space', space: site.road[2]! }, LIM, 0.3);
-    expect(drove(a)).toBe(true);
-    if (!drove(a)) return;
-    const out = driveTo(f, v, [a.poses.at(-1)!], { kind: 'out' }, LIM, 0.3);
+    const site = yard(8), v = vehicleOf({ id: 'MSU' })!.vehicle, f = fieldOf(site), square = driveTo(f, v, startsAt(v, site), { kind: 'space', space: site.road[2]! }, LIM, 0.3);
+    expect(drove(square)).toBe(true);
+    if (!drove(square)) return;
+    // As the check does: where the truck cannot leave that stop, others in the space are tried.
+    let a: Drive = square, out = driveTo(f, v, [a.poses.at(-1)!], { kind: 'out' }, LIM, 0.3);
+    if (!drove(out)) for (const o of square.others!()) { const r = driveTo(f, v, [o.poses.at(-1)!], { kind: 'out' }, LIM, 0.3); if (drove(r)) { a = o; out = r; break; } }
     expect(drove(out)).toBe(true);
     if (!drove(out)) return;
     const street = rect(0, -40, 60, 0);
@@ -41,6 +44,55 @@ describe('driving a vehicle through a yard', () => {
   }, 60_000);
 });
 
+describe('steady driving', () => {
+  const v = vehicleOf({ id: 'MSU' })!.vehicle, turned = (p: { h: number }[]) => p.reduce((s, a, i) => (i ? s + Math.abs(a.h - p[i - 1]!.h) : 0), 0) * (180 / Math.PI);
+  it('drives a straight aisle dead straight', () => {
+    const site = { road: [rect(0, 0, 8, 80)], solids: [], lot: rect(-5, 0, 20, 85), gates: [{ at: pt(4, 0), in: pt(0, 1) }] }, r = driveTo(fieldOf(site), v, startsAt(v, site), { kind: 'near', at: pt(4, 75), within: 3 }, LIM, 0.3);
+    expect(drove(r)).toBe(true);
+    if (!drove(r)) return;
+    expect(Math.max(...r.poses.map((p) => Math.abs(p.x - r.poses[0]!.x)))).toBeLessThan(0.01);
+    expect(steadiness(r.poses)).toMatchObject({ sways: 0 });
+    expect(steadiness(r.poses).steering).toBeLessThan(0.5);
+  }, 60_000);
+
+  it('takes one corner with one swing: little steering, no reverse, and hardly more turning than the corner asks', () => {
+    const site = { ...yard(8), road: yard(8).road.slice(0, 2) }, f = fieldOf(site), r = driveTo(f, v, startsAt(v, site), { kind: 'near', at: pt(55, 44), within: 3 }, LIM, 0.3);
+    expect(drove(r)).toBe(true);
+    if (!drove(r)) return;
+    const s = steadiness(r.poses);
+    expect(r.reverses).toEqual([]);
+    // A swing out and back is asked of a truck in 8 m; more than two would be wandering.
+    expect(s.sways).toBeLessThanOrEqual(2);
+    expect(s.steering).toBeLessThan(100);
+    expect(turned(r.poses)).toBeLessThan(125);
+  }, 60_000);
+
+  it('turns left as well as it turns right', () => {
+    const go = (m: 1 | -1) => {
+      const at = (x: number, y: number) => pt(50 + m * (x - 50), y), box = (a: number, b: number, c: number, d: number) => shape(m > 0 ? [at(a, b), at(c, b), at(c, d), at(a, d)] : [at(c, b), at(a, b), at(a, d), at(c, d)]);
+      const site = { road: [box(46, 0, 54, 40), box(46, 40, 90, 48)], solids: [], lot: rect(0, 0, 100, 60), gates: [{ at: pt(50, 0), in: pt(0, 1) }] }, r = driveTo(fieldOf(site), v, startsAt(v, site), { kind: 'near', at: at(85, 44), within: 2 }, { ...LIM, times: 0 }, 0.3);
+      return drove(r) ? steadiness(r.poses) : null;
+    }, right = go(1), left = go(-1);
+    expect([right, left].every((x) => x && x.sways <= 2)).toBe(true);
+    expect(Math.abs(right!.length - left!.length)).toBeLessThan(1);
+  }, 60_000);
+
+  it('finds its own way round the published corners: the least radius it manages is within 1 m of the printed one', () => {
+    // City of Toronto, Curb Radii guideline, Table 6.5.4.A: MSU, 4.0 m lane, 5 km/h, by the width turned into (m).
+    for (const [into, printed] of [[6.3, 5], [7, 4], [7.8, 3]] as const) {
+      const curb = (radius: number) => {
+        const c = pt(24 + radius, 40 - radius), arc = Array.from({ length: 25 }, (_, i) => { const a = Math.PI - (i / 24) * (Math.PI / 2); return pt(c.x + radius * Math.cos(a), c.y + radius * Math.sin(a)); });
+        return { road: [shape([pt(20, 0), pt(24, 0), ...arc, pt(70, 40), pt(70, 40 + into), pt(20, 40 + into)])], solids: [], lot: rect(0, 0, 80, 60), gates: [{ at: pt(22, 0), in: pt(0, 1) }] };
+      };
+      const goes = (radius: number) => { const site = curb(radius); return drove(driveTo(fieldOf(site), v, startsAt(v, site), { kind: 'near', at: pt(65, 40 + into / 2), within: 2 }, { ...LIM, times: 0 }, 0.3)); };
+      const least = Array.from({ length: 12 }, (_, i) => i + 1).find(goes);
+      // On the safe side: never a tighter corner than the table prints.
+      expect(least! - printed, `into ${into} m`).toBeGreaterThanOrEqual(0);
+      expect(least! - printed, `into ${into} m`).toBeLessThanOrEqual(1);
+    }
+  }, 60_000);
+});
+
 describe('the turning check of a block', () => {
   // A straight 6 m drive with bins at its end: the only way out is backwards.
   const deadEnd = block({ room: room(rect(20, 0, 26, 40), pt(23, 0), pt(23, 40), rect(20, 40, 26, 46)) });
@@ -51,6 +103,8 @@ describe('the turning check of a block', () => {
       expect([w.level, /reversing over the property line, \d/.test(w.check.text)]).toEqual(['stop', true]);
       expect(r.privately!.text).toMatch(words);
       expect(w.path.length).toBeGreaterThan(10);
+      expect([w.stands.map((x) => x.name), w.tracks.front.length, w.tracks.rear.length]).toEqual([['Start', 'Stop', 'End'], 2, 2]);
+      expect(w.vehicle).toMatch(/truck/);
     }
   }, 120_000);
 
@@ -71,6 +125,21 @@ describe('the turning check of a block', () => {
   it('keeps only sensible saved settings', () => {
     expect(cleanTurning({ vehicles: { waste: { id: 'nope' }, fire: { id: 'fireToronto', edit: { length: 900, width: 2.6 } } }, winter: { on: true, from: 0, to: 4 } })).toEqual({ vehicles: { fire: { id: 'fireToronto', edit: { width: 2.6 } } }, winter: { on: true, from: 12, to: 4 } });
     expect(cleanTurning(undefined)).toEqual({});
+  });
+});
+
+describe('the vehicle drawn from above', () => {
+  it('is drawn at its own size, with its tires inside its outline and the rear track inside the front on a turn', () => {
+    for (const id of ['P', 'wasteFront', 'WB20']) {
+      const v = vehicleOf({ id })!.vehicle, straight = planView(v, poseAt(pt(0, 0), 0)), xs = straight.outline.flat().map((p) => p.x);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(v.length, 1);
+      expect(totalArea(difference(straight.tires.map(shape), straight.outline.map(shape)))).toBeLessThan(1e-6);
+    }
+    const v = vehicleOf({ id: 'MSU' })!.vehicle;
+    let p = poseAt(pt(0, 0), 0, 0.5);
+    const poses = [p]; for (let i = 0; i < 60; i++) poses.push((p = move(v, p, 0.1, 0.5, null)));
+    const c = pt(0, v.wheelbase / Math.tan(0.5)), t = wheelTracks(v, poses), r = (q: Pt) => Math.hypot(q.x - c.x, q.y - c.y);
+    expect(r(t.rear[0]!.at(-1)!)).toBeLessThan(r(t.front[0]!.at(-1)!) - 1);
   });
 });
 

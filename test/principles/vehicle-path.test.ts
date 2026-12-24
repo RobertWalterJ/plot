@@ -44,4 +44,15 @@ describe('the vehicle model against published results', () => {
     for (let i = 0; i < 1200; i++) p = move(v, p, 0.1, 0, 1.4);
     expect(fold(v, p)).toBeLessThan(1);
   });
+
+  it('settles into the circles that geometry gives, whatever the length of the step', () => {
+    const v = vehicleOf({ id: 'WB20' })!.vehicle, t = v.trailer!, steer = 0.3, R = v.wheelbase / Math.tan(steer), hitch = Math.hypot(R, t.hitch), trailer = Math.sqrt(hitch ** 2 - t.wheelbase ** 2);
+    for (const ds of [0.05, 0.25]) {
+      let p = poseAt(pt(0, 0), 0, steer);
+      for (let s = 0; s < 400; s += ds) p = move(v, p, ds, steer, null);
+      const c = pt(0, R), k = pt(p.x - Math.cos(p.h) * t.hitch - Math.cos(p.tail) * t.wheelbase, p.y - Math.sin(p.h) * t.hitch - Math.sin(p.tail) * t.wheelbase);
+      expect(Math.abs(Math.hypot(p.x - c.x, p.y - c.y) - R)).toBeLessThan(0.05);
+      expect(Math.abs(Math.hypot(k.x - c.x, k.y - c.y) - trailer)).toBeLessThan(0.05);
+    }
+  });
 });

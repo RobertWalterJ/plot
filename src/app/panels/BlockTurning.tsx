@@ -6,6 +6,7 @@ import { turningVehicles } from '../../principles/blockTurning.ts';
 import { turnQuery } from '../blockTurn.ts';
 import { useStore } from '../store.ts';
 import type { PlacedBrief } from '../subdivide.ts';
+import { planView, poseAt } from '../../principles/vehiclePath.ts';
 import { runTurning } from '../turnRun.ts';
 import { useUi } from '../uiStore.ts';
 import { CheckRow } from './CheckRow.tsx';
@@ -21,8 +22,12 @@ export function BlockTurning({ block }: { block: PlacedBrief }) {
   const turn = useUi((s) => s.turn), setTurn = useUi((s) => s.setTurn);
   const query = useMemo(() => turnQuery(block, principles, settings), [block, principles, settings]), key = useMemo(() => JSON.stringify([block.id, query]), [block.id, query]);
   const now = turn?.key === key ? turn : null;
-  // A plan or a setting that changed leaves an older result out of date: it goes, and the check is asked for again.
-  useEffect(() => { if (turn && turn.key !== key) setTurn(null); }, [turn, key, setTurn]);
+  // A change by the person leaves an older result out of date: it goes. Where only the layout was finished in the background, the check runs again.
+  const doc = useStore((s) => s.doc);
+  useEffect(() => {
+    if (!turn || turn.key === key) return;
+    if (query && turn.block === block.id && turn.doc === doc) runTurning(block.id, key, query, query.town?.id ?? null); else setTurn(null);
+  }, [turn, key, setTurn, query, block.id, doc]);
   if (!query) return null;
   const vehicles = turningVehicles(query), r = now?.result, list = r ? (now!.winter && r.inWinter ? [...r.inWinter.results, ...r.report.results.filter((x) => !r.inWinter!.results.some((y) => y.id === x.id))] : r.report.results) : [];
   const count = (l: TurnResult['level']) => list.filter((x) => x.level === l).length, bad = [[count('stop'), 'fails', 'fail'], [count('warn'), 'at risk', 'at risk'], [count('ask'), 'not tested', 'not tested']] as const;
@@ -43,7 +48,7 @@ export function BlockTurning({ block }: { block: PlacedBrief }) {
             </div>
           ))}
           {privately && <CheckRow check={{ ...privately, level: undefined }} testid="turning-private" />}
-          {now.shown && <p className="small muted" data-testid="turning-key">On the plan: light blue is the ground the body covers, darker blue the ground between the wheels. The red line is reversing. The red ring is the tightest place.</p>}
+          {now.shown && <p className="small muted" data-testid="turning-key">On the plan: blue is the ground the body covers. Solid lines are the rear wheel tracks and dashed lines the front ones. The vehicle is drawn to scale where it starts, stops and ends. The red line is reversing. The red ring is the tightest place.</p>}
           <p className="small muted" data-testid="turning-label">A planning check, with every parking space full. It does not replace a swept path drawing by a traffic engineer, and the turn off the street is not tested. It can fail a truck that passes the route check under waste collection, which uses one turning radius.</p>
         </>
       )}
@@ -80,6 +85,24 @@ export function BlockTurning({ block }: { block: PlacedBrief }) {
   );
 }
 
+/** The vehicle from above with its sizes: length, width, front overhang, wheelbase and rear overhang. */
+function VehiclePicture({ v }: { v: TestVehicle }) {
+  const c = v.vehicle, view = planView(c, poseAt({ x: 0, y: 0 }, 0)), xs = view.outline.flat().map((p) => p.x), left = Math.min(...xs), right = Math.max(...xs), k = 190 / (right - left), X = (x: number) => 8 + (x - left) * k, H = c.width * k, Y = (y: number) => 16 + H / 2 - y * k;
+  const ring = (r: { x: number; y: number }[]) => r.map((p) => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' '), m = (x: number) => x.toLocaleString('en-CA', { maximumFractionDigits: 2 }), low = 16 + H + 8;
+  const axles = c.trailer ? [-c.trailer.hitch - c.trailer.wheelbase, -c.trailer.hitch, c.wheelbase] : [0, c.wheelbase], at = [left, ...axles.filter((a, i) => i === 0 || a - axles[i - 1]! > 0.01), right];
+  return (
+    <svg viewBox={`0 0 206 ${(low + 32).toFixed(0)}`} role="img" aria-label={`${v.name}: ${m(right - left)} m long and ${m(c.width)} m wide`} data-testid="vehicle-picture" fill="none" stroke="currentColor" strokeWidth={1} fontSize={9} style={{ width: '100%', display: 'block' }}>
+      {view.outline.map((r, i) => <polygon key={i} points={ring(r)} />)}
+      {view.tires.map((r, i) => <polygon key={i} points={ring(r)} fill="currentColor" stroke="none" />)}
+      {view.lines.map((r, i) => <polyline key={i} points={ring(r)} />)}
+      <text x={103} y={10} textAnchor="middle" fill="currentColor" stroke="none">{m(c.width)} m wide, wheels turn {m(c.steer)}{'\u00b0'}</text>
+      <path d={at.map((a) => `M${X(a).toFixed(1)} ${low - 4}v8`).join('') + `M${X(left)} ${low}H${X(right)}`} />
+      {at.slice(1).map((a, i) => (a - at[i]! > 0.01 ? <text key={i} x={(X(a) + X(at[i]!)) / 2} y={low + 13} textAnchor="middle" fill="currentColor" stroke="none">{m(a - at[i]!)}</text> : null))}
+      <text x={103} y={low + 27} textAnchor="middle" fill="currentColor" stroke="none">{m(right - left)} m long</text>
+    </svg>
+  );
+}
+
 /** One vehicle: which one, and its sizes. A size that was changed marks it as custom. */
 function Editor({ use, v, own, set }: { use: VehicleUse; v: TestVehicle; own?: VehicleChoice; set: (c: VehicleChoice | null) => void }) {
   const at = (k: EditKey | 'trailer') => (k === 'trailer' ? v.vehicle.trailer?.length : k === 'height' ? v.height ?? undefined : v.vehicle[k]);
@@ -90,11 +113,12 @@ function Editor({ use, v, own, set }: { use: VehicleUse; v: TestVehicle; own?: V
     if (t.trim() === '') set({ id: v.id, edit: rest }); else if (Number.isFinite(x) && x >= lo && x <= hi) set({ id: v.id, edit: { ...rest, [k]: x } });
   };
   return (
-    <fieldset data-testid={`vehicle-${use}`}>
+    <fieldset style={{ minWidth: 0 }} data-testid={`vehicle-${use}`}>
       <legend>{USES[use]}{v.custom ? ', custom' : ''}</legend>
-      <select value={own ? v.id : ''} aria-label={USES[use]} data-testid={`vehicle-${use}-pick`} onChange={(e) => set(e.target.value ? { id: e.target.value } : null)}>
+      <select value={own ? v.id : ''} aria-label={USES[use]} style={{ width: '100%', minWidth: 0 }} data-testid={`vehicle-${use}-pick`} onChange={(e) => set(e.target.value ? { id: e.target.value } : null)}>
         <option value="">Usual: {own ? 'Plot decides' : v.name}</option>{VEHICLE_IDS.map((id) => <option key={id} value={id}>{vehicleName(id)}</option>)}
       </select>
+      <VehiclePicture v={v} />
       <details>
         <summary>Sizes</summary>
         {SIZES.filter(([k]) => k !== 'trailer' || v.vehicle.trailer).map(([k, label]) => (

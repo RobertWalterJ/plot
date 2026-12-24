@@ -30,7 +30,8 @@ export function move(v: Vehicle, p: Pose, ds: number, want: number, speed: numbe
   const most = v.steer * RAD, aim = Math.max(-most, Math.min(most, want)), swing = speed === null ? Infinity : ((2 * most) / v.lock) * (Math.abs(ds) / speed);
   const steer = p.steer + Math.max(-swing, Math.min(swing, aim - p.steer)), mean = (p.steer + steer) / 2, dh = (ds * Math.tan(mean)) / v.wheelbase, h = p.h + dh / 2;
   const next = { x: p.x + Math.cos(h) * ds, y: p.y + Math.sin(h) * ds, h: p.h + dh, steer, tail: p.h + dh };
-  if (v.trailer) { const t = v.trailer, a = h - p.tail; next.tail = p.tail + (ds * Math.sin(a) - dh * t.hitch * Math.cos(a)) / t.wheelbase; }
+  if (v.trailer) { // By the heading of the trailer halfway along the step.
+    const t = v.trailer, by = (a: number) => (ds * Math.sin(a) - dh * t.hitch * Math.cos(a)) / t.wheelbase, a = h - p.tail; next.tail = p.tail + by(a - by(a) / 2); }
   return next;
 }
 /** The angle between a tractor and its trailer (degrees). */
@@ -56,6 +57,24 @@ export function wheels(v: Vehicle, p: Pose): Pt[][] {
   return [main, quad(k.x, k.y, p.tail, -t.wheelbase, 0, v.width / 2)];
 }
 export const shape = (ring: readonly Pt[]): Polygon => polygon([...ring]);
+
+/** A vehicle seen from above: the outline of each body, its tires with the front pair turned as they are steered, and lines for the cab and windows. */
+export interface PlanView { outline: Pt[][]; tires: Pt[][]; lines: Pt[][]; /** The middle of it. */ at: Pt }
+/** How a vehicle is drawn, not standards (m): tires, how far a cab reaches behind the front wheels, and the longest vehicle drawn as a car. */
+const LOOK = { tire: [1, 0.3], small: [0.65, 0.2], cab: 1, car: 6 };
+export function planView(v: Vehicle, p: Pose): PlanView {
+  const c = Math.cos(p.h), s = Math.sin(p.h), half = v.width / 2, front = v.wheelbase + v.front, back = v.trailer ? -v.trailer.hitch : front - v.length, on = (u: number, w: number) => pt(p.x + u * c - w * s, p.y + u * s + w * c);
+  const [long, wide] = v.length <= LOOK.car ? LOOK.small : LOOK.tire, tire = (q: Pt, h: number) => quad(q.x, q.y, h, -long! / 2, long! / 2, wide! / 2), side = half - wide! / 2, across = (u: number, w: number) => [on(u, w), on(u, -w)];
+  const tires = [side, -side].flatMap((w) => [tire(on(v.wheelbase, w), p.h + p.steer), tire(on(0, w), p.h)]);
+  const lines = v.length <= LOOK.car ? [across(v.wheelbase - 0.1, 0.85 * half), across(v.wheelbase - 0.75, 0.7 * half), across(back + 1.4, 0.7 * half), across(back + 0.7, 0.85 * half)] : [across(v.wheelbase - LOOK.cab, half), across(front - 0.5, 0.85 * half)];
+  if (v.trailer) { const k = hitchOf(v, p), tc = Math.cos(p.tail), ts = Math.sin(p.tail), t = v.trailer; tires.push(...[side, -side].map((w) => tire(pt(k.x - t.wheelbase * tc - w * ts, k.y - t.wheelbase * ts + w * tc), p.tail))); }
+  return { outline: bodies(v, p), tires, lines, at: on((front + back) / 2, 0) };
+}
+/** The line each wheel leaves along a drive: the front pair, and the rear pair with those of a trailer. */
+export function wheelTracks(v: Vehicle, poses: readonly Pose[]): { front: Pt[][]; rear: Pt[][] } {
+  const at = poses.map((p) => wheels(v, p)), line = (body: number, corner: number) => at.map((w) => w[body]![corner]!);
+  return { front: [line(0, 0), line(0, 3)], rear: [line(0, 1), line(0, 2), ...(v.trailer ? [line(1, 1), line(1, 2)] : [])] };
+}
 
 /** Circles at full lock round one centre (m): the inside rear wheel, the outside front wheel (curb to curb) and the outside front corner (wall to wall). */
 export function lockCircles(v: Vehicle): { inside: number; curb: number; wall: number } {

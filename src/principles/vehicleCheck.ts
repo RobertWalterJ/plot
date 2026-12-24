@@ -8,8 +8,8 @@
 import { pt, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
 import { planCheck, type Level, type LimitRow, type PlanCheck } from './limits.ts';
-import { driveTo, drove, fieldOf, roomer, startsAt, type Drive, type Field, type TurnGoal, type TurnLimits, type TurnSite } from './turningSearch.ts';
-import { bodies, shape, wheels, type Pose } from './vehiclePath.ts';
+import { driveTo, drove, fieldOf, roomer, startsAt, type Drive, type Failed, type Field, type TurnGoal, type TurnLimits, type TurnSite } from './turningSearch.ts';
+import { bodies, planView, shape, wheels, wheelTracks, type PlanView, type Pose } from './vehiclePath.ts';
 import type { TestVehicle, TurnRules, VehicleUse } from './vehicles.ts';
 
 export interface TurnTask {
@@ -38,6 +38,8 @@ export interface TurnResult {
   id: string; use: VehicleUse; level: Level; check: PlanCheck;
   /** Path of the middle of the rear wheels, with the reversing parts again on their own, and the ground the body and the wheels cover. */
   path: Pt[]; back: Pt[][]; body: Polygon[]; wheels: Polygon[];
+  /** The line each wheel leaves, and the vehicle from above where it starts, stops and ends. */
+  tracks: { front: Pt[][]; rear: Pt[][] }; stands: { name: string; view: PlanView }[]; vehicle: string;
   /** Where it is tightest, or where it is stopped. */
   spot: Pt | null; clear: number | null;
 }
@@ -49,23 +51,32 @@ const SHORT = [0.5, 1, 1.5, 2];
 /** Room measured on the search grid is good to about this much (m). */
 const FINE = 0.05;
 
-interface Trip { poses: Pose[]; reverses: number[] }
+interface Trip { poses: Pose[]; reverses: number[]; /** The place in `poses` of each stop. */ stops: number[] }
 type Tried = { trip: Trip } | { last: Pose | null; limit: boolean; at: number };
 
 function drive(f: Field, v: TestVehicle, goals: readonly TurnGoal[], lim: TurnLimits, gap: number): Tried {
-  let from = startsAt(v.vehicle, f.site), left = lim.times;
-  const poses: Pose[] = [], reverses: number[] = [];
+  let from = startsAt(v.vehicle, f.site), left = lim.times, was: Drive | null = null as Drive | null;
+  const poses: Pose[] = [], reverses: number[] = [], stops: number[] = [];
   for (const [i, g] of goals.entries()) {
-    const r = driveTo(f, v.vehicle, from, g, { ...lim, times: left }, gap);
+    let r: Drive | Failed = driveTo(f, v.vehicle, from, g, { ...lim, times: left }, gap);
+    // No way out of that stop: try others.
+    if (!drove(r) && was?.others) for (const a of was.others()) {
+      const spare: number = left + was.reverses.length - a.reverses.length, again: Drive | Failed = spare < 0 ? r : driveTo(f, v.vehicle, [a.poses.at(-1)!], g, { ...lim, times: spare }, gap);
+      if (!drove(again)) continue;
+      poses.splice(-was.poses.length, was.poses.length, ...a.poses); reverses.splice(reverses.length - was.reverses.length, was.reverses.length, ...a.reverses); left = spare; stops[stops.length - 1] = poses.length - 1; r = again;
+      break;
+    }
     if (!drove(r)) return { last: r.last, limit: r.limit, at: i };
-    poses.push(...(r as Drive).poses); reverses.push(...r.reverses); left -= r.reverses.length;
+    was = r;
+    poses.push(...r.poses); reverses.push(...r.reverses); left -= r.reverses.length;
     from = [r.poses.at(-1)!];
+    if (g.kind !== 'out') stops.push(poses.length - 1);
   }
-  return { trip: { poses, reverses } };
+  return { trip: { poses, reverses, stops } };
 }
 
 /** The ground covered by a drive, and its line, with the reversing parts apart. */
-function drawn(v: TestVehicle, t: Trip): Pick<TurnResult, 'path' | 'back' | 'body' | 'wheels'> {
+function drawn(v: TestVehicle, t: Trip): Pick<TurnResult, 'path' | 'back' | 'body' | 'wheels' | 'tracks' | 'stands'> {
   const swept = (rings: (p: Pose) => Pt[][]) => union(t.poses.slice(1).flatMap((p, i) => { const was = rings(t.poses[i]!); return rings(p).map((r, k) => shape(convexHull([...r, ...was[k]!]))); })), back: Pt[][] = [];
   let open = false;
   for (let i = 1; i < t.poses.length; i++) {
@@ -73,7 +84,8 @@ function drawn(v: TestVehicle, t: Trip): Pick<TurnResult, 'path' | 'back' | 'bod
     if (away) { if (!open) back.push([pt(a.x, a.y)]); back.at(-1)!.push(pt(b.x, b.y)); }
     open = away;
   }
-  return { path: t.poses.map((p) => pt(p.x, p.y)), back, body: swept((p) => bodies(v.vehicle, p)), wheels: swept((p) => wheels(v.vehicle, p)) };
+  const last = t.poses.length - 1, stands = [{ name: 'Start', view: planView(v.vehicle, t.poses[0]!) }, ...t.stops.filter((i) => i < last).map((i) => ({ name: 'Stop', view: planView(v.vehicle, t.poses[i]!) })), { name: t.stops.includes(last) ? 'Stop' : 'End', view: planView(v.vehicle, t.poses[last]!) }];
+  return { stands, tracks: wheelTracks(v.vehicle, t.poses), path: t.poses.map((p) => pt(p.x, p.y)), back, body: swept((p) => bodies(v.vehicle, p)), wheels: swept((p) => wheels(v.vehicle, p)) };
 }
 /** The tightest place of a drive: how much room there is, and where. */
 function tightest(f: Field, v: TestVehicle, t: Trip): { clear: number; at: Pt; wheels: boolean } {
@@ -86,7 +98,7 @@ function tightest(f: Field, v: TestVehicle, t: Trip): { clear: number; at: Pt; w
 /** One vehicle on its way in and out. */
 function testTask(q: TurnQuery, task: TurnTask, v: TestVehicle, rules: TurnRules, solids: readonly Polygon[]): TurnResult {
   const gapRow = rules.design('gap'), gap = gapRow.value, mostRow = rules.town('most') ?? rules.design('reverse.most'), timesRow = rules.town('times') ?? rules.design('reverse.times'), roadRow = rules.town('road'), turnRow = rules.town('turning');
-  const truck = task.use === 'waste', name = v.name, none = { path: [], back: [], body: [], wheels: [], spot: null, clear: null };
+  const truck = task.use === 'waste', name = v.name, none = { path: [], back: [], body: [], wheels: [], tracks: { front: [], rear: [] }, stands: [], vehicle: name, spot: null, clear: null };
   const say = (level: Level, row: LimitRow, text: string, more: Partial<TurnResult> = {}): TurnResult => ({ id: task.id, use: task.use, level, check: planCheck(task.id, task.label, level, row, text), ...none, ...more });
   if (task.skip) return say('ask', gapRow, task.skip);
   if (task.room && (v.vehicle.length > task.room.length + 0.25 || v.vehicle.width > task.room.width)) return say('stop', gapRow, `${name}: it is ${n1(v.vehicle.length)} m by ${n1(v.vehicle.width)} m and the space is ${n1(task.room.length)} m by ${n1(task.room.width)} m.`);
@@ -117,10 +129,12 @@ function testTask(q: TurnQuery, task: TurnTask, v: TestVehicle, rules: TurnRules
       return far <= q.deadEnd.value ? finish(into.trip, q.deadEnd, risk ? 'warn' : 'fine', `${v.standIn ? `${v.standIn} ` : ''}It gets in ${n1(far)} m and reverses out: a turnaround is asked for past ${n1(q.deadEnd.value)} m. `) : finish(into.trip, q.deadEnd, 'stop', `it gets in ${n1(far)} m but cannot turn around, and a dead end longer than ${n1(q.deadEnd.value)} m needs a turnaround. `);
     }
   }
-  const far: TurnLimits = { reverse: 60, times: 3, turning: true, speed }, longer = drive(f, v, ways, far, 0);
+  const far: TurnLimits = { reverse: 60, times: 3, turning: true, speed, moves: 200_000 }, longer = drive(f, v, ways, far, 0);
   if (good(longer)) {
     const most = Math.max(...longer.trip.reverses, 0), many = longer.trip.reverses.length;
     if (most > lim.reverse) return finish(longer.trip, truck ? mostRow : rules.design('reverse.most'), 'stop', `it needs to reverse ${n1(most)} m, ${n1(most - lim.reverse)} m more than the ${n1(lim.reverse)} m allowed. `);
+    // The longer look found one within the limits after all.
+    if (lim.turning && many <= lim.times) return settle(longer.trip);
     if (!lim.turning) return finish(longer.trip, turnRow!, 'stop', 'it needs to turn while reversing, which is not allowed. ');
     return finish(longer.trip, truck ? timesRow : rules.design('reverse.times'), 'stop', `it needs ${many} reverse moves, and ${lim.times} ${lim.times === 1 ? 'is' : 'are'} allowed. `);
   }
@@ -134,7 +148,8 @@ function testTask(q: TurnQuery, task: TurnTask, v: TestVehicle, rules: TurnRules
     const squeezed = drive(f, v, ways, { ...far, over: true }, -less);
     if (!good(squeezed)) continue;
     const at = tightest(f, v, squeezed.trip);
-    return say('stop', gapRow, `${name}: it does not fit. It needs about ${n1(Math.max(0.1, gap - at.clear))} m more room at the marked place, ${at.wheels ? 'where its wheels leave the pavement' : 'where its body meets something solid'}.`, { ...drawn(v, squeezed.trip), spot: at.at, clear: at.clear });
+    const unsure = 'limit' in longer && longer.limit;
+    return say(unsure ? 'ask' : 'stop', gapRow, `${name}: no way was found in the room there is${unsure ? ', but not every way was tried' : ''}. One was found with about ${n1(Math.max(0.1, gap - at.clear))} m more room at the marked place, ${at.wheels ? 'where its wheels leave the pavement' : 'where its body meets something solid'}.${unsure ? ' A traffic engineer should look at it.' : ''}`, { ...drawn(v, squeezed.trip), spot: at.at, clear: at.clear });
   }
   const last = 'last' in tight ? tight.last : null, stuck = 'limit' in tight && tight.limit;
   return say(stuck ? 'ask' : 'stop', gapRow, stuck ? `${name}: no way was found in the moves tried, so this is not settled. A traffic engineer should look at it.` : `${name}: no way was found${'at' in tight && tight.at >= task.goals.length ? ' back out to the street' : ' to its stop'}, even with ${n1(SHORT.at(-1)!)} m less room kept beside it. The marked place is as far as it gets.`, last ? { spot: pt(last.x, last.y) } : {});

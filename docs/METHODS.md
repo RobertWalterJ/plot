@@ -200,7 +200,9 @@ Example: 60 stacked townhouses in Clarington at the guideline's 2.0 m2 indoor an
 
 Example: a vehicle with a 6.69 m wheelbase and 37.4 degrees of steering turns in 12.0 m curb to curb; its maker prints 11.99 m.
 
-**Against published results.** Of 51 corners in Toronto's Curb Radii guideline, 40 match to the whole metre and 11 differ by 1 m: 9 for the medium truck, where Plot's radius is the smaller, and 2 for the car, where it is the larger. The platform fire truck comes out 0.24 m larger wall to wall than its maker prints.
+4. The way found is driven again as a whole with the least steering, bending and length that keep it clear and end it in place. That drive replaces the first only where it passes the same tests. Reverses shorter than 3.1 m are left out where the drive works without them.
+
+**Against published results.** Of 51 corners in Toronto's Curb Radii guideline, 40 match to the whole metre and 11 differ by 1 m: 9 for the medium truck, where Plot's radius is the smaller, and 2 for the car, where it is the larger. The platform fire truck comes out 0.24 m larger wall to wall than its maker prints. The route search itself was tried on three printed corners for the medium truck: the least radius it manages is 0 to 1 m larger than printed, never smaller.
 
 **What it leaves out.** The turn off the street, slopes, other traffic, and a driver's preference for easier moves. The search does not try every way, so a fail means no way was found. A truck that sweeps close to a curb may read up to about 0.2 m wide or narrow of the true room. Sizes and limits not found are listed in OPEN_QUESTIONS Y58.
 

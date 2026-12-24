@@ -1224,8 +1224,9 @@ try {
     await ready();
     check(/Collection truck to waste/.test(await turned()) && /(Pass|At risk|Fails)\./.test(await turned()) && /planning check/i.test(await turned()), `the turning check drives the collection truck and says it is a planning check (${await pg.getByTestId('turning-status').innerText()})`);
     check((await pg.locator('[data-testid^="turning-show-"][aria-pressed="true"]').count()) === 1 && (await pg.getByTestId('turning-key').count()) === 1, 'one drive is shown on the plan with a key');
-    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/vehicle-turning.png` });
     await pg.getByText('Vehicles to test', { exact: true }).click();
+    check((await pg.getByTestId('vehicle-waste').getByTestId('vehicle-picture').isVisible()) && /m long/.test(await pg.getByTestId('vehicle-waste').getByTestId('vehicle-picture').evaluate((e) => e.textContent)), 'the vehicle used is drawn from above with its sizes');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/vehicle-turning.png` });
     await pg.getByTestId('vehicle-waste').getByText('Sizes', { exact: true }).click();
     await pg.getByTestId('vehicle-waste-wheelbase').fill('5');
     await pg.getByTestId('vehicle-waste-wheelbase').blur();
