@@ -1217,13 +1217,23 @@ try {
     await pg.getByTestId('amenity-place').selectOption('ground');
     await pg.waitForFunction(() => /ground floor/i.test(document.querySelector('[data-testid="amenity-indoor"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
     check(/ground floor/i.test(await pg.getByTestId('amenity-indoor').innerText()), 'the person chooses where the amenity rooms go');
+    // Waste containers are kept in the building, or outdoors where the person says so.
+    const kept = pg.getByTestId('waste-kept'), wasteCard = () => pg.getByTestId('card-waste').evaluate((e) => e.textContent), says = (re) => pg.waitForFunction((r) => new RegExp(r).test(document.querySelector('[data-testid="card-waste"]')?.textContent ?? ''), re, { timeout: 60000 }).catch(() => {});
+    await pg.getByTestId('card-waste').getByText('Waste collection and loading checks', { exact: true }).click();
+    await kept.selectOption('inside');
+    await says('Garbage room in the building');
+    check(/Garbage room in the building/.test(await wasteCard()) && /kept in the garbage room/.test(await wasteCard()), 'an apartment building keeps its waste containers in its garbage room, which is checked');
+    await kept.selectOption('outside');
+    await pg.waitForFunction(() => !/Garbage room in the building/.test(document.querySelector('[data-testid="card-waste"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+    check(!/Garbage room in the building/.test(await wasteCard()), 'the person can move the waste containers outdoors');
+    await kept.selectOption('');
     // Vehicles are driven through the block on request, in a worker, and the drive is drawn; an edited vehicle and a changed setting ask for a new check.
     const turned = () => pg.getByTestId('card-turning').evaluate((e) => e.textContent), ready = () => pg.waitForFunction(() => !/Checking|Not checked/.test(document.querySelector('[data-testid="turning-status"]')?.textContent ?? 'Checking'), null, { timeout: 120000 }).catch(() => {});
     await settled();
     check(/Not checked/.test(await pg.getByTestId('turning-status').innerText()), 'vehicle turning is not checked until it is asked for');
     await pg.getByTestId('turning-run').click();
     await ready();
-    check(/Collection truck to waste/.test(await turned()) && /(Pass|At risk|Fails)\./.test(await turned()) && /planning check/i.test(await turned()), `the turning check drives the collection truck and says it is a planning check (${await pg.getByTestId('turning-status').innerText()})`);
+    check(/Collection truck to (waste|the staging area)/.test(await turned()) && /(Pass|At risk|Fails)\./.test(await turned()) && /planning check/i.test(await turned()), `the turning check drives the collection truck and says it is a planning check (${await pg.getByTestId('turning-status').innerText()})`);
     check((await pg.locator('[data-testid^="turning-show-"][aria-pressed="true"]').count()) === 1 && (await pg.getByTestId('turning-key').count()) === 1, 'one drive is shown on the plan with a key');
     await pg.getByText('Vehicles to test', { exact: true }).click();
     check((await pg.getByTestId('vehicle-waste').getByTestId('vehicle-picture').isVisible()) && /m long/.test(await pg.getByTestId('vehicle-waste').getByTestId('vehicle-picture').evaluate((e) => e.textContent)), 'the vehicle used is drawn from above with its sizes');

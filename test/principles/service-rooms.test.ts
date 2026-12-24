@@ -16,7 +16,7 @@ const floor = (more: Partial<GroundInput> = {}, w = 60, d = 18): Omit<GroundInpu
   return { ground: { x0: 0, x1: w, y0: 0, y1: d }, stairs: f.stairs, rooms: f.rooms, core: null, spine: { y0: c.y0, y1: c.y1 }, shops: [], shopShare: 0.8, shopDoors: [], door: w / 2, rear: w / 2, home: 70, deepest: 10.2, loading: w / 2, ...more };
 };
 const input = (more: Partial<ServiceInput> = {}): ServiceInput => ({
-  town: 'toronto', homes: 110, storeys: 6, shops: false, garbage: { area: 40.6, source: 'City guide' }, below: true,
+  town: 'toronto', homes: 110, storeys: 6, shops: false, garbage: { area: 40.6, own: true, source: 'City guide' }, below: true,
   ground: floor(), loadingAt: (p) => 24 - p.y,
   roof: { x0: 0, x1: 60, y0: 3, y1: 18 }, lift: { x: 30, y: 9 }, tower: false, storey: 3, topFloor: 15, ...more,
 });
@@ -42,10 +42,19 @@ describe('lifts', () => {
 });
 
 describe('service rooms', () => {
-  it('has a garbage room only where the municipality gives its size', () => {
-    const sized = index.towns.filter((t) => garbageRoom(loadTown(t.id, 'waste'), 110)).map((t) => t.id);
-    expect(sized).toEqual(['toronto']);
-    expect(garbageRoom(loadTown('toronto', 'waste'), 110)!.area).toBeCloseTo(40.6, 6);
+  it('sizes the garbage room by the municipality, and by a named suggestion where it gives none', () => {
+    const own = index.towns.filter((t) => garbageRoom(loadTown(t.id, 'waste'), 110).own).map((t) => t.id).sort();
+    expect(own).toEqual(['richmond-hill', 'toronto']);
+    // 25 m2 for 50 homes, 0.26 for each of 60 more, and 1 m2 for every 100 homes for hazardous waste.
+    expect(garbageRoom(loadTown('toronto', 'waste'), 110).area).toBeCloseTo(41.7, 6);
+    // Table J-4 gives 55 m2 for 91 to 135 homes, 10 of them for bulky waste, which has a room of its own.
+    expect(garbageRoom(loadTown('richmond-hill', 'waste'), 110).area).toBe(45);
+    expect(garbageRoom(null, 110)).toMatchObject({ own: false });
+  });
+  it('draws a garbage room at the suggested size only where containers are kept in the building', () => {
+    const garbage = garbageRoom(null, 110);
+    expect(room(input({ garbage, town: null }), 'garbage')).toMatchObject({ area: null, basis: 'none' });
+    expect(room(input({ garbage, town: null, indoors: true }), 'garbage')).toMatchObject({ area: garbage.area, basis: 'suggestion' });
   });
   it('lists a room with no size found as not found, and never draws it', () => {
     for (const id of ['generator', 'firePump', 'electrical']) expect(room(input(), id)).toMatchObject({ area: null, basis: 'none' });

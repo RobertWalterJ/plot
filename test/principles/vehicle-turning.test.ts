@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { difference, intersection, pt, rect, totalArea, type Pt } from '../../src/geometry/index.ts';
 import { loadRuleset } from '../../src/rules/index.ts';
+import { apartmentBlock, apartmentParams } from '../../src/principles/apartmentBlock.ts';
+import { landscapeParams, plantingRoom } from '../../src/principles/blockLandscape.ts';
+import { shopsParams } from '../../src/principles/shopsBlock.ts';
+import { garbageRoom, wasteRules } from '../../src/principles/waste.ts';
 import { blockTurning, cleanTurning, winterOf, type BlockTurningQuery, type TurnBlock } from '../../src/principles/blockTurning.ts';
 import { driveTo, drove, fieldOf, startsAt, type Drive } from '../../src/principles/turningSearch.ts';
 import { steadiness } from '../../src/principles/turningSmooth.ts';
@@ -152,4 +156,14 @@ describe('winter snow', () => {
     expect([dry.winter, dry.short]).toEqual([20, 0]);
   });
   it('offers no space where the number asked for is not known', () => { expect(winterOf({ ...b, required: null }, town('toronto')).taken).toEqual([]); });
+});
+
+describe('collection at an apartment building', () => {
+  it('lets the front-end truck pull in going forward and leave with short reverses, on a layout Plot draws', () => {
+    const book = loadRuleset(JSON.parse(readFileSync(new URL('../../rulesets/waste-collection/toronto.json', import.meta.url), 'utf8'))), waste = wasteRules(book);
+    const lot = rect(0, 10, 100, 75), p = apartmentBlock({ block: lot, streets: [{ points: [pt(-100, 0), pt(200, 0)], width: 20 }], entries: [], homes: 78, shops: 0, params: apartmentParams(), shopsParams: shopsParams(), efficiency: 0.85, averageUnitArea: 75, shopShare: 0.6, waste, room: plantingRoom(landscapeParams(), {}, { every: 0 }), serviceTown: { id: 'toronto', garbage: (n) => garbageRoom(book, n) } })!;
+    expect(p.collection!.enclosures[0]!.inside).toBe(true);
+    const r = blockTurning(ask(block({ block: lot, room: p.collection!, parking: p.parking, stalls: p.stalls, loading: [p.loading!], solids: p.buildings.map((b) => b.polygon) }), { town: { id: 'toronto', name: 'Toronto' }, truck: { length: waste.value['truck.length'], own: true } }), town('toronto')).report.results;
+    for (const id of ['waste-1', 'loading-1']) expect(['fine', 'warn'], id).toContain(r.find((x) => x.id === id)!.level);
+  }, 120_000);
 });

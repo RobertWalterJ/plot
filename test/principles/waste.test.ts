@@ -7,7 +7,7 @@ import { apartmentBlock, apartmentParams } from '../../src/principles/apartmentB
 import { landscapeParams, plantingRoom } from '../../src/principles/blockLandscape.ts';
 import { shopsBlock, shopsParams } from '../../src/principles/shopsBlock.ts';
 import { townhouseBlock, townhouseFaults, townhouseParams, type TownhouseForm, type TownhousePlan } from '../../src/principles/townhouseBlock.ts';
-import { binsFor, wasteRules, type WasteRoom } from '../../src/principles/waste.ts';
+import { binsFor, wasteRules, type WasteRoom, garbageRoom } from '../../src/principles/waste.ts';
 import { checkWaste, loadingNeeds, loadsToDraw, wasteViolations, type WasteQuery } from '../../src/principles/wasteChecks.ts';
 
 // All blocks here are synthetic.
@@ -169,7 +169,7 @@ describe('waste staging areas', () => {
           const p = e.stage!;
           expect(p, `${w}x${d}`).not.toBeNull();
           seen++;
-          expect(totalArea(intersection([p], [...solid, ...c.pavement, e.pad]))).toBeLessThan(1e-2);
+          expect(totalArea(intersection([p], [...solid, ...c.pavement, ...(e.inside ? [] : [e.pad])]))).toBeLessThan(1e-2);
           expect(totalArea(difference([p, e.pad], paved))).toBeLessThan(1e-2);
           expect(totalArea(difference(e.bins, [e.pad]))).toBeLessThan(1e-3);
           expect(totalArea(intersection(e.bins, e.bulky ? [e.bulky] : []))).toBeLessThan(1e-3);
@@ -208,7 +208,7 @@ describe('room for collection behind shops and apartments', () => {
         expect(Math.abs(parts.reduce((s, q) => s + polygonArea(q), 0) - polygonArea(g.block))).toBeLessThan(1e-2);
         if (!c.enclosures.length) continue;
         through++;
-        expect(totalArea(intersection(c.pavement, [...p.stalls, ...p.buildings.map((b) => b.polygon), ...(p.loading ? [p.loading] : []), ...c.enclosures.map((e) => e.pad)]))).toBeLessThan(1e-2);
+        expect(totalArea(intersection(c.pavement, [...p.stalls, ...p.buildings.map((b) => b.polygon), ...(p.loading && !c.indoor ? [p.loading] : []), ...c.enclosures.map((e) => e.pad)]))).toBeLessThan(1e-2);
         const t = check(c, { use: p === lots[0] ? 'shops' : 'apartment', homes: c.shared });
         expect(of(t, 'route')!.text).toMatch(/reaches/);
         expect(of(t, 'approach')!.status).toBe('meets');
@@ -223,5 +223,41 @@ describe('room for collection behind shops and apartments', () => {
     expect(1 + two.moreLoading!.length).toBe(2);
     expect(totalArea(intersection([two.loading!, ...two.moreLoading!], [...two.stalls, ...two.buildings.map((b) => b.polygon)]))).toBeLessThan(1e-3);
     expect(lay([]).loading).toBeNull();
+  });
+});
+
+describe('waste containers kept in an apartment building', () => {
+  const T = book('waste-collection/toronto'), r = wasteRules(T), room = plantingRoom(landscapeParams(), {}, { every: 0 });
+  const flats = (w: number, d: number, homes: number, waste?: 'inside' | 'outside', garbage = (n: number) => garbageRoom(T, n)) => apartmentBlock({ ...make(w, d, 0, 0.4, false), homes, shops: 0, params: apartmentParams(), shopsParams: S, efficiency: 0.85, averageUnitArea: 75, shopShare: 0.6, room, waste: r, serviceTown: { id: 'toronto', garbage }, ...(waste ? { edit: { waste } } : {}) })!;
+
+  it('keeps them in the garbage room where it fits, with a staging area beside the building and no enclosure', () => {
+    const p = flats(130, 65, 101), c = p.collection!, w = check(c, { rules: r, town: 'Toronto', use: 'apartment', homes: p.homes });
+    expect(c.indoor).toMatchObject({ own: true });
+    expect(c.indoor!.area!).toBeGreaterThanOrEqual(c.indoor!.need - 0.05);
+    expect(c.enclosures).toHaveLength(1);
+    expect(c.enclosures[0]).toMatchObject({ inside: true, bins: [], bulky: null });
+    for (const k of ['room', 'bins', 'staging', 'route']) expect(of(w, k)!.status, k).toBe('meets');
+    expect(of(w, 'roll')!.text).toContain('double door');
+    // The first loading space is in the bay the truck uses, clear of every parking space.
+    expect(totalArea(difference([p.loading!], c.pavement))).toBeLessThan(1e-2);
+    expect(totalArea(intersection([p.loading!, ...c.pavement], p.stalls))).toBeLessThan(1e-2);
+  });
+
+  it('uses outdoor enclosures where the ground floor has no room, and says so', () => {
+    const p = flats(130, 65, 101, undefined, () => ({ area: 5000, own: true, source: 'test' }));
+    expect(p.collection!.indoor).toBeUndefined();
+    expect(p.collection!.enclosures.length).toBeGreaterThan(0);
+    expect(p.notes.join(' ')).toContain('the ground floor has no room for them');
+  });
+
+  it('follows the person\'s own choice either way', () => {
+    expect(flats(130, 65, 101, 'outside').collection!.indoor).toBeUndefined();
+    expect(flats(80, 65, 62, 'inside').collection!.indoor).toBeDefined();
+  });
+
+  it('gives stacked townhouses outdoor enclosures always', () => {
+    const c = towns(make(110, 60), 'stackedTownhouse')!.collection!;
+    expect(c.indoor).toBeUndefined();
+    expect(c.enclosures.every((e) => !e.inside && e.bins.length)).toBe(true);
   });
 });

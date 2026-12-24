@@ -37,7 +37,7 @@ export function loadsToDraw(needs: readonly LoadNeed[] | null, plain: { length: 
 }
 
 export interface WasteCheck {
-  item: 'storageArea' | 'loadingStreet' | 'pending' | 'route' | 'width' | 'approach' | 'staging' | 'bins' | 'storage' | 'setout' | 'walk' | 'loading' | 'loadingHomes' | 'slope' | 'height' | 'separate';
+  item: 'storageArea' | 'loadingStreet' | 'pending' | 'route' | 'width' | 'approach' | 'staging' | 'bins' | 'room' | 'roll' | 'storage' | 'setout' | 'walk' | 'loading' | 'loadingHomes' | 'slope' | 'height' | 'separate';
   label: string;
   /** What was found, in plain words. */
   text: string;
@@ -99,10 +99,15 @@ export function checkWaste(q: WasteQuery): BlockWaste {
     checks.push({ item: 'setout', label: 'Waste set-out area', ...guide('home.setout.length'), status: spot ? 'below' : 'meets', text: spot ? `Not provided for ${some(spot, 'dwelling unit', 'dwelling units')}.` : `Provided for every dwelling unit${bySide ? `, ${bySide} of them at the public street` : ''}.` });
   }
   if (room.shared) {
-    const b = binsFor(room.shared, r, q.use === 'apartment'), held = room.enclosures.reduce((s, e) => s + e.bins.length, 0);
+    const b = binsFor(room.shared, r, q.use === 'apartment'), held = room.enclosures.reduce((s, e) => s + e.bins.length, 0), within = room.indoor;
     const need = [some(b.garbage, 'garbage container', 'garbage containers'), ...(b.recycling ? [some(b.recycling, 'recycling container', 'recycling containers')] : []), ...(b.carts ? [`${some(b.carts, 'recycling cart', 'recycling carts')}`] : [])].join(', ');
-    checks.push({ item: 'bins', label: 'Waste containers', ...guide(q.use === 'apartment' ? 'shared.compacted' : 'shared.garbage'), status: held >= b.lifted ? 'meets' : 'below', text: `${some(room.shared, 'dwelling unit requires', 'dwelling units require')} ${need}${q.use === 'apartment' ? ', with garbage compacted' : ''}.${held < b.lifted ? ` The enclosures hold ${held} of ${b.lifted} containers.` : ''}` });
-    if (room.enclosures.length && q.doors.length) {
+    checks.push({ item: 'bins', label: 'Waste containers', ...guide(q.use === 'apartment' ? 'shared.compacted' : 'shared.garbage'), status: within || held >= b.lifted ? 'meets' : 'below', text: `${some(room.shared, 'dwelling unit requires', 'dwelling units require')} ${need}${q.use === 'apartment' ? ', with garbage compacted' : ''}.${within ? ' They are kept in the garbage room.' : held < b.lifted ? ` The enclosures hold ${held} of ${b.lifted} containers.` : ''}` });
+    if (within) {
+      const fits = within.area !== null && within.area >= within.need - 0.05, from = { basis: within.own ? 'guideline' as const : 'none' as const, source: within.source, ...(within.url ? { url: within.url } : {}) };
+      checks.push({ item: 'room', label: 'Garbage room in the building', ...from, status: fits ? (within.own ? 'meets' : 'note') : 'below', text: `${within.area === null ? 'The ground floor has no room for it' : `${n1(within.area)} m\u00b2 provided`}, ${n1(within.need)} m\u00b2 ${within.own ? 'minimum' : 'suggested'}, for the containers and a compactor.${within.own ? '' : ' No size was found for this municipality, so Plot suggests Toronto\u2019s. Confirm with the collector.'}` });
+      if (within.away !== null) checks.push({ item: 'roll', label: 'Route for containers', basis: 'none', source: 'Plot design default', status: 'note', text: `From the garbage room along the service corridor to a double door ${within.away < 0.5 ? 'at' : `${n1(within.away)} m from`} the staging area. Building staff move the containers on collection day.` });
+    }
+    if (!within && room.enclosures.length && q.doors.length) {
       // Along the lanes and walks, which run square to each other.
       const far = Math.max(...q.doors.map((d) => Math.min(...room.enclosures.map((e) => { const x = d.x - e.face.x, y = d.y - e.face.y; return Math.abs(x * room.axis.x + y * room.axis.y) + Math.abs(-x * room.axis.y + y * room.axis.x); }))));
       checks.push({ item: 'walk', label: 'Walking distance to waste containers', ...guide('walk.most'), status: far <= v['walk.most'] ? 'meets' : 'below', text: `${Math.round(far)} m from the farthest entrance, ${n1(v['walk.most'])} m maximum.` });
@@ -110,7 +115,7 @@ export function checkWaste(q: WasteQuery): BlockWaste {
   }
   const store = q.homes ? r.storage?.(q.homes) : null;
   if (store && store.value > 0 && room.shared) {
-    const area = room.enclosures.reduce((s, e) => s + polygonArea(e.pad), 0), ok = area >= store.value - 1e-6;
+    const area = room.indoor ? room.indoor.area ?? 0 : room.enclosures.reduce((s, e) => s + polygonArea(e.pad), 0), ok = area >= store.value - 1e-6;
     checks.push({ item: 'storageArea', label: 'Waste storage area, total', basis: 'by-law', source: `${store.citation.document}, ${store.citation.clause}`, ...(store.citation.url ? { url: store.citation.url } : {}), status: ok ? 'meets' : 'below', text: `${n1(area)} m\u00b2 provided, ${n1(store.value)} m\u00b2 minimum.`,
       ...(ok ? {} : { violation: { ruleId: store.ruleId, citation: store.citation, comparator: 'min' as const, unit: 'm2' as const, required: store.value, provided: area, delta: area - store.value } }) });
   }
@@ -119,7 +124,7 @@ export function checkWaste(q: WasteQuery): BlockWaste {
     checks.push({ item: 'approach', label: 'Straight approach to waste containers', ...guide('approach.length'), status: run >= want - 0.05 ? 'meets' : 'below', text: `${n1(run)} m unobstructed, ${n1(want)} m minimum.` });
   }
   if (room.shared && room.enclosures.length) {
-    const lifted = room.enclosures.reduce((s, e) => s + e.bins.length, 0), { need, own, unsure } = r.stage(room.shared, lifted, room.enclosures.length), got = room.enclosures.reduce((s, e) => s + (e.stage ? polygonArea(e.stage) : 0), 0), short = got < need.value - 0.05;
+    const lifted = room.indoor ? binsFor(room.shared, r, true).lifted : room.enclosures.reduce((s, e) => s + e.bins.length, 0), { need, own, unsure } = r.stage(room.shared, lifted, room.enclosures.length), got = room.enclosures.reduce((s, e) => s + (e.stage ? polygonArea(e.stage) : 0), 0), short = got < need.value - 0.05;
     const from = own ? '' : unsure ? ` ${q.town ?? 'The municipality'} asks for ${n1(unsure.value)} m\u00b2, not confirmed as in force (${unsure.citation.document}, ${unsure.citation.clause}). Plot uses Toronto's size.` : ` ${q.town ? `No size was found for ${q.town}` : 'No municipality is selected'}, so Plot suggests Toronto's. Confirm with the collector.`;
     checks.push({ item: 'staging', label: 'Waste staging area', basis: own ? 'guideline' : unsure ? 'draft' : 'none', source: `${need.citation.document}, ${need.citation.clause}`, ...(need.citation.url ? { url: need.citation.url } : {}), status: own ? (short ? 'below' : 'meets') : 'note',
       text: `${need.value ? `${got ? `${n1(got)} m\u00b2 provided in front of the truck` : 'Not provided'}, ${n1(need.value)} m\u00b2 ${own ? 'minimum' : 'suggested'}.` : 'None required at this size.'}${from}` });

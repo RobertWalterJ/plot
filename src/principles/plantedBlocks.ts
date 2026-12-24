@@ -34,7 +34,7 @@ const took = (a: { spaces: number; homes: number; floor: number } | null, b: { s
 type Ground = { block: Polygon; streets: readonly BesideStreet[] };
 
 const planted = <T extends { yard: Polygon[]; walkways: Polygon[] }>(g: Ground, use: LandscapeUse, r: PlantingRules, plan: T, lay: Parameters<typeof planLandscape>[0]['lay'], more: { homes: number; shops: boolean; green?: Parameters<typeof planLandscape>[0]['green']; shared?: Parameters<typeof planLandscape>[0]['shared']; rowsOnly?: boolean }, room?: WasteRoom): BlockLandscape =>
-  planLandscape({ block: g.block, use, streets: g.streets, params: r.params, town: r.town, ...(r.utility ? { utility: r.utility } : {}), lay: { ...lay, ...(room?.enclosures.length ? { waste: room.enclosures[0]!.pad } : {}) }, ...more });
+  planLandscape({ block: g.block, use, streets: g.streets, params: r.params, town: r.town, ...(r.utility ? { utility: r.utility } : {}), lay: { ...lay, ...(room?.enclosures[0] && !room.enclosures[0].inside ? { waste: room.enclosures[0].pad } : {}) }, ...more });
 /** The plan with the open land and walks the planting left it. */
 const withLand = <T extends { yard: Polygon[]; walkways: Polygon[] }>(plan: T, land: BlockLandscape): T => ({ ...plan, yard: land.yard, walkways: land.walkways });
 

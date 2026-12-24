@@ -13,7 +13,7 @@ import type { TruckSize } from './truckRoute.ts';
 
 export const WASTE_DEFAULTS: LoadedRuleset = loadRuleset(data);
 
-const KEYS = ['route.width', 'route.radius', 'route.slope', 'route.reverse', 'route.clear', 'route.clearBins', 'turn.head', 'turn.width', 'turn.circle', 'truck.length', 'truck.width', 'home.storage.length', 'home.storage.width', 'home.setout.length', 'home.setout.width', 'home.reach', 'stage.depth', 'shared.garbage', 'shared.compacted', 'shared.recycling', 'shared.carts', 'shared.cartsUnder', 'enclosure.width', 'enclosure.depth', 'enclosure.bulky', 'enclosure.apron', 'enclosure.bins', 'approach.length', 'approach.slope', 'walk.most'] as const;
+const KEYS = ['route.width', 'route.radius', 'route.slope', 'route.reverse', 'route.clear', 'route.clearBins', 'turn.head', 'turn.width', 'turn.circle', 'truck.length', 'truck.width', 'home.storage.length', 'home.storage.width', 'home.setout.length', 'home.setout.width', 'home.reach', 'stage.depth', 'bay.length', 'corner', 'shared.garbage', 'shared.compacted', 'shared.recycling', 'shared.carts', 'shared.cartsUnder', 'enclosure.width', 'enclosure.depth', 'enclosure.bulky', 'enclosure.apron', 'enclosure.bins', 'approach.length', 'approach.slope', 'walk.most'] as const;
 export type WasteKey = (typeof KEYS)[number];
 export interface WasteRules {
   value: Record<WasteKey, number>;
@@ -82,12 +82,16 @@ export interface Enclosure {
   /** Where the front of the truck stops, at the staging area or the gates, and the way it faces there. */
   face: Pt;
   heading: Pt;
+  /** Containers are kept in the building and rolled out on collection day: `pad` is then the staging area, with no walls round it. */
+  inside?: true;
 }
 /** What a layout leaves for collection. */
 export interface WasteRoom {
   homes: HomeBins[];
   /** Homes that share bins. */
   shared: number;
+  /** The garbage room in the building, where containers are kept there: its size drawn and asked for (m2), and from its door to the staging area (m). */
+  indoor?: { area: number | null; need: number; own: boolean; source: string; url?: string; away: number | null };
   enclosures: Enclosure[];
   /** The pavement the truck may use, and where it comes in. */
   pavement: Polygon[];
@@ -98,11 +102,9 @@ export interface WasteRoom {
   width: number;
 }
 
-/** The garbage room the municipality asks for in an apartment building (m2), and where it says so; null where it gives none. */
-export function garbageRoom(town: LoadedRuleset | null, homes: number): { area: number; source: string; url?: string } | null {
-  if (!town?.rules.has('waste.room.first') || !town.rules.has('waste.room.each')) return null;
-  const first = resolveIfApplicable(town, 'waste.room.first', { homes }), each = resolveIfApplicable(town, 'waste.room.each', { homes });
-  return first && each ? { area: first.value + Math.max(0, homes - FIRST_HOMES) * each.value, source: `${first.citation.document}, ${first.citation.clause}`, ...(first.citation.url ? { url: first.citation.url } : {}) } : null;
+/** The garbage room in an apartment building (m2): the municipality's own size where it gives one in force, else a suggestion. */
+export interface GarbageRoom { area: number; own: boolean; source: string; url?: string }
+export function garbageRoom(town: LoadedRuleset | null, homes: number): GarbageRoom {
+  const rule = town?.rules.get('waste.room.area')?.rule, theirs = rule && rule.status !== 'open-question' ? resolveIfApplicable(town!, 'waste.room.area', { homes }) : null, r = theirs ?? resolveIfApplicable(WASTE_DEFAULTS, 'design.waste.room.area', { homes })!;
+  return { area: r.value, own: !!theirs, source: `${r.citation.document}, ${r.citation.clause}`, ...(r.citation.url ? { url: r.citation.url } : {}) };
 }
-/** Homes the first part of a garbage room serves, in the one municipality's rule read so far. */
-const FIRST_HOMES = 50;

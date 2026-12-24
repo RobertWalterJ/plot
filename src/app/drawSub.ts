@@ -719,7 +719,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) for (const t of [b.flats, b.town]) if (t?.garage) drawGarage(g, t.garage, v, C);
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) {
     for (const lot of [b.shops, b.flats, b.plan]) if (lot) for (const p of [...(lot.loading ? [lot.loading] : []), ...(lot.moreLoading ?? [])]) drawName(g, p, 'LOADING', v, C);
-    for (const e of b.waste?.room.enclosures ?? []) { drawName(g, e.pad, 'WASTE', v, C, true); if (e.stage) drawName(g, e.stage, 'STAGING', v, C); }
+    for (const e of b.waste?.room.enclosures ?? []) { if (!e.inside) drawName(g, e.pad, 'WASTE', v, C, true); if (e.stage) drawName(g, e.stage, 'STAGING', v, C); }
   }
   if (v.scale >= DEFAULTS.doorScale) for (const b of inside) { if (b.waste) drawWaste(g, b.waste, v, C); if (b.services) drawServices(g, b.services, v, C); }
 

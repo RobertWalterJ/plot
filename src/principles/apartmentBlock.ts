@@ -146,14 +146,36 @@ const BESIDE = 1;
 
 /** Lay an apartment block out. Null where the block is on no street, or no building fits with its parking. */
 export function apartmentBlock(q: ApartmentInput): ApartmentPlan | null {
-  const plain = layFlats(q, 0);
-  if (!q.below || (plain && plain.homes >= q.homes)) return plain;
-  // Room kept for the ramp beside a building at the back may let it be built at all.
-  const kept = layFlats(q, q.below['ramp.width'] + 2 * q.below['ramp.wall'] + RAMP_PLAY);
-  return kept && (!plain || kept.homes > plain.homes) ? kept : plain;
+  const asked = q.edit?.waste;
+  if (!q.waste || !q.serviceTown || asked === 'outside') return flatsWith(q, false);
+  // Containers belong in the building. They go outside where its ground floor has no room for them, or the truck bay beside it costs homes an enclosure would not.
+  const inside = flatsWith(q, true), roomy = !!inside && !inside.service.plan.left.includes('garbage'), served = (p: ApartmentPlan) => !!p.collection?.enclosures.length;
+  if (asked === 'inside' || (inside && roomy && served(inside) && inside.homes >= q.homes)) return inside;
+  const outside = flatsWith(q, false), worth = (p: ApartmentPlan) => p.homes * (served(p) ? 1 : 1 - ROUTE_COST);
+  if (!inside || !outside) return inside ?? outside;
+  if (roomy && worth(inside) >= worth(outside) * (1 - INSIDE_COST)) return inside;
+  return { ...outside, notes: [...outside.notes, roomy ? `Waste containers are kept outdoors: a truck bay beside the building would cost ${outside.homes - inside.homes > 0 ? `${outside.homes - inside.homes} homes` : 'the way through for the truck'}.` : 'Waste containers are kept outdoors: the ground floor has no room for them.'] };
+}
+/** The share of the homes that keeping waste containers in the building may cost before they go outdoors: a design choice, not a standard. */
+const INSIDE_COST = 0.1;
+
+function flatsWith(q: ApartmentInput, inside: boolean): ApartmentPlan | null {
+  const plain = layFlats(q, 0, inside);
+  // A ramp off the parking comes before one off another street, which cuts through the open land behind the buildings.
+  const aside = !!plain?.garage?.ramp.drive;
+  if (!q.below || (plain && plain.homes >= q.homes && !aside)) return plain;
+  // Room kept for the ramp beside a building at the back may let it be built at all. The bay for bulky items beside an outdoor enclosure stands there too.
+  const v = inside ? undefined : q.waste?.value, bulky = v ? (v['enclosure.bulky'] * v['enclosure.width']) / v['enclosure.depth'] : 0;
+  const kept = layFlats(q, q.below['ramp.width'] + 2 * q.below['ramp.wall'] + bulky + RAMP_PLAY, inside);
+  if (kept && (!plain || kept.homes > plain.homes || (aside && !kept.garage?.ramp.drive && kept.homes >= plain.homes * (1 - RAMP_COST)))) return kept;
+  if (!plain || !aside) return plain;
+  const lost = kept && !kept.garage?.ramp.drive ? plain.homes - kept.homes : 0;
+  return { ...plain, notes: [...plain.notes, lost > 0 ? `The garage ramp comes off another street: one off the parking would cost ${lost} homes.` : 'The garage ramp comes off a street: there is no room for one off the parking.'] };
 }
 /** Play in where the ramp stands, so the search for its place finds one (m). */
 const RAMP_PLAY = 2;
+/** The share of the homes that a ramp off the parking may cost before one off another street is used: a design choice, not a standard. */
+const RAMP_COST = 0.1;
 /** A building this size needs a fire route by law, so a layout a truck drives through comes first until it takes this share of the homes. */
 const ROUTE_COST = 0.4;
 
@@ -176,7 +198,7 @@ function servesFront(k: Pick<PickupPlan, 'ramp'>, plan: ShopsPlan): boolean {
   return !!d && !d.shop && d.out.x * plan.frame.n.x + d.out.y * plan.frame.n.y < 0;
 }
 
-function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
+function layFlats(q: ApartmentInput, slot: number, indoors: boolean): ApartmentPlan | null {
   const p = q.params, each = q.averageUnitArea / q.efficiency, ground = q.shops / q.shopShare, perShop = q.shopsParams['parking.floor'], town = q.town ?? null, below = q.below ?? null;
   if (q.homes <= 0) return null;
   const street = streetsOn(q.block, q.streets, q.parking?.aisle ?? q.shopsParams['width.aisle'])[0];
@@ -213,7 +235,7 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
       const given = q.edit?.spaces;
       let extra = 0;
       const lay = (footprint: number) => { const need = asked * perHome + q.shops / perShop + (onStreet ? stops - 1 : stopTakes), shopsP = onStreet ? q.shopsParams : { ...q.shopsParams, 'width.walk': walkWide(asked) }; return shopsBlock({
-        block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: extra && given !== undefined ? { ...q.edit, spaces: given + extra } : q.edit, room: q.room, ...(below ? { trim: true } : {}), ...(reserved.length ? { ramp: reserved } : {}), ...(slot ? { slot } : {}), truckCost: ROUTE_COST, ...(q.loads ? { loads: q.loads } : {}), ...(q.corner ? { corner: q.corner } : {}), ...(q.waste ? { waste: { rules: q.waste, homes: asked } } : {}), floor: footprint,
+        block: q.block, streets: q.streets, entries: q.entries, parking: q.parking, edit: extra && given !== undefined ? { ...q.edit, spaces: given + extra } : q.edit, room: q.room, ...(below ? { trim: true } : {}), ...(reserved.length ? { ramp: reserved } : {}), ...(slot ? { slot } : {}), truckCost: ROUTE_COST, ...(q.loads ? { loads: q.loads } : {}), ...(q.corner ? { corner: q.corner } : {}), ...(q.waste ? { waste: { rules: q.waste, homes: asked, inside: indoors } } : {}), floor: footprint,
         params: { ...shopsP, 'setback.street': front, 'setback.houses': p.strip, 'depth.building': depth, 'width.unit': p['length.least'], 'parking.floor': footprint / need, 'corner.floor': 0 },
         bars: { longest: p['length.most'], apart: Math.max(of('distance', height)?.value ?? 0, p['distance.buildings']), clear: yard(heightOf(1, shopped)), shops: ground },
       }); };
@@ -314,7 +336,7 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
       // Service rooms go in the building with the largest ground floor.
       const grounds = floors.map((f) => { const g = f.filter((t) => t.from === 1).map((t) => t.box), all = { x0: Math.min(...g.map((b) => b.x0)), x1: Math.max(...g.map((b) => b.x1)), y0: Math.min(...g.map((b) => b.y0)), y1: Math.max(...g.map((b) => b.y1)) }; return boxArea(all) < g.reduce((s, b) => s + boxArea(b), 0) + 1 ? all : [...g].sort((a, b) => boxArea(b) - boxArea(a))[0]!; });
       const main = grounds.reduce((k, g, i) => (boxArea(g) > boxArea(grounds[k]!) + 1e-6 ? i : k), 0), base = grounds[main]!, typical = inside.floors.filter((f) => f.building === main), last = typical.at(-1), topTier = floors[main]!.reduce((x, t) => (t.to > x.to ? t : x)), midY = (base.y0 + base.y1) / 2;
-      const across = (p: { x: number; y: number }) => p.x * plan.frame.n.x + p.y * plan.frame.n.y, bays = [...(plan.loading ? [plan.loading] : []), ...(plan.moreLoading ?? [])].map((g) => g.outer.map((o) => inFrame(plan.frame, o)));
+      const across = (p: { x: number; y: number }) => p.x * plan.frame.n.x + p.y * plan.frame.n.y, byDoor = plan.collection?.enclosures.find((e) => e.inside)?.pad, bays = (byDoor ? [byDoor] : [...(plan.loading ? [plan.loading] : []), ...(plan.moreLoading ?? [])]).map((g) => g.outer.map((o) => inFrame(plan.frame, o)));
       // The rear entrance stays on the walk that was laid out to it.
       const atFrame = (p: { x: number; y: number }) => pt(plan.frame.a.x + plan.frame.u.x * p.x + plan.frame.n.x * p.y, plan.frame.a.y + plan.frame.u.y * p.x + plan.frame.n.y * p.y), walkNet = union(offset([...plan.walkways, ...plan.crossings.map((c) => c.polygon)], WALK_NEAR)), walkAt = (p: { x: number; y: number }) => walkNet.findIndex((w) => pointInPolygon(p, w));
       const floorOf = (i: number): Omit<GroundInput, 'wanted'> => {
@@ -328,7 +350,7 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
       const outside = (b: Box, side: 'x0' | 'x1' | 'y1') => totalArea(intersection([onGround(plan.frame, { x0: side === 'x0' ? b.x0 - GARDEN : side === 'x1' ? b.x1 : b.x0, x1: side === 'x0' ? b.x0 : side === 'x1' ? b.x1 + GARDEN : b.x1, y0: side === 'y1' ? b.y1 : b.y0, y1: side === 'y1' ? b.y1 + GARDEN : b.y1 })], plan.yard));
       const ends = rest1 ? (['x0', 'x1'] as const).map((s) => ({ s, open: outside(base, s) / (base.y1 - base.y0) })).sort((a, b) => b.open - a.open)[0]! : null, amenityAt = ends && ends.open > outside(base, 'y1') / (base.x1 - base.x0) ? base[ends.s] : undefined;
       const service = { building: main, ground: base, roof: topTier.box, ...serviceRooms({
-        town: q.serviceTown?.id ?? null, homes, storeys: reach, shops: !!plan.buildings[main]?.front, garbage: q.serviceTown?.garbage(homes) ?? null, below: !!garage, ground: { ...floorOf(main), ...(amenityAt !== undefined ? { amenityAt } : {}) }, loadingAt,
+        town: q.serviceTown?.id ?? null, homes, storeys: reach, shops: !!plan.buildings[main]?.front, garbage: q.serviceTown?.garbage(homes) ?? null, indoors, below: !!garage, ground: { ...floorOf(main), ...(amenityAt !== undefined ? { amenityAt } : {}) }, loadingAt,
         roof: topTier.box, lift: last?.lifts[0] ?? pt((base.x0 + base.x1) / 2, midY), tower: !!inside.cores[main]?.tower, storey: heightOf(2, false) - heightOf(1, false), topFloor: heightOf(reach - 1, shopped), ...(rest1 ? { amenity: rest1 } : {}), ...(q.building?.rooms ? { own: q.building.rooms } : {}),
       }) };
       // Another building with shops has a garbage room of its own for them.
@@ -359,9 +381,10 @@ function layFlats(q: ApartmentInput, slot: number): ApartmentPlan | null {
       const g1 = amenity?.garden, half1 = q.shopsParams['width.walk'] / 2, step = g1 ? intersection([polygon([[0, -half1], [STEP, -half1], [STEP, half1], [0, half1]].map(([d, k]) => pt(g1.at.x + g1.out.x * d! - g1.out.y * k!, g1.at.y + g1.out.y * d! + g1.out.x * k!)))], rest0.yard) : [];
       if (g1) entrances.push({ ...g1, kind: 'secondary' });
       const rest = { ...rest0, ...(step.length ? { yard: difference(rest0.yard, step), walkways: [...rest0.walkways, ...step] } : {}), doors, stalls: [...rest0.stalls, ...spare] };
+      const kept0 = ((r) => r && { need: r.area, own: r.own, source: r.source, ...(r.url ? { url: r.url } : {}) })(q.serviceTown?.garbage(homes)), garbageAt = service.rooms.find((r) => r.id === 'garbage' && r.box), away = byDoor && service.plan.out ? loadingAt!(service.plan.out) : null;
       best = {
         floors: inside.floors, floorChecks: inside.checks, cores: inside.cores, service, grounds: levels, entrances, ...(amenity ? { amenity } : {}), envelope: { used: floors.flat().reduce((s, t) => s + boxArea(t.box) * (t.to - t.from + 1), 0), room: envelope }, pickup: pickup && { ...pickup, needed, checks: stopChecks }, pickupChecks: stopChecks,
-        ...rest, ...(rest.collection ? { collection: { ...rest.collection, shared: homes } } : {}), buildings: plan.buildings.map((b) => ({ ...b, units: [b.polygon] })), storeys: reach, height: h, zone, zones, storeysMost: allowed, checks: figures,
+        ...rest, ...(rest.collection ? { collection: { ...rest.collection, shared: homes, ...(indoors && kept0 ? { indoor: { ...kept0, area: garbageAt?.area ?? null, away } } : {}) } } : {}), buildings: plan.buildings.map((b) => ({ ...b, units: [b.polygon] })), storeys: reach, height: h, zone, zones, storeysMost: allowed, checks: figures,
         tiers: floors.flatMap((f, building) => f.map((t: Tier) => ({ polygon: onGround(rest.frame, t.box as Box), from: t.from, to: t.to, building }))),
         ...(garage ? { garage, parking: union([...rest.parking, ...dug]), yard: difference(rest.yard, dug), islandTrees: rest.islandTrees.filter((t) => !dug.some((g) => pointInPolygon(t, g))) } : {}),
         homes, shops, surfaceNeeded, spacesNeeded: surfaceNeeded + under, notes: [],

@@ -93,6 +93,17 @@ describe('underground parking', () => {
       expect(below!.homes).toBeGreaterThan(surface!.homes * 1.3);
     }
   });
+  it('takes the ramp off the parking, not off a street behind, unless that costs too many homes, and then says so', () => {
+    // A street in front and a slanted one behind.
+    for (const [w, d1, d2, lane] of [[140, 95, 85, true], [150, 100, 90, true], [145, 85, 80, true], [125, 95, 85, false]] as const) {
+      const lean = ((d1 - d2) * 100) / w, block = polygon([pt(0, 10), pt(w, 10), pt(w, 10 + d2), pt(0, 10 + d1)]), streets = [{ points: [pt(-100, 0), pt(w + 100, 0)], width: 20 }, { points: [pt(-100, 20 + d1 + lean), pt(w + 100, 20 + d2 - lean)], width: 20 }];
+      const p = apartmentBlock(input({ block, entries: [], streets }, 260, { waste: wasteRules(), below: G }))!;
+      expect(p.garage, `${w}`).toBeDefined();
+      expect(!p.garage!.ramp.drive || p.notes.some((n) => /^The garage ramp comes off/.test(n)), `${w}`).toBe(true);
+      if (lane) expect(p.garage!.ramp.drive, `${w}`).toBeNull();
+      else expect(p.notes.some((n) => /^The garage ramp comes off another street: one off the parking would cost \d+ homes\.$/.test(n)), `${w}`).toBe(true);
+    }
+  });
   it('gives the ramp the length its depth and slopes ask for', () => {
     const depth = firstLevel(G), s = G['ramp.slope'] / 100, t = G['ramp.transitionSlope'] / 100;
     expect(rampLength(G, depth)).toBeCloseTo(2 * G['ramp.transition'] + (depth - 2 * G['ramp.transition'] * t) / s, 6);

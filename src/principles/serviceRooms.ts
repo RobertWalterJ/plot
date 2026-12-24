@@ -12,6 +12,7 @@ import type { Box } from './apartmentForm.ts';
 import { boxArea } from './apartmentForm.ts';
 import { coreRow, townRow } from './buildingCore.ts';
 import { amenityRow } from './amenity.ts';
+import type { GarbageRoom } from './waste.ts';
 import { planCheck, type LimitBasis, type LimitRow, type PlanCheck } from './limits.ts';
 
 export type RoomFloor = 'ground' | 'below' | 'roof';
@@ -26,7 +27,9 @@ export interface ServiceInput {
   town?: string | null;
   homes: number; storeys: number; shops: boolean;
   /** The municipality's garbage room (m2) and where it says so, where it gives one. */
-  garbage?: { area: number; source: string; url?: string } | null;
+  garbage?: GarbageRoom | null;
+  /** Waste containers are kept in the building, so it has a garbage room whether or not the municipality gives a size. */
+  indoors?: boolean;
   /** Whether there is a level below for bicycles and mechanical rooms. */
   below: boolean;
   /** The ground floor of the building: what stands on it, its shops, lobby door and loading. */
@@ -71,8 +74,8 @@ export function serviceRooms(q: ServiceInput): ServicePlan {
     const set = own[id];
     rooms.push({ id, label, floor, area: set ?? area, basis: set !== undefined ? 'set' : area === null ? 'none' : row!.basis, source: row?.source ?? '', ...(row?.url ? { url: row.url } : {}), ...(text ? { text } : {}) });
   };
-  const g = q.garbage, town = (k: string) => townRow(k, q.town);
-  add('garbage', 'Garbage room', 'ground', g ? { value: g.area, basis: 'guideline', source: g.source, ruleId: '', confirm: '', ...(g.url ? { url: g.url } : {}) } : null, g?.area ?? null, g ? undefined : 'This municipality gives no room size. Outdoor enclosures are drawn.');
+  const g = q.garbage?.own || q.indoors ? q.garbage : null, town = (k: string) => townRow(k, q.town);
+  add('garbage', 'Garbage room', 'ground', g ? { value: g.area, basis: g.own ? 'guideline' : 'suggestion', source: g.source, ruleId: '', confirm: '', ...(g.url ? { url: g.url } : {}) } : null, g?.area ?? null, !g ? 'This municipality gives no room size. Outdoor enclosures are drawn.' : g.own ? undefined : 'No size was found for this municipality, so Plot suggests Toronto\u2019s. Confirm with the collector.');
   add('bulk', 'Bulky waste room', 'ground', town('ground.bulk'));
   if (q.shops) add('shopGarbage', 'Garbage room for the shops', 'ground', town('ground.shopGarbage'));
   add('moving', 'Moving room', 'ground', town('ground.moving'));

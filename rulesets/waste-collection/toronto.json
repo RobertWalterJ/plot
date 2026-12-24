@@ -128,34 +128,26 @@
       "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
     },
     {
-      "id": "waste.room.first",
-      "title": "Waste room: first 50 homes",
+      "id": "waste.room.area",
+      "title": "Waste storage room in the building",
       "unit": "m2",
       "comparator": "min",
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes that share the bins."
+        }
+      ],
       "citation": {
         "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
         "clause": "PDF p. 27",
-        "text": "25 m2 for the first 50 homes, 0.26 m2 for each extra, 10 m2 for bulky items and 1 m2 for every 100 homes.",
+        "text": "25 m2 for the first 50 units, to hold the containers and the compactor, 0.26 m2 for each unit over 50, 1 m2 for every 100 units for hazardous waste and other programs, and 10 m2 for oversized items.",
         "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
       },
-      "value": 25,
+      "expr": "25 + max(0, homes - 50) * 0.26 + homes * 0.01",
       "status": "transcribed",
-      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
-    },
-    {
-      "id": "waste.room.each",
-      "title": "Waste room: each home past 50",
-      "unit": "m2",
-      "comparator": "min",
-      "citation": {
-        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
-        "clause": "PDF p. 27",
-        "text": "25 m2 for the first 50 homes, 0.26 m2 for each extra.",
-        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
-      },
-      "value": 0.26,
-      "status": "transcribed",
-      "notes": "Transcribed by a separate study in December 2026 and not yet checked again against the document."
+      "notes": "Read from the document's own text in December 2026. The 10 m2 for oversized items is a room of its own."
     },
     {
       "id": "waste.stage.area",

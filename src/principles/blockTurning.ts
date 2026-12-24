@@ -62,7 +62,7 @@ export function siteOf(b: TurnBlock): TurnSite | null {
 export function tasksOf(b: TurnBlock): TurnTask[] {
   const out: TurnTask[] = [], gates = b.room?.gates ?? [], away = (p: Pt) => Math.min(Infinity, ...gates.map((g) => gapOf(g.at, p))), many = (n: number, i: number) => (n > 1 ? ` ${i + 1}` : '');
   const rooms = b.room?.enclosures ?? [];
-  rooms.forEach((e, i) => out.push({ id: `waste-${i + 1}`, use: 'waste', label: `Collection truck to waste enclosure${many(rooms.length, i)}`, goals: [{ kind: 'face', at: e.face, heading: e.heading }] }));
+  rooms.forEach((e, i) => out.push({ id: `waste-${i + 1}`, use: 'waste', label: e.inside ? 'Collection truck to the staging area at the building' : `Collection truck to waste enclosure${many(rooms.length, i)}`, goals: [{ kind: 'face', at: e.face, heading: e.heading }] }));
   if (!rooms.length) b.pads.forEach((p, i) => out.push({ id: `pad-${i + 1}`, use: 'waste', label: `Collection truck to waste pad${many(b.pads.length, i)}`, goals: [{ kind: 'near', at: centroid(p.outer), within: BINS }] }));
   // Bins set out along a lane: the farthest from the street, then the farthest from that.
   const spots = (b.room?.homes ?? []).flatMap((h) => (h.at && !h.street ? [h.at] : [])), first = [...spots].sort((a, c) => away(c) - away(a))[0];

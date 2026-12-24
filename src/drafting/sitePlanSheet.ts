@@ -127,7 +127,7 @@ export interface SitePlanSheetInput {
   /** Waste collection: the middle of the truck's route, bin enclosures, and each home's set-out spot and storage; and loading spaces. */
   /** The fire route, and a transformer with its clear space. */
   services?: { fireRoute: Polygon[]; transformer?: { pad: Polygon; clear: Polygon } };
-  collection?: { route: Pt[]; enclosures: { pad: Polygon; bins: Polygon[]; /** Where containers wait on collection day. */ stage?: Polygon | null }[]; setouts: Polygon[]; storage: Polygon[]; loading: Polygon[] };
+  collection?: { route: Pt[]; enclosures: { pad: Polygon; bins: Polygon[]; /** Where containers wait on collection day. */ stage?: Polygon | null; inside?: true }[]; setouts: Polygon[]; storage: Polygon[]; loading: Polygon[] };
   /** An underground garage: its outline, and each ramp with an arrow down it. */
   garage?: { outline: Polygon[]; ramps: { open: Polygon; covered: Polygon; centre: Pt[]; lanes: { line: Pt[]; head: Pt[]; word: string; at: Pt }[]; middle: Pt; /** Width, slopes and curve, one line each. */ notes: string[] }[] };
   /** Pickup and drop-off: where vehicles stop, the level aisle of the accessible loading zone, and its curb ramp. */
@@ -442,7 +442,7 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
     if (loading.length) legend.add({ id: 'loading', label: 'LOADING SPACE', swatch: { kind: 'outline', layer: 'parkStalls' } });
     for (const e of enclosures) { for (const p of [...(e.stage ? [e.stage] : []), e.pad, ...e.bins]) s.polygon('sidewalks', p); }
     if (enclosures.some((e) => e.stage)) legend.add({ id: 'staging', label: 'WASTE STAGING AREA', swatch: { kind: 'outline', layer: 'sidewalks' } });
-    if (enclosures.length) legend.add({ id: 'bins', label: 'WASTE ENCLOSURE', swatch: { kind: 'outline', layer: 'sidewalks' } });
+    if (enclosures.some((e) => !e.inside)) legend.add({ id: 'bins', label: 'WASTE ENCLOSURE', swatch: { kind: 'outline', layer: 'sidewalks' } });
     for (const p of [...setouts, ...storage]) s.polygon('sidewalks', p);
     if (setouts.length) legend.add({ id: 'setout', label: 'WASTE SET-OUT AREA AND STORAGE', swatch: { kind: 'outline', layer: 'sidewalks' } });
     if (route.length > 1) { route.slice(1).forEach((p, i) => s.line('envelopes', route[i]!, p)); legend.add({ id: 'truck', label: 'COLLECTION VEHICLE ROUTE (DASHED)', swatch: { kind: 'outline', layer: 'envelopes' } }); }

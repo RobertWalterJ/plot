@@ -474,6 +474,28 @@
       "notes": "Toronto's size, used as a suggestion where a municipality gives none. Confirm with the collector."
     },
     {
+      "id": "design.waste.room.area",
+      "title": "Waste storage room in the building",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes that share the bins."
+        }
+      ],
+      "citation": {
+        "document": "City of Toronto, Requirements for Garbage, Recycling and Organics Collection Services for New Developments (May 2023)",
+        "clause": "p. 29 and 30, items 3 and 4",
+        "text": "Toronto's size, used as a suggestion where the municipality gives none: 25 m2 for the first 50 units, to hold the containers and the compactor, 0.26 m2 for each unit over 50, 1 m2 for every 100 units for hazardous waste and other programs, and 10 m2 for oversized items.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2022/05/97c6-SWMS-Development-Requirements.pdf"
+      },
+      "expr": "25 + max(0, homes - 50) * 0.26 + homes * 0.01",
+      "status": "transcribed",
+      "notes": "Toronto's size, used as a suggestion where a municipality gives none. Confirm with the collector."
+    },
+    {
       "id": "design.waste.stage.depth",
       "title": "Waste staging area: depth",
       "unit": "m",
@@ -486,6 +508,34 @@
       "value": 2.2,
       "status": "transcribed",
       "notes": "A Plot suggestion: change it if the collector says otherwise."
+    },
+    {
+      "id": "design.waste.bay.length",
+      "title": "Truck bay beside the building: length kept open",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot suggestion",
+        "clause": "Suggestion",
+        "text": "Pavement kept open in the row beside the building, from the cross aisle to the staging area, so a front-end truck pulls in from the aisle going forward."
+      },
+      "value": 30,
+      "status": "transcribed",
+      "notes": "Plot suggestion. Found with the turning check in December 2026 on whole layouts with Toronto's front-end truck: at 30 m most trucks pull in forward and leave with one reverse of about 9 m; at 24 m they do not."
+    },
+    {
+      "id": "design.waste.corner",
+      "title": "Curb radius where aisles meet on the collection route",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot suggestion",
+        "clause": "Suggestion",
+        "text": "Room for a front-end truck to turn from one aisle into the next without stopping to reverse. Peel's drawing of a T has 13 m curves."
+      },
+      "value": 8.5,
+      "status": "transcribed",
+      "notes": "Plot suggestion. Found with the turning check in December 2026 on whole layouts: at 5.5 m Toronto's front-end truck could not get round a loop; at 8.5 m it could on most."
     }
   ]
 }

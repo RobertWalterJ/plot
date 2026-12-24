@@ -459,6 +459,77 @@
       ],
       "status": "transcribed",
       "notes": "Read from the document's own text in December 2026. The loading space holds one container, so one is taken off for each stop. Every container is counted as put out on the same day."
+    },
+    {
+      "id": "waste.room.area",
+      "title": "Waste storage room in the building",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "homes",
+          "type": "number",
+          "description": "Homes that share the bins."
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Standards and Specifications Manual, Division J Waste Management",
+        "clause": "Table J-4 (PDF p. 24)",
+        "text": "36 m2 for 33 to 45 dwelling units, rising to 126 m2 for 496 to 540. Each size includes 10 m2 for bulky waste, which may be a room of its own.",
+        "url": "https://www.richmondhill.ca/media/eo3eqcah/division-j-waste-management-r1.pdf"
+      },
+      "cases": [
+        {
+          "when": "homes >= 33 && homes <= 45",
+          "value": 26
+        },
+        {
+          "when": "homes >= 46 && homes <= 90",
+          "value": 34
+        },
+        {
+          "when": "homes >= 91 && homes <= 135",
+          "value": 45
+        },
+        {
+          "when": "homes >= 136 && homes <= 180",
+          "value": 49
+        },
+        {
+          "when": "homes >= 181 && homes <= 225",
+          "value": 60
+        },
+        {
+          "when": "homes >= 226 && homes <= 270",
+          "value": 67
+        },
+        {
+          "when": "homes >= 271 && homes <= 315",
+          "value": 78
+        },
+        {
+          "when": "homes >= 316 && homes <= 360",
+          "value": 82
+        },
+        {
+          "when": "homes >= 361 && homes <= 405",
+          "value": 90
+        },
+        {
+          "when": "homes >= 406 && homes <= 450",
+          "value": 101
+        },
+        {
+          "when": "homes >= 451 && homes <= 495",
+          "value": 109
+        },
+        {
+          "when": "homes >= 496 && homes <= 540",
+          "value": 116
+        }
+      ],
+      "status": "transcribed",
+      "notes": "Read from the document's own text in December 2026. The values here leave out the 10 m2 for bulky waste, which Plot draws as its own room. The table stops at 540 units."
     }
   ]
 }

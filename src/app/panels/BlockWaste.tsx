@@ -8,6 +8,7 @@ const some = (v: number, one: string, many: string) => (v > 0 ? [`${n(v)} ${v ==
 /** Waste collection and loading in a laid-out block: what is not met, what was reduced for truck access, and each check with its source. */
 export function BlockWaste({ block }: { block: PlacedBrief }) {
   const off = useStore((s) => s.doc.planned.find((p) => p.id === block.id)?.parking?.truck === 'none'), set = useStore((s) => s.setPlannedParking), { waste, wasteCost: cost } = block;
+  const kept = useStore((s) => s.doc.planned.find((p) => p.id === block.id)?.parking?.waste);
   if (!waste && !off) return null;
   const below = waste?.checks.filter((c) => c.status === 'below') ?? [], took = cost ? [...some(cost.spaces, 'parking space', 'parking spaces'), ...some(cost.homes, 'dwelling unit', 'dwelling units'), ...some(cost.floor, 'm\u00b2 of commercial floor area', 'm\u00b2 of commercial floor area')] : [];
   return (
@@ -23,6 +24,13 @@ export function BlockWaste({ block }: { block: PlacedBrief }) {
           <label className="field"><span>Collection vehicle access</span>
             <select value={off ? 'none' : ''} data-testid="waste-truck" onChange={(e) => set(block.id, { truck: (e.target.value || undefined) as 'none' | undefined })}>
               <option value="">Provided</option><option value="none">Not provided</option>
+            </select>
+          </label>
+        )}
+        {!block.plan && !off && block.use === 'apartment' && (
+          <label className="field"><span>Waste containers</span>
+            <select value={kept ?? ''} data-testid="waste-kept" onChange={(e) => set(block.id, { waste: (e.target.value || undefined) as 'inside' | undefined })}>
+              <option value="">Automatic{waste?.room.indoor ? ': in the building' : waste?.room.enclosures.length ? ': outdoor enclosure' : ''}</option><option value="inside">In the building</option><option value="outside">Outdoor enclosure</option>
             </select>
           </label>
         )}
