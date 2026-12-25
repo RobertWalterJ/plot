@@ -25,7 +25,8 @@ import { bindingFor, blockMixOf, centrelinesOf, siteGeometry, syncBlocks, type D
 import { toParkingParams } from './params.ts';
 import { patternLayout } from '../principles/layout.ts';
 import { joinLinks, walkReport, type Crossing, type WalkReport } from '../principles/blockWalks.ts';
-import { blockFaces, insertMidblockConnections, type CourtEnd, type WalkwayReason } from '../principles/midblock.ts';
+import { parkPaths } from '../principles/parkPaths.ts';
+import { blockFaces, insertMidblockConnections, WALKWAY_DEFAULTS, type CourtEnd, type WalkwayReason } from '../principles/midblock.ts';
 import { insertLanes, laneLimit, NO_LANE, type Lane } from '../principles/lanes.ts';
 import { clusterOpenSpace } from '../principles/openspace.ts';
 import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
@@ -34,7 +35,8 @@ import type { Mix } from '../principles/tod.ts';
 import { centrePlaces, neighbourhoodRule } from '../principles/centres.ts';
 import { stepMix, walkField } from '../principles/densityStep.ts';
 import { lotInputs, plansNeighbourhood } from './neighbourhood.ts';
-import { resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
+import { pathWidth } from './townParks.ts';
+import { resolve, resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
 import { BLOCK_SEARCH, type BlockUse } from '../principles/blocks.ts';
 import { askedOf, blockParts, isMixUse, layPart, mixReport, MIX_USES, rowTally, type BlockMix, type BlockPart, type MixReport, type MixUse } from '../principles/blockParts.ts';
 import { townhouseBlock, townhouseForm, townhouseParams, type TownhousePlan } from '../principles/townhouseBlock.ts';
@@ -59,7 +61,7 @@ import { inZones } from '../generators/lots/zones.ts';
 import { MAIN_ROW_ID, mainRowType, takesRows, workSpace } from '../principles/mainRows.ts';
 import { curbOf } from './streetModel.ts';
 import { amenityNeed, amenityViolations, edgeOf, type AmenityNeed, type HomeKind } from '../principles/amenity.ts';
-import { laneStandard, loadCombined, loadTown, townOf } from './rulesets.ts';
+import { laneStandard, loadCombined, loadTown, projectTown, townOf } from './rulesets.ts';
 import { PPU_CATEGORY, yieldFromLayout } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
 
@@ -145,7 +147,7 @@ export interface PrinciplesRequest {
   reserved?: { polygon: Polygon; use: LandUse; /** The brief's block: its label and what the person says it holds. */ planned?: { id: string; label: string; homes?: number; floor?: number; students?: number; level?: SchoolLevel; parking?: ParkingEdit; building?: BuildingEdit; mix?: BlockMix } }[];
   tod: { coreDistance: number; edgeDistance: number; apartmentDistance?: number; coreMix: Mix; edgeMix: Mix } | null;
   /** The site is planned as a neighbourhood: the housing mix steps down from its centre, in bands by the walk to it (m). `step`: 0 even, 1 fully sorted. */
-  neighbourhood?: { walk: number; step: number; parkMin: number } | null;
+  neighbourhood?: { walk: number; step: number; parkMin: number; /** Width of the paths in its parks (m). */ path: number } | null;
   /** Placed by the user; used for TOD and for the walkshed and directness metrics. */
   station: Pt | null;
   massing: { design: MassingDesign; context: MassingContext };
@@ -271,6 +273,10 @@ export interface FabricResult {
   openSpace: Polygon[];
   /** The planting of each park block. */
   parkPlanting?: ParkPlanting[];
+  /** Every way on foot, joined where they meet: streets, walkways and paths in parks. */
+  network?: NetLine[];
+  /** The paved paths in the parks of a site planned as a neighbourhood. */
+  parkPaving?: Polygon[];
   gradient: BlockGradientOut[] | null;
   principles: PrincipleMetrics | null;
   /** Vehicles a day on each street and at each access point, estimated from the homes (SPEC 4.4). */
@@ -339,6 +345,8 @@ function bridged(a: Polygon, b: Polygon, others: readonly Polygon[] = []): Polyg
 const FRONT_HAIR = 0.15, FRONT_LEAST = 1;
 /** Area a join may leave apart as lattice dust (m2): a drawing tolerance, a tenth of the partition tolerance. */
 const RESERVED_LOSS = 1e-7;
+/** Least distance between paths across a park (m). */
+const PARK_CROSSING = resolve(WALKWAY_DEFAULTS, 'design.walkway.park.crossing').value;
 /** Fewer lots than this on the land beside a placed block, some of them poor, and the block takes the land. A design setting. */
 const FEW_LOTS = 4;
 /** The most a placed block grows by taking the leftover land beside it, as a share of its size. A design setting. */
@@ -435,14 +443,19 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   }
   // Walkways across the blocks (SPEC section 9), once the parks they may lead to are cut out.
   let walkLines: NetLine[] = [];
+  // A site planned as a neighbourhood has paths through its parks, so they are a way through; a plan that is not keeps them plain.
+  const paved = pr?.neighbourhood ? remnants.filter((r) => r.use === 'park' && polygonArea(r.polygon) >= pr.neighbourhood!.parkMin) : [];
+  const throughParks = (walkEnds: readonly Pt[]) => paved.map((r, i) => parkPaths({ id: `park-path-${i + 1}`, park: r.polygon, streets: pr!.streets, walkEnds, width: pr!.neighbourhood!.path, crossing: PARK_CROSSING }));
+  let inParks = throughParks([]);
   if (pr?.midblock && lotJobs.length) {
     const from = lotJobs, m = pr.midblock;
     const r = insertMidblockConnections({
       blocks: from.map((j) => j.polygon), maxBlockLength: m.maxBlockLength, walkwayWidth: m.walkwayWidth,
-      context: { row: q.row, parks: [...remnants.filter((x) => x.use === 'park').map((x) => x.polygon), ...q.blocks.filter((b) => b.program === 'open_space').map((b) => b.polygon)], streets: pr.streets, courtEnds: pr.courtEnds, entries: (q.access ?? []).filter((x) => x.movement === 'pedestrian').map((x) => x.at) },
+      context: { row: q.row, parks: [...remnants.filter((x) => x.use === 'park').map((x) => x.polygon), ...q.blocks.filter((b) => b.program === 'open_space').map((b) => b.polygon)], streets: [...pr.streets, ...inParks.flatMap((x) => x.lines)], courtEnds: pr.courtEnds, places: pr.neighbourhood ? [...centrePlaces(remnants, pr.neighbourhood.parkMin).filter((c) => c.kind !== 'park').map((c) => [c.at]), ...(inParks.some((x) => x.entrances.length) ? [inParks.flatMap((x) => x.entrances)] : [])] : [], entries: (q.access ?? []).filter((x) => x.movement === 'pedestrian').map((x) => x.at) },
     });
     walkways.push(...r.walkways);
     walkLines = r.lines;
+    inParks = throughParks(r.walkways.flatMap((w) => [w.centreline[0]!, w.centreline[w.centreline.length - 1]!]));
     lotJobs = r.blocks.map((poly, i) => ({ ...from[r.from[i]!]!, polygon: poly }));
     if (r.unsplit) notes.push(`${r.unsplit} street face${r.unsplit === 1 ? ' is' : 's are'} longer than the ${m.maxBlockLength} m maximum: a walkway there would be too long or lead nowhere.`);
     if (r.unjoined.length) notes.push(`${r.unjoined.length} pedestrian access point${r.unjoined.length === 1 ? ' has' : 's have'} no walkway: no street or park can be reached in a straight line.`);
@@ -502,7 +515,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     if ((!t.lots.length || (poor && t.lots.length < FEW_LOTS)) && joinBlock(j.polygon, 1 + BLOCK_SEARCH.over, BLOCK_WHOLE)) lotJobs = lotJobs.filter((x) => x !== j);
   }
 
-  const network: NetLine[] = pr ? [...pr.streets, ...walkLines] : [];
+  const parkPaving = inParks.flatMap((x) => x.paving), network: NetLine[] = pr ? [...pr.streets, ...walkLines, ...inParks.flatMap((x) => x.lines)] : [];
   const todOn = !!(pr?.tod && pr.station);
   if (pr?.tod && !pr.station) notes.push('Transit-oriented development is on, but no station is placed yet: every block takes the base mix.');
 
@@ -885,7 +898,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   // Parks are planted once the lots are settled: a first quick layout with land still to search leaves them plain.
   // With nothing to search there is no second run, so that first layout plants them.
   const roadsBeside = (pr?.streets ?? []).flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : []));
-  const parkPlanting = q.leftovers === 'defer' && remnants.some((r) => r.reason === PENDING) ? [] : remnants.filter((r) => r.use === 'park').map((r) => plantPark({ park: r.polygon, streets: roadsBeside, keep: walkways.flatMap((w) => w.polygon) }));
+  const parkPlanting = q.leftovers === 'defer' && remnants.some((r) => r.reason === PENDING) ? [] : remnants.filter((r) => r.use === 'park').map((r) => plantPark({ park: r.polygon, streets: roadsBeside, keep: [...walkways.flatMap((w) => w.polygon), ...parkPaving] }));
   // Conservation blocks need public access too (SPEC 22.1), at the conservation access width.
   const conservation = remnants.filter((r) => r.use === 'conservation').map((r, i) => ({ id: `conservation-${i + 1}`, polygon: r.polygon, label: `Conservation block ${i + 1}` }));
   if (conservation.length) violations.push(...checkConservationAccess({ blocks: conservation, publicRow: q.row, walkways: publicWalkways, accessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth }));
@@ -930,7 +943,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     }
   }
   return {
-    lots, remnants, ...(parkPlanting.length ? { parkPlanting } : {}), ...(placed.length ? { placed } : {}), ...(liveWork.length ? { liveWork } : {}), mix, maxMixGap, ...(Object.keys(blockMix).length ? { blockMix } : {}),
+    lots, remnants, ...(parkPlanting.length ? { parkPlanting } : {}), ...(network.length ? { network: network.map(({ curb: _, ...l }) => l) } : {}), ...(parkPaving.length ? { parkPaving } : {}), ...(placed.length ? { placed } : {}), ...(liveWork.length ? { liveWork } : {}), mix, maxMixGap, ...(Object.keys(blockMix).length ? { blockMix } : {}),
     metrics: {
       lots: lots.length, units, lotBlockArea, lotArea: lots.reduce((s, l) => s + l.area, 0),
       unitsPerHa: lotBlockArea ? units / (lotBlockArea / 10000) : 0,
@@ -1032,7 +1045,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
       }),
     ],
     tod: p.tod.on ? { coreDistance: p.tod.coreDistance, edgeDistance: p.tod.edgeDistance, apartmentDistance: p.tod.apartmentDistance ?? undefined, coreMix: p.tod.coreMix, edgeMix: p.tod.edgeMix } : null,
-    neighbourhood: plansNeighbourhood(doc) ? { walk: neighbourhoodRule('walk').value, step: neighbourhoodRule('step').value / 100, parkMin: neighbourhoodRule('park.min').value } : null,
+    neighbourhood: plansNeighbourhood(doc) ? { walk: neighbourhoodRule('walk').value, step: neighbourhoodRule('step').value / 100, parkMin: neighbourhoodRule('park.min').value, path: pathWidth(projectTown(doc)) } : null,
     station: p.tod.station,
     massing: { design: { floorToFloor: p.massing.floorToFloor, efficiency: p.massing.efficiency, averageUnitArea: p.massing.averageUnitArea }, context: ctx },
     maxBlockLength: p.midblock.maxBlockLength,

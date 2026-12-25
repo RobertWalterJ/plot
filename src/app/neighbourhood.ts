@@ -16,9 +16,12 @@ import { SHOP_USES, blockAsks, type BriefItem } from './brief.ts';
 import { DEFAULTS } from './defaults.ts';
 import { designLotDepth, type Typology } from '../generators/lots/index.ts';
 import type { Doc } from './docmodel.ts';
+import { parkSizes } from '../principles/parkTypes.ts';
+import { projectTown } from './rulesets.ts';
+import { townParks } from './townParks.ts';
 import { PPU_CATEGORY, parklandFor } from './yieldRun.ts';
 
-export type NeighbourhoodDoc = Pick<Doc, 'boundary'> & Partial<Pick<Doc, 'centres' | 'brief' | 'lotMix' | 'maxLotDepth' | 'nearbyHomes' | 'nearbyShops' | 'openSpace' | 'yield'>>;
+export type NeighbourhoodDoc = Pick<Doc, 'boundary'> & Partial<Pick<Doc, 'centres' | 'brief' | 'lotMix' | 'maxLotDepth' | 'nearbyHomes' | 'nearbyShops' | 'openSpace' | 'principles' | 'yield' | 'zoningId'>>;
 
 const val = (id: string) => neighbourhoodRule(id).value;
 export const VOLUMES = loadRuleset(volumes);
@@ -69,17 +72,16 @@ export interface NeighbourhoodNeeds {
 
 export function neighbourhoodNeeds(doc: NeighbourhoodDoc, rules: LoadedRuleset): NeighbourhoodNeeds {
   const area = areaOf(doc), homes = Math.round((homesPerHa(doc, rules) * area) / 10_000), walk = val('walk');
-  const parkland = doc.yield ? computeParkland({ ...parklandFor(doc.yield, 0), siteAreaM2: area, residentialUnits: homes }).landM2 : 0;
+  const parkland = doc.yield ? computeParkland({ ...parklandFor(doc.yield, (area * val('streets')) / 100), siteAreaM2: area, residentialUnits: homes }).landM2 : 0;
   const drawn = (doc.openSpace ?? []).filter((o) => o.source === 'user' && o.use === 'park').reduce((s, o) => s + polygonArea(polygon([...o.ring])), 0);
   // A walk along a grid of streets covers a square standing on its corner.
-  const reach = 2 * walk * walk, spots = Math.max(1, Math.round(area / reach));
+  const spots = Math.max(1, Math.round(area / (2 * walk * walk)));
   const people = homes * (personsPerUnit({ kind: 'ruleset', rules: torontoPpuRules() }, PPU_CATEGORY.detached!)?.value ?? 0), per = homes ? people / homes : 0;
   const shop = retailCapacity({ newPeople: people, areaPeople: (doc.nearbyHomes ?? 0) * per, competing: doc.nearbyShops ?? null }).base, shops = shop.room ?? shop.local;
   const centres = doc.centres?.centres ?? (shops < resolveRetail('design.mixedUse.floor.min') ? 0 : Math.max(1, Math.min(spots, Math.floor(shops / resolveRetail('design.mixedUse.floor.cluster')))));
-  const left = Math.max(0, parkland - drawn), least = val('park.min'), n = Math.min(Math.max(spots, centres), Math.floor(left / least));
-  const main = n > 1 ? Math.max(left / n, Math.min((left * val('park.main')) / 100, left - (n - 1) * least)) : left;
-  const round = (v: number) => Math.round(v / 100) * 100;
-  return { homes, parkland, drawn, parks: n < 1 ? [] : [round(main), ...Array.from({ length: n - 1 }, () => round((left - main) / (n - 1)))], ponds: Math.ceil(area / 10_000 / val('pond.drainage')), shops, centres };
+  // Each park is a size the municipality has a type for, and together they reach the site within its walk of a park.
+  const left = Math.max(0, parkland - drawn), least = val('park.min'), parks = parkSizes(townParks(projectTown(doc)).types, { land: left, site: area, least, main: val('park.main') / 100, walk, wanted: Math.min(centres, Math.floor(left / least)) });
+  return { homes, parkland, drawn, parks, ponds: Math.ceil(area / 10_000 / val('pond.drainage')), shops, centres };
 }
 
 /** The block list with the neighbourhood's own lines worked out again. Lines the person made or changed stay as they are, and a use they have a line for is left to them. */

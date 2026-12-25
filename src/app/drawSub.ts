@@ -1,4 +1,5 @@
 import type { TurnResult } from '../principles/vehicleCheck.ts';
+import { drawGreenRoute } from './drawCentres.ts';
 import type { BlockServices } from '../principles/siteServices.ts';
 import type { BlockWaste } from '../principles/wasteChecks.ts';
 import type { BlockLandscape } from '../principles/blockLandscape.ts';
@@ -79,8 +80,12 @@ export interface SubScene {
   lots: PlacedLot[];
   remnants: { polygon: Polygon; use?: LandUse; reason?: string }[];
   /** Blocks placed for the brief: labelled, with the buildings of a mixed use block. */
-  placed?: PlacedBrief[];
+  placed?: (PlacedBrief & { /** Lines to label it with, the fullest first: the first that fits is used. */ names?: string[][] })[];
   parkPlanting?: ParkPlanting[];
+  /** The green route, drawn under the labels. */
+  greenRoute?: readonly { points: readonly { x: number; y: number }[]; kind: string }[];
+  /** Paved paths in parks. */
+  parkPaving?: Polygon[];
   parking: BlockParking[];
   row: Polygon[];
   /** Pavement, sidewalks and boulevards, from `houseScale` up. */
@@ -643,6 +648,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     g.setLineDash([]);
   }
 
+  if (s.parkPaving?.length) fillPolys(g, s.parkPaving, v, C.walkway);
   if (built) for (const p of s.parkPlanting ?? []) drawGreenery(g, p, v, C);
   for (const b of inside) if (b.plan) {
     fillPolys(g, b.plan.yard, v, mixHex(C.open, C.bg, 0.65));
@@ -905,6 +911,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     }
   }
   g.font = monoFont(11, 700);
+  if (s.greenRoute?.length && !s.isolate) drawGreenRoute(g, s.greenRoute, v, C.bg);
   if (!s.isolate) for (const m of s.massings) {
     const c = worldToScreen(centroid(m.polygon.outer), v);
     labelBox(g, `${m.storeys} ST, ${m.units} U`, c.x, c.y, C.ink, C.bg);
@@ -923,8 +930,9 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   if (!s.isolate) for (const b of s.placed ?? []) {
     const xs = b.polygon.outer.map((q) => q.x * v.scale), room = Math.max(...xs) - Math.min(...xs);
     const c = worldToScreen(labelPoint(b.polygon), v), holds = [b.homes ? `${b.homes} homes` : '', b.floor ? `${Math.round(b.floor)} m\u00b2 shops` : ''].filter(Boolean).join(', ');
-    const words = [b.label, holds, b.homesAsked ? `${b.homesAsked} homes asked` : ''].filter(Boolean);
-    if (Math.max(...words.map((w) => g.measureText(w).width)) > room) continue;
+    const fits = (ws: readonly string[]) => Math.max(...ws.map((w) => g.measureText(w).width)) <= room;
+    const words = (b.names ?? [[b.label, holds, b.homesAsked ? `${b.homesAsked} homes asked` : ''].filter(Boolean)]).find(fits);
+    if (!words) continue;
     words.forEach((w, i) => labelBox(g, w, c.x, c.y + (i - (words.length - 1) / 2) * 14, C.ink, C.bg));
   }
   if (s.station) drawStation(g, s.station, v);

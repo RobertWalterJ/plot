@@ -153,6 +153,8 @@ interface Ui extends Saved {
   why: WhyTarget | null;
   /** The walk to the neighbourhood centres, drawn on the plan. */
   showWalkArea: boolean;
+  /** Draw the green route joining the parks, pond and centre. */
+  showGreenRoute: boolean;
   terrainView: TerrainView;
   /** Suggested places for low impact development shown on the plan. */
   lidPlaces: boolean;
@@ -233,6 +235,7 @@ export const useUi = create<Ui>((set, get) => ({
   highlight: [],
   why: null,
   showWalkArea: false,
+  showGreenRoute: true,
   terrainView: defaultTerrainView(),
   lidPlaces: false,
   turn: null,

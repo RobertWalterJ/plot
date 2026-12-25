@@ -292,6 +292,66 @@
       "status": "transcribed",
       "value": 25,
       "notes": "A preferred value, not a by-law minimum."
+    },
+    {
+      "id": "park.neighbourhood.walk",
+      "title": "Neighbourhood Park: walk from the homes it serves",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Neighbourhood Park, PDF p. 22",
+        "text": "Serves homes within 800 m, about a 10-minute walk.",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 800,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.parkette.walk",
+      "title": "Parkette: walk from the homes it serves",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Parkette, PDF p. 24",
+        "text": "Serves homes within 200 to 450 m, a 2 to 5 minute walk.",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 450,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.urban-parkette.walk",
+      "title": "Urban Parkette: walk from the homes it serves",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "Chapter 2, Urban Parkette, PDF p. 26",
+        "text": "Serves homes within 200 to 450 m in residential areas.",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 450,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.path.width",
+      "title": "Width of a main path in a park",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Park Development Manual, 2nd Edition (City of Ottawa)",
+        "clause": "PDF p. 31, recreational path",
+        "text": "Recreational path: 2.0 to 3.0 m wide, 2.4 m or more where maintenance trucks drive.",
+        "url": "https://documents.ottawa.ca/sites/default/files/park_development_manual_en.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0,
+      "notes": "The wide end of the range. A guideline value the person can change. Text is a summary, not a quotation."
     }
   ]
 }

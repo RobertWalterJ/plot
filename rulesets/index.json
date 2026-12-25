@@ -266,7 +266,8 @@
       "loading": "loading/brampton",
       "services": "site-services/brampton",
       "amenity": "amenity/brampton",
-      "turning": "turning/peel"
+      "turning": "turning/peel",
+      "parks": "park-types/brampton"
     },
     {
       "id": "clarington",
@@ -305,7 +306,8 @@
       "loading": "loading/kitchener",
       "streets": "street-standards/kitchener",
       "amenity": "amenity/kitchener",
-      "turning": "turning/waterloo"
+      "turning": "turning/waterloo",
+      "parks": "park-types/kitchener"
     },
     {
       "id": "markham",
@@ -341,7 +343,8 @@
       "loading": "loading/oakville",
       "services": "site-services/oakville",
       "amenity": "amenity/oakville",
-      "turning": "turning/oakville"
+      "turning": "turning/oakville",
+      "parks": "park-types/oakville"
     },
     {
       "id": "ottawa",
@@ -351,7 +354,8 @@
       "loading": "loading/ottawa",
       "missing": "Lot rules by zone for Ottawa have not been read. Enter them under Quick zoning.",
       "amenity": "amenity/ottawa",
-      "turning": "turning/ottawa"
+      "turning": "turning/ottawa",
+      "parks": "ottawa-park-development-manual/park-blocks"
     },
     {
       "id": "richmond-hill",
@@ -372,7 +376,8 @@
       "loading": "loading/toronto",
       "streets": "toronto-dips/local-streets",
       "amenity": "amenity/toronto",
-      "turning": "turning/toronto"
+      "turning": "turning/toronto",
+      "parks": "park-types/toronto"
     },
     {
       "id": "vaughan",

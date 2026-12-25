@@ -1,0 +1,162 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "park-types/brampton",
+  "name": "Brampton park classes (size and walk) and path width",
+  "jurisdiction": "City of Brampton, Ontario",
+  "document": "City-Wide Urban Design Guidelines, Part B: Sustainable Community Design, City of Brampton",
+  "sourceVersion": "2026",
+  "sourceUrl": "https://www.brampton.ca/EN/Business/planning-development/urban-design/Documents/2026/Part%20B%20-%20Sustainable%20Community%20Design.pdf",
+  "review": "Guideline sizes. They name the type of a park and guide how large Plot makes one; none can fail a design. Areas are in square metres (1 ha is 10 000 m2). See OPEN_QUESTIONS Y62.",
+  "rules": [
+    {
+      "id": "park.urban-square.area.min",
+      "title": "Urban Square: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "City-Wide Urban Design Guidelines, Part B: Sustainable Community Design, City of Brampton",
+        "clause": "p. 19",
+        "text": "Urban square: 0.25 to 1 ha, 400 m or a 5-minute walk. From 0.8 ha Plot calls the block a neighbourhood park.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/urban-design/Documents/2026/Part%20B%20-%20Sustainable%20Community%20Design.pdf"
+      },
+      "status": "transcribed",
+      "value": 2500,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.urban-square.area.max",
+      "title": "Urban Square: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "City-Wide Urban Design Guidelines, Part B: Sustainable Community Design, City of Brampton",
+        "clause": "p. 19",
+        "text": "Urban square: 0.25 to 1 ha, 400 m or a 5-minute walk. From 0.8 ha Plot calls the block a neighbourhood park.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/urban-design/Documents/2026/Part%20B%20-%20Sustainable%20Community%20Design.pdf"
+      },
+      "status": "transcribed",
+      "value": 8000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.urban-square.walk",
+      "title": "Urban Square: walk from the homes it serves",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City-Wide Urban Design Guidelines, Part B: Sustainable Community Design, City of Brampton",
+        "clause": "p. 19",
+        "text": "Urban square: 0.25 to 1 ha, 400 m or a 5-minute walk. From 0.8 ha Plot calls the block a neighbourhood park.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/urban-design/Documents/2026/Part%20B%20-%20Sustainable%20Community%20Design.pdf"
+      },
+      "status": "transcribed",
+      "value": 400,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.neighbourhood.area.min",
+      "title": "Neighbourhood Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "City-Wide Urban Design Guidelines, Part B: Sustainable Community Design, City of Brampton",
+        "clause": "p. 19",
+        "text": "0.8 to 1.2 ha, 400 m or a 5-minute walk.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/urban-design/Documents/2026/Part%20B%20-%20Sustainable%20Community%20Design.pdf"
+      },
+      "status": "transcribed",
+      "value": 8000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.neighbourhood.area.max",
+      "title": "Neighbourhood Park: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "City-Wide Urban Design Guidelines, Part B: Sustainable Community Design, City of Brampton",
+        "clause": "p. 19",
+        "text": "0.8 to 1.2 ha, 400 m or a 5-minute walk.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/urban-design/Documents/2026/Part%20B%20-%20Sustainable%20Community%20Design.pdf"
+      },
+      "status": "transcribed",
+      "value": 12000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.neighbourhood.walk",
+      "title": "Neighbourhood Park: walk from the homes it serves",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City-Wide Urban Design Guidelines, Part B: Sustainable Community Design, City of Brampton",
+        "clause": "p. 19",
+        "text": "0.8 to 1.2 ha, 400 m or a 5-minute walk.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/urban-design/Documents/2026/Part%20B%20-%20Sustainable%20Community%20Design.pdf"
+      },
+      "status": "transcribed",
+      "value": 400,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.community.area.min",
+      "title": "Community Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "City-Wide Urban Design Guidelines, Part B: Sustainable Community Design, City of Brampton",
+        "clause": "p. 19",
+        "text": "10 to 12 ha, within 3 km.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/urban-design/Documents/2026/Part%20B%20-%20Sustainable%20Community%20Design.pdf"
+      },
+      "status": "transcribed",
+      "value": 100000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.community.area.max",
+      "title": "Community Park: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "City-Wide Urban Design Guidelines, Part B: Sustainable Community Design, City of Brampton",
+        "clause": "p. 19",
+        "text": "10 to 12 ha, within 3 km.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/urban-design/Documents/2026/Part%20B%20-%20Sustainable%20Community%20Design.pdf"
+      },
+      "status": "transcribed",
+      "value": 120000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.community.walk",
+      "title": "Community Park: walk from the homes it serves",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City-Wide Urban Design Guidelines, Part B: Sustainable Community Design, City of Brampton",
+        "clause": "p. 19",
+        "text": "10 to 12 ha, within 3 km.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/urban-design/Documents/2026/Part%20B%20-%20Sustainable%20Community%20Design.pdf"
+      },
+      "status": "transcribed",
+      "value": 3000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.path.width",
+      "title": "Width of a main path in a park",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City-Wide Urban Design Guidelines, Part B: Sustainable Community Design, City of Brampton",
+        "clause": "p. 18, recreational trail",
+        "text": "Recreational trail: at least 2.4 to 3.0 m wide.",
+        "url": "https://www.brampton.ca/EN/Business/planning-development/urban-design/Documents/2026/Part%20B%20-%20Sustainable%20Community%20Design.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0,
+      "notes": "A guideline value the person can change, not a by-law rule. Text is a summary, not a quotation."
+    }
+  ]
+}

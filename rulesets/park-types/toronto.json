@@ -1,0 +1,147 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "park-types/toronto",
+  "name": "Toronto park classes (size) and path width",
+  "jurisdiction": "City of Toronto, Ontario",
+  "document": "Citywide Parks Listing and Classification report, City of Toronto",
+  "sourceVersion": "November 12, 2024",
+  "sourceUrl": "https://www.toronto.ca/legdocs/mmis/2024/cc/bgrd/backgroundfile-250429.pdf",
+  "review": "Guideline sizes. They name the type of a park and guide how large Plot makes one; none can fail a design. Areas are in square metres (1 ha is 10 000 m2). See OPEN_QUESTIONS Y62.",
+  "rules": [
+    {
+      "id": "park.parkette.area.max",
+      "title": "Parkette: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Citywide Parks Listing and Classification report, City of Toronto",
+        "clause": "p. 2",
+        "text": "Under 0.5 ha, for local residents.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2024/cc/bgrd/backgroundfile-250429.pdf"
+      },
+      "status": "transcribed",
+      "value": 5000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.neighbourhood.area.min",
+      "title": "Neighbourhood Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Citywide Parks Listing and Classification report, City of Toronto",
+        "clause": "p. 2",
+        "text": "0.5 ha or more, for local residents. The next class, community park, starts at 3 ha.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2024/cc/bgrd/backgroundfile-250429.pdf"
+      },
+      "status": "transcribed",
+      "value": 5000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.neighbourhood.area.max",
+      "title": "Neighbourhood Park: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Citywide Parks Listing and Classification report, City of Toronto",
+        "clause": "p. 2",
+        "text": "0.5 ha or more, for local residents. The next class, community park, starts at 3 ha.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2024/cc/bgrd/backgroundfile-250429.pdf"
+      },
+      "status": "transcribed",
+      "value": 30000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.community.area.min",
+      "title": "Community Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Citywide Parks Listing and Classification report, City of Toronto",
+        "clause": "p. 2",
+        "text": "3 ha or more, for several neighbourhoods. The next class, district park, starts at 5 ha.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2024/cc/bgrd/backgroundfile-250429.pdf"
+      },
+      "status": "transcribed",
+      "value": 30000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.community.area.max",
+      "title": "Community Park: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Citywide Parks Listing and Classification report, City of Toronto",
+        "clause": "p. 2",
+        "text": "3 ha or more, for several neighbourhoods. The next class, district park, starts at 5 ha.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2024/cc/bgrd/backgroundfile-250429.pdf"
+      },
+      "status": "transcribed",
+      "value": 50000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.district.area.min",
+      "title": "District Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Citywide Parks Listing and Classification report, City of Toronto",
+        "clause": "p. 3",
+        "text": "5 ha or more, for several communities. The next class, city park, starts at 15 ha.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2024/cc/bgrd/backgroundfile-250429.pdf"
+      },
+      "status": "transcribed",
+      "value": 50000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.district.area.max",
+      "title": "District Park: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Citywide Parks Listing and Classification report, City of Toronto",
+        "clause": "p. 3",
+        "text": "5 ha or more, for several communities. The next class, city park, starts at 15 ha.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2024/cc/bgrd/backgroundfile-250429.pdf"
+      },
+      "status": "transcribed",
+      "value": 150000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.city.area.min",
+      "title": "City Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Citywide Parks Listing and Classification report, City of Toronto",
+        "clause": "p. 3",
+        "text": "15 ha or more, for the whole city.",
+        "url": "https://www.toronto.ca/legdocs/mmis/2024/cc/bgrd/backgroundfile-250429.pdf"
+      },
+      "status": "transcribed",
+      "value": 150000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.path.width",
+      "title": "Width of a main path in a park",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Multi-Use Trail Design Guidelines, City of Toronto (January 2015)",
+        "clause": "p. 14, secondary trail",
+        "text": "Secondary trail: surface 2.7 m minimum, 3.0 m default.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2017/11/96a5-TORONTO_TRAIL_DESIGN_GUIDELINES.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0,
+      "notes": "A guideline value the person can change, not a by-law rule. Text is a summary, not a quotation."
+    }
+  ]
+}

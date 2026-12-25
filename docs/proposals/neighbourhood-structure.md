@@ -79,7 +79,7 @@ Recommended: adopt the scales proposal as written. One project, three scales: **
 |---|---|---|
 | 1 | **Scorecard.** Measures only, no layout change | Every test site reports each measure, and a hand-worked example matches |
 | 2 | **Centres** and walking areas, movable. Revised December 2026: a centre is only where shops or a main park make one, and moving it redraws the plan | On the 59 ha site, most homes are within a 400 m walk of a centre in the grid style. The curved style reports its share and says why it is lower |
-| 3 | **Parks and green route,** with park types by municipality | Every home within the municipality's walking distance of a park, or the shortfall is named. One connected route. Parkland meets the requirement chosen |
+| 3 | **Parks and green route,** with park types by municipality. Built December 2026, with paths through parks and to the centre | Every home within the municipality's walking distance of a park, or the shortfall is named. One connected route. Parkland meets the requirement chosen |
 | 4 | **Main streets** through the centres; streets along parks and ponds | No back yards on parks or ponds, or each one is named. The curved style's typical detour falls below 1.5 with paths |
 | 5 | **Uses:** density by distance, step down beside existing houses, school, civic site, shop location advice | Each use passes its location checks or says which it misses |
 | 6 | **Walking, cycling and calming:** target speeds, cycling space by traffic, raised crossings and narrowings | Every street has a target speed. Width is reserved before lots are cut |

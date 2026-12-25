@@ -265,7 +265,7 @@ What a town has is not what its residents need: a centre that serves the country
 Applies to sites of 16 ha or more on new projects, or where the person switches it on.
 
 1. **Homes** are estimated before any lot exists: 60% of the site in lots, at the lot depth and the frontages of the mix.
-2. **Parks:** the parkland the settings require, less parks the person drew. One park for each 32 ha (what a 400 m walk along a grid covers), none under 0.4 ha, 60% in the main one.
+2. **Parks:** the parkland the settings require, less parks the person drew. Where the by-law takes it from the site less its streets, streets are taken as 20% of the site until they are drawn. The number and size of parks follow the municipality's own park types (section 15).
 3. **Stormwater pond:** one for each 60 ha or part of it, sized as in the block list (water quality only). Flood storage is not included unless entered.
 4. **Shops:** the everyday floor the homes support (section 8). Under 300 m² there are no shops, and the main park is the centre. Two blocks face each other where there is at least 1,000 m² for each centre, otherwise one.
 5. **Centre:** the shops and the main park go together beside a main street, where the average distance from the land is least, or where the person drags them. Other parks go to the homes farthest from one. **A centre is only ever something on the plan:** shops, or the main park. With neither there is none.
@@ -276,6 +276,20 @@ Applies to sites of 16 ha or more on new projects, or where the person switches 
 10. **Walk against a straight line:** the middle value for trips of 200 to 800 m from 60 evenly spread homes to all others.
 
 **Limits:** traffic passing through from outside is not counted, nor trips made by the shops when classes are set. It does not know shops, parks or stops outside the site unless they are entered. The floor supported is an estimate with a wide range (section 1). A traffic study sets the classes.
+
+## 15. Parks, paths and the green route
+
+**What it answers:** what type each park is in its municipality, who can walk to it, how paths cross it, and which one route joins the parks, pond, school and centre. Code: `src/principles/{parkTypes,parkPaths,greenRoute,midblock}.ts`, `src/app/{townParks,parksPlan,walkNetwork}.ts`. Settings and sources: `rulesets/park-types`, `rulesets/ottawa-park-development-manual/park-blocks.json`, `rulesets/plot-design-defaults/{neighbourhood,walkways}.json`.
+
+1. **Park types** are the municipality's own: a name, a least and a greatest size, and a walking distance where one is published. A size with no type is said to have none. Where no sizes were found for a municipality, Ottawa's are used and the panel says so.
+2. **Size and number:** the fewest parks that use the parkland, each a size the municipality has a type for, and that together reach the site at its walking distance. None is under 0.4 ha, and the main one takes 60% where there is more than one.
+3. **Walk to a park:** along streets and paths to the edge of the park, for the walk the municipality gives that type. Where it gives none, 400 m is used and the panel says so.
+4. **Paths in a park:** a loop round the open middle, joined to the street junctions, corners and walkways at its edge, and straight across where streets end on both sides, at least 100 m apart. The width is the municipality's trail width.
+5. **Paths to the centre and parks:** a 6 m walkway is cut between two lots where the homes on at least 0.8 ha of land each walk at least 60 m less.
+6. **Green route:** starts at the largest park and joins the nearest place not yet joined, along the network. A metre of path counts as 0.6 and a metre of main street as 1.5, so it prefers parks and quiet streets. It is a good short route, not the shortest possible. A place it cannot reach is named.
+7. **Parkland:** the pond, walkways and natural land are never counted.
+
+**Limits:** the route stops at the site edge unless a pedestrian access point is set there. Crossings, slopes and the parks outside the site are not counted. The weights and savings are Plot settings, not published values.
 
 ## Adding a method
 

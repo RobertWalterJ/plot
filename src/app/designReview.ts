@@ -3,21 +3,26 @@
  * from (rulesets/plot-design-defaults/design-review.json). It is advice on any site, never a violation. Pure: no browser APIs.
  */
 import data from '../../rulesets/plot-design-defaults/design-review.json' with { type: 'json' };
-import { centroid, offset, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
+import { centroid, offset, pointInPolygon, type Polygon, type Pt, polygonArea } from '../geometry/index.ts';
 import { sharedBoundary } from '../generators/parks/access.ts';
 import { housesOf, repeated } from '../principles/houses.ts';
 import { distToLine } from '../principles/curvilinear.ts';
 import { walkDistances } from '../principles/metrics.ts';
-import { buildGraph, type NetLine } from '../principles/network.ts';
+import { buildGraph } from '../principles/network.ts';
 import { loadRuleset, resolve, type Citation } from '../rules/index.ts';
 import type { Doc } from './docmodel.ts';
 import type { FabricResult } from './subdivide.ts';
+import { walkNetwork } from './walkNetwork.ts';
+import { projectTown } from './rulesets.ts';
+import { townParks } from './townParks.ts';
+import { neighbourhoodRule } from '../principles/centres.ts';
+import { parkTypeOf } from '../principles/parkTypes.ts';
 
 const RULES = loadRuleset(data);
 export interface ReviewItem { id: string; ok: boolean; text: string; source: Citation }
 
-type ReviewDoc = Pick<Doc, 'streets' | 'accessPoints'>;
-type ReviewFabric = Pick<FabricResult, 'lots' | 'massings' | 'placed' | 'walkways' | 'remnants' | 'openSpace'> & Partial<Pick<FabricResult, 'lanes'>>;
+type ReviewDoc = Pick<Doc, 'streets' | 'accessPoints'> & Partial<Pick<Doc, 'principles' | 'zoningId'>>;
+type ReviewFabric = Pick<FabricResult, 'lots' | 'massings' | 'placed' | 'walkways' | 'network' | 'remnants' | 'openSpace'> & Partial<Pick<FabricResult, 'lanes'>>;
 
 /** Spacing of the points tested along an edge, how near a street line counts as on it, and the least length that counts as a frontage (m). Drawing tolerances, not standards. */
 const STEP = 4, ON = 0.5, LEAST = 12;
@@ -70,17 +75,21 @@ export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly
   const ways = doc.accessPoints.filter((a) => (a.movement === 'full' || a.movement === 'right-in-right-out')).length, most = rule('access.homes').value;
   if (ways === 1) say('access.homes', total <= most, total <= most ? `${n0(total)} homes use the one way in, within ${most}.` : `${n0(total)} homes use the one way in. Hamilton asks for a second above ${most}; an emergency access does not count.`);
 
-  const lines: NetLine[] = [...doc.streets.map((s): NetLine => ({ id: s.id, points: s.points, kind: 'street' })), ...fabric.walkways.map((w): NetLine => ({ id: w.id, points: w.centreline, kind: 'walkway' }))];
+  const lines = walkNetwork(doc, fabric);
   if (!parks.length) say('park.walk', false, 'The plan has no park. Add one to the block list, or say where the nearest one is.');
   else {
     const met = parks.map((p) => streetEdges(p, doc.streets, row)), short = met.filter((m) => m.lengths.length < rule('park.streets').value && !m.longest).length;
     say('park.streets', !short, short ? `${short} of ${plural(parks.length, 'park')} front${short === 1 ? 's' : ''} only one street and not along the longest side, or no street.` : `${parks.length === 1 ? 'The park fronts' : `All ${parks.length} parks front`} two streets, or one along the longest side.`);
     if (lines.length) {
-      const graph = buildGraph(lines), walk = rule('park.walk').value, at = homes.map((h) => h.at), best = homes.map(() => Infinity);
+      const graph = buildGraph(lines), usual = rule('park.walk').value, at = homes.map((h) => h.at), best = homes.map(() => Infinity);
       // A park is reached at its edge: a few points round it stand for the outline.
-      for (const p of parks) { const e = edgePoints(p), gap = Math.max(1, Math.floor(e.length / 6)); for (let i = 0; i < e.length; i += gap) walkDistances(graph, e[i]!.at, at).forEach((d, k) => { if (d < best[k]!) best[k] = d; }); }
-      const far = homes.reduce((s, h, i) => s + (best[i]! > walk ? h.units : 0), 0);
-      say('park.walk', !far, far ? `${n0(far)} of ${n0(total)} homes are more than a ${walk} m walk from a park.` : `Every home is within a ${walk} m walk of a park.`);
+      // Each park serves the walk its municipality gives its type. Odd pieces of green are not the park people walk to where there is a real one.
+      const types = townParks(projectTown(doc)).types, real = parks.filter((p) => polygonArea(p) >= neighbourhoodRule('park.min').value), used = (real.length ? real : parks).map((p) => ({ p, type: parkTypeOf(types, polygonArea(p)) }));
+      const walks = [...new Set(used.map((u) => u.type?.walk ?? usual))], own = used.find((u) => u.type?.walk != null)?.type;
+      for (const { p, type } of used) { const w = type?.walk ?? usual, e = edgePoints(p), gap = Math.max(1, Math.floor(e.length / 6)); for (let i = 0; i < e.length; i += gap) walkDistances(graph, e[i]!.at, at).forEach((d, k) => { if (d - w < best[k]!) best[k] = d - w; }); }
+      const far = homes.reduce((s, h, i) => s + (best[i]! > 0 ? h.units : 0), 0);
+      const text = walks.length === 1 ? (far ? `${n0(far)} of ${n0(total)} homes are more than a ${walks[0]} m walk from a park.` : `Every home is within a ${walks[0]} m walk of a park.`) : far ? `${n0(far)} of ${n0(total)} homes are farther from every park than the walk set for its type.` : 'Every home is within the walk set for a park of its type.';
+      out.push({ id: 'park.walk', ok: !far, text, source: own?.source ?? rule('park.walk').citation });
     }
   }
 

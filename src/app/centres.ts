@@ -8,7 +8,7 @@ import { centrePlaces, detours, neighbourhoodRule, walkArea, type CentrePlace } 
 import { walkToNearest } from '../principles/densityStep.ts';
 import { roadRank } from '../principles/mainStreets.ts';
 import { walkDistances } from '../principles/metrics.ts';
-import { buildGraph, type Graph, type NetLine } from '../principles/network.ts';
+import { buildGraph, type Graph } from '../principles/network.ts';
 import { resolveRetail, retailCapacity } from '../yield/index.ts';
 import { SHOP_USES } from './brief.ts';
 import { plansNeighbourhood, type NeighbourhoodDoc } from './neighbourhood.ts';
@@ -16,15 +16,15 @@ import type { Doc } from './docmodel.ts';
 import { yieldFromLayout } from './yieldRun.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { FabricResult } from './subdivide.ts';
+import { walkNetwork } from './walkNetwork.ts';
 
 type CentresDoc = NeighbourhoodDoc & Pick<Doc, 'streets' | 'accessPoints' | 'nearbyHomes' | 'nearbyShops' | 'centres'>;
-type CentresFabric = Pick<FabricResult, 'lots' | 'massings' | 'placed' | 'walkways' | 'remnants'>;
+type CentresFabric = Pick<FabricResult, 'lots' | 'massings' | 'placed' | 'walkways' | 'network' | 'remnants'>;
 
 /** How near a park stands to the shops to be part of the same centre, and how near a main street a centre stands to be on it (m). Drawing tolerances. */
 const BESIDE = 60, ON_STREET = 60;
 
-const networkOf = (doc: Pick<Doc, 'streets'>, fabric: Pick<FabricResult, 'walkways'>): Graph =>
-  buildGraph([...doc.streets.map((s): NetLine => ({ id: s.id, points: s.points, kind: 'street' })), ...fabric.walkways.map((w): NetLine => ({ id: w.id, points: w.centreline, kind: 'walkway' }))]);
+const networkOf = (doc: Pick<Doc, 'streets'>, fabric: Pick<FabricResult, 'walkways' | 'network'>): Graph => buildGraph(walkNetwork(doc, fabric));
 export const homePoints = (fabric: CentresFabric) => [...fabric.lots.map((l) => ({ at: centroid(l.polygon.outer), units: l.units })), ...fabric.massings.map((m) => ({ at: centroid(m.polygon.outer), units: m.units })), ...(fabric.placed ?? []).filter((b) => b.homes > 0).map((b) => ({ at: centroid(b.polygon.outer), units: b.homes }))];
 
 export interface Centre {
@@ -118,7 +118,7 @@ export function centreReasons(c: PlanCentres): { id: 'none' | 'shops' | 'over' |
 export interface WalkRow { id: string; label: string; value: string; ok: boolean | null; note?: string }
 
 /** Points round the outline of a block or park: it is reached at its edge. */
-function edgeOf(p: Polygon): Pt[] {
+export function edgeOf(p: Polygon): Pt[] {
   const o = p.outer, gap = Math.max(20, Math.sqrt(polygonArea(p)) / 2);
   return o.flatMap((a, i) => { const b = o[(i + 1) % o.length]!, n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / gap)); return Array.from({ length: n }, (_, k) => ({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n })); });
 }

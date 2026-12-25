@@ -15,3 +15,19 @@ export function drawWalkArea(g: CanvasRenderingContext2D, lines: readonly (reado
   g.stroke();
   g.restore();
 }
+
+const ROUTE = '#1f7a4a';
+/** The green route: one continuous line, solid through parks and along paths, dashed where it follows a street. */
+export function drawGreenRoute(g: CanvasRenderingContext2D, parts: readonly { points: readonly Pt[]; kind: string }[], v: View, halo: string) {
+  g.save();
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const wide = Math.max(2.5, Math.min(6, 3 * v.scale)), trace = (on: (k: string) => boolean) => {
+    g.beginPath();
+    for (const p of parts) if (on(p.kind)) p.points.forEach((q, i) => { const s = worldToScreen(q, v); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); });
+    g.stroke();
+  };
+  g.strokeStyle = halo; g.lineWidth = wide + 3; g.globalAlpha = 0.85; trace(() => true);
+  g.strokeStyle = ROUTE; g.lineWidth = wide; g.globalAlpha = 1; trace((k) => k === 'path');
+  g.setLineDash([2.6 * wide, 1.9 * wide]); trace((k) => k !== 'path');
+  g.restore();
+}

@@ -1394,6 +1394,13 @@ try {
       check(['mixed_use', 'park', 'stormwater'].every((u) => uses.includes(u)) && first.brief.every((b) => b.auto), `Plot sizes parks, a pond and a centre on a large site (${uses.join(', ')})`);
       check(new Set(first.streets.map((s) => s.roadClass)).size > 1, `its streets are of more than one class (${[...new Set(first.streets.map((s) => s.roadClass))].join(', ')})`);
       check(/Mixed-use centre/.test(await pg.getByTestId('centres-list').innerText()), 'the centre is named for what stands there');
+      const panel = await pg.getByTestId('parks-panel').innerText();
+      check((await pg.getByTestId('parks-list').locator('[data-type="neighbourhood"], [data-type="parkette"]').count()) > 0, 'each park is named by its type in the municipality');
+      check(Number(await pg.getByTestId('parks-walk').getAttribute('data-share')) > 0.5 && /The pond is not counted/.test(panel), 'the panel gives the walk to a park and the parkland without the pond');
+      check(/green route joins \d+ places/.test(panel) && !(await pg.getByTestId('route-missed').count()), 'one green route joins every place');
+      await pg.getByTestId('route-show').uncheck();
+      check(!(await pg.getByTestId('route-show').isChecked()), 'the green route can be hidden');
+      await pg.getByTestId('route-show').check();
       await pg.screenshot({ path: `${SHOTS}/centres-square.png` });
       const star = () => pg.evaluate(() => { const s = globalThis.Konva.stages[0], p = s.find('Star')[0].getAbsolutePosition(), b = s.container().getBoundingClientRect(); return { x: p.x + b.x, y: p.y + b.y }; });
       const from = await star();

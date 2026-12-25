@@ -1,0 +1,27 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "park-types/kitchener",
+  "name": "Kitchener path width in parks",
+  "jurisdiction": "City of Kitchener, Ontario",
+  "document": "Urban Design Manual Part C, Community Trails, City of Kitchener",
+  "sourceVersion": "2010",
+  "sourceUrl": "https://www.kitchener.ca/media/r10bzkn4/dsd_plan_ud_160_community_trails.pdf",
+  "review": "Only the path width was found. Park sizes for Kitchener were not found; Plot shows Ottawa's and says so. See OPEN_QUESTIONS Y62.",
+  "rules": [
+    {
+      "id": "park.path.width",
+      "title": "Width of a main path in a park",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Urban Design Manual Part C, Community Trails, City of Kitchener",
+        "clause": "p. 1, community trail",
+        "text": "Community trail: 3.0 m surface in a 4.0 m graded width. Required in every plan of subdivision.",
+        "url": "https://www.kitchener.ca/media/r10bzkn4/dsd_plan_ud_160_community_trails.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0,
+      "notes": "A guideline value the person can change, not a by-law rule. Text is a summary, not a quotation."
+    }
+  ]
+}

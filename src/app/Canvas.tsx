@@ -15,6 +15,7 @@ import { centreName, planCentres, walkAreas } from './centres.ts';
 import { plansNeighbourhood } from './neighbourhood.ts';
 import { centrePlaces, neighbourhoodRule } from '../principles/centres.ts';
 import { drawWalkArea } from './drawCentres.ts';
+import { parkHa, planParks } from './parksPlan.ts';
 import { snapToGraph } from '../principles/network.ts';
 import { suggestAccess } from './access.ts';
 import { effectiveChoice } from '../survey/state.ts';
@@ -232,6 +233,9 @@ export function Canvas() {
   const centres = useMemo(() => (step >= 3 && !sub.fabricStale ? planCentres(doc, sub.roads, sub.fabric) : null), [step, doc, sub.roads, sub.fabric, sub.fabricStale]);
   const marks = useMemo(() => centres?.centres ?? (step >= 3 && sub.fabricStale && plansNeighbourhood(doc) ? centrePlaces(doc.planned.map((p) => ({ use: p.use, polygon: { outer: p.ring, holes: [] } })), neighbourhoodRule('park.min').value) : []), [centres, step, doc, sub.fabricStale]);
   const walkLines = useMemo(() => (centres && showWalkArea ? walkAreas(centres) : []), [centres, showWalkArea]);
+  const showGreenRoute = useUi((s) => s.showGreenRoute), parks = useMemo(() => (step >= 3 && !sub.fabricStale ? planParks(doc, sub.roads, sub.fabric) : null), [step, doc, sub.roads, sub.fabric, sub.fabricStale]);
+  /** A park is labelled with its type in the municipality and its size. */
+  const placedNamed = useMemo(() => (sub.fabric?.placed ?? []).map((b) => { const k = parks?.parks.find((x) => x.polygon === b.polygon); const size = k && parkHa(k.area); return k ? { ...b, names: [...(k.type ? [[k.type.label, size!], [...k.type.label.split(' '), size!]] : []), ['Park', size!], ['Park']] } : b; }), [parks, sub.fabric]);
   const busyTool = !!(drawing || streetDraft || placingStation || placingAccess || placingBlock || placeMap || gis);
   /** Right-click or press and hold: pick what is under the pointer and offer what can be done with it. */
   const openMenu = (clientX: number, clientY: number) => {
@@ -399,7 +403,9 @@ export function Canvas() {
                   lots: sub.fabric?.lots ?? [],
                   // While lots are being cut, the parks, pond and other blocks already show where they now go.
                   remnants: sub.fabricStale ? [...(sub.fabric?.remnants ?? []).filter((r) => !r.planned), ...doc.planned.map((p) => ({ polygon: { outer: p.ring, holes: [] }, use: p.use }))] : sub.fabric?.remnants ?? [],
-                  placed: sub.fabricStale ? [] : sub.fabric?.placed ?? [],
+                  placed: sub.fabricStale ? [] : placedNamed,
+                  greenRoute: showGreenRoute && !gis && !drawing && !sheetDrawing ? parks?.route?.parts : undefined,
+                  parkPaving: sub.fabricStale ? [] : sub.fabric?.parkPaving ?? [],
                   // Graded, a berm is in the ground's own contours: the planting's outline of it would double them.
                   parkPlanting: viewId === 'grading' && grade.run?.result ? (sub.fabric?.parkPlanting ?? []).map((p) => ({ ...p, berms: [] })) : sub.fabric?.parkPlanting ?? [],
                   liveWork: sub.fabric?.liveWork ?? [],

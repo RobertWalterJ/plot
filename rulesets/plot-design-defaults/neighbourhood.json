@@ -102,6 +102,19 @@
       "notes": "Only used to size parks, shops and street classes before any lot exists."
     },
     {
+      "id": "design.neighbourhood.streets",
+      "title": "Land in streets, for estimating parkland before a layout",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot suggestion",
+        "clause": "neighbourhood structure",
+        "text": "Where a by-law takes parkland from the site less its streets, parks are sized before the streets are known on this share of the site. It is a low share, so the parks are not short once the streets are drawn."
+      },
+      "status": "open-question",
+      "value": 20
+    },
+    {
       "id": "design.neighbourhood.park.min",
       "title": "Least size of a park Plot proposes",
       "unit": "m2",

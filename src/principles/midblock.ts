@@ -2,7 +2,8 @@
  * Mid-block connections (SPEC section 9): pedestrian walkways cut across blocks. They are placed for three reasons:
  *  1. from each pedestrian access point the person set to the nearest street;
  *  2. where a street face runs longer than the maximum block length, until every face that can be split fits;
- *  3. from the end of a cul-de-sac to the next street or park, where that saves a long walk round.
+ *  3. from the end of a cul-de-sac to the next street or park, where that saves a long walk round;
+ *  4. on a site planned as a neighbourhood, where one shortens the walk to the centre or a park for enough lots.
  *
  * A walkway joins two places people walk to (a street, a park or a pedestrian access point), never a bare site edge.
  * It is straight, short and close to square at both ends, and clear of the block's corners, so the lots beside it stay
@@ -10,9 +11,9 @@
  * design defaults (rulesets/plot-design-defaults/walkways.json). Pure functions.
  */
 import walkwayDefaults from '../../rulesets/plot-design-defaults/walkways.json' with { type: 'json' };
-import { bufferLine, closestOnSegment, difference, intersection, polygonArea, pt, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { bounds, bufferLine, closestOnSegment, difference, intersection, pointInPolygon, polygonArea, pt, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
-import { buildGraph, distancesFrom, distanceTo, snapToGraph, type NetLine } from './network.ts';
+import { buildGraph, distancesFrom, distanceTo, snapToGraph, type NetLine, type Snap } from './network.ts';
 
 export const WALKWAY_DEFAULTS: LoadedRuleset = loadRuleset(walkwayDefaults);
 const limitOf = (id: string) => resolve(WALKWAY_DEFAULTS, id).value;
@@ -32,6 +33,8 @@ export interface WalkwayContext {
   courtEnds?: readonly CourtEnd[];
   /** Pedestrian access points on the site boundary. */
   entries?: readonly Pt[];
+  /** Places worth a shorter walk, each reached at any of its points: the centre, the parks. Paths through parks belong in `streets`. */
+  places?: readonly (readonly Pt[])[];
 }
 
 export interface MidblockInput {
@@ -46,7 +49,7 @@ export interface MidblockInput {
 }
 
 /** Why a walkway is there. */
-export type WalkwayReason = 'entry' | 'block-length' | 'court-link';
+export type WalkwayReason = 'entry' | 'block-length' | 'court-link' | 'place-link';
 
 export interface MidblockResult {
   blocks: Polygon[];
@@ -101,6 +104,15 @@ const len = (ps: readonly Pt[]) => ps.reduce((s, p, i) => (i ? s + Math.hypot(p.
 
 /** How near a block edge lies to a street or park to count as on it, and the step between trial positions (m): drawing and search settings. */
 const TOUCH = 0.05, STEP = 2;
+
+/** Spacing of the places tried for a path to the centre or a park, and of the points standing for the land it serves (m): search settings. */
+const LINK_STEP = 12, LAND_CELL = 30;
+/** Points spread evenly over a block, standing for the land in it. */
+function landPoints(b: Polygon): Pt[] {
+  const o = bounds(b.outer), out: Pt[] = [], from = (v: number) => (Math.floor(v / LAND_CELL) + 0.5) * LAND_CELL;
+  for (let x = from(o.minX); x < o.maxX; x += LAND_CELL) for (let y = from(o.minY); y < o.maxY; y += LAND_CELL) if (pointInPolygon(pt(x, y), b)) out.push(pt(x, y));
+  return out;
+}
 
 const near = (p: Pt, polys: readonly Polygon[]) => polys.some((g) => [g.outer, ...g.holes].some((r) => r.some((a, i) => closestOnSegment(p, a, r[(i + 1) % r.length]!).dist < TOUCH)));
 
@@ -278,6 +290,45 @@ export function insertMidblockConnections(input: MidblockInput): MidblockResult 
       place(b.bi, b.c, 'court-link');
       // One link a court: the next is measured with this one in place.
       open.delete(b.centre);
+    }
+  }
+
+  // 4. Paths that shorten the walk to the centre or a park. A path helps only where the walk from one end is longer than
+  // from the other by more than its own length, which rules most of them out before any walk is measured again.
+  if (streets.length && ctx?.places?.length) {
+    const saving = limitOf('design.walkway.link.saving'), least = limitOf('design.walkway.link.land');
+    for (let guard = 0; guard < limit; guard++) {
+      const graph = buildGraph([...streets, ...lines()]), all = (d: Float64Array, s: Snap) => distanceTo(graph, d, s);
+      const fields = ctx.places.map((ps) => ps.map((p) => snapToGraph(graph, p)).filter((s) => s !== null).map((s) => distancesFrom(graph, s)));
+      const walkTo = (f: readonly Float64Array[], s: Snap) => Math.min(Infinity, ...f.map((d) => all(d, s)));
+      const land = blocks.flatMap((b) => landPoints(b.polygon)).flatMap((p) => { const s = snapToGraph(graph, p); return s ? [{ s, now: fields.map((f) => walkTo(f, s)) }] : []; });
+      let best: { bi: number; c: Cut; worth: number } | null = null;
+      blocks.forEach((b, bi) => {
+        for (const f of streetFaces(b.polygon)) {
+          const l = len(f);
+          for (let s = clear; s <= l - clear; s += LINK_STEP) {
+            const { at, dir } = pointAt(f, s);
+            if (!onStreet(at)) continue;
+            const c = across(b.polygon, at, pt(-dir.y, dir.x));
+            const a = c && snapToGraph(graph, c.at), e = c && snapToGraph(graph, c.exit);
+            if (!c || !a || !e) continue;
+            const ends = fields.map((x) => [walkTo(x, a), walkTo(x, e)] as const);
+            if (!ends.some(([x, y]) => Math.abs(x - y) - c.run >= saving)) continue;
+            const da = distancesFrom(graph, a), de = distancesFrom(graph, e);
+            let most = 0, sum = 0;
+            fields.forEach((_, k) => {
+              const [x, y] = ends[k]!;
+              let served = 0;
+              for (const p of land) { const cut = p.now[k]! - Math.min(all(da, p.s) + c.run + y, all(de, p.s) + c.run + x); if (cut >= saving) { served += LAND_CELL ** 2; sum += cut * LAND_CELL ** 2; } }
+              most = Math.max(most, served);
+            });
+            const worth = sum / (c.run * (1 + c.skew));
+            if (most >= least && (!best || worth > best.worth)) best = { bi, c, worth };
+          }
+        }
+      });
+      const b = best as { bi: number; c: Cut } | null;
+      if (!b || !place(b.bi, b.c, 'place-link')) break;
     }
   }
 

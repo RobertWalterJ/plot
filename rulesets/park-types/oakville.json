@@ -1,0 +1,117 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "park-types/oakville",
+  "name": "Oakville park classes (size and walk) and path width",
+  "jurisdiction": "Town of Oakville, Ontario",
+  "document": "Parks Plan 2031, Town of Oakville",
+  "sourceVersion": "April 2024",
+  "sourceUrl": "https://www.oakville.ca/getmedia/209b4351-1cef-43cf-8636-4f68d79e6f0d/planning-oakville-parks-plan-2031.pdf",
+  "review": "Guideline sizes. They name the type of a park and guide how large Plot makes one; none can fail a design. Areas are in square metres (1 ha is 10 000 m2). See OPEN_QUESTIONS Y62.",
+  "rules": [
+    {
+      "id": "park.parkette.area.max",
+      "title": "Parkette: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Parks Plan 2031, Town of Oakville",
+        "clause": "p. 37",
+        "text": "Under 0.75 ha, within a 5-minute walk.",
+        "url": "https://www.oakville.ca/getmedia/209b4351-1cef-43cf-8636-4f68d79e6f0d/planning-oakville-parks-plan-2031.pdf"
+      },
+      "status": "transcribed",
+      "value": 7500,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.parkette.walk",
+      "title": "Parkette: walk from the homes it serves",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Parks Plan 2031, Town of Oakville",
+        "clause": "p. 37",
+        "text": "Under 0.75 ha, within a 5-minute walk.",
+        "url": "https://www.oakville.ca/getmedia/209b4351-1cef-43cf-8636-4f68d79e6f0d/planning-oakville-parks-plan-2031.pdf"
+      },
+      "status": "transcribed",
+      "value": 400,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation. The plan counts 10 minutes as 800 m, so 5 minutes is taken as 400 m."
+    },
+    {
+      "id": "park.neighbourhood.area.min",
+      "title": "Neighbourhood Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Parks Plan 2031, Town of Oakville",
+        "clause": "p. 37",
+        "text": "0.75 to 5 ha, within a 10-minute walk.",
+        "url": "https://www.oakville.ca/getmedia/209b4351-1cef-43cf-8636-4f68d79e6f0d/planning-oakville-parks-plan-2031.pdf"
+      },
+      "status": "transcribed",
+      "value": 7500,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.neighbourhood.area.max",
+      "title": "Neighbourhood Park: maximum block area",
+      "unit": "m2",
+      "comparator": "max",
+      "citation": {
+        "document": "Parks Plan 2031, Town of Oakville",
+        "clause": "p. 37",
+        "text": "0.75 to 5 ha, within a 10-minute walk.",
+        "url": "https://www.oakville.ca/getmedia/209b4351-1cef-43cf-8636-4f68d79e6f0d/planning-oakville-parks-plan-2031.pdf"
+      },
+      "status": "transcribed",
+      "value": 50000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.neighbourhood.walk",
+      "title": "Neighbourhood Park: walk from the homes it serves",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Parks Plan 2031, Town of Oakville",
+        "clause": "p. 37",
+        "text": "0.75 to 5 ha, within a 10-minute walk.",
+        "url": "https://www.oakville.ca/getmedia/209b4351-1cef-43cf-8636-4f68d79e6f0d/planning-oakville-parks-plan-2031.pdf"
+      },
+      "status": "transcribed",
+      "value": 800,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation. The plan counts 10 minutes as 800 m, so 5 minutes is taken as 400 m."
+    },
+    {
+      "id": "park.community.area.min",
+      "title": "Community Park: minimum block area",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Parks Plan 2031, Town of Oakville",
+        "clause": "p. 36",
+        "text": "Over 5 ha, for the whole town.",
+        "url": "https://www.oakville.ca/getmedia/209b4351-1cef-43cf-8636-4f68d79e6f0d/planning-oakville-parks-plan-2031.pdf"
+      },
+      "status": "transcribed",
+      "value": 50000,
+      "notes": "A guideline value, not a by-law rule. Text is a summary, not a quotation."
+    },
+    {
+      "id": "park.path.width",
+      "title": "Width of a main path in a park",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "North Oakville Trails Plan, Town of Oakville",
+        "clause": "p. 21, multi-use trail",
+        "text": "Multi-use trail: 3.0 m wide.",
+        "url": "https://www.oakville.ca/getmedia/c45de9af-82aa-415e-80da-d82b45952700/parks-north-oakville-trails-plan.pdf"
+      },
+      "status": "transcribed",
+      "value": 3.0,
+      "notes": "A guideline value the person can change, not a by-law rule. Text is a summary, not a quotation."
+    }
+  ]
+}

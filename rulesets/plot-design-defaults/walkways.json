@@ -58,6 +58,45 @@
       },
       "status": "open-question",
       "value": 200
+    },
+    {
+      "id": "design.walkway.link.saving",
+      "title": "Walk to a centre or park a path must save",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: walkways",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y62",
+        "text": "On a site planned as a neighbourhood, a path is cut through a block to shorten the walk to the centre or to a park only where it saves at least this much for the land counted below."
+      },
+      "status": "open-question",
+      "value": 60
+    },
+    {
+      "id": "design.walkway.link.land",
+      "title": "Land in lots a path to a centre or park must serve",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: walkways",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y62",
+        "text": "At least this much land in lots gains the saving above, so a path is not cut for a few homes."
+      },
+      "status": "open-question",
+      "value": 8000
+    },
+    {
+      "id": "design.walkway.park.crossing",
+      "title": "Distance between paths across a park",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: walkways",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y62",
+        "text": "Paths cross the open middle of a park no closer than this, so a full soccer field (54.8 by 91.8 m in Ottawa's sample park) fits between them."
+      },
+      "status": "open-question",
+      "value": 100
     }
   ]
 }
