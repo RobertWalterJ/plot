@@ -58,7 +58,10 @@ export function longAxis(ring: readonly Pt[]): number {
 type Shape = Polygon | readonly Pt[];
 const ringsOf = (s: Shape): (readonly Pt[])[] => ('outer' in s ? [s.outer, ...s.holes] : [s]);
 /** Distance from a point to the nearest edge of a ring, or of a polygon's outer ring and holes. */
-export const edgeDist = (s: Shape, p: Pt) => Math.min(...ringsOf(s).map((r) => distanceToRing(p, r)));
+export const edgeDist = (s: Shape, p: Pt) => Math.min(...ringsOf(s).filter((r) => !linedOf(s)?.includes(r)).map((r) => distanceToRing(p, r)));
+/** A site some of whose holes (parks, ponds) have a street round them: lots stand across that street, not against the hole, so no room for lots is measured from it. */
+export type LinedSite = Polygon & { lined?: readonly (readonly Pt[])[] };
+const linedOf = (s: Shape) => ('outer' in s ? (s as LinedSite).lined : undefined);
 /** Inside the ring (or the polygon, outside its holes) and at least `margin` from every edge. */
 export const inside = (s: Shape, p: Pt, margin: number) => {
   const rs = ringsOf(s);
@@ -481,7 +484,7 @@ export function distToLine(p: Pt, line: readonly Pt[]): number {
 /** Bounding box of a line, and the distance from a point to it (0 inside): a lower bound on the distance to the line. */
 type LineBox = { x0: number; y0: number; x1: number; y1: number };
 const lineBoxes = new WeakMap<readonly Pt[], LineBox>();
-function boxOfLine(line: readonly Pt[]): LineBox {
+export function boxOfLine(line: readonly Pt[]): LineBox {
   let b = lineBoxes.get(line);
   if (!b) {
     b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -490,9 +493,9 @@ function boxOfLine(line: readonly Pt[]): LineBox {
   }
   return b;
 }
-const boxDist = (p: Pt, b: LineBox) => Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1));
+export const boxDist = (p: Pt, b: LineBox) => Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1));
 /** Allowance on the box test for rounding (m): a point is measured exactly whenever the box is within this of `need`. */
-const BOX_SLACK = 1e-6;
+export const BOX_SLACK = 1e-6;
 
 export function densify(line: readonly Pt[], step: number): Pt[] {
   const out: Pt[] = [line[0]!];
@@ -1048,7 +1051,7 @@ function linkFrom(L: Layout, pi: number, at: Pt, dir: Pt, spacing: number): { st
 }
 
 /** Add streets one at a time where land is left that no street reaches. */
-export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, junctionSpacing = 0) {
+export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, junctionSpacing = 0, swaps = false) {
   const { input } = L;
   // Junctions across a street line up (a four-way crossing) or sit at least `junctionSpacing` apart, a design spacing.
   const jogs = (pi: number, at: Pt, dir: Pt) => jogsAt(L, pi, at, sideOf(L.placed[pi]!.shape, add(at, dir, 1)), junctionSpacing);
@@ -1072,6 +1075,8 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
       if (net > 0 && (!best || net > best.net + 1e-6)) best = { net, add, drop };
     };
 
+    // Courts another court alone keeps out, tried in its place below where nothing else gains.
+    const kept: { c: Placed; pi: number }[] = [];
     for (const piece of unserved) {
       const target = labelPoint(piece);
       // Courts off any street, from the stations nearest the piece, aimed square to it or at the piece.
@@ -1110,6 +1115,7 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
             if (!fit) continue;
             const c: Placed = { line: { id: 'K', points: fit.points, roadClass: local.roadClass, culDeSac: true }, shape: fit.points, width: local.width, bulb: fit.bulb, parent: pi, side: 0 };
             if (L.clear(c, pi)) consider([c], [], cross);
+            else if (swaps && !cross) kept.push({ c, pi });
           }
         }
       });
@@ -1132,6 +1138,19 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
       const others = L.placed.map((_, k) => k).filter((k) => k === i || k === j || k === p.parent);
       if (!L.clear({ ...c, shape: shape.slice(0, Math.ceil(shape.length / 2)) }, p.parent, others) || !L.clear({ ...c, shape: shape.slice(Math.floor(shape.length / 2)).reverse() }, p.parent, others)) continue;
       consider([c], [i, j]);
+    }
+    // A court put in early can keep out one that serves more land: it gives up its place, and the land it leaves is
+    // looked at again next round. Only a court nothing leads off.
+    // Taking a court out only leaves more land unserved, so a swap is worth at most what the new court adds, less its
+    // extra length: the most promising are tried first, and those that cannot beat the best found are not measured.
+    if (!best && kept.length) {
+      const leaves = L.placed.map((_, j) => j).filter((j) => j > 0 && L.placed[j]!.bulb && !L.placed.some((p) => p.parent === j));
+      const most = kept.map((k) => ({ ...k, adds: totalArea(intersection(L.unserved(), union(L.servedBy(k.c)))) - worth * lineLength(k.c.shape) }))
+        .flatMap((k) => leaves.filter((j) => j !== k.pi).map((j) => ({ ...k, j, most: k.adds + worth * lineLength(L.placed[j]!.shape) }))).filter((k) => k.most > 0).sort((a, b) => b.most - a.most);
+      for (const { c, pi, j, most: top } of most) {
+        if (top <= ((best as { net: number } | null)?.net ?? 0)) break;
+        if (L.clear(c, pi, [j])) consider([{ ...c, parent: pi > j ? pi - 1 : pi }], [j]);
+      }
     }
     if (!best) return;
     const b: { add: Placed[]; drop: number[] } = best;

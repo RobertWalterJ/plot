@@ -26,6 +26,8 @@ export interface PieceEntry<B, R> {
   remnants: R[];
 }
 
+export interface StoredBlock { key: string; entry: PieceEntry<unknown, unknown> }
+
 /** Bounded store, oldest out first. One per worker, passed to generateLots through LotInput.cache. */
 export class LotCache {
   private map = new Map<string, PieceEntry<unknown, unknown>[]>();
@@ -34,12 +36,17 @@ export class LotCache {
   misses = 0;
   /** Misses where the block and its history matched but a street edge near it had changed. */
   streetMisses = 0;
-  constructor(readonly limit = 400) {}
+  /** Told of each block as it is stored, so a worker can pass it on. */
+  onPut?: (key: string, e: PieceEntry<unknown, unknown>) => void;
+  constructor(readonly limit = 1000) {}
+  /** Everything held, as plain data for another worker's store. */
+  all(): StoredBlock[] { return [...this.map].flatMap(([key, list]) => list.map((entry) => ({ key, entry }))); }
   get<B, R>(key: string): PieceEntry<B, R>[] { return (this.map.get(key) ?? []) as PieceEntry<B, R>[]; }
   put<B, R>(key: string, e: PieceEntry<B, R>) {
     const list = this.map.get(key) ?? [];
     list.push(e as PieceEntry<unknown, unknown>);
     this.map.set(key, list);
+    this.onPut?.(key, e as PieceEntry<unknown, unknown>);
     if (++this.count > this.limit) {
       const first = this.map.keys().next().value as string;
       this.count -= this.map.get(first)!.length;

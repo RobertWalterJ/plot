@@ -22,13 +22,13 @@ import type { SlopeChoice } from './presets.ts';
 import { slopeCost, streetGrade } from './streetGrade.ts';
 import { classByTraffic, type StreetLoad, type StreetTraffic } from './streetClasses.ts';
 import { isLarge, mergeCells, placeBlocks, type BlockAsk, type BlockSite, type PlacedBlock } from './blocks.ts';
-import { bounds, bufferLine, difference, intersection, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { bounds, bufferLine, difference, intersection, labelPoint, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import {
-  add, alongLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, LINED_UP, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, SEARCH, spinePlaced, unit,
-  type AccessPoint, type CurvilinearInput, type Placed, type Proposal, type ClassSpec,
+  add, alongLine, BOX_SLACK, boxDist, boxOfLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, LINED_UP, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, SEARCH, spinePlaced, unit,
+  type AccessPoint, type CurvilinearInput, type LinedSite, type Placed, type Proposal, type ClassSpec,
 } from './curvilinear.ts';
 import { accessGate, isEntry } from './boundary.ts';
 import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, roadRank, type Entry } from './mainStreets.ts';
@@ -69,6 +69,8 @@ export interface StreetLayoutInput extends CurvilinearInput {
   blocks?: readonly BlockAsk[];
   /** Blocks already placed, and the main street they front (set by aroundBlocks). */
   placed?: readonly Polygon[];
+  /** The parks and ponds among them: a street runs along each edge that would otherwise have back yards on it. */
+  lined?: readonly Polygon[];
   main?: readonly Placed[];
   reserved?: readonly Polygon[];
   /** Least distance along a street between two junctions on opposite sides that do not line up (m): a design spacing (rulesets/OPEN_QUESTIONS.md). */
@@ -190,6 +192,9 @@ const len = (v: Pt) => Math.hypot(v.x, v.y);
 /** Distance along a ray to the first crossing of an open polyline, or `cap`. */
 function rayToLine(line: readonly Pt[], at: Pt, n: Pt, cap: number): number {
   let best = cap;
+  // A line whose box the ray stays clear of is not crossed, so most streets are passed over without a look.
+  const b = boxOfLine(line), x = at.x + n.x * cap, y = at.y + n.y * cap;
+  if (Math.min(at.x, x) > b.x1 + BOX_SLACK || Math.max(at.x, x) < b.x0 - BOX_SLACK || Math.min(at.y, y) > b.y1 + BOX_SLACK || Math.max(at.y, y) < b.y0 - BOX_SLACK) return best;
   for (let i = 0; i + 1 < line.length; i++) {
     const a = line[i]!, e = sub(line[i + 1]!, a);
     const den = n.x * e.y - n.y * e.x;
@@ -201,6 +206,38 @@ function rayToLine(line: readonly Pt[], at: Pt, n: Pt, cap: number): number {
   return best;
 }
 
+/** One step along a street: its middle, its length, and a point on each edge of the right-of-way with the way straight out from it. */
+interface Station { m: Pt; step: number; out: { from: Pt; n: Pt }[] }
+/** What a street's stations meet, kept while the street keeps its shape: the search moves one street at a time. */
+interface Sight { width: number; cap: number; at: Station[]; edges: WeakMap<Polygon, Float64Array>; others: WeakMap<readonly Pt[], { width: number; inside: Uint8Array; ray: Float64Array }> }
+const sights = new WeakMap<readonly Pt[], Sight>();
+
+function sightOf(p: Placed, cap: number): Sight {
+  const kept = sights.get(p.shape);
+  if (kept && kept.width === p.width && kept.cap === cap) return kept;
+  const pts = densify(p.shape, HIERARCHY.station), at: Station[] = [];
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const a = pts[k]!, b = pts[k + 1]!, step = len(sub(b, a));
+    if (step < 1e-9) continue;
+    const m = pt((a.x + b.x) / 2, (a.y + b.y) / 2), t = unit(sub(b, a));
+    at.push({ m, step, out: [1, -1].map((side) => { const n = pt(-t.y * side, t.x * side); return { from: add(m, n, p.width / 2), n }; }) });
+  }
+  const v: Sight = { width: p.width, cap, at, edges: new WeakMap(), others: new WeakMap() };
+  sights.set(p.shape, v);
+  return v;
+}
+/** For each station of a street: is it inside the other street's right-of-way, and how far out is that street on each side. */
+function meets(s: Sight, o: Placed) {
+  const kept = s.others.get(o.shape);
+  if (kept && kept.width === o.width) return kept;
+  const box = boxOfLine(o.shape), need = o.width / 2 + s.width / 2;
+  const inside = Uint8Array.from(s.at, ({ m }) => (boxDist(m, box) < need + BOX_SLACK && distToLine(m, o.shape) < need ? 1 : 0));
+  const ray = Float64Array.from(s.at.flatMap(({ out }) => out.map(({ from, n }) => rayToLine(o.shape, from, n, s.cap))));
+  const v = { width: o.width, inside, ray };
+  s.others.set(o.shape, v);
+  return v;
+}
+
 /**
  * Street frontage that faces land of a depth lots fit well, in metres: at stations along each
  * street, each side, the land straight out to the site edge should hold one row of lots, and the
@@ -209,32 +246,30 @@ function rayToLine(line: readonly Pt[], at: Pt, n: Pt, cap: number): number {
  * Lot fabric follows this more closely than the share of land a street reaches.
  */
 export function goodFrontage(L: Layout): number {
-  const { lotDepth: d } = L.input;
+  const { lotDepth: d, site } = L.input;
   const deep = Math.max(d, L.input.maxLotDepth ?? d);
   const lo = d * (1 - SEARCH.squeeze);
   const cap = 4 * deep;
   let total = 0;
   L.placed.forEach((p, i) => {
-    const pts = densify(p.shape, HIERARCHY.station);
-    for (let k = 0; k + 1 < pts.length; k++) {
-      const a = pts[k]!, b = pts[k + 1]!, step = len(sub(b, a));
-      if (step < 1e-9) continue;
-      const m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
-      if (L.placed.some((o, j) => j !== i && distToLine(m, o.shape) < o.width / 2 + p.width / 2)) continue;
-      const t = unit(sub(b, a));
-      for (const side of [1, -1]) {
-        const n = pt(-t.y * side, t.x * side);
-        const from = add(m, n, p.width / 2);
-        const edge = rayToEdge(L.input.site, from, n, cap);
+    const s = sightOf(p, cap), others = L.placed.flatMap((o, j) => (j === i ? [] : [meets(s, o)]));
+    let edges = s.edges.get(site);
+    if (!edges) { edges = Float64Array.from(s.at.flatMap(({ out }) => out.map(({ from, n }) => rayToEdge(site, from, n, cap)))); s.edges.set(site, edges); }
+    for (let k = 0; k < s.at.length; k++) {
+      if (others.some((o) => o.inside[k])) continue;
+      for (let q = 2 * k; q < 2 * k + 2; q++) {
+        const edge = edges[q]!;
         let street = cap, width = 0;
-        L.placed.forEach((o, j) => { if (j === i) return; const r = rayToLine(o.shape, from, n, cap); if (r < street) { street = r; width = o.width; } });
+        for (const o of others) if (o.ray[q]! < street) { street = o.ray[q]!; width = o.width; }
         const ok = street < edge ? street - width / 2 >= 2 * lo && street - width / 2 <= 2 * deep : edge >= lo && edge <= deep;
-        if (ok) total += step;
+        if (ok) total += s.at[k]!.step;
       }
     }
   });
   return total;
 }
+
+const middleOf = (r: readonly Pt[]) => labelPoint(polygon([...r]));
 
 /** The site less the reserved parks: the largest remaining piece. */
 function developable(site: Polygon, reserved: readonly Polygon[]): Polygon {
@@ -336,12 +371,13 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
       const streets = main.map((m) => ({ line: m.shape, width: m.width, main: true }));
       const big = placeBlocks({ site, streets, entries, free: difference([site], union(main.flatMap((m) => bufferLine(m.shape, m.width / 2)))), parks: reserved, lotDepth: d, ...lowOf(input) }, first);
       placed.push(...big.placed); missed.push(...big.missed);
-      r = proposeStreetLayout({ ...input, ...(placed.length ? { main, placed: placed.map((b) => b.polygon) } : {}) });
+      r = proposeStreetLayout({ ...input, ...(placed.length ? { main, placed: placed.map((b) => b.polygon), lined: placed.filter((b) => asks.some((a) => a.item === b.item && a.core) && OPEN_USES.includes(b.use)).map((b) => b.polygon) } : {}) });
     }
     const small = placeBlocks(between(r, placed), rest);
     return { r, placed: [...placed, ...small.placed], missed: [...missed, ...small.missed] };
   };
-  const large = asks.filter((a) => isLarge(a, d));
+  // The centre of a neighbourhood is set on the main streets before any side street, so they run through it.
+  const large = asks.filter((a) => isLarge(a, d) || (input.style !== 'grid' && !!a.core));
   got = attempt(large, asks.filter((a) => !large.includes(a)));
   const again = got.missed.filter((a) => !large.includes(a));
   if (again.length && input.style !== 'grid') {
@@ -451,7 +487,8 @@ function aroundNoBuild({ noBuild, blocks: asks = [], ...input }: StreetLayoutInp
 /** Through streets, then crescents, then courts, on the site less any reserved parks. */
 export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: Layout) => Polygon[]): StreetLayout {
   const reserved = [...(input.reserved ?? [])];
-  const site = developable(input.site, [...reserved, ...(input.placed ?? [])]);
+  const site: LinedSite = developable(input.site, [...reserved, ...(input.placed ?? [])]);
+  if (input.lined?.length) site.lined = site.holes.filter((h) => input.lined!.some((p) => pointInPolygon(middleOf(h), p)));
   const base: CurvilinearInput = { ...input, site, served: new Map() };
   const searched: Searched = new Map();
   interface Laid { L: Layout; worth: number; crossings: number; unserved: number; notes: string[]; tiers: StreetLayout['tiers']; open: Polygon[]; streets: Placed[] }
@@ -491,14 +528,14 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
       for (const p of L.placed) next.push(p);
       L = next;
     }
-    for (const park of [...reserved, ...more]) parkFrontage(L, park);
+    for (const park of [...reserved, ...more, ...(input.lined ?? [])]) parkFrontage(L, park);
     crescentTiers(L, { ...input, site }, streets.length, first, searched);
     if (!large) finish(L);
     consider(L, notes, streets.length, more, streets);
     if (first < 0) return;
     // Where nothing is cut out, side streets square to the main street compete: on some shapes the parallel bands leave
     // land they reach. A loop from a single entrance has no straight main street to stand them on.
-    if (reserved.length || extraReserve || streets[1]?.parent === 0 && streets[1].line.id === 'X') return;
+    if (reserved.length || input.lined?.length || extraReserve || streets[1]?.parent === 0 && streets[1].line.id === 'X') return;
     const comb = layoutWithCollector({ ...base, teesOnly }, [], streets, !large);
     if (comb) consider(comb.layout, notes, streets.length, [], streets);
   };
@@ -529,6 +566,8 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
     const bound = bindAll(col.centrelines, base);
     return { centrelines: renumber(bound.centrelines), notes: [...col.notes, ...bound.notes], openSpace, tiers: { through: Math.min(1, bound.centrelines.length), crescents: 0, courts: 0 } };
   }
+  // On the plan chosen, courts put in early give way to ones that reach more land.
+  repair(best.L, best.L.placed[0]!.shape, 2 * input.courtLength, input.junctionSpacing, true);
   settleCorners(best.L, (x) => networkWorth(x, entries), input.junctionSpacing);
   // The network bound to the access points (SPEC 4.4): every entry point connected, ends on the boundary only there.
   const bound = bindAll(best.L.placed.map((p) => p.line), base);

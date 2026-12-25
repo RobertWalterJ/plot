@@ -19,7 +19,8 @@
  *
  * The thresholds are design defaults (rulesets/OPEN_QUESTIONS.md), not standards. Pure functions.
  */
-import { closestOnSegment, intersection, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../../geometry/index.ts';
+import { bounds, closestOnSegment, intersection, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../../geometry/index.ts';
+import { nearby } from '../../geometry/nearby.ts';
 import { designCitation, designDefault } from './designDefaults.ts';
 
 export interface ValidityParams {
@@ -129,7 +130,9 @@ interface GatePiece { polygon: Polygon; kind?: 'block' | 'remnant'; use?: string
 /** Length of a polygon's boundary along the right-of-way (m), read as the area of a thin skin over it. */
 export function frontageLength(p: Polygon, row: readonly Polygon[]): number {
   const skin = 0.05;
-  return totalArea(intersection(offset([p], skin), [...row])) / skin;
+  const grown = offset([p], skin);
+  if (!grown.length) return 0;
+  return totalArea(intersection(grown, [...nearby(row, bounds(grown.flatMap((g) => g.outer)))])) / skin;
 }
 
 /** Mean width of a polygon: twice its area over its perimeter (m). */
@@ -182,6 +185,8 @@ const rowsOf = new WeakMap<EdgeIndex, readonly Polygon[]>();
 
 /** The outer edges of the right-of-way with their bounding boxes, built once per right-of-way: x1, y1, x2, y2, then min x, min y, max x, max y. */
 const rowEdgeBoxes = new WeakMap<readonly Polygon[], Float64Array>();
+/** Numbers in a group of 16 edges, and each group's box: a search setting. */
+const GROUP = 16 * 8, rowGroupBoxes = new WeakMap<Float64Array, Float64Array>();
 
 /**
  * Distance from a point to the nearest outer edge of the right-of-way. Edges whose bounding box is already farther
@@ -199,7 +204,22 @@ export function distToRow(q: Pt, row: readonly Polygon[]): number {
     rowEdgeBoxes.set(row, e);
   }
   let best = Infinity;
+  // Edges in groups with a box each: a group whose box is farther than the nearest found is skipped whole.
+  let g = rowGroupBoxes.get(e);
+  if (!g) {
+    g = new Float64Array(Math.ceil(e.length / GROUP) * 4);
+    for (let k = 0; k * GROUP < e.length; k++) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = k * GROUP; i < Math.min(e.length, (k + 1) * GROUP); i += 8) { x0 = Math.min(x0, e[i + 4]!); y0 = Math.min(y0, e[i + 5]!); x1 = Math.max(x1, e[i + 6]!); y1 = Math.max(y1, e[i + 7]!); }
+      g.set([x0, y0, x1, y1], k * 4);
+    }
+    rowGroupBoxes.set(e, g);
+  }
   for (let i = 0; i < e.length; i += 8) {
+    if (i % GROUP === 0) {
+      const k = (i / GROUP) * 4, gx = Math.max(g[k]! - q.x, 0, q.x - g[k + 2]!), gy = Math.max(g[k + 1]! - q.y, 0, q.y - g[k + 3]!);
+      if (gx * gx + gy * gy > best * best) { i += GROUP - 8; continue; }
+    }
     const dx = Math.max(e[i + 4]! - q.x, 0, q.x - e[i + 6]!), dy = Math.max(e[i + 5]! - q.y, 0, q.y - e[i + 7]!);
     if (dx * dx + dy * dy > best * best) continue;
     const d = closestOnSegment(q, pt(e[i]!, e[i + 1]!), pt(e[i + 2]!, e[i + 3]!)).dist;
@@ -253,7 +273,7 @@ function onRowNow(a: Pt, b: Pt, idx: EdgeIndex): boolean {
   // And the right-of-way lies beside it, on one side or the other, not as a hairline along it.
   const l = Math.hypot(b.x - a.x, b.y - a.y) || 1, m = at(0.5), nx = -(b.y - a.y) / l, ny = (b.x - a.x) / l;
   const rows = rowsOf.get(idx) ?? [];
-  return [1, -1].some((sgn) => { const q = pt(m.x + sgn * nx * ROW_BESIDE, m.y + sgn * ny * ROW_BESIDE); return rows.some((r) => pointInPolygon(q, r)); });
+  return [1, -1].some((sgn) => { const q = pt(m.x + sgn * nx * ROW_BESIDE, m.y + sgn * ny * ROW_BESIDE); return nearby(rows, { minX: q.x, minY: q.y, maxX: q.x, maxY: q.y }).some((r) => pointInPolygon(q, r)); });
 }
 
 /** A spike back on itself with less area than this (m²) is a drafting hair, read as the line it sits on. */

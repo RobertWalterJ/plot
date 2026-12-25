@@ -24,6 +24,7 @@ import {
   type Polygon, type Pt,
   centroid,
 } from '../../geometry/index.ts';
+import { nearby } from '../../geometry/nearby.ts';
 import {
   check, effectiveSettings, resolve, resolveIfApplicable, resolveParameter, type ComplianceMode, type LoadedRuleset, type Requirement,
   type ResolveOptions, type Violation,
@@ -115,9 +116,17 @@ export interface LotInput {
   /**
    * 'defer' skips the search for lots on street land the strips left open (the slow part of a layout, SPEC Phase 14):
    * land the search would try comes back as a remnant with reason PENDING, for a run with 'resolve' (the default) to
-   * settle. With no PENDING remnant, the result is the one 'resolve' gives.
+   * settle. With no PENDING remnant, the result is the one 'resolve' gives. 'held' takes each block finished where the
+   * store holds it so and as 'defer' gives it where not, to show blocks as they are finished elsewhere.
    */
-  leftovers?: 'resolve' | 'defer';
+  leftovers?: 'resolve' | 'defer' | 'held';
+  /** Finish only this share of the blocks the store does not hold finished, for a run split over several workers. */
+  share?: { part: number; of: number };
+  /**
+   * Finish each block against the first quick cut of the blocks before it, so blocks can be finished side by side by
+   * several workers (`share`, `held`). Off, each block follows the finished ones before it, which holds the mix closer.
+   */
+  sideBySide?: boolean;
   /**
    * A store of finished blocks (pieceCache.ts, SPEC Phase 14): a block whose land, starting mix tally and nearby street
    * edges are unchanged is taken from it, not cut again. The result is the same with or without it.
@@ -273,7 +282,11 @@ type BuildOpts = ResolveOptions & {
 
 interface EnvelopeResult { envelope: Polygon | null; lines: LotLine[]; keptClear: boolean; extra: Record<string, Requirement> }
 
-interface Built { lot: Lot; envelope: (overrides?: readonly LotLineOverride[]) => EnvelopeResult }
+/** What a lot was built from (buildLot's own arguments, plain data), so its envelope can be made again anywhere. */
+type Make = [poly: Polygon, sl: Slot, front: Pt[], startSide: [Pt, Pt] | null, endSide: [Pt, Pt] | null, corner: boolean, block: number];
+interface Built { lot: Lot; make: Make; envelope: (overrides?: readonly LotLineOverride[]) => EnvelopeResult }
+/** A lot as the store of finished blocks keeps it: plain data, so it can pass between workers. */
+interface Kept { lot: Lot; make: Make }
 
 interface Sizing { typology: Typology; width: number; module: number; /** How much wider the by-law asks the last lot of a townhouse row to be (m). */ end: number }
 
@@ -327,6 +340,8 @@ const LANDLOCKED_SHARE = 0.4;
 const RUN_MIN = designDefault('design.quality.runMin');
 /** Size of the squares of land that are each in one band of the mix (m). A drawing tolerance. */
 export const BAND_CELL = 20;
+/** A block with no land left to settle takes about this share of the time of one with some: for sharing blocks out evenly, a search setting. */
+const QUICK_BLOCK = 0.1;
 /** Largest gap between achieved and target mix share, percentage points (design default). */
 const MIX_GAP = designDefault('design.quality.mixGap');
 /** A line between two cells too far off square is turned square this many shortest edges past the corner: a geometric setting. */
@@ -898,7 +913,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   type Checked = { built: Built; env?: EnvelopeResult; faults: Map<boolean, number> };
   const checked = new Map<string, Checked>();
   const pts = (r: readonly Pt[]) => r.map((v) => `${v.x},${v.y}`).join(';');
-  const lotCopy = (b: Built): Built => ({ envelope: b.envelope, lot: { ...b.lot, violations: [...b.lot.violations], requirements: { ...b.lot.requirements }, lines: [...b.lot.lines] } });
+  /** A stored lot's envelope, its lot built again the first time it is asked for. */
+  const envelopeOf = (make: Make): Built['envelope'] => { let made: Built | null = null; return (o) => (made ??= buildLot(...make, rules, mode, opts, measureSetback)).envelope(o); };
+  const lotCopy = (b: Built): Built => ({ envelope: b.envelope, make: b.make, lot: { ...b.lot, violations: [...b.lot.violations], requirements: { ...b.lot.requirements }, lines: [...b.lot.lines] } });
   const buildChecked = (poly: Polygon, sl: Slot, front: Pt[], startSide: [Pt, Pt] | null, endSide: [Pt, Pt] | null, corner: boolean, block: number): { b: Built; c: Checked } => {
     const key = [pts(poly.outer), ...poly.holes.map(pts), sl.t.id, sl.openStart, sl.openEnd, pts(front), startSide ? pts(startSide) : '-', endSide ? pts(endSide) : '-', corner, block].join('|');
     let c = checked.get(key);
@@ -1263,9 +1280,19 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     }
     return null;
   };
-  const mixOk = (add: readonly string[], remove: readonly string[] = []) => input.mixBasis !== 'units' || gapWith(add, remove) <= Math.max(MIX_GAP, gapWith([])) + 1e-9;
+  // The mix is a target. Land that would be left over for the sake of it is searched again with the mix set aside.
+  let mixAside = false, mixRefused = false;
+  const mixOk = (add: readonly string[], remove: readonly string[] = []) => {
+    const ok = input.mixBasis !== 'units' || mixAside || gapWith(add, remove) <= Math.max(MIX_GAP, gapWith([])) + 1e-9;
+    if (!ok) mixRefused = true;
+    return ok;
+  };
   /** The site mix gap is within MIX_GAP, or no worse than `before` (units basis only, as `mixOk`). */
-  const mixHolds = (before: number) => input.mixBasis !== 'units' || gapWith([]) <= Math.max(MIX_GAP, before) + 1e-9;
+  const mixHolds = (before: number) => {
+    const ok = input.mixBasis !== 'units' || mixAside || gapWith([]) <= Math.max(MIX_GAP, before) + 1e-9;
+    if (!ok) mixRefused = true;
+    return ok;
+  };
   /** Typologies for a lot on its own, the one furthest behind its mix target first (detached first on a tie). */
   const lone = (): Typology[] => {
     const all = built.flat();
@@ -2429,8 +2456,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * usual one on a tie. The first pass of a drag (`leftovers: 'defer'`) keeps to the usual way.
    */
   const rowsAndOthers = active.some((t) => t.kind === 'townhouse') && active.some((t) => t.kind !== 'townhouse');
+  let quickPass = false;
   const doPiece = (piece: { block: number; poly: Polygon }, pi: number) => {
-    const quick = input.leftovers === 'defer';
+    const quick = quickPass;
     driveway = beside(piece.poly, input.lanes).length ? 0 : drivewayAtStreet;
     const r0 = remnants.length, d0 = dropped, mix0 = mixNow();
     type Way = Division & { bends?: typeof onBends };
@@ -2601,11 +2629,13 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // room for two legal lots is split in two, square to its street.
     // A piece every way failed on is not tried again while its block stands as it did then: the searches read the block's
     // lots and open land, so they would fail the same way.
-    const failedAt = new Map<string, string>();
+    const failedAt = new Map<string, string>(), overMix = new Set<string>();
     const ringKey = (q: Polygon) => q.outer.map((v) => `${v.x},${v.y}`).join(';');
     const blockState = () => [...built[pi]!.map((b) => ringKey(b.lot.polygon)), '|', ...rest.map((x) => ringKey(x.q))].join('/');
     // Deferred, the loop runs once to fill lattice holes and searches nothing: a piece it would search is PENDING below.
     const tried = (q: Polygon) => !crumb(q) && frontageOf(q, rowUnion) >= leastFrontage - 1e-9 && polygonArea(q) >= leastArea - 1e-9;
+    const recutAll = (aside: boolean) => {
+    mixAside = aside;
     for (let round = 0, more = true; more && round < RECUT_ROUNDS; round++) { more = false;
     for (const r of [...rest]) {
       // A hole of the boolean lattice inside a piece (a millionth of a square metre) is filled: it is part of the piece,
@@ -2613,16 +2643,20 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (r.q.holes.some((h) => Math.abs(signedArea(h)) < LATTICE_HOLE)) r.q = { outer: r.q.outer, holes: r.q.holes.filter((h) => Math.abs(signedArea(h)) >= LATTICE_HOLE) };
       if (!tried(r.q) || defer) continue;
       const key = ringKey(r.q), state = blockState();
-      if (failedAt.get(key) === state) continue;
+      if (failedAt.get(key) === state && !(aside && overMix.delete(key))) continue;
+      mixRefused = false;
       backOpen.length = 0;
       (globalThis as any).__rc?.push(`LOOP ${Math.round(polygonArea(r.q))} holes=${r.q.holes.map((h) => Math.abs(signedArea(h)).toExponential(1)).join(",")} n=${r.q.outer.length} front=${frontageOf(r.q, rowUnion).toFixed(1)}`);
       if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || rearShare(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest) || swing(r.q, built[pi]!, block, rest) || peel(r.q, built[pi]!, block, rest)) {
         const i = rest.indexOf(r); rest.splice(i, 1); homes.splice(i, 1);
         for (const q of backOpen) { const e = { q }; rest.push(e); homes.push({ poly: () => e.q, set: (x: Polygon) => { e.q = x; return true; } }); }
         more = true;
-      } else failedAt.set(key, blockState());
+      } else { failedAt.set(key, blockState()); if (mixRefused && !aside) overMix.add(key); }
     }
     }
+    mixAside = false;
+    };
+    recutAll(false);
     splitLarge(built[pi]!, block);
     if (input.keepGroups !== false) keepGroups(built[pi]!, block);
     // Last, street land no lot could be cut from joins a lot beside it, the one it shares the longest line with first
@@ -2648,6 +2682,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       b.lot = { ...b.lot, polygon: m.lot.polygon, area: m.lot.area, frontage: m.lot.frontage, depth: m.lot.depth, corner: m.lot.corner, requirements: m.lot.requirements,
         violations: [...m.lot.violations, ...group], status: b.lot.status === 'action' ? 'action' : m.lot.status, pocket: true, splitRefused: undefined, review: JOINED_REVIEW };
       b.envelope = m.envelope;
+      b.make = m.make;
       tally(b, 1);
       return true;
     }) ?? null;
@@ -2750,6 +2785,68 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       // Land with no way in that no lot takes cleanly joins one for the person to review, as street land does.
       if (relineate(q, built[pi]!, block) || (!tried(q) && join(q))) rest.splice(rest.indexOf(r), 1);
     }
+    // Land still left on a street is divided as a person would: the lot at the street first, a detached one, and the land
+    // behind and beside it to the lots it lies against. Land of it still on a street is looked at again the same way.
+    // Nothing is taken where land would be left with no way in.
+    const homed = (x: Polygon): boolean => {
+      const list = built[pi]!;
+      const taken = touching(x, list).some((o) => {
+        const u = union([o.lot.polygon], [x]);
+        if (u.length !== 1 || u[0]!.holes.length > o.lot.polygon.holes.length || polygonArea(x) >= JOIN_LOTS * medianArea(o.lot.typology)) return false;
+        const shape = despike(u[0]!);
+        if (hasStrip(shape) || lotFaultsOf(o, shape) > lotFaultsOf(o, o.lot.polygon)) return false;
+        o.lot.polygon = shape; o.lot.area = polygonArea(shape); o.lot.merged = true; o.lot.pocket = true;
+        return true;
+      });
+      if (taken) return true;
+      const fan = fanShares(x, list);
+      if (fan) { for (const { b, polygon } of fan) if (polygonArea(polygon) > b.lot.area + SAME_POINT) { b.lot.polygon = polygon; b.lot.area = polygonArea(polygon); b.lot.merged = true; b.lot.pocket = true; } else b.lot.polygon = polygon; return true; }
+      return !!join(x);
+    };
+    const frontFirst = (q: Polygon): Polygon[] | null => {
+      const list = built[pi]!, single = active.filter((t) => t.kind === 'detached');
+      for (const sq of squared(q)) for (const t of single) {
+        const lot = freeLot(despike(sq.lot), t, block);
+        if (!lot || !settle(list, lot) || fabricBad([...list, lot], [lot])) continue;
+        const was = list.map((b) => ({ b, lot: { ...b.lot }, envelope: b.envelope, make: b.make })), mix = mixNow();
+        list.push(lot); tally(lot, 1);
+        const parts = sq.rest.map(despike).filter((x) => x.outer.length >= 3 && polygonArea(x) >= LATTICE_CRUMB), again = parts.filter(tried);
+        if (parts.filter((x) => !again.includes(x)).sort((x, y) => polygonArea(x) - polygonArea(y)).every(homed)) return again;
+        list.splice(list.indexOf(lot), 1);
+        for (const x of was) { x.b.lot = x.lot; x.b.envelope = x.envelope; x.b.make = x.make; }
+        mixBack(mix);
+      }
+      return null;
+    };
+    // A division that already strands land behind its lots gets no such help, or the lots it gains could have it chosen over one that strands none.
+    const strands = rest.some((r) => { const q = despike(r.q); return q.outer.length >= 3 && polygonArea(q) >= LATTICE_CRUMB && frontageOf(q, rowUnion) < openSpace.accessWidth && !openSpaceUse(q, rowUnion, openSpace); });
+    if (!defer && !strands) {
+      if (rest.some((r) => tried(r.q) && !parkAtNeck(r.q))) {
+        // The search may leave land behind the lots it cuts. Each such piece finds a home, or the block goes back as it was.
+        const list = built[pi]!, lots = list.map((b) => ({ b, lot: { ...b.lot }, envelope: b.envelope, make: b.make }));
+        const land = rest.map((r) => ({ r, q: r.q })), mix = mixNow();
+        recutAll(true);
+        const inside = rest.filter((r) => !land.some((x) => x.r === r && x.q === r.q) && polygonArea(r.q) >= LATTICE_CRUMB && frontageOf(r.q, rowUnion) < openSpace.accessWidth);
+        mixAside = true;
+        const all = inside.sort((x, y) => polygonArea(x.q) - polygonArea(y.q)).every((r) => { const q = despike(r.q); if (q.outer.length >= 3 && !homed(q)) return false; rest.splice(rest.indexOf(r), 1); return true; });
+        if (!all) {
+          list.splice(0, list.length, ...lots.map((x) => x.b));
+          for (const x of lots) { x.b.lot = x.lot; x.b.envelope = x.envelope; x.b.make = x.make; }
+          rest.splice(0, rest.length, ...land.map((x) => { x.r.q = x.q; return x.r; }));
+          mixBack(mix);
+        }
+      }
+      mixAside = true;
+      const queue = rest.filter((r) => { const q = despike(r.q); return q.outer.length >= 3 && !q.holes.length && tried(q) && !parkAtNeck(q); });
+      for (let r = queue.shift(); r; r = queue.shift()) {
+        const left = frontFirst(despike(r.q));
+        if (!left) continue;
+        const next = left.map((q) => ({ q }));
+        rest.splice(rest.indexOf(r), 1, ...next);
+        queue.push(...next);
+      }
+      mixAside = false;
+    }
     // A zero-width spike the joins left on a leftover outline is no land and no frontage.
     for (const r of rest) r.q = despike(r.q);
     for (const { q } of rest) {
@@ -2795,42 +2892,78 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const ctxKey = cache ? JSON.stringify([
     rulesKey(rules), input.typologies, input.mixBasis, mode, input.resolveOptions ?? null, input.maxLotDepth ?? null, input.lotDepth ?? null,
     input.maxDepthRatio ?? null, input.shape ?? null, input.openSpace ?? null, input.openNeighbours ?? [], !!input.runCutter,
-    input.keepGroups !== false, input.leftovers ?? 'resolve', input.exclusions ?? [], input.buildingKeepClear ?? [], input.pinned ?? [], bands?.mixes ?? [],
+    input.keepGroups !== false, input.exclusions ?? [], input.buildingKeepClear ?? [], input.pinned ?? [], bands?.mixes ?? [],
   ]) : '';
   const edges = cache ? rowEdgeTexts(input.row) : [];
   /** Which band each part of a piece is in, for the store's key. */
   const bandMap = (poly: Polygon) => { const b = bounds(poly.outer); let s = ''; for (let x = b.minX; x < b.maxX + BAND_CELL; x += BAND_CELL) for (let y = b.minY; y < b.maxY + BAND_CELL; y += BAND_CELL) s += bands!.of({ x, y }); return s; };
-  for (let pi = 0; pi < pieces.length; pi++) {
+  /** A block's entry in the store as it now stands, if it holds one, and the key it goes by. */
+  const stored = (pi: number, how: 'resolve' | 'defer') => {
     const { block, poly } = pieces[pi]!;
-    const step = (): LotStep => ({ done: pi + 1, lots: built[pi]!.map((b) => ({ polygon: b.lot.polygon, typology: b.lot.typology })) });
-    if (!cache) { doPiece(pieces[pi]!, pi); yield step(); continue; }
     // A block reads the blocks before it only through the mix tally and, by typology, their lots' count, frontage and
     // areas (the mix checks and the median lot area), so those are part of the key.
     const before = active.map((t) => { const l = built.slice(0, pi).flat().filter((b) => b.lot.typology === t.id); return [l.length, l.reduce((a, b) => a + b.lot.frontage, 0), l.map((b) => b.lot.area).sort((x, y) => x - y)]; });
     const strips = [...beside(poly, input.lanes), ...(rules.rules.has('lot.setback.walkway.min') ? beside(poly, input.walkways) : [])].map((l) => l.id + l.polygon.map(polyText).join());
-    const key = `${ctxKey}#${block}#${polyText(poly)}#${strips.join()}#${JSON.stringify([[...achieved], before])}${bands ? `#${bandMap(poly)}` : ''}`;
-    const found = cache.get<Built, Remnant>(key);
-    const hit = found.find((e) => nearEdges(edges, e.zones) === e.rowSig);
+    const key = `${how}#${ctxKey}#${block}#${polyText(poly)}#${strips.join()}#${JSON.stringify([[...achieved], before])}${bands ? `#${bandMap(poly)}` : ''}`;
+    const found = cache!.get<Kept, Remnant>(key);
+    return { key, found, hit: found.find((e) => nearEdges(edges, e.zones) === e.rowSig) };
+  };
+  /** One block cut, or taken from the store: its lots go in \`built\`, its other land in \`remnants\`. */
+  const cutPiece = (pi: number, how: 'resolve' | 'defer') => {
+    quickPass = how === 'defer';
+    if (!cache) { doPiece(pieces[pi]!, pi); return; }
+    const { key, found, hit } = stored(pi, how), poly = pieces[pi]!.poly;
     if (!hit && found.length) cache.streetMisses++;
     if (hit) {
       cache.hits++;
       current = poly;
-      built[pi] = hit.built.map((b) => ({ lot: structuredClone(b.lot), envelope: b.envelope }));
+      built[pi] = hit.built.map((b) => fromKept(b));
       remnants.push(...hit.remnants.map((r) => structuredClone(r)));
       dropped += hit.dropped;
       achieved.clear(); for (const [k, v] of hit.achievedOut) achieved.set(k, v);
-    } else {
-      cache.misses++;
-      const r0 = remnants.length, d0 = dropped;
-      const { reads } = withRowReads(() => doPiece(pieces[pi]!, pi));
-      const mine = remnants.slice(r0);
-      const zones = blockZones(poly, reads);
-      cache.put<Built, Remnant>(key, {
-        zones, rowSig: nearEdges(edges, zones), dropped: dropped - d0, achievedOut: [...achieved],
-        built: built[pi]!.map((b) => ({ lot: structuredClone(b.lot), envelope: b.envelope })), remnants: mine.map((r) => structuredClone(r)),
-      });
+      return;
     }
-    yield step();
+    cache.misses++;
+    const r0 = remnants.length, d0 = dropped;
+    const { reads } = withRowReads(() => doPiece(pieces[pi]!, pi));
+    const zones = blockZones(poly, reads);
+    cache.put<Kept, Remnant>(key, {
+      zones, rowSig: nearEdges(edges, zones), dropped: dropped - d0, achievedOut: [...achieved],
+      built: built[pi]!.map((b) => ({ lot: structuredClone(b.lot), make: b.make })), remnants: remnants.slice(r0).map((r) => structuredClone(r)),
+    });
+  };
+  const fromKept = (k: Kept): Built => ({ lot: structuredClone(k.lot), make: k.make, envelope: envelopeOf(k.make) });
+  const step = (pi: number): LotStep => ({ done: pi + 1, lots: built[pi]!.map((b) => ({ polygon: b.lot.polygon, typology: b.lot.typology })) });
+  if (input.leftovers === 'defer' || !input.sideBySide || (pieces.length < 2 && !input.share && input.leftovers !== 'held')) {
+    for (let pi = 0; pi < pieces.length; pi++) { cutPiece(pi, input.leftovers === 'defer' ? 'defer' : 'resolve'); yield step(pi); }
+  } else {
+    // Every block is cut quickly first, in turn. Each is then finished against the quick cut of the blocks before it, not
+    // their finished one: no block waits for another, so they can be finished in any order, or side by side, alike.
+    const first = pieces.map((_, pi) => {
+      const tally = mixNow(), r0 = remnants.length, d0 = dropped;
+      cutPiece(pi, 'defer');
+      return { tally, built: built[pi]!, remnants: remnants.slice(r0), dropped: dropped - d0 };
+    });
+    const at = (pi: number) => { mixBack(first[pi]!.tally); first.forEach((f, k) => { built[k] = k < pi ? f.built : []; }); remnants.length = 0; dropped = 0; };
+    // A share of the blocks still to finish, the largest given out first, each to whoever has least so far.
+    const mine = new Set<number>();
+    if (input.share && cache) {
+      const load = Array.from({ length: input.share.of }, () => 0);
+      const todo = pieces.map((_, pi) => pi).filter((pi) => { at(pi); return !stored(pi, 'resolve').hit; });
+      const cost = (pi: number) => polygonArea(pieces[pi]!.poly) * (first[pi]!.remnants.some((r) => r.reason === PENDING) ? 1 : QUICK_BLOCK);
+      for (const pi of todo.sort((a, b) => cost(b) - cost(a) || a - b)) { const k = load.indexOf(Math.min(...load)); load[k]! += cost(pi); if (k === input.share.part) mine.add(pi); }
+    }
+    const done: { built: Built[]; remnants: Remnant[]; dropped: number }[] = [];
+    for (let pi = 0; pi < pieces.length; pi++) {
+      at(pi);
+      if (input.share ? !mine.has(pi) : input.leftovers === 'held' && cache && !stored(pi, 'resolve').hit) { done.push(first[pi]!); continue; }
+      cutPiece(pi, 'resolve');
+      done.push({ built: built[pi]!, remnants: remnants.slice(), dropped });
+      yield step(pi);
+    }
+    done.forEach((x, k) => { built[k] = x.built; });
+    remnants.length = 0; remnants.push(...done.flatMap((x) => x.remnants));
+    dropped = done.reduce((s, x) => s + x.dropped, 0);
   }
 
   // Lot numbers first, so the person's lot line roles (keyed by lot) reach the right envelope.
@@ -3142,6 +3275,7 @@ function buildLot(
   };
   return {
     envelope: makeEnvelope,
+    make: [poly, sl, front, startSide, endSide, corner, block],
     lot: {
       id: '', number: 0, block, typology: t.id, kind: t.kind, zone: t.zone,
       polygon: poly, envelope: null, lines: [], frontage, depth, area, corner, units: 1, merged: false,
@@ -3188,7 +3322,7 @@ function fronts(a: Pt, b: Pt, row: readonly Polygon[]): boolean {
   const l = len(a, b);
   if (l < 1e-6) return false;
   const m = pt((a.x + b.x) / 2 + ((b.y - a.y) / l) * 0.05, (a.y + b.y) / 2 - ((b.x - a.x) / l) * 0.05);
-  return row.some((r) => pointInPolygon(m, r));
+  return nearby(row, { minX: m.x, minY: m.y, maxX: m.x, maxY: m.y }).some((r) => pointInPolygon(m, r));
 }
 
 /** Length of a polygon's outline on a right-of-way (m). */

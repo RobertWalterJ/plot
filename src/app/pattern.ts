@@ -170,7 +170,7 @@ export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: st
   return { planned: keepParking(doc.planned ?? [], [...kept, ...plannedFrom(r.placed, () => newId('p'))]), notes: missedNote(r.missed) };
 }
 
-type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres'>> & {
+export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres'>> & {
   /** The existing ground, where there is a survey (siteGround.ts). */
   levels?: StreetGround;
 };

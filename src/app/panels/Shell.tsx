@@ -1,3 +1,4 @@
+import { PENDING } from '../../generators/lots/index.ts';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 // The logo: outlined wordmark whose colours follow the theme (scripts/brand/make-brand.cjs).
 import wordmark from '../plot-wordmark-theme.svg?raw';
@@ -501,6 +502,7 @@ export function ResultsStrip({ inline = false }: { inline?: boolean }) {
   const resolving = useStore((s) => s.sub.fabricStatus === 'resolving');
   // Lots of blocks the running layout has finished and drawn so far (SPEC Phase 14).
   const progress = useStore((s) => s.sub.progress?.length ?? 0);
+  const laying = useStore((s) => s.laying);
   const layout = useStore((s) => s.gen.result?.options[s.optionIndex]);
   const genBusy = useStore((s) => s.gen.status === 'running');
   const setStep = useUi((s) => s.setStep);
@@ -511,15 +513,17 @@ export function ResultsStrip({ inline = false }: { inline?: boolean }) {
   const cls = `strip machine${inline ? ' inline' : ''}`;
 
   if (mode === 'subdivision') {
-    if (!fabric) return null;
+    if (!fabric) return laying ? <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale="1">{cell('Streets', 'Drawing', 'strip-laying')}</div> : null;
     const m = fabric.metrics;
     return (
-      <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale ? '1' : '0'} data-resolving={resolving ? '1' : '0'} data-progress={progress} data-gate-faults={fabric.validity?.filter((f) => !f.review).length ?? 0} data-leftover-faults={fabric.validity?.filter((f) => !f.review && !SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-shape-faults={fabric.validity?.filter((f) => !f.review && SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-review-lots={fabric.lots.filter((l) => l.review).length}>
+      <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale || laying ? '1' : '0'} data-resolving={resolving ? '1' : '0'} data-progress={progress} data-gate-faults={fabric.validity?.filter((f) => !f.review).length ?? 0} data-leftover-faults={fabric.validity?.filter((f) => !f.review && !SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-shape-faults={fabric.validity?.filter((f) => !f.review && SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-review-lots={fabric.lots.filter((l) => l.review).length}>
         {cell('Lots', m.lots, 'strip-lots')}
         {cell('Units', homesIn(fabric).units, 'strip-units')}
         {cell('Units/ha', homesIn(fabric).perHa.toFixed(1), 'strip-density')}
         {fabric.parking.length > 0 && cell('Stalls', fabric.stalls, 'strip-stalls')}
         {cell('Relief', m.relief, 'strip-relief')}
+        {laying && cell('Streets', 'Drawing', 'strip-laying')}
+        {resolving && cell('Still dividing', `${fabric.remnants.filter((r) => r.reason === PENDING).length} pieces`, 'strip-pending')}
         {more}
       </div>
     );

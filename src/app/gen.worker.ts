@@ -5,7 +5,9 @@ import type { ParkingParams, ParkingResult } from '../generators/parking/types.t
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { ComplianceMode } from '../rules/index.ts';
 import type { CustomEntry } from './customRulesets.ts';
-import { loadCombined, loadTown, setCustomEntries } from './rulesets.ts';
+import { curvedStreets, type ProposeDoc } from './pattern.ts';
+import { findPattern } from '../principles/presets.ts';
+import { customEntries, loadCombined, loadTown, roadClasses, setCustomEntries } from './rulesets.ts';
 import { blockTurning, type BlockTurning, type BlockTurningQuery } from '../principles/blockTurning.ts';
 import { turnRules } from '../principles/vehicles.ts';
 import type { Measures } from '../core/scenarios.ts';
@@ -13,7 +15,8 @@ import type { Doc } from './docmodel.ts';
 import { computeGrading, computeTerrain, type GradingRequest, type GradingRun, type TerrainResult } from './gradeRun.ts';
 import type { Ground } from './ground.ts';
 import { LotCache, PENDING, type LotStep } from '../generators/lots/index.ts';
-import { computeRoads, fabricSteps, computeScenario, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
+import type { StoredBlock } from '../generators/lots/pieceCache.ts';
+import { computeRoads, fabricSteps, finishedSideBySide, computeScenario, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
 
 /** One worker module runs every generator; each request says which. */
 export type WorkerRequest = { custom?: CustomEntry[] } & (
@@ -31,6 +34,9 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
     }
   | ({ kind: 'roads'; id: number } & RoadsRequest)
   | ({ kind: 'fabric'; id: number } & FabricRequest)
+  /** One helper's share of the blocks a first layout left to finish, with the blocks done so far. */
+  | ({ kind: 'settle'; id: number; stored: StoredBlock[] } & FabricRequest)
+  | { kind: 'streets'; id: number; doc: ProposeDoc; patternId: string; presetIds: string[]; parentId?: string }
   | { kind: 'scenario'; id: number; doc: Doc }
   | { kind: 'terrain'; id: number; ground: Ground }
   | ({ kind: 'grading'; id: number } & GradingRequest)
@@ -41,6 +47,7 @@ export type WorkerResponse =
   | { id: number; ok: true; kind: 'parking'; result: ParkingResult; wallMs: number }
   | { id: number; ok: true; kind: 'roads'; result: RoadResult; wallMs: number }
   | { id: number; ok: true; kind: 'fabric'; result: FabricResult; wallMs: number; partial?: boolean }
+  | { id: number; ok: true; kind: 'streets'; result: ReturnType<typeof curvedStreets>; wallMs: number }
   | { id: number; ok: true; kind: 'scenario'; result: Measures; wallMs: number }
   | { id: number; ok: true; kind: 'terrain'; result: TerrainResult | null; wallMs: number }
   | { id: number; ok: true; kind: 'grading'; result: GradingRun; wallMs: number }
@@ -50,6 +57,9 @@ export type WorkerResponse =
   | { id: number; started: true }
   /** Lot outlines of blocks finished since the last message, while the first layout is built (SPEC Phase 14). */
   | { id: number; progress: LotStep['lots'] };
+
+/** What a helper sends back: a block it has finished, or that its share is done. */
+type HelperMessage = { block: StoredBlock } | { settled: true };
 
 self.onmessage = (e: MessageEvent<WorkerRequest>) => {
   const q = e.data;
@@ -63,6 +73,9 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       send({ id: q.id, ok: true, kind: 'parking', result, wallMs: performance.now() - t0 });
     } else if (q.kind === 'roads') {
       send({ id: q.id, ok: true, kind: 'roads', result: computeRoads(q), wallMs: performance.now() - t0 });
+    } else if (q.kind === 'streets') {
+      const result = curvedStreets(q.doc, findPattern(q.patternId)!, loadCombined(q.presetIds), roadClasses(q.presetIds), q.parentId);
+      send({ id: q.id, ok: true, kind: 'streets', result, wallMs: performance.now() - t0 });
     } else if (q.kind === 'terrain') {
       send({ id: q.id, ok: true, kind: 'terrain', result: computeTerrain(q), wallMs: performance.now() - t0 });
     } else if (q.kind === 'grading') {
@@ -71,6 +84,8 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       send({ id: q.id, ok: true, kind: 'turning', result: blockTurning(q.query, turnRules(loadTown(q.townId, 'turning'))), wallMs: performance.now() - t0 });
     } else if (q.kind === 'scenario') {
       send({ id: q.id, ok: true, kind: 'scenario', result: computeScenario(q.doc), wallMs: performance.now() - t0 });
+    } else if (q.kind === 'settle') {
+      settleShare(q);
     } else {
       void runFabric(q, t0, send);
     }
@@ -86,6 +101,51 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
  */
 const blocksDone = new LotCache();
 let latest = 0;
+/** Helpers finishing blocks for the request in hand. */
+let helpers: Worker[] = [];
+const dismiss = () => { for (const h of helpers) h.terminate(); helpers = []; };
+/** One core is left for the page and one for this worker; more helpers than this gain little, as the largest block takes as long. */
+const MOST_HELPERS = 6, helperCount = () => Math.max(1, Math.min(MOST_HELPERS, (self.navigator?.hardwareConcurrency ?? 4) - 1));
+/** Shortest time (ms) between two redraws of the plan as blocks come in finished: a drawing setting. */
+const REDRAW_MS = 1500;
+
+/** A helper's part: every block of its share, sent back as it is finished. The land and lots around them come from the store it was given. */
+function settleShare(q: Extract<WorkerRequest, { kind: 'settle' }>) {
+  const { stored, ...request } = q, store = new LotCache(), out = (m: HelperMessage) => (self as unknown as Worker).postMessage(m);
+  for (const b of stored) store.put(b.key, b.entry);
+  store.onPut = (key, entry) => out({ block: { key, entry } });
+  for (const steps = fabricSteps(request, store); !steps.next().done;);
+  out({ settled: true });
+}
+
+/**
+ * The blocks a first layout left to finish, shared out among helpers. Each finished block goes in this worker's store and
+ * the plan is drawn again with it, so land fills in as it is settled. A helper that fails leaves its blocks to the last run.
+ */
+async function settleTogether(q: Extract<WorkerRequest, { kind: 'fabric' }>, redraw: (r: FabricResult) => void) {
+  if (typeof Worker === 'undefined') return;
+  let busy = 0, fresh = false, wake = () => {};
+  const of = helperCount(), stored = blocksDone.all();
+  for (let part = 0; part < of; part++) {
+    const h = new Worker(self.location.href, { type: 'module' });
+    const finished = () => { busy--; h.terminate(); wake(); };
+    busy++;
+    h.onmessage = (e: MessageEvent<HelperMessage>) => { if ('block' in e.data) { blocksDone.put(e.data.block.key, e.data.block.entry); fresh = true; wake(); } else finished(); };
+    h.onerror = finished;
+    helpers.push(h);
+    h.postMessage({ ...q, kind: 'settle', share: { part, of }, stored, custom: customEntries() } satisfies WorkerRequest);
+  }
+  while (busy && latest === q.id) {
+    await Promise.race([new Promise<void>((r) => { wake = r; }), new Promise((r) => setTimeout(r, REDRAW_MS))]);
+    if (!fresh || !busy || latest !== q.id) continue;
+    fresh = false;
+    const t = performance.now(), r = await stepped(fabricSteps({ ...q, leftovers: 'held' }, blocksDone), q.id);
+    if (!r) return;
+    redraw(r);
+    await new Promise((done) => setTimeout(done, Math.max(REDRAW_MS, performance.now() - t)));
+  }
+  if (latest === q.id) dismiss();
+}
 const giveWay = () => new Promise<void>((r) => setTimeout(r, 0));
 /** Shortest time (ms) between two progress messages: finished blocks are sent in batches, a drawing setting. */
 const PROGRESS_MS = 100;
@@ -104,6 +164,7 @@ async function stepped<T>(it: Generator<LotStep, T, void>, id: number, progress?
 }
 async function runFabric(q: Extract<WorkerRequest, { kind: 'fabric' }>, t0: number, send: (m: WorkerResponse) => void) {
   latest = q.id;
+  dismiss();
   send({ id: q.id, started: true });
   try {
     if (q.leftovers) {
@@ -116,6 +177,8 @@ async function runFabric(q: Extract<WorkerRequest, { kind: 'fabric' }>, t0: numb
     const pending = first.remnants.some((r) => r.reason === PENDING);
     send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0, ...(pending ? { partial: true } : {}) });
     if (!pending) return;
+    if (finishedSideBySide(q)) await settleTogether(q, (result) => send({ id: q.id, ok: true, kind: 'fabric', result, wallMs: performance.now() - t0, partial: true }));
+    if (latest !== q.id) return;
     const full = await stepped(fabricSteps({ ...q, leftovers: 'resolve' }, blocksDone), q.id);
     if (full) send({ id: q.id, ok: true, kind: 'fabric', result: full, wallMs: performance.now() - t0 });
   } catch (err) {

@@ -51,7 +51,10 @@ export function settleCorners(L: Layout, worth: (L: Layout) => number, junctionS
   const ends = L.placed.flatMap((_, i) => [{ i, last: false }, { i, last: true }]).filter(loop), done = new Set<End>();
   // How far each point along the edge of the site lies past the back of the deepest lot: a move never adds to it anywhere.
   const edge = [L.input.site.outer, ...L.input.site.holes].flatMap((r) => densify([...r, r[0]!], SEARCH.sample)), deep = Math.max(L.input.lotDepth, L.input.maxLotDepth ?? 0);
-  const away = () => edge.map((q) => Math.max(0, Math.min(...L.placed.map((p) => distToLine(q, p.shape) - p.width / 2)) - deep));
+  // A street's distances are kept by its shape: one move changes one street, and the rest are not measured again.
+  const measured = new WeakMap<readonly Pt[], Float64Array>();
+  const from = (shape: readonly Pt[]) => { let v = measured.get(shape); if (!v) { v = Float64Array.from(edge, (q) => distToLine(q, shape)); measured.set(shape, v); } return v; };
+  const away = () => { const all = L.placed.map((p) => ({ v: from(p.shape), w: p.width / 2 })); return edge.map((_, i) => Math.max(0, Math.min(...all.map((s) => s.v[i]! - s.w)) - deep)); };
   let now = value(L);
   for (const e of ends) {
     if (done.has(e)) continue;

@@ -270,10 +270,11 @@ Applies to sites of 16 ha or more on new projects, or where the person switches 
 4. **Shops:** the everyday floor the homes support (section 8). Under 300 m² there are no shops, and the main park is the centre. Two blocks face each other where there is at least 1,000 m² for each centre, otherwise one.
 5. **Centre:** the shops and the main park go together beside a main street, where the average distance from the land is least, or where the person drags them. Other parks go to the homes farthest from one. **A centre is only ever something on the plan:** shops, or the main park. With neither there is none.
 6. **Street classes:** the homes are spread evenly over the land and sent to the nearest way in, at 9.43 trips a day each (US rate, Y24). A stretch over 2,500 vehicles a day is a collector, joined to the other collectors and on to a way in. A local street over 1,000 a day, or one that meets a way in, takes the standard's middle width where it has one. The rest take the narrowest. A way in over 8,000 a day needs another way in or an arterial road, and Plot says so. Classes change at junctions only.
-7. **Density:** land falls in three bands by the walk to the centre: 200 m, 400 m and beyond. Each band takes 70% of its homes in order of density and 30% from the even mix, so the shares of the whole site stay as set. Strips of lots follow their own band.
-8. **Walks** follow the street and walkway lines. Each home joins the network at the nearest line. Sidewalks, crossings and slopes are not counted.
-9. **What holds the share near a centre back:** homes within 400 m in a straight line but not on foot point to indirect streets; homes beyond 400 m even in a straight line point to distance and density.
-10. **Walk against a straight line:** the middle value for trips of 200 to 800 m from 60 evenly spread homes to all others.
+7. **Streets beside parks and ponds:** in the curved style a street follows every open edge of the parks and pond Plot places, so homes face them. A cul-de-sac placed early gives up its place where another reaches more land.
+8. **Density:** land falls in three bands by the walk to the centre: 200 m, 400 m and beyond. Each band takes 70% of its homes in order of density and 30% from the even mix, so the shares of the whole site stay as set. Strips of lots follow their own band.
+9. **Walks** follow the street and walkway lines. Each home joins the network at the nearest line. Sidewalks, crossings and slopes are not counted.
+10. **What holds the share near a centre back:** homes within 400 m in a straight line but not on foot point to indirect streets; homes beyond 400 m even in a straight line point to distance and density.
+11. **Walk against a straight line:** the middle value for trips of 200 to 800 m from 60 evenly spread homes to all others.
 
 **Limits:** traffic passing through from outside is not counted, nor trips made by the shops when classes are set. It does not know shops, parks or stops outside the site unless they are entered. The floor supported is an estimate with a wide range (section 1). A traffic study sets the classes.
 

@@ -30,6 +30,7 @@ import { blockFaces, insertMidblockConnections, WALKWAY_DEFAULTS, type CourtEnd,
 import { insertLanes, laneLimit, NO_LANE, type Lane } from '../principles/lanes.ts';
 import { clusterOpenSpace } from '../principles/openspace.ts';
 import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
+import { HIERARCHY } from '../principles/hierarchy.ts';
 import { buildGraph, type NetLine } from '../principles/network.ts';
 import type { Mix } from '../principles/tod.ts';
 import { centrePlaces, neighbourhoodRule } from '../principles/centres.ts';
@@ -182,10 +183,17 @@ export interface FabricRequest {
   /** Confirmed access points, for the right-in, right-out only check (SPEC 4.4). */
   access?: SiteAccess[];
   /** 'defer' gives a first layout at once, leaving the leftover search to a second run (LotInput.leftovers, SPEC Phase 14). */
-  leftovers?: 'resolve' | 'defer';
+  leftovers?: LotInput['leftovers'];
+  /** Finish only this share of the blocks: one worker's part of the second run (LotInput.share). */
+  share?: LotInput['share'];
+  /** Finish blocks side by side; left out, by the size of the site (`finishedSideBySide`). */
+  sideBySide?: boolean;
   /** Measurement only (SPEC Phase 14): each lot block balances its own mix, as if alone, rather than across blocks that share a binding. Off by default. */
   ownMix?: boolean;
 }
+
+/** A large site's blocks are finished side by side (LotInput.sideBySide), for speed; a smaller one's in turn. */
+export const finishedSideBySide = (q: Pick<FabricRequest, 'blocks' | 'row' | 'sideBySide'>): boolean => q.sideBySide ?? totalArea([...q.blocks.map((b) => b.polygon), ...q.row]) > HIERARCHY.largeSite;
 
 export type PlacedMassing = MassingResult & { block: number; blockId: string; polygon: Polygon };
 
@@ -562,7 +570,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const resolveOptions = { settings: b.settings, overrides: b.overrides };
     const own = ownMix(b0);
     if (!todOn || b0.rows || own) {
-      const cut = (holds: number) => lotSteps({ ...lotInput(jobs, own && sharesOf(own, holds)), ...bandsFor(jobs, rules), startNumber: lots.length + 1, leftovers: q.leftovers });
+      const cut = (holds: number) => lotSteps({ ...lotInput(jobs, own && sharesOf(own, holds)), ...bandsFor(jobs, rules), startNumber: lots.length + 1, leftovers: q.leftovers, sideBySide: finishedSideBySide(q), ...(q.share ? { share: q.share } : {}) });
       // The homes a block holds are known once it is cut, so a number of homes is cut again with what the first try held.
       const guess = own?.basis === 'count' ? jobs.reduce((s, j) => s + polygonArea(j.polygon), 0) / (q.lotDepth ?? q.maxLotDepth ?? DEFAULTS.lotDepth) / (q.typologies.reduce((s, t) => s + (t.targetFrontage ?? 0), 0) / q.typologies.length || DEFAULTS.lotDepth) : 1;
       let res: LotResult = yield* cut(guess);
@@ -821,7 +829,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   const shopsElsewhere = inPlan.reduce((s, b) => s + (b.full ? 0 : floorOf(b) ?? 0), 0);
   const mains = inPlan.filter((b) => b.full), open = openFronts(mains.map((b) => ({ fronts: shopFronts(b.full!), ...(b.planned.floor ? { floor: b.planned.floor } : {}) })), most - shopsElsewhere);
   // Collection is checked once the land is settled: the truck's route takes longer to find than the block does to draw.
-  const settled = !(q.leftovers === 'defer' && remnants.some((r) => r.reason === PENDING));
+  const settled = !((q.leftovers === 'defer' || q.leftovers === 'held' || q.share) && remnants.some((r) => r.reason === PENDING));
   const collectionOf = (b: (typeof inPlan)[number], walks: Pick<PlacedBrief, 'plan' | 'shops' | 'flats' | 'town'>, floor: number, homes: number): BlockWaste | undefined => {
     const { rules, off, book, needs } = b.waste, town = townOf(pr!.planting)?.name ?? null, box = bounds(b.polygon.outer), FAR = 60;
     if (!settled || off) return undefined;
@@ -898,7 +906,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   // Parks are planted once the lots are settled: a first quick layout with land still to search leaves them plain.
   // With nothing to search there is no second run, so that first layout plants them.
   const roadsBeside = (pr?.streets ?? []).flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : []));
-  const parkPlanting = q.leftovers === 'defer' && remnants.some((r) => r.reason === PENDING) ? [] : remnants.filter((r) => r.use === 'park').map((r) => plantPark({ park: r.polygon, streets: roadsBeside, keep: [...walkways.flatMap((w) => w.polygon), ...parkPaving] }));
+  const parkPlanting = !settled ? [] : remnants.filter((r) => r.use === 'park').map((r) => plantPark({ park: r.polygon, streets: roadsBeside, keep: [...walkways.flatMap((w) => w.polygon), ...parkPaving] }));
   // Conservation blocks need public access too (SPEC 22.1), at the conservation access width.
   const conservation = remnants.filter((r) => r.use === 'conservation').map((r, i) => ({ id: `conservation-${i + 1}`, polygon: r.polygon, label: `Conservation block ${i + 1}` }));
   if (conservation.length) violations.push(...checkConservationAccess({ blocks: conservation, publicRow: q.row, walkways: publicWalkways, accessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth }));

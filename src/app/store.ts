@@ -25,13 +25,14 @@ import { snapToBoundary, type SiteAccess } from './access.ts';
 import type { ConstraintStatus, PdfItemState, PdfReviewResult, SurveyReviewResult, SurveyReviewState } from '../survey/types.ts';
 import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referenceFromImport, rotateGeorefAbout, shiftPolygon, surveyOrigin, type SurveyPreview } from './georefTools.ts';
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
-import { applyHouseStyle, applyPattern, blocksOnStreets, curvedStreets, gridStreets } from './pattern.ts';
+import { applyHouseStyle, applyPattern, blocksOnStreets, gridStreets, type curvedStreets } from './pattern.ts';
+import { drawStreets } from './streetRun.ts';
 import { cleanMix, isMixUse, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
 import type { BuildingEdit } from '../principles/apartmentBlock.ts';
 import { cleanBuilding, cleanParking, editItem, removeItem, splitBlock, type BriefItem } from './brief.ts';
 import type { BlockUse } from '../principles/blocks.ts';
-import { HOUSE_STYLES, findPattern } from '../principles/presets.ts';
+import { HOUSE_STYLES, findPattern, type PatternPreset } from '../principles/presets.ts';
 import { DEFAULTS } from './defaults.ts';
 import { defaultPresetIds, setBlockMix } from './docmodel.ts';
 import {
@@ -130,6 +131,22 @@ const levelsOf = ({ doc, terrain }: Pick<Store, 'doc' | 'terrain'>): { levels?: 
   return levels ? { levels } : {};
 };
 
+/** What a street proposal reads of the project: a change to any of it while the streets are drawn makes the answer out of date. */
+const READ_FOR_STREETS = ['boundary', 'streets', 'accessPoints', 'principles', 'lotMix', 'openSpace', 'brief', 'planned', 'centres', 'maxLotDepth'] as const;
+
+/** Draw streets, in the background on a large site. If the project changes meanwhile the request is made again; on another site it is dropped. */
+function layStreets(get: () => Store, set: (s: Partial<Store>) => void, doc: Doc, preset: PatternPreset, parentId: string | undefined, again: () => void, done: (r: ReturnType<typeof curvedStreets>) => void) {
+  const asked = get().doc;
+  const waiting = drawStreets({ ...doc, ...levelsOf(get()) }, preset, defaultPresetIds(doc), parentId, (r) => {
+    const now = get().doc;
+    set({ laying: false });
+    if (now.boundary !== asked.boundary) { set({ message: 'The site changed while the streets were being drawn. Propose the streets again.' }); return; }
+    if (READ_FOR_STREETS.some((k) => now[k] !== asked[k])) { again(); return; }
+    done(r);
+  }, (message) => set({ laying: false, message }));
+  set(waiting ? { laying: true, message: 'Drawing the streets. A site this size takes up to a minute. You can keep working.' } : { laying: false });
+}
+
 export interface GenState {
   status: 'idle' | 'running' | 'done' | 'error';
   result?: ParkingResult;
@@ -179,6 +196,8 @@ interface Store {
   optionIndex: number;
   gen: GenState;
   message: string;
+  /** Streets are being drawn in the background (a large site). */
+  laying: boolean;
   sub: SubState;
   terrain: TerrainState;
   grade: GradeState;
@@ -432,6 +451,7 @@ export const useStore = create<Store>((set, get) => ({
   optionIndex: 0,
   gen: { status: 'idle' },
   message: '',
+  laying: false,
   sub: { status: 'idle', fabricStatus: 'idle' },
   terrain: { status: 'idle' },
   grade: { status: 'idle', stale: false },
@@ -743,23 +763,24 @@ export const useStore = create<Store>((set, get) => ({
     const preset = findPattern(doc.principles.pattern ?? 'curvilinear');
     const curved = preset?.curve && preset.streets.kind !== 'crescent' ? preset : findPattern('curvilinear')!;
     if (doc.boundary.length < 3) { get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
-    const r = curvedStreets({ ...doc, principles, ...levelsOf(get()) }, curved, loadCombined(defaultPresetIds(doc)), roadClasses(defaultPresetIds(doc)));
-    if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
-    set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
-    get().run(label, { ...moved, principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief }, `layout-style:${newId('k')}`);
+    layStreets(get, set, { ...doc, principles }, curved, undefined, () => get().setLayoutStyle(style, slope, centres), (r) => {
+      if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
+      set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
+      get().run(label, { ...moved, principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief }, `layout-style:${newId('k')}`);
+    });
   },
   proposeCurvedStreets: (presetId, how) => {
     const { doc, selection } = get();
     const preset = findPattern(presetId);
     if (!preset) return;
-    const rules = loadCombined(defaultPresetIds(doc));
-    const r = curvedStreets({ ...doc, ...levelsOf(get()) }, preset, rules, roadClasses(defaultPresetIds(doc)), selection.street);
-    if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); return; }
-    set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
-    // Crescents are added to the street they loop off; the collector pattern may replace.
-    const replace = how === 'replace' && preset.streets.kind !== 'crescent';
-    // Replacing the streets also replaces the open space the layout style reserved (the person's own parks stay).
-    get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned, brief: r.brief } : {}) }, `curved:${newId('k')}`);
+    layStreets(get, set, doc, preset, selection.street, () => get().proposeCurvedStreets(presetId, how), (r) => {
+      if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); return; }
+      set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
+      // Crescents are added to the street they loop off; the collector pattern may replace.
+      const replace = how === 'replace' && preset.streets.kind !== 'crescent';
+      // Replacing the streets also replaces the open space the layout style reserved (the person's own parks stay).
+      get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned, brief: r.brief } : {}) }, `curved:${newId('k')}`);
+    });
   },
   setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => ({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
   startPlacingStation: () => set({ placingStation: true, placingAccess: false, placingBlock: null, streetDraft: null, drawing: null, selection: {} }),

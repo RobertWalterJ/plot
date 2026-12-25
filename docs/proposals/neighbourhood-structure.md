@@ -87,7 +87,7 @@ Recommended: adopt the scales proposal as written. One project, three scales: **
 
 The person sees a render at the end of each step and decides whether to go on. Steps 1 and 2 are useful alone.
 
-**Speed.** The structure is worked out before the lots, on streets and blocks only. Target: under 2 seconds on the 59 ha site. Moving a centre draws the streets, blocks and lots again. **Measured December 2026:** the grid's streets and blocks take about 2 to 3 seconds and the curved style's about 15, so the target is not met for the curved style.
+**Speed.** The structure is worked out before the lots, on streets and blocks only. Target: under 2 seconds on the 59 ha site. Moving a centre draws the streets, blocks and lots again. **Measured December 2026:** the grid's streets and blocks take about 2 to 3 seconds and the curved style's about 25 since a street follows every park and pond edge, so the target is not met for the curved style. They are drawn off the page, so it stays free.
 
 ## Risks
 
