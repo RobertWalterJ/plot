@@ -360,6 +360,8 @@ const RUN_BAND_WEIGHTS = [2, 1, 0.5];
 const ON_ROW = 0.03;
 /** A stub at the end of a street run shorter than this (m) that turns more than STUB_TURN is a street end beside a side lot line, not front lot line: a drawing tolerance. */
 const STUB = 3;
+/** Two edges in a row turning less than this (sine) are one straight side: a drawing tolerance. */
+const STRAIGHT = 0.01;
 const STUB_TURN = Math.PI / 4;
 /** An edge running with the lot's depth this closely (cosine) is a side lot line, not a rear one: a drawing setting. */
 const SIDE_ALONG = 0.7;
@@ -1645,7 +1647,11 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    *  in on it (the street wraps round the tip as one run, so the runs alone cannot tell), near 90 at a square corner. */
   const tipAngle = (q: Polygon): number => {
     const r = q.outer, n = r.length;
-    const e = r.map((a, i) => ({ a, b: r[(i + 1) % n]! })).filter(({ a, b }) => fronts(a, b, input.row)).sort((x, y) => len(y.a, y.b) - len(x.a, x.b));
+    // Points left along a straight side, where lots were tried, do not break it up.
+    const e: { a: Pt; b: Pt }[] = [], joins = (x: { a: Pt; b: Pt }, y: { a: Pt; b: Pt }) => len(x.b, y.a) < SAME_POINT && Math.abs((x.b.x - x.a.x) * (y.b.y - y.a.y) - (x.b.y - x.a.y) * (y.b.x - y.a.x)) <= STRAIGHT * len(x.a, x.b) * len(y.a, y.b);
+    r.forEach((a, i) => { const b = r[(i + 1) % n]!, last = e[e.length - 1]; if (!fronts(a, b, input.row)) return; if (last && joins(last, { a, b })) last.b = b; else e.push({ a, b }); });
+    if (e.length > 2 && joins(e[e.length - 1]!, e[0]!)) e[0]!.a = e.pop()!.a;
+    e.sort((x, y) => len(y.a, y.b) - len(x.a, x.b));
     if (e.length < 2) return 0;
     const [u, v] = e as [typeof e[0], typeof e[0]];
     // A tip is bounded mostly by its two streets, each a straight side long enough to front a lot.

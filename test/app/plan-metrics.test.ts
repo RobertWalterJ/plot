@@ -105,6 +105,10 @@ const site = (key: string): (() => Layout) => MEASUREMENT_SITES.find((x) => x.ke
  * but two has room for a house. Rows back to back are now about as deep as each other. Worse: the Sample suburb
  * cluster has 89 lots, not 90, and joins 8 to land beside them, not 4, so that none is held for the person; the 10 ha cluster joins 2 lots to land beside them and
  * marks 3 for review, not 1; and the 10 ha hierarchy holds one lone semi. More lots are over 1.6 times the median, since the median itself fell.
+ *
+ * Bounds after street classes follow traffic (2026-12-25, SPEC 6.1): the main street keeps its width to the way in, where it
+ * used to narrow just before it. The 10 ha grid gives two lots to that, 180 and not 182. The Sample suburb grid keeps 189 and
+ * has no lot left for review. The rectangle goes from 120 lots to 131; more are over 1.6 times the median, which fell, though the largest is smaller.
  */
 const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number; maxReview: number; known?: string[] }[] = [
   { key: 'suburb', minLots: 146, maxMerged: 0.0206, maxMergedOld: 0.0206, maxBackLand: 0.0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 1 },
@@ -115,11 +119,11 @@ const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: nu
   { key: 'L', minLots: 103, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 2, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 0 },
   { key: 'narrow', minLots: 115, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'h10', minLots: 188, maxMerged: 0.0160, maxMergedOld: 0.0160, maxBackLand: 0.0, maxRed: 0, maxOversized: 25, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 0 },
-  { key: 'g10', minLots: 182, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
+  { key: 'g10', minLots: 180, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'c10', minLots: 80, maxMerged: 0.0250, maxMergedOld: 0.0250, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 2, maxReview: 3 },
-  { key: 'gS', minLots: 189, maxMerged: 0.0106, maxMergedOld: 0.0106, maxBackLand: 0.0, maxRed: 0, maxOversized: 11, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1, known: ['through-lots'] },
+  { key: 'gS', minLots: 189, maxMerged: 0.0106, maxMergedOld: 0.0106, maxBackLand: 0.0, maxRed: 0, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0, known: ['through-lots'] },
   { key: 'cS', minLots: 89, maxMerged: 0.0900, maxMergedOld: 0.0900, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1 },
-  { key: 'rect', minLots: 120, maxMerged: 0.0750, maxMergedOld: 0.0750, maxBackLand: 0.0, maxRed: 0, maxOversized: 7, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 3 },
+  { key: 'rect', minLots: 131, maxMerged: 0.0750, maxMergedOld: 0.0750, maxBackLand: 0.0, maxRed: 0, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 3 },
   { key: 'trap', minLots: 120, maxMerged: 0.075, maxMergedOld: 0.075, maxBackLand: 0.0, maxRed: 0, maxOversized: 8, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 7, known: [] },
 ];
 

@@ -41,7 +41,7 @@ export function homesPerHa(doc: NeighbourhoodDoc, rules: LoadedRuleset): number 
   const types = (doc.lotMix?.typologies ?? []).filter((t) => t.share > 0), depth = designLotDepth(types, DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
   let long = 0, homes = 0;
   for (const t of types) {
-    const f = t.targetFrontage ?? resolveIfApplicable(rules, 'lot.frontage.min', lotInputs(t))?.value;
+    const f = t.targetFrontage ?? (rules.rules.has('lot.frontage.min') ? resolveIfApplicable(rules, 'lot.frontage.min', lotInputs(t))?.value : undefined);
     if (!f) continue;
     // Shares are of homes, or of the street front they stand on.
     const n = doc.lotMix!.mixBasis === 'frontage' ? t.share / f : t.share;

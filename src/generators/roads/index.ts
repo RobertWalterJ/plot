@@ -7,7 +7,7 @@
  * Pure function. The snap distance is a drawing tolerance, not a standard.
  */
 import {
-  bufferLine, closestOnSegment, despike, difference, halfPlane, intersection, lineLength, offset, polygonArea, pt, totalArea, union,
+  bufferLine, closestOnSegment, despike, difference, halfPlane, intersection, lineLength, offset, polygon, polygonArea, pt, totalArea, union,
   type Polygon, type Pt,
 } from '../../geometry/index.ts';
 import { subtractNear } from '../../geometry/spatial.ts';
@@ -15,6 +15,8 @@ import { check, resolve, resolveIfApplicable, type LoadedRuleset, type Requireme
 import { fillet, minCurveRadius, reverseCurveTangents, sampleAlignment, type Alignment } from '../../geometry/alignment.ts';
 import { backFromEnd, circlePolygon, cornerPieces, sightTriangles, distanceToRing } from './ends.ts';
 
+/** Drawing settings, not standards (OPEN_QUESTIONS Y61): metres along the street for each metre a side narrows, and the most the street may turn there (degrees). */
+const TAPER = { run: 15, straight: 25 };
 /** A right-of-way piece no larger than this is rounding, not street (m2): the limit the partition tests allow. */
 const NO_AREA = 1e-6;
 
@@ -289,7 +291,29 @@ export function generateRoads(input: RoadInput): RoadResult {
     const toward = (q: Pt) => { const l = Math.hypot(q.x - b.at.x, q.y - b.at.y) || 1, f = Math.min(1, w / l); return pt(b.at.x + (q.x - b.at.x) * f, b.at.y + (q.y - b.at.y) * f); };
     return intersection(bufferLine([toward(b.from), b.at, toward(b.to)], w / 2), [site]);
   });
-  let rowUnion = union(roads.flatMap((r) => r.row), corners);
+  // One street in two classes: the wider right-of-way narrows over a short length past the point where they meet, so the
+  // street line has no step in it for a lot to run into.
+  const tapers = bends.flatMap((b) => {
+    const [wide, thin] = roads[b.a]!.width >= roads[b.b]!.width ? [b.a, b.b] : [b.b, b.a], more = (roads[wide]!.width - roads[thin]!.width) / 2;
+    const u = wide === b.a ? b.from : b.to, v = wide === b.a ? b.to : b.from, turn = angleBetween(pt(b.at.x - u.x, b.at.y - u.y), pt(v.x - b.at.x, v.y - b.at.y));
+    if (more <= 0 || turn > TAPER.straight || (v.x - b.at.x) * (b.at.x - u.x) + (v.y - b.at.y) * (b.at.y - u.y) <= 0) return [];
+    const line = lines[thin]!.points, path = Math.hypot(line[0]!.x - b.at.x, line[0]!.y - b.at.y) < SAME_JUNCTION ? line : [...line].reverse();
+    // It ends before the street turns, so a corner keeps its own shape.
+    let ahead = 0;
+    for (let i = 0; i + 1 < path.length && angleBetween(pt(v.x - b.at.x, v.y - b.at.y), pt(path[i + 1]!.x - path[i]!.x, path[i + 1]!.y - path[i]!.y)) <= TAPER.straight; i++) ahead += Math.hypot(path[i + 1]!.x - path[i]!.x, path[i + 1]!.y - path[i]!.y);
+    const long = Math.min(more * TAPER.run, ahead / 2), out: Polygon[] = [];
+    // Along a curve the taper follows the street, one straight piece at a time.
+    for (let i = 0, gone = 0; i + 1 < path.length && gone < long; i++) {
+      const p = path[i]!, q = path[i + 1]!, l = Math.hypot(q.x - p.x, q.y - p.y);
+      if (l < SAME_JUNCTION) continue;
+      const d = pt((q.x - p.x) / l, (q.y - p.y) / l), run = Math.min(l, long - gone), half = (s: number) => roads[thin]!.width / 2 + more * (1 - s / long), h0 = half(gone), h1 = half(gone + run);
+      const e = pt(p.x + d.x * run, p.y + d.y * run);
+      out.push(polygon([pt(p.x + d.y * h0, p.y - d.x * h0), pt(e.x + d.y * h1, e.y - d.x * h1), pt(e.x - d.y * h1, e.y + d.x * h1), pt(p.x - d.y * h0, p.y + d.x * h0)]));
+      gone += run;
+    }
+    return intersection(out, [site]);
+  });
+  let rowUnion = union(roads.flatMap((r) => r.row), [...corners, ...tapers]);
 
   // Round the right-of-way at junctions with the curb return radius (design choice held within the ruleset's range).
   const keepOut = (input.keepOut ?? []).filter((p) => p.outer.length >= 3);

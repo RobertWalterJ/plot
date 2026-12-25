@@ -33,6 +33,28 @@ const mix: Typology[] = [
   { id: 'town', kind: 'townhouse', zone: 'RT', share: 30, unitsPerRow: { min: 3, max: 6 }, individualDriveway: true },
 ];
 
+describe('a street that changes class', () => {
+  // Written against Toronto's street standard: 20 m for the major local street and 16.5 m for the minor one.
+  const dips = loadRuleset(readJson('rulesets/toronto-dips/local-streets.json')), box = polygon([pt(0, 0), pt(300, 0), pt(300, 100), pt(0, 100)]);
+  const lay = (points: [number, number][]) => generateRoads({ site: box, rules: dips, centrelines: [{ id: 'a', roadClass: 'major-local', points: [pt(0, 50), pt(120, 50)] }, { id: 'b', roadClass: 'minor-local', points: points.map(([x, y]) => pt(x, y)) }] });
+  /** Width of the right-of-way across the street at x. */
+  const wide = (r: ReturnType<typeof lay>, x: number) => totalArea(intersection(r.row, [polygon([pt(x, 0), pt(x + 0.01, 0), pt(x + 0.01, 100), pt(x, 100)])])) / 0.01;
+  it('narrows over a short length, with no step in the street line, and tiles the site', () => {
+    const r = lay([[120, 50], [300, 50]]);
+    expect(wide(r, 119)).toBeCloseTo(20, 1);
+    expect(wide(r, 133)).toBeGreaterThan(17.5); expect(wide(r, 133)).toBeLessThan(19);
+    expect(wide(r, 150)).toBeCloseTo(16.5, 1);
+    // Away from the ends of the site the street line is never steeper than the taper.
+    for (const p of r.row) p.outer.forEach((a, i) => { const b = p.outer[(i + 1) % p.outer.length]!; if (a.x > 5 && a.x < 295 && b.x > 5 && b.x < 295) expect(Math.abs(b.y - a.y)).toBeLessThan(0.1 * Math.abs(b.x - a.x) + 0.01); });
+    expect(totalArea([...r.row, ...r.blocks, ...r.remnants])).toBeCloseTo(30_000, 5);
+    expect(totalArea(intersection(r.row, r.blocks))).toBeLessThan(1e-6);
+  });
+  it('is at its own width before it turns', () => {
+    const r = lay([[120, 50], [150, 50], [150, 100]]);
+    expect(wide(r, 137)).toBeCloseTo(16.5, 1);
+  });
+});
+
 describe('road network generator', () => {
   const r = generateRoads({ site, centrelines, rules });
 
