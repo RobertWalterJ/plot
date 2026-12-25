@@ -51,7 +51,7 @@ export function ShopKinds({ people, blocks, floor }: { people: number; blocks: r
           <tr data-testid="shop-kind-rest"><td><strong>All other kinds</strong><br /><span className="muted">Usually in larger centres</span></td><td className="num">{span(r.other)}</td></tr>
         </tbody>
       </table>
-      <p className="muted small">Shops already nearby are not taken off. The ranges come from consultants’ planning rates, which are judgement and not rules. Left blank, the local share is the middle of theirs. Shop sizes are the middle ones in Strathroy-Caradoc (2021) and Waterloo (2023). A real site needs a market study.</p>
+      <p className="muted small">Shops already nearby are not taken off. The ranges come from consultants’ planning rates, which are judgement and not rules. Left blank, the local share is the middle of theirs. Shop sizes are the middle ones in Peterborough (2007) and Strathroy-Caradoc (2021). A real site needs a market study.</p>
       <details className="quiet" data-testid="shop-rates"><summary>Floor for each person, by kind</summary>
         <p className="small">Square feet a person, as the studies print them. Plot uses the planning rates. Measured is what stood in a place, and is higher where people come from outside.</p>
         <table className="small">

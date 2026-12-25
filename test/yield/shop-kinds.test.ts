@@ -33,8 +33,8 @@ describe('shops by kind of business', () => {
     const rows = [...SHOP_KIND_RULES.rules].filter(([id]) => /\.(rate|measured)\./.test(id));
     expect(rows.length).toBeGreaterThan(300);
     expect(rows.every(([, r]) => /^Example/.test(r.rule.notes ?? ''))).toBe(true);
-    const out = readFileSync('docs/data/shop-floor-per-person.csv', 'utf8').split('\n').filter((l) => /Fairway|Sportsworld/.test(l));
-    expect([out.length, out.every((l) => /,"?no: /.test(l))]).toEqual([2, true]);
+    const out = readFileSync('docs/data/shop-floor-per-person.csv', 'utf8').split('\n').filter((l) => /Fairway|Sportsworld|^(Collingwood|Peterborough),measured/.test(l));
+    expect([out.length, out.every((l) => /,"?no: /.test(l))]).toEqual([36, true]);
   });
   it('agrees with the general table in docs/data', () => {
     const lines = readFileSync('docs/data/shop-floor-per-person.csv', 'utf8').trim().split('\n').filter((l) => l.endsWith(',yes'));
@@ -53,10 +53,10 @@ describe('shops by kind of business', () => {
   });
   it('says supported only where the low estimate holds a typical store', () => {
     const at = (people: number) => of(shopKinds({ people, share: 0.5 }), 'personal');
-    // 1.5 sq ft x 50% = 0.75 sq ft a person: 2,067 people for a shop of 1,550 sq ft. The high rate, 2.5, holds one from 1,240 people.
-    expect(at(2070).level).toBe('supported');
-    expect(at(2070).shops).toEqual([1, 1]);
-    expect(at(2060).level).toBe('possible');
+    // 1.5 sq ft x 50% = 0.75 sq ft a person: 1,434 people for a salon of 1,075 sq ft. The high rate, 2.5, holds one from 860 people.
+    expect(at(1440).level).toBe('supported');
+    expect(at(1440).shops).toEqual([1, 1]);
+    expect(at(1430).level).toBe('possible');
     expect(at(500).level).toBe('few');
     expect(at(500).shops).toBeNull();
   });

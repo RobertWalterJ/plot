@@ -219,7 +219,7 @@ Example: a vehicle with a 6.69 m wheelbase and 37.4 degrees of steering turns in
 | Floor for each resident | Planning rates in fifteen Ontario studies, 2019 to 2026, shown from lowest to highest. A planning rate is a consultant's judgement, never a rule |
 | Share bought locally | The middle of the figures in those studies, by kind, until the person enters one share for all. Also judgement |
 | Sales from outside | None, until the person enters a share. Plot does not estimate it |
-| Size of a shop | The middle size of the shops listed in two inventories: Strathroy-Caradoc (Watson, 2021) and, for food, Waterloo (Tate, 2023). Where a kind has two sorts, such as fast food and cafes, both are used. Banks stand for the office kind, dentists and clinics for health |
+| Size of a shop | The middle size of the shops in two full shop lists: Peterborough (urbanMetrics, 2007) and Strathroy-Caradoc (Watson, 2021). The smaller and larger of the middles are used. Where a kind has two sorts, such as fast food and cafes, both are used. Banks stand for the office kind; physiotherapists and clinics for health |
 
 **What Plot says.** *Supported*: the low estimate holds one typical store. *Possible*: the high estimate holds one with the trade from outside the person entered, or the middle of the studies' where none was. *Too few people*: neither. Where no store size was found, the floor is shown with no judgement. A kind with no local share is blank.
 
@@ -227,7 +227,7 @@ Example: a vehicle with a 6.69 m wheelbase and 37.4 degrees of steering turns in
 
 **Worked example.** Meaford, supermarkets: 32,450 people x 3.5 sq ft x 65% / 80% = 92,300 sq ft. The study then takes off 58,500 sq ft of existing stores, which leaves 33,800.
 
-**General table.** `docs/data/shop-floor-per-person.csv` holds 438 figures, in square feet and square metres, with the source, page and link, and says which ones Plot uses and why not. Planning rates and measured floor are kept apart, on the panel too.
+**General table.** `docs/data/shop-floor-per-person.csv` holds 482 figures, in square feet and square metres, with the source, page and link, and says which ones Plot uses and why not. Planning rates and measured floor are kept apart, on the panel too. Collingwood and Peterborough are listed and left out of the ranges, because both serve a wider area: they would raise the measured high for supermarkets from 5.1 to 8.0.
 
 | Sq ft a person: low, middle, high (places) | Planning rate | Measured |
 |---|---|---|

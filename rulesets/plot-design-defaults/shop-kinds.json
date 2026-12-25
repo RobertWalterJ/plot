@@ -8869,6 +8869,21 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
+        "document": "Peterborough Retail Market Analysis, compiled appendix (urbanMetrics, shop list of August 2007)",
+        "clause": "PDF pp. 43 to 88",
+        "text": "15 supermarkets and grocers, 900 to 63,000 sq ft.",
+        "url": "https://pub-peterborough.escribemeetings.com/filestream.ashx?DocumentId=19346"
+      },
+      "status": "open-question",
+      "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
+      "value": 24700
+    },
+    {
+      "id": "design.shopKind.supermarket.most",
+      "title": "Supermarkets: middle store size, larger (sq ft)",
+      "unit": "none",
+      "comparator": "max",
+      "citation": {
         "document": "Strathroy-Caradoc Regional Commercial Systems Study (Watson & Associates, 2022)",
         "clause": "PDF pp. 81 to 83",
         "text": "3 stores, 6,600 to 96,000 sq ft.",
@@ -8877,21 +8892,6 @@
       "status": "open-question",
       "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
       "value": 29000
-    },
-    {
-      "id": "design.shopKind.supermarket.most",
-      "title": "Supermarkets: middle store size, larger (sq ft)",
-      "unit": "none",
-      "comparator": "max",
-      "citation": {
-        "document": "Waterloo Commons Retail Impact Study (Tate Economic Research, 2023)",
-        "clause": "PDF p. 30",
-        "text": "15 stores, 25,000 to 180,000 sq ft.",
-        "url": "https://hdp-ca-prod-app-wr-engage-files.s3.ca-central-1.amazonaws.com/2017/3951/9834/39ed0a1d5d528f80724185e91d45bb1a_TER_Waterloo_Commons_Retail_Impact_Study_December_15_2023.pdf"
-      },
-      "status": "open-question",
-      "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
-      "value": 47600
     },
     {
       "id": "design.shopKind.convenience.least",
@@ -8914,14 +8914,14 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "Waterloo Commons Retail Impact Study (Tate Economic Research, 2023)",
-        "clause": "PDF p. 33",
-        "text": "13 specialty food shops, 1,100 to 23,600 sq ft.",
-        "url": "https://hdp-ca-prod-app-wr-engage-files.s3.ca-central-1.amazonaws.com/2017/3951/9834/39ed0a1d5d528f80724185e91d45bb1a_TER_Waterloo_Commons_Retail_Impact_Study_December_15_2023.pdf"
+        "document": "Strathroy-Caradoc Regional Commercial Systems Study (Watson & Associates, 2022)",
+        "clause": "PDF pp. 81 to 83",
+        "text": "6 convenience stores, 1,200 to 2,600 sq ft.",
+        "url": "https://www.strathroy-caradoc.ca/media/v5xnwmi0/strathroy-caradoc_rcs_jan_2022.pdf"
       },
       "status": "open-question",
       "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
-      "value": 3800
+      "value": 2250
     },
     {
       "id": "design.shopKind.pharmacy.least",
@@ -8944,14 +8944,14 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "Strathroy-Caradoc Regional Commercial Systems Study (Watson & Associates, 2022)",
-        "clause": "PDF pp. 81 to 83",
-        "text": "5 pharmacies, 1,200 to 15,000 sq ft.",
-        "url": "https://www.strathroy-caradoc.ca/media/v5xnwmi0/strathroy-caradoc_rcs_jan_2022.pdf"
+        "document": "Peterborough Retail Market Analysis, compiled appendix (urbanMetrics, shop list of August 2007)",
+        "clause": "PDF pp. 43 to 88",
+        "text": "12 pharmacies, 600 to 12,750 sq ft.",
+        "url": "https://pub-peterborough.escribemeetings.com/filestream.ashx?DocumentId=19346"
       },
       "status": "open-question",
       "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
-      "value": 2000
+      "value": 4125
     },
     {
       "id": "design.shopKind.restaurant.least",
@@ -8959,14 +8959,14 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "Strathroy-Caradoc Regional Commercial Systems Study (Watson & Associates, 2022)",
-        "clause": "PDF pp. 81 to 83",
-        "text": "13 fast food places, 1,200 to 4,900 sq ft.",
-        "url": "https://www.strathroy-caradoc.ca/media/v5xnwmi0/strathroy-caradoc_rcs_jan_2022.pdf"
+        "document": "Peterborough Retail Market Analysis, compiled appendix (urbanMetrics, shop list of August 2007)",
+        "clause": "PDF pp. 43 to 88",
+        "text": "112 fast food places and cafes, 300 to 6,250 sq ft.",
+        "url": "https://pub-peterborough.escribemeetings.com/filestream.ashx?DocumentId=19346"
       },
       "status": "open-question",
       "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
-      "value": 1700
+      "value": 1400
     },
     {
       "id": "design.shopKind.restaurant.most",
@@ -8989,14 +8989,14 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "Strathroy-Caradoc Regional Commercial Systems Study (Watson & Associates, 2022)",
-        "clause": "PDF pp. 81 to 83",
-        "text": "20 personal services, 1,000 to 4,800 sq ft.",
-        "url": "https://www.strathroy-caradoc.ca/media/v5xnwmi0/strathroy-caradoc_rcs_jan_2022.pdf"
+        "document": "Peterborough Retail Market Analysis, compiled appendix (urbanMetrics, shop list of August 2007)",
+        "clause": "PDF pp. 43 to 88",
+        "text": "64 hair, nail and beauty salons, 300 to 8,000 sq ft.",
+        "url": "https://pub-peterborough.escribemeetings.com/filestream.ashx?DocumentId=19346"
       },
       "status": "open-question",
       "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
-      "value": 1550
+      "value": 1075
     },
     {
       "id": "design.shopKind.personal.most",
@@ -9019,14 +9019,14 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "Strathroy-Caradoc Regional Commercial Systems Study (Watson & Associates, 2022)",
-        "clause": "PDF pp. 81 to 83",
-        "text": "3 dentists, 1,100 to 1,900 sq ft.",
-        "url": "https://www.strathroy-caradoc.ca/media/v5xnwmi0/strathroy-caradoc_rcs_jan_2022.pdf"
+        "document": "Peterborough Retail Market Analysis, compiled appendix (urbanMetrics, shop list of August 2007)",
+        "clause": "PDF pp. 43 to 88",
+        "text": "9 physiotherapy and similar offices, 700 to 2,700 sq ft.",
+        "url": "https://pub-peterborough.escribemeetings.com/filestream.ashx?DocumentId=19346"
       },
       "status": "open-question",
       "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
-      "value": 1100
+      "value": 1000
     },
     {
       "id": "design.shopKind.health.most",
@@ -9034,14 +9034,14 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "Strathroy-Caradoc Regional Commercial Systems Study (Watson & Associates, 2022)",
-        "clause": "PDF pp. 81 to 83",
-        "text": "5 clinics, 1,000 to 7,600 sq ft.",
-        "url": "https://www.strathroy-caradoc.ca/media/v5xnwmi0/strathroy-caradoc_rcs_jan_2022.pdf"
+        "document": "Peterborough Retail Market Analysis, compiled appendix (urbanMetrics, shop list of August 2007)",
+        "clause": "PDF pp. 43 to 88",
+        "text": "4 medical clinics, 1,650 to 5,750 sq ft.",
+        "url": "https://pub-peterborough.escribemeetings.com/filestream.ashx?DocumentId=19346"
       },
       "status": "open-question",
       "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
-      "value": 2200
+      "value": 4150
     },
     {
       "id": "design.shopKind.office.least",
@@ -9064,14 +9064,14 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "Strathroy-Caradoc Regional Commercial Systems Study (Watson & Associates, 2022)",
-        "clause": "PDF pp. 81 to 83",
-        "text": "7 banks, 2,000 to 5,200 sq ft.",
-        "url": "https://www.strathroy-caradoc.ca/media/v5xnwmi0/strathroy-caradoc_rcs_jan_2022.pdf"
+        "document": "Peterborough Retail Market Analysis, compiled appendix (urbanMetrics, shop list of August 2007)",
+        "clause": "PDF pp. 43 to 88",
+        "text": "19 banks, 1,700 to 8,250 sq ft.",
+        "url": "https://pub-peterborough.escribemeetings.com/filestream.ashx?DocumentId=19346"
       },
       "status": "open-question",
       "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
-      "value": 3000
+      "value": 3650
     },
     {
       "id": "design.shopKind.liquor.least",
@@ -9094,14 +9094,14 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "Strathroy-Caradoc Regional Commercial Systems Study (Watson & Associates, 2022)",
-        "clause": "PDF pp. 81 to 83",
-        "text": "one Beer Store, 4,500 sq ft.",
-        "url": "https://www.strathroy-caradoc.ca/media/v5xnwmi0/strathroy-caradoc_rcs_jan_2022.pdf"
+        "document": "Peterborough Retail Market Analysis, compiled appendix (urbanMetrics, shop list of August 2007)",
+        "clause": "PDF pp. 43 to 88",
+        "text": "4 LCBO stores, 4,250 to 11,250 sq ft.",
+        "url": "https://pub-peterborough.escribemeetings.com/filestream.ashx?DocumentId=19346"
       },
       "status": "open-question",
       "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
-      "value": 4500
+      "value": 6700
     },
     {
       "id": "design.shopKind.recreation.least",
@@ -9109,14 +9109,14 @@
       "unit": "none",
       "comparator": "max",
       "citation": {
-        "document": "Strathroy-Caradoc Regional Commercial Systems Study (Watson & Associates, 2022)",
-        "clause": "PDF pp. 81 to 83",
-        "text": "one fitness club, 9,000 sq ft.",
-        "url": "https://www.strathroy-caradoc.ca/media/v5xnwmi0/strathroy-caradoc_rcs_jan_2022.pdf"
+        "document": "Peterborough Retail Market Analysis, compiled appendix (urbanMetrics, shop list of August 2007)",
+        "clause": "PDF pp. 43 to 88",
+        "text": "11 gyms and studios, 700 to 14,600 sq ft.",
+        "url": "https://pub-peterborough.escribemeetings.com/filestream.ashx?DocumentId=19346"
       },
       "status": "open-question",
       "notes": "The middle of the sizes listed in the study, worked out from its inventory. Shops were sorted into kinds by name.",
-      "value": 9000
+      "value": 2000
     },
     {
       "id": "design.shopKind.recreation.most",
