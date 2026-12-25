@@ -32,7 +32,7 @@ import {
 import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/spatial.ts';
 import { lotFrontageBy, type WidthLine } from './frontage.ts';
 import { cleanRing, DEFAULT_SHAPE_PARAMS, measureShape, minInteriorAngle, type ShapeParams } from './shape.ts';
-import { DEFAULT_VALIDITY_PARAMS, UNREACHED, distToRow, fabricFaults, lotFaults, withRowReads } from './validity.ts';
+import { DEFAULT_VALIDITY_PARAMS, UNREACHED, distToRow, fabricFaults, lotFailsGate, lotFaults, withRowReads } from './validity.ts';
 import { blockStrips, cutStrip, setbackMeasure, sideAt, type Division, type Strip } from './cutter.ts';
 import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
@@ -499,6 +499,12 @@ const DEPTH_SAMPLES = [0.2, 0.35, 0.5, 0.65, 0.8];
  * is emptied when it grows past `STRIP_MEMO_LIMIT` entries.
  */
 const STRIP_MEMO_LIMIT = 20000;
+/**
+ * Lots built and checked are kept up to this many, then the store is emptied (a search setting, not a planning standard).
+ * The store only saves work, so emptying it changes no plan; without a limit a large site keeps every lot it ever tried
+ * (3.4 GB on the 59 ha site, 0.8 GB with it). The tests lower it to show the plan does not depend on it.
+ */
+export const LOT_STORE = { limit: 20000 };
 const stripMemo = new Map<string, { depth?: number | null; areas?: Map<number, AreaTable>; turns?: { turns: number[]; step: number } }>();
 const stripKey = (s: Strip) => {
   const t = (r: readonly Pt[]) => r.map((v) => `${v.x},${v.y}`).join(';');
@@ -919,7 +925,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const buildChecked = (poly: Polygon, sl: Slot, front: Pt[], startSide: [Pt, Pt] | null, endSide: [Pt, Pt] | null, corner: boolean, block: number): { b: Built; c: Checked } => {
     const key = [pts(poly.outer), ...poly.holes.map(pts), sl.t.id, sl.openStart, sl.openEnd, pts(front), startSide ? pts(startSide) : '-', endSide ? pts(endSide) : '-', corner, block].join('|');
     let c = checked.get(key);
-    if (!c) { c = { built: buildLot(poly, sl, front, startSide, endSide, corner, block, rules, mode, opts, measureSetback), faults: new Map() }; checked.set(key, c); }
+    if (!c) { if (checked.size >= LOT_STORE.limit) checked.clear(); c = { built: buildLot(poly, sl, front, startSide, endSide, corner, block, rules, mode, opts, measureSetback), faults: new Map() }; checked.set(key, c); }
     return { b: lotCopy(c.built), c };
   };
   /** The first townhouse row (its group) whose shared walls are not parallel, with the lots divided at these stations; null if none. */
@@ -1015,10 +1021,10 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (left(k)) continue;
       const b = at(k), c = memos[k - (skip[0] ? 1 : 0)]!;
       // The gate reads the lot as built, its envelope and whether it is a knuckle lot (set above): remembered by those.
-      const env = (c.env ??= b.envelope());
+      // The envelope is made only for a lot that passes every other check: a lot with a fault fails whatever its envelope.
       const kn = !!b.lot.knuckle;
       let n = c.faults.get(kn);
-      if (n === undefined) { n = lotFaults({ ...b.lot, envelope: env.envelope }, input.row, {}, relief).length; c.faults.set(kn, n); }
+      if (n === undefined) { n = lotFailsGate(b.lot, input.row, {}, relief, () => (c.env ??= b.envelope()).envelope) ? 1 : 0; c.faults.set(kn, n); }
       if (n) { RCD(`   gate: ${n} fault(s)`); return { at: k, by: WIDEN_STEP }; }
     }
     return { lots: out, rest };
@@ -1131,7 +1137,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         if (knuckle) lot.lot.knuckle = true;
         if (lot.lot.depth > graceDepth + 0.05) return null;
         if (!corner && !knuckle && lot.lot.frontage > 0 && lot.lot.depth / lot.lot.frontage > ratio + 1e-9 && !relief) return null;
-        if (lotFaults({ ...lot.lot, envelope: lot.envelope().envelope }, input.row, {}, relief).length) return null;
+        if (lotFailsGate(lot.lot, input.row, {}, relief, () => lot.envelope().envelope)) return null;
         out.push(lot);
       }
       return out;
@@ -1229,7 +1235,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * so without this a merge could leave a spike that breaks the rule with no violation recorded.
    */
   const mergeBad = (x: Built, polygon: Polygon, envelope: Polygon | null | undefined): boolean => {
-    if (lotFaults({ ...x.lot, polygon, envelope } as never, input.row, {}, relief).length) return true;
+    if (lotFailsGate({ ...x.lot, polygon, envelope } as never, input.row, {}, relief)) return true;
     const after = minInteriorAngle(cleanRing(polygon.outer), opts.shape.minEdgeForAngle);
     if (after >= opts.shape.minAngleDeg - 1e-9) return false;
     return after < minInteriorAngle(cleanRing(x.lot.polygon.outer), opts.shape.minEdgeForAngle) - 1e-9;
@@ -2377,7 +2383,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (!before || !after) continue;
       const one = buildLot({ outer: ring, holes: poly.holes }, { t, width: cumulative(c.pts).at(-1)!, group: 0, openStart: true, openEnd: true }, c.pts, c.start.kind === 'corner' ? null : [a, before], c.end.kind === 'corner' ? null : [b, after], true, block, rules, mode, opts, measureSetback);
       const { envelope } = one.envelope();
-      if (!envelope || (!relief && one.lot.violations.length) || one.lot.depth > graceDepth + 0.05 || lotFaults({ ...one.lot, envelope }, input.row, {}, relief).length || isBare(one)) continue;
+      if (!envelope || (!relief && one.lot.violations.length) || one.lot.depth > graceDepth + 0.05 || lotFailsGate({ ...one.lot, envelope }, input.row, {}, relief) || isBare(one)) continue;
       return one;
     }
     return null;

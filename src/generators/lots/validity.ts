@@ -390,15 +390,23 @@ export function narrowParts(poly: Polygon, w: number): { loss: number; pieces: n
   return { loss: Math.max(0, 1 - totalArea(intersection(offset(core, w / 2), [poly])) / a), pieces: core.length };
 }
 
+/**
+ * Which of a lot's checks to run: all of them, or only those read off its corners (`cheap`), or only those that need
+ * polygon offsets or the building envelope (`costly`). The two parts together are the whole, so a lot with a fault in
+ * the cheap part fails the gate whatever the costly part would say (lotFailsGate).
+ */
+export type GatePart = 'all' | 'cheap' | 'costly';
+
 /** The new shape checks for one lot (width floor, street contact, corner count): fault kinds and details. */
-export function lotShapeFaults(l: GateLot, row: readonly Polygon[], params: Partial<ValidityParams> = {}): { kind: 'narrow' | 'pinched-frontage' | 'vertices'; detail: string }[] {
+export function lotShapeFaults(l: GateLot, row: readonly Polygon[], params: Partial<ValidityParams> = {}, part: GatePart = 'all'): { kind: 'narrow' | 'pinched-frontage' | 'vertices'; detail: string }[] {
   const p = { ...DEFAULT_VALIDITY_PARAMS, ...params };
   const out: { kind: 'narrow' | 'pinched-frontage' | 'vertices'; detail: string }[] = [];
   const fr = l.requirements?.frontage?.value ?? 0;
-  if (fr > 0) {
+  if (fr > 0 && part !== 'cheap') {
     const w = p.narrowWidthShare * fr, n = narrowParts(l.polygon, w);
     if (n.pieces !== 1 || n.loss > p.narrowLoss) out.push({ kind: 'narrow', detail: `${(100 * n.loss).toFixed(0)}% of it narrower than ${w.toFixed(1)} m${n.pieces > 1 ? `, in ${n.pieces} parts` : ''}` });
   }
+  if (part === 'costly') return out;
   const f = frontageLength(l.polygon, row);
   if (f < p.minStreetContact) out.push({ kind: 'pinched-frontage', detail: `meets the street along ${f.toFixed(1)} m, under ${p.minStreetContact} m` });
   const v = lotVertices(l.polygon.outer, row, p);
@@ -458,11 +466,11 @@ function crosses(a: Pt, b: Pt, c: Pt, d: Pt): boolean {
  * farthest from the street); area over hull area at least `minHullRatio`; no edge under `minEdge`, no doubled point and
  * no self-intersection.
  */
-export function lotFormFaults(l: GateLot, row: readonly Polygon[], params: Partial<ValidityParams> = {}, relief = false): { kind: 'no-envelope' | 'sharp-angle' | 'hull' | 'topology' | 'no-label'; detail: string }[] {
+export function lotFormFaults(l: GateLot, row: readonly Polygon[], params: Partial<ValidityParams> = {}, relief = false, part: GatePart = 'all'): { kind: 'no-envelope' | 'sharp-angle' | 'hull' | 'topology' | 'no-label'; detail: string }[] {
   const p = { ...DEFAULT_VALIDITY_PARAMS, ...params };
   const out: { kind: 'no-envelope' | 'sharp-angle' | 'hull' | 'topology' | 'no-label'; detail: string }[] = [];
   const req = l.requirements?.frontage?.value ?? 0;
-  if (!offset([l.polygon], -p.labelInset).some((q) => polygonArea(q) > 1e-6)) out.push({ kind: 'no-label', detail: `no point ${p.labelInset} m inside it for a label` });
+  if (part !== 'cheap' && !offset([l.polygon], -p.labelInset).some((q) => polygonArea(q) > 1e-6)) out.push({ kind: 'no-label', detail: `no point ${p.labelInset} m inside it for a label` });
   const idx = edgeIndex(row);
   const raw = l.polygon.outer;
   const r = hairless(raw, p.jagTolerance);
@@ -476,7 +484,8 @@ export function lotFormFaults(l: GateLot, row: readonly Polygon[], params: Parti
   // A detached lot at the by-law's least width is asked for no more than its two side yards leave.
   const yards = l.kind === 'detached' && l.requirements?.side ? 2 * l.requirements.side.value + ROUNDING : 0;
   const bw = fr > 0 ? Math.min(p.buildWidth, p.buildWidthShare * fr, yards ? Math.max(fr - yards, 0) : Infinity) : p.buildWidth;
-  if (l.envelope !== undefined && (!l.envelope || (!rectangleFits(l.envelope, u, bw, p.buildDepth) && !rectangleFits(l.envelope, pt(-u.y, u.x), bw, p.buildDepth)))) out.push({ kind: 'no-envelope', detail: `no ${bw.toFixed(1)} m by ${p.buildDepth} m building rectangle fits inside its setbacks` });
+  if (part !== 'cheap' && l.envelope !== undefined && (!l.envelope || (!rectangleFits(l.envelope, u, bw, p.buildDepth) && !rectangleFits(l.envelope, pt(-u.y, u.x), bw, p.buildDepth)))) out.push({ kind: 'no-envelope', detail: `no ${bw.toFixed(1)} m by ${p.buildDepth} m building rectangle fits inside its setbacks` });
+  if (part === 'costly') return out;
   // Angles, on the outline with near-straight corners dropped.
   const lim = (p.straightDeg * Math.PI) / 180;
   const c = [...r];
@@ -519,8 +528,18 @@ export function lotFormFaults(l: GateLot, row: readonly Polygon[], params: Parti
 }
 
 /** Does one lot fail the gate (a frontage, area or shape rule, a jagged lot line or a notch)? */
-export function lotFailsGate(l: GateLot, row: readonly Polygon[], params: Partial<ValidityParams> = {}, relief = false): boolean {
-  return lotFaults(l, row, params, relief).length > 0;
+export function lotFailsGate(l: GateLot, row: readonly Polygon[], params: Partial<ValidityParams> = {}, relief = false, envelope?: () => Polygon | null): boolean {
+  // `lotFaults(...).length > 0`, the checks read off the lot's corners first and the first fault enough: the same
+  // checks with the same inputs, so the same answer. The envelope, where it is given as `envelope`, is only made for a
+  // lot that has passed every other check (it is the dearest thing the gate reads).
+  const p = { ...DEFAULT_VALIDITY_PARAMS, ...params };
+  if (l.violations.some((v) => (relief ? SHAPE_RULES : GATE_RULES).test(v.ruleId))) return true;
+  const { turns, reflex } = lotLineShape(l.polygon.outer, row, p);
+  if (turns > p.maxTurns || reflex > 0) return true;
+  if (l.corner) { const w = wedgeAngle(l.polygon.outer, row); if (w > p.sideSkewDeg + 1e-9 && w < p.cornerFrontAngleDeg - 1e-9) return true; }
+  if (lotShapeFaults(l, row, p, 'cheap').length || lotFormFaults(l, row, p, relief, 'cheap').length) return true;
+  if (lotShapeFaults(l, row, p, 'costly').length) return true;
+  return lotFormFaults(envelope ? { ...l, envelope: envelope() } : l, row, p, relief, 'costly').length > 0;
 }
 
 /** Every fault of one lot on its own (rules, lot lines, width, street contact, corners, envelope, angles, hull, label). */

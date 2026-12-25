@@ -333,7 +333,29 @@ function keptCells(row: readonly Polygon[], key: string, find: () => ReturnType<
   return got;
 }
 
+/** Block divisions kept per set of streets: a search setting, not a planning standard. */
+const STRIPS_KEPT = 400;
+const stripsMemo = new WeakMap<readonly Polygon[], Map<string, BlockStrips>>();
+/** Everything `blockStrips` reads besides the streets, written out exactly (a number that is not finite keeps its name). */
+export const stripsKey = (block: Polygon, s: StripSettings, how: Division): string =>
+  JSON.stringify([block.outer, block.holes, s, how], (_k, v) => (typeof v === 'number' && !Number.isFinite(v) ? String(v) : v === undefined ? '~' : v));
+/**
+ * A block's strips (SPEC Phase 14): the same block, settings and way of dividing against the same streets give the same
+ * strips, so they are worked out once and handed out as a fresh copy each time, as a fresh call would make them.
+ */
 export function blockStrips(block: Polygon, row: readonly Polygon[], s: StripSettings, how: Division = {}): BlockStrips {
+  const kept = stripsMemo.get(row) ?? new Map<string, BlockStrips>();
+  stripsMemo.set(row, kept);
+  const key = stripsKey(block, s, how);
+  let got = kept.get(key);
+  if (got) kept.delete(key); else got = blockStripsFresh(block, row, s, how);
+  kept.set(key, got);
+  if (kept.size > STRIPS_KEPT) kept.delete(kept.keys().next().value!);
+  return structuredClone(got);
+}
+
+/** `blockStrips` worked out afresh, nothing remembered (the tests hold the two to the same answer). */
+export function blockStripsFresh(block: Polygon, row: readonly Polygon[], s: StripSettings, how: Division = {}): BlockStrips {
   const outline = cleanOutline(block.outer).map(snap);
   const whole: Polygon = { outer: outline, holes: block.holes };
   // Reflex corners do not split a chain: lots fan round them as they do round a turning circle.

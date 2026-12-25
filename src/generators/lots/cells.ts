@@ -516,7 +516,7 @@ export function straightenWalls(rings: readonly Pt[][], outline: readonly Pt[], 
 }
 
 /** Whether `after` is still a partition of what `before` covered: no ring folds or flips, no two overlap, same area. */
-function partitionHolds(before: readonly Pt[][], after: readonly Pt[][], areaTol = 1e-6): boolean {
+export function partitionHolds(before: readonly Pt[][], after: readonly Pt[][], areaTol = 1e-6): boolean {
   const area = (r: readonly Pt[]) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]!; return s + a.x * b.y - b.x * a.y; }, 0) / 2;
   for (let i = 0; i < after.length; i++) {
     const r = after[i]!;
@@ -526,6 +526,33 @@ function partitionHolds(before: readonly Pt[][], after: readonly Pt[][], areaTol
   const polys = (rs: readonly Pt[][]) => rs.filter((r) => r.length >= 3).map((r) => ({ outer: [...r], holes: [] }));
   const sum = polys(after).reduce((s, q) => s + polygonArea(q), 0);
   return Math.abs(totalArea(union(polys(after))) - sum) < 1e-6 && Math.abs(totalArea(union(polys(before))) - sum) < areaTol;
+}
+
+/**
+ * `(after) => partitionHolds(before, after, areaTol)` for many `after` against one `before`. The same answer by the
+ * same arithmetic: only what depends on `before` alone is kept from one call to the next, and a ring's self-crossing
+ * test is reused where the ring has the very same points as the one tested last in its place.
+ */
+export function partitionCheck(before: readonly Pt[][], areaTol = 1e-6): (after: readonly Pt[][]) => boolean {
+  const area = (r: readonly Pt[]) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]!; return s + a.x * b.y - b.x * a.y; }, 0) / 2;
+  const polys = (rs: readonly Pt[][]) => rs.filter((r) => r.length >= 3).map((r) => ({ outer: [...r], holes: [] }));
+  const was = before.map(area);
+  let whole: number | undefined;
+  const last: (readonly Pt[] | undefined)[] = [], crossed: boolean[] = [];
+  const alike = (a: readonly Pt[], b: readonly Pt[] | undefined) => a === b || (!!b && a.length === b.length) && a.every((p, i) => p.x === b[i]!.x && p.y === b[i]!.y);
+  return (after) => {
+    for (let i = 0; i < after.length; i++) {
+      const r = after[i]!;
+      if (!r.length) { if (Math.abs(was[i]!) > 1e-6) return false; continue; }
+      if (r.length < 3 || Math.sign(area(r)) !== Math.sign(was[i]!)) return false;
+      if (!alike(r, last[i])) { last[i] = r; crossed[i] = selfCrossing(r); }
+      if (crossed[i]) return false;
+    }
+    const sum = polys(after).reduce((s, q) => s + polygonArea(q), 0);
+    if (!(Math.abs(totalArea(union(polys(after))) - sum) < 1e-6)) return false;
+    whole ??= totalArea(union(polys(before)));
+    return Math.abs(whole - sum) < areaTol;
+  };
 }
 
 export function collapseShortEdges(rings: readonly Pt[][], outline: readonly Pt[], minEdge: number, opts: { near?: boolean; areaTol?: number; slide?: boolean } = {}): Pt[][] {
@@ -562,7 +589,7 @@ export function collapseShortEdges(rings: readonly Pt[][], outline: readonly Pt[
   }
   if (!edges.length) return all;
   edges.sort((x, y) => x.l - y.l || (key(x.a) < key(y.a) ? -1 : 1));
-  const apply = (to: Map<string, Pt>, rs: Pt[][]) => rs.map((r) => {
+  const applyRing = (to: Map<string, Pt>, r: Pt[]) => {
     const m = r.map((v) => to.get(key(v)) ?? v);
     let out = m.filter((v, i) => key(v) !== key(m[(i + 1) % m.length]!));
     // An out-and-back spike left by the move (a point whose two neighbours are one point) holds no area: dropped.
@@ -571,9 +598,22 @@ export function collapseShortEdges(rings: readonly Pt[][], outline: readonly Pt[
       if (key(out[(i - 1 + n) % n]!) === key(out[(i + 1) % n]!)) { const drop = new Set([i, (i + 1) % n]); out = out.filter((_, j) => !drop.has(j)); i = 0; } else i++;
     }
     return out.length >= 3 ? out : [];
-  });
-  // The whole may change by `areaTol` (m²): a point a hair off the outline that moves onto it.
-  const valid = (b: readonly Pt[][], a: readonly Pt[][]) => partitionHolds(b, a, opts.areaTol);
+  };
+  // A ring none of whose points move comes out the same every time: worked out once, and only the rings that hold a
+  // moved point are worked out again.
+  const none = new Map<string, Pt>();
+  let still: Pt[][] | undefined;
+  const ringsAt = new Map<string, number[]>();
+  all.forEach((r, i) => { for (const k of new Set(r.map(key))) { const at = ringsAt.get(k); if (at) at.push(i); else ringsAt.set(k, [i]); } });
+  const apply = (to: Map<string, Pt>, rs: Pt[][]) => {
+    still ??= rs.map((r) => applyRing(none, r));
+    const moved = new Set<number>();
+    for (const k of to.keys()) for (const i of ringsAt.get(k) ?? []) moved.add(i);
+    return rs.map((r, i) => (moved.has(i) ? applyRing(to, r) : still![i]!));
+  };
+  // `partitionHolds(all, after)`, with what does not change between tries worked out once: the areas of the rings
+  // before and of their union, and whether a ring crosses itself where it is point for point the ring last looked at.
+  const valid = partitionCheck(all, opts.areaTol);
   const to = new Map<string, Pt>();
   const rep = (v: Pt): Pt => { let p = v; for (let g = 0; g < 64; g++) { const n = to.get(key(p)); if (!n || key(n) === key(p)) break; p = n; } return p; };
   const plan = (step: Map<string, Pt>, e: { a: Pt; b: Pt }) => {
@@ -595,14 +635,14 @@ export function collapseShortEdges(rings: readonly Pt[][], outline: readonly Pt[
   const flat = () => { const m = new Map<string, Pt>(); for (const k of to.keys()) m.set(k, rep(to.get(k)!)); return m; };
   for (const e of edges) plan(to, e);
   let out = apply(flat(), all);
-  if (valid(all, out)) return out;
+  if (valid(out)) return out;
   to.clear();
   out = all;
   for (const e of edges) {
     const saved = new Map(to);
     if (!plan(to, e)) continue;
     const next = apply(flat(), all);
-    if (valid(all, next)) out = next;
+    if (valid(next)) out = next;
     else { to.clear(); for (const [k, v] of saved) to.set(k, v); }
   }
   return out;
