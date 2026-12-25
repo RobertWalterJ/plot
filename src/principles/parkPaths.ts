@@ -3,7 +3,7 @@
  * across where streets end at both sides, spaced so a full field fits between them. They join the pedestrian network, so
  * a park is a way through and not something to walk around. Pure functions.
  */
-import { bufferLine, closestOnSegment, intersection, pointInPolygon, polygonArea, pt, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { bufferLine, closestOnSegment, intersection, offset, pointInPolygon, polygonArea, pt, union, type Polygon, type Pt } from '../geometry/index.ts';
 import type { NetLine } from './network.ts';
 import { openMiddle } from './parkPlanting.ts';
 
@@ -24,6 +24,8 @@ export interface ParkPathInput {
   width: number;
   /** Least distance between paths across the middle (m). */
   crossing: number;
+  /** One path all the way round, this far inside the edge (m), and none across: a trail round a pond. */
+  round?: number;
 }
 
 /** A place on the edge within this of a street's own line is on that street, past half its width; entrances nearer than the next are one; an end this near the edge opens onto the park (m). Drawing tolerances. */
@@ -36,7 +38,7 @@ const nearestOn = (p: Pt, line: readonly Pt[]) => { let best = { at: line[0]!, d
 const closed = (r: readonly Pt[]) => [...r, r[0]!];
 
 export function parkPaths(q: ParkPathInput): ParkPaths {
-  const none: ParkPaths = { lines: [], entrances: [], paving: [] }, middle = [...openMiddle(q.park)].sort((a, b) => polygonArea(b) - polygonArea(a))[0];
+  const none: ParkPaths = { lines: [], entrances: [], paving: [] }, middle = [...(q.round === undefined ? openMiddle(q.park) : offset([q.park], -q.round))].sort((a, b) => polygonArea(b) - polygonArea(a))[0];
   if (!middle) return none;
   const edge = closed(q.park.outer), loop = closed(middle.outer);
   // Places on the network a person would step off from: street ends and corners beside the park.
@@ -60,7 +62,7 @@ export function parkPaths(q: ParkPathInput): ParkPaths {
   const stubs = kept.map((s) => { const m = join(s); out.push([s.street, ...(dist(s.street, s.edge) > 0.05 ? [s.edge] : []), m]); return { s, m }; });
   // Straight across between entrances on opposite sides, the longest way round first.
   const round = (() => { const at = [0]; loop.forEach((p, i) => { if (i) at.push(at[i - 1]! + dist(loop[i - 1]!, p)); }); return { total: at[at.length - 1]!, along: (p: Pt) => { let best = { d: Infinity, s: 0 }; for (let i = 1; i < loop.length; i++) { const c = closestOnSegment(p, loop[i - 1]!, loop[i]!); if (c.dist < best.d) best = { d: c.dist, s: at[i - 1]! + dist(loop[i - 1]!, c.pt) }; } return best.s; } }; })();
-  const across = stubs.flatMap((a, i) => stubs.slice(i + 1).map((b) => {
+  const across = q.round !== undefined ? [] : stubs.flatMap((a, i) => stubs.slice(i + 1).map((b) => {
     const l = dist(a.m, b.m), g = Math.abs(round.along(a.m) - round.along(b.m)), way = Math.min(g, round.total - g);
     return { a: a.m, b: b.m, l, gain: way - l, lean: leanOf(a.m, b.m, loop) };
   })).filter((c) => c.l > SAME && c.gain > c.l * 0.5 && c.lean < LEAN && inside(c.a, c.b, middle)).sort((x, y) => y.gain / y.l - x.gain / x.l);

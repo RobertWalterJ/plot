@@ -1,6 +1,6 @@
 /** Park types by municipality, paths through parks, paths to the centre and the green route. Hand-worked synthetic cases. */
 import { describe, expect, it } from 'vitest';
-import { bufferLine, difference, polygon, polygonArea, pt, totalArea, type Pt } from '../../src/geometry/index.ts';
+import { bufferLine, difference, intersection, polygon, polygonArea, pt, totalArea, type Pt } from '../../src/geometry/index.ts';
 import { townParks } from '../../src/app/townParks.ts';
 import { greenRoute } from '../../src/principles/greenRoute.ts';
 import { insertMidblockConnections } from '../../src/principles/midblock.ts';
@@ -47,6 +47,26 @@ describe('paths through a park', () => {
     expect(walk([...streets, ...r.lines])).toBeCloseTo(220, 0);
   });
   it('paves only park land', () => { expect(totalArea(difference(r.paving, [park]))).toBeLessThan(1e-6); expect(totalArea(r.paving)).toBeLessThan(0.15 * polygonArea(park)); });
+});
+
+describe('a trail round a pond', () => {
+  const pond = rect(10, 10, 100, 80), streets = [street('s', pt(-100, 0), pt(220, 0)), street('w', pt(0, 0), pt(0, 100))];
+  const r = parkPaths({ id: 'pond', park: pond, streets, width: 3, crossing: 20, round: 3 });
+  it('is one loop just inside the edge, joined to the streets, with nothing across the water', () => {
+    expect(r.entrances.length).toBeGreaterThan(0);
+    expect(totalArea(difference(r.paving, [pond]))).toBeLessThan(1e-6);
+    expect(totalArea(intersection(r.paving, [rect(20, 20, 80, 60)]))).toBeLessThan(1e-6);
+    // 94 by 74 m round.
+    expect(r.lines[0]!.points.reduce((s, p, i, a) => s + (i ? Math.hypot(p.x - a[i - 1]!.x, p.y - a[i - 1]!.y) : 0), 0)).toBeCloseTo(336, 0);
+  });
+});
+
+describe('the longest walkway', () => {
+  it('can be set for deeper blocks', () => {
+    const a = street('a', pt(0, 0), pt(500, 0)), b = street('b', pt(0, 120), pt(500, 120)), row = [...bufferLine(a.points, 10), ...bufferLine(b.points, 10)], q = { blocks: [rect(10, 10, 480, 100)], maxBlockLength: 200, walkwayWidth: 6, context: { row, streets: [a, b] } };
+    expect(insertMidblockConnections(q).walkways).toHaveLength(0);
+    expect(insertMidblockConnections({ ...q, maxRun: 120 }).walkways).toHaveLength(2);
+  });
 });
 
 describe('paths to a place', () => {

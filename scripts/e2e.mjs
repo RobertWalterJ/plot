@@ -1400,6 +1400,7 @@ try {
       check(/green route joins \d+ places/.test(panel) && !(await pg.getByTestId('route-missed').count()), 'one green route joins every place');
       await pg.getByTestId('route-show').uncheck();
       check(!(await pg.getByTestId('route-show').isChecked()), 'the green route can be hidden');
+      check(/trail of .* round the stormwater pond/.test(panel), 'a trail runs round the pond');
       await pg.getByTestId('route-show').check();
       await pg.screenshot({ path: `${SHOTS}/centres-square.png` });
       const star = () => pg.evaluate(() => { const s = globalThis.Konva.stages[0], p = s.find('Star')[0].getAbsolutePosition(), b = s.container().getBoundingClientRect(); return { x: p.x + b.x, y: p.y + b.y }; });

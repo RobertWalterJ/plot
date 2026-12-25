@@ -31,7 +31,8 @@ export function ParksPanel() {
         {p.required > 0 && <li data-testid="parks-land" data-ok={short <= p.required * 0.01 ? '1' : '0'}>{`Parks take ${ha(p.given)}. ${short > p.required * 0.01 ? `That is ${ha(short)} short of the ${ha(p.required)} of parkland required.` : `${ha(p.required)} of parkland is required.`} The pond is not counted.`}</li>}
         {r && r.joined.length > 1 && <li data-testid="route-length">{`The green route joins ${r.joined.length} places over ${km(r.length.path + r.length.street + r.length.main)}: ${km(r.length.path)} on paths and through parks, ${km(r.length.street + r.length.main)} along streets.`}</li>}
         {p.missed.length > 0 && <li data-testid="route-missed">{`Not on the green route: ${p.missed.join(', ')}. No street or path reaches ${p.missed.length > 1 ? 'them' : 'it'}.`}</li>}
-        {p.links > 0 && <li data-testid="route-links">{`${p.links} ${p.links === 1 ? 'path is' : 'paths are'} cut through blocks to shorten the walk to the centre or a park.`}</li>}
+        {p.walkways.count > 0 && <li data-testid="route-links">{`${p.walkways.count} ${p.walkways.count === 1 ? 'walkway crosses a block' : 'walkways cross blocks'}, ${km(p.walkways.length)} in all: from the ends of cul-de-sacs, across long blocks, and to the centre, parks and pedestrian access points.`}</li>}
+        {p.pondTrail > 0 && <li data-testid="pond-trail">{`A trail of ${km(p.pondTrail)} runs round the stormwater pond and out to the streets beside it.`}</li>}
       </ul>
       {r && r.joined.length > 1 && <label className="check"><input type="checkbox" checked={show} onChange={(e) => useUi.setState({ showGreenRoute: e.target.checked })} data-testid="route-show" /> Show the green route</label>}
       {r && !doc.accessPoints.some((a) => a.movement === 'pedestrian') && <p className="muted small" data-testid="route-out">Add a pedestrian access point at the site edge to carry the route out to a trail or the next neighbourhood.</p>}

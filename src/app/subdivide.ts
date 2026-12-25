@@ -148,7 +148,7 @@ export interface PrinciplesRequest {
   reserved?: { polygon: Polygon; use: LandUse; /** The brief's block: its label and what the person says it holds. */ planned?: { id: string; label: string; homes?: number; floor?: number; students?: number; level?: SchoolLevel; parking?: ParkingEdit; building?: BuildingEdit; mix?: BlockMix } }[];
   tod: { coreDistance: number; edgeDistance: number; apartmentDistance?: number; coreMix: Mix; edgeMix: Mix } | null;
   /** The site is planned as a neighbourhood: the housing mix steps down from its centre, in bands by the walk to it (m). `step`: 0 even, 1 fully sorted. */
-  neighbourhood?: { walk: number; step: number; parkMin: number; /** Width of the paths in its parks (m). */ path: number } | null;
+  neighbourhood?: { walk: number; step: number; parkMin: number; /** Width of the paths in its parks and round its ponds, and the longest walkway between its streets (m). */ path: number; walkway: number } | null;
   /** Placed by the user; used for TOD and for the walkshed and directness metrics. */
   station: Pt | null;
   massing: { design: MassingDesign; context: MassingContext };
@@ -453,17 +453,21 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   let walkLines: NetLine[] = [];
   // A site planned as a neighbourhood has paths through its parks, so they are a way through; a plan that is not keeps them plain.
   const paved = pr?.neighbourhood ? remnants.filter((r) => r.use === 'park' && polygonArea(r.polygon) >= pr.neighbourhood!.parkMin) : [];
-  const throughParks = (walkEnds: readonly Pt[]) => paved.map((r, i) => parkPaths({ id: `park-path-${i + 1}`, park: r.polygon, streets: pr!.streets, walkEnds, width: pr!.neighbourhood!.path, crossing: PARK_CROSSING }));
-  let inParks = throughParks([]);
+  // A pond there has one trail round it, a path's width in from the edge of its block.
+  const ponds = pr?.neighbourhood ? remnants.filter((r) => r.use === 'stormwater') : [];
+  const pathsIn = (rs: FabricResult['remnants'], name: string, walkEnds: readonly Pt[], round?: number) => rs.map((r, i) => parkPaths({ id: `${name}-path-${i + 1}`, park: r.polygon, streets: pr!.streets, walkEnds, width: pr!.neighbourhood!.path, crossing: PARK_CROSSING, ...(round ? { round } : {}) }));
+  const throughParks = (walkEnds: readonly Pt[]) => pathsIn(paved, 'park', walkEnds), roundPonds = (walkEnds: readonly Pt[]) => pathsIn(ponds, 'pond', walkEnds, pr?.neighbourhood?.path);
+  let inParks = throughParks([]), byPonds = roundPonds([]);
   if (pr?.midblock && lotJobs.length) {
     const from = lotJobs, m = pr.midblock;
     const r = insertMidblockConnections({
       blocks: from.map((j) => j.polygon), maxBlockLength: m.maxBlockLength, walkwayWidth: m.walkwayWidth,
-      context: { row: q.row, parks: [...remnants.filter((x) => x.use === 'park').map((x) => x.polygon), ...q.blocks.filter((b) => b.program === 'open_space').map((b) => b.polygon)], streets: [...pr.streets, ...inParks.flatMap((x) => x.lines)], courtEnds: pr.courtEnds, places: pr.neighbourhood ? [...centrePlaces(remnants, pr.neighbourhood.parkMin).filter((c) => c.kind !== 'park').map((c) => [c.at]), ...(inParks.some((x) => x.entrances.length) ? [inParks.flatMap((x) => x.entrances)] : [])] : [], entries: (q.access ?? []).filter((x) => x.movement === 'pedestrian').map((x) => x.at) },
+      ...(pr.neighbourhood ? { maxRun: pr.neighbourhood.walkway } : {}), context: { row: q.row, parks: [...ponds.map((x) => x.polygon), ...remnants.filter((x) => x.use === 'park').map((x) => x.polygon), ...q.blocks.filter((b) => b.program === 'open_space').map((b) => b.polygon)], streets: [...pr.streets, ...[...inParks, ...byPonds].flatMap((x) => x.lines)], courtEnds: pr.courtEnds, places: pr.neighbourhood ? [...centrePlaces(remnants, pr.neighbourhood.parkMin).filter((c) => c.kind !== 'park').map((c) => [c.at]), ...(inParks.some((x) => x.entrances.length) ? [inParks.flatMap((x) => x.entrances)] : [])] : [], entries: (q.access ?? []).filter((x) => x.movement === 'pedestrian').map((x) => x.at) },
     });
     walkways.push(...r.walkways);
     walkLines = r.lines;
-    inParks = throughParks(r.walkways.flatMap((w) => [w.centreline[0]!, w.centreline[w.centreline.length - 1]!]));
+    const ends = r.walkways.flatMap((w) => [w.centreline[0]!, w.centreline[w.centreline.length - 1]!]);
+    inParks = throughParks(ends); byPonds = roundPonds(ends);
     lotJobs = r.blocks.map((poly, i) => ({ ...from[r.from[i]!]!, polygon: poly }));
     if (r.unsplit) notes.push(`${r.unsplit} street face${r.unsplit === 1 ? ' is' : 's are'} longer than the ${m.maxBlockLength} m maximum: a walkway there would be too long or lead nowhere.`);
     if (r.unjoined.length) notes.push(`${r.unjoined.length} pedestrian access point${r.unjoined.length === 1 ? ' has' : 's have'} no walkway: no street or park can be reached in a straight line.`);
@@ -523,7 +527,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     if ((!t.lots.length || (poor && t.lots.length < FEW_LOTS)) && joinBlock(j.polygon, 1 + BLOCK_SEARCH.over, BLOCK_WHOLE)) lotJobs = lotJobs.filter((x) => x !== j);
   }
 
-  const parkPaving = inParks.flatMap((x) => x.paving), network: NetLine[] = pr ? [...pr.streets, ...walkLines, ...inParks.flatMap((x) => x.lines)] : [];
+  const trails = [...inParks, ...byPonds], parkPaving = trails.flatMap((x) => x.paving), network: NetLine[] = pr ? [...pr.streets, ...walkLines, ...trails.flatMap((x) => x.lines)] : [];
   const todOn = !!(pr?.tod && pr.station);
   if (pr?.tod && !pr.station) notes.push('Transit-oriented development is on, but no station is placed yet: every block takes the base mix.');
 
@@ -1020,6 +1024,11 @@ export const mainStreetsOf = (roads: Pick<RoadResult, 'roads'>): { points: Pt[];
   return widths.some((w) => w < wide - 1e-6) ? roads.roads.filter((r) => r.width >= wide - 1e-6).map((r) => ({ points: r.centreline, width: r.width })) : [];
 };
 
+/** Whether the streets on the plan were drawn round a neighbourhood's parks, pond and centre. Turned on over older streets, it changes nothing until they are drawn again. */
+const drawnAsNeighbourhood = (doc: Doc): boolean => plansNeighbourhood(doc) && !!doc.planned?.length;
+/** The longest block before a walkway crosses it (m): the person's figure, and on a site drawn as a neighbourhood no more than its guideline. */
+export const blockLimit = (doc: Doc): number => (drawnAsNeighbourhood(doc) ? Math.min(doc.principles.midblock.maxBlockLength, neighbourhoodRule('block.max').value) : doc.principles.midblock.maxBlockLength);
+
 /** The principles a project's settings ask for, in the plain form the worker takes. */
 export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest {
   const p = doc.principles;
@@ -1038,7 +1047,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
     siteArea: roads.metrics.siteArea,
     ...(doc.nearbyHomes ? { nearbyHomes: doc.nearbyHomes } : {}),
     streets: roads.roads.map((r) => ({ id: r.id, points: r.centreline, kind: 'street' as const, width: r.width, curb: curbOf(doc, r, kept.has(r.id)) })),
-    midblock: p.midblock.on ? { maxBlockLength: p.midblock.maxBlockLength, walkwayWidth: p.midblock.walkwayWidth } : null,
+    midblock: p.midblock.on ? { maxBlockLength: blockLimit(doc), walkwayWidth: p.midblock.walkwayWidth } : null,
     ...(p.lanes.on || Object.values(p.lanes.blocks).some(Boolean) ? { lanes: { width: laneStandard(bindingFor(doc, doc.zones.id).presetIds)?.width ?? p.lanes.width, all: p.lanes.on, blocks: p.lanes.blocks, ...(p.lanes.rows ? { rows: { streets: mainStreetsOf(roads), blocks: p.lanes.rowBlocks, liveWork: p.lanes.liveWork } } : {}) } } : {}),
     courtEnds: roads.bulbs.map((b) => ({ at: b.centre, radius: b.fittedStreetLineRadius })),
     cluster: p.cluster.on ? { share: p.cluster.share } : null,
@@ -1053,10 +1062,10 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
       }),
     ],
     tod: p.tod.on ? { coreDistance: p.tod.coreDistance, edgeDistance: p.tod.edgeDistance, apartmentDistance: p.tod.apartmentDistance ?? undefined, coreMix: p.tod.coreMix, edgeMix: p.tod.edgeMix } : null,
-    neighbourhood: plansNeighbourhood(doc) ? { walk: neighbourhoodRule('walk').value, step: neighbourhoodRule('step').value / 100, parkMin: neighbourhoodRule('park.min').value, path: pathWidth(projectTown(doc)) } : null,
+    neighbourhood: plansNeighbourhood(doc) ? { walk: neighbourhoodRule('walk').value, step: neighbourhoodRule('step').value / 100, parkMin: neighbourhoodRule('park.min').value, path: pathWidth(projectTown(doc)), walkway: resolve(WALKWAY_DEFAULTS, drawnAsNeighbourhood(doc) ? 'design.walkway.link.maxRun' : 'design.walkway.maxRun').value } : null,
     station: p.tod.station,
     massing: { design: { floorToFloor: p.massing.floorToFloor, efficiency: p.massing.efficiency, averageUnitArea: p.massing.averageUnitArea }, context: ctx },
-    maxBlockLength: p.midblock.maxBlockLength,
+    maxBlockLength: blockLimit(doc),
     planting: p.planting,
     services: p.services,
     walkshedRadii: p.metrics.walkshedRadii,

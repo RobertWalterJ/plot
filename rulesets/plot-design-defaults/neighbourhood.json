@@ -181,6 +181,20 @@
       "status": "open-question",
       "value": 1000,
       "notes": "Used in every municipality until its own volume is loaded (Y25)."
+    },
+    {
+      "id": "design.neighbourhood.block.max",
+      "title": "Longest block between ways across on foot",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Ottawa, Urban Design Guidelines for New Neighbourhoods",
+        "clause": "p. 15, block length",
+        "text": "Blocks are 150 to 250 m long. Plot takes the middle, 200 m, and a longer block takes a walkway across it.",
+        "url": "https://documents.ottawa.ca/sites/default/files/urban_design_new_neighbourhood_en.pdf"
+      },
+      "status": "open-question",
+      "value": 200
     }
   ]
 }

@@ -288,7 +288,8 @@ Applies to sites of 16 ha or more on new projects, or where the person switches 
 2. **Size and number:** the fewest parks that use the parkland, each a size the municipality has a type for, and that together reach the site at its walking distance. None is under 0.4 ha, and the main one takes 60% where there is more than one.
 3. **Walk to a park:** along streets and paths to the edge of the park, for the walk the municipality gives that type. Where it gives none, 400 m is used and the panel says so.
 4. **Paths in a park:** a loop round the open middle, joined to the street junctions, corners and walkways at its edge, and straight across where streets end on both sides, at least 100 m apart. The width is the municipality's trail width.
-5. **Paths to the centre and parks:** a 6 m walkway is cut between two lots where the homes on at least 0.8 ha of land each walk at least 60 m less.
+5. **Paths to the centre and parks:** a 6 m walkway is cut between two lots where the homes on at least 0.8 ha of land each walk at least 60 m less. On a site planned as a neighbourhood a block over 200 m also takes one (Ottawa's guideline is 150 to 250 m), and a walkway may be up to 120 m long.
+   **Round a pond:** one trail runs just inside the edge of the pond's block and out to the streets beside it. The pond's grading is not checked against it.
 6. **Green route:** starts at the largest park and joins the nearest place not yet joined, along the network. A metre of path counts as 0.6 and a metre of main street as 1.5, so it prefers parks and quiet streets. It is a good short route, not the shortest possible. A place it cannot reach is named.
 7. **Parkland:** the pond, walkways and natural land are never counted.
 

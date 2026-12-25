@@ -41,6 +41,8 @@ export interface MidblockInput {
   blocks: readonly Polygon[];
   maxBlockLength: number;
   walkwayWidth: number;
+  /** Longest walkway (m), where the design default does not suit the blocks. */
+  maxRun?: number;
   context?: WalkwayContext;
   /** Consecutive edges turning less than this are one block face (degrees). A drawing tolerance. */
   faceTurn?: number;
@@ -136,7 +138,7 @@ export function insertMidblockConnections(input: MidblockInput): MidblockResult 
   const { maxBlockLength: max, walkwayWidth: w, context: ctx } = input;
   const turnTol = input.faceTurn ?? 20;
   const limit = input.maxConnections ?? 200;
-  const maxRun = ctx ? limitOf('design.walkway.maxRun') : Infinity;
+  const maxRun = ctx ? input.maxRun ?? limitOf('design.walkway.maxRun') : Infinity;
   const minCos = Math.cos((limitOf('design.walkway.maxSkew') * Math.PI) / 180);
   const minSaving = limitOf('design.walkway.minSaving');
   const clear = limitOf('design.walkway.cornerClear');

@@ -35,9 +35,11 @@ export interface PlanParks {
   route: GreenRoute | null;
   /** Places the route could not reach, by name. */
   missed: string[];
-  /** Paths cut to shorten the walk to the centre or a park. */
-  links: number;
+  /** Walkways through blocks, and the trails round ponds: how many, and how long (m). */
+  walkways: { count: number; length: number }; pondTrail: number;
 }
+
+const lengthOf = (l: readonly { x: number; y: number }[]) => l.reduce((s, p, i) => s + (i ? Math.hypot(p.x - l[i - 1]!.x, p.y - l[i - 1]!.y) : 0), 0);
 
 type ParksDoc = Pick<Doc, 'streets' | 'accessPoints' | 'principles' | 'zoningId'>;
 
@@ -65,11 +67,11 @@ export function parksOfPlan(doc: ParksDoc, fabric: FabricResult, roads: Pick<Roa
   const wide = new Set(mainStreetsOf(roads).map((m) => m.points)), mains = new Set(roads.roads.filter((r) => wide.has(r.centreline)).map((r) => r.id));
   // A park with paths is reached at them, wherever the route comes in; other places at the middle of a side.
   const pathNodes = (p: Polygon) => lines.filter((l) => l.kind === 'walkway').flatMap((l) => l.points).filter((q) => pointInPolygon(q, p) && distToLine(q, [...p.outer, p.outer[0]!]) > 1);
-  for (const s of stops) if (s.id.startsWith('park-') && s.polygon) { const on = pathNodes(s.polygon); if (on.length) s.on = on; }
+  for (const s of stops) if (s.polygon) { const on = pathNodes(s.polygon); if (on.length) s.on = on; }
   const route = parks.length ? greenRoute(lines, stops, (id) => mains.has(id)) : null;
   return {
     parks, small: { count: small.length, area: small.reduce((s, p) => s + polygonArea(p), 0) }, town, share, beyond: Math.round(total * (1 - share)), walk: walks.length === 1 ? walks[0]! : null, usual, ownWalk: parks.every((p) => p.type?.walk != null),
-    given: open.reduce((s, p) => s + polygonArea(p), 0), required, route, missed: route ? stops.filter((s) => route.missed.includes(s.id)).map((s) => s.label) : [], links: fabric.walkways.filter((w) => w.reason === 'place-link').length,
+    given: open.reduce((s, p) => s + polygonArea(p), 0), required, route, missed: route ? stops.filter((s) => route.missed.includes(s.id)).map((s) => s.label) : [], walkways: { count: fabric.walkways.length, length: fabric.walkways.reduce((s, w) => s + lengthOf(w.centreline), 0) }, pondTrail: lines.filter((l) => l.id.startsWith('pond-path-')).reduce((s, l) => s + lengthOf(l.points), 0),
   };
 }
 

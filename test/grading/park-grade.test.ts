@@ -21,6 +21,8 @@ const run = (w: number, h: number, ground: (x: number, y: number) => number, lot
 const arb = fc.record({ w: fc.double({ min: 30, max: 110, noNaN: true }), h: fc.double({ min: 30, max: 110, noNaN: true }), fall: fc.double({ min: 0, max: 0.09, noNaN: true }), dir: fc.double({ min: 0, max: 6.28, noNaN: true }), roll: fc.double({ min: 0, max: 0.5, noNaN: true }), lots: fc.boolean(), street: fc.double({ min: -0.5, max: 0.5, noNaN: true }), berm: fc.boolean() });
 
 describe('the ground of a park', () => {
+  // The edge is read every quarter metre or closer: at every metre the lowest way out can fall between two readings.
+  const SIDE = 440;
   it('has a level everywhere, meets its edges, and drains from every point to an edge or a catch basin', () => {
     return fc.assert(fc.property(arb, (a) => {
       const { r, edge, berm } = run(a.w, a.h, land(a.fall, a.dir, a.roll), a.lots, a.street, a.berm), flat = r.points.filter((q) => !berm || !pointInPolygon(q, offset([berm.base], 0.01)[0]!));
@@ -29,13 +31,13 @@ describe('the ground of a park', () => {
       const step = Math.min(...flat.slice(1).map((q) => Math.hypot(q.x - flat[0]!.x, q.y - flat[0]!.y)));
       // A grid point right at a berm's foot is still ground that water can cross.
       const grid = r.points.filter((q) => [q.x - flat[0]!.x, q.y - flat[0]!.y].every((d) => Math.abs(d / step - Math.round(d / step)) < 1e-6) && !(berm && pointInPolygon(q, berm.base)));
-      const rim = Array.from({ length: 400 }, (_, i) => { const t = (i % 100) / 100; return [pt(t * a.w, 0), pt(a.w, t * a.h), pt(t * a.w, a.h), pt(0, t * a.h)][i >> 7 > 3 ? 3 : Math.floor(i / 100)]!; }).map((q) => ({ ...q, z: edge(q).z }));
+      const rim = Array.from({ length: 4 * SIDE }, (_, i) => { const t = (i % SIDE) / SIDE; return [pt(t * a.w, 0), pt(a.w, t * a.h), pt(t * a.w, a.h), pt(0, t * a.h)][Math.floor(i / SIDE)]!; }).map((q) => ({ ...q, z: edge(q).z }));
       for (const q of flat) {
         if (r.basins.some((s) => Math.hypot(s.x - q.x, s.y - q.y) < 0.01)) continue;
         const down = (s: { x: number; y: number; z: number }, reach: number) => { const d = Math.hypot(s.x - q.x, s.y - q.y); return d > 0.01 && d < reach && q.z - s.z >= (P['slope.least'] / 100) * d - 1e-3; };
         expect(grid.some((s) => down(s, 1.5 * step)) || rim.some((s) => down(s, 2.2 * step)), `${q.x},${q.y}`).toBe(true);
       }
-    }), { numRuns: 25 });
+    }), { numRuns: 25, examples: [[{ w: 105.58913121527131, h: 42.2000005, fall: 0, dir: 0, roll: 0.4690546989440908, lots: false, street: 0, berm: true }]] });
   }, 90000);
 
   it('gives land a berm cuts off from the street its own catch basin', () => {

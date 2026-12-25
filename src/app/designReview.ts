@@ -63,6 +63,9 @@ export function streetEdges(p: Polygon, streets: readonly { id: string; points: 
 const n0 = (v: number) => Math.round(v).toLocaleString('en-CA');
 const plural = (n: number, one: string, many = `${one}s`) => `${n0(n)} ${n === 1 ? one : many}`;
 
+/** Lots by number, the first few and how many more. */
+const numbersOf = (lots: ReviewFabric['lots'], ids: readonly string[], most = 6): string => { const n = lots.filter((l) => ids.includes(l.id)).map((l) => l.number); return `${n.slice(0, most).join(', ')}${n.length > most ? ` and ${n.length - most} more` : ''}`; };
+
 export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly Polygon[]): ReviewItem[] {
   const out: ReviewItem[] = [], rule = (id: string) => resolve(RULES, `design.review.${id}`);
   const say = (id: string, ok: boolean, text: string) => out.push({ id, ok, text, source: rule(id).citation });
@@ -95,7 +98,7 @@ export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly
 
   const freehold = fabric.lots.filter((l) => l.status !== 'action');
   if (freehold.length) {
-    const h = housesOf(fabric.lots), held = new Set(freehold.map((l) => l.id)), name = (ids: string[]) => { const n = fabric.lots.filter((l) => ids.includes(l.id)).map((l) => l.number); return `${n.slice(0, 6).join(', ')}${n.length > 6 ? ` and ${n.length - 6} more` : ''}`; };
+    const h = housesOf(fabric.lots), held = new Set(freehold.map((l) => l.id)), name = (ids: string[]) => numbersOf(fabric.lots, ids);
     const none = h.none.filter((id) => held.has(id)), apart = h.apart.filter((id) => held.has(id));
     say('lots.house', !none.length, none.length ? `No house plan fits ${plural(none.length, 'lot')}: ${name(none)}.` : 'Every lot takes a house plan inside its yards.');
     const short = h.short.filter((id) => held.has(id));
@@ -115,8 +118,8 @@ export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly
   const green = [...parks, ...ponds.map((b) => b.polygon)];
   if (green.length) {
     const near = offset(green, ON), on = (l: ReviewFabric['lots'][number]) => l.lines.some((x) => x.role === 'rear' && near.some((g) => pointInPolygon({ x: (x.a.x + x.b.x) / 2, y: (x.a.y + x.b.y) / 2 }, g)));
-    const backs = fabric.lots.filter(on).length;
-    say('lots.onPark', !backs, backs ? `${plural(backs, 'lot backs', 'lots back')} onto a park or pond. A street along the edge keeps it public and overlooked.` : 'No lot backs onto a park or pond.');
+    const backing = fabric.lots.filter(on), backs = backing.length;
+    say('lots.onPark', !backs, backs ? `${plural(backs, 'lot backs', 'lots back')} onto a park or pond: ${numbersOf(fabric.lots, backing.map((l) => l.id), 40)}. A street along the edge keeps it public and overlooked.` : 'No lot backs onto a park or pond.');
   }
   for (const b of ponds) {
     const m = streetEdges(b.polygon, doc.streets, row), open = parks.filter((p) => sharedBoundary(b.polygon, [p]) >= LEAST).length, faces = m.lengths.length + open, widest = Math.max(0, ...m.lengths);

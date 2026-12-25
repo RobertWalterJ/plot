@@ -97,6 +97,19 @@
       },
       "status": "open-question",
       "value": 100
+    },
+    {
+      "id": "design.walkway.link.maxRun",
+      "title": "Longest walkway between streets in a neighbourhood",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: walkways",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y27",
+        "text": "On a site planned as a neighbourhood a walkway may run past two rows of deep lots, back to back."
+      },
+      "status": "open-question",
+      "value": 120
     }
   ]
 }

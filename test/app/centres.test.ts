@@ -4,6 +4,7 @@ import { centreName, centreReasons, centresOf, walkScore } from '../../src/app/c
 import { defaultPresetIds, freshDoc, migrateDoc } from '../../src/app/docmodel.ts';
 import { neighbourhoodAsks, neighbourhoodBrief, neighbourhoodNeeds, plansNeighbourhood, homesPerHa } from '../../src/app/neighbourhood.ts';
 import { loadCombined } from '../../src/app/rulesets.ts';
+import { blockLimit } from '../../src/app/subdivide.ts';
 import { rect } from '../../src/geometry/index.ts';
 
 const street = (id: string, points: { x: number; y: number }[]) => ({ id, points, roadClass: 'minor-local', rowWidth: 16.5 });
@@ -23,6 +24,14 @@ describe('planning a site as a neighbourhood', () => {
     expect(migrateDoc(old as never).centres.plan).toBe('off');
     const set = { plan: 'on' as const, skip: ['park' as const], centres: 2, goal: 50, at: { x: 1, y: 2 } };
     expect(migrateDoc({ ...freshDoc(), centres: set } as never).centres).toEqual(set);
+  });
+  it('shortens the longest block only once the streets are drawn round its blocks', () => {
+    const base = freshDoc(), principles = { ...base.principles, midblock: { ...base.principles.midblock, maxBlockLength: 500 } }, planned = [{ id: 'p', item: 'x', use: 'park', ring: site(80, 80) }];
+    const limit = (more: object) => blockLimit(doc(1000, 600, { principles, ...more }) as never);
+    expect(limit({})).toBe(500);
+    expect(limit({ planned })).toBe(200);
+    expect(limit({ planned, principles: { ...principles, midblock: { ...principles.midblock, maxBlockLength: 150 } } })).toBe(150);
+    expect(limit({ planned, centres: { ...base.centres, plan: 'off' } })).toBe(500);
   });
   it('starts at 16 ha, or where the person asks', () => {
     expect(plansNeighbourhood(doc(400, 399))).toBe(false);
