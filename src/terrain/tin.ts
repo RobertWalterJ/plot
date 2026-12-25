@@ -245,7 +245,12 @@ export function elevationAt(t: Tin, x: number, y: number): number {
 
 /** Sample a TIN onto a grid by filling the cells under each triangle. Cells outside the TIN stay NaN. */
 export function sampleTinToGrid(t: Tin, grid: Grid): Grid {
-  const out: Grid = { ...grid, z: new Float64Array(grid.z.length).fill(NaN) };
+  const out = fillCells(t, grid);
+  SAMPLED.set(out, { tin: t, z: Float64Array.from(out.z) });
+  return out;
+}
+function fillCells(t: Tin, grid: Grid): Grid {
+  const out: Grid = { ...grid, z: new Float64Array(grid.nx * grid.ny).fill(NaN) };
   const { nx, ny, cell } = out;
   for (let k = 0; k < t.triangles.length; k += 3) {
     const a = t.triangles[k]!, b = t.triangles[k + 1]!, c = t.triangles[k + 2]!;
@@ -267,6 +272,66 @@ export function sampleTinToGrid(t: Tin, grid: Grid): Grid {
     }
   }
   return out;
+}
+
+/** The surface each sampled grid was read from, and its levels then: a level changed since no longer answers to it. */
+const SAMPLED = new WeakMap<Grid, { tin: Tin; z: Float64Array; made?: CellMeans }>();
+
+/** Points read along each side of a cell, to tell cut from fill within it. A setting of the method, not a standard. */
+export const WITHIN = 4;
+/** For each cell, the share of it the surface covers (0 to 1) and the mean level over that share, measured on the triangles; and the levels on a grid WITHIN times finer. */
+export interface CellMeans { share: Float64Array; mean: Float64Array; within: Float64Array }
+
+/** Cell means of a grid sampled from a TIN, or null for any other grid. A cell whose level was changed after sampling reads as NaN. */
+export function cellMeans(g: Grid): CellMeans | null {
+  const from = SAMPLED.get(g);
+  if (!from) return null;
+  const all = (from.made ??= measureCells(from.tin, g));
+  const mean = all.mean.map((v, c) => (Object.is(g.z[c], from.z[c]) ? v : NaN));
+  return { ...all, mean };
+}
+
+function measureCells(t: Tin, g: Grid): CellMeans {
+  const { nx, ny, cell } = g, area = new Float64Array(nx * ny), sum = new Float64Array(nx * ny), whole = cell * cell;
+  // The part of a ring on one side of a line across x (axis 0) or y (axis 1). Rings are flat lists of x, y.
+  const keep = (ring: number[], axis: 0 | 1, at: number, below: boolean): number[] => {
+    const out: number[] = [], n = ring.length;
+    for (let i = 0; i < n; i += 2) {
+      const j = (i + 2) % n, a = ring[i + axis]! - at, b = ring[j + axis]! - at, ina = below ? a <= 0 : a >= 0, inb = below ? b <= 0 : b >= 0;
+      if (ina) out.push(ring[i]!, ring[i + 1]!);
+      if (ina !== inb) { const s = a / (a - b); out.push(ring[i]! + s * (ring[j]! - ring[i]!), ring[i + 1]! + s * (ring[j + 1]! - ring[i + 1]!)); }
+    }
+    return out;
+  };
+  const left = g.x0 - cell / 2, low = g.y0 - cell / 2;
+  for (let k = 0; k < t.triangles.length; k += 3) {
+    const a = t.triangles[k]!, b = t.triangles[k + 1]!, c = t.triangles[k + 2]!;
+    // Measured from the first corner, so large coordinates cost no accuracy.
+    const ox = t.x[a]!, oy = t.y[a]!, bx = t.x[b]! - ox, by = t.y[b]! - oy, cx = t.x[c]! - ox, cy = t.y[c]! - oy, det = bx * cy - cx * by;
+    if (det === 0) continue;
+    const zb = t.z[b]! - t.z[a]!, zc = t.z[c]! - t.z[a]!, sx = (zb * cy - zc * by) / det, sy = (zc * bx - zb * cx) / det, L = left - ox, B = low - oy;
+    const j0 = Math.max(0, Math.floor((Math.min(0, by, cy) - B) / cell)), j1 = Math.min(ny - 1, Math.floor((Math.max(0, by, cy) - B) / cell));
+    for (let j = j0; j <= j1; j++) {
+      const row = keep(keep([0, 0, bx, by, cx, cy], 1, B + j * cell, false), 1, B + (j + 1) * cell, true);
+      if (row.length < 6) continue;
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < row.length; i += 2) { lo = Math.min(lo, row[i]!); hi = Math.max(hi, row[i]!); }
+      const i0 = Math.max(0, Math.floor((lo - L) / cell)), i1 = Math.min(nx - 1, Math.floor((hi - L) / cell));
+      for (let i = i0; i <= i1; i++) {
+        const p = i0 === i1 ? row : keep(keep(row, 0, L + i * cell, false), 0, L + (i + 1) * cell, true);
+        let A = 0, mx = 0, my = 0;
+        for (let q = 2; q + 3 < p.length; q += 2) {
+          const x1 = p[q]! - p[0]!, y1 = p[q + 1]! - p[1]!, x2 = p[q + 2]! - p[0]!, y2 = p[q + 3]! - p[1]!, w = Math.abs(x1 * y2 - x2 * y1) / 2;
+          A += w; mx += (w * (p[0]! + p[q]! + p[q + 2]!)) / 3; my += (w * (p[1]! + p[q + 1]! + p[q + 3]!)) / 3;
+        }
+        if (!(A > 0)) continue;
+        area[j * nx + i]! += A; sum[j * nx + i]! += A * t.z[a]! + sx * mx + sy * my;
+      }
+    }
+  }
+  const mean = sum.map((s, c) => (area[c]! > whole * 1e-9 ? s / area[c]! : NaN));
+  const part = cell / WITHIN, within = fillCells(t, { x0: left + part / 2, y0: low + part / 2, cell: part, nx: nx * WITHIN, ny: ny * WITHIN, z: area }).z;
+  return { within, share: area.map((v) => (v > whole * (1 - 1e-9) ? 1 : v > whole * 1e-9 ? v / whole : 0)), mean };
 }
 
 /** A grid covering the TIN's bounds, sampled from it. */

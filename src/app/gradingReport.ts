@@ -47,17 +47,27 @@ export interface StormSummary {
   flows: FlowRow[];
   /** m3 and L/s from the modified Rational method, or null when a needed rule is not loaded. */
   storage: { volume: number; release: number; critical: number; postPeak: number } | null;
-  postC: number;
+  postC: number | null;
+  /** Why a flow or the storage is not given, in words. Null when all are. */
+  notFound: string | null;
   gradedArea: number;
 }
 
 export function stormSummary(r: GradeSiteResult): StormSummary {
   const flows: FlowRow[] = Object.entries(r.stormwater.catchments).map(([rp, list]) => {
     const qs = list.map((c) => c.q).filter((q): q is number => q !== null);
-    return { returnPeriod: Number(rp), total: qs.length ? qs.reduce((a, b) => a + b, 0) : null, largest: qs.length ? Math.max(...qs) : null, inlets: list.filter((c) => c.id !== 'overland').length };
+    return { returnPeriod: Number(rp), total: qs.length && qs.length === list.length ? qs.reduce((a, b) => a + b, 0) : null, largest: qs.length && qs.length === list.length ? Math.max(...qs) : null, inlets: list.filter((c) => c.id !== 'overland').length };
   }).sort((a, b) => a.returnPeriod - b.returnPeriod);
   const s = r.stormwater.storage;
-  return { flows, storage: s ? { volume: s.volume, release: s.releaseRate, critical: s.criticalMinutes, postPeak: s.postPeak } : null, postC: r.stormwater.postC, gradedArea: r.stormwater.gradedArea };
+  return { flows, storage: s ? { volume: s.volume, release: s.releaseRate, critical: s.criticalMinutes, postPeak: s.postPeak } : null, postC: r.stormwater.postC, gradedArea: r.stormwater.gradedArea, notFound: notFoundWords(r) };
+}
+
+/** Land uses as the runoff tables name them, in plain words. */
+const useName = (k: string) => k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_.]/g, ' ').toLowerCase();
+function notFoundWords(r: GradeSiteResult): string | null {
+  const s = r.stormwater, all = Object.values(s.catchments).flat(), missing = [...new Set([...s.missing, ...all.flatMap((c) => c.missing)])];
+  if (missing.length) return `Runoff coefficient not found for: ${missing.map(useName).join(', ')}. The flows and storage that need it are not given. Ask the municipality.`;
+  return all.some((c) => c.q === null) || !s.storage ? 'A stormwater number was not found, so the flows or storage that need it are not given.' : null;
 }
 
 const n0 = (v: number) => Math.round(v).toLocaleString('en-CA');
@@ -95,14 +105,14 @@ export function whyGrading(fig: GradeFigure, r: GradeSiteResult, rules: LoadedRu
     case 'peak': {
       const rp = typeof arg === 'number' ? arg : 0;
       const list = r.stormwater.catchments[String(rp)] ?? [];
-      const rows = list.slice(0, 6).map((c) => `${c.id}: ${n0(c.area)} m2, C = ${n2(c.c)}, ${c.q === null ? 'no flow (a rule is missing)' : `${n0(c.q)} L/s`}`);
+      const rows = list.slice(0, 6).map((c) => `${c.id}: ${n0(c.area)} m2, C = ${c.c === null ? `not found (${c.missing.map(useName).join(', ')})` : n2(c.c)}, ${c.q === null ? 'flow not found' : `${n0(c.q)} L/s`}`);
       return ruleOf(rules, 'stormwater.rational.constant', { title: `Peak flow, ${rp}-year storm`, result: `Rational Method flows to each inlet for the ${rp}-year storm. An estimate.`, formula: ['Q = k x C x i x A, with the IDF intensity for the time of concentration', ...rows, ...(list.length > 6 ? [`and ${list.length - 6} more`] : [])] });
     }
     case 'storage': {
       const s = r.stormwater.storage;
       if (!s) return null;
       return ruleOf(rules, 'stormwater.release.postReturnPeriod', { title: 'Storage estimate', result: `${n0(s.volume)} m3 of storage holds the ${s.postReturnPeriod}-year post-development flow to the ${s.preReturnPeriod}-year pre-development rate.`,
-        formula: [`Modified Rational Method: storage = largest of (post inflow - release) x duration`, `post-development C = ${n2(r.stormwater.postC)} over ${n0(r.stormwater.gradedArea)} m2 graded area`, `release rate = ${n1(s.releaseRate)} L/s, critical duration ${n0(s.criticalMinutes)} min`, `storage = ${n0(s.volume)} m3`, ...s.notes] });
+        formula: [`Modified Rational Method: storage = largest of (post inflow - release) x duration`, `post-development C = ${n2(r.stormwater.postC!)} over ${n0(r.stormwater.gradedArea)} m2 graded area`, `release rate = ${n1(s.releaseRate)} L/s, critical duration ${n0(s.criticalMinutes)} min`, `storage = ${n0(s.volume)} m3`, ...s.notes] });
     }
     case 'release': {
       const s = r.stormwater.storage;
@@ -112,7 +122,7 @@ export function whyGrading(fig: GradeFigure, r: GradeSiteResult, rules: LoadedRu
     case 'postPeak': {
       const s = r.stormwater.storage;
       if (!s) return null;
-      return { title: 'Post-development peak', result: `${n1(s.postPeak)} L/s is the ${s.postReturnPeriod}-year post-development peak at the time of concentration.`, formula: [`Q = k x C x i x A with C = ${n2(r.stormwater.postC)} and A = ${n0(r.stormwater.gradedArea)} m2`] };
+      return { title: 'Post-development peak', result: `${n1(s.postPeak)} L/s is the ${s.postReturnPeriod}-year post-development peak at the time of concentration.`, formula: [`Q = k x C x i x A with C = ${n2(r.stormwater.postC!)} and A = ${n0(r.stormwater.gradedArea)} m2`] };
     }
     case 'required': {
       const w = r.waterBalance;

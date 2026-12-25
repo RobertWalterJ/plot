@@ -45,6 +45,8 @@ export interface PondEstimate {
 
 /** @param flood flood storage (m3) on top of water quality, where the person or a grading run gives it */
 export function estimatePond(drainage: number, impervious: number = PONDS.hardSurface, flood = 0): PondEstimate {
+  // No land drains to it, so no pond is needed.
+  if (!(drainage > 0)) return { drainage, impervious, rate: pondStorageRate(impervious), pool: 0, active: 0, flood: 0, surface: 0, rise: 0, area: 0, small: true };
   const rate = pondStorageRate(impervious), active = m('activeStorage') * drainage, pool = rate * drainage - active;
   const shelf = m('shelf.width'), gentle = m('shelf.slope'), bank = m('bank.slope'), ratio = m('lengthToWidth.min');
   /** How far the water's edge moves out when it rises by h. */

@@ -181,7 +181,10 @@ export interface Earthwork {
   /** Fill still needed (import) after cut, with shrink and swell, or cut left over (export). */
   importVolume: number;
   exportVolume: number;
+  /** Land measured (m2), the land asked for, and what to say where the first is less because there is no data. */
   area: number;
+  asked: number;
+  noData: string | null;
   /** Note for the O. Reg. 406/19 excess soil trigger. */
   excessSoilNote: string;
   estimate: true;

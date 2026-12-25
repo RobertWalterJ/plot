@@ -173,20 +173,22 @@ export function GradingCheck() {
 
           <h3>Stormwater (estimate)</h3>
           <table className="req" data-testid="storm-table"><tbody>
-            {storm.flows.map((f) => <Row key={f.returnPeriod} label={`Peak flow, ${f.returnPeriod}-year`} value={f.total === null ? 'not computed' : `${fmt.n0(f.total)} L/s`} fig="peak" why={() => why('peak', f.returnPeriod)} testId={`peak-${f.returnPeriod}`} />)}
+            {storm.flows.map((f) => <Row key={f.returnPeriod} label={`Peak flow, ${f.returnPeriod}-year`} value={f.total === null ? 'not found' : `${fmt.n0(f.total)} L/s`} fig="peak" why={() => why('peak', f.returnPeriod)} testId={`peak-${f.returnPeriod}`} />)}
             {storm.storage && <Row label="Storage" value={`${fmt.n0(storm.storage.volume)} m3`} fig="storage" why={why} testId="storage" />}
             {storm.storage && <Row label="Release rate" value={`${fmt.n1(storm.storage.release)} L/s`} fig="release" why={why} testId="release" />}
           </tbody></table>
-          {!storm.storage && <p className="muted small">Storage is not estimated: a stormwater rule is not loaded.</p>}
+          {storm.notFound && <p className="muted small" data-testid="storm-not-found">{storm.notFound}</p>}
 
           <h3>Earthwork (estimate)</h3>
           <table className="req" data-testid="earthwork-table"><tbody>
+            <tr data-testid="earthwork-area"><td>Land measured</td><td className="num">{fmt.n0(e.area)} m2 of {fmt.n0(e.asked)} m2</td><td /></tr>
             <Row label="Cut" value={`${fmt.n0(e.cut)} m3`} fig="cut" why={why} testId="cut" />
             <Row label="Fill" value={`${fmt.n0(e.fill)} m3`} fig="fill" why={why} testId="fill" />
             <Row label="Net (cut less fill)" value={`${fmt.n0(e.net)} m3`} fig="net" why={why} testId="net" />
             <Row label="Soil to import" value={`${fmt.n0(e.importVolume)} m3`} fig="import" why={why} testId="import" />
             <Row label="Soil to export" value={`${fmt.n0(e.exportVolume)} m3`} fig="export" why={why} testId="export" />
           </tbody></table>
+          {e.noData && <p className="small" data-testid="earthwork-no-data">{e.noData}</p>}
           {r.balance && r.balance.shifts.some((q) => Math.abs(q.shift) >= 0.005) && (
             <p className="muted small" data-testid="balance-note">
               Street levels were moved to balance cut and fill ({r.balance.shifts.filter((q) => Math.abs(q.shift) >= 0.005).map((q) => `${q.roadId} ${q.shift < 0 ? 'down' : 'up'} ${Math.abs(q.shift).toFixed(2)} m`).join(', ')}). Grades are unchanged. Before balancing: cut {fmt.n0(r.balance.before.cut)} m3, fill {fmt.n0(r.balance.before.fill)} m3.

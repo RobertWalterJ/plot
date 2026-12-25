@@ -149,6 +149,11 @@ describe('terrain and grading compute (what the worker runs)', () => {
     for (const g of groups) { expect(g.citation.length).toBeGreaterThan(0); expect(g.violations.length + g.advisories.length).toBeGreaterThan(0); }
     const storm = stormSummary(r);
     expect(storm.flows.length).toBeGreaterThan(0);
+    expect([storm.notFound, storm.flows.every((f) => f.total! > 0)]).toEqual([null, true]);
+    // One catchment with no coefficient: no total is given in its place, and the land use is named.
+    const catchments = Object.fromEntries(Object.entries(r.stormwater.catchments).map(([k, list]) => [k, list.map((c, i) => (i ? c : { ...c, c: null, q: null, missing: ['gravelYard'] }))]));
+    const gap = stormSummary({ ...r, stormwater: { ...r.stormwater, catchments } });
+    expect([gap.flows.every((f) => f.total === null && f.largest === null), gap.notFound]).toEqual([true, expect.stringMatching(/not found for: gravel yard/)]);
     expect(whyGrading('cut', r, null)!.formula.join(' ')).toMatch(/cell/);
     expect(whyGrading('group', r, null, groups[0])!.citation).toBeTruthy();
     expect(GRADING_PRELIMINARY).toBe('Preliminary. A licensed engineer designs and seals the final grading plan.');

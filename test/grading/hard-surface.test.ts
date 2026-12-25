@@ -5,7 +5,8 @@ import { computeGrading, gradingLayoutFrom, hardSurface } from '../../src/app/gr
 import { defaultGrading } from '../../src/app/gradingModel.ts';
 import { housesOf } from '../../src/principles/houses.ts';
 import { townhouseBlock, townhouseParams } from '../../src/principles/townhouseBlock.ts';
-import { cellX, cellY } from '../../src/terrain/index.ts';
+import { cellX, cellY, gridBounds, makeGrid, sampleTinToGrid, type Tin } from '../../src/terrain/index.ts';
+import { groundSurface } from '../../src/app/ground.ts';
 import { MEASUREMENT_SITES } from '../measurementSites.ts';
 import { sampleGround } from './sampleLayout.ts';
 
@@ -18,16 +19,19 @@ describe('hard surface for the water balance', () => {
     expect(h.roofs).toBeGreaterThan(houses.length * 60);
     expect(h.roofs).toBeLessThan(envelopes);
     expect(h.driveways).toBeCloseTo(houses.reduce((s, x) => s + (x.driveway ? polygonArea(x.driveway) : 0), 0), 6);
-    const r = computeGrading({ ground: await sampleGround(), layout: gradingLayoutFrom(site, l.fab, l.roads, 'laneway', h), settings: defaultGrading() }).result!;
+    const ground = await sampleGround(), r = computeGrading({ ground, layout: gradingLayoutFrom(site, l.fab, l.roads, 'laneway', h), settings: defaultGrading() }).result!;
     const streets = totalArea(l.roads.row) + totalArea(l.fab.lanes.flatMap((x) => x.polygon));
     expect(r.waterBalance.basisArea).toBeCloseTo(h.roofs + h.driveways + streets, 3);
     expect(r.waterBalance.requiredVolume).toBeCloseTo(0.005 * r.waterBalance.basisArea, 6);
-    // Cut and fill against a separate sum over the lots and streets, cell by cell.
+    // Cut and fill against a separate sum over the lots and streets, from the levels on a grid five times finer.
     let cut = 0, fill = 0;
-    const g = r.existing.grid, land = [...l.fab.lots.map((x) => x.polygon), ...l.roads.row, ...l.fab.lanes.flatMap((x) => x.polygon)], a = g.z, b = r.proposed.grid.z, cell = r.existing.grid.cell ** 2;
-    for (let i = 0; i < a.length; i++) { const d = a[i]! - b[i]!; if (Number.isNaN(d) || !land.some((p) => pointInPolygon(pt(cellX(g, i % g.nx), cellY(g, Math.floor(i / g.nx))), p))) continue; if (d > 0) cut += d * cell; else fill -= d * cell; }
-    expect(Math.abs(r.earthwork.cut - cut)).toBeLessThan(0.001 * cut + 1);
-    expect(Math.abs(r.earthwork.fill - fill)).toBeLessThan(0.001 * fill + 1);
+    const g = r.existing.grid, land = [...l.fab.lots.map((x) => x.polygon), ...l.roads.row, ...l.fab.lanes.flatMap((x) => x.polygon)];
+    const on = Array.from(g.z, (_, i) => land.some((p) => pointInPolygon(pt(cellX(g, i % g.nx), cellY(g, Math.floor(i / g.nx))), p)));
+    const fine = makeGrid(gridBounds(g), g.cell / 5), a = sampleTinToGrid(groundSurface(ground)!.existing as Tin, fine), b = sampleTinToGrid(r.proposed.tin, fine);
+    for (let y = 0; y < fine.ny; y++) for (let x = 0; x < fine.nx; x++) { if (!on[Math.floor(y / 5) * g.nx + Math.floor(x / 5)]) continue; const k = y * fine.nx + x, d = a.z[k]! - b.z[k]!; if (d > 0) cut += d * fine.cell ** 2; else if (d < 0) fill -= d * fine.cell ** 2; }
+    expect(Math.abs(r.earthwork.cut - cut)).toBeLessThan(0.002 * cut + 1);
+    expect(Math.abs(r.earthwork.fill - fill)).toBeLessThan(0.002 * fill + 1);
+    expect([r.earthwork.noData, r.earthwork.area]).toEqual([null, r.earthwork.asked]);
   }, 90_000);
 
   it('adds the buildings and paving of a block laid out, and names one with no layout', () => {

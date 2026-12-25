@@ -98,7 +98,9 @@ export interface GradeSiteResult {
   stormwater: {
     catchments: Record<string, InletCatchment[]>;
     storage: StorageEstimate | null;
-    postC: number;
+    /** Null where a land use has no runoff coefficient: named in `missing`. */
+    postC: number | null;
+    missing: string[];
     gradedArea: number;
     estimate: true;
   };
@@ -354,11 +356,8 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
   // ---- earthwork --------------------------------------------------------------------------------
   const work = earthwork(existingGrid, surfaceGrid, graded, params.fillPerCut ?? 1, rb.value('excessSoil.registryNotice.volume.max'));
 
-  const parkOut: ParkGrading[] = built.made.map(({ index, surface }) => {
-    let cut = 0, fill = 0;
-    for (let c = 0; c < parkOf.length; c++) { const d = parkOf[c] === index + 1 && !developed[c] ? work.difference[c]! : NaN; if (d > 0) fill += d * cell * cell; else if (d < 0) cut -= d * cell * cell; }
-    return { ...surface.report, cut, fill };
-  });
+  const inPark = Int16Array.from(parkOf, (k, c) => (k && !developed[c] ? k - 1 : -1)), perPark = parks.length ? earthworkByRegion(existingGrid, surfaceGrid, graded, inPark, parks.length) : [];
+  const parkOut: ParkGrading[] = built.made.map(({ index, surface }) => ({ ...surface.report, cut: perPark[index]!.cut, fill: perPark[index]!.fill }));
 
   // ---- stormwater ------------------------------------------------------------------------------
   const preT = rb.value('stormwater.release.preReturnPeriod'), postT = rb.value('stormwater.release.postReturnPeriod');
@@ -371,12 +370,13 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
     });
   }
   let gradedArea = 0, cArea = 0;
+  const bare = new Set<string>();
   const coef = landUse.classes.map((k) => runoffCoefficient(rb, k));
-  for (let c = 0; c < graded.length; c++) if (graded[c]) { gradedArea += cell * cell; cArea += (coef[landUse.codes[c]!] ?? 0) * cell * cell; }
-  const postC = gradedArea > 0 ? cArea / gradedArea : 0;
+  for (let c = 0; c < graded.length; c++) if (graded[c]) { const k = landUse.codes[c]!, v = coef[k]!; gradedArea += cell * cell; if (v === null) bare.add(landUse.classes[k]!); else cArea += v * cell * cell; }
+  const missing = [...bare], postC = missing.length ? null : gradedArea > 0 ? cArea / gradedArea : 0;
   const preC = input.stormwater?.preDevelopmentC ?? runoffCoefficient(rb, fallbackUse);
   let storage: StorageEstimate | null = null;
-  if (preC !== null && gradedArea > 0) {
+  if (preC !== null && postC !== null && gradedArea > 0) {
     const si: StorageInput = {
       areaM2: gradedArea, postC, preC, preImperviousPercent: input.stormwater?.preDevelopmentImperviousPercent,
       postTcMinutes: input.stormwater?.tcMinutes, preTcMinutes: input.stormwater?.tcMinutes, sewerCapacity: input.stormwater?.sewerCapacity,
@@ -421,7 +421,7 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
     roads: profiles, lots: lotsOut, parks: parkOut, swales: checks.swales, spotElevations: spots, inlets,
     proposed: { tin, grid: surfaceGrid, drainage: proposedDrainage, burned },
     retainingWalls: checks.retainingWalls, balance, violations, notChecked: [...rb.notChecked.values()], earthwork: work,
-    stormwater: { catchments, storage, postC, gradedArea, estimate: true },
+    stormwater: { catchments, storage, postC, missing, gradedArea, estimate: true },
     waterBalance: water, warnings, notes,
   };
 }

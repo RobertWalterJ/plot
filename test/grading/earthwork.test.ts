@@ -44,6 +44,8 @@ describe('earthwork, grid method', () => {
     expect(e.fill).toBe(0);
     expect(e.exportVolume).toBeCloseTo(16, 9);
     expect(e.excessSoilNote).toMatch(/at or above 5 m3/);
+    // The masked cell with no data is asked for and not measured, and the result says so.
+    expect([e.asked, e.noData]).toEqual([12, expect.stringMatching(/^No data for 4 m2 of the 12 m2/)]);
     const e2 = earthwork(mk([10, 10], 2), mk([8, 12], 2), undefined, 0.8);
     expect(e2.importVolume).toBeCloseTo(8 - 8 * 0.8, 9);
   });

@@ -169,7 +169,7 @@ The suggestion follows the room there is: under 300 m², homes with one flexible
 1. **Land draining to it.** The whole site, shared equally between the ponds asked for, or the hectares the person gives.
 2. **Storage to clean the runoff.** Table 3.2, wet pond, enhanced protection: 140, 190, 225 and 250 m3 a hectare at 35, 55, 70 and 85% hard surface, interpolated between. Of this, 40 m3 a hectare is held above the pool after rain and the rest is the permanent pool. Hard surface is taken as 55% until the person gives a figure (OPEN_QUESTIONS Y41).
 3. **Shape.** A pool 1.5 m deep on average and three times as long as wide. Water above it stays within 1 m for cleaning runoff and 2 m in all; the pool grows until it does. Banks rise 1 in 5 for 3 m, then 1 in 4 (Table 4.6).
-4. **Buffer.** 7.5 m outside the highest cleaning level, or 3 m outside the highest flood level, whichever reaches further.
+4. **Buffer.** Where no land drains to a pond there is no pond. Otherwise 7.5 m outside the highest cleaning level, or 3 m outside the highest flood level, whichever reaches further.
 
 Example: 10 ha at 55% needs 1,900 m3 and about 2,700 m2 of land.
 
@@ -197,7 +197,7 @@ Example: 60 stacked townhouses in Clarington at the guideline's 2.0 m2 indoor an
 **Method.**
 
 1. The rear wheels follow the vehicle's heading and the front wheels steer it. On a steady curve the rear wheels run at wheelbase / tan(steering angle) from the centre. The wheels take 6 seconds to go from full left to full right, at 5 km/h.
-2. The search starts in the street, square to the drive, and tries 1 m moves forward and in reverse until the vehicle reaches its stop, then until it is back in the street facing out. Room is measured on a 0.25 m grid.
+2. The search starts in the street, square to the drive, and tries 1 m moves forward and in reverse until the vehicle reaches its stop, then until it is back in the street facing out. Room is measured on a 0.25 m grid, under the whole body as well as round it, and a solid thinner than the grid still counts. Where the grid says a place just fails, the shapes as drawn decide.
 3. It asks first for 0.3 m to curbs and solid objects, then for none. If both fail, it lets go of the reverse limit, then the property line, then the room, to say which one stands in the way and by how much.
 
 Example: a vehicle with a 6.69 m wheelbase and 37.4 degrees of steering turns in 12.0 m curb to curb; its maker prints 11.99 m.
@@ -206,7 +206,7 @@ Example: a vehicle with a 6.69 m wheelbase and 37.4 degrees of steering turns in
 
 **Against published results.** Of 51 corners in Toronto's Curb Radii guideline, 40 match to the whole metre and 11 differ by 1 m: 9 for the medium truck, where Plot's radius is the smaller, and 2 for the car, where it is the larger. The platform fire truck comes out 0.24 m larger wall to wall than its maker prints. A front-end collection truck on an Ottawa turning template was driven through the same 270 degree turn: 12.52 m to the outer corner of the body (12.5 printed) and 7.49 m to the inner wheel (7.472 printed). Its steering angle is not printed; it was worked out from the third radius on the sheet, 11.751 m to the outer wheel, so that one is not a test. The route search itself was tried on three printed corners for the medium truck: the least radius it manages is 0 to 1 m larger than printed, never smaller.
 
-**What it leaves out.** The turn off the street, slopes, other traffic, and a driver's preference for easier moves. The search does not try every way, so a fail means no way was found. A truck that sweeps close to a curb may read up to about 0.2 m wide or narrow of the true room. A size that was not found is never assumed: the person is asked for it, and the vehicle is not driven until it is entered. Sizes and limits not found are listed in OPEN_QUESTIONS Y58.
+**What it leaves out.** The turn off the street, slopes, other traffic, and a driver's preference for easier moves. The search does not try every way, so a fail means no way was found. The least room shown is read from the grid and may be out by up to about 0.2 m. A drive that touches something solid, or takes a wheel off the pavement, is a fail and never shown as having no room. A size that was not found is never assumed: the person is asked for it, and the vehicle is not driven until it is entered. Sizes and limits not found are listed in OPEN_QUESTIONS Y58.
 
 ## 12. Shops by kind of business
 
@@ -294,6 +294,24 @@ Applies to sites of 16 ha or more on new projects, or where the person switches 
 7. **Parkland:** the pond, walkways and natural land are never counted.
 
 **Limits:** the route stops at the site edge unless a pedestrian access point is set there. Crossings, slopes and the parks outside the site are not counted. The weights and savings are Plot settings, not published values.
+
+## 16. Runoff, and cut and fill
+
+**Runoff** (`stormwater/rational.ts`, `stormwater/catchments.ts`). Q = 2.78 C I A for the land draining to each inlet. The storm is read at the time of concentration, or at the municipality's least inlet time where that is longer. Three things are never filled in:
+
+- With no time of concentration and no least inlet time, there is no flow.
+- Where a land use in a catchment has no runoff coefficient, that catchment has no coefficient and no flow, and the land use is named.
+- Where one catchment has no flow, no total is given for the site, and no storage where its coefficient is missing.
+
+**Cut and fill** (`grading/earthwork.ts`). The land is divided into 2 m cells unless the person changes the size.
+
+1. The net change in each cell is exact: both surfaces are averaged over the cell from their own triangles, so a wall or step counts wherever it falls in the cell.
+2. Sixteen points in each cell tell cut from fill where a cell has both.
+3. The land asked for is shown beside the land measured. Where a surface has no data, that land is left out and the result says how much.
+
+Example: a 1 m step across a 40 m square, with 23 m of it above the step, is 920 m3 of fill. Cells of 1, 2, 4 and 5 m all come within 1%. On a 10 ha layout, cut and fill come within 0.1% of a grid five times finer.
+
+**What it leaves out.** Basements, topsoil, road base, ponds and blocks with no layout. Cut and fill smaller than half a metre across, inside one cell, can cancel.
 
 ## Adding a method
 

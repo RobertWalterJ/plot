@@ -112,6 +112,19 @@ describe('the turning check of a block', () => {
     }
   }, 120_000);
 
+  it('settles a close call on the shapes as drawn, not on the grid', () => {
+    const v = vehicleOf({ id: 'MSU' })!.vehicle, goes = (w: number, solids: ReturnType<typeof rect>[], gap = 0) => {
+      const site = { road: [rect(0, 0, w, 60)], solids: [rect(-5, 2, 0, 60), rect(w, 2, 12, 60), ...solids], lot: rect(-5, 0, 12, 65), gates: [{ at: pt(w / 2, 0), in: pt(0, 1) }] };
+      const r = driveTo(fieldOf(site), v, startsAt(v, site), { kind: 'near', at: pt(w / 2, 55), within: 3 }, LIM, gap);
+      if (drove(r)) expect(totalArea(intersection(r.poses.flatMap((p) => bodies(v, p).map(shape)), site.solids))).toBeLessThan(1e-3);
+      return drove(r);
+    };
+    // The truck is 2.6 m wide: between walls it passes at 2.7 m and not at 2.55 m, nor at 3.1 m with 0.3 m asked for on each side.
+    expect([goes(2.7, []), goes(2.55, []), goes(3.1, [], 0.3), goes(3.3, [], 0.3)]).toEqual([true, false, false, true]);
+    // A post 0.15 m wide in the middle, which no line round the truck meets, stops it.
+    expect(goes(3.3, [rect(1.575, 30, 1.725, 30.15)])).toBe(false);
+  }, 60_000);
+
   it('never reads a missing value as zero', () => {
     expect(vehicleOf({ id: 'MSU' })!.height).toBeNull();
     expect(turnRules(null).town('most')).toBeNull();

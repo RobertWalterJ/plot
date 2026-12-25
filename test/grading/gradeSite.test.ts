@@ -118,7 +118,7 @@ describe('gradeSite end to end: synthetic topographic survey plus a street of lo
     const big = two[0]!, same = hundred.find((c) => c.id === big.id)!;
     expect(same.q!).toBeGreaterThan(big.q!);
     // Q = 2.78 C I A for the largest catchment, I from I = 21.8 T^-0.78 at the 10 minute inlet time.
-    expect(big.q).toBeCloseTo(2.78 * big.c * 21.8 * Math.pow(1 / 6, -0.78) * (big.area / 10000), 6);
+    expect(big.q).toBeCloseTo(2.78 * big.c! * 21.8 * Math.pow(1 / 6, -0.78) * (big.area / 10000), 6);
     expect(r.stormwater.postC).toBeGreaterThan(0.5);
     expect(r.stormwater.storage!.volume).toBeGreaterThan(0);
     expect(r.stormwater.storage!.postReturnPeriod).toBe(100);
@@ -217,7 +217,7 @@ describe('pins and optional inputs', () => {
 
   it('applies the 2006 runoff coefficients by option', () => {
     const o = gradeSite({ existing: tin, layout, rules: gradingRules(), resolveOptions: { settings: { runoffCoefficientEdition: '2006' } } });
-    expect(o.stormwater.postC).toBeLessThan(r.stormwater.postC);
+    expect(o.stormwater.postC).toBeLessThan(r.stormwater.postC!);
   });
 
   it('marks a DEM-derived surface planning-only', () => {

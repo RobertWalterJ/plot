@@ -8,7 +8,7 @@
  * keeps inside the property line. A way that is found is then driven again with less steering (turningSmooth.ts), and that
  * drive is used only where it passes every test the first one did. Pure functions.
  */
-import { pt, type Polygon, type Pt } from '../geometry/index.ts';
+import { difference, pointInPolygon, pt, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { smoothDrive, type Guard, type Room } from './turningSmooth.ts';
 import { bodies, fold, move, poseAt, wheels, type Pose, type Vehicle } from './vehiclePath.ts';
 
@@ -84,9 +84,10 @@ function distances(mask: Uint8Array, nx: number, ny: number): Float32Array {
   return out;
 }
 
-export interface Field { nx: number; ny: number; x0: number; y0: number; /** Room to the edge of the pavement, to the nearest solid, and to the property line, by cell (m). */ road: Float32Array; solid: Float32Array; lot: Float32Array; site: TurnSite; aprons: Pt[][] }
+export interface Field { nx: number; ny: number; x0: number; y0: number; /** Room to the edge of the pavement, to the nearest solid, and to the property line, by cell (m). */ road: Float32Array; solid: Float32Array; lot: Float32Array; site: TurnSite; aprons: Pt[][]; /** The pavement and the street in front of the gates as drawn, where the map is too coarse to say; and the same for what is solid, with its extent. */ ground: () => Polygon[]; solids: () => { rings: Pt[][]; box: [number, number, number, number] }[] }
 
 export function fieldOf(site: TurnSite, extra: readonly Polygon[] = []): Field {
+  let ground: Polygon[] | null = null, solids: ReturnType<Field['solids']> | null = null;
   const aprons = site.gates.map(({ at, in: d }) => { const k = (u: number, v: number) => pt(at.x + d.x * u - d.y * v, at.y + d.y * u + d.x * v); return [k(0.5, -HALF), k(0.5, HALF), k(-OUTSIDE, HALF), k(-OUTSIDE, -HALF)]; });
   // The street side of a gate: the strip in front of it, without the part that reaches back into the lot.
   const every = [...site.road.flatMap((p) => p.outer), ...site.lot.outer, ...aprons.flat()], pad = 2;
@@ -100,27 +101,113 @@ export function fieldOf(site: TurnSite, extra: readonly Polygon[] = []): Field {
       for (let k = 0; k + 1 < xs.length; k += 2) m.fill(val, j * nx + Math.max(0, Math.ceil((xs[k]! - x0) / CELL - 0.5)), j * nx + Math.max(0, Math.floor((xs[k + 1]! - x0) / CELL - 0.5) + 1));
     }
   };
+  /**
+   * A solid thinner than a cell can miss the middle of every cell it crosses, so each cell its outline touches is solid too,
+   * unless a cell beside it already is: there the solid shows, and taking half a cell more would only narrow the way past it.
+   */
+  const edge = (m: Uint8Array, ring: readonly Pt[]) => {
+    const cells: number[] = [];
+    ring.forEach((a, i) => {
+      const b = ring[(i + 1) % ring.length]!, u = (a.x - x0) / CELL, w = (a.y - y0) / CELL, du = (b.x - a.x) / CELL, dw = (b.y - a.y) / CELL;
+      // The places where it passes from one cell to the next; the middle of each stretch between them names the cell.
+      const at = [0, 1];
+      for (const [from, by] of [[u, du], [w, dw]] as const) if (by) for (let k = Math.ceil(Math.min(from, from + by)); k <= Math.max(from, from + by); k++) at.push((k - from) / by);
+      at.sort((x, y) => x - y);
+      for (let k = 1; k < at.length; k++) { const t = (at[k - 1]! + at[k]!) / 2, i = Math.floor(u + t * du), j = Math.floor(w + t * dw); if (i >= 0 && j >= 0 && i < nx && j < ny) cells.push(j * nx + i); }
+    });
+    const lost = cells.filter((c) => { const i = c % nx; return m[c] && !(i > 0 && !m[c - 1]) && !(i < nx - 1 && !m[c + 1]) && !(c >= nx && !m[c - nx]) && !(c + nx < m.length && !m[c + nx]); });
+    for (const c of lost) m[c] = 0;
+  };
   const lot = new Uint8Array(nx * ny), road = new Uint8Array(nx * ny), free = new Uint8Array(nx * ny);
   paint(lot, [site.lot.outer, ...site.lot.holes], 1);
   // Beyond the property line only the street in front of a gate is open.
   for (const a of aprons) { paint(road, [a], 1); paint(free, [a], 1); }
   for (let i = 0; i < lot.length; i++) if (lot[i]) { free[i] = 1; road[i] = 0; }
   for (const p of [...site.road, ...extra]) paint(road, [p.outer, ...p.holes], 1);
-  for (const p of site.solids) paint(free, [p.outer, ...p.holes], 0);
+  for (const p of site.solids) { paint(free, [p.outer, ...p.holes], 0); for (const o of [p.outer, ...p.holes]) edge(free, o); }
   for (const p of extra) paint(free, [p.outer, ...p.holes], 1);
-  return { nx, ny, x0, y0, road: distances(road, nx, ny), solid: distances(free, nx, ny), lot: distances(lot, nx, ny), site, aprons };
+  return { nx, ny, x0, y0, road: distances(road, nx, ny), solid: distances(free, nx, ny), lot: distances(lot, nx, ny), site, aprons, ground: () => (ground ??= union([...site.road, ...extra, ...difference(aprons.map((a) => ({ outer: a, holes: [] })), [site.lot])])),
+    solids: () => (solids ??= (extra.length ? difference(site.solids, extra) : site.solids).map((p) => { const xs = p.outer.map((q) => q.x), ys = p.outer.map((q) => q.y); return { rings: [p.outer, ...p.holes], box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; })) };
 }
 
 /** Points on the outline of each body and its wheels, from the middle of the rear wheels or the hitch, so a place is tested without drawing the vehicle. */
-interface Print { body: Float64Array; wheels: Float64Array }
+interface Print {
+  body: Float64Array; wheels: Float64Array;
+  /** Its outline and a line just inside it, no wider apart than a cell. */
+  skin: Float64Array;
+  /** Circles that fit inside it, by middle and radius, so what stands under the vehicle is found and not only what its outline meets. */
+  under: Float64Array;
+  /** For each of the circles along its middle: how far from there the farthest ground is that it answers for. */
+  reach: Float64Array;
+  /** Its four corners. */
+  box: Float64Array;
+}
 const printOf = (rings: Pt[], step: number): number[] => rings.flatMap((a, i) => { const b = rings[(i + 1) % rings.length]!, n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step)); return Array.from({ length: n }, (_, k) => [a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n]).flat(); });
-const printsOf = (v: Vehicle, step: number): Print[] => { const o = poseAt(pt(0, 0), 0), hitch = v.trailer?.hitch ?? 0; return bodies(v, o).map((r, i) => { const back = (q: readonly Pt[]) => q.map((c) => pt(c.x + (i ? hitch : 0), c.y)); return { body: Float64Array.from(printOf(back(r), step)), wheels: Float64Array.from(back(wheels(v, o)[i]!).flatMap((c) => [c.x, c.y])) }; }); };
+/** What tells whether anything solid stands under a body: `skin`, `under` and `reach` of a print, for a rectangle along x. */
+function inside(ring: readonly Pt[]): Pick<Print, 'skin' | 'under' | 'reach' | 'box'> {
+  const xs = ring.map((p) => p.x), ys = ring.map((p) => p.y), a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys), half = Math.min(b - a, d - c) / 2, mid = (c + d) / 2;
+  const box = (by: number) => [pt(a + by, c + by), pt(b - by, c + by), pt(b - by, d - by), pt(a + by, d - by)], n = Math.max(1, Math.ceil((b - a - 2 * half) / PLACE)), under: number[] = [], reach: number[] = [];
+  for (let i = 0; i <= n; i++) { under.push(a + half + ((b - a - 2 * half) * i) / n, mid, half); reach.push(i && i < n ? Math.hypot(half, PLACE / 2) : half * Math.SQRT2); }
+  return { box: Float64Array.from(box(0).flatMap((p) => [p.x, p.y])), skin: Float64Array.from([...printOf(box(0), CELL), ...printOf(box(CELL), CELL)]), under: Float64Array.from(under), reach: Float64Array.from(reach) };
+}
+const printsOf = (v: Vehicle, step: number): Print[] => { const o = poseAt(pt(0, 0), 0), hitch = v.trailer?.hitch ?? 0; return bodies(v, o).map((r, i) => { const back = (q: readonly Pt[]) => q.map((c) => pt(c.x + (i ? hitch : 0), c.y)); const ring = back(r); return { body: Float64Array.from(printOf(ring, step)), ...inside(ring), wheels: Float64Array.from(back(wheels(v, o)[i]!).flatMap((c) => [c.x, c.y])) }; }); };
 /** The least of a map under some points of a vehicle, stopping early once below `floor`. */
 function least(f: Field, m: Float32Array, pts: Float64Array, x: number, y: number, h: number, floor: number): number {
   const c = Math.cos(h) / CELL, s = Math.sin(h) / CELL, u = (x - f.x0) / CELL, w = (y - f.y0) / CELL;
   let low = Infinity;
   for (let k = 0; k < pts.length; k += 2) { const i = Math.floor(u + pts[k]! * c - pts[k + 1]! * s), j = Math.floor(w + pts[k]! * s + pts[k + 1]! * c), d = i < 0 || j < 0 || i >= f.nx || j >= f.ny ? -99 : m[j * f.nx + i]!; if (d < low) { low = d; if (low < floor) return low; } }
   return low;
+}
+
+/** A distance read from the map can be out by about this much: half a cell for the solid and most of one for the point (m). */
+const ROUGH = 0.3;
+/** Distance from a point to the nearest side of a ring (m). */
+function toRing(p: Pt, r: readonly Pt[]): number {
+  let least = Infinity;
+  for (let i = 0; i < r.length; i++) { const a = r[i]!, b = r[(i + 1) % r.length]!, ux = b.x - a.x, uy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * ux + (p.y - a.y) * uy) / (ux * ux + uy * uy || 1))); least = Math.min(least, Math.hypot(a.x + t * ux - p.x, a.y + t * uy - p.y)); }
+  return least;
+}
+/** Whether every wheel is on the pavement with `gap` to spare. Where the map says just not, the pavement as drawn decides. */
+function onGround(f: Field, q: Print, x: number, y: number, h: number, gap: number): boolean {
+  const low = least(f, f.road, q.wheels, x, y, h, gap - ROUGH);
+  if (low >= gap || low < gap - ROUGH) return low >= gap;
+  const c = Math.cos(h), s = Math.sin(h);
+  for (let k = 0; k < q.wheels.length; k += 2) {
+    const p = pt(x + q.wheels[k]! * c - q.wheels[k + 1]! * s, y + q.wheels[k]! * s + q.wheels[k + 1]! * c);
+    if (least(f, f.road, q.wheels.subarray(k, k + 2), x, y, h, gap) >= gap) continue;
+    const on = f.ground().some((g) => pointInPolygon(p, g)), edge = gap ? Math.min(...f.ground().flatMap((g) => [g.outer, ...g.holes]).map((r) => toRing(p, r))) : 0;
+    if (gap < 0 ? !on && edge > -gap : !on || edge < gap) return false;
+  }
+  return true;
+}
+/** Whether two shapes keep at least `gap` between them, and neither stands in the other. */
+function apart(body: readonly Pt[], rings: readonly Pt[][], gap: number): boolean {
+  if (pointInPolygon(body[0]!, { outer: rings[0]!, holes: rings.slice(1) }) || pointInPolygon(rings[0]![0]!, { outer: [...body], holes: [] })) return false;
+  const side = (a: Pt, b: Pt, p: Pt) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  for (const r of rings) {
+    for (let i = 0; i < r.length; i++) { const a = r[i]!, b = r[(i + 1) % r.length]!; for (let k = 0; k < 4; k++) { const c = body[k]!, d = body[(k + 1) % 4]!; if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return false; } }
+    // The nearest places of two outlines that do not cross are at a corner of one of them.
+    if (gap > 0 && (body.some((p) => toRing(p, r) < gap) || r.some((p) => toRing(p, body) < gap))) return false;
+  }
+  return true;
+}
+/** Whether a body stands clear of everything solid by `gap`, under it as well as round it. */
+function clearOf(f: Field, q: Print, x: number, y: number, h: number, gap: number): boolean {
+  const c = Math.cos(h), s = Math.sin(h);
+  let open = true;
+  for (let k = 0, n = 0; k < q.under.length; k += 3, n++) {
+    const i = Math.floor((x + q.under[k]! * c - q.under[k + 1]! * s - f.x0) / CELL), j = Math.floor((y + q.under[k]! * s + q.under[k + 1]! * c - f.y0) / CELL), d = i < 0 || j < 0 || i >= f.nx || j >= f.ny ? -99 : f.solid[j * f.nx + i]!;
+    if (d < q.under[k + 2]! - ROUGH) return false;
+    if (d < q.reach[n]! + gap + 2 * CELL) open = false;
+  }
+  // Nothing solid near any part of it: no need to look at its outline.
+  if (open) return true;
+  const low = least(f, f.solid, q.skin, x, y, h, gap - ROUGH);
+  if (low >= gap || low < gap - ROUGH || gap < 0) return low >= gap;
+  // The map says just not: the shapes as drawn decide.
+  const body = [0, 2, 4, 6].map((k) => pt(x + q.box[k]! * c - q.box[k + 1]! * s, y + q.box[k]! * s + q.box[k + 1]! * c)), xs = body.map((p) => p.x), ys = body.map((p) => p.y);
+  const x0 = Math.min(...xs) - gap, x1 = Math.max(...xs) + gap, y0 = Math.min(...ys) - gap, y1 = Math.max(...ys) + gap;
+  return f.solids().every(({ rings, box }) => box[0] > x1 || box[2] < x0 || box[1] > y1 || box[3] < y0 || apart(body, rings, gap));
 }
 
 /** Room at any point between cells, with its slope. */
@@ -135,12 +222,14 @@ const longer = (w: Float64Array): Float64Array => Float64Array.from([0, 0.3, -0.
 /** Room round a vehicle at one place (m), read between cells: from its wheels to the edge of the pavement, from its body to the nearest solid, and from its body to the property line. */
 export const roomer = (f: Field, v: Vehicle): ((p: Pose) => { wheels: number; body: number; lot: number }) => {
   const prints = printsOf(v, OUTLINE / 2), hitch = v.trailer?.hitch ?? 0, got = new Float64Array(3), maps = { road: roomAt(f, f.road), solid: roomAt(f, f.solid), lot: roomAt(f, f.lot) };
-  const low = (m: Room, k: 'body' | 'wheels', p: Pose) => {
+  const low = (m: Room, k: 'body' | 'wheels' | 'skin', p: Pose) => {
     let least = Infinity;
-    prints.forEach((q, n) => { const h = n ? p.tail : p.h, x = n ? p.x - Math.cos(p.h) * hitch : p.x, y = n ? p.y - Math.sin(p.h) * hitch : p.y, c = Math.cos(h), s = Math.sin(h), o = q[k]; for (let i = 0; i < o.length; i += 2) { m(x + o[i]! * c - o[i + 1]! * s, y + o[i]! * s + o[i + 1]! * c, got); if (got[0]! < least) least = got[0]!; } });
+    prints.forEach((q, n) => { const h = n ? p.tail : p.h, x = n ? p.x - Math.cos(p.h) * hitch : p.x, y = n ? p.y - Math.sin(p.h) * hitch : p.y, c = Math.cos(h), s = Math.sin(h), o = q[k]; for (let i = 0; i < o.length; i += 2) { m(x + o[i]! * c - o[i + 1]! * s, y + o[i]! * s + o[i + 1]! * c, got); if (got[0]! < least) least = got[0]!; }
+      // What stands well inside it, too small to meet a line of points.
+      if (k === 'skin') for (let i = 0; i < q.under.length; i += 3) { m(x + q.under[i]! * c - q.under[i + 1]! * s, y + q.under[i]! * s + q.under[i + 1]! * c, got); const d = got[0]! - q.under[i + 2]!; if (d < -ROUGH && d < least) least = d; } });
     return least;
   };
-  return (p) => ({ wheels: low(maps.road, 'wheels', p), body: low(maps.solid, 'body', p), lot: low(maps.lot, 'body', p) });
+  return (p) => ({ wheels: low(maps.road, 'wheels', p), body: low(maps.solid, 'skin', p), lot: low(maps.lot, 'body', p) });
 };
 
 /** Distance to the goal over the pavement, by coarse cell (m). */
@@ -177,7 +266,7 @@ export function driveTo(f: Field, v: Vehicle, from: readonly Pose[], goal: TurnG
   const down = () => { let i = 0; for (;;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && rank[heap[c]!]! < rank[heap[m]!]!) m = c; if (m === i) return; [heap[m], heap[i]] = [heap[i]!, heap[m]!]; i = m; } };
   const add = (p: Pose, par: number, lev: number, d: number, c: number, r: number, t: number) => { const h = lead(p); if (!Number.isFinite(h)) return; pose.push(p); parent.push(par); level.push(lev); dir.push(d); cost.push(c); run.push(r); times.push(t); rank.push(c + COST.weight * h); heap.push(pose.length - 1); up(heap.length - 1); };
   const prints = printsOf(v, OUTLINE), hitch = v.trailer?.hitch ?? 0;
-  const ok = (p: Pose, back: boolean) => prints.every((q, i) => { const h = i ? p.tail : p.h, x = i ? p.x - Math.cos(p.h) * hitch : p.x, y = i ? p.y - Math.sin(p.h) * hitch : p.y; return least(f, f.road, q.wheels, x, y, h, gap) >= gap && least(f, f.solid, q.body, x, y, h, gap) >= gap && (!back || !!lim.over || least(f, f.lot, q.body, x, y, h, 0) >= 0); });
+  const ok = (p: Pose, back: boolean) => prints.every((q, i) => { const h = i ? p.tail : p.h, x = i ? p.x - Math.cos(p.h) * hitch : p.x, y = i ? p.y - Math.sin(p.h) * hitch : p.y; return onGround(f, q, x, y, h, gap) && clearOf(f, q, x, y, h, gap) && (!back || !!lim.over || least(f, f.lot, q.body, x, y, h, 0) >= 0); });
   // Steering counts as straight, slight or hard, the same on both sides, so easing the wheel either way is always a new place to go on from.
   const W = Math.ceil((f.nx * CELL) / PLACE), key = (p: Pose, lev: number, d: number) => { const h = ((Math.round((p.h / (2 * Math.PI)) * TURNS) % TURNS) + TURNS) % TURNS, i = Math.floor((p.x - f.x0) / PLACE), j = Math.floor((p.y - f.y0) / PLACE), t = v.trailer ? Math.round(wrap(p.h - p.tail) / 0.12) + 16 : 0; return ((((j * W + i) * TURNS + h) * 5 + Math.sign(lev) * Math.ceil(Math.abs(lev) / 2) + 2) * 2 + d) * 32 + t; };
   const lock = (v.steer * Math.PI) / 180;
@@ -214,7 +303,8 @@ export function driveTo(f: Field, v: Vehicle, from: readonly Pose[], goal: TurnG
         const back = w.dirs[i - 1]! < 0, a = poses[i - 1]!, b = poses[i]!;
         if (back) { const l = Math.hypot(b.x - a.x, b.y - a.y); if (w.dirs[i - 2]! < 0) reverses[reverses.length - 1]! += l; else reverses.push(l); }
         const r = room(b);
-        fine = r.wheels > gap - 0.03 && r.body > gap - 0.03 && (!back || !!lim.over || r.lot > -0.01) && fold(v, b) <= (v.trailer?.fold ?? 90) && !(back && !lim.turning && Math.abs(b.steer) > 0.03);
+        // With no room asked for, nothing may touch: the same test as the search.
+        fine = (gap !== 0 || ok(b, back)) && r.wheels > gap - 0.03 && r.body > gap - 0.03 && (!back || !!lim.over || r.lot > -0.01) && fold(v, b) <= (v.trailer?.fold ?? 90) && !(back && !lim.turning && Math.abs(b.steer) > 0.03);
       }
       if (fine && reverses.every((r) => r <= lim.reverse + 1e-6)) return { drive: { poses, reverses }, dirs: w.dirs };
     }

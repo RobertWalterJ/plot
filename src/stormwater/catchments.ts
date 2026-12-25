@@ -35,9 +35,11 @@ export interface InletCatchment {
   cell: number;
   /** m2 */
   area: number;
-  /** Area-weighted runoff coefficient. */
-  c: number;
-  /** Peak flow, L/s, for the return period asked. */
+  /** Area-weighted runoff coefficient. Null where a land use in it has none. */
+  c: number | null;
+  /** The land uses in it that have no runoff coefficient. */
+  missing: string[];
+  /** Peak flow, L/s, for the return period asked. Null where a number it needs was not found. */
   q: number | null;
   /** Share of the catchment by land use. */
   landUse: Record<string, number>;
@@ -69,12 +71,12 @@ export function inletCatchments(rb: RuleBook, input: CatchmentInput): InletCatch
     if (!grp) { grp = { cell: idOf.has(o) ? o : -1, area: 0, cArea: 0, mix: new Map() }; groups.set(id, grp); }
     const k = landUse.codes[c]!;
     grp.area += cellArea;
-    grp.cArea += (coef[k] ?? 0) * cellArea;
+    grp.cArea += (coef[k] ?? NaN) * cellArea;
     grp.mix.set(landUse.classes[k]!, (grp.mix.get(landUse.classes[k]!) ?? 0) + cellArea);
   }
   return [...groups].map(([id, grp]) => {
-    const c = grp.area > 0 ? grp.cArea / grp.area : 0;
-    const q = peakFlow(rb, { c, areaM2: grp.area, returnPeriod: input.returnPeriod, tcMinutes: input.tcMinutes })?.q ?? null;
-    return { id, cell: grp.cell, area: grp.area, c, q, landUse: Object.fromEntries([...grp.mix].map(([k, a]) => [k, a / grp.area])), estimate: true as const };
+    const missing = [...grp.mix.keys()].filter((k) => coef[landUse.classes.indexOf(k)] === null), c = missing.length ? null : grp.cArea / grp.area;
+    const q = c === null ? null : peakFlow(rb, { c, areaM2: grp.area, returnPeriod: input.returnPeriod, tcMinutes: input.tcMinutes })?.q ?? null;
+    return { id, cell: grp.cell, area: grp.area, c, missing, q, landUse: Object.fromEntries([...grp.mix].map(([k, a]) => [k, a / grp.area])), estimate: true as const };
   }).sort((a, b) => b.area - a.area);
 }

@@ -15,13 +15,14 @@ export interface Intensity {
   minutes: number;
 }
 
-/** I = A T^C with T in hours; durations under the minimum inlet time use the minimum. Null when the ruleset has no curve for this return period. */
+/** I = A T^C with T in hours; durations under the minimum inlet time use the minimum. Null when the ruleset has no curve for this return period, or there is no duration to read it at: none given and no minimum inlet time found. */
 export function idfIntensity(rb: RuleBook, returnPeriod: number, minutes: number): Intensity | null {
   const a = rb.value('stormwater.idf.a', { returnPeriod });
   const c = rb.value('stormwater.idf.c', { returnPeriod });
   if (a === null || c === null) return null;
-  const minInlet = rb.value('stormwater.inletTime.min') ?? 0;
-  const used = Math.max(minutes, minInlet);
+  const minInlet = rb.value('stormwater.inletTime.min');
+  const used = minInlet === null ? minutes : Math.max(minutes, minInlet);
+  if (!(used > 0)) return null;
   return { intensity: a * Math.pow(used / 60, c), a, c, minutes: used };
 }
 

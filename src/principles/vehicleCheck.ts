@@ -5,7 +5,7 @@
  * Where no way is found, the limits are let go one at a time to say what stands in the way: the space kept to curbs, the
  * length of the reverse, the property line, or room. A planning check, not a traffic engineer's swept path drawing. Pure functions.
  */
-import { pt, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { difference, intersection, offset, pointInPolygon, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
 import { planCheck, type Level, type LimitRow, type PlanCheck } from './limits.ts';
 import { driveTo, drove, fieldOf, roomer, startsAt, type Drive, type Failed, type Field, type TurnGoal, type TurnLimits, type TurnSite } from './turningSearch.ts';
@@ -95,6 +95,22 @@ function tightest(f: Field, v: TestVehicle, t: Trip): { clear: number; at: Pt; w
   return { clear, at, wheels: byWheels };
 }
 
+/** Ground a vehicle may share with something solid before it counts as touching it: a hair of overlap from rounding (m2). */
+const TOUCH = 1e-3;
+/**
+ * Where a drive the map gives no room turns out to touch something, measured on the shapes themselves: the map is good to
+ * part of a cell only, so the shapes settle it. Null where it clears.
+ */
+function touches(f: Field, v: TestVehicle, t: Trip, solids: readonly Polygon[], extra: readonly Polygon[]): string | null {
+  const room = roomer(f, v.vehicle), near = offset(f.ground(), FINE);
+  for (const p of t.poses) {
+    const r = room(p);
+    if (r.body < 0 && totalArea(intersection(difference(bodies(v.vehicle, p).map(shape), extra), solids)) > TOUCH) return 'it would touch something solid. ';
+    if (r.wheels < 0 && wheels(v.vehicle, p).flat().some((q) => !near.some((g) => pointInPolygon(q, g)))) return 'its wheels would leave the pavement. ';
+  }
+  return null;
+}
+
 /** One vehicle on its way in and out. */
 function testTask(q: TurnQuery, task: TurnTask, v: TestVehicle, rules: TurnRules, solids: readonly Polygon[]): TurnResult {
   const gapRow = rules.design('gap'), gap = gapRow.value, mostRow = rules.town('most') ?? rules.design('reverse.most'), timesRow = rules.town('times') ?? rules.design('reverse.times'), roadRow = rules.town('road'), turnRow = rules.town('turning');
@@ -114,6 +130,8 @@ function testTask(q: TurnQuery, task: TurnTask, v: TestVehicle, rules: TurnRules
     return say(level, row, `${name}: ${words}${long}${level === 'stop' ? '' : `The least room beside it is about ${n1(Math.max(0, at.clear))} m, ${at.wheels ? 'from its wheels to the curb' : 'from its body to something solid'}.`}`.trim(), { ...drawn(v, t), spot: at.at, clear: at.clear });
   };
   const settle = (t: Trip): TurnResult => {
+    const hit = touches(f, v, t, solids, task.extra ?? []);
+    if (hit) return finish(t, gapRow, 'stop', hit);
     const at = tightest(f, v, t), risks = [...(at.clear < gap - FINE ? [`Less than the ${n1(gap)} m to keep free. `] : []), ...(truck && t.reverses.length > 1 ? ['More than one reverse in a visit. '] : []), ...(v.standIn ? [`${v.standIn} `] : [])];
     return finish(t, gapRow, risks.length ? 'warn' : 'fine', risks.join(''));
   };
@@ -125,6 +143,8 @@ function testTask(q: TurnQuery, task: TurnTask, v: TestVehicle, rules: TurnRules
     // A fire truck may reverse out of a short dead end.
     const into = drive(f, v, task.goals, lim, 0);
     if (good(into)) {
+      const hit = touches(f, v, into.trip, solids, task.extra ?? []);
+      if (hit) return finish(into.trip, gapRow, 'stop', hit);
       const p = into.trip.poses, far = p.reduce((s, a, i) => (i ? s + Math.hypot(a.x - p[i - 1]!.x, a.y - p[i - 1]!.y) : 0), 0);
       const risk = tightest(f, v, into.trip).clear < gap - FINE || !!v.standIn;
       return far <= q.deadEnd.value ? finish(into.trip, q.deadEnd, risk ? 'warn' : 'fine', `${v.standIn ? `${v.standIn} ` : ''}It gets in ${n1(far)} m and reverses out: a turnaround is asked for past ${n1(q.deadEnd.value)} m. `) : finish(into.trip, q.deadEnd, 'stop', `it gets in ${n1(far)} m but cannot turn around, and a dead end longer than ${n1(q.deadEnd.value)} m needs a turnaround. `);
