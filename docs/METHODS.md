@@ -135,9 +135,11 @@ A block asked for with no size takes a starting size from `plot-design-defaults/
 
 **Retail capacity.** For each kind of goods, with the new homes kept apart from the community round them:
 
-- spending kept = spending a person x (new people x share kept + surrounding people x share drawn in) x (1 + trade from further away)
+- spending kept = spending a person x (new people x share kept + surrounding people x share drawn in) / (1 - share of all sales that comes from further away)
 - shop floor = spending kept / sales a shop needs for each square metre
-- room left = (everyday shop floor - everyday shops nearby) / (1 - vacancy)
+- room left = everyday shop floor / (1 - vacancy) - everyday shops nearby, empty units included
+
+The outside share is a share of all sales, as in section 12: 20% makes sales 1.25 times the local part, not 1.2 times. Plot counts no outside trade and no vacancy here, because no panel asks for them yet.
 
 Only groceries and convenience, personal services and restaurants count as everyday shops. The low case keeps 25% less spending and needs 25% more sales; the high case keeps 25% more.
 
@@ -254,7 +256,7 @@ What a town has is not what its residents need: a centre that serves the country
 
 **Method.** Each storey is tried in turn on the whole block. The yards, the step-back above the street wall, the angular plane and the distance from a tower to a lot line are taken off at that height. A storey stands where a circle as wide as the narrowest floor Plot draws (12 m, a Plot suggestion) still fits. The first storey that does not stand names its rule: the one that opens the floor most when eased by a metre. Floor space, density and lot area limits are reached when the floors, each filled to 18 m deep, use them up. The test runs again with the rule eased by one step to give the storeys and floor gained.
 
-**Two answers.** The by-law answer uses by-law figures, drafts and the person's own entries. A second run adds guidelines, and is shown only where a guideline stops the block sooner.
+**Up to three answers.** The first uses rules in force and the person's own entries. Rules in draft or under appeal are named beside it, with a second answer that counts them where they stop the block sooner. A third adds guidelines, and is shown only where a guideline stops it sooner still. Where a rule under appeal is the only one found, the first answer says none in force was found; the zoning it would replace may still apply, so check with the municipality.
 
 **Limits.** It tests the block, not the building drawn, so it leaves out parking, loading, landscaping and the homes asked for. Floor gained is about right for a simple block and less so for an odd shape. Side and rear yards assume windows face the lot line. It is a planning check, not a zoning review by the municipality.
 

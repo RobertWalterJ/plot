@@ -91,6 +91,17 @@ describe('the zoning test', () => {
     expect(t.guidance).toMatchObject({ storeys: 8, stop: { kind: 'height', figure: { basis: 'guideline' } } });
     expect(test(HAM, 'R4', 100, 60).guidance).toBeNull();
   });
+  it('gives rules in force an answer of their own, and those under appeal another', () => {
+    // Ottawa N4B: the 14.5 m height is under appeal; its street yard is in force.
+    const t = test(OTT, 'N4B', 100, 60);
+    expect(t.stop?.figure.basis).not.toBe('draft');
+    expect(t.waiting).toEqual(expect.arrayContaining([expect.objectContaining({ label: 'Height', figure: expect.objectContaining({ value: 14.5, basis: 'draft' }) })]));
+    expect(t.draft).toMatchObject({ storeys: 4, stop: { kind: 'height', figure: { value: 14.5, basis: 'draft' } } });
+    expect(t.storeys).toBeGreaterThan(4);
+    // The person's own height stands in for the one under appeal.
+    expect(test(OTT, 'N4B', 100, 60, { own: { height: { value: 12, ruleId: 'x', basis: 'set', source: '' } } })).toMatchObject({ draft: null, stop: { kind: 'height', figure: { basis: 'set' } } });
+    expect(test(HAM, 'R4', 100, 60)).toMatchObject({ draft: null, waiting: [] });
+  });
   it('says so where no storey fits', () => expect(stopWords(test(HAM, 'R4', 100, 20))).toMatch(/No storey fits/));
 });
 

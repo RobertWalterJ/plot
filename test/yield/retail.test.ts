@@ -20,9 +20,9 @@ describe('retail capacity', () => {
     expect(own.local + area.local).toBeCloseTo(retailCapacity(courtice).base.local, 6);
     expect(area.localOwn).toBe(0);
     expect(retailCapacity({ ...courtice, competing: 2850.255 }).base.room).toBeCloseTo(5000, 2);
-    expect(retailCapacity({ ...courtice, competing: 2850.255, vacancy: 0.05 }).base.room).toBeCloseTo(5000 / 0.95, 2);
+    expect(retailCapacity({ ...courtice, competing: 2850.255, vacancy: 0.05 }).base.room).toBeCloseTo(7850.255 / 0.95 - 2850.255, 2);
     expect(retailCapacity({ ...courtice, competing: 1e6 }).base.room).toBe(0);
-    expect(retailCapacity({ ...courtice, inflow: 0.1 }).base.spending).toBeCloseTo(46_013_144.8 * 1.1, 0);
+    expect(retailCapacity({ ...courtice, inflow: 0.1 }).base.spending).toBeCloseTo(46_013_144.8 / 0.9, 0);
   });
 });
 

@@ -28,8 +28,15 @@ export interface ZoningTest {
   /** Storeys and floor (m2) that one step of the rule would add: a metre, or the step named. */
   gain: { step: string; storeys: number; floor: number } | null;
 }
-/** What the zone allows, and where the guidelines would stop the block sooner. By-laws and guidance are never mixed. */
-export interface ZoningResult extends ZoningTest { guidance: ZoningTest | null }
+/**
+ * What the rules in force allow, with the person's own entries. Rules in draft or under appeal, and guidelines, each get
+ * an answer of their own where they stop the block sooner: they are never mixed into the first.
+ */
+export interface ZoningResult extends ZoningTest {
+  draft: ZoningTest | null; guidance: ZoningTest | null;
+  /** The rules of this zone in draft or under appeal, left out of the first answer. */
+  waiting: readonly { label: string; figure: Figure }[];
+}
 
 const LABEL: Record<StopKind, string> = { height: 'Height', street: 'Setback from the street', step: 'Step-back at the street', side: 'Side yard', rear: 'Rear yard', plane: 'Angular plane beside lower homes', lotLine: 'Distance from a tower to a lot line', fsr: 'Floor space ratio', density: 'Density', lotArea: 'Lot area for each home' };
 /** The most storeys tried: a stop for the search, not a planning limit. */
@@ -47,15 +54,20 @@ function widest(land: readonly Polygon[]): number {
 }
 
 const advice = (f: Figure) => f.basis === 'guideline' || f.basis === 'suggestion';
-function run(q: TestInput, ease: Ease, seen: Map<string, { area: number; wide: number }>, guided: boolean): { storeys: number; floor: number; stop: ZoningStop | null } {
-  const { town } = q, lot = totalArea([q.block]), at = (height: number): FormScope => ({ ...q.scope, height, portionHeight: height }), of = (k: string, h: number) => townFigure(town, k, at(h));
-  const eased = (k: StopKind, v: number) => v + (ease[k] ?? 0), limit = heightLimit(town, q.scope.zone, q.scope.row, q.own), cover = of('coverage', 0);
-  const caps = ([['fsr', q.own?.fsr ?? of('fsr', 0)], ['density', of('density', 0)], ['lotArea', of('lotArea.home', 0)]] as const).flatMap(([kind, f]) => { if (!f) return []; const v = eased(kind, f.value); return [{ kind, figure: f, floor: kind === 'fsr' ? v * lot : (kind === 'density' ? (v * lot) / 10_000 : lot / v) * q.each }]; }).sort((a, b) => a.floor - b.floor);
+/** Whose figures an answer uses: those in force, those with drafts and appeals added, or all of them with guidelines. */
+type Whose = 'force' | 'draft' | 'all';
+const counted = (f: Figure, whose: Whose) => (f.basis === 'draft' ? whose !== 'force' : whose === 'all' || !advice(f));
+function run(q: TestInput, ease: Ease, seen: Map<string, { area: number; wide: number }>, whose: Whose, waiting?: Map<string, Figure>): { storeys: number; floor: number; stop: ZoningStop | null } {
+  const { town } = q, lot = totalArea([q.block]), at = (height: number): FormScope => ({ ...q.scope, height, portionHeight: height }), held = (label: string, f: Figure) => { const yes = counted(f, whose); if (!yes && f.basis === 'draft' && !waiting?.has(label)) waiting?.set(label, f); return yes; };
+  // A municipality's figure that is not counted in this answer reads as none found.
+  const of = (k: string, label: string, h: number) => { const f = townFigure(town, k, at(h)); return f && (f.basis !== 'draft' || held(label, f)) ? f : null; };
+  const eased = (k: StopKind, v: number) => v + (ease[k] ?? 0), limit = heightLimit(town, q.scope.zone, q.scope.row, q.own), cover = of('coverage', 'Lot coverage', 0);
+  const caps = ([['fsr', q.own?.fsr ?? of('fsr', LABEL.fsr, 0)], ['density', of('density', LABEL.density, 0)], ['lotArea', of('lotArea.home', LABEL.lotArea, 0)]] as const).flatMap(([kind, f]) => { if (!f) return []; const v = eased(kind, f.value); return [{ kind, figure: f, floor: kind === 'fsr' ? v * lot : (kind === 'density' ? (v * lot) / 10_000 : lot / v) * q.each }]; }).sort((a, b) => a.floor - b.floor);
   const room = (height: number, more: Ease = {}) => {
-    const held = (x: Figure) => guided || !advice(x), f = formLimits(town, at(height)), up = height > f.wall.value + 1e-6, tower = f.tall && up, less = (k: StopKind) => (ease[k] ?? 0) + (more[k] ?? 0);
-    const street = Math.max((of('setback.street', height)?.value ?? q.street), of('setback.sideStreet', height)?.value ?? 0) - less('street'), first = Math.max(of('setback.street', heightOf(1, q.shopped))?.value ?? q.street, of('setback.sideStreet', heightOf(1, q.shopped))?.value ?? 0) - less('street');
-    const front = Math.max(street, up && held(f.step) ? first + f.step.value - less('step') : 0), line = tower && held(f.lotLine) ? f.lotLine.value - less('lotLine') : 0;
-    const back = (s: TestSide) => { const k = s.rear ? 'rear' : 'side'; return Math.max((of(`setback.${k}`, height)?.value ?? q.beside) - less(k), line, s.low ? planeBack(f, height) - less('plane') : 0); };
+    const f = formLimits(town, at(height)), up = height > f.wall.value + 1e-6, tower = f.tall && up, less = (k: StopKind) => (ease[k] ?? 0) + (more[k] ?? 0);
+    const street = Math.max((of('setback.street', LABEL.street, height)?.value ?? q.street), of('setback.sideStreet', LABEL.street, height)?.value ?? 0) - less('street'), first = Math.max(of('setback.street', LABEL.street, heightOf(1, q.shopped))?.value ?? q.street, of('setback.sideStreet', LABEL.street, heightOf(1, q.shopped))?.value ?? 0) - less('street');
+    const front = Math.max(street, up && held(LABEL.step, f.step) ? first + f.step.value - less('step') : 0), line = tower && held(LABEL.lotLine, f.lotLine) ? f.lotLine.value - less('lotLine') : 0;
+    const back = (s: TestSide) => { const k = s.rear ? 'rear' : 'side'; return Math.max((of(`setback.${k}`, LABEL[k], height)?.value ?? q.beside) - less(k), line, s.low && f.plane && held(LABEL.plane, f.plane) ? planeBack(f, height) - less('plane') : 0); };
     const cut = q.sides.map((s) => Math.max(0.01, s.street ? front : back(s))), key = cut.map((v) => v.toFixed(3)).join();
     let r = seen.get(key);
     if (!r) { const land = difference([q.block], q.sides.flatMap((s, i) => bufferLine([s.a, s.b], cut[i]!))); seen.set(key, (r = { area: totalArea(land), wide: widest(land) })); }
@@ -64,16 +76,16 @@ function run(q: TestInput, ease: Ease, seen: Map<string, { area: number; wide: n
   let floor = 0;
   for (let k = 1; k <= TRIED; k++) {
     const h = heightOf(k, q.shopped);
-    if ((guided || !advice(limit)) && h > eased('height', limit.value) + 1e-6) return { storeys: k - 1, floor, stop: { kind: 'height', label: LABEL.height, figure: limit, most: true, unit: ' m', needs: h } };
+    if (held(LABEL.height, limit) && h > eased('height', limit.value) + 1e-6) return { storeys: k - 1, floor, stop: { kind: 'height', label: LABEL.height, figure: limit, most: true, unit: ' m', needs: h } };
     const r = room(h);
     if (r.wide < FORM_LEAST - 1e-3) {
       // The rule whose easing by a metre opens the floor most is the one that closed it.
       const kinds: StopKind[] = ['rear', 'side', 'plane', 'lotLine', 'street', 'step'], worth = kinds.map((kind) => ({ kind, wide: room(h, { [kind]: 1 }).wide })).sort((a, b) => b.wide - a.wide), best = worth[0]!.wide > r.wide + 0.01 ? worth[0]!.kind : 'rear';
       const suggestion: Figure = { value: best === 'street' ? q.street : q.beside, ruleId: 'design.apartment.setback', basis: 'suggestion', source: 'Plot design default' };
-      const figure = best === 'plane' ? r.f.plane! : best === 'lotLine' ? r.f.lotLine : best === 'step' ? r.f.step : of(`setback.${best}`, h) ?? suggestion;
+      const figure = best === 'plane' ? r.f.plane! : best === 'lotLine' ? r.f.lotLine : best === 'step' ? r.f.step : of(`setback.${best}`, LABEL[best], h) ?? suggestion;
       return { storeys: k - 1, floor, stop: { kind: best, label: LABEL[best], figure, most: best === 'plane', unit: best === 'plane' ? ' degrees' : ' m', needs: null } };
     }
-    const bar = r.area * Math.min(1, q.depth / r.wide), one = Math.min(bar, r.tower && (guided || !advice(r.f.plate)) ? r.f.plate.value : Infinity, cover ? (cover.value / 100) * lot : Infinity), cap = caps[0];
+    const bar = r.area * Math.min(1, q.depth / r.wide), one = Math.min(bar, r.tower && held('Largest tower floor', r.f.plate) ? r.f.plate.value : Infinity, cover ? (cover.value / 100) * lot : Infinity), cap = caps[0];
     if (cap && floor + one > cap.floor + 1e-6) return { storeys: k - 1, floor: cap.floor, stop: { kind: cap.kind, label: LABEL[cap.kind], figure: cap.figure, most: cap.kind !== 'lotArea', unit: cap.kind === 'fsr' ? '' : cap.kind === 'density' ? ' homes a hectare' : ' m\u00b2', needs: null } };
     floor += one;
   }
@@ -82,13 +94,17 @@ function run(q: TestInput, ease: Ease, seen: Map<string, { area: number; wide: n
 
 /** The first rule that stops the block growing taller or fuller, and what easing it by one step would add. */
 export function zoningTest(q: TestInput): ZoningResult {
-  const law = tested(q, false), guide = tested(q, true);
-  return { ...law, guidance: guide.stop && advice(guide.stop.figure) && guide.storeys < law.storeys ? guide : null };
+  const waiting = new Map<string, Figure>(), force = tested(q, 'force', waiting), pending = waiting.size ? tested(q, 'draft') : force, guide = tested(q, 'all');
+  const sooner = (a: ZoningTest, b: ZoningTest) => a.stop !== null && (a.storeys < b.storeys || (a.storeys === b.storeys && a.floor < b.floor - 1));
+  return {
+    ...force, draft: sooner(pending, force) ? pending : null, waiting: [...waiting].map(([label, figure]) => ({ label, figure })),
+    guidance: guide.stop && advice(guide.stop.figure) && guide.storeys < pending.storeys ? guide : null,
+  };
 }
-function tested(q: TestInput, guided: boolean): ZoningTest {
-  const seen = new Map<string, { area: number; wide: number }>(), r = run(q, {}, seen, guided);
+function tested(q: TestInput, whose: Whose, waiting?: Map<string, Figure>): ZoningTest {
+  const seen = new Map<string, { area: number; wide: number }>(), r = run(q, {}, seen, whose, waiting);
   if (!r.stop) return { ...r, gain: null };
-  const s = STEPS[r.stop.kind] ?? { by: 1, name: 'one more metre' }, more = run(q, { [r.stop.kind]: s.by }, seen, guided);
+  const s = STEPS[r.stop.kind] ?? { by: 1, name: 'one more metre' }, more = run(q, { [r.stop.kind]: s.by }, seen, whose);
   return { ...r, gain: { step: s.name === 'one more metre' && r.stop.kind !== 'height' ? 'one metre less' : s.name, storeys: Math.max(0, more.storeys - r.storeys), floor: Math.max(0, more.floor - r.floor) } };
 }
 
@@ -96,7 +112,7 @@ const n1 = (v: number) => v.toLocaleString('en-CA', { maximumFractionDigits: 2 }
 /** The result in words, for the building card and the statistics table. */
 export function stopWords(t: ZoningTest): string {
   const { stop: s, gain: g } = t;
-  if (!s) return 'No height, yard or density rule was found that stops this block.';
+  if (!s) return 'No height, yard or density rule in force was found that stops this block.';
   const asks = `${s.label.toLowerCase()}, ${s.most ? 'at most' : 'at least'} ${n1(s.figure.value)}${s.unit}`, floors = `${t.storeys} ${t.storeys === 1 ? 'storey' : 'storeys'}`;
   const first = ['fsr', 'density', 'lotArea'].includes(s.kind) ? `${asks}. It is reached after ${floors} where every floor is filled` : t.storeys ? `${asks}. ${floors} fit under it${s.needs ? `; the next would need ${n1(s.needs)} m` : ''}` : `${asks}. No storey fits`;
   const step = g ? g.step[0]!.toUpperCase() + g.step.slice(1) : '', more = g ? `about ${n0(g.floor).toLocaleString('en-CA')} m\u00b2 of floor` : '';

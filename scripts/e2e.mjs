@@ -1223,7 +1223,7 @@ try {
     check(/Building depth: /.test(floorText) && /Dead-end corridor: .*at most 6 m.*Building Code/.test(floorText), 'an apartment block shows its floor depth and corridor checks, with the Building Code named');
     check(/Zoning envelope used\d+%; about 70% is a guide/i.test(await pg.getByTestId('card-building').evaluate((e) => e.textContent)), 'an apartment block shows how much of the zoning envelope it uses');
     // Zoning: the first limit is named, a height from a zoning map stands in for the guideline, and the table lists the difference.
-    check(/First zoning limit\./.test(await pg.getByTestId('zoning-stop').innerText()), 'an apartment block names its first zoning limit');
+    check(/First zoning limit in force\./.test(await pg.getByTestId('zoning-stop').innerText()), 'an apartment block names its first zoning limit');
     await pg.getByTestId('zoning-set').evaluate((e) => { e.open = true; });
     await pg.getByTestId('building-height-most').fill('20'); await pg.getByTestId('building-height-most').blur();
     await pg.waitForFunction(() => /^Does not meet\. Height: 25\.5 m; at most 20 m/.test(document.querySelector('[data-testid="building-height"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});

@@ -2,9 +2,9 @@
  * Retail capacity: the shop floor people's spending can support, with the new homes kept apart from the surrounding
  * community (docs/METHODS.md, section 8). For each kind of goods:
  *
- *   spending kept = spend x (new people x their share kept + surrounding people x theirs) x (1 + trade from further away)
+ *   spending kept = spend x (new people x their share kept + surrounding people x theirs) / (1 - share of sales from further away)
  *   shop floor    = spending kept / sales a shop needs for each square metre
- *   room left     = (shop floor - shops already there or planned) / (1 - vacancy)
+ *   room left     = shop floor / (1 - vacancy) - all shop floor there or planned, empty units included
  *
  * Pure functions. Every rate comes from rulesets/plot-design-defaults/retail.json.
  */
@@ -42,11 +42,11 @@ export interface RetailInput {
   newPeople: number;
   /** People in the surrounding community. */
   areaPeople: number;
-  /** Everyday shop floor nearby, built or planned (m2). Null: not known, so the room left is not known either. */
+  /** Everyday shop floor nearby, built or planned, empty units included (m2). Null: not known, so the room left is not known either. */
   competing: number | null;
-  /** Trade from beyond the surrounding community, as a share of the rest. */
+  /** Share of all sales that comes from beyond the surrounding community, 0 to 1, as in shopKinds.ts. */
   inflow?: number;
-  /** Share of shop floor expected to stand empty. */
+  /** Share of all shop floor expected to stand empty, 0 to 1. */
   vacancy?: number;
   categories?: readonly RetailCategory[];
 }
@@ -67,7 +67,7 @@ export interface RetailCase {
 }
 
 function retailCase(input: RetailInput, kept: number, productivity: number): RetailCase {
-  const inflow = 1 + (input.inflow ?? 0);
+  const inflow = 1 / (1 - (input.inflow ?? 0));
   const rows = (input.categories ?? RETAIL_CATEGORIES).map((category): RetailRow => {
     const own = category.spend * input.newPeople * category.captureOwn * kept * inflow, area = category.spend * input.areaPeople * category.captureArea * kept * inflow;
     const sales = category.salesPerM2 * productivity;
@@ -77,7 +77,7 @@ function retailCase(input: RetailInput, kept: number, productivity: number): Ret
   const local = sum((r) => r.floor, true);
   return {
     rows, spending: sum((r) => r.spending), floor: sum((r) => r.floor), own: sum((r) => r.own), local, localOwn: sum((r) => r.own, true),
-    room: input.competing === null ? null : Math.max(0, local - input.competing) / (1 - (input.vacancy ?? 0)),
+    room: input.competing === null ? null : Math.max(0, local / (1 - (input.vacancy ?? 0)) - input.competing),
   };
 }
 
