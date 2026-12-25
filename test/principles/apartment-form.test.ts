@@ -149,4 +149,14 @@ describe('underground parking', () => {
     expect(drawn + told).toBeGreaterThan(0);
     expect(drawn, `${told} without a ramp`).toBeGreaterThan(0);
   }, 60_000);
+  it('draws a building at any number of storeys the person sets, and asking for more homes never gives fewer', () => {
+    for (const [w, d] of [[90, 65], [120, 80]] as const) for (const storeys of [6, 12]) {
+      const fit = [60, 200, 600].map((n) => apartmentBlock(input(make(w, d), n, { building: { storeys } })));
+      expect(fit.every(Boolean), `${w}x${d}, ${storeys} storeys`).toBe(true);
+      fit.reduce((a, b) => { expect(b!.homes).toBeGreaterThanOrEqual(a!.homes); return b; });
+      // More than the block holds: the most that fits is drawn, and the shortfall is said.
+      expect(fit[2]!.homes).toBeLessThan(600);
+      expect(fit[2]!.notes.join(' ')).toMatch(/The block has room for|storeys drawn, not/);
+    }
+  }, 60_000);
 });

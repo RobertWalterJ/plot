@@ -150,7 +150,7 @@ export function parkingRates(q: Pick<ApartmentInput, 'params' | 'town' | 'homes'
 const BESIDE = 1;
 
 /** Lay an apartment block out. Null where the block is on no street, or no building fits with its parking. */
-export function apartmentBlock(q: ApartmentInput): ApartmentPlan | null {
+function layApartments(q: ApartmentInput): ApartmentPlan | null {
   const asked = q.edit?.waste;
   if (!q.waste || !q.serviceTown || asked === 'outside') return flatsWith(q, false);
   // Containers belong in the building. They go outside where its ground floor has no room for them, or the truck bay beside it costs homes an enclosure would not.
@@ -455,6 +455,34 @@ function layFlats(q: ApartmentInput, slot: number, indoors: boolean): ApartmentP
   if (q.edit?.spaces !== undefined && best.stalls.length < best.surfaceNeeded) best.notes.push(`${best.stalls.length} parking spaces, fewer than the ${best.surfaceNeeded} the homes and shops need${below ? ' at the surface' : ''}.`);
   if (best.homes < q.homes && !best.notes.length) best.notes.push(`The block has room for ${best.homes} homes${q.edit?.spaces === undefined ? ` with ${below ? 'underground' : 'surface'} parking` : ''}, short of ${q.homes}.`);
   if (best.shops < q.shops * 0.98) best.notes.push(`The ground floor at the street has room for ${Math.round(best.shops)} m\u00b2 of shops, short of ${Math.round(q.shops)} m\u00b2.`);
+  return best;
+}
+
+/** Numbers of homes tried where the number asked for does not fit the storeys the person set: the same steps whatever was asked, so asking for more never gives fewer. Search settings. */
+const TRY_FROM = 8, TRY_STEP = 1.15;
+
+/**
+ * One apartment block. Where the person sets the storeys and asks for more homes than fit, the building is laid out for
+ * the most that do, so asking for more never loses the building. Where that height fits nowhere, fewer storeys are drawn.
+ */
+export function apartmentBlock(q: ApartmentInput): ApartmentPlan | null {
+  const first = layApartments(q), set = q.building?.storeys;
+  if (!set || (first && first.homes >= q.homes)) return first;
+  let best = first;
+  // No more homes than floors over the whole block would hold.
+  const most = Math.min(q.homes - 1, (polygonArea(q.block) * set * q.efficiency) / q.averageUnitArea);
+  for (let k = Math.floor(Math.log(most / TRY_FROM) / Math.log(TRY_STEP)); k >= 0; k--) {
+    const homes = Math.round(TRY_FROM * TRY_STEP ** k);
+    if (homes <= (best?.homes ?? 0)) break;
+    const r = layApartments({ ...q, homes });
+    if (r && r.homes > (best?.homes ?? 0)) best = r;
+  }
+  if (!best) {
+    const { storeys: _, ...building } = q.building!, r = layApartments({ ...q, building });
+    if (r) r.notes.push(`${r.storeys} storeys drawn, not ${set}: a building of ${set} storeys does not fit this block with its yards and parking.`);
+    return r;
+  }
+  if (best !== first && !best.notes.some((n) => n.startsWith('The block has room for'))) best.notes.push(`The block has room for ${best.homes} homes at ${best.storeys} storeys, short of ${q.homes}.`);
   return best;
 }
 

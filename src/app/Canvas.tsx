@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTurnShown } from './turnRun.ts';
-import { Circle, Layer, Line, Shape, Stage } from 'react-konva';
+import { Circle, Group, Layer, Line, Shape, Stage, Star, Text } from 'react-konva';
 import type Konva from 'konva';
 import { pointInRing, type Pt } from '../geometry/index.ts';
 import { bindingFor, moveStreetNode, planTypes } from './docmodel.ts';
@@ -11,6 +11,10 @@ import { isGeoreferenced } from '../geo/crs.ts';
 import { drawCandidates, drawReference } from './drawSurvey.ts';
 import { drawConstraints } from './drawConstraints.ts';
 import { drawAccessPoints, drawLotLineRoles } from './drawAccess.ts';
+import { centreName, planCentres } from './centres.ts';
+import { drawWalkArea } from './drawCentres.ts';
+import { walkArea } from '../principles/centres.ts';
+import { snapToGraph } from '../principles/network.ts';
 import { suggestAccess } from './access.ts';
 import { effectiveChoice } from '../survey/state.ts';
 import { drawDrawing } from './drawDrawing.ts';
@@ -222,6 +226,12 @@ export function Canvas() {
     set(m.points.length >= 3 && same(first) ? { ...m, closed: true, done: true } : { ...m, points: [...m.points, p] });
   };
 
+  // Neighbourhood centres: markers to drag, and the walk to them where it is asked for.
+  const showWalkArea = useUi((s) => s.showWalkArea);
+  const [movedCentre, setMovedCentre] = useState<{ i: number; at: Pt } | null>(null);
+  const centres = useMemo(() => (step >= 3 && !sub.fabricStale ? planCentres(doc, sub.roads, sub.fabric) : null), [step, doc, sub.roads, sub.fabric, sub.fabricStale]);
+  const centresAt = useMemo(() => centres?.centres.map((c, i) => (movedCentre?.i === i ? movedCentre.at : c.at)) ?? [], [centres, movedCentre]);
+  const walkLines = useMemo(() => (centres && (showWalkArea || movedCentre) ? centresAt.flatMap((p) => walkArea(centres.graph, p, centres.walk)) : []), [centres, centresAt, showWalkArea, movedCentre]);
   const busyTool = !!(drawing || streetDraft || placingStation || placingAccess || placingBlock || placeMap || gis);
   /** Right-click or press and hold: pick what is under the pointer and offer what can be done with it. */
   const openMenu = (clientX: number, clientY: number) => {
@@ -442,6 +452,7 @@ export function Canvas() {
                   } : undefined,
                   selectedStall: selection.stall,
                 });
+                if (walkLines.length && !gis && !drawing && !sheetDrawing) drawWalkArea(g, walkLines, view, '#2f8f5b');
                 if (showReference && !gis) drawReference(g, doc.reference, view);
                 if (!gis && !drawing && !sheetDrawing && (doc.accessPoints.length || accessSuggestions.length)) drawAccessPoints(g, doc.accessPoints, accessSuggestions, view, { ink: INK, accent: RED, bg: BG });
                 if (subMode && !gis && !drawing && !sheetDrawing && (doc.grading.lid.length || lidPlaces.length)) drawLid(g, doc.grading.lid, lidPlaces, view, { ink: INK, bg: BG, water: '#2f7fa8' });
@@ -574,6 +585,31 @@ export function Canvas() {
                 />
               );
             }))}
+            {centres && !drawing && !busyTool && centres.centres.map((c, i) => {
+              const p = worldToScreen(centresAt[i]!, view);
+              return (
+                <Group
+                  key={`c${c.at.x},${c.at.y}`} x={p.x} y={p.y} draggable={!c.block}
+                  onMouseDown={(e) => { e.cancelBubble = true; }}
+                  onDragMove={(e) => {
+                    const on = snapToGraph(centres.graph, screenToWorld(e.target.position(), view));
+                    if (!on) return;
+                    e.target.position(worldToScreen(on.at, view));
+                    setMovedCentre({ i, at: on.at });
+                  }}
+                  onDragEnd={() => {
+                    if (movedCentre) useStore.getState().setCentres({ own: centres.centres.flatMap((x, k) => (x.block ? [] : [k === movedCentre.i ? movedCentre.at : x.at])) });
+                    setMovedCentre(null);
+                  }}
+                  onMouseEnter={(e) => { e.target.getStage()!.container().style.cursor = c.block ? 'default' : 'move'; }}
+                  onMouseLeave={(e) => { e.target.getStage()!.container().style.cursor = 'default'; }}
+                >
+                  <Circle radius={12} fill={c.floor > 0 ? INK : BG} stroke={c.floor > 0 ? BG : INK} strokeWidth={2} />
+                  <Star numPoints={5} innerRadius={3.2} outerRadius={7.5} fill={c.floor > 0 ? BG : INK} listening={false} />
+                  <Text text={centreName(centres, i)} x={16} y={-6} fontSize={12} fontStyle="bold" fill={INK} stroke={BG} strokeWidth={4} fillAfterStrokeEnabled listening={false} />
+                </Group>
+              );
+            })}
             {streetDraft && (() => {
               const last = streetDraft[streetDraft.length - 1];
               let path = streetDraft;

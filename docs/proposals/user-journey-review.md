@@ -1,4 +1,6 @@
-# User journey review (2026-12-23, proposal, not decided)
+# User journey review (2026-12-23)
+
+**Decided 2026-12-25:** one project, three scales (community, lots, block). The rest is still a proposal.
 
 Read from the app, step by step, on the Sample suburb with four planned blocks. Compared with the journey in SPEC section 24.
 

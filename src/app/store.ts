@@ -335,6 +335,7 @@ interface Store {
   updateBrief: (id: string, patch: Partial<Omit<BriefItem, 'id'>>) => void;
   removeBrief: (id: string) => void;
   setNearbyHomes: (n: number) => void;
+  setCentres: (patch: Partial<Doc['centres']>) => void;
   setNearbyShops: (m2: number | null) => void;
   /** Shares behind shops by kind, in percent; null goes back to the studies'. */
   setShopRates: (patch: Partial<Pick<Doc, 'shopShare' | 'shopTrade'>>) => void;
@@ -772,6 +773,7 @@ export const useStore = create<Store>((set, get) => ({
   removeBrief: (id) => { get().run('Remove block', removeItem(get().doc, id), `brief-remove:${id}`); set({ selection: {} }); },
   setNearbyHomes: (n) => get().run('Homes nearby', { nearbyHomes: Math.max(0, Math.round(n) || 0) }, 'nearby-homes'),
   setTurning: (patch) => get().run('Vehicle turning settings', { turning: cleanTurning({ ...get().doc.turning, ...patch }) }, 'turning'),
+  setCentres: (patch) => get().run('Centres', { centres: { ...get().doc.centres, ...patch } }, `centres:${Object.keys(patch).join(',')}`),
   setNearbyShops: (m2) => get().run('Shops nearby', { nearbyShops: m2 !== null && m2 >= 0 ? m2 : null }, 'nearby-shops'),
   setShopRates: (patch) => get().run('Shops by kind', patch, `shop-rates:${Object.keys(patch)[0]}`),
   placeBrief: () => {

@@ -16,6 +16,7 @@ import { More } from './More.tsx';
 import { ParamsPanel } from './ParamsPanel.tsx';
 import type { FabricResult } from '../subdivide.ts';
 import { BlocksPanel } from './BlocksPanel.tsx';
+import { CentresPanel } from './CentresPanel.tsx';
 import { HouseStyles, PatternChips, PatternCurves, PatternGrid } from './PatternPanel.tsx';
 import { PrinciplesPanel } from './PrinciplesPanel.tsx';
 import { ReliefPanel } from './ReliefPanel.tsx';
@@ -33,6 +34,7 @@ import { LidPanel } from './LidPanel.tsx';
 import { TerrainControls } from './TopoPanel.tsx';
 import { SurveyCheckPanel } from './SurveyPanels.tsx';
 import { designReview } from '../designReview.ts';
+import { planCentres, walkScore } from '../centres.ts';
 import { LAND_LABELS, landFill, pavementFill } from '../drawSub.ts';
 import { colours } from '../theme.ts';
 import { RIRO_ONLY_NOTE, riroOnly, SINGLE_ACCESS_NOTE, singleAccess } from '../access.ts';
@@ -233,6 +235,7 @@ export function LayoutCard() {
             <>
               <StreetsPanel />
               <section className="panel" aria-label="Pattern"><h2>Pattern</h2><PatternChips /><PatternCurves /></section>
+              <CentresPanel />
               <BlocksPanel />
               <More id="layout-mix" label="Housing mix">
                 <HouseStyles />
@@ -328,6 +331,31 @@ function DesignReviewList() {
   );
 }
 
+/** How the plan walks: what homes can reach on foot, and how direct the way is. Worked out only while it is open. */
+function WalkScore() {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="quiet" data-testid="walk-score" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary data-testid="walk-score-open">Walking</summary>
+      {open && <WalkScoreList />}
+    </details>
+  );
+}
+
+function WalkScoreList() {
+  const doc = useStore((s) => s.doc), fabric = useStore((s) => s.sub.fabric), roads = useStore((s) => s.sub.roads);
+  const rows = useMemo(() => (fabric && roads ? walkScore(doc, fabric, roads.bulbs.map((b) => ({ centre: b.centre, radius: b.fittedStreetLineRadius })), planCentres(doc, roads, fabric)) : []), [doc, fabric, roads]);
+  if (!rows.length) return <p className="muted small">Lay out streets and lots first.</p>;
+  return (
+    <>
+      <p className="muted small">Homes within a 400 m walk along streets and paths, about five minutes. These are measures, not by-law checks.</p>
+      <ul className="review" data-testid="walk-score-list">
+        {rows.map((r) => <li key={r.id} data-id={r.id} data-ok={r.ok === false ? '0' : '1'}>{r.label}: <strong>{r.value}</strong>{r.note ? <span className="muted">{` ${r.note}`}</span> : null}</li>)}
+      </ul>
+    </>
+  );
+}
+
 function CheckBody() {
   const mode = useStore((s) => s.doc.mode);
   if (mode !== 'subdivision') {
@@ -347,6 +375,7 @@ function CheckBody() {
       <SingleAccessNote />
       <SurveyCheckPanel />
       <MixGap />
+      <WalkScore />
       <DesignReview />
       <ReliefPanel />
       <details className="quiet" data-testid="all-figures-details">

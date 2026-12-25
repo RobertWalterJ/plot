@@ -151,6 +151,8 @@ interface Ui extends Saved {
   /** Ids to mark with the selection outline (the places of a ledger row). */
   highlight: string[];
   why: WhyTarget | null;
+  /** The walk to the neighbourhood centres, drawn on the plan. */
+  showWalkArea: boolean;
   terrainView: TerrainView;
   /** Suggested places for low impact development shown on the plan. */
   lidPlaces: boolean;
@@ -230,6 +232,7 @@ export const useUi = create<Ui>((set, get) => ({
   toast: '',
   highlight: [],
   why: null,
+  showWalkArea: false,
   terrainView: defaultTerrainView(),
   lidPlaces: false,
   turn: null,

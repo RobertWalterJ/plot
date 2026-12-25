@@ -153,6 +153,15 @@ export interface RefLayer {
   points: Pt[];
 }
 
+export interface CentreSettings { on: boolean; own: Pt[] | null; shops: number | null; goal: number | null }
+
+/** Centres of a saved project. One saved before centres existed opens with them off, so nothing on it changes. */
+function cleanCentres(r: Partial<CentreSettings> | undefined): CentreSettings {
+  if (!r || typeof r !== 'object') return { on: false, own: null, shops: null, goal: null };
+  const number = (v: unknown, least: number, most: number) => (typeof v === 'number' && v >= least && v <= most ? v : null), shops = number(r.shops, 0, 50);
+  return { on: r.on === true, own: Array.isArray(r.own) ? r.own.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).map((p) => ({ x: p.x, y: p.y })) : null, shops: shops === null ? null : Math.round(shops), goal: number(r.goal, 1, 100) };
+}
+
 export interface LotMix { typologies: Typology[]; mixBasis: MixBasis }
 
 /** The saved, undoable part of a project. */
@@ -191,6 +200,8 @@ export interface Doc {
   nearbyHomes: number;
   /** Everyday shop floor nearby, built or planned (m2). Null: not known, which is not the same as none. */
   nearbyShops: number | null;
+  /** Neighbourhood centres shown on the plan. `own`: the person's places, in place of Plot's; `shops`: how many have shops, where the person says; `goal`: percent of homes within the walk. */
+  centres: CentreSettings;
   /** Shops by kind: share of their shopping residents do here, and share of sales from outside, in percent. Null: the middle share of the studies, and none from outside. */
   shopShare: number | null;
   shopTrade: number | null;
@@ -283,6 +294,7 @@ export const freshDoc = (): Doc => ({
   planned: [],
   nearbyHomes: 0,
   nearbyShops: null,
+  centres: { on: true, own: null, shops: null, goal: null },
   shopShare: null,
   shopTrade: null,
   turning: {},
@@ -324,6 +336,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.openSpace = sanitiseOpenSpace(r.openSpace);
   merged.brief = sanitiseBrief(r.brief);
   merged.planned = sanitisePlanned(r.planned);
+  merged.centres = cleanCentres(r.centres);
   merged.nearbyShops = typeof r.nearbyShops === 'number' && r.nearbyShops >= 0 ? r.nearbyShops : null;
   for (const [k, most] of [['shopShare', 100], ['shopTrade', 90]] as const) merged[k] = typeof r[k] === 'number' && r[k] >= 0 && r[k] <= most ? r[k] : null;
   merged.nearbyHomes = typeof r.nearbyHomes === 'number' && r.nearbyHomes > 0 ? Math.round(r.nearbyHomes) : 0;

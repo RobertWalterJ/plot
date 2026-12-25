@@ -258,6 +258,20 @@ What a town has is not what its residents need: a centre that serves the country
 
 **Limits.** It tests the block, not the building drawn, so it leaves out parking, loading, landscaping and the homes asked for. Floor gained is about right for a simple block and less so for an odd shape. Side and rear yards assume windows face the lot line. It is a planning check, not a zoning review by the municipality.
 
+## 14. Neighbourhood centres and walking
+
+**What it answers:** where centres would serve the most homes, how many can have shops, and how direct the walks are. Code: `src/principles/centres.ts`, `src/app/centres.ts`. Settings and sources: `rulesets/plot-design-defaults/neighbourhood.json`.
+
+1. **Walks** follow the street and walkway lines. Each home joins the network at the nearest line. Sidewalks, crossings and slopes are not counted.
+2. **Places tried** are every 40 m along the streets. The first centre goes where the most homes are within 400 m, giving up to 8% of homes for a place on a main street. Each further one goes where it adds the most homes, then all are moved in turn until none improves.
+3. **It stops** at the goal (67%), or when one more would add under 10% of homes.
+4. **Shops:** the everyday floor the homes support (section 8) goes to the main centre first. Another centre gets shops only if its share is at least 300 m² and the main centre keeps 1,000 m². The rest are local squares. A number set by the person replaces this, and Plot says when that is more than the homes support. Shop blocks already on the plan count as centres, with their own floor.
+5. **Small sites:** no centre is proposed where one walk covers the goal and the homes support less than 300 m².
+6. **What holds the share back:** homes within 400 m in a straight line but not on foot point to indirect streets; homes beyond 400 m even in a straight line point to distance and density.
+7. **Walk against a straight line:** the middle value for trips of 200 to 800 m from 60 evenly spread homes to all others.
+
+**Limits:** it does not know shops, parks or stops outside the site unless they are entered. The floor supported is an estimate with a wide range (section 1).
+
 ## Adding a method
 
 State the question, the formula, each value with its source, a worked example, what is left out, and the open question number. A test should repeat the worked example.

@@ -35,7 +35,7 @@ describe('zoning figures read from the by-laws', () => {
     expect(townFigure(HAM, 'setback.rear', at('C4', 39, { low: true }))!.value).toBe(20);
     expect(townFigure(HAM, 'setback.side', at('TOC4', 23, { low: true }))!.value).toBe(29.5);
   });
-  it('never picks a mapped or draft zone by itself', () => {
+  it('never picks a mapped zone by itself', () => {
     expect(apartmentZones(HAM).filter((z) => picksZone(HAM, z))).toEqual(['R3', 'R4', 'R4a']);
     for (const t of [RH, OTT]) expect(apartmentZones(t).some((z) => picksZone(t, z))).toBe(false);
   });
@@ -45,11 +45,16 @@ describe('zoning figures read from the by-laws', () => {
     expect(formLimits(RH, { zone: 'RHC', row: 36, height: 24, portionHeight: 24, homes: 200 }).tall).toBe(false);
     expect(towerAreas(OTT)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
     const o = (area?: string) => formLimits(OTT, { zone: 'N6D', row: 26, height: 45, portionHeight: 45, homes: 200, ...(area ? { area } : {}) });
-    expect(o('A')).toMatchObject({ apart: { value: 15, basis: 'by-law' }, lotLine: { value: 7.5, basis: 'draft' } });
+    expect(o('A')).toMatchObject({ apart: { value: 15, basis: 'by-law' }, lotLine: { value: 7.5, basis: 'by-law' } });
+    // One area's figure is under appeal, and only that one is held back from failing a design.
+    expect(o('B').lotLine).toMatchObject({ value: 10, basis: 'draft', source: expect.stringContaining('under appeal') });
     // Not found for Area D, so a guideline stands in, and says so.
     expect(o('D').lotLine.basis).toBe('guideline');
     expect(o().apart.basis).toBe('guideline');
-    expect(townFigure(OTT, 'height.max', at('N4B', 10))).toMatchObject({ value: 14.5, basis: 'draft' });
+    expect(townFigure(OTT, 'height.max', at('N4B', 10))).toMatchObject({ value: 14.5, basis: 'draft', source: expect.stringContaining('under appeal') });
+    expect(townFigure(OTT, 'setback.street', at('N4B', 10))).toMatchObject({ value: 4.5, basis: 'by-law' });
+    expect(townFigure(OTT, 'setback.rear', at('N5D', 20))).toMatchObject({ value: 7.5, basis: 'draft' });
+    expect(townFigure(OTT, 'building.width', at('N5E', 20))).toMatchObject({ value: 22, basis: 'by-law' });
   });
   it('lets 15 m stand in the Richmond Hill plane, then measures it from 10 m up', () => {
     const f = formLimits(RH, { zone: 'RHC', row: 36, height: 60, portionHeight: 60, homes: 200 });

@@ -1367,6 +1367,25 @@ try {
       await pg.screenshot({ path: `${SHOTS}/p7c-L.png` });
       const n = Number(await pg.getByTestId('strip-lots').textContent());
       check(n > 60, `the L-shaped site with two access points gets a network and lots (${n})`);
+      // Centres: off on a project saved before them; switched on, the person can add one and take it away. No lot changes.
+      check(!(await pg.getByTestId('centres-on').isChecked()), 'centres are off on a project saved before them');
+      await pg.getByTestId('centres-on').check();
+      await pg.getByTestId('centres-why').waitFor();
+      if (!(await pg.getByTestId('centres-list').count())) { await pg.getByTestId('centres-add').click(); await pg.getByTestId('centres-list').waitFor(); }
+      const rowsNow = () => pg.locator('[data-testid="centres-list"] li').count(), had = await rowsNow();
+      await pg.getByTestId('centres-add').click();
+      await pg.waitForFunction((k) => document.querySelectorAll('[data-testid="centres-list"] li').length === k + 1, had, { timeout: 10000 }).catch(() => {});
+      check((await rowsNow()) === had + 1, `Add a centre adds one (${had} to ${await rowsNow()})`);
+      await pg.getByTestId('centres-walk').check();
+      await pg.waitForTimeout(300);
+      await pg.screenshot({ path: `${SHOTS}/centres-L.png` });
+      await pg.locator('[data-testid="centres-list"] li button').last().click();
+      check((await rowsNow()) === had, 'Remove takes one away');
+      await pg.getByTestId('step-4').click();
+      await pg.getByTestId('walk-score-open').click();
+      const walked = await pg.getByTestId('walk-score-list').innerText();
+      check(/straight line/.test(walked) && /None marked/.test(walked), `Check shows how the plan walks (${walked.replace(/\s+/g, ' ').slice(0, 120)})`);
+      check(Number(await pg.getByTestId('strip-lots').textContent()) === n, 'centres change no lot');
       check(errs.length === 0, `no console errors on the L-shaped site ${errs.join(' | ')}`);
       await ctx.close();
     }

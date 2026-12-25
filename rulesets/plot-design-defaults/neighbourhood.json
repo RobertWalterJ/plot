@@ -1,0 +1,103 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/neighbourhood",
+  "name": "Plot design defaults: neighbourhood structure",
+  "jurisdiction": "None: design guidance and Plot's own suggestions, not a standard for the site's municipality",
+  "document": "Plot docs/proposals/neighbourhood-structure.md",
+  "sourceVersion": "December 2026. See rulesets/OPEN_QUESTIONS.md item Y61.",
+  "review": "Used to propose centres and to describe how a plan walks. Nothing here is a violation.",
+  "rules": [
+    {
+      "id": "design.neighbourhood.walk",
+      "title": "Walk to a centre",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Ottawa, Urban Design Guidelines for New Neighbourhoods",
+        "clause": "1.2, guideline 6",
+        "text": "Homes are within 400 metres of transit and other destinations along collector streets. The North Oakville East Secondary Plan, 7.5.12 a), puts a centre about a five minute walk from most of each neighbourhood.",
+        "url": "https://documents.ottawa.ca/sites/default/files/urban_design_new_neighbourhood_en.pdf"
+      },
+      "status": "open-question",
+      "value": 400
+    },
+    {
+      "id": "design.neighbourhood.share",
+      "title": "Goal for homes within that walk of a centre",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot suggestion",
+        "clause": "neighbourhood structure",
+        "text": "Two thirds. North Oakville says most, with no number. It is a goal to report against: the shops people support come first, and it never adds shop floor."
+      },
+      "status": "open-question",
+      "value": 67
+    },
+    {
+      "id": "design.neighbourhood.gain",
+      "title": "Least share of homes one more centre must bring within the walk",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot suggestion",
+        "clause": "neighbourhood structure",
+        "text": "No published value found. Below this a further centre adds little."
+      },
+      "status": "open-question",
+      "value": 10
+    },
+    {
+      "id": "design.neighbourhood.busy",
+      "title": "Homes given up for a place on a main street",
+      "unit": "percent",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot suggestion",
+        "clause": "neighbourhood structure",
+        "text": "Shops do better where people already pass. A place on a main street is taken over a quieter one that reaches up to this much more of the homes."
+      },
+      "status": "open-question",
+      "value": 8
+    },
+    {
+      "id": "design.neighbourhood.detour",
+      "title": "Longest reasonable walk against the straight line",
+      "unit": "ratio",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot suggestion",
+        "clause": "walking and cycling",
+        "text": "No municipal value found. Eight Ontario neighbourhoods measured from open street data run from 1.36 to 1.74 along streets."
+      },
+      "status": "open-question",
+      "value": 1.5
+    },
+    {
+      "id": "design.neighbourhood.trip.min",
+      "title": "Shortest trip measured, straight line",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot suggestion",
+        "clause": "walking and cycling",
+        "text": "The range used to measure the Ontario neighbourhoods."
+      },
+      "status": "open-question",
+      "value": 200
+    },
+    {
+      "id": "design.neighbourhood.trip.max",
+      "title": "Longest trip measured, straight line",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot suggestion",
+        "clause": "walking and cycling",
+        "text": "The range used to measure the Ontario neighbourhoods."
+      },
+      "status": "open-question",
+      "value": 800
+    }
+  ]
+}

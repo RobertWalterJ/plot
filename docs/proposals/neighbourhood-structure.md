@@ -1,4 +1,11 @@
-# Neighbourhood structure (2026-12-25, proposal, not decided)
+# Neighbourhood structure (2026-12-25)
+
+**Approved 2026-12-25**, with these decisions:
+1. One project, three scales: community, lots, block.
+2. Plot proposes centres and parks on new large sites. One switch turns them off, and saved projects open with it off.
+3. Two thirds of homes within a 400 m walk of a centre is an adjustable **goal**, not a driver. **The shops people support limit how many centres have shops**, unless the person asks for more. The share is a result of that and of other things: how direct the streets are, how dense the homes near a centre are, the shape of the site, and the transit stops, parks and shops around it. Plot measures the share and says what holds it back.
+
+Steps 1 and 2 are built (SPEC section 14). Each later step is shown before the next begins.
 
 How Plot should set out a neighbourhood before it draws streets and lots: centres, parks, a green route, walking and cycling, and public places. It joins four open items: the scales proposal (user-journey-review.md), the park system (SPEC 22), the design gaps (research/design-gaps.md, 1 to 5, 15 to 18 and 21) and shop location advice.
 
