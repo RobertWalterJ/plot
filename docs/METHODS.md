@@ -216,35 +216,35 @@ Example: a vehicle with a 6.69 m wheelbase and 37.4 degrees of steering turns in
 
 | Step | Where the number comes from |
 |---|---|
-| Floor for each resident | Seven studies, shown from lowest to highest: Arnprior (Tate, 2026), Caledon and Meaford (Parcel, 2026 and 2024), Hamilton, Bradford and Mississauga (urbanMetrics, 2022 and 2023) and Orillia (urbanMetrics, 2021) |
-| Share bought locally | The middle of the figures in five of those studies, by kind, until the person enters one share for all. They are the consultants' judgement, not a standard |
+| Floor for each resident | Planning rates in fifteen Ontario studies, 2019 to 2026, shown from lowest to highest. A planning rate is a consultant's judgement, never a rule |
+| Share bought locally | The middle of the figures in those studies, by kind, until the person enters one share for all. Also judgement |
 | Sales from outside | None, until the person enters a share. Plot does not estimate it |
-| Size of a typical store | Convenience, specialty food and supermarkets from Waterloo (Tate, 2023); pharmacies, restaurants and hair and beauty from the United States, 2008 |
+| Size of a shop | The middle size of the shops listed in two inventories: Strathroy-Caradoc (Watson, 2021) and, for food, Waterloo (Tate, 2023). Where a kind has two sorts, such as fast food and cafes, both are used. Banks stand for the office kind, dentists and clinics for health |
 
-**What Plot says.** *Supported*: the low estimate holds one typical store. *Possible*: the high estimate holds one with the trade from outside the person entered, or the middle of the studies' where none was. *Too few people*: neither. Where no store size was found (health, banks, liquor), the floor is shown with no judgement. A kind with no local share is blank.
+**What Plot says.** *Supported*: the low estimate holds one typical store. *Possible*: the high estimate holds one with the trade from outside the person entered, or the middle of the studies' where none was. *Too few people*: neither. Where no store size was found, the floor is shown with no judgement. A kind with no local share is blank.
 
 **Fit.** A store fits where one building's shop floor is at least the smaller typical store. Many small shops do not add up to a large one.
 
 **Worked example.** Meaford, supermarkets: 32,450 people x 3.5 sq ft x 65% / 80% = 92,300 sq ft. The study then takes off 58,500 sq ft of existing stores, which leaves 33,800.
 
-**General table.** `docs/data/shop-floor-per-person.csv` holds every figure read, in square feet and square metres, with its source, page and link: the planning rates above, and the floor measured in towns. Each study's kinds add up to the total it prints.
+**General table.** `docs/data/shop-floor-per-person.csv` holds 438 figures, in square feet and square metres, with the source, page and link, and says which ones Plot uses and why not. Planning rates and measured floor are kept apart, on the panel too.
 
-| Measured: all shops and services, sq ft a person | |
-|---|---|
-| Mississauga, Erin Mills (vacant space included) | 36.7 |
-| Bolton | 40.6 |
-| The Blue Mountains | 42.9 |
-| North Perth | 43.5 |
-| Oakville (South Oakville alone: 71) | 48 |
-| Alliston | 52.5 |
-| Strathroy | 54 |
-| Arnprior | 66.3 |
+| Sq ft a person: low, middle, high (places) | Planning rate | Measured |
+|---|---|---|
+| Supermarkets | 3.0, 3.5, 3.6 (11) | 3.3, 4.1, 5.1 (9) |
+| Convenience and specialty food | 0.8, 1.5, 2.0 (13) | 0.7, 1.3, 3.8 (10) |
+| Beer, wine and liquor | 0.4, 0.5, 1.0 (11) | 0.4, 0.5, 1.3 (9) |
+| Pharmacy and personal care | 1.0, 1.5, 2.0 (13) | 0.9, 1.3, 3.5 (10) |
+| Restaurants and bars | 3.0, 3.5, 5.2 (14) | 2.7, 4.4, 8.0 (10) |
+| Hair, beauty and laundry | 1.5, 2.0, 2.5 (15) | 1.0, 1.6, 4.9 (10) |
+| Banks, insurance, legal and real estate | 1.0, 2.0, 2.9 (13) | 0.8, 1.7, 5.4 (9) |
+| Health and social services | 1.5, 1.5, 3.7 (14) | 1.6, 2.9, 6.7 (9) |
 
-What a town has is not what its residents need: a centre that serves the country round it has more. Plot therefore uses the planning rates (30 to 38.5 sq ft in all) and not the measured ones.
+What a town has is not what its residents need: a centre that serves the country round it has more. Plot therefore sizes by the planning rates and only shows the measured floor. The middle values mix years and trade areas, so they give scale and no more.
 
-**Kinds are not cut the same way in every study.** Hamilton and Bradford put entertainment under other services, and Orillia puts insurance and real estate there, so those rows are left out for those towns. Mississauga and Orillia list only the kinds that suit a neighbourhood centre.
+**Not used, and marked so in the table.** Two Kitchener station areas that draw a whole region (Fairway and Sportsworld). A second copy of the Bolton inventory. Forecasts for 2031 and 2036. Rows where a study cuts the kinds differently: entertainment counted with other services, department stores counted apart, or other shops split over several rows. The totals of some studies do not equal their rows, so Plot uses rows only.
 
-**Cross-check.** Everyday kinds together come to 8.2 to 13.0 sq ft a person after the local share. Section 1 uses 9, from two other studies, so it stays as it is.
+**Cross-check.** Everyday kinds together come to 8.2 to 15.2 sq ft a person after the local share. Section 1 uses 9, from two other studies, so it stays as it is.
 
 **Left out.** Existing shops by kind (only their total is entered, in section 8), incomes, jobs nearby, online shopping, and ceiling height, kitchens and docks for each kind. People two sites share are counted in both. Open question Y59.
 

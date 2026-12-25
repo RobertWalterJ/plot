@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { SHOP_KIND_RULES, shopKinds, type KindDemand } from '../../yield/index.ts';
+import { SHOP_KINDS, SHOP_KIND_RULES, shopKinds, type KindDemand, type Spread } from '../../yield/index.ts';
 import { shopSpaces } from '../shopSpaces.ts';
 import { useStore } from '../store.ts';
 import type { PlacedBrief } from '../subdivide.ts';
@@ -12,13 +12,16 @@ const span = ([a, b]: readonly [number, number]) => (about(a) === about(b) ? abo
 function verdict({ kind, level, shops, fits }: KindDemand): string {
   if (level === null) return 'Local share not found. Enter one above.';
   if (level === 'size-not-found') return 'Typical shop size not found';
-  const us = kind.us ? ' (US size)' : '', least = `${n0(kind.store![0])} m\u00b2${us}`;
-  if (level === 'few') return `Too few people for one shop of ${least}`;
+  const [small, large] = kind.store!.map(n0) as [string, string], least = `${small} m\u00b2`;
+  if (level === 'few') return `Too few people for one ${kind.one} of ${least}`;
   const room = fits === false ? ` No shop space drawn is that large.` : fits ? ' Fits a shop space drawn.' : '';
-  if (level === 'possible') return `Possible: the high estimate with trade from outside reaches one shop of ${least}.${room}`;
+  if (level === 'possible') return `Possible: the high estimate with trade from outside reaches one ${kind.one} of ${least}.${room}`;
   const [a, b] = shops!;
-  return `Supported: ${a === b ? a : `${a} to ${b}`} ${b === 1 ? 'shop' : 'shops'} of ${n0(kind.store![0])} to ${n0(kind.store![1])} m\u00b2${us}.${room}`;
+  return `Supported: ${a === b ? a : `${a} to ${b}`} ${kind.one}${b === 1 ? '' : 's'} of ${small === large ? small : `${small} to ${large}`} m\u00b2.${room}`;
 }
+
+const f1 = (v: number) => v.toLocaleString('en-CA', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const spread = (s: Spread | null) => (s ? <>{f1(s.low)} to {f1(s.high)}<br /><span className="muted">middle {f1(s.middle)}, {s.places} places</span></> : 'not found');
 
 /** What the people on the site and nearby support, by kind of business, and whether the shop spaces drawn can hold it (docs/METHODS.md, section 12). */
 export function ShopKinds({ people, blocks, floor }: { people: number; blocks: readonly PlacedBrief[]; floor: number }) {
@@ -48,9 +51,16 @@ export function ShopKinds({ people, blocks, floor }: { people: number; blocks: r
           <tr data-testid="shop-kind-rest"><td><strong>All other kinds</strong><br /><span className="muted">Usually in larger centres</span></td><td className="num">{span(r.other)}</td></tr>
         </tbody>
       </table>
-      <p className="muted small">Shops already nearby are not taken off. Floor for each person ranges across seven Ontario studies. Left blank, the local share is the middle of five of them; all are consultants’ judgement. US sizes are from 2008. A real site needs a market study.</p>
+      <p className="muted small">Shops already nearby are not taken off. The ranges come from consultants’ planning rates, which are judgement and not rules. Left blank, the local share is the middle of theirs. Shop sizes are the middle ones in Strathroy-Caradoc (2021) and Waterloo (2023). A real site needs a market study.</p>
+      <details className="quiet" data-testid="shop-rates"><summary>Floor for each person, by kind</summary>
+        <p className="small">Square feet a person, as the studies print them. Plot uses the planning rates. Measured is what stood in a place, and is higher where people come from outside.</p>
+        <table className="small">
+          <thead><tr><th style={{ textAlign: 'left' }}>Kind of business</th><th className="num">Planning rate</th><th className="num">Measured</th></tr></thead>
+          <tbody>{SHOP_KINDS.map((k) => <tr key={k.id}><td>{k.label}</td><td className="num">{spread(k.rates)}</td><td className="num">{spread(k.measured)}</td></tr>)}</tbody>
+        </table>
+      </details>
       <details className="quiet"><summary>Sources</summary>
-        <ul className="list">{sources.map((c) => <li key={c.document}><span><a href={c.url} target="_blank" rel="noreferrer">{c.document}</a>, {c.clause}.{c.open ? ' To be confirmed.' : ''}</span></li>)}</ul>
+        <ul className="list">{sources.map((c) => <li key={c.document}><span>{c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.document}</a> : c.document}, {c.clause}.{c.open ? ' To be confirmed.' : ''}</span></li>)}</ul>
       </details>
     </details>
   );

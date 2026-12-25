@@ -1063,7 +1063,7 @@ try {
     const kinds = pg.getByTestId('shop-kinds'), kindFloor = () => pg.getByTestId('shop-kind-convenience').locator('td').nth(1).innerText();
     await kinds.locator('summary').first().click();
     const usual = await kindFloor();
-    check(/^[\d,]+ to [\d,]+$/.test(usual) && /Too few people|Possible|Supported/.test(await pg.getByTestId('shop-kind-supermarket').innerText()) && /size not found/.test(await pg.getByTestId('shop-kind-health').innerText()), `shops are listed by kind, with the floor people here support (convenience ${usual} m2)`);
+    check(/^[\d,]+ to [\d,]+$/.test(usual) && /Too few people|Possible|Supported/.test(await pg.getByTestId('shop-kind-supermarket').innerText()) && /clinic/.test(await pg.getByTestId('shop-kind-health').innerText()) && /Planning rate/.test(await pg.getByTestId('shop-rates').evaluate((e) => e.textContent)), `shops are listed by kind, with the floor people here support (convenience ${usual} m2)`);
     await pg.getByTestId('shopShare').fill('100');
     check((await kindFloor()) !== usual, 'a local share entered by the person changes the floor supported');
     await pg.getByTestId('shopShare').fill('');

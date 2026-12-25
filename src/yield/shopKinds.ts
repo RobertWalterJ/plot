@@ -4,7 +4,8 @@
  *
  *   floor = people x floor for each resident x share they buy locally / (1 - share of sales from outside)
  *
- * Seven Ontario studies give the floor for each resident, so every answer is a range, lowest to highest. Pure functions; every rate comes from
+ * Consultants' planning rates from fifteen Ontario studies give the floor for each resident, so every answer is a range, lowest to
+ * highest. Floor measured in towns is shown beside them and never used: a town that serves the country round it has more. Pure functions; every rate comes from
  * rulesets/plot-design-defaults/shop-kinds.json, and a rate not found stays null.
  */
 import data from '../../rulesets/plot-design-defaults/shop-kinds.json' with { type: 'json' };
@@ -19,15 +20,19 @@ export interface ShopKind {
   id: string; label: string;
   /** Everyday shops and services, the kinds that suit the ground floor of a block. */
   everyday: boolean;
-  /** Floor for each resident (m2), low to high. */
+  /** Floor for each resident by the planning rates (m2), low to high. */
   each: [number, number];
+  /** The planning rates, and the floor measured in towns, as the studies print them (sq ft a person). Null: not found. */
+  rates: Spread | null; measured: Spread | null;
   /** Share residents buy locally, and share of sales from outside, 0 to 1: the middle of the studies' figures. Null: not found. */
   share: number | null; trade: number | null;
-  /** A typical store (m2), smaller to larger. Null: not found. */
+  /** The middle store size of its smaller and its larger sort (m2). Null: not found. */
   store: [number, number] | null;
-  /** True where the store size comes from the United States. */
-  us: boolean;
+  /** What the store size is of. */
+  one: string;
 }
+/** Lowest, middle and highest figure, and the number of places. */
+export interface Spread { low: number; middle: number; high: number; places: number }
 const KINDS: readonly [id: string, label: string, everyday: boolean][] = [
   ['convenience', 'Convenience and specialty food', true], ['restaurant', 'Restaurants and bars', true], ['personal', 'Hair, beauty and laundry', true], ['pharmacy', 'Pharmacy and personal care', true],
   ['supermarket', 'Supermarkets', true], ['health', 'Health and social services', true], ['office', 'Banks, insurance, legal and real estate', true], ['liquor', 'Beer, wine and liquor', true],
@@ -35,17 +40,19 @@ const KINDS: readonly [id: string, label: string, everyday: boolean][] = [
   ['car', 'Car parts', false], ['other', 'Other shops', false], ['recreation', 'Entertainment and recreation', false], ['business', 'Professional and business services', false], ['services', 'Other services', false],
 ];
 /** Every study's figure for one kind. */
-const studies = (kind: string, what: 'rate' | 'share' | 'trade'): number[] => [...SHOP_KIND_RULES.rules.keys()].filter((id) => id.startsWith(`design.shopKind.${kind}.${what}.`)).map((id) => resolve(SHOP_KIND_RULES, id).value);
+const studies = (kind: string, what: 'rate' | 'measured' | 'share' | 'trade'): number[] => [...SHOP_KIND_RULES.rules.keys()].filter((id) => id.startsWith(`design.shopKind.${kind}.${what}.`)).map((id) => resolve(SHOP_KIND_RULES, id).value);
 /** The middle one, or null where there is none. */
 function median(v: number[]): number | null {
   const a = [...v].sort((x, y) => x - y), m = a.length >> 1;
   return !a.length ? null : a.length % 2 ? a[m]! : (a[m - 1]! + a[m]!) / 2;
 }
+const spread = (v: number[]): Spread | null => (v.length ? { low: Math.min(...v), middle: median(v)!, high: Math.max(...v), places: v.length } : null);
+/** The sizes found are of one sort of business in these kinds. */
+const ONE: Record<string, string> = { office: 'bank', health: 'clinic' };
 const share = (v: number | null) => (v === null ? null : v / 100);
 export const SHOP_KINDS: readonly ShopKind[] = KINDS.map(([id, label, everyday]) => {
   const rates = studies(id, 'rate'), least = find(`${id}.least`), most = find(`${id}.most`);
-  const us = /^United States/.test(SHOP_KIND_RULES.rules.get(`design.shopKind.${id}.least`)?.rule.citation.document ?? '');
-  return { id, label, everyday, us, each: [Math.min(...rates) * FT2, Math.max(...rates) * FT2], share: share(median(studies(id, 'share'))), trade: share(median(studies(id, 'trade'))), store: least === null || most === null ? null : [least * FT2, most * FT2] };
+  return { id, label, everyday, one: ONE[id] ?? 'shop', rates: spread(rates), measured: spread(studies(id, 'measured')), each: [Math.min(...rates) * FT2, Math.max(...rates) * FT2], share: share(median(studies(id, 'share'))), trade: share(median(studies(id, 'trade'))), store: least === null || most === null ? null : [least * FT2, most * FT2] };
 });
 
 /** Homes support one; one may work with trade from outside; too few people; or no typical store size was found to judge by. */
