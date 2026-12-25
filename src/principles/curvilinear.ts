@@ -8,8 +8,8 @@
  * for the road class, lot depth and spacing are design choices, and the
  * radius is a design floor for the proposal, not a standard.
  */
-import { slopeCost, type StreetGround } from './streetGrade.ts';
-import { closestOnSegment, bounds, bufferLine, difference, intersection, labelPoint, lineLength, pointInRing, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { overGrade, slopeCost, type StreetGround } from './streetGrade.ts';
+import { closestOnSegment, bounds, bufferLine, difference, intersection, labelPoint, lineLength, offset, pointInRing, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import { circlePolygon, distanceToRing } from '../generators/roads/ends.ts';
@@ -447,6 +447,12 @@ export const SEARCH = {
   linkSkew: Math.PI / 18,
   /** Cost of a four-way crossing, in square lot depths: a T is preferred where one fits, as in built suburbs. */
   crossing: 0.5,
+  /**
+   * A short court: the gap between its turning circle and the street it leaves, as a share of a lot depth. Its lots stand
+   * round the circle and the street's own row stops each side of it, so no row stands between the two. A search setting:
+   * no least length of a cul-de-sac is loaded (see OPEN_QUESTIONS Y63).
+   */
+  shortGap: 0.5,
 } as const;
 
 /** Junctions across a street from each other line up when they are within this of one point (m): a drawing tolerance. Anything wider is a jog. */
@@ -466,6 +472,8 @@ export interface Placed {
   side: 1 | -1 | 0;
   /** How far the street turns after leaving its parent (radians). */
   turn?: number;
+  /** A court whose turning circle stands beside the street it leaves (SEARCH.shortGap). */
+  short?: boolean;
 }
 
 export const unit = (v: Pt) => { const l = len(v) || 1; return pt(v.x / l, v.y / l); };
@@ -561,6 +569,13 @@ export class Layout {
     if (!this.unservedCache) this.unservedCache = this.uncovered(union(this.placed.flatMap((p) => this.servedBy(p))));
     return this.unservedCache;
   }
+  /** The same streets in a layout of its own, to try a change on. */
+  copy(): Layout {
+    const c = new Layout(this.input);
+    c.fitMemo = this.fitMemo;
+    c.placed.push(...this.placed);
+    return c;
+  }
   push(p: Placed) { this.placed.push(p); this.unservedCache = null; }
   /** One street in place of another: its place in the list, and what leaves it, stay. */
   swap(i: number, p: Placed) { this.placed[i] = p; this.unservedCache = null; }
@@ -582,7 +597,7 @@ export class Layout {
    * Does a new street keep two rows of lots (squeezed a little at most)
    * between itself and every other street, apart from where it leaves its parent?
    */
-  clear(c: Pick<Placed, 'shape' | 'width' | 'bulb'>, parent: number, ignore: readonly number[] = []): boolean {
+  clear(c: Pick<Placed, 'shape' | 'width' | 'bulb' | 'short'>, parent: number, ignore: readonly number[] = []): boolean {
     const d = this.input.lotDepth, R = this.input.bulbRadius;
     const pts = densify(c.shape, SEARCH.sample);
     const origin = c.shape[0]!;
@@ -603,7 +618,8 @@ export class Layout {
         if (o.bulb && len(sub(q, o.bulb)) < R + c.width / 2 + 2 * d * (1 - SEARCH.bulbSqueeze)) return false;
       }
       if (c.bulb) {
-        if (distToLine(c.bulb, o.shape) < R + o.width / 2 + 2 * d * (1 - SEARCH.bulbSqueeze)) return false;
+        // A short court has no row of lots between its circle and the street it leaves; every other street keeps two.
+        if (!(c.short && i === parent) && distToLine(c.bulb, o.shape) < R + o.width / 2 + 2 * d * (1 - SEARCH.bulbSqueeze)) return false;
         if (o.bulb && len(sub(c.bulb, o.bulb)) < 2 * R + 2 * d * (1 - SEARCH.bulbSqueeze)) return false;
       }
     }
@@ -618,7 +634,7 @@ export class Layout {
    * shortest court (its circle clear of the parent street) does not fit.
    */
   /** Fits asked for before, by their arguments: a fit reads only the site and the sizes, and the search repeats them. */
-  private fitMemo = new Map<string, unknown>();
+  private fitMemo: Map<string, unknown> = new Map();
   private fitKey = (kind: string, prefix: readonly Pt[], dir: Pt, parentWidth: number, maxLen: number) =>
     `${kind}|${prefix.map((q) => `${q.x},${q.y}`).join(';')}|${dir.x},${dir.y}|${parentWidth}|${maxLen}`;
   fitCourt(prefix: readonly Pt[], dir: Pt, parentWidth: number, maxLen: number): { points: Pt[]; bulb: Pt | null; length: number } | null {
@@ -1050,8 +1066,18 @@ function linkFrom(L: Layout, pi: number, at: Pt, dir: Pt, spacing: number): { st
   return { street: { ...half(at), shape: [at, end] }, skew: Math.asin(Math.min(1, Math.abs(h.dir.x * dir.x + h.dir.y * dir.y))) };
 }
 
+export interface RepairOptions {
+  /** A court nothing leads off may give up its place to one that reaches more land. */
+  swaps?: boolean;
+  /** Try short courts too (SEARCH.shortGap). */
+  short?: boolean;
+  /** A court being moved (reseat): not put back where it was. */
+  ban?: Placed;
+}
+
 /** Add streets one at a time where land is left that no street reaches. */
-export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, junctionSpacing = 0, swaps = false) {
+export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, junctionSpacing = 0, { swaps = false, short = false, ban }: RepairOptions = {}) {
+  const banDir = ban ? unit(sub(ban.shape[1]!, ban.shape[0]!)) : null;
   const { input } = L;
   // Junctions across a street line up (a four-way crossing) or sit at least `junctionSpacing` apart, a design spacing.
   const jogs = (pi: number, at: Pt, dir: Pt) => jogsAt(L, pi, at, sideOf(L.placed[pi]!.shape, add(at, dir, 1)), junctionSpacing);
@@ -1111,11 +1137,19 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
             const link = n.x * square.x + n.y * square.y >= Math.cos(SEARCH.linkSkew) ? linkFrom(L, pi, at, n, junctionSpacing) : null;
             // Off square it leaves wedge lots at both ends, so it costs like a turn.
             if (link) consider([link.street], [], cross + SEARCH.turnCost * d * d * (link.skew + Math.acos(Math.min(1, n.x * square.x + n.y * square.y))));
-            const fit = L.fitCourt([at], n, par.width, par.bulb && par.parent >= 0 ? maxLen - inFar - s : maxLen);
-            if (!fit) continue;
-            const c: Placed = { line: { id: 'K', points: fit.points, roadClass: local.roadClass, culDeSac: true }, shape: fit.points, width: local.width, bulb: fit.bulb, parent: pi, side: 0 };
-            if (L.clear(c, pi)) consider([c], [], cross);
-            else if (swaps && !cross) kept.push({ c, pi });
+            if (ban && banDir && len(sub(at, ban.shape[0]!)) < L.gap / 2 && n.x * banDir.x + n.y * banDir.y > Math.cos(SEARCH.maxTurn)) continue;
+            const most = par.bulb && par.parent >= 0 ? maxLen - inFar - s : maxLen;
+            const shortest = par.width / 2 + Math.max(2 * input.bulbRadius, local.width) + SEARCH.shortGap * d;
+            // Land too deep for one row of lots and too shallow for a full court takes a short one.
+            for (const cap of short && input.bulbRadius > 0 && shortest < most ? [most, shortest] : [most]) {
+              const fit = L.fitCourt([at], n, par.width, cap);
+              if (!fit) continue;
+              const c: Placed = { line: { id: 'K', points: fit.points, roadClass: local.roadClass, culDeSac: true }, shape: fit.points, width: local.width, bulb: fit.bulb, parent: pi, side: 0, ...(short && fit.length <= shortest + 1e-6 ? { short: true } : {}) };
+              // It saves too little to be worth a street past the ruleset's grade limit.
+              if (c.short && overGrade([c], input.ground) > 0) continue;
+              if (L.clear(c, pi)) consider([c], [], cross);
+              else if (swaps && !cross) kept.push({ c, pi });
+            }
           }
         }
       });
@@ -1133,6 +1167,8 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
       const pts = [p.shape[0]!, p.shape[1]!, q.shape[1]!, q.shape[0]!];
       const shape = filletPolyline(pts, radius);
       if (!shape.slice(1, -1).every((x) => inside(input.site, x, d + local.width / 2 - d * SEARCH.squeeze))) continue;
+      // The block inside has a street all round it, so it holds two rows of lots or the loop is no use.
+      if (!offset([{ outer: shape, holes: [] }], -(local.width / 2 + d * (1 - SEARCH.squeeze))).length) continue;
       const c: Placed = { line: { id: 'X', points: pts, roadClass: local.roadClass, corner: radius }, shape, width: local.width, bulb: null, parent: p.parent, side: 0 };
       // A crescent's two ends both meet the parent, so check clearance against the others only.
       const others = L.placed.map((_, k) => k).filter((k) => k === i || k === j || k === p.parent);
@@ -1156,5 +1192,29 @@ export function repair(L: Layout, spineShape: readonly Pt[], maxLen: number, jun
     const b: { add: Placed[]; drop: number[] } = best;
     if (b.drop.length) L.remove(b.drop);
     for (const p of b.add) L.push(p);
+  }
+}
+
+/**
+ * Courts are added one at a time, each the best on its own, so an early one can keep out two that serve more between
+ * them. Each court nothing leads off is taken out in turn and the land filled again without it; the result is kept where
+ * `worth` of the whole network is higher, less land is left out of reach and no more street is past its grade limit. One pass, in the order they were added.
+ */
+export function reseat(L: Layout, worth: (L: Layout) => number, spineShape: readonly Pt[], maxLen: number, junctionSpacing: number): void {
+  let now: number | null = null;
+  // A layout copies its streets when one is taken out, so a court is known by its line of points, which is kept.
+  for (const shape of L.placed.filter((p) => p.bulb && p.line.id === 'K').map((p) => p.shape)) {
+    const i = L.placed.findIndex((p) => p.shape === shape);
+    if (i < 0 || L.placed.some((p) => p.parent === i)) continue;
+    const T = L.copy(), was = L.placed[i]!;
+    T.remove([i]);
+    repair(T, spineShape, maxLen, junctionSpacing, { short: true, ban: was });
+    if (totalArea(T.unserved()) >= totalArea(L.unserved()) || overGrade(T.placed, L.input.ground) > overGrade(L.placed, L.input.ground) + 1e-9) continue;
+    now ??= worth(L);
+    const then = worth(T);
+    if (then <= now + 1e-6) continue;
+    now = then;
+    L.placed.length = 0;
+    for (const p of T.placed) L.push(p);
   }
 }

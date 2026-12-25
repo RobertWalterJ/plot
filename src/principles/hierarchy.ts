@@ -27,7 +27,7 @@ import { filletPolyline } from '../geometry/alignment.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import {
-  add, alongLine, BOX_SLACK, boxDist, boxOfLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, LINED_UP, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, SEARCH, spinePlaced, unit,
+  add, alongLine, BOX_SLACK, boxDist, boxOfLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, LINED_UP, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, reseat, SEARCH, spinePlaced, unit,
   type AccessPoint, type CurvilinearInput, type LinedSite, type Placed, type Proposal, type ClassSpec,
 } from './curvilinear.ts';
 import { accessGate, isEntry } from './boundary.ts';
@@ -567,8 +567,19 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
     return { centrelines: renumber(bound.centrelines), notes: [...col.notes, ...bound.notes], openSpace, tiers: { through: Math.min(1, bound.centrelines.length), crescents: 0, courts: 0 } };
   }
   // On the plan chosen, courts put in early give way to ones that reach more land.
-  repair(best.L, best.L.placed[0]!.shape, 2 * input.courtLength, input.junctionSpacing, true);
-  settleCorners(best.L, (x) => networkWorth(x, entries), input.junctionSpacing);
+  const spine = best.L.placed[0]!.shape, longest = 2 * input.courtLength;
+  repair(best.L, spine, longest, input.junctionSpacing, { swaps: true });
+  const settle = () => settleCorners(best.L, (x) => networkWorth(x, entries), input.junctionSpacing);
+  settle();
+  // Then, on a large site, short courts, where land is still out of reach and too shallow for a full one, and each court
+  // tried out of the way of the others. On a small site the lots reach the corners without them (SPEC 6.3).
+  if (large) {
+    const was = best.L.placed.map((p) => p.shape), worth = (x: Layout) => networkWorth(x, entries);
+    repair(best.L, spine, longest, input.junctionSpacing, { short: true });
+    reseat(best.L, worth, spine, longest, input.junctionSpacing);
+    // The corners once more, now that land they could not mend is reached.
+    if (best.L.placed.length !== was.length || best.L.placed.some((p, i) => p.shape !== was[i])) settle();
+  }
   // The network bound to the access points (SPEC 4.4): every entry point connected, ends on the boundary only there.
   const bound = bindAll(best.L.placed.map((p) => p.line), base);
   const centrelines = renumber(bound.centrelines);

@@ -46,3 +46,7 @@ const CLIMB_COST = 0.05, STEEP_COST = 4;
 /** What the slope of the existing ground costs a set of streets, in metres of frontage. Nothing without ground levels. */
 export const slopeCost = (streets: readonly { shape: readonly Pt[]; line: { roadClass: string } }[], g: StreetGround | undefined): number =>
   (g ? streets.reduce((s, p) => { const r = streetGrade(p.shape, p.line.roadClass, g); return s + CLIMB_COST * r.climb + STEEP_COST * r.over; }, 0) : 0);
+
+/** How far a set of streets runs past the grade limits of their classes, in metres times the share over. Nothing without ground levels. */
+export const overGrade = (streets: readonly { shape: readonly Pt[]; line: { roadClass: string } }[], g: StreetGround | undefined): number =>
+  (g ? streets.reduce((s, p) => s + streetGrade(p.shape, p.line.roadClass, g).over, 0) : 0);
