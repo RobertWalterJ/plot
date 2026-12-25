@@ -35,6 +35,8 @@ export interface BriefItem {
   flood?: number;
   /** Rough location for the item's blocks. */
   at?: Pt;
+  /** Added and sized by Plot for a site planned as a neighbourhood; the person's first change makes it theirs. */
+  auto?: true;
 }
 
 /** A block placed for the brief. */
@@ -237,7 +239,7 @@ type BriefState = { brief: BriefItem[]; planned: PlannedBlock[] };
 
 /** Change an item: its blocks follow a new use, and blocks past a smaller count are given up. */
 export function editItem(s: BriefState, id: string, patch: Partial<Omit<BriefItem, 'id'>>): BriefState {
-  const brief = s.brief.map((b) => (b.id === id ? { ...b, ...patch } : b)), item = brief.find((b) => b.id === id);
+  const brief = s.brief.map((b) => { if (b.id !== id) return b; const { auto: _, ...own } = b; return { ...own, ...patch }; }), item = brief.find((b) => b.id === id);
   if (!item) return s;
   let n = 0;
   return { brief, planned: s.planned.flatMap((p) => (p.item !== id ? [p] : n++ < item.count ? [used(p, item.use)] : [])) };
@@ -250,7 +252,7 @@ export function splitBlock(s: BriefState, id: string, own: string, patch: Partia
   const block = s.planned.find((p) => p.id === id), item = block && s.brief.find((b) => b.id === block.item);
   if (!block || !item) return s;
   const alone = item.count <= 1, key = alone ? item.id : own;
-  const { homes, floor, students, level, ...base } = item;
+  const { homes, floor, students, level, auto: _, ...base } = item;
   // Another use holds different things, so what the person gave for the old one does not carry over.
   const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(homes ? { homes } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}), ...(level ? { level } : {}) };
   const next: BriefItem = { ...base, ...holds, ...patch, id: key, count: 1 };
@@ -267,7 +269,7 @@ export function sanitiseBrief(raw: unknown): BriefItem[] {
     const b = x as Partial<BriefItem> | null;
     if (!b || typeof b.id !== 'string' || !isUse(b.use)) return [];
     const num = (k: 'homes' | 'floor' | 'students' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
-    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...num('homes'), ...num('floor'), ...num('students'), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
+    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...(b.auto === true ? { auto: true as const } : {}), ...num('homes'), ...num('floor'), ...num('students'), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
   });
 }
 

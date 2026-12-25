@@ -1331,9 +1331,9 @@ try {
     mkdirSync(SHOTS, { recursive: true });
     const L_SITE = [[0, 0], [385, 10], [380, 130], [170, 135], [165, 320], [0, 320]].map(([x, y]) => ({ x, y }));
     const L_ACCESS = [{ id: 'a1', at: { x: 0, y: 100 }, externalClass: 'major-local', movement: 'full' }, { id: 'a2', at: { x: 381.3, y: 100 }, externalClass: 'major-local', movement: 'full' }];
-    const withProject = async (accessPoints) => {
+    const withProject = async (accessPoints, more = {}) => {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light', deviceScaleFactor: 2 });
-      const doc = { mode: 'subdivision', boundary: L_SITE, engineeringId: 'toronto-dips/local-streets', streets: [], accessPoints };
+      const doc = { mode: 'subdivision', boundary: L_SITE, engineeringId: 'toronto-dips/local-streets', streets: [], accessPoints, ...more };
       await ctx.addInitScript((raw) => { if (!sessionStorage.getItem('e2e-seeded')) { localStorage.setItem('plot:project', raw); sessionStorage.setItem('e2e-seeded', '1'); } }, JSON.stringify({ v: 1, doc }));
       const pg = await ctx.newPage();
       await guardNetwork(pg, {});
@@ -1367,26 +1367,47 @@ try {
       await pg.screenshot({ path: `${SHOTS}/p7c-L.png` });
       const n = Number(await pg.getByTestId('strip-lots').textContent());
       check(n > 60, `the L-shaped site with two access points gets a network and lots (${n})`);
-      // Centres: off on a project saved before them; switched on, the person can add one and take it away. No lot changes.
-      check(!(await pg.getByTestId('centres-on').isChecked()), 'centres are off on a project saved before them');
+      // Neighbourhood: off on a project saved before it. Switched on, a site with no shops or main park has no centre and says so.
+      check(!(await pg.getByTestId('centres-on').isChecked()), 'neighbourhood planning is off on a project saved before it');
       await pg.getByTestId('centres-on').check();
       await pg.getByTestId('centres-why').waitFor();
-      if (!(await pg.getByTestId('centres-list').count())) { await pg.getByTestId('centres-add').click(); await pg.getByTestId('centres-list').waitFor(); }
-      const rowsNow = () => pg.locator('[data-testid="centres-list"] li').count(), had = await rowsNow();
-      await pg.getByTestId('centres-add').click();
-      await pg.waitForFunction((k) => document.querySelectorAll('[data-testid="centres-list"] li').length === k + 1, had, { timeout: 10000 }).catch(() => {});
-      check((await rowsNow()) === had + 1, `Add a centre adds one (${had} to ${await rowsNow()})`);
-      await pg.getByTestId('centres-walk').check();
-      await pg.waitForTimeout(300);
-      await pg.screenshot({ path: `${SHOTS}/centres-L.png` });
-      await pg.locator('[data-testid="centres-list"] li button').last().click();
-      check((await rowsNow()) === had, 'Remove takes one away');
+      check(await pg.locator('[data-reason="none"]').count() === 1 && !(await pg.getByTestId('centres-list').count()), 'no shops or main park, no centre');
       await pg.getByTestId('step-4').click();
       await pg.getByTestId('walk-score-open').click();
       const walked = await pg.getByTestId('walk-score-list').innerText();
       check(/straight line/.test(walked) && /None marked/.test(walked), `Check shows how the plan walks (${walked.replace(/\s+/g, ' ').slice(0, 120)})`);
-      check(Number(await pg.getByTestId('strip-lots').textContent()) === n, 'centres change no lot');
+      check(Number(await pg.getByTestId('strip-lots').textContent()) === n, 'and switching it on changes no lot until the streets are drawn again');
       check(errs.length === 0, `no console errors on the L-shaped site ${errs.join(' | ')}`);
+      await ctx.close();
+    }
+    // A 19 ha site: Plot places its parks, pond and centre, and moving the centre moves the plan with it.
+    {
+      const access = [{ id: 'a1', at: { x: 0, y: 200 }, externalClass: 'collector', movement: 'full' }, { id: 'a2', at: { x: 480, y: 200 }, externalClass: 'collector', movement: 'full' }];
+      const square = [{ x: 0, y: 0 }, { x: 480, y: 0 }, { x: 480, y: 400 }, { x: 0, y: 400 }];
+      const { ctx, pg, errs } = await withProject(access, { boundary: square, centres: { plan: 'auto', skip: [], centres: 1, goal: null, at: null } });
+      const saved = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project') ?? '{}').doc);
+      const done = () => pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0' && document.querySelector('[data-testid="centres-list"]'), null, { timeout: 90000 });
+      await pg.getByRole('button', { name: 'Grid', exact: true }).click();
+      await done();
+      await pg.waitForTimeout(800);
+      const first = await saved(), uses = first.brief.map((b) => b.use);
+      check(['mixed_use', 'park', 'stormwater'].every((u) => uses.includes(u)) && first.brief.every((b) => b.auto), `Plot sizes parks, a pond and a centre on a large site (${uses.join(', ')})`);
+      check(new Set(first.streets.map((s) => s.roadClass)).size > 1, `its streets are of more than one class (${[...new Set(first.streets.map((s) => s.roadClass))].join(', ')})`);
+      check(/Mixed-use centre/.test(await pg.getByTestId('centres-list').innerText()), 'the centre is named for what stands there');
+      await pg.screenshot({ path: `${SHOTS}/centres-square.png` });
+      const star = () => pg.evaluate(() => { const s = globalThis.Konva.stages[0], p = s.find('Star')[0].getAbsolutePosition(), b = s.container().getBoundingClientRect(); return { x: p.x + b.x, y: p.y + b.y }; });
+      const from = await star();
+      await pg.mouse.move(from.x, from.y);
+      await pg.mouse.down();
+      await pg.mouse.move(from.x - 40, from.y, { steps: 4 });
+      await pg.mouse.move(from.x - 150, from.y, { steps: 4 });
+      await pg.mouse.up();
+      await done();
+      await pg.waitForTimeout(800);
+      const to = await star(), second = await saved(), mid = (d) => { const r = d.planned.find((b) => b.use === 'mixed_use').ring; return r.reduce((t, q) => t + q.x, 0) / r.length; };
+      check(!!second.centres.at && to.x < from.x - 20 && mid(second) < mid(first) - 10, `dragging the centre moves the shops with it (${Math.round(mid(first))} to ${Math.round(mid(second))} m)`);
+      check(second.brief.length === first.brief.length && second.brief.every((b, i) => b.id === first.brief[i].id), 'and keeps the same list of blocks');
+      check(errs.length === 0, `no console errors on the neighbourhood site ${errs.join(' | ')}`);
       await ctx.close();
     }
   }

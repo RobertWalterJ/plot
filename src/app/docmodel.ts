@@ -6,6 +6,7 @@ import { cleanTurning, type TurnSettings } from '../principles/blockTurning.ts';
 import { SERVICE_KEYS, type ServiceValues } from '../principles/siteServices.ts';
 import { STREET_KEYS, TRUCK_KEYS, type StreetValues } from '../principles/streetSection.ts';
 import { cleanMix, type BlockMix } from '../principles/blockParts.ts';
+import { BLOCK_USES, type BlockUse } from '../principles/blocks.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { mainRowType } from '../principles/mainRows.ts';
 import { sanitiseBrief, sanitisePlanned, type BriefItem, type PlannedBlock } from './brief.ts';
@@ -153,13 +154,20 @@ export interface RefLayer {
   points: Pt[];
 }
 
-export interface CentreSettings { on: boolean; own: Pt[] | null; shops: number | null; goal: number | null }
+/**
+ * The neighbourhood's structure. `plan`: Plot adds a centre, parks and a pond, steps the housing mix down from the centre,
+ * and shows it ('auto': on a site large enough to be a neighbourhood). `skip`: uses the person took off. `centres`: how many
+ * centres have shops, where the person says; `goal`: percent of homes within the walk of one.
+ */
+export interface CentreSettings { plan: 'auto' | 'on' | 'off'; skip: BlockUse[]; centres: number | null; goal: number | null;
+  /** Where the person put the centre; null leaves it to Plot. */
+  at: Pt | null;
+}
 
-/** Centres of a saved project. One saved before centres existed opens with them off, so nothing on it changes. */
+/** Settings of a saved project. One saved before this existed opens with it off, so nothing on it changes. */
 function cleanCentres(r: Partial<CentreSettings> | undefined): CentreSettings {
-  if (!r || typeof r !== 'object') return { on: false, own: null, shops: null, goal: null };
-  const number = (v: unknown, least: number, most: number) => (typeof v === 'number' && v >= least && v <= most ? v : null), shops = number(r.shops, 0, 50);
-  return { on: r.on === true, own: Array.isArray(r.own) ? r.own.filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y)).map((p) => ({ x: p.x, y: p.y })) : null, shops: shops === null ? null : Math.round(shops), goal: number(r.goal, 1, 100) };
+  const number = (v: unknown, least: number, most: number) => (typeof v === 'number' && v >= least && v <= most ? v : null), centres = number(r?.centres, 0, 50);
+  return { plan: r?.plan === 'auto' || r?.plan === 'on' ? r.plan : 'off', skip: Array.isArray(r?.skip) ? BLOCK_USES.filter((u) => r!.skip!.includes(u)) : [], centres: centres === null ? null : Math.round(centres), goal: number(r?.goal, 1, 100), at: r?.at && Number.isFinite(r.at.x) && Number.isFinite(r.at.y) ? { x: r.at.x, y: r.at.y } : null };
 }
 
 export interface LotMix { typologies: Typology[]; mixBasis: MixBasis }
@@ -200,7 +208,7 @@ export interface Doc {
   nearbyHomes: number;
   /** Everyday shop floor nearby, built or planned (m2). Null: not known, which is not the same as none. */
   nearbyShops: number | null;
-  /** Neighbourhood centres shown on the plan. `own`: the person's places, in place of Plot's; `shops`: how many have shops, where the person says; `goal`: percent of homes within the walk. */
+  /** The neighbourhood's centre, parks and pond (neighbourhood.ts). */
   centres: CentreSettings;
   /** Shops by kind: share of their shopping residents do here, and share of sales from outside, in percent. Null: the middle share of the studies, and none from outside. */
   shopShare: number | null;
@@ -294,7 +302,7 @@ export const freshDoc = (): Doc => ({
   planned: [],
   nearbyHomes: 0,
   nearbyShops: null,
-  centres: { on: true, own: null, shops: null, goal: null },
+  centres: { plan: 'auto', skip: [], centres: null, goal: null, at: null },
   shopShare: null,
   shopTrade: null,
   turning: {},

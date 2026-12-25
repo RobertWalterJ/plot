@@ -316,7 +316,7 @@ interface Store {
   proposeStreetGrid: (how: 'replace' | 'add', roadClass: string) => void;
   /** Set the street layout style (SPEC 6.1) and, with a site, propose that style's streets in the same step. */
   /** Lay the streets out in a style, and on sloping ground by how closely they follow the land. */
-  setLayoutStyle: (style: Principles['layout']['style'], slope?: Principles['layout']['slope']) => void;
+  setLayoutStyle: (style: Principles['layout']['style'], slope?: Principles['layout']['slope'], /** Changed with it, in one step. */ centres?: Doc['centres']) => void;
   /** Keep the steep land of the site read as open space (SPEC Phase 16). */
   keepSteepLand: () => void;
   /** Ask for a pond where water leaves the site. */
@@ -336,6 +336,8 @@ interface Store {
   removeBrief: (id: string) => void;
   setNearbyHomes: (n: number) => void;
   setCentres: (patch: Partial<Doc['centres']>) => void;
+  /** Put the centre somewhere and draw the streets, blocks and lots again round it; null gives it back to Plot. */
+  moveCentre: (at: Pt | null) => void;
   setNearbyShops: (m2: number | null) => void;
   /** Shares behind shops by kind, in percent; null goes back to the studies'. */
   setShopRates: (patch: Partial<Pick<Doc, 'shopShare' | 'shopTrade'>>) => void;
@@ -734,8 +736,9 @@ export const useStore = create<Store>((set, get) => ({
     get().run('Keep steep land open', { openSpace: [...doc.openSpace, ...land.map((p) => ({ id: newId('o'), ring: simplify(p.outer, terrain.result!.grid.cell), use: 'conservation' as const, source: 'user' as const }))] }, `steep:${newId('k')}`);
   },
   addPondAt: (at) => get().run('Add pond', { brief: [...get().doc.brief, { id: newId('b'), use: 'stormwater', count: 1, area: null, at }] }, `brief-add:${newId('k')}`),
-  setLayoutStyle: (style, slope) => {
-    const { doc } = get();
+  moveCentre: (at) => { const { doc } = get(); get().setLayoutStyle(doc.principles.layout.style, undefined, { ...doc.centres, at }); },
+  setLayoutStyle: (style, slope, centres) => {
+    const doc = { ...get().doc, ...(centres ? { centres } : {}) }, label = centres ? 'Move centre' : 'Street layout style', moved = centres ? { centres } : {};
     const principles: Principles = { ...doc.principles, layout: { ...doc.principles.layout, style, ...(slope ? { slope } : {}) } };
     const preset = findPattern(doc.principles.pattern ?? 'curvilinear');
     const curved = preset?.curve && preset.streets.kind !== 'crescent' ? preset : findPattern('curvilinear')!;
@@ -743,7 +746,7 @@ export const useStore = create<Store>((set, get) => ({
     const r = curvedStreets({ ...doc, principles, ...levelsOf(get()) }, curved, loadCombined(defaultPresetIds(doc)), roadClasses(defaultPresetIds(doc)));
     if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
     set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
-    get().run('Street layout style', { principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned }, `layout-style:${newId('k')}`);
+    get().run(label, { ...moved, principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief }, `layout-style:${newId('k')}`);
   },
   proposeCurvedStreets: (presetId, how) => {
     const { doc, selection } = get();
@@ -756,7 +759,7 @@ export const useStore = create<Store>((set, get) => ({
     // Crescents are added to the street they loop off; the collector pattern may replace.
     const replace = how === 'replace' && preset.streets.kind !== 'crescent';
     // Replacing the streets also replaces the open space the layout style reserved (the person's own parks stay).
-    get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned } : {}) }, `curved:${newId('k')}`);
+    get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned, brief: r.brief } : {}) }, `curved:${newId('k')}`);
   },
   setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => ({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
   startPlacingStation: () => set({ placingStation: true, placingAccess: false, placingBlock: null, streetDraft: null, drawing: null, selection: {} }),
@@ -770,7 +773,10 @@ export const useStore = create<Store>((set, get) => ({
   },
   addBrief: (use) => get().run('Add block', { brief: [...get().doc.brief, { id: newId('b'), use, count: 1, area: null }] }, `brief-add:${newId('k')}`),
   updateBrief: (id, patch) => get().run('Block list', editItem(get().doc, id, patch), `brief:${id}:${Object.keys(patch)[0]}`),
-  removeBrief: (id) => { get().run('Remove block', removeItem(get().doc, id), `brief-remove:${id}`); set({ selection: {} }); },
+  removeBrief: (id) => {
+    // A line Plot added stays off once the person removes it.
+    const { doc } = get(), gone = doc.brief.find((b) => b.id === id);
+    get().run('Remove block', { ...removeItem(doc, id), ...(gone?.auto ? { centres: { ...doc.centres, skip: [...new Set([...doc.centres.skip, gone.use])] } } : {}) }, `brief-remove:${id}`); set({ selection: {} }); },
   setNearbyHomes: (n) => get().run('Homes nearby', { nearbyHomes: Math.max(0, Math.round(n) || 0) }, 'nearby-homes'),
   setTurning: (patch) => get().run('Vehicle turning settings', { turning: cleanTurning({ ...get().doc.turning, ...patch }) }, 'turning'),
   setCentres: (patch) => get().run('Centres', { centres: { ...get().doc.centres, ...patch } }, `centres:${Object.keys(patch).join(',')}`),

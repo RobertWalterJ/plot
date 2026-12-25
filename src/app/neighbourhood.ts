@@ -1,0 +1,114 @@
+/**
+ * What a large site needs before its streets are drawn (docs/proposals/neighbourhood-structure.md): parks from the
+ * parkland it must give, a stormwater pond from the land draining to it, and a centre with as many shops as its homes
+ * support. Each becomes a line of the block list, so the person sees its size, can change it and can take it off.
+ * Pure functions.
+ */
+import { polygon, polygonArea } from '../geometry/index.ts';
+import type { BlockAsk } from '../principles/blocks.ts';
+import { neighbourhoodRule } from '../principles/centres.ts';
+import type { StreetLoad } from '../principles/streetClasses.ts';
+import { TRAFFIC_DEFAULTS } from '../principles/trafficDefaults.ts';
+import { resolve, resolveIfApplicable, loadRuleset, type LoadedRuleset } from '../rules/index.ts';
+import { computeParkland, personsPerUnit, resolveRetail, retailCapacity, torontoPpuRules } from '../yield/index.ts';
+import volumes from '../../rulesets/toronto-road-classification/traffic-volume.json' with { type: 'json' };
+import { SHOP_USES, blockAsks, type BriefItem } from './brief.ts';
+import { DEFAULTS } from './defaults.ts';
+import { designLotDepth, type Typology } from '../generators/lots/index.ts';
+import type { Doc } from './docmodel.ts';
+import { PPU_CATEGORY, parklandFor } from './yieldRun.ts';
+
+export type NeighbourhoodDoc = Pick<Doc, 'boundary'> & Partial<Pick<Doc, 'centres' | 'brief' | 'lotMix' | 'maxLotDepth' | 'nearbyHomes' | 'nearbyShops' | 'openSpace' | 'yield'>>;
+
+const val = (id: string) => neighbourhoodRule(id).value;
+export const VOLUMES = loadRuleset(volumes);
+/** Vehicles a day a street of each class carries at most (Toronto's classification, used everywhere until a town's own is loaded). */
+export const volumeLimit = (k: 'local' | 'collector' | 'arterial.minor') => resolve(VOLUMES, `road.traffic.volume.${k}.max`);
+
+const areaOf = (doc: Pick<Doc, 'boundary'>) => polygonArea(polygon([...doc.boundary]));
+
+/** Whether Plot plans the site as a neighbourhood: asked for, or left to Plot on a site large enough. */
+export function plansNeighbourhood(doc: NeighbourhoodDoc): boolean {
+  const plan = doc.centres?.plan ?? 'off';
+  return doc.boundary.length >= 3 && (plan === 'on' || (plan === 'auto' && areaOf(doc) >= val('site.min')));
+}
+
+/** What a lot frontage rule asks about a type of lot. */
+export const lotInputs = (t: Typology) => ({ lane: false, position: 'interior', zone: t.zone, typology: t.kind, labelFrontage: t.labelFrontage ?? 0, labelArea: t.labelArea ?? 0, individualDriveway: t.individualDriveway ?? true, overlayCoverage: t.overlayCoverage ?? 0 });
+
+/** Homes a hectare of the site may hold, from the lots in the mix and the land lots usually take. */
+export function homesPerHa(doc: NeighbourhoodDoc, rules: LoadedRuleset): number {
+  const types = (doc.lotMix?.typologies ?? []).filter((t) => t.share > 0), depth = designLotDepth(types, DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
+  let long = 0, homes = 0;
+  for (const t of types) {
+    const f = t.targetFrontage ?? resolveIfApplicable(rules, 'lot.frontage.min', lotInputs(t))?.value;
+    if (!f) continue;
+    // Shares are of homes, or of the street front they stand on.
+    const n = doc.lotMix!.mixBasis === 'frontage' ? t.share / f : t.share;
+    long += n * f; homes += n;
+  }
+  return homes ? ((val('netShare') / 100) * 10_000) / (depth * (long / homes)) : 0;
+}
+
+/** The traffic the homes would make, for setting street classes. Null where no lot size is known. */
+export function streetLoad(doc: NeighbourhoodDoc, rules: LoadedRuleset): StreetLoad | null {
+  const per = homesPerHa(doc, rules);
+  return per > 0 ? { homesPerHa: per, tripsPerHome: resolve(TRAFFIC_DEFAULTS, 'design.traffic.tripsPerHome').value, localMax: volumeLimit('local').value, collectorMax: volumeLimit('collector').value } : null;
+}
+
+export interface NeighbourhoodNeeds {
+  homes: number;
+  /** Parkland to give (m2), and what the person has drawn already. */
+  parkland: number; drawn: number;
+  /** Sizes of the parks to place, the main one first. */
+  parks: number[];
+  ponds: number;
+  /** Everyday shop floor the homes support (m2), and the centres that makes. */
+  shops: number; centres: number;
+}
+
+export function neighbourhoodNeeds(doc: NeighbourhoodDoc, rules: LoadedRuleset): NeighbourhoodNeeds {
+  const area = areaOf(doc), homes = Math.round((homesPerHa(doc, rules) * area) / 10_000), walk = val('walk');
+  const parkland = doc.yield ? computeParkland({ ...parklandFor(doc.yield, 0), siteAreaM2: area, residentialUnits: homes }).landM2 : 0;
+  const drawn = (doc.openSpace ?? []).filter((o) => o.source === 'user' && o.use === 'park').reduce((s, o) => s + polygonArea(polygon([...o.ring])), 0);
+  // A walk along a grid of streets covers a square standing on its corner.
+  const reach = 2 * walk * walk, spots = Math.max(1, Math.round(area / reach));
+  const people = homes * (personsPerUnit({ kind: 'ruleset', rules: torontoPpuRules() }, PPU_CATEGORY.detached!)?.value ?? 0), per = homes ? people / homes : 0;
+  const shop = retailCapacity({ newPeople: people, areaPeople: (doc.nearbyHomes ?? 0) * per, competing: doc.nearbyShops ?? null }).base, shops = shop.room ?? shop.local;
+  const centres = doc.centres?.centres ?? (shops < resolveRetail('design.mixedUse.floor.min') ? 0 : Math.max(1, Math.min(spots, Math.floor(shops / resolveRetail('design.mixedUse.floor.cluster')))));
+  const left = Math.max(0, parkland - drawn), least = val('park.min'), n = Math.min(Math.max(spots, centres), Math.floor(left / least));
+  const main = n > 1 ? Math.max(left / n, Math.min((left * val('park.main')) / 100, left - (n - 1) * least)) : left;
+  const round = (v: number) => Math.round(v / 100) * 100;
+  return { homes, parkland, drawn, parks: n < 1 ? [] : [round(main), ...Array.from({ length: n - 1 }, () => round((left - main) / (n - 1)))], ponds: Math.ceil(area / 10_000 / val('pond.drainage')), shops, centres };
+}
+
+/** The block list with the neighbourhood's own lines worked out again. Lines the person made or changed stay as they are, and a use they have a line for is left to them. */
+export function neighbourhoodBrief(doc: NeighbourhoodDoc, rules: LoadedRuleset, id: () => string): BriefItem[] {
+  const all = doc.brief ?? [], own = all.filter((b) => !b.auto);
+  if (!plansNeighbourhood(doc)) return own.length === all.length ? (all as BriefItem[]) : own;
+  const need = neighbourhoodNeeds(doc, rules), skip = doc.centres?.skip ?? [], has = (...uses: string[]) => own.some((b) => uses.includes(b.use)) || skip.some((u) => uses.includes(u));
+  const old = all.filter((b) => b.auto), out: BriefItem[] = [];
+  // The same line keeps its id, so a block drawn for it keeps its settings.
+  const line = (b: Omit<BriefItem, 'id' | 'auto'>) => { const k = old.findIndex((o) => o.use === b.use); out.push({ id: k >= 0 ? old.splice(k, 1)[0]!.id : id(), ...b, auto: true }); };
+  // Shops face each other across the street where there are enough for both sides.
+  if (!has(...SHOP_USES)) for (let i = 0; i < need.centres; i++) line({ use: 'mixed_use', count: need.shops >= need.centres * resolveRetail('design.mixedUse.floor.cluster') ? 2 : 1, area: null });
+  if (!has('park') && need.parks.length) { line({ use: 'park', count: 1, area: need.parks[0]! }); if (need.parks.length > 1) line({ use: 'park', count: need.parks.length - 1, area: need.parks[1]! }); }
+  if (!has('stormwater')) line({ use: 'stormwater', count: need.ponds, area: null });
+  return [...own, ...out];
+}
+
+/** The blocks to place, with those that make the neighbourhood's structure marked. */
+export function neighbourhoodAsks(doc: NeighbourhoodDoc, brief: readonly BriefItem[], support: number | undefined): BlockAsk[] {
+  const asks = blockAsks(brief, support, areaOf(doc));
+  if (!plansNeighbourhood(doc)) return asks;
+  const parks = brief.filter((b) => b.use === 'park'), main = parks[0]?.id, auto = new Set(brief.filter((b) => b.auto).map((b) => b.id));
+  const seen = new Set<string>(), shops = asks.find((a) => SHOP_USES.includes(a.use) && !a.at)?.item;
+  return asks.map((a) => {
+    if (a.at || (a.use !== 'park' && a.use !== 'stormwater' && !SHOP_USES.includes(a.use))) return a;
+    if (a.use === 'stormwater') return auto.has(a.item) ? { ...a, core: 'spread' as const } : a;
+    const first = a.item === main && !seen.has(a.item);
+    seen.add(a.item);
+    const core = a.use === 'park' && !first ? 'spread' as const : 'centre' as const;
+    return { ...a, core, ...(core === 'centre' && doc.centres?.at && (a.use === 'park' || a.item === shops) ? { near: doc.centres.at } : {}) };
+  });
+}

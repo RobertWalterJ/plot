@@ -11,9 +11,10 @@ import { isGeoreferenced } from '../geo/crs.ts';
 import { drawCandidates, drawReference } from './drawSurvey.ts';
 import { drawConstraints } from './drawConstraints.ts';
 import { drawAccessPoints, drawLotLineRoles } from './drawAccess.ts';
-import { centreName, planCentres } from './centres.ts';
+import { centreName, planCentres, walkAreas } from './centres.ts';
+import { plansNeighbourhood } from './neighbourhood.ts';
+import { centrePlaces, neighbourhoodRule } from '../principles/centres.ts';
 import { drawWalkArea } from './drawCentres.ts';
-import { walkArea } from '../principles/centres.ts';
 import { snapToGraph } from '../principles/network.ts';
 import { suggestAccess } from './access.ts';
 import { effectiveChoice } from '../survey/state.ts';
@@ -226,12 +227,11 @@ export function Canvas() {
     set(m.points.length >= 3 && same(first) ? { ...m, closed: true, done: true } : { ...m, points: [...m.points, p] });
   };
 
-  // Neighbourhood centres: markers to drag, and the walk to them where it is asked for.
+  // Neighbourhood centres, and the walk to them where it is asked for.
   const showWalkArea = useUi((s) => s.showWalkArea);
-  const [movedCentre, setMovedCentre] = useState<{ i: number; at: Pt } | null>(null);
   const centres = useMemo(() => (step >= 3 && !sub.fabricStale ? planCentres(doc, sub.roads, sub.fabric) : null), [step, doc, sub.roads, sub.fabric, sub.fabricStale]);
-  const centresAt = useMemo(() => centres?.centres.map((c, i) => (movedCentre?.i === i ? movedCentre.at : c.at)) ?? [], [centres, movedCentre]);
-  const walkLines = useMemo(() => (centres && (showWalkArea || movedCentre) ? centresAt.flatMap((p) => walkArea(centres.graph, p, centres.walk)) : []), [centres, centresAt, showWalkArea, movedCentre]);
+  const marks = useMemo(() => centres?.centres ?? (step >= 3 && sub.fabricStale && plansNeighbourhood(doc) ? centrePlaces(doc.planned.map((p) => ({ use: p.use, polygon: { outer: p.ring, holes: [] } })), neighbourhoodRule('park.min').value) : []), [centres, step, doc, sub.fabricStale]);
+  const walkLines = useMemo(() => (centres && showWalkArea ? walkAreas(centres) : []), [centres, showWalkArea]);
   const busyTool = !!(drawing || streetDraft || placingStation || placingAccess || placingBlock || placeMap || gis);
   /** Right-click or press and hold: pick what is under the pointer and offer what can be done with it. */
   const openMenu = (clientX: number, clientY: number) => {
@@ -397,8 +397,9 @@ export function Canvas() {
                   w: viewport.w, h: viewport.h,
                   blocks: blocks.map((b) => ({ id: b.id, polygon: b.geometry, program: b.program?.kind, name: b.name })),
                   lots: sub.fabric?.lots ?? [],
-                  remnants: sub.fabric?.remnants ?? [],
-                  placed: sub.fabric?.placed ?? [],
+                  // While lots are being cut, the parks, pond and other blocks already show where they now go.
+                  remnants: sub.fabricStale ? [...(sub.fabric?.remnants ?? []).filter((r) => !r.planned), ...doc.planned.map((p) => ({ polygon: { outer: p.ring, holes: [] }, use: p.use }))] : sub.fabric?.remnants ?? [],
+                  placed: sub.fabricStale ? [] : sub.fabric?.placed ?? [],
                   // Graded, a berm is in the ground's own contours: the planting's outline of it would double them.
                   parkPlanting: viewId === 'grading' && grade.run?.result ? (sub.fabric?.parkPlanting ?? []).map((p) => ({ ...p, berms: [] })) : sub.fabric?.parkPlanting ?? [],
                   liveWork: sub.fabric?.liveWork ?? [],
@@ -585,28 +586,19 @@ export function Canvas() {
                 />
               );
             }))}
-            {centres && !drawing && !busyTool && centres.centres.map((c, i) => {
-              const p = worldToScreen(centresAt[i]!, view);
+            {!drawing && !busyTool && marks.map((c, i) => {
+              // The centre moves with its shops and main park; only the first of several can be put somewhere by hand.
+              const p = worldToScreen(c.at, view), moves = i === 0;
               return (
-                <Group
-                  key={`c${c.at.x},${c.at.y}`} x={p.x} y={p.y} draggable={!c.block}
+                <Group key={`c${c.at.x},${c.at.y}`} x={p.x} y={p.y} draggable={moves} listening={moves}
                   onMouseDown={(e) => { e.cancelBubble = true; }}
-                  onDragMove={(e) => {
-                    const on = snapToGraph(centres.graph, screenToWorld(e.target.position(), view));
-                    if (!on) return;
-                    e.target.position(worldToScreen(on.at, view));
-                    setMovedCentre({ i, at: on.at });
-                  }}
-                  onDragEnd={() => {
-                    if (movedCentre) useStore.getState().setCentres({ own: centres.centres.flatMap((x, k) => (x.block ? [] : [k === movedCentre.i ? movedCentre.at : x.at])) });
-                    setMovedCentre(null);
-                  }}
-                  onMouseEnter={(e) => { e.target.getStage()!.container().style.cursor = c.block ? 'default' : 'move'; }}
+                  onDragEnd={(e) => { const at = screenToWorld(e.target.position(), view); e.target.position(p); useStore.getState().moveCentre(at); }}
+                  onMouseEnter={(e) => { e.target.getStage()!.container().style.cursor = 'move'; }}
                   onMouseLeave={(e) => { e.target.getStage()!.container().style.cursor = 'default'; }}
                 >
-                  <Circle radius={12} fill={c.floor > 0 ? INK : BG} stroke={c.floor > 0 ? BG : INK} strokeWidth={2} />
-                  <Star numPoints={5} innerRadius={3.2} outerRadius={7.5} fill={c.floor > 0 ? BG : INK} listening={false} />
-                  <Text text={centreName(centres, i)} x={16} y={-6} fontSize={12} fontStyle="bold" fill={INK} stroke={BG} strokeWidth={4} fillAfterStrokeEnabled listening={false} />
+                  <Circle radius={12} fill={INK} stroke={BG} strokeWidth={2} />
+                  <Star numPoints={5} innerRadius={3.2} outerRadius={7.5} fill={BG} />
+                  <Text text={centreName(c)} x={16} y={-6} fontSize={12} fontStyle="bold" fill={INK} stroke={BG} strokeWidth={4} fillAfterStrokeEnabled />
                 </Group>
               );
             })}

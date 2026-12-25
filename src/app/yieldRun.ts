@@ -37,7 +37,7 @@ const densityTarget = (id: string): YieldInput['densityTarget'] => {
   return t ? { rules: densityTargetRules(), ruleId: t.ruleId, context: t.context, basis: t.basis } : undefined;
 };
 
-const parklandFor = (s: YieldSettings, roadM2: number): NonNullable<YieldInput['parkland']> => ({
+export const parklandFor = (s: YieldSettings, roadM2: number): NonNullable<YieldInput['parkland']> => ({
   path: s.parkland.path,
   statute: s.parkland.path === 'subdivision' ? planningActSubdivision() : planningActS42(),
   ...(s.parkland.policy === 'toronto' ? { municipal: torontoParkland() } : {}),

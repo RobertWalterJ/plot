@@ -1,83 +1,116 @@
 /**
  * The neighbourhood centres of the plan on screen, and how it walks (docs/proposals/neighbourhood-structure.md).
- * Shown on the plan; no street or lot depends on them. Pure but for the last result kept.
+ * Pure but for the last result kept.
  */
 import { centroid, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { distToLine } from '../principles/curvilinear.ts';
-import { detours, findCentres, neighbourhoodRule, walkArea, type CentresInput, type CentresResult } from '../principles/centres.ts';
+import { centrePlaces, detours, neighbourhoodRule, walkArea, type CentrePlace } from '../principles/centres.ts';
+import { walkToNearest } from '../principles/densityStep.ts';
 import { roadRank } from '../principles/mainStreets.ts';
 import { walkDistances } from '../principles/metrics.ts';
 import { buildGraph, type Graph, type NetLine } from '../principles/network.ts';
 import { resolveRetail, retailCapacity } from '../yield/index.ts';
-import { vehicular } from './access.ts';
-import { SHOP_USES, leastStore } from './brief.ts';
+import { SHOP_USES } from './brief.ts';
+import { plansNeighbourhood, type NeighbourhoodDoc } from './neighbourhood.ts';
 import type { Doc } from './docmodel.ts';
 import { yieldFromLayout } from './yieldRun.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { FabricResult } from './subdivide.ts';
 
-type CentresDoc = Pick<Doc, 'streets' | 'accessPoints' | 'nearbyHomes' | 'nearbyShops' | 'centres'>;
-type CentresFabric = Pick<FabricResult, 'lots' | 'massings' | 'placed' | 'walkways'>;
+type CentresDoc = NeighbourhoodDoc & Pick<Doc, 'streets' | 'accessPoints' | 'nearbyHomes' | 'nearbyShops' | 'centres'>;
+type CentresFabric = Pick<FabricResult, 'lots' | 'massings' | 'placed' | 'walkways' | 'remnants'>;
 
-/** Shops closer together than this are one centre (m), and how near a street line an access point counts as on it. Drawing tolerances. */
-const TOGETHER = 150, ON_STREET = 15;
+/** How near a park stands to the shops to be part of the same centre, and how near a main street a centre stands to be on it (m). Drawing tolerances. */
+const BESIDE = 60, ON_STREET = 60;
 
 const networkOf = (doc: Pick<Doc, 'streets'>, fabric: Pick<FabricResult, 'walkways'>): Graph =>
   buildGraph([...doc.streets.map((s): NetLine => ({ id: s.id, points: s.points, kind: 'street' })), ...fabric.walkways.map((w): NetLine => ({ id: w.id, points: w.centreline, kind: 'walkway' }))]);
 export const homePoints = (fabric: CentresFabric) => [...fabric.lots.map((l) => ({ at: centroid(l.polygon.outer), units: l.units })), ...fabric.massings.map((m) => ({ at: centroid(m.polygon.outer), units: m.units })), ...(fabric.placed ?? []).filter((b) => b.homes > 0).map((b) => ({ at: centroid(b.polygon.outer), units: b.homes }))];
 
-/** Shops asked for as blocks, those close together taken as one place. */
-function shopPlaces(fabric: CentresFabric): { at: Pt; floor: number }[] {
-  const out: { at: Pt; floor: number }[] = [];
-  for (const b of [...(fabric.placed ?? [])].filter((x) => SHOP_USES.includes(x.use as never) && x.floor > 0).sort((a, c) => c.floor - a.floor)) {
-    const at = centroid(b.polygon.outer), by = out.find((o) => Math.hypot(o.at.x - at.x, o.at.y - at.y) < TOGETHER);
-    if (by) by.floor += b.floor; else out.push({ at, floor: b.floor });
-  }
-  return out;
+export interface Centre {
+  at: Pt;
+  kind: CentrePlace['kind'];
+  /** Homes within the walk, shop floor (m2), the park beside it (m2), and whether a main street passes it. */
+  homes: number; floor: number; park: number; main: boolean;
+}
+export interface PlanCentres {
+  centres: Centre[];
+  /** Share of homes within the walk of any centre, and within the same distance in a straight line: what more direct streets could reach at most. */
+  share: number; straight: number;
+  goal: number; walk: number;
+  /** Everyday shop floor the homes support (m2), the least a centre with shops needs, whether shops nearby are known and taken off, and whether the plan has more than that. */
+  room: number; least: number; known: boolean; over: boolean;
+  /** Homes on each hectare of residential land within half the walk of a centre, and beyond the walk. */
+  dense: { near: number; far: number } | null;
+  graph: Graph;
 }
 
-export interface PlanCentres extends CentresResult { room: number; /** Shops nearby are known and taken off. */ known: boolean; graph: Graph; input: CentresInput }
-
-/** Null while switched off, or with no homes on the plan. `people`: residents of the new homes. */
+/** The centres of a site planned as a neighbourhood: null where it is not one, or has no homes. `people`: residents of the new homes. */
 export function centresOf(doc: CentresDoc, fabric: CentresFabric, people: number): PlanCentres | null {
   const homes = homePoints(fabric), total = homes.reduce((s, h) => s + h.units, 0);
-  if (!doc.centres.on || !total || !doc.streets.length) return null;
-  const ways = vehicular(doc.accessPoints).filter((a) => roadRank(a.externalClass) > 0), graph = networkOf(doc, fabric);
+  if (!plansNeighbourhood(doc) || !total || !doc.streets.length) return null;
+  const graph = networkOf(doc, fabric), walk = neighbourhoodRule('walk').value, placed = fabric.placed ?? [], least = resolveRetail('design.mixedUse.floor.min');
+  const parks = fabric.remnants.filter((r) => r.use === 'park'), shops = placed.filter((b) => SHOP_USES.includes(b.use as never));
   const capacity = retailCapacity({ newPeople: people, areaPeople: (doc.nearbyHomes * people) / total, competing: doc.nearbyShops }).base, room = capacity.room ?? capacity.local;
-  const input: CentresInput = {
-    graph, homes, streets: doc.streets.map((s) => ({ points: s.points, busy: roadRank(s.roadClass) > 0 || ways.some((a) => distToLine(a.at, s.points) < ON_STREET) })),
-    fixed: [...shopPlaces(fabric), ...(doc.centres.own ?? []).map((at) => ({ at }))], propose: doc.centres.own === null,
-    shops: { room, store: leastStore(), least: resolveRetail('design.mixedUse.floor.min'), main: resolveRetail('design.mixedUse.floor.cluster') },
-    shopCentres: doc.centres.shops, ...(doc.centres.goal ? { goal: doc.centres.goal / 100 } : {}),
+  const places = centrePlaces([...shops, ...parks], neighbourhoodRule('park.min').value), at = homes.map((h) => h.at);
+  const walks = places.map((c) => walkToNearest(graph, [c.at], at)), near = homes.map((_, i) => Math.min(Infinity, ...walks.map((w) => w[i]!)));
+  const part = (test: (i: number) => boolean) => homes.reduce((s, h, i) => s + (test(i) ? h.units : 0), 0);
+  const mains = mainLines(doc);
+  const centres = places.map((c, k): Centre => {
+    const edges = c.polygons.map((p) => [...p.outer, p.outer[0]!]);
+    return {
+      at: c.at, kind: c.kind, homes: part((i) => walks[k]![i]! <= walk), floor: shops.filter((b) => c.polygons.includes(b.polygon)).reduce((s, b) => s + b.floor, 0),
+      park: parks.filter((p) => c.polygons.includes(p.polygon) || p.polygon.outer.some((q) => edges.some((e) => distToLine(q, e) < BESIDE))).reduce((s, p) => s + polygonArea(p.polygon), 0),
+      main: mains.some((l) => c.polygons.some((p) => p.outer.some((q) => distToLine(q, l) < ON_STREET))),
+    };
+  }).sort((x, y) => y.floor - x.floor || y.homes - x.homes);
+  const land = (test: (d: number) => boolean) => {
+    const ls = fabric.lots.map((l) => ({ at: centroid(l.polygon.outer), units: l.units, area: l.area })), d = walkToNearest(graph, places.map((c) => c.at), ls.map((l) => l.at));
+    const own = ls.filter((_, i) => test(d[i]!)), area = own.reduce((s, l) => s + l.area, 0);
+    return area > 0 ? (own.reduce((s, l) => s + l.units, 0) / area) * 10_000 : null;
   };
-  return { ...findCentres(input), room, known: capacity.room !== null, graph, input };
+  const core = places.length ? land((d) => d <= walk / 2) : null, edge = places.length ? land((d) => d > walk) : null;
+  return {
+    centres, share: part((i) => near[i]! <= walk) / total, straight: part((i) => places.some((c) => Math.hypot(c.at.x - at[i]!.x, c.at.y - at[i]!.y) <= walk)) / total,
+    goal: (doc.centres.goal ?? neighbourhoodRule('share').value) / 100, walk, room, least, known: capacity.room !== null, over: centres.reduce((s, c) => s + c.floor, 0) > Math.max(room, 0) * 1.02,
+    dense: core !== null && edge !== null ? { near: core, far: edge } : null, graph,
+  };
 }
 
-/** The best place for one more centre beside those there now. */
-export function oneMore(c: PlanCentres): Pt | null {
-  const now = new Set(c.centres.map((x) => `${x.at.x},${x.at.y}`));
-  const r = findCentres({ ...c.input, fixed: c.centres.map((x) => ({ at: x.at })), propose: true, add: 1 });
-  return r.centres.find((x) => !now.has(`${x.at.x},${x.at.y}`))?.at ?? null;
+/** The streets of the highest class drawn, where there is more than one class. */
+function mainLines(doc: Pick<Doc, 'streets'>): Pt[][] {
+  const count = new Map<string, number>(), rank = (c: string) => roadRank(c) * 10 + (/^major/.test(c) ? 1 : 0);
+  for (const s of doc.streets) count.set(s.roadClass, rank(s.roadClass));
+  const top = Math.max(...count.values());
+  return [...count.values()].some((v) => v < top) ? doc.streets.filter((s) => count.get(s.roadClass) === top).map((s) => s.points) : [];
 }
 
 export const walkAreas = (c: PlanCentres): [Pt, Pt][] => c.centres.flatMap((x) => walkArea(c.graph, x.at, c.walk));
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const m2 = (v: number) => `${Math.round(v).toLocaleString('en-CA')} m\u00b2`;
+const ha = (v: number) => `${(v / 10_000).toFixed(1)} ha`;
 
-export const centreName = (c: CentresResult, i: number): string => (c.centres[i]!.floor <= 0 ? 'Local square' : i === 0 ? 'Main centre' : 'Centre');
+const NAMES: Record<Centre['kind'], string> = { mixed_use: 'Mixed-use centre', commercial: 'Shops', park: 'Main park' };
+/** A centre is called what it is. */
+export const centreName = (c: Pick<Centre, 'kind'>): string => NAMES[c.kind];
+
+/** What stands at a centre, in a line. */
+export function centreHolds(c: Centre): string {
+  return [`${c.homes.toLocaleString('en-CA')} homes within the walk`, ...(c.floor > 0 ? [`${m2(c.floor)} of shops`] : []), ...(c.park > 0 ? [c.kind === 'park' ? ha(c.park) : `a ${ha(c.park)} park beside it`] : []), ...(c.main ? ['on a main street'] : [])].join(', ');
+}
 
 /** What decides the centres, and what holds the share of homes near one back: shops first, then streets, then how far apart homes are. */
-export function centreReasons(c: PlanCentres): { id: 'none' | 'shops' | 'over' | 'streets' | 'spread'; text: string }[] {
-  const support = `The homes support about ${m2(c.room)} of everyday shops${c.known ? '' : ', before counting shops nearby'}`, least = m2(c.input.shops.least);
-  if (!c.centres.length && !c.input.propose) return [{ id: 'none', text: `No centres on the plan. ${support}.` }];
-  if (!c.centres.length) return [{ id: 'none', text: `${support}. A centre needs about ${least}, and one walk covers most of this site, so it is part of a larger neighbourhood. Look for the shops, parks and transit stops around it.` }];
-  const out: ReturnType<typeof centreReasons> = [], set = c.input.shopCentres !== null && c.input.shopCentres !== undefined, asked = c.centres.some((x) => x.block), n = c.centres.filter((x) => x.floor > 0).length;
-  out.push({ id: 'shops', text: set || asked ? `${support}.` : c.room < c.input.shops.least ? `${support}, less than the ${least} a centre with shops needs.` : `${support}, enough for ${n === 1 ? 'one centre' : `${n} centres`} with shops.${n < c.centres.length ? ' The other places are squares without shops.' : ''}` });
+export function centreReasons(c: PlanCentres): { id: 'none' | 'shops' | 'over' | 'streets' | 'spread' | 'dense'; text: string }[] {
+  const support = `The homes support about ${m2(c.room)} of everyday shops${c.known ? '' : ', before counting shops nearby'}`;
+  if (!c.centres.length) return [{ id: 'none', text: 'The plan has no centre: no shops, mixed use or main park for homes and streets to gather around.' }];
+  const out: ReturnType<typeof centreReasons> = [];
+  if (c.dense) out.push({ id: 'dense', text: `House lots hold ${Math.round(c.dense.near)} homes a hectare within ${c.walk / 2} m of the centre and ${Math.round(c.dense.far)} beyond ${c.walk} m.` });
+  out.push({ id: 'shops', text: c.room < c.least ? `${support}, less than the ${m2(c.least)} a centre with shops needs.` : `${support}.` });
   if (c.over) out.push({ id: 'over', text: 'The centres have more shops than the homes support, so they would rely on people from outside.' });
   if (c.share < c.goal) {
     if (c.straight - c.share >= 0.05) out.push({ id: 'streets', text: `Another ${pct(c.straight - c.share)} of homes are within ${c.walk} m in a straight line, but the walk along the streets is longer. More direct streets or paths would help.` });
-    if (c.straight < c.goal) out.push({ id: 'spread', text: `${pct(1 - c.straight)} of homes are more than ${c.walk} m away even in a straight line. More homes close to a centre would raise the share without another centre.` });
+    if (c.straight < c.goal) out.push({ id: 'spread', text: `${pct(1 - c.straight)} of homes are more than ${c.walk} m away even in a straight line.` });
   }
   return out;
 }
@@ -100,7 +133,7 @@ export function walkScore(doc: Pick<Doc, 'streets' | 'principles'>, fabric: Cent
   const parks = [...fabric.remnants.filter((r) => r.use === 'park').map((r) => r.polygon), ...fabric.openSpace].flatMap(edgeOf), station = doc.principles.tod.station;
   const row = (id: string, label: string, targets: readonly Pt[], none: string): WalkRow => (targets.length ? { id, label, value: pct(near(targets)), ok: null } : { id, label, value: none, ok: null });
   const rows: WalkRow[] = [];
-  if (centres?.centres.length) rows.push({ id: 'centre', label: 'A centre or square', value: pct(centres.share), ok: centres.share >= centres.goal, note: `Goal ${pct(centres.goal)}.` });
+  if (centres?.centres.length) rows.push({ id: 'centre', label: 'A centre', value: pct(centres.share), ok: centres.share >= centres.goal, note: `Goal ${pct(centres.goal)}.` });
   rows.push(row('park', 'A park', parks, 'None on the plan'), row('shops', 'Shops', of((u) => SHOP_USES.includes(u as never)), 'None on the plan'), row('stop', 'A transit stop', station ? [station] : [], 'None marked'), row('school', 'A school', of((u) => u === 'school'), 'None on the plan'));
   const d = detours(graph, at);
   if (d) rows.push({ id: 'detour', label: 'Typical walk against a straight line', value: `${d.typical.toFixed(2)} times`, ok: d.typical <= d.limit, note: `Suggested limit ${d.limit}. Cornell in Markham measures 1.37.` }, { id: 'detour-over', label: `Trips over ${d.limit} times`, value: pct(d.over), ok: null });
@@ -114,8 +147,8 @@ export function walkScore(doc: Pick<Doc, 'streets' | 'principles'>, fabric: Cent
 let last: { doc: CentresDoc; fabric: CentresFabric; out: PlanCentres | null } | null = null;
 /** The centres of the project on screen, worked out once for everything that shows them. */
 export function planCentres(doc: Doc, roads: RoadResult | null | undefined, fabric: FabricResult | null | undefined): PlanCentres | null {
-  if (doc.mode !== 'subdivision' || !fabric || !roads || !doc.centres.on) return null;
-  if (last && last.fabric === fabric && (['streets', 'accessPoints', 'nearbyHomes', 'nearbyShops', 'centres'] as const).every((k) => last!.doc[k] === doc[k])) return last.out;
+  if (doc.mode !== 'subdivision' || !fabric || !roads || !plansNeighbourhood(doc)) return null;
+  if (last && last.fabric === fabric && (['streets', 'accessPoints', 'nearbyHomes', 'nearbyShops', 'centres', 'boundary'] as const).every((k) => last!.doc[k] === doc[k])) return last.out;
   let people = 0;
   try { people = yieldFromLayout(doc, roads, fabric)?.byKey['population.total']?.value ?? 0; } catch { /* no population figures for this layout: no shops are assumed */ }
   last = { doc, fabric, out: centresOf(doc, fabric, people) };

@@ -22,6 +22,7 @@
 import {
   bounds, bufferLine, chordLength, closestOnSegment, despike, difference, halfPlane, signedArea, intersection, labelPoint, offset as offsetPolys, pointInPolygon, polygonArea, pt, totalArea, union,
   type Polygon, type Pt,
+  centroid,
 } from '../../geometry/index.ts';
 import {
   check, effectiveSettings, resolve, resolveIfApplicable, resolveParameter, type ComplianceMode, type LoadedRuleset, type Requirement,
@@ -77,6 +78,8 @@ export interface LotInput {
   rules: LoadedRuleset;
   mode: ComplianceMode;
   resolveOptions?: ResolveOptions;
+  /** The mix of each part of the land: which part a place is in, and the shares there. Strips are matched to their own part; the shares together make the mix above. */
+  bands?: { of: (at: Pt) => number; mixes: readonly Record<string, number>[] };
   /** Lots drawn or pinned by hand; generation works around them. */
   pinned?: Polygon[];
   /** First lot number. */
@@ -322,6 +325,8 @@ const END_LOT_AREA = designDefault('design.quality.endLotArea');
 const LANDLOCKED_SHARE = 0.4;
 /** Fewest lots in a run of one typology where a strip takes two (design default, OPEN_QUESTIONS Y20). */
 const RUN_MIN = designDefault('design.quality.runMin');
+/** Size of the squares of land that are each in one band of the mix (m). A drawing tolerance. */
+export const BAND_CELL = 20;
 /** Largest gap between achieved and target mix share, percentage points (design default). */
 const MIX_GAP = designDefault('design.quality.mixGap');
 /** A line between two cells too far off square is turned square this many shortest edges past the corner: a geometric setting. */
@@ -652,6 +657,15 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   });
 
   const achieved = new Map<string, number>(typologies.map((t) => [t.id, 0]));
+  // With bands, the same tally also counts each band's own, under `band|typology`, so both are kept and put back together.
+  const bands = input.bands;
+  /** A band's name in the tally, or none. */
+  const bandAt = (p: Pt): string => (bands ? `${bands.of(p)}|` : '');
+  const stripBand = (F: readonly Pt[]) => bandAt(F[F.length >> 1]!);
+  const goalIn = (band: string, id: string): number => (band ? bands!.mixes[Number(band.slice(0, -1))]![id] ?? 0 : target.get(id) ?? 0);
+  const addTo = (m: Map<string, number>, l: Lot, w: number) => { m.set(l.typology, (m.get(l.typology) ?? 0) + w); if (bands) { const k = bandAt(centroid(l.polygon.outer)) + l.typology; m.set(k, (m.get(k) ?? 0) + w); } };
+  /** How far a tally is from its target, in a band or over the site (percentage points). */
+  const gapIn = (m: Map<string, number>, band: string) => { const all = active.reduce((x, t) => x + (m.get(band + t.id) ?? 0), 0) || 1; return 100 * Math.max(0, ...active.map((t) => Math.abs((m.get(band + t.id) ?? 0) / all - goalIn(band, t.id)))); };
   const built: Built[][] = pieces.map(() => []);
   const remnants: Remnant[] = [];
   let dropped = 0;
@@ -681,13 +695,13 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * between two places along the run (m) would have parallel shared walls: where it would not, as round a turning
    * circle, the row is shorter or another typology is taken.
    */
-  const fill = (avail: number, sizing: Sizing[], straight: (from: number, to: number) => boolean = () => true): Slot[] => {
-    const tally = new Map(achieved);
+  const fill = (avail: number, sizing: Sizing[], at: string, straight: (from: number, to: number) => boolean = () => true): Slot[] => {
+    const tally = new Map(active.map((t) => [t.id, achieved.get(at + t.id) ?? 0]));
     const slots: Slot[] = [];
     let s = 0, group = 0;
     for (;;) {
       const total = [...tally.values()].reduce((a, v) => a + v, 0);
-      const deficit = (t: Typology) => (target.get(t.id) ?? 0) - (total ? (tally.get(t.id) ?? 0) / total : 0);
+      const deficit = (t: Typology) => goalIn(at, t.id) - (total ? (tally.get(t.id) ?? 0) / total : 0);
       // The row's walls may end up as far as one lot along from here, once the spare frontage is shared out.
       const room = (z: Sizing, at: number) => {
         const most = moduleFor(z, avail - at);
@@ -752,7 +766,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const divided = (kinds: Sizing[], straight?: (from: number, to: number) => boolean): { lots: Built[]; rest: Pt[][] } | null => {
       let budget = ATTEMPT_BUDGET;
       for (const skip of variants) {
-        let slots = fill(meas.length - eS - eE, kinds, straight);
+        let slots = fill(meas.length - eS - eE, kinds, stripBand(F), straight);
         while (slots.length > (skip[0] ? 1 : 0) + (skip[1] ? 1 : 0)) {
           const N = slots.length;
           // Equal division first; a lot that fails takes more of the run's spare frontage (an end lot by a curb return or
@@ -770,7 +784,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
           if (budget <= 0) return null;
           // A townhouse row the spread left on a bend gives its place to other homes, or goes where there are none.
           const row = got && 'bent' in got ? got.bent : null;
-          if (row !== null) { slots = unrowed(slots, row, kinds); continue; }
+          if (row !== null) { slots = unrowed(slots, row, kinds, stripBand(F)); continue; }
           slots = fewer(slots);
           dropped++;
         }
@@ -778,7 +792,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       return null;
     };
     const take = (got: { lots: Built[]; rest: Pt[][] } | null) => {
-      for (const b of got?.lots ?? []) achieved.set(b.lot.typology, (achieved.get(b.lot.typology) ?? 0) + weight(b));
+      for (const b of got?.lots ?? []) addTo(achieved, b.lot, weight(b));
       return got ?? none;
     };
     const towns = sizing.filter((z) => z.typology.kind === 'townhouse');
@@ -809,9 +823,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   /** How far the site mix is from its target (percentage points) with these lots added to those made so far. */
   const mixGapOf = (lots: readonly Built[]): number => {
     const sum = new Map(achieved);
-    for (const b of lots) sum.set(b.lot.typology, (sum.get(b.lot.typology) ?? 0) + weight(b));
-    const all = active.reduce((x, t) => x + (sum.get(t.id) ?? 0), 0) || 1;
-    return 100 * Math.max(0, ...active.map((t) => Math.abs((sum.get(t.id) ?? 0) / all - (target.get(t.id) ?? 0))));
+    for (const b of lots) addTo(sum, b.lot, weight(b));
+    return gapIn(sum, lots.length ? bandAt(centroid(lots[0]!.lot.polygon.outer)) : '');
   };
   const weight = (b: Built) => (input.mixBasis === 'frontage' ? b.lot.frontage : 1);
 
@@ -822,7 +835,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    */
   const solveSplit = (strip: Strip, block: number, holes: Pt[][], whole = false): { lots: Built[]; rest: Pt[][] } => {
     const runOn = !!input.runCutter;
-    const gap = (m: Map<string, number>) => { const all = active.reduce((x, t) => x + (m.get(t.id) ?? 0), 0) || 1; return 100 * Math.max(0, ...active.map((t) => Math.abs((m.get(t.id) ?? 0) / all - (target.get(t.id) ?? 0)))); };
+    const gap = (m: Map<string, number>) => gapIn(m, stripBand(strip.front));
     const restore = (m: Map<string, number>) => { achieved.clear(); for (const [k, v] of m) achieved.set(k, v); };
     if (!whole || !runOn) return splitCut(strip, block, holes);
     // Both cutters, and the run cutter's division where it has at least as many lots and keeps the mix as near its
@@ -852,7 +865,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // The mix counts the lots kept here, not those a part dropped.
     const lots = parts.flatMap((x) => x.lots);
     achieved.clear(); for (const [k, v] of mix) achieved.set(k, v);
-    for (const b of lots) achieved.set(b.lot.typology, (achieved.get(b.lot.typology) ?? 0) + (input.mixBasis === 'frontage' ? b.lot.frontage : 1));
+    for (const b of lots) addTo(achieved, b.lot, weight(b));
     return { lots, rest: parts.flatMap((x) => (x.lots.length ? x.rest : [x.ring])) };
   };
   const splitParts = (strip: Strip, block: number, holes: Pt[][], level: number): { lots: Built[]; rest: Pt[][]; ring: Pt[] }[] => {
@@ -901,9 +914,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     return null;
   };
   /** The run with a townhouse row's place given to homes that stand apart or in pairs, as many as its width holds. */
-  const unrowed = (slots: readonly Slot[], row: number, kinds: readonly Sizing[]): Slot[] => {
+  const unrowed = (slots: readonly Slot[], row: number, kinds: readonly Sizing[], band: string): Slot[] => {
     const at = slots.findIndex((x) => x.group === row), old = slots.filter((x) => x.group === row), wide = old.reduce((s, x) => s + x.width, 0);
-    const made = fill(wide, kinds.filter((z) => z.typology.kind !== 'townhouse'));
+    const made = fill(wide, kinds.filter((z) => z.typology.kind !== 'townhouse'), band);
     const out = [...slots.slice(0, at), ...made.map((x) => ({ ...x, group: slots.length + x.group + row + 1 })), ...slots.slice(at + old.length)];
     const ids = new Map<number, number>();
     return out.map((x) => { if (!ids.has(x.group)) ids.set(x.group, ids.size); return { ...x, group: ids.get(x.group)! }; });
@@ -1035,9 +1048,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // Mix bands: each typology's share of the frontage, wider lots first, sized so the strip brings the site toward its
     // mix (a typology behind its share gets more). A lot outside its band pays per metre, so a mixed strip is cut in
     // runs of one typology, as a street is, rather than at either extreme.
-    const got = active.reduce((x, t) => x + (achieved.get(t.id) ?? 0), 0);
+    const here = stripBand(F), got = active.reduce((x, t) => x + (achieved.get(here + t.id) ?? 0), 0);
     const want = new Map(active.map((t) => {
-      const tg = target.get(t.id) ?? 0, now = got ? (achieved.get(t.id) ?? 0) / got : tg;
+      const tg = goalIn(here, t.id), now = got ? (achieved.get(here + t.id) ?? 0) / got : tg;
       return [t.id, Math.max(0, 2 * tg - now) * (input.mixBasis === 'frontage' ? 1 : sizeOf.get(t.id)!.width)];
     }));
     const wantAll = [...want.values()].reduce((x, v) => x + v, 0) || 1;
@@ -1126,11 +1139,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const weigh = (b: Built) => (input.mixBasis === 'frontage' ? b.lot.frontage : 1);
     const shares = (lots: Built[]) => {
       const sum = new Map(achieved);
-      for (const b of lots) sum.set(b.lot.typology, (sum.get(b.lot.typology) ?? 0) + weigh(b));
-      const all = active.reduce((x, t) => x + (sum.get(t.id) ?? 0), 0) || 1;
-      return new Map(active.map((t) => [t.id, (sum.get(t.id) ?? 0) / all]));
+      for (const b of lots) addTo(sum, b.lot, weigh(b));
+      return sum;
     };
-    const gapOf = (sh: Map<string, number>) => 100 * Math.max(0, ...active.map((t) => Math.abs((sh.get(t.id) ?? 0) - (target.get(t.id) ?? 0))));
     // Search with the bands from strong (a lot outside its band is worth nothing) to weak; keep the division with the most lots among those within MIX_GAP of
     // the target (or as close to it as any search came).
     const tried: { edges: RunEdge[]; lots: Built[]; gap: number }[] = [];
@@ -1139,7 +1150,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       const r = solveRun({ length: Lu, stations: st, kinds, cost, switchCost: RUN_SWITCH, validate, check, maxRounds: RUN_ROUNDS, failRadius: RUN_FAIL_RADIUS });
       if (!r) continue;
       const lots = r.edges.filter((e) => e.kind).flatMap((e) => made.get(keyE(e.a, e.b, e.kind!))!);
-      const gap = gapOf(shares(lots));
+      const gap = gapIn(shares(lots), here);
       tried.push({ edges: r.edges, lots, gap });
     }
     if (!tried.length) return null;
@@ -1158,7 +1169,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       rest.push(cut.pieces[sa > 1e-6 ? 1 : 0]!);
       i = j;
     }
-    for (const b of pick.lots) achieved.set(b.lot.typology, (achieved.get(b.lot.typology) ?? 0) + weigh(b));
+    for (const b of pick.lots) addTo(achieved, b.lot, weigh(b));
     return { lots: pick.lots, rest };
   };
 
@@ -1184,7 +1195,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const leastArea = Math.min(...active.map((t) => reqs.get(t.id)!.area));
   const loneOrder = [...active].sort((a, b) => Number(b.kind === 'detached') - Number(a.kind === 'detached') || reqs.get(a.id)!.frontage - reqs.get(b.id)!.frontage);
   /** Keep the mix tally the strips fill against in step with lots made or removed here. */
-  const tally = (b: Built, sign: 1 | -1) => achieved.set(b.lot.typology, (achieved.get(b.lot.typology) ?? 0) + sign * (input.mixBasis === 'frontage' ? b.lot.frontage : 1));
+  const tally = (b: Built, sign: 1 | -1) => addTo(achieved, b.lot, sign * (input.mixBasis === 'frontage' ? b.lot.frontage : 1));
   /** The site mix gap (percentage points) with these lots added (by typology id), and as it stands. */
   const gapWith = (add: readonly string[], remove: readonly string[] = []): number => {
     const all = built.flat();
@@ -2778,9 +2789,11 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const ctxKey = cache ? JSON.stringify([
     rulesKey(rules), input.typologies, input.mixBasis, mode, input.resolveOptions ?? null, input.maxLotDepth ?? null, input.lotDepth ?? null,
     input.maxDepthRatio ?? null, input.shape ?? null, input.openSpace ?? null, input.openNeighbours ?? [], !!input.runCutter,
-    input.keepGroups !== false, input.leftovers ?? 'resolve', input.exclusions ?? [], input.buildingKeepClear ?? [], input.pinned ?? [],
+    input.keepGroups !== false, input.leftovers ?? 'resolve', input.exclusions ?? [], input.buildingKeepClear ?? [], input.pinned ?? [], bands?.mixes ?? [],
   ]) : '';
   const edges = cache ? rowEdgeTexts(input.row) : [];
+  /** Which band each part of a piece is in, for the store's key. */
+  const bandMap = (poly: Polygon) => { const b = bounds(poly.outer); let s = ''; for (let x = b.minX; x < b.maxX + BAND_CELL; x += BAND_CELL) for (let y = b.minY; y < b.maxY + BAND_CELL; y += BAND_CELL) s += bands!.of({ x, y }); return s; };
   for (let pi = 0; pi < pieces.length; pi++) {
     const { block, poly } = pieces[pi]!;
     const step = (): LotStep => ({ done: pi + 1, lots: built[pi]!.map((b) => ({ polygon: b.lot.polygon, typology: b.lot.typology })) });
@@ -2789,7 +2802,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // areas (the mix checks and the median lot area), so those are part of the key.
     const before = active.map((t) => { const l = built.slice(0, pi).flat().filter((b) => b.lot.typology === t.id); return [l.length, l.reduce((a, b) => a + b.lot.frontage, 0), l.map((b) => b.lot.area).sort((x, y) => x - y)]; });
     const strips = [...beside(poly, input.lanes), ...(rules.rules.has('lot.setback.walkway.min') ? beside(poly, input.walkways) : [])].map((l) => l.id + l.polygon.map(polyText).join());
-    const key = `${ctxKey}#${block}#${polyText(poly)}#${strips.join()}#${JSON.stringify([[...achieved], before])}`;
+    const key = `${ctxKey}#${block}#${polyText(poly)}#${strips.join()}#${JSON.stringify([[...achieved], before])}${bands ? `#${bandMap(poly)}` : ''}`;
     const found = cache.get<Built, Remnant>(key);
     const hit = found.find((e) => nearEdges(edges, e.zones) === e.rowSig);
     if (!hit && found.length) cache.streetMisses++;

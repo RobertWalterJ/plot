@@ -258,19 +258,24 @@ What a town has is not what its residents need: a centre that serves the country
 
 **Limits.** It tests the block, not the building drawn, so it leaves out parking, loading, landscaping and the homes asked for. Floor gained is about right for a simple block and less so for an odd shape. Side and rear yards assume windows face the lot line. It is a planning check, not a zoning review by the municipality.
 
-## 14. Neighbourhood centres and walking
+## 14. Neighbourhood structure: centre, parks, pond, street classes and density
 
-**What it answers:** where centres would serve the most homes, how many can have shops, and how direct the walks are. Code: `src/principles/centres.ts`, `src/app/centres.ts`. Settings and sources: `rulesets/plot-design-defaults/neighbourhood.json`.
+**What it answers:** what a large site needs before its streets are drawn, where its centre goes, which streets are wide, and where homes are densest. Code: `src/app/neighbourhood.ts`, `src/principles/{centres,streetClasses,densityStep,blocks}.ts`, `src/app/centres.ts`. Settings and sources: `rulesets/plot-design-defaults/neighbourhood.json`, `rulesets/toronto-road-classification/traffic-volume.json`.
 
-1. **Walks** follow the street and walkway lines. Each home joins the network at the nearest line. Sidewalks, crossings and slopes are not counted.
-2. **Places tried** are every 40 m along the streets. The first centre goes where the most homes are within 400 m, giving up to 8% of homes for a place on a main street. Each further one goes where it adds the most homes, then all are moved in turn until none improves.
-3. **It stops** at the goal (67%), or when one more would add under 10% of homes.
-4. **Shops:** the everyday floor the homes support (section 8) goes to the main centre first. Another centre gets shops only if its share is at least 300 m² and the main centre keeps 1,000 m². The rest are local squares. A number set by the person replaces this, and Plot says when that is more than the homes support. Shop blocks already on the plan count as centres, with their own floor.
-5. **Small sites:** no centre is proposed where one walk covers the goal and the homes support less than 300 m².
-6. **What holds the share back:** homes within 400 m in a straight line but not on foot point to indirect streets; homes beyond 400 m even in a straight line point to distance and density.
-7. **Walk against a straight line:** the middle value for trips of 200 to 800 m from 60 evenly spread homes to all others.
+Applies to sites of 16 ha or more on new projects, or where the person switches it on.
 
-**Limits:** it does not know shops, parks or stops outside the site unless they are entered. The floor supported is an estimate with a wide range (section 1).
+1. **Homes** are estimated before any lot exists: 60% of the site in lots, at the lot depth and the frontages of the mix.
+2. **Parks:** the parkland the settings require, less parks the person drew. One park for each 32 ha (what a 400 m walk along a grid covers), none under 0.4 ha, 60% in the main one.
+3. **Stormwater pond:** one for each 60 ha or part of it, sized as in the block list (water quality only). Flood storage is not included unless entered.
+4. **Shops:** the everyday floor the homes support (section 8). Under 300 m² there are no shops, and the main park is the centre. Two blocks face each other where there is at least 1,000 m² for each centre, otherwise one.
+5. **Centre:** the shops and the main park go together beside a main street, where the average distance from the land is least, or where the person drags them. Other parks go to the homes farthest from one. **A centre is only ever something on the plan:** shops, or the main park. With neither there is none.
+6. **Street classes:** the homes are spread evenly over the land and sent to the nearest way in, at 9.43 trips a day each (US rate, Y24). A stretch over 2,500 vehicles a day is a collector, joined to the other collectors and on to a way in. A local street over 1,000 a day, or one that meets a way in, takes the standard's middle width where it has one. The rest take the narrowest. A way in over 8,000 a day needs another way in or an arterial road, and Plot says so. Classes change at junctions only.
+7. **Density:** land falls in three bands by the walk to the centre: 200 m, 400 m and beyond. Each band takes 70% of its homes in order of density and 30% from the even mix, so the shares of the whole site stay as set. Strips of lots follow their own band.
+8. **Walks** follow the street and walkway lines. Each home joins the network at the nearest line. Sidewalks, crossings and slopes are not counted.
+9. **What holds the share near a centre back:** homes within 400 m in a straight line but not on foot point to indirect streets; homes beyond 400 m even in a straight line point to distance and density.
+10. **Walk against a straight line:** the middle value for trips of 200 to 800 m from 60 evenly spread homes to all others.
+
+**Limits:** traffic passing through from outside is not counted, nor trips made by the shops when classes are set. It does not know shops, parks or stops outside the site unless they are entered. The floor supported is an estimate with a wide range (section 1). A traffic study sets the classes.
 
 ## Adding a method
 

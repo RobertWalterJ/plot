@@ -3,9 +3,9 @@
  * Runs inside the worker; kept free of browser APIs so tests can call it.
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
-import { bounds, despike, centroid, closestOnSegment, difference, intersection, offset, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
-import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
-import { BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE } from '../generators/lots/index.ts';
+import { bounds, despike, centroid, closestOnSegment, difference, intersection, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
+import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
 import { blockDepthChecks } from '../generators/lots/blockDepth.ts';
 import { DEFAULT_VALIDITY_PARAMS, lotFailsGate, validityFaults, type ValidityFault } from '../generators/lots/validity.ts';
@@ -31,6 +31,10 @@ import { clusterOpenSpace } from '../principles/openspace.ts';
 import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
 import { buildGraph, type NetLine } from '../principles/network.ts';
 import type { Mix } from '../principles/tod.ts';
+import { centrePlaces, neighbourhoodRule } from '../principles/centres.ts';
+import { stepMix, walkField } from '../principles/densityStep.ts';
+import { lotInputs, plansNeighbourhood } from './neighbourhood.ts';
+import { resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
 import { BLOCK_SEARCH, type BlockUse } from '../principles/blocks.ts';
 import { askedOf, blockParts, isMixUse, layPart, mixReport, MIX_USES, rowTally, type BlockMix, type BlockPart, type MixReport, type MixUse } from '../principles/blockParts.ts';
 import { townhouseBlock, townhouseForm, townhouseParams, type TownhousePlan } from '../principles/townhouseBlock.ts';
@@ -140,6 +144,8 @@ export interface PrinciplesRequest {
   /** Open space reserved before streets and lots (SPEC 22.6): lots keep off it and it is labelled a park or landscape block. */
   reserved?: { polygon: Polygon; use: LandUse; /** The brief's block: its label and what the person says it holds. */ planned?: { id: string; label: string; homes?: number; floor?: number; students?: number; level?: SchoolLevel; parking?: ParkingEdit; building?: BuildingEdit; mix?: BlockMix } }[];
   tod: { coreDistance: number; edgeDistance: number; apartmentDistance?: number; coreMix: Mix; edgeMix: Mix } | null;
+  /** The site is planned as a neighbourhood: the housing mix steps down from its centre, in bands by the walk to it (m). `step`: 0 even, 1 fully sorted. */
+  neighbourhood?: { walk: number; step: number; parkMin: number } | null;
   /** Placed by the user; used for TOD and for the walkshed and directness metrics. */
   station: Pt | null;
   massing: { design: MassingDesign; context: MassingContext };
@@ -509,6 +515,30 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const ask = askedOf(m, main, typeIds), named = [...ask.values()].reduce<number>((s, v) => s + (v ?? 0), 0);
     return { typologies: q.typologies.map((t) => { const v = ask.get(t.id); return { ...t, share: v === undefined ? 0 : v === null ? Math.max(0, holds - named) : v }; }), mixBasis: (m.basis === 'frontage' ? 'frontage' : 'units') as MixBasis };
   };
+  // Around a centre the mix steps down with the walk to it. The bands keep the shares of the whole site between them.
+  const nb = !todOn && pr?.neighbourhood ? pr.neighbourhood : null, stepped = nb ? lotJobs.filter((j) => !j.rows && !ownMix(j) && !q.ownMix) : [];
+  const middles = nb && stepped.length ? centrePlaces(remnants, nb.parkMin).map((c) => c.at) : [];
+  // Each square of land is in the band of the walk from its middle.
+  const cellOf = (p: Pt) => ({ i: Math.round(p.x / BAND_CELL), j: Math.round(p.y / BAND_CELL) }), cells = new Map<string, number>();
+  const walkFrom = middles.length ? walkField(buildGraph(network), middles) : null;
+  const bandAt = (p: Pt): number => {
+    const { i, j } = cellOf(p), k = `${i},${j}`, had = cells.get(k);
+    if (had !== undefined) return had;
+    const d = walkFrom!({ x: i * BAND_CELL, y: j * BAND_CELL }), band = d <= nb!.walk / 2 ? 0 : d <= nb!.walk ? 1 : 2;
+    cells.set(k, band);
+    return band;
+  };
+  const bandsFor = (jobs: readonly BlockJob[], rules: LoadedRuleset): Partial<Pick<LotInput, 'bands'>> => {
+    if (!walkFrom || !jobs.every((j) => stepped.includes(j))) return {};
+    const types = inZones(rules, q.typologies).filter((t) => t.share > 0), fronts = types.map((t) => t.targetFrontage ?? resolveIfApplicable(rules, 'lot.frontage.min', lotInputs(t))?.value ?? 0);
+    if (types.length < 2 || fronts.some((f) => !(f > 0))) return {};
+    const areas = [0, 0, 0];
+    for (const j of jobs) { const b = bounds(j.polygon.outer), lo = cellOf(pt(b.minX, b.minY)), hi = cellOf(pt(b.maxX, b.maxY)); for (let x = lo.i; x <= hi.i; x++) for (let y = lo.j; y <= hi.j; y++) { const p = pt(x * BAND_CELL, y * BAND_CELL); if (pointInPolygon(p, j.polygon)) areas[bandAt(p)]!++; } }
+    // The step works in homes: a mix by street front is turned into homes and back. Whole percents, so a street moved a little cuts only the blocks it touches again.
+    const byFront = q.mixBasis === 'frontage', steps = stepMix(types.map((t, k) => ({ id: t.id, share: byFront ? t.share / fronts[k]! : t.share, front: fronts[k]! })), areas, nb!.step);
+    const mixes = steps.map((m) => { const v = types.map((t, k) => m[t.id]! * (byFront ? fronts[k]! : 1)), all = v.reduce((a, b) => a + b, 0); return Object.fromEntries(types.map((t, k) => [t.id, Math.round((100 * v[k]!) / all) / 100])); });
+    return { bands: { of: bandAt, mixes } };
+  };
   const groups = new Map<string, BlockJob[]>();
   const groupKey = (b: BlockJob) => `${b.rows ? 'rows|' : ''}${q.ownMix || ownMix(b) ? `${b.id}|` : ''}${bindingKey(b.binding)}`;
   for (const b of lotJobs) groups.set(groupKey(b), [...(groups.get(groupKey(b)) ?? []), b]);
@@ -519,7 +549,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const resolveOptions = { settings: b.settings, overrides: b.overrides };
     const own = ownMix(b0);
     if (!todOn || b0.rows || own) {
-      const cut = (holds: number) => lotSteps({ ...lotInput(jobs, own && sharesOf(own, holds)), startNumber: lots.length + 1, leftovers: q.leftovers });
+      const cut = (holds: number) => lotSteps({ ...lotInput(jobs, own && sharesOf(own, holds)), ...bandsFor(jobs, rules), startNumber: lots.length + 1, leftovers: q.leftovers });
       // The homes a block holds are known once it is cut, so a number of homes is cut again with what the first try held.
       const guess = own?.basis === 'count' ? jobs.reduce((s, j) => s + polygonArea(j.polygon), 0) / (q.lotDepth ?? q.maxLotDepth ?? DEFAULTS.lotDepth) / (q.typologies.reduce((s, t) => s + (t.targetFrontage ?? 0), 0) / q.typologies.length || DEFAULTS.lotDepth) : 1;
       let res: LotResult = yield* cut(guess);
@@ -1002,6 +1032,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
       }),
     ],
     tod: p.tod.on ? { coreDistance: p.tod.coreDistance, edgeDistance: p.tod.edgeDistance, apartmentDistance: p.tod.apartmentDistance ?? undefined, coreMix: p.tod.coreMix, edgeMix: p.tod.edgeMix } : null,
+    neighbourhood: plansNeighbourhood(doc) ? { walk: neighbourhoodRule('walk').value, step: neighbourhoodRule('step').value / 100, parkMin: neighbourhoodRule('park.min').value } : null,
     station: p.tod.station,
     massing: { design: { floorToFloor: p.massing.floorToFloor, efficiency: p.massing.efficiency, averageUnitArea: p.massing.averageUnitArea }, context: ctx },
     maxBlockLength: p.midblock.maxBlockLength,

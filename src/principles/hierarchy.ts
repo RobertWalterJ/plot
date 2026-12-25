@@ -20,6 +20,7 @@
  */
 import type { SlopeChoice } from './presets.ts';
 import { slopeCost, streetGrade } from './streetGrade.ts';
+import { classByTraffic, type StreetLoad, type StreetTraffic } from './streetClasses.ts';
 import { isLarge, mergeCells, placeBlocks, type BlockAsk, type BlockSite, type PlacedBlock } from './blocks.ts';
 import { bounds, bufferLine, difference, intersection, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
@@ -27,7 +28,7 @@ import { circlePolygon } from '../generators/roads/ends.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import {
   add, alongLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, LINED_UP, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, SEARCH, spinePlaced, unit,
-  type AccessPoint, type CurvilinearInput, type Placed, type Proposal,
+  type AccessPoint, type CurvilinearInput, type Placed, type Proposal, type ClassSpec,
 } from './curvilinear.ts';
 import { accessGate, isEntry } from './boundary.ts';
 import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, roadRank, type Entry } from './mainStreets.ts';
@@ -59,6 +60,10 @@ export interface ClusterStyle {
 
 export interface StreetLayoutInput extends CurvilinearInput {
   style: LayoutStyle;
+  /** The traffic the homes would make: streets that collect more than a local street should are drawn as collectors. */
+  load?: StreetLoad;
+  /** The local street between the narrowest and the collector, where the standard has one. */
+  link?: ClassSpec;
   /** Reserved park polygons (SPEC 22.6), cut out before streets; their edges are frontage. */
   /** Blocks the person asked for, placed beside the main street before the streets are laid. */
   blocks?: readonly BlockAsk[];
@@ -83,6 +88,9 @@ export interface StreetLayoutInput extends CurvilinearInput {
 }
 
 export interface StreetLayout extends Proposal {
+  /** The traffic the classes were set from, and the streets before any was changed by it. */
+  traffic?: StreetTraffic;
+  plain?: Centreline[];
   /** Blocks placed for the brief, cut out before the streets. */
   blocks?: PlacedBlock[];
   /** Blocks asked for that found no room. */
@@ -245,7 +253,10 @@ export function proposeStreetLayout(input: StreetLayoutInput): StreetLayout {
   if (gate) return { centrelines: [], notes: [gate], openSpace: (input.reserved ?? []).map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 } };
   if (input.noBuild?.length) return aroundNoBuild(input);
   if (input.blocks?.length) return input.style === 'cluster' && input.cluster ? centreInGreen(input) : aroundBlocks(input);
-  return onGround(input, input.style === 'grid' ? proposeGridStyle : input.style === 'cluster' && input.cluster ? proposeConservation : (x) => proposeHierarchy(x));
+  const r = onGround(input, input.style === 'grid' ? proposeGridStyle : input.style === 'cluster' && input.cluster ? proposeConservation : (x) => proposeHierarchy(x));
+  if (!input.load || !r.centrelines.length || !input.accessPoints?.length) return r;
+  const c = classByTraffic({ site: input.site, lines: r.centrelines, access: input.accessPoints, collector: input.collector.roadClass, load: input.load });
+  return { ...r, centrelines: c.lines, traffic: c.traffic, plain: r.centrelines };
 }
 
 /** A network and its site, as drawn, for placing blocks between its streets. */
@@ -285,7 +296,7 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
   const reserved = [...(input.reserved ?? [])], site = developable(input.site, reserved), d = input.lotDepth;
   const base: CurvilinearInput = { ...input, site };
   const entries = byClass(base);
-  const spec = (c: Centreline) => (c.roadClass === input.collector.roadClass ? input.collector : input.local);
+  const spec = (c: Centreline) => (c.roadClass === input.collector.roadClass ? input.collector : c.roadClass === input.link?.roadClass ? input.link : input.local);
   /** The land between the streets of a layout, and the streets. */
   const between = (r: StreetLayout, placed: readonly PlacedBlock[]): BlockSite => landBetween({
     site, bulbRadius: input.bulbRadius, lotDepth: d, low: input.ground?.low, accessPoints: input.accessPoints,
@@ -308,13 +319,18 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
       };
       first.forEach(take);
       if (input.style === 'grid') {
-        const small = placeBlocks(between(r, placed), rest);
+        // The shops of a centre take whole blocks of the grid, so no street is left with a strip of one.
+        const whole = rest.filter((a) => a.core === 'centre' && a.use !== 'park');
+        for (const ask of whole) take(ask);
+        const again = whole.filter((a) => missed.includes(a));
+        for (const a of again) missed.splice(missed.indexOf(a), 1);
+        const small = placeBlocks(between(r, placed), [...again, ...rest.filter((a) => !whole.includes(a))]);
         placed.push(...small.placed);
         small.missed.forEach(take);
         return { r, placed, missed };
       }
     } else {
-      const line = got?.r.centrelines.find((c) => c.roadClass === input.collector.roadClass);
+      const line = (got?.r.plain ?? got?.r.centrelines)?.find((c) => c.roadClass === input.collector.roadClass);
       const main = mainStreets(base, 1)[0] ?? (line ? [spinePlaced(line, input)] : null);
       if (!main) return { r: proposeStreetLayout(input), placed, missed: [...first, ...rest] };
       const streets = main.map((m) => ({ line: m.shape, width: m.width, main: true }));
@@ -350,7 +366,7 @@ const pdist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
  */
 function centreInGreen({ blocks: asks = [], ...input }: StreetLayoutInput): StreetLayout {
   const reserved = [...(input.reserved ?? [])], site = developable(input.site, reserved), d = input.lotDepth, gap = input.cluster!.groupGap;
-  const alone = proposeStreetLayout(input), main = alone.centrelines.find((c) => c.roadClass === input.collector.roadClass);
+  const alone = proposeStreetLayout(input), main = (alone.plain ?? alone.centrelines).find((c) => c.roadClass === input.collector.roadClass);
   if (!main) return { ...alone, blocks: [], missed: [...asks] };
   const spine = spinePlaced({ ...main, culDeSac: false }, input), length = lineLength(spine.shape);
   const built = asks.filter((a) => !OPEN_USES.includes(a.use)), green = asks.filter((a) => OPEN_USES.includes(a.use)), entries = byClass({ ...input, site });

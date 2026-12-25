@@ -1,71 +1,38 @@
 /**
- * Neighbourhood centres (docs/proposals/neighbourhood-structure.md): where they go, how many homes walk to them, and
- * which have shops. The shops people support decide how many centres have them; the share of homes near a centre is a
- * result, held against a goal. Pure functions. Every setting comes from rulesets/plot-design-defaults/neighbourhood.json.
+ * Neighbourhood centres (docs/proposals/neighbourhood-structure.md). A centre is a real place on the plan that the
+ * neighbourhood is arranged around: its shops or mixed use, or its main park where it has no shops. Where the plan has
+ * neither there is no centre. Also how far a place walks, and how direct the walks are. Pure functions. Every setting
+ * comes from rulesets/plot-design-defaults/neighbourhood.json.
  */
 import data from '../../rulesets/plot-design-defaults/neighbourhood.json' with { type: 'json' };
-import type { Pt } from '../geometry/index.ts';
+import { centroid, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { loadRuleset, resolve } from '../rules/index.ts';
-import type { UnitPoint } from './metrics.ts';
 import { distancesFrom, distanceTo, snapToGraph, type Graph, type Snap } from './network.ts';
 
 const RULES = loadRuleset(data);
 export const neighbourhoodRule = (id: string) => resolve(RULES, `design.neighbourhood.${id}`);
 const val = (id: string) => neighbourhoodRule(id).value;
 
-/** Spacing of the places tried along the streets (m), and rounds of moving them. Search settings, not standards. */
-const SPOT = 40, ROUNDS = 6;
+export interface CentrePlace { at: Pt; kind: 'mixed_use' | 'commercial' | 'park'; /** The pieces of land that make it, shops first. */ polygons: Polygon[] }
 
-export interface CentreSpot { at: Pt; /** On a main street, where people already pass. */ busy: boolean }
-export interface CentresInput {
-  graph: Graph;
-  homes: readonly UnitPoint[];
-  /** The streets a centre may stand on. */
-  streets: readonly { points: readonly Pt[]; busy: boolean }[];
-  /** Centres that stay where they are: shops already placed, with their floor, or the person's own list. */
-  fixed?: readonly { at: Pt; floor?: number }[];
-  /** Whether to propose more beside the fixed ones. */
-  propose: boolean;
-  /** Propose exactly this many more, however few homes they bring: the person asked for one. */
-  add?: number;
-  /** Everyday shop floor the homes support (m2), the least one shop needs, the least for a centre with shops, and what the main centre keeps before another gets any. */
-  shops: { room: number; store: number; least: number; main: number };
-  /** Centres with shops, where the person sets it. */
-  shopCentres?: number | null;
-  /** Goal, 0 to 1. */
-  goal?: number;
-}
-export interface Centre {
-  at: Pt; busy: boolean;
-  /** Stands at shops already placed as a block. */
-  block: boolean;
-  /** Homes within the walk. */
-  homes: number;
-  /** Shop floor (m2); 0 for a local square with no shops. */
-  floor: number;
-}
-export interface CentresResult {
-  centres: Centre[];
-  /** Share of homes within the walk of any centre, and of one with shops. */
-  share: number; shopShare: number;
-  /** Share within the same distance in a straight line: what more direct streets could reach at most. */
-  straight: number;
-  goal: number; walk: number;
-  /** Shop floor in the centres is more than the homes support. */
-  over: boolean;
-}
+/** Shops, or shops and a park, nearer than this are one centre (m). A drawing tolerance. */
+const TOGETHER = 150;
+const apart = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** Places along the streets, junctions first: a main street's own places are kept where two are close. */
-function spotsOn(streets: CentresInput['streets']): CentreSpot[] {
-  const out: CentreSpot[] = [], add = (at: Pt, busy: boolean) => { if (!out.some((q) => Math.hypot(q.at.x - at.x, q.at.y - at.y) < SPOT * 0.9)) out.push({ at, busy }); };
-  for (const s of [...streets].sort((a, b) => Number(b.busy) - Number(a.busy))) {
-    for (let i = 0; i + 1 < s.points.length; i++) {
-      const a = s.points[i]!, b = s.points[i + 1]!, l = Math.hypot(b.x - a.x, b.y - a.y), n = Math.max(1, Math.ceil(l / SPOT));
-      for (let k = 0; k <= n; k++) add({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n }, s.busy);
-    }
+/** The centres a plan has: each group of shops blocks, or the largest park where there are none. */
+export function centrePlaces(blocks: readonly { use?: string; polygon: Polygon }[], parkMin: number): CentrePlace[] {
+  const size = (p: Polygon) => polygonArea(p), mid = (p: Polygon) => centroid(p.outer), out: CentrePlace[] = [];
+  const parks = blocks.filter((b) => b.use === 'park' && size(b.polygon) >= parkMin).map((b) => b.polygon).sort((a, b) => size(b) - size(a));
+  const kinds = ['mixed_use', 'commercial'] as const;
+  for (const kind of kinds) for (const b of blocks.filter((x) => x.use === kind).sort((x, y) => size(y.polygon) - size(x.polygon))) {
+    const by = out.find((o) => o.polygons.some((p) => apart(mid(p), mid(b.polygon)) < TOGETHER));
+    if (by) by.polygons.push(b.polygon); else out.push({ at: mid(b.polygon), kind, polygons: [b.polygon] });
   }
+  for (const c of out) c.at = weighted(c.polygons.map((p) => ({ at: mid(p), w: size(p) })));
+  if (!out.length && parks.length) out.push({ at: mid(parks[0]!), kind: 'park', polygons: [parks[0]!] });
   return out;
 }
+const weighted = (ps: readonly { at: Pt; w: number }[]): Pt => { const w = ps.reduce((s, p) => s + p.w, 0); return { x: ps.reduce((s, p) => s + p.at.x * p.w, 0) / w, y: ps.reduce((s, p) => s + p.at.y * p.w, 0) / w }; };
 
 /** Walking distance from a place to every home, with the homes joined to the network once. */
 function reachFrom(graph: Graph, snaps: readonly (Snap | null)[]) {
@@ -74,69 +41,6 @@ function reachFrom(graph: Graph, snaps: readonly (Snap | null)[]) {
     if (!o) return snaps.map(() => Infinity);
     const d = distancesFrom(graph, o);
     return snaps.map((s) => (s ? distanceTo(graph, d, s, o) : Infinity));
-  };
-}
-
-export function findCentres(q: CentresInput): CentresResult {
-  const walk = val('walk'), goal = q.goal ?? val('share') / 100, gain = val('gain') / 100, prefer = val('busy') / 100;
-  const units = q.homes.map((h) => h.units), total = units.reduce((s, u) => s + u, 0);
-  const empty: CentresResult = { centres: [], share: 0, shopShare: 0, straight: 0, goal, walk, over: false };
-  if (!total || !q.graph.edges.length) return empty;
-  const from = reachFrom(q.graph, q.homes.map((h) => snapToGraph(q.graph, h.at))), near = (p: Pt) => from(p).map((d) => d <= walk);
-  const sum = (sets: readonly (readonly boolean[])[]) => units.reduce((s, u, i) => s + (sets.some((c) => c[i]) ? u : 0), 0) / total;
-  const busyAt = (p: Pt) => q.streets.some((s) => s.busy && s.points.some((a, i) => { const b = s.points[i + 1]; if (!b) return false; const l = (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1, t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l)); return Math.hypot(a.x + (b.x - a.x) * t - p.x, a.y + (b.y - a.y) * t - p.y) < SPOT; }));
-  const fixed = (q.fixed ?? []).map((f) => ({ at: f.at, busy: busyAt(f.at), floor: f.floor, near: near(f.at) }));
-
-  let picked: { at: Pt; busy: boolean; near: boolean[] }[] = [];
-  if (q.propose) {
-    const spots = spotsOn(q.streets).map((s) => ({ ...s, near: near(s.at) }));
-    // The first centre weighs passing trade against homes; the rest are for the homes near them.
-    const worth = (set: typeof picked) => sum([...fixed, ...set].map((c) => c.near)) + (!fixed.length && set.some((c) => c.busy) ? prefer : 0);
-    let now = sum(fixed.map((c) => c.near));
-    while (spots.length && (q.add ? picked.length < q.add : now < goal)) {
-      const base = picked;
-      let next = [...base, spots.reduce((a, b) => (worth([...base, b]) > worth([...base, a]) ? b : a))];
-      // Each in turn moves to the best place given the others, until none does.
-      for (let r = 0, moved = true; r < ROUNDS && moved; r++) {
-        moved = false;
-        next.forEach((_, i) => {
-          const rest = next.filter((__, k) => k !== i);
-          let best = next[i]!, w = worth(next);
-          for (const s of spots) { const v = worth([...rest, s]); if (v > w + 1e-9) { best = s; w = v; } }
-          if (best !== next[i]) { next = next.map((c, k) => (k === i ? best : c)); moved = true; }
-        });
-      }
-      const share = sum([...fixed, ...next].map((c) => c.near));
-      // The first is worth having whatever it reaches; a further one has to bring enough homes with it.
-      if (!q.add && fixed.length + base.length > 0 && share - now < gain) break;
-      picked = next;
-      now = share;
-    }
-  }
-
-  const all: (Centre & { near: boolean[] })[] = [
-    ...fixed.map((f) => ({ ...f, block: f.floor !== undefined, homes: sum([f.near]) * total, floor: f.floor ?? 0 })),
-    ...picked.map((p) => ({ ...p, block: false, homes: sum([p.near]) * total, floor: 0 })),
-  ];
-  const { room, store, least, main } = q.shops, given = all.some((c) => c.floor > 0), order = [...all].sort((a, b) => b.floor - a.floor || Number(b.busy) - Number(a.busy) || b.homes - a.homes);
-  if (q.shopCentres !== null && q.shopCentres !== undefined) {
-    // The person's number: the floor supported is shared among them, and each has at least one shop.
-    const own = order.slice(0, q.shopCentres), walkers = own.reduce((s, c) => s + c.homes, 0) || 1;
-    order.forEach((c) => { c.floor = own.includes(c) ? Math.max(c.floor, store, (room * c.homes) / walkers) : c.floor; });
-  } else if (!given && room >= least && order.length) {
-    // The main centre keeps a full cluster of shops before another gets any.
-    let left = room;
-    for (const c of order.slice(1)) { const f = (room * c.homes) / total; if (f >= least && left - f >= main) { c.floor = f; left -= f; } }
-    order[0]!.floor = left;
-  }
-  // Judged by Plot's own share, so the person's goal never makes a large site count as a small one.
-  // Homes one walk reaches, too few for a centre with shops, are part of a neighbourhood and not one of their own.
-  if (!q.add && !fixed.length && !order.some((c) => c.floor > 0) && all.length === 1 && sum([all[0]!.near]) >= val('share') / 100) return empty;
-  const line = units.reduce((s, u, i) => s + (all.some((c) => Math.hypot(c.at.x - q.homes[i]!.at.x, c.at.y - q.homes[i]!.at.y) <= walk) ? u : 0), 0) / total;
-  return {
-    centres: order.map(({ at, busy, block, homes, floor }) => ({ at, busy, block, homes: Math.round(homes), floor: Math.round(floor) })),
-    share: sum(all.map((c) => c.near)), shopShare: sum(all.filter((c) => c.floor > 0).map((c) => c.near)), straight: line, goal, walk,
-    over: order.reduce((s, c) => s + c.floor, 0) > Math.max(room, 0) * 1.02,
   };
 }
 

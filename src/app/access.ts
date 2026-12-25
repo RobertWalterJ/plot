@@ -138,7 +138,7 @@ export function checkTraffic(points: readonly SiteAccess[], streets: readonly Ne
   const traffic = estimateTraffic({ streets, homes, access: vehicular(points), tripsPerHome: resolve(TRAFFIC_DEFAULTS, 'design.traffic.tripsPerHome').value });
   const rule = rules?.rules.has(LOCAL_VOLUME_RULE) ? resolveIfApplicable(rules, LOCAL_VOLUME_RULE, {}) : null;
   const violations = !rule ? [] : traffic.streets.filter((s) => s.volume > rule.value).map((s) => ({
-    ruleId: rule.ruleId, title: 'Estimated traffic is more than a local street should carry: review it as a collector, or add an access point (advisory)',
+    ruleId: rule.ruleId, title: 'Estimated traffic is that of a collector, not a local street: confirm its class and width with the municipality, or add an access point (advisory)',
     citation: rule.citation, comparator: 'max' as const, unit: 'count' as const, required: rule.value, provided: Math.round(s.volume), delta: Math.round(s.volume) - rule.value, geometryRef: s.id,
   }));
   return { traffic, violations };

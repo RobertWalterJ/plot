@@ -40,7 +40,7 @@ export function BlocksPanel() {
             <button className="link" onClick={() => st().removeBrief(item.id)} aria-label={`Remove ${BLOCK_LABELS[item.use]}`}>Remove</button>
           </div>
           <p className="muted small" data-testid="brief-status">
-            {placed > 0 ? `${placed} placed, ${areas.map(n0).join(' and ')} m\u00b2.` : ''} {short ?? ''}
+            {item.auto ? 'Sized by Plot for this site. Change it to make it yours. ' : ''}{placed > 0 ? `${placed} placed, ${areas.map(n0).join(' and ')} m\u00b2.` : ''} {short ?? ''}
           </p>
           {item.use === 'stormwater' && item.area === null && pond(item) && <PondNote p={pond(item)!} />}
           <details className="quiet">

@@ -31,6 +31,9 @@ export interface TrafficEstimate {
   cutOff: number;
 }
 
+/** The network with the vehicles a day on every edge of it, for reading a street stretch by stretch. */
+export interface TrafficOnNetwork extends TrafficEstimate { graph: Graph; edges: Float64Array; /** The edge each joined access point stands on. */ at: { id: string; edge: number; t: number }[] }
+
 /** An access point this far from every street is not joined to the network (m): a drawing tolerance. */
 const JOINED = 1;
 
@@ -80,24 +83,29 @@ function assign(g: Graph, homes: readonly { edge: number; t: number; trips: numb
 }
 
 export function estimateTraffic(input: TrafficInput): TrafficEstimate {
+  const { streets, access, cutOff } = trafficOnNetwork(input);
+  return { streets, access, cutOff };
+}
+
+export function trafficOnNetwork(input: TrafficInput): TrafficOnNetwork {
   const g = buildGraph(input.streets);
   const joined = input.access.filter((p) => p.movement !== 'future-connection').flatMap((p) => {
     const snap = snapToGraph(g, p.at);
-    return snap && snap.offset <= JOINED ? [{ p, dist: distancesFrom(g, snap) }] : [];
+    return snap && snap.offset <= JOINED ? [{ p, snap, dist: distancesFrom(g, snap) }] : [];
   });
-  if (!joined.length) return { streets: [], access: [], cutOff: input.homes.reduce((s, h) => s + h.units, 0) };
+  if (!joined.length) return { streets: [], access: [], cutOff: input.homes.reduce((s, h) => s + h.units, 0), graph: g, edges: new Float64Array(g.edges.length), at: [] };
   const homes = input.homes.flatMap((h) => {
     const s = snapToGraph(g, h.at);
     const trips = h.trips ?? h.units * input.tripsPerHome;
     return s && trips > 0 ? [{ edge: s.edge, t: s.t, units: h.units, trips }] : [];
   });
   const cutOff = homes.filter((h) => joined.every((j) => !Number.isFinite(j.dist[g.edges[h.edge]!.a]!))).reduce((s, h) => s + h.units, 0);
-  const street = new Map(input.streets.map((s) => [s.id, 0])), gate = joined.map(() => 0);
+  const street = new Map(input.streets.map((s) => [s.id, 0])), gate = joined.map(() => 0), most = new Float64Array(g.edges.length);
   for (const use of cases(joined.map((j) => j.p))) {
     const on = joined.map((_, i) => i).filter((i) => use.includes(joined[i]!.p));
     const r = assign(g, homes, on.map((i) => joined[i]!.dist));
-    g.edges.forEach((e, i) => street.set(e.line, Math.max(street.get(e.line) ?? 0, r.edges[i]!)));
+    g.edges.forEach((e, i) => { street.set(e.line, Math.max(street.get(e.line) ?? 0, r.edges[i]!)); most[i] = Math.max(most[i]!, r.edges[i]!); });
     on.forEach((i, k) => { gate[i] = Math.max(gate[i]!, r.exits[k]!); });
   }
-  return { streets: [...street].map(([id, volume]) => ({ id, volume })), access: joined.map(({ p }, i) => ({ id: p.id ?? String(i + 1), volume: gate[i]! })), cutOff };
+  return { streets: [...street].map(([id, volume]) => ({ id, volume })), access: joined.map(({ p }, i) => ({ id: p.id ?? String(i + 1), volume: gate[i]! })), cutOff, graph: g, edges: most, at: joined.map(({ p, snap }, i) => ({ id: p.id ?? String(i + 1), edge: snap.edge, t: snap.t })) };
 }

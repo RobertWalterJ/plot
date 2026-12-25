@@ -78,7 +78,7 @@ Recommended: adopt the scales proposal as written. One project, three scales: **
 | Step | What | Done when |
 |---|---|---|
 | 1 | **Scorecard.** Measures only, no layout change | Every test site reports each measure, and a hand-worked example matches |
-| 2 | **Centres** and walking areas, movable | On the 59 ha site, most homes are within a 400 m walk of a centre in the grid style. The curved style reports its share and says why it is lower |
+| 2 | **Centres** and walking areas, movable. Revised December 2026: a centre is only where shops or a main park make one, and moving it redraws the plan | On the 59 ha site, most homes are within a 400 m walk of a centre in the grid style. The curved style reports its share and says why it is lower |
 | 3 | **Parks and green route,** with park types by municipality | Every home within the municipality's walking distance of a park, or the shortfall is named. One connected route. Parkland meets the requirement chosen |
 | 4 | **Main streets** through the centres; streets along parks and ponds | No back yards on parks or ponds, or each one is named. The curved style's typical detour falls below 1.5 with paths |
 | 5 | **Uses:** density by distance, step down beside existing houses, school, civic site, shop location advice | Each use passes its location checks or says which it misses |
@@ -87,7 +87,7 @@ Recommended: adopt the scales proposal as written. One project, three scales: **
 
 The person sees a render at the end of each step and decides whether to go on. Steps 1 and 2 are useful alone.
 
-**Speed.** The structure is worked out before the lots, on streets and blocks only. Target: under 2 seconds on the 59 ha site. Moving a centre redraws the walking areas at once; the lots follow.
+**Speed.** The structure is worked out before the lots, on streets and blocks only. Target: under 2 seconds on the 59 ha site. Moving a centre draws the streets, blocks and lots again. **Measured December 2026:** the grid's streets and blocks take about 2 to 3 seconds and the curved style's about 15, so the target is not met for the curved style.
 
 ## Risks
 
