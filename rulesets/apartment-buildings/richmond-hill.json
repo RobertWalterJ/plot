@@ -1,0 +1,1369 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "apartment-buildings/richmond-hill",
+  "name": "City of Richmond Hill: apartment buildings",
+  "jurisdiction": "City of Richmond Hill, Ontario",
+  "document": "City of Richmond Hill Zoning By-law 93-25",
+  "sourceVersion": "Office consolidation, August 31, 2026",
+  "sourceUrl": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf",
+  "review": "Read from the office consolidation in December 2026. The Ontario Land Tribunal approved the by-law in part and some sites are still under appeal: check the Appeal Status document. Heights and floor space are on Schedules B and C, which are maps: the person enters them.",
+  "rules": [
+    {
+      "id": "apartment.setback.street",
+      "title": "Least setback from the street",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum front yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum front yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum front yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum front yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum front yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum front yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 1,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum front yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR2'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum front yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Table 4.2A",
+        "text": "Minimum front yard setback 3 m; 1 m in the LC-V zone.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.setback.sideStreet",
+      "title": "Least setback from a side street",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum flankage yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum flankage yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum flankage yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum flankage yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum flankage yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum flankage yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 1,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum flankage yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR2'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum flankage yard setback 3 m; 1 m in the LC-V zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Table 4.2A",
+        "text": "Minimum flankage yard setback 3 m; 1 m in the LC-V zone.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.setback.side",
+      "title": "Least side yard",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR2'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Table 4.2A and special provision 4",
+        "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.setback.rear",
+      "title": "Least rear yard",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR2'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A and special provision 4",
+            "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Table 4.2A and special provision 4",
+        "text": "7.5 m from a main wall with windows to a side or rear lot line that is not on a street, lane or park.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.distance",
+      "title": "Least distance between buildings on a lot",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "s. 3.5 a)",
+            "text": "15 m between facing main walls with windows, in the podium of a mid-rise or high-rise building.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "s. 3.5 a)",
+            "text": "15 m between facing main walls with windows, in the podium of a mid-rise or high-rise building.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "s. 3.5 a)",
+            "text": "15 m between facing main walls with windows, in the podium of a mid-rise or high-rise building.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "s. 3.5 a)",
+            "text": "15 m between facing main walls with windows, in the podium of a mid-rise or high-rise building.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "s. 3.5 a)",
+            "text": "15 m between facing main walls with windows, in the podium of a mid-rise or high-rise building.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "s. 3.5 a)",
+            "text": "15 m between facing main walls with windows, in the podium of a mid-rise or high-rise building.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "s. 3.5 a)",
+            "text": "15 m between facing main walls with windows, in the podium of a mid-rise or high-rise building.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR2'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "s. 3.5 a)",
+            "text": "15 m between facing main walls with windows, in the podium of a mid-rise or high-rise building.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "s. 3.5 a)",
+        "text": "15 m between facing main walls with windows, in the podium of a mid-rise or high-rise building.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.tower.storeys",
+      "title": "Storeys from which tower rules apply",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 9,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Definitions, High-Rise Building",
+            "text": "A height of 9 storeys or greater.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 9,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Definitions, High-Rise Building",
+            "text": "A height of 9 storeys or greater.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 9,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Definitions, High-Rise Building",
+            "text": "A height of 9 storeys or greater.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 9,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Definitions, High-Rise Building",
+            "text": "A height of 9 storeys or greater.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 9,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Definitions, High-Rise Building",
+            "text": "A height of 9 storeys or greater.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 9,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Definitions, High-Rise Building",
+            "text": "A height of 9 storeys or greater.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 9,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Definitions, High-Rise Building",
+            "text": "A height of 9 storeys or greater.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR2'",
+          "value": 9,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Definitions, High-Rise Building",
+            "text": "A height of 9 storeys or greater.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Definitions, High-Rise Building",
+        "text": "A height of 9 storeys or greater.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.tower.step",
+      "title": "Step-back of a tower above its base",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 5",
+            "text": "Storeys above the podium at least 6 m from the street, stepped back at least 3 m from the first storey.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 5",
+            "text": "Storeys above the podium at least 6 m from the street, stepped back at least 3 m from the first storey.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 5",
+            "text": "Storeys above the podium at least 6 m from the street, stepped back at least 3 m from the first storey.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 5",
+            "text": "Storeys above the podium at least 6 m from the street, stepped back at least 3 m from the first storey.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 5",
+            "text": "Storeys above the podium at least 6 m from the street, stepped back at least 3 m from the first storey.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 3,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 5",
+            "text": "Storeys above the podium at least 6 m from the street, stepped back at least 3 m from the first storey.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 5",
+            "text": "Storeys above the podium at least 6 m from the street, stepped back at least 3 m from the first storey.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Table 4.2B, special provision 5",
+        "text": "Storeys above the podium at least 6 m from the street, stepped back at least 3 m from the first storey.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.tower.plate",
+      "title": "Largest tower floor",
+      "unit": "m2",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 850,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 18",
+            "text": "Maximum tower floor plate 850 m2.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Table 4.2B, special provision 18",
+        "text": "Maximum tower floor plate 850 m2.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.tower.apart",
+      "title": "Least distance between towers",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 25,
+          "citation": {
+            "document": "City of Richmond Hill City-wide Urban Design Guidelines (2013)",
+            "clause": "PDF pp. 28 and 172",
+            "text": "25 m between towers, from the outside wall or the balcony edge, whichever is closer.",
+            "url": "https://www.richmondhill.ca/media/gpskbde1/685-urban-design-guidelines-processed.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 25,
+          "citation": {
+            "document": "City of Richmond Hill City-wide Urban Design Guidelines (2013)",
+            "clause": "PDF pp. 28 and 172",
+            "text": "25 m between towers, from the outside wall or the balcony edge, whichever is closer.",
+            "url": "https://www.richmondhill.ca/media/gpskbde1/685-urban-design-guidelines-processed.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 25,
+          "citation": {
+            "document": "City of Richmond Hill City-wide Urban Design Guidelines (2013)",
+            "clause": "PDF pp. 28 and 172",
+            "text": "25 m between towers, from the outside wall or the balcony edge, whichever is closer.",
+            "url": "https://www.richmondhill.ca/media/gpskbde1/685-urban-design-guidelines-processed.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 25,
+          "citation": {
+            "document": "City of Richmond Hill City-wide Urban Design Guidelines (2013)",
+            "clause": "PDF pp. 28 and 172",
+            "text": "25 m between towers, from the outside wall or the balcony edge, whichever is closer.",
+            "url": "https://www.richmondhill.ca/media/gpskbde1/685-urban-design-guidelines-processed.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 25,
+          "citation": {
+            "document": "City of Richmond Hill City-wide Urban Design Guidelines (2013)",
+            "clause": "PDF pp. 28 and 172",
+            "text": "25 m between towers, from the outside wall or the balcony edge, whichever is closer.",
+            "url": "https://www.richmondhill.ca/media/gpskbde1/685-urban-design-guidelines-processed.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 25,
+          "citation": {
+            "document": "City of Richmond Hill City-wide Urban Design Guidelines (2013)",
+            "clause": "PDF pp. 28 and 172",
+            "text": "25 m between towers, from the outside wall or the balcony edge, whichever is closer.",
+            "url": "https://www.richmondhill.ca/media/gpskbde1/685-urban-design-guidelines-processed.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 25,
+          "citation": {
+            "document": "City of Richmond Hill City-wide Urban Design Guidelines (2013)",
+            "clause": "PDF pp. 28 and 172",
+            "text": "25 m between towers, from the outside wall or the balcony edge, whichever is closer.",
+            "url": "https://www.richmondhill.ca/media/gpskbde1/685-urban-design-guidelines-processed.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR2'",
+          "value": 25,
+          "citation": {
+            "document": "City of Richmond Hill City-wide Urban Design Guidelines (2013)",
+            "clause": "PDF pp. 28 and 172",
+            "text": "25 m between towers, from the outside wall or the balcony edge, whichever is closer.",
+            "url": "https://www.richmondhill.ca/media/gpskbde1/685-urban-design-guidelines-processed.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill City-wide Urban Design Guidelines (2013)",
+        "clause": "PDF pp. 28 and 172",
+        "text": "25 m between towers, from the outside wall or the balcony edge, whichever is closer.",
+        "url": "https://www.richmondhill.ca/media/gpskbde1/685-urban-design-guidelines-processed.pdf"
+      },
+      "status": "transcribed",
+      "notes": "The by-law has no general distance between towers."
+    },
+    {
+      "id": "apartment.tower.lotLine",
+      "title": "Least distance from a tower to a side or rear lot line",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 12.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum side and rear yard setback, tower: 12.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 12.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum side and rear yard setback, tower: 12.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 12.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum side and rear yard setback, tower: 12.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 12.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum side and rear yard setback, tower: 12.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 12.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum side and rear yard setback, tower: 12.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 12.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum side and rear yard setback, tower: 12.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 12.5,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum side and rear yard setback, tower: 12.5 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Table 4.2A",
+        "text": "Minimum side and rear yard setback, tower: 12.5 m.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.plane",
+      "title": "Angular plane beside lower homes",
+      "unit": "degrees",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 45,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "45-degree angular plane from the lot line of a neighbourhood zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 45,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "45-degree angular plane from the lot line of a neighbourhood zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 45,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "45-degree angular plane from the lot line of a neighbourhood zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 45,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "45-degree angular plane from the lot line of a neighbourhood zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 45,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "45-degree angular plane from the lot line of a neighbourhood zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 45,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "45-degree angular plane from the lot line of a neighbourhood zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 45,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "45-degree angular plane from the lot line of a neighbourhood zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR2'",
+          "value": 45,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "45-degree angular plane from the lot line of a neighbourhood zone.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Table 4.2B, special provision 1",
+        "text": "45-degree angular plane from the lot line of a neighbourhood zone.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.plane.base",
+      "title": "Height the angular plane starts at",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 10,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provisions 1 c) and f)",
+            "text": "Measured from 10 m above established grade.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 10,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provisions 1 c) and f)",
+            "text": "Measured from 10 m above established grade.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Table 4.2B, special provisions 1 c) and f)",
+        "text": "Measured from 10 m above established grade.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.plane.free",
+      "title": "Height that may stand in the angular plane",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "A building up to 15 m high may stand in the plane.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "A building up to 15 m high may stand in the plane.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "A building up to 15 m high may stand in the plane.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "A building up to 15 m high may stand in the plane.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "A building up to 15 m high may stand in the plane.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "A building up to 15 m high may stand in the plane.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "A building up to 15 m high may stand in the plane.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR2'",
+          "value": 15,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2B, special provision 1",
+            "text": "A building up to 15 m high may stand in the plane.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Table 4.2B, special provision 1",
+        "text": "A building up to 15 m high may stand in the plane.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.lot.width",
+      "title": "Least lot width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 30,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum lot frontage 30 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 30,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum lot frontage 30 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 30,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum lot frontage 30 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 30,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum lot frontage 30 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 30,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum lot frontage 30 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 30,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum lot frontage 30 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 30,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum lot frontage 30 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR2'",
+          "value": 30,
+          "citation": {
+            "document": "City of Richmond Hill Zoning By-law 93-25",
+            "clause": "Table 4.2A",
+            "text": "Minimum lot frontage 30 m.",
+            "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Richmond Hill Zoning By-law 93-25",
+        "clause": "Table 4.2A",
+        "text": "Minimum lot frontage 30 m.",
+        "url": "https://www.richmondhill.ca/media/oejav3wd/by-law-93-25-office-consolidation-20260831_final.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.zone.choose",
+      "title": "Zones Plot does not choose by itself",
+      "unit": "none",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'RHC'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Centres and corridors zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'KDA-YB'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Centres and corridors zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'KDA-YC'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Centres and corridors zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'LC-N1'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Centres and corridors zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'LC-N2'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Centres and corridors zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR1'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Centres and corridors zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'LC-V'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Centres and corridors zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'RMU-COR2'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Centres and corridors zones go where the zoning map puts them, so the person chooses them."
+          }
+        }
+      ],
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Zones the person chooses",
+        "text": "Centres and corridors zones go where the zoning map puts them, so the person chooses them."
+      },
+      "status": "transcribed"
+    }
+  ]
+}

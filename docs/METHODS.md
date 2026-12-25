@@ -248,6 +248,16 @@ What a town has is not what its residents need: a centre that serves the country
 
 **Left out.** Existing shops by kind (only their total is entered, in section 8), incomes, jobs nearby, online shopping, and ceiling height, kitchens and docks for each kind. People two sites share are counted in both. Open question Y59.
 
+## 13. Zoning test
+
+**Question.** Which zoning rule stops an apartment building first, and what would one more metre give?
+
+**Method.** Each storey is tried in turn on the whole block. The yards, the step-back above the street wall, the angular plane and the distance from a tower to a lot line are taken off at that height. A storey stands where a circle as wide as the narrowest floor Plot draws (12 m, a Plot suggestion) still fits. The first storey that does not stand names its rule: the one that opens the floor most when eased by a metre. Floor space, density and lot area limits are reached when the floors, each filled to 18 m deep, use them up. The test runs again with the rule eased by one step to give the storeys and floor gained.
+
+**Two answers.** The by-law answer uses by-law figures, drafts and the person's own entries. A second run adds guidelines, and is shown only where a guideline stops the block sooner.
+
+**Limits.** It tests the block, not the building drawn, so it leaves out parking, loading, landscaping and the homes asked for. Floor gained is about right for a simple block and less so for an odd shape. Side and rear yards assume windows face the lot line. It is a planning check, not a zoning review by the municipality.
+
 ## Adding a method
 
 State the question, the formula, each value with its source, a worked example, what is left out, and the open question number. A test should repeat the worked example.

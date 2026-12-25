@@ -1,0 +1,1586 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "apartment-buildings/ottawa",
+  "name": "City of Ottawa: apartment buildings",
+  "jurisdiction": "City of Ottawa, Ontario",
+  "document": "City of Ottawa Zoning By-law 2026-50",
+  "sourceVersion": "Part 2, 2026; Part 8, council draft",
+  "sourceUrl": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions",
+  "review": "Tower figures come from section 207 of the by-law, read by a separate research session in December 2026; the City page refuses automatic reading, so they were not read a second time. Height and yards of the N4, N5 and N6 zones come from the council draft and may have changed. The area on Schedule A12 is a map the person reads. Distances to lot lines in Area D were not found.",
+  "rules": [
+    {
+      "id": "apartment.height.max",
+      "title": "Greatest building height",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'N4A'",
+          "value": 14.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4B'",
+          "value": 14.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4C'",
+          "value": 14.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4D'",
+          "value": 14.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4E'",
+          "value": 14.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4F'",
+          "value": 14.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5A'",
+          "value": 30,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5B'",
+          "value": 30,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5C'",
+          "value": 30,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5D'",
+          "value": 30,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5E'",
+          "value": 30,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5F'",
+          "value": 30,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801A (ii)",
+            "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+        "clause": "Table 801A (ii)",
+        "text": "14.5 m in N4, 30 m in N5; N6 by suffix or schedule. Draft: check the final by-law."
+      },
+      "status": "open-question"
+    },
+    {
+      "id": "apartment.setback.street",
+      "title": "Least setback from the street",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'N4A'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4B'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4C'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4D'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4E'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4F'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5A'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5B'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5C'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5D'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5E'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5F'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6A'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6B'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6C'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6D'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6E'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6F'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iii)",
+            "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+        "clause": "Table 801B (iii)",
+        "text": "Front yard 3 m in subzones A and B, 4.5 m in C, 6 m in D to F. Draft: check the final by-law."
+      },
+      "status": "open-question"
+    },
+    {
+      "id": "apartment.setback.sideStreet",
+      "title": "Least setback from a side street",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'N4A'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4B'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4C'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4D'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4E'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4F'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5A'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5B'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5C'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5D'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5E'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5F'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6A'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6B'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6C'",
+          "value": 3,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6D'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6E'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6F'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (v)",
+            "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+        "clause": "Table 801B (v)",
+        "text": "Exterior side yard 3 m in subzones A to C, 4.5 m in D and E, 6 m in F. Draft: check the final by-law."
+      },
+      "status": "open-question"
+    },
+    {
+      "id": "apartment.setback.side",
+      "title": "Least side yard",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'N4A'",
+          "value": 0.9,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4B'",
+          "value": 0.9,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4C'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4D'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4E'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4F'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5A'",
+          "value": 0.9,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5B'",
+          "value": 0.9,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5C'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5D'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5E'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5F'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6A'",
+          "value": 0.9,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6B'",
+          "value": 0.9,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6C'",
+          "value": 1.2,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6D'",
+          "value": 1.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6E'",
+          "value": 1.8,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6F'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (iv)",
+            "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+        "clause": "Table 801B (iv)",
+        "text": "Both side yards together 1.8 m in subzones A and B, 2.4 m in C, 3 m in D, 3.6 m in E, 9 m in F. Plot keeps half on each side. Draft: check the final by-law."
+      },
+      "status": "open-question"
+    },
+    {
+      "id": "apartment.setback.rear",
+      "title": "Least rear yard",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'N4A'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4B'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4C'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4D'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4E'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4F'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5A'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5B'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5C'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5D'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5E'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5F'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6A'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6B'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6C'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6D'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6E'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6F'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vii) and s. 801(7)",
+            "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+        "clause": "Table 801B (vii) and s. 801(7)",
+        "text": "25% of the lot depth, at least 6 m and not more than 7.5 m. Plot keeps 7.5 m. Draft: check the final by-law."
+      },
+      "status": "open-question"
+    },
+    {
+      "id": "apartment.building.width",
+      "title": "Greatest building width",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'N4E'",
+          "value": 22,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vi)",
+            "text": "Maximum building width 22 m in subzones E and F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4F'",
+          "value": 22,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vi)",
+            "text": "Maximum building width 22 m in subzones E and F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5E'",
+          "value": 22,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vi)",
+            "text": "Maximum building width 22 m in subzones E and F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5F'",
+          "value": 22,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vi)",
+            "text": "Maximum building width 22 m in subzones E and F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6E'",
+          "value": 22,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vi)",
+            "text": "Maximum building width 22 m in subzones E and F. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6F'",
+          "value": 22,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (vi)",
+            "text": "Maximum building width 22 m in subzones E and F. Draft: check the final by-law."
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+        "clause": "Table 801B (vi)",
+        "text": "Maximum building width 22 m in subzones E and F. Draft: check the final by-law."
+      },
+      "status": "open-question"
+    },
+    {
+      "id": "apartment.lot.width",
+      "title": "Least lot width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'N4A'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4B'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4C'",
+          "value": 10,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4D'",
+          "value": 15,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4E'",
+          "value": 18,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N4F'",
+          "value": 24.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5A'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5B'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5C'",
+          "value": 10,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5D'",
+          "value": 15,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5E'",
+          "value": 18,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N5F'",
+          "value": 24.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6A'",
+          "value": 6,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6B'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6C'",
+          "value": 10,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6D'",
+          "value": 15,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6E'",
+          "value": 18,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        },
+        {
+          "when": "zone == 'N6F'",
+          "value": 24.5,
+          "citation": {
+            "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+            "clause": "Table 801B (i)",
+            "text": "Minimum lot width by subzone. Draft: check the final by-law."
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa new Zoning By-law, Part 8, council draft",
+        "clause": "Table 801B (i)",
+        "text": "Minimum lot width by subzone. Draft: check the final by-law."
+      },
+      "status": "open-question"
+    },
+    {
+      "id": "apartment.tower.storeys",
+      "title": "Storeys from which tower rules apply",
+      "unit": "count",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "area",
+          "type": "string",
+          "description": "Area on Schedule A12."
+        }
+      ],
+      "cases": [
+        {
+          "when": "area == 'A' || area == 'B' || area == 'C' || area == 'D' || area == 'E' || area == 'F'",
+          "value": 10,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207",
+            "text": "High-rise buildings, 10 storeys or more.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa Zoning By-law 2026-50",
+        "clause": "s. 207",
+        "text": "High-rise buildings, 10 storeys or more.",
+        "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.tower.apart",
+      "title": "Least distance between towers",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "area",
+          "type": "string",
+          "description": "Area on Schedule A12."
+        }
+      ],
+      "cases": [
+        {
+          "when": "area == 'A'",
+          "value": 15,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area A",
+            "text": "15 m between towers on the same lot.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "area == 'B'",
+          "value": 20,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area B",
+            "text": "20 m between towers on the same lot.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "area == 'C'",
+          "value": 23,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area C",
+            "text": "23 m between towers on the same lot.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "area == 'D'",
+          "value": 23,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area D",
+            "text": "23 m between towers on the same lot. 18 m where fully offset or facing a tower without homes.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "area == 'E'",
+          "value": 23,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area E",
+            "text": "23 m between towers on the same lot. 18 m where fully offset or facing a tower without homes.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "area == 'F'",
+          "value": 23,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area F",
+            "text": "23 m between towers on the same lot.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa Zoning By-law 2026-50",
+        "clause": "s. 207, Area A",
+        "text": "15 m between towers on the same lot.",
+        "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.tower.lotLine",
+      "title": "Least distance from a tower to a side or rear lot line",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "area",
+          "type": "string",
+          "description": "Area on Schedule A12."
+        }
+      ],
+      "cases": [
+        {
+          "when": "area == 'A'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area A",
+            "text": "7.5 m from a tower to an interior side or rear lot line.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "area == 'B'",
+          "value": 10,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area B",
+            "text": "10 m from a tower to an interior side or rear lot line.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "area == 'C'",
+          "value": 11.5,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area C",
+            "text": "11.5 m from a tower to an interior side or rear lot line.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "area == 'E'",
+          "value": 11.5,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area E",
+            "text": "11.5 m from a tower to an interior side or rear lot line.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "area == 'F'",
+          "value": 11.5,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area F",
+            "text": "11.5 m from a tower to an interior side or rear lot line.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa Zoning By-law 2026-50",
+        "clause": "s. 207, Area A",
+        "text": "7.5 m from a tower to an interior side or rear lot line.",
+        "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+      },
+      "status": "under-appeal",
+      "notes": "The Area B figure carries appeal tag OLT-26-000364."
+    },
+    {
+      "id": "apartment.lot.area",
+      "title": "Least lot area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "height",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the building."
+        },
+        {
+          "name": "area",
+          "type": "string",
+          "description": "Area on Schedule A12."
+        },
+        {
+          "name": "corner",
+          "type": "boolean",
+          "description": "The lot is on two streets."
+        }
+      ],
+      "cases": [
+        {
+          "when": "height > 27 && area == 'A' && corner",
+          "value": 900,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area A",
+            "text": "900 m2 on a corner lot, 1350 m2 on an interior lot, for 10 storeys or more.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "height > 27 && area == 'A' && !corner",
+          "value": 1350,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area A",
+            "text": "900 m2 on a corner lot, 1350 m2 on an interior lot, for 10 storeys or more.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "height > 27 && area == 'B' && corner",
+          "value": 1150,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area B",
+            "text": "1150 m2 on a corner lot, 1350 m2 on an interior lot, for 10 storeys or more.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "height > 27 && area == 'B' && !corner",
+          "value": 1350,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area B",
+            "text": "1150 m2 on a corner lot, 1350 m2 on an interior lot, for 10 storeys or more.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "height > 27 && area == 'C' && corner",
+          "value": 1350,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area C",
+            "text": "1350 m2 on a corner lot, 1800 m2 on an interior lot, for 10 storeys or more.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        },
+        {
+          "when": "height > 27 && area == 'C' && !corner",
+          "value": 1800,
+          "citation": {
+            "document": "City of Ottawa Zoning By-law 2026-50",
+            "clause": "s. 207, Area C",
+            "text": "1350 m2 on a corner lot, 1800 m2 on an interior lot, for 10 storeys or more.",
+            "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Ottawa Zoning By-law 2026-50",
+        "clause": "s. 207, Area A",
+        "text": "900 m2 on a corner lot, 1350 m2 on an interior lot, for 10 storeys or more.",
+        "url": "https://ottawa.ca/en/living-ottawa/laws-licences-and-permits/laws/laws-z/zoning-law-law-no-2026-50/part-2-general-provisions"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.zone.choose",
+      "title": "Zones Plot does not choose by itself",
+      "unit": "none",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'N4A'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N4B'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N4C'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N4D'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N4E'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N4F'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N5A'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N5B'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N5C'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N5D'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N5E'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N5F'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N6A'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N6B'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N6C'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N6D'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N6E'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        },
+        {
+          "when": "zone == 'N6F'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "The figures are a council draft, so the person chooses the zone."
+          }
+        }
+      ],
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Zones the person chooses",
+        "text": "The figures are a council draft, so the person chooses the zone."
+      },
+      "status": "transcribed"
+    }
+  ]
+}

@@ -10,9 +10,10 @@
 import type { WasteRules } from './waste.ts';
 import { amenityRow, roofAmenity, withRoom, type AmenityBuilding, type AmenityEdit, type AmenityMade, type AmenityNeed, type AmenityPlace } from './amenity.ts';
 import data from '../../rulesets/plot-design-defaults/apartment-block.json' with { type: 'json' };
-import { bufferLine, difference, intersection, offset, polygonArea, pointInPolygon, polygon, pt, totalArea, union, type Polygon } from '../geometry/index.ts';
+import { bufferLine, difference, intersection, offset, polygonArea, pointInPolygon, polygon, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { loadRuleset, resolve, type LoadedRuleset, type Violation } from '../rules/index.ts';
-import { apartmentZones, floorArea, formCheck, formLimits, heightLimit, heightOf, inFrame, onGround, podiumDepth, stackFloors, storeysWithin, townFigure, boxArea, type Box, type Figure, type FormCheck, type FormScope, type Line, type Tier } from './apartmentForm.ts';
+import { stopWords, zoningTest, type TestSide, type ZoningResult } from './zoningTest.ts';
+import { apartmentZones, floorArea, formCheck, formLimits, heightLimit, heightOf, boxGap, inFrame, onGround, towerAreas, type FormLimits, type Frame, ownFigure, picksZone, planeBack, podiumDepth, stackFloors, storeysWithin, townFigure, boxArea, type Box, type Figure, type FormCheck, type FormScope, type Line, type OwnZoning, type Tier } from './apartmentForm.ts';
 import type { StairKind } from './buildingCore.ts';
 import type { Entrance } from '../drafting/entrances.ts';
 import { planGround, type GroundInput, type GroundPlan } from './groundFloor.ts';
@@ -39,6 +40,8 @@ export interface BuildingEdit {
   /** The apartment zone the block is under. */
   zone?: string;
   storeys?: number;
+  /** The greatest height (m) and floor space ratio a zoning map or a site exception sets, and the area of the municipality's tower map. */
+  height?: number; fsr?: number; area?: string;
   /** The size of a tower's core, where the person sets it. */
   core?: CoreSize;
   /** The exit stairs of a tower, and the lifts in each building. */
@@ -82,6 +85,8 @@ export interface ApartmentPlan extends Omit<ShopsPlan, 'floor' | 'form'> {
   /** The apartment zone the building is drawn for, those to choose from, and the most storeys it allows. */
   zone: string | null; zones: string[]; storeysMost: number;
   checks: BuildingCheck[];
+  /** The first zoning rule that stops the block, and what easing it would add. */
+  zoning: ZoningResult;
   homes: number;
   /** Shop floor on the ground floor (m2). */
   shops: number;
@@ -198,6 +203,49 @@ function servesFront(k: Pick<PickupPlan, 'ramp'>, plan: ShopsPlan): boolean {
   return !!d && !d.shop && d.out.x * plan.frame.n.x + d.out.y * plan.frame.n.y < 0;
 }
 
+type Side = { a: Pt; b: Pt; street: boolean };
+interface SiteChecks {
+  zone: string | null; height: number; shopped: boolean; lot: number; town: LoadedRuleset | null; map: OwnZoning; area: string | undefined;
+  check: (item: string, label: string, f: Figure | null, provided: number, most: boolean, suffix: string) => void;
+  of: (k: string, h?: number, top?: number) => Figure | null; q1: FormLimits;
+  sides: readonly Side[]; floors: readonly (readonly Tier[])[]; towers: readonly (readonly Tier[])[]; frame: Frame; ask: (c: BuildingCheck) => void;
+}
+/** The rules measured on the ground: yards at every height, distances between buildings and towers, the size of the lot, and what the person must look up. */
+function siteChecks({ zone, height, shopped, lot, town, map, area, check, of, q1, sides, floors, towers, frame, ask }: SiteChecks): void {
+  const local = sides.map((s) => ({ ...s, a: inFrame(frame, s.a), b: inFrame(frame, s.b) })), along = (s: Side) => Math.abs(s.b.x - s.a.x) > Math.abs(s.b.y - s.a.y);
+  const corners = (b: Box) => [pt(b.x0, b.y0), pt(b.x1, b.y0), pt(b.x1, b.y1), pt(b.x0, b.y1)], gap = (b: Box, s: Side) => boxGap(b, s);
+  const all = floors.flat().map((t) => ({ box: t.box, top: heightOf(t.to, shopped) }));
+  /** The floor with the least to spare, against the rule at its own height. */
+  const yards = (item: string, label: string, keys: readonly string[], of1: readonly Side[]) => {
+    let worst = null as { f: Figure; far: number } | null;
+    for (const t of all) for (const k of keys) { const f = of(k, height, t.top); if (!f) continue; for (const s of of1) { const far = gap(t.box, s); if (!worst || far - f.value < worst.far - worst.f.value) worst = { f, far }; } }
+    if (worst) check(item, label, worst.f, worst.far, false, ' m');
+  };
+  const streets = local.filter((s) => s.street), front = streets.filter(along).sort((a, b) => Math.abs(a.a.y) - Math.abs(b.a.y))[0];
+  yards('street', 'Setback from the street', ['setback.street'], front ? [front] : streets);
+  yards('sideStreet', 'Setback from a side street', ['setback.sideStreet'], streets.filter((s) => s !== front));
+  yards('side', 'Side yard', ['setback.side'], local.filter((s) => !s.street && !along(s)));
+  yards('rear', 'Rear yard', ['setback.rear'], local.filter((s) => !s.street && along(s)));
+  if (front) check('streetMost', 'Greatest setback from the street', of('setback.street.most', height), Math.min(...all.map((t) => gap(t.box, front))), true, ' m');
+  check('heightLeast', 'Least building height', of('height.least', height), height, false, ' m');
+  const apart = (list: readonly (readonly Box[])[]) => Math.min(...list.flatMap((a, i) => list.slice(i + 1).flatMap((b) => a.flatMap((m) => b.map((n) => Math.hypot(Math.max(n.x0 - m.x1, 0, m.x0 - n.x1), Math.max(n.y0 - m.y1, 0, m.y0 - n.y1)))))));
+  if (floors.length > 1) check('distance', 'Distance between buildings', of('distance', height), apart(floors.map((f) => f.map((t) => t.box))), false, ' m');
+  // Each tower is the floors round one core, above the base.
+  const cores = new Map<Box, Box[]>();
+  for (const t of towers.flat()) if (t.core) cores.set(t.core, [...(cores.get(t.core) ?? []), t.box]);
+  const each = [...cores.values()], beside = local.filter((s) => !s.street);
+  if (each.length && beside.length) check('towerLine', 'Distance from a tower to a lot line', q1.lotLine, Math.min(...each.flat().flatMap((b) => beside.map((s) => gap(b, s)))), false, ' m');
+  if (each.length > 1) check('towerApart', 'Distance between towers', q1.apart, apart(each), false, ' m');
+  const widthOf = (s: Side) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+  if (front) check('lotWidth', 'Lot width', of('lot.width', height), widthOf(front), false, ' m');
+  check('lotSize', 'Lot area', of('lot.area', height), lot, false, ' m\u00b2');
+  check('buildingWidth', 'Building width', of('building.width', height), Math.max(...floors.map((f) => Math.max(...f.flatMap((t) => corners(t.box).map((c) => c.x))) - Math.min(...f.flatMap((t) => corners(t.box).map((c) => c.x))))), true, ' m');
+  const look = (item: string, label: string, text: string) => ask({ item, label, text, status: 'ask', basis: 'set', source: '', ruleId: `site.${item}`, required: null, provided: null, most: true, unit: '' });
+  if (apartmentZones(town).length && !zone) look('askZone', 'Apartment zone', 'Not chosen. Pick it under Set zoning; until then the guidelines alone are used.');
+  if (zone && !of('height.max') && !map.height) look('askHeight', 'Greatest height', `Not found for zone ${zone}. Where the zoning map or a site exception sets one, enter it under Set zoning; until then the width of the street is used.`);
+  if (towerAreas(town).length && !area && q1.tall) look('askArea', 'Tower rules', 'They depend on the area on the by-law map. Pick the area under Set zoning; until then a guideline is used.');
+}
+
 function layFlats(q: ApartmentInput, slot: number, indoors: boolean): ApartmentPlan | null {
   const p = q.params, each = q.averageUnitArea / q.efficiency, ground = q.shops / q.shopShare, perShop = q.shopsParams['parking.floor'], town = q.town ?? null, below = q.below ?? null;
   if (q.homes <= 0) return null;
@@ -209,14 +257,17 @@ function layFlats(q: ApartmentInput, slot: number, indoors: boolean): ApartmentP
   const stall = q.parking?.length ?? q.shopsParams['stall.length'], ownStops = q.edit?.pickup, noParking = !below && !rate.home, stopsFor = (homes: number) => (q.pickup ? ownStops ?? pickupNeed(q.pickup, homes, noParking) : 0);
   const walkWide = (homes: number) => q.shopsParams['width.walk'] + (stopsFor(homes) ? Math.max(0, pickupDepth(q.pickup!) - stall) : 0);
   let best = null as ApartmentPlan | null, done = false, reached = false;
-  const own = q.building?.zone, tallest = q.building?.storeys, open: (string | null)[] = own && zones.includes(own) ? [own] : zones.length ? zones : [null];
+  const tests = new Map<string | null, ZoningResult>();
+  const own = q.building?.zone, tallest = q.building?.storeys, auto = zones.filter((z) => picksZone(town, z)), open: (string | null)[] = own && zones.includes(own) ? [own] : auto.length ? auto : [null];
+  // A height or a floor space ratio from a zoning map or a site exception stands in for the zone's.
+  const map: OwnZoning = { ...(q.building?.height ? { height: ownFigure(q.building.height, 'height') } : {}), ...(q.building?.fsr ? { fsr: ownFigure(q.building.fsr, 'fsr') } : {}) }, about = { shopped, low: sides.some((s) => s.low && !s.street), corner: sides.filter((s) => s.street).length > 1, ...(q.building?.area ? { area: q.building.area } : {}) };
   // Storeys the person set go in a zone that allows them, where there is one.
-  const allows = open.filter((z) => !tallest || storeysWithin(heightLimit(town, z, row).value, shopped) >= tallest);
+  const allows = open.filter((z) => !tallest || storeysWithin(heightLimit(town, z, row, map).value, shopped) >= tallest);
   for (const zone of allows.length ? allows : open.slice(-1)) {
-    const limit = heightLimit(town, zone, row), allowed = storeysWithin(limit.value, shopped), set = q.building?.storeys;
-    const scope = (height: number, portionHeight: number): FormScope => ({ zone, row, height, portionHeight, homes: q.homes }), of = (k: string, h = 0, top = h) => townFigure(town, k, scope(h, top));
+    const limit = heightLimit(town, zone, row, map), allowed = storeysWithin(limit.value, shopped), set = q.building?.storeys;
+    const scope = (height: number, portionHeight: number): FormScope => ({ zone, row, height, portionHeight, homes: q.homes, ...about }), of = (k: string, h = 0, top = h) => townFigure(town, k, scope(h, top));
     // The homes the lot may hold by its area.
-    const perLot = of('lotArea.home'), dense = of('density'), cover = of('coverage'), fsr = of('fsr'), cap = Math.min(perLot ? Math.floor(lot / perLot.value + 1e-6) : Infinity, dense ? Math.floor((lot / 10_000) * dense.value + 1e-6) : Infinity);
+    const perLot = of('lotArea.home'), dense = of('density'), cover = of('coverage'), fsr = map.fsr ?? of('fsr'), cap = Math.min(perLot ? Math.floor(lot / perLot.value + 1e-6) : Infinity, dense ? Math.floor((lot / 10_000) * dense.value + 1e-6) : Infinity);
     const asked = Math.min(q.homes, cap), widest = cover ? (lot * cover.value) / 100 : Infinity;
     if (asked < 1) continue;
     // Taller than the few storeys a surface lot can serve only where the parking is below, or the person says so.
@@ -228,7 +279,7 @@ function layFlats(q: ApartmentInput, slot: number, indoors: boolean): ApartmentP
       rampOn = [];
       const height = heightOf(storeys, shopped), q1 = formLimits(town, scope(height, height)), yards = new Map<number, number>();
       const yard = (t: number) => { let v = yards.get(t); if (v === undefined) { const s = of('setback.side', height, t), r = of('setback.rear', height, t); yards.set(t, (v = s || r ? Math.max(s?.value ?? 0, r?.value ?? 0) : p['setback.houses'])); } return v; };
-      const front = Math.max(of('setback.street', height)?.value ?? p['setback.street'], of('setback.sideStreet', height)?.value ?? 0), depth = q1.tall ? podiumDepth() : p.depth, shared = (homes: number) => (q.amenity && q.building?.amenity?.place !== 'building' ? q.amenity.need({ homes, zone, storeys }).aim.indoor : 0), wanted = asked * each + ground + shared(asked) / q.efficiency, stops = stopsFor(asked), stopTakes = stops ? Math.ceil(pickupLength(q.pickup!) / (q.parking?.width ?? q.shopsParams['stall.width'])) + stops : 0;
+      const streetAt = (t: number) => Math.max(of('setback.street', height, t)?.value ?? p['setback.street'], of('setback.sideStreet', height, t)?.value ?? 0), front = streetAt(heightOf(1, shopped)), depth = q1.tall ? podiumDepth() : p.depth, shared = (homes: number) => (q.amenity && q.building?.amenity?.place !== 'building' ? q.amenity.need({ homes, zone, storeys }).aim.indoor : 0), wanted = asked * each + ground + shared(asked) / q.efficiency, stops = stopsFor(asked), stopTakes = stops ? Math.ceil(pickupLength(q.pickup!) / (q.parking?.width ?? q.shopsParams['stall.width'])) + stops : 0;
       // A lay-by on the street leaves the parking alone but for the other pickup spaces. The site is next, where no street takes it.
       let onStreet = stops > 0 && q.edit?.pickupAt !== 'site' && streetsOn(q.block, q.streets, q.shopsParams['width.aisle']).some((s) => s.curb), why = undefined as string | undefined;
       // A number of spaces the person sets is what is left once the stop has taken its own.
@@ -239,7 +290,7 @@ function layFlats(q: ApartmentInput, slot: number, indoors: boolean): ApartmentP
         params: { ...shopsP, 'setback.street': front, 'setback.houses': p.strip, 'depth.building': depth, 'width.unit': p['length.least'], 'parking.floor': footprint / need, 'corner.floor': 0 },
         bars: { longest: p['length.most'], apart: Math.max(of('distance', height)?.value ?? 0, p['distance.buildings']), clear: yard(heightOf(1, shopped)), shops: ground },
       }); };
-      const stack = (plan: ShopsPlan) => stackFloors({ boxes: plan.boxes, storeys, bar: p.depth, shops: shopped, limits: q1, yard, lines: sides.map((s): Line => { const a = inFrame(plan.frame, s.a), b = inFrame(plan.frame, s.b); return { a, b, street: s.street, planed: !s.street && s.low && Math.abs(b.x - a.x) > Math.abs(b.y - a.y) }; }) });
+      const stack = (plan: ShopsPlan) => stackFloors({ boxes: plan.boxes, storeys, bar: p.depth, shops: shopped, limits: q1, yard, street: streetAt, lines: sides.map((s): Line => { const a = inFrame(plan.frame, s.a), b = inFrame(plan.frame, s.b); return { a, b, street: s.street, planed: !s.street && s.low && Math.abs(b.x - a.x) > Math.abs(b.y - a.y) }; }) });
       // The shops need the ground floor to themselves, so a low building with many shops is long.
       let footprint = Math.min(widest, Math.max(wanted / storeys, ground)), plan = lay(footprint);
       if (!plan) continue;
@@ -316,6 +367,11 @@ function layFlats(q: ApartmentInput, slot: number, indoors: boolean): ApartmentP
         check('plate', 'Tower floor', q1.plate, Math.max(...towers.flat().map((t) => boxArea(t.box))), true, ' m\u00b2');
       } else if (h > q1.wall.value) check('wall', 'Height of the wall at the street', q1.wall, heightOf(Math.max(1, ...floors.map((f) => f[0]?.to ?? 1).map((k) => Math.min(k, storeysWithin(q1.wall.value, shopped)))), shopped), true, ' m');
       check('parking', 'Parking for each home, visitors included', rate.source && { ...rate.source, value: rate.home + rate.visitor }, (under + Math.max(0, plan.stalls.length - shops / perShop)) / homes, false, ' spaces');
+      siteChecks({ zone, height: h, shopped, check, of, q1, sides, floors, towers, frame: plan.frame, lot, town, map, area: q.building?.area, ask: (c) => figures.push(c) });
+      if (!tests.has(zone)) {
+        const back = (s: { a: Pt; b: Pt }) => { const a = inFrame(plan!.frame, s.a), b = inFrame(plan!.frame, s.b); return Math.abs(b.x - a.x) > Math.abs(b.y - a.y); };
+        tests.set(zone, zoningTest({ block: q.block, sides: sides.map((s): TestSide => ({ ...s, rear: back(s) })), town, scope: { zone, row, homes: q.homes, ...about }, own: map, shopped, street: p['setback.street'], beside: p['setback.houses'], depth: p.depth, each }));
+      }
       reached = through;
       const kept = stop && !ownStops && q.pickup && given === undefined ? Math.max(1, pickupNeed(q.pickup, homes, noParking)) : stops, spare = stop?.plan.spaces.slice(kept - 1) ?? [], pickup = stop && { ...stop.plan, spaces: stop.plan.spaces.slice(0, kept - 1) };
       const bodies = plan.buildings.map((b) => b.polygon), ramp = garage?.ramp, drives = difference(plan.parking, [...plan.stalls, ...plan.accessAisles, ...(plan.loading ? [plan.loading] : [])]);
@@ -359,7 +415,7 @@ function layFlats(q: ApartmentInput, slot: number, indoors: boolean): ApartmentP
       const most = Math.max(allowed, reach), f1 = formLimits(town, scope(heightOf(most, shopped), heightOf(most, shopped))), room3 = new Map<string, number>(), standing = Math.max(1, ...floors.map((f) => f.filter((t) => t.core && t.to === reach).length));
       let envelope = 0;
       for (let k = 1; k <= most; k++) {
-        const t = heightOf(k, shopped), up = t > f1.wall.value + 1e-6, tower = f1.tall && up, dStreet = front + (up ? f1.step.value : 0), dSide = Math.max(yard(t), tower ? f1.lotLine.value : 0), plane = f1.plane ? t * Math.tan((Math.PI / 180) * (90 - f1.plane.value)) : 0, key = `${dStreet.toFixed(2)},${dSide.toFixed(2)},${sides.some((s) => s.low) ? plane.toFixed(2) : ''}`;
+        const t = heightOf(k, shopped), up = t > f1.wall.value + 1e-6, tower = f1.tall && up, dStreet = Math.max(streetAt(t), front + (up ? f1.step.value : 0)), dSide = Math.max(yard(t), tower ? f1.lotLine.value : 0), plane = planeBack(f1, t), key = `${dStreet.toFixed(2)},${dSide.toFixed(2)},${sides.some((s) => s.low) ? plane.toFixed(2) : ''}`;
         let a = room3.get(key);
         if (a === undefined) { a = totalArea(difference([q.block], sides.flatMap((s) => bufferLine([s.a, s.b], Math.max(0.01, s.street ? dStreet : s.low ? Math.max(dSide, plane) : dSide))))); room3.set(key, a); }
         envelope += Math.min(a, tower ? f1.plate.value * standing : widest);
@@ -384,7 +440,7 @@ function layFlats(q: ApartmentInput, slot: number, indoors: boolean): ApartmentP
       const kept0 = ((r) => r && { need: r.area, own: r.own, source: r.source, ...(r.url ? { url: r.url } : {}) })(q.serviceTown?.garbage(homes)), garbageAt = service.rooms.find((r) => r.id === 'garbage' && r.box), away = byDoor && service.plan.out ? loadingAt!(service.plan.out) : null;
       best = {
         floors: inside.floors, floorChecks: inside.checks, cores: inside.cores, service, grounds: levels, entrances, ...(amenity ? { amenity } : {}), envelope: { used: floors.flat().reduce((s, t) => s + boxArea(t.box) * (t.to - t.from + 1), 0), room: envelope }, pickup: pickup && { ...pickup, needed, checks: stopChecks }, pickupChecks: stopChecks,
-        ...rest, ...(rest.collection ? { collection: { ...rest.collection, shared: homes, ...(indoors && kept0 ? { indoor: { ...kept0, area: garbageAt?.area ?? null, away } } : {}) } } : {}), buildings: plan.buildings.map((b) => ({ ...b, units: [b.polygon] })), storeys: reach, height: h, zone, zones, storeysMost: allowed, checks: figures,
+        ...rest, ...(rest.collection ? { collection: { ...rest.collection, shared: homes, ...(indoors && kept0 ? { indoor: { ...kept0, area: garbageAt?.area ?? null, away } } : {}) } } : {}), buildings: plan.buildings.map((b) => ({ ...b, units: [b.polygon] })), storeys: reach, height: h, zone, zones, storeysMost: allowed, checks: figures, zoning: tests.get(zone)!,
         tiers: floors.flatMap((f, building) => f.map((t: Tier) => ({ polygon: onGround(rest.frame, t.box as Box), from: t.from, to: t.to, building }))),
         ...(garage ? { garage, parking: union([...rest.parking, ...dug]), yard: difference(rest.yard, dug), islandTrees: rest.islandTrees.filter((t) => !dug.some((g) => pointInPolygon(t, g))) } : {}),
         homes, shops, surfaceNeeded, spacesNeeded: surfaceNeeded + under, notes: [],

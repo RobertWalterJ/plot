@@ -36,7 +36,7 @@ describe('height and form', () => {
   });
   it('lists the zones of a municipality from the lowest', () => {
     expect(apartmentZones(town('vaughan'))).toEqual(['RM1', 'RM2', 'RM3']);
-    expect(apartmentZones(town('hamilton'))).toEqual(['R3', 'R4']);
+    expect(apartmentZones(town('hamilton'))).toEqual(['R3', 'R4', 'C5', 'TOC1', 'TOC3', 'R4a', 'C4', 'TOC4', 'D1']);
     expect(apartmentZones(null)).toEqual([]);
   });
   it('asks for a tower on a base above 20 m in Vaughan, with its own figures', () => {
@@ -67,7 +67,7 @@ describe('height and form', () => {
       const height = p.checks.find((c) => c.item === 'height')!;
       return height.status === 'meets' || (!!a.storeys && a.storeys > p.storeysMost);
     },
-  ), { numRuns: 60, examples: [[{ w: 115, d: 104, lean: -7, turn: 0, wide: 20, storeys: 8, id: null, homes: 400, corner: false }]] }), 60_000);
+  ), { numRuns: 60, examples: [[{ w: 60, d: 50, lean: 0, turn: 0, wide: 20, storeys: 15, id: 'hamilton', homes: 30, corner: false }], [{ w: 60, d: 68, lean: 0, turn: 0, wide: 20, storeys: 15, id: 'hamilton', homes: 141, corner: true }], [{ w: 115, d: 104, lean: -7, turn: 0, wide: 20, storeys: 8, id: null, homes: 400, corner: false }]] }), 60_000);
   it('keeps to the density, coverage and floor space ratio of the zone, and fails only a by-law', () => {
     for (const id of TOWNS) for (const homes of [40, 500]) {
       const p = apartmentBlock(input(make(120, 90), homes, { town: town(id), below: G }));

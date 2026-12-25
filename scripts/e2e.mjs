@@ -1222,6 +1222,16 @@ try {
     const floorText = await pg.getByTestId('floor').evaluate((e) => e.textContent), stopText = await pg.getByTestId('card-parking').evaluate((e) => e.textContent);
     check(/Building depth: /.test(floorText) && /Dead-end corridor: .*at most 6 m.*Building Code/.test(floorText), 'an apartment block shows its floor depth and corridor checks, with the Building Code named');
     check(/Zoning envelope used\d+%; about 70% is a guide/i.test(await pg.getByTestId('card-building').evaluate((e) => e.textContent)), 'an apartment block shows how much of the zoning envelope it uses');
+    // Zoning: the first limit is named, a height from a zoning map stands in for the guideline, and the table lists the difference.
+    check(/First zoning limit\./.test(await pg.getByTestId('zoning-stop').innerText()), 'an apartment block names its first zoning limit');
+    await pg.getByTestId('zoning-set').evaluate((e) => { e.open = true; });
+    await pg.getByTestId('building-height-most').fill('20'); await pg.getByTestId('building-height-most').blur();
+    await pg.waitForFunction(() => /^Does not meet\. Height: 25\.5 m; at most 20 m/.test(document.querySelector('[data-testid="building-height"]')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+    check(/^Does not meet\. Height: 25\.5 m; at most 20 m.*your value/.test(await pg.getByTestId('building-height').innerText()) && /Height, at most 20 m\. 6 storeys|Height, at most 20 m\. 5 storeys/.test(await pg.getByTestId('zoning-stop').innerText()), 'a height entered from a zoning map is tested and named as the limit');
+    const [zoned] = await Promise.all([pg.waitForEvent('download'), pg.getByTestId('zoning-csv').click()]), zoneRows = readFileSync(await zoned.path(), 'utf8');
+    check(/^block,zone,rule,required,proposed,unit,result,difference/.test(zoneRows) && /Height,at most 20,25\.5,m,Does not meet,5\.5,Entered by you/.test(zoneRows), 'the zoning table lists each rule with what is required, proposed and the difference');
+    await pg.getByTestId('building-height-most').fill(''); await pg.getByTestId('building-height-most').blur();
+    await settled();
     // Amenity space: with no municipality its rate is not found, and the person's own rates are used and tested.
     const amen = () => pg.getByTestId('card-amenity').evaluate((e) => e.textContent);
     check(/Choose a municipality to look its rate up/.test(await amen()) && /Indoor amenity/.test(await amen()), 'with no municipality chosen the amenity card says no rate was looked up, never zero');

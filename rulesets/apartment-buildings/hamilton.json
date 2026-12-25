@@ -4,9 +4,9 @@
   "name": "City of Hamilton: apartment buildings",
   "jurisdiction": "City of Hamilton, Ontario",
   "document": "City of Hamilton Zoning By-law 05-200",
-  "sourceVersion": "Sections 15.4 and 15.5, December 2026; Section 5, November 2026",
+  "sourceVersion": "Sections 6.0, 6.1, 10.4, 10.5, 11.1, 11.3, 11.4, 15.4, 15.5 and 15.6, October 2025 to December 2026; Section 5, November 2026",
   "sourceUrl": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf",
-  "review": "Read by a separate research session in December 2026, with the page of each value. Lots shown on Figure 46 of the by-law have other yards. Parking differs by Parking Rate Area: the values here are for areas outside them.",
+  "review": "Read by a separate research session in December 2026, with the page of each value. Lots shown on Figure 46 of the by-law have other yards. Parking differs by Parking Rate Area: the values here are for areas outside them. The mixed-use, transit corridor, downtown and R4a sections were read again from the City files in December 2026. The greatest height in D1 is on a map (Schedule F, Figure 1) that has not been read. Distances between buildings in the mixed-use and transit corridor zones were not found.",
   "rules": [
     {
       "id": "apartment.height.max",
@@ -39,6 +39,66 @@
             "clause": "s. 15.5.2.1 d)",
             "text": "Maximum height 22.0 m.",
             "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4a'",
+          "value": 40,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 e)",
+            "text": "Maximum height 40.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C5'",
+          "value": 22,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.5.3 d)",
+            "text": "Maximum height 22.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-5-c5zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC1'",
+          "value": 22,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.1.3 d)",
+            "text": "Maximum height 22.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-1-toc1zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC3'",
+          "value": 22,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.3.2 e)",
+            "text": "Maximum height 22.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-3-toc3zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C4'",
+          "value": 40,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.4.3 d)",
+            "text": "Maximum height 40.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-4-c4zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC4'",
+          "value": 40,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.4.3 d)",
+            "text": "Maximum height 40.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-11/zoningby-law05-200-section11-4-toc4zone-nov2025.pdf"
           }
         }
       ],
@@ -81,12 +141,68 @@
             "text": "Street line setback 4.5 m.",
             "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
           }
+        },
+        {
+          "when": "zone == 'R4a' && portionHeight > 14",
+          "value": 6,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 b)",
+            "text": "6.0 m for the part above 14 m. Marked \"not final and binding\" (By-law 26-178).",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4a'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 b)",
+            "text": "Street line setback 4.5 m. Marked \"not final and binding\" (By-law 26-178).",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC1'",
+          "value": 3,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.1.3 a)",
+            "text": "At least 3.0 m with homes on the ground floor facing the street.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-1-toc1zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC3'",
+          "value": 3,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.3.2 a)",
+            "text": "At least 3.0 m with homes on the ground floor facing the street.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-3-toc3zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C5'",
+          "value": 3,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.5.3 a)",
+            "text": "At least 3.0 m with homes on the ground floor facing the street.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-5-c5zone-dec2026.pdf"
+          }
         }
       ],
       "inputs": [
         {
           "name": "zone",
           "type": "string"
+        },
+        {
+          "name": "portionHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the top of the part of the building tested."
         }
       ]
     },
@@ -122,12 +238,68 @@
             "text": "Street line setback 4.5 m.",
             "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
           }
+        },
+        {
+          "when": "zone == 'R4a' && portionHeight > 14",
+          "value": 6,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 b)",
+            "text": "6.0 m for the part above 14 m. Marked \"not final and binding\" (By-law 26-178).",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4a'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 b)",
+            "text": "Street line setback 4.5 m. Marked \"not final and binding\" (By-law 26-178).",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC1'",
+          "value": 3,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.1.3 a)",
+            "text": "At least 3.0 m with homes on the ground floor facing the street.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-1-toc1zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC3'",
+          "value": 3,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.3.2 a)",
+            "text": "At least 3.0 m with homes on the ground floor facing the street.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-3-toc3zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C5'",
+          "value": 3,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.5.3 a)",
+            "text": "At least 3.0 m with homes on the ground floor facing the street.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-5-c5zone-dec2026.pdf"
+          }
         }
       ],
       "inputs": [
         {
           "name": "zone",
           "type": "string"
+        },
+        {
+          "name": "portionHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the top of the part of the building tested."
         }
       ]
     },
@@ -156,12 +328,12 @@
           }
         },
         {
-          "when": "zone == 'R4' && height > 14",
+          "when": "zone == 'R4' && portionHeight > 14",
           "value": 10,
           "citation": {
             "document": "City of Hamilton Zoning By-law 05-200",
             "clause": "s. 15.5.2.1 b)",
-            "text": "10.0 m facing habitable windows above 14 m.",
+            "text": "10.0 m facing habitable windows, for the part above 14 m.",
             "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
           }
         },
@@ -174,6 +346,146 @@
             "text": "7.5 m facing habitable windows.",
             "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
           }
+        },
+        {
+          "when": "zone == 'R4a' && portionHeight > 14",
+          "value": 10,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 c)",
+            "text": "10.0 m facing habitable windows, for the part above 14 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4a'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 c)",
+            "text": "7.5 m facing habitable windows.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC1' && low && portionHeight > 11",
+          "expr": "7.5 + portionHeight - 11",
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.1.3 d)",
+            "text": "Beside a residential or institutional zone, height above 11.0 m may rise only as the yard grows by the same amount.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-1-toc1zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC1'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.1.3 c)",
+            "text": "Minimum yard 7.5 m. The by-law asks this only beside homes; Plot keeps it on every side.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-1-toc1zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC3' && low && portionHeight > 11",
+          "expr": "7.5 + portionHeight - 11",
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.3.2 e)",
+            "text": "Beside a residential or institutional zone, height above 11.0 m may rise only as the yard grows by the same amount.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-3-toc3zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC3'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.3.2 c)",
+            "text": "Minimum yard 7.5 m. The by-law asks this only beside homes; Plot keeps it on every side.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-3-toc3zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC4' && low && portionHeight > 22",
+          "value": 29.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.4.3 d)",
+            "text": "Any part above 22.0 m set back 29.5 m from the rear or side lot line, beside a residential or institutional zone.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-11/zoningby-law05-200-section11-4-toc4zone-nov2025.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC4' && low && portionHeight > 11",
+          "expr": "7.5 + portionHeight - 11",
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.4.3 d)",
+            "text": "Beside a residential or institutional zone, height above 11.0 m may rise only as the yard grows by the same amount.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-11/zoningby-law05-200-section11-4-toc4zone-nov2025.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC4'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.4.3 c)",
+            "text": "Minimum yard 7.5 m. The by-law asks this only beside homes; Plot keeps it on every side.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-11/zoningby-law05-200-section11-4-toc4zone-nov2025.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C4' && low && portionHeight > 11",
+          "expr": "min(7.5 + portionHeight - 11, 20)",
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.4.3 d)",
+            "text": "Beside a residential or institutional zone, height above 11.0 m may rise only as the yard grows by the same amount.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-4-c4zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C4'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.4.3 c)",
+            "text": "Minimum yard 7.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-4-c4zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C5' && low && portionHeight > 11",
+          "expr": "7.5 + portionHeight - 11",
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.5.3 d)",
+            "text": "Beside a residential or institutional zone, height above 11.0 m may rise only as the yard grows by the same amount.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-5-c5zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C5'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.5.3 c)",
+            "text": "Minimum yard 7.5 m. The by-law asks this only beside homes; Plot keeps it on every side.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-5-c5zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'D1' && portionHeight > 22",
+          "value": 3,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 6.0 b) and c)",
+            "text": "3.0 m from a side or rear lot line for the part above 22.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+          }
         }
       ],
       "inputs": [
@@ -182,10 +494,15 @@
           "type": "string"
         },
         {
-          "name": "height",
+          "name": "portionHeight",
           "type": "number",
           "unit": "m",
-          "description": "Height of the building."
+          "description": "Height of the top of the part of the building tested."
+        },
+        {
+          "name": "low",
+          "type": "boolean",
+          "description": "Lower homes stand beside the lot."
         }
       ]
     },
@@ -213,6 +530,16 @@
           }
         },
         {
+          "when": "zone == 'R4' && portionHeight > 14",
+          "value": 10,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.5.2.1 c)",
+            "text": "10.0 m for the part above 14 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+          }
+        },
+        {
           "when": "zone == 'R4'",
           "value": 7.5,
           "citation": {
@@ -221,12 +548,163 @@
             "text": "Rear yard 7.5 m.",
             "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
           }
+        },
+        {
+          "when": "zone == 'R4a' && portionHeight > 14",
+          "value": 14,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 d)",
+            "text": "14.0 m for the part above 14 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4a'",
+          "value": 10,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 d)",
+            "text": "Rear lot line setback 10.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC1' && low && portionHeight > 11",
+          "expr": "7.5 + portionHeight - 11",
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.1.3 d)",
+            "text": "Beside a residential or institutional zone, height above 11.0 m may rise only as the yard grows by the same amount.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-1-toc1zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC1'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.1.3 b)",
+            "text": "Minimum yard 7.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-1-toc1zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC3' && low && portionHeight > 11",
+          "expr": "7.5 + portionHeight - 11",
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.3.2 e)",
+            "text": "Beside a residential or institutional zone, height above 11.0 m may rise only as the yard grows by the same amount.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-3-toc3zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC3'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.3.2 b)",
+            "text": "Minimum yard 7.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-3-toc3zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC4' && low && portionHeight > 22",
+          "value": 29.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.4.3 d)",
+            "text": "Any part above 22.0 m set back 29.5 m from the rear or side lot line, beside a residential or institutional zone.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-11/zoningby-law05-200-section11-4-toc4zone-nov2025.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC4' && low && portionHeight > 11",
+          "expr": "7.5 + portionHeight - 11",
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.4.3 d)",
+            "text": "Beside a residential or institutional zone, height above 11.0 m may rise only as the yard grows by the same amount.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-11/zoningby-law05-200-section11-4-toc4zone-nov2025.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC4'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.4.3 b)",
+            "text": "Minimum yard 7.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-11/zoningby-law05-200-section11-4-toc4zone-nov2025.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C4' && low && portionHeight > 11",
+          "expr": "min(7.5 + portionHeight - 11, 20)",
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.4.3 d)",
+            "text": "Beside a residential or institutional zone, height above 11.0 m may rise only as the yard grows by the same amount.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-4-c4zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C4'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.4.3 b)",
+            "text": "Minimum yard 7.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-4-c4zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C5' && low && portionHeight > 11",
+          "expr": "7.5 + portionHeight - 11",
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.5.3 d)",
+            "text": "Beside a residential or institutional zone, height above 11.0 m may rise only as the yard grows by the same amount.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-5-c5zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C5'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.5.3 b)",
+            "text": "Minimum yard 7.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-5-c5zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'D1' && portionHeight > 22",
+          "value": 3,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 6.0 b) and c)",
+            "text": "3.0 m from a side or rear lot line for the part above 22.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+          }
         }
       ],
       "inputs": [
         {
           "name": "zone",
           "type": "string"
+        },
+        {
+          "name": "portionHeight",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the top of the part of the building tested."
+        },
+        {
+          "name": "low",
+          "type": "boolean",
+          "description": "Lower homes stand beside the lot."
         }
       ]
     },
@@ -261,6 +739,26 @@
             "clause": "s. 15.5.2.1 e)",
             "text": "15.0 m between walls with windows up to 14 m.",
             "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-5-mrr-r4-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4a' && height > 14",
+          "value": 20,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 f)",
+            "text": "20.0 m between walls with windows, above 14 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'R4a'",
+          "value": 15,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 f)",
+            "text": "15.0 m between walls with windows, up to 14 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
           }
         }
       ],
@@ -304,6 +802,509 @@
       },
       "status": "transcribed",
       "value": 0.3
+    },
+    {
+      "id": "apartment.height.least",
+      "title": "Least building height",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'TOC1'",
+          "value": 11,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.1.3 d)",
+            "text": "Minimum height 11.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-1-toc1zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC3'",
+          "value": 11,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.3.2 e)",
+            "text": "Minimum height 11.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-3-toc3zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC4'",
+          "value": 11,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.4.3 d)",
+            "text": "Minimum height 11.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-11/zoningby-law05-200-section11-4-toc4zone-nov2025.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C4'",
+          "value": 11,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.4.3 d)",
+            "text": "Minimum 11.0 m facade height along the street.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-4-c4zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C5'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.5.3 d)",
+            "text": "Minimum 7.5 m facade height along the street.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-5-c5zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'D1'",
+          "value": 7.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 6.1.3 b)",
+            "text": "Minimum height 7.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-11/zoningby-law05-200-section6-1-d1zone-nov25-2026.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 11.1.3 d)",
+        "text": "Minimum height 11.0 m.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-1-toc1zone-dec2026.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.setback.street.most",
+      "title": "Greatest setback from the street",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'TOC1'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.1.3 a)",
+            "text": "Maximum 4.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-1-toc1zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC3'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.3.2 a)",
+            "text": "Maximum 4.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-3-toc3zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'TOC4'",
+          "value": 3,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.4.3 a)",
+            "text": "Maximum 3.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-11/zoningby-law05-200-section11-4-toc4zone-nov2025.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C4'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.4.3 a)",
+            "text": "Maximum 4.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-4-c4zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'C5'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 10.5.3 a)",
+            "text": "Maximum 4.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section10-5-c5zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'D1'",
+          "value": 4.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 6.1.3 a)",
+            "text": "Maximum 4.5 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-11/zoningby-law05-200-section6-1-d1zone-nov25-2026.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 11.1.3 a)",
+        "text": "Maximum 4.5 m.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-1-toc1zone-dec2026.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.coverage",
+      "title": "Greatest building coverage",
+      "unit": "percent",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'D1'",
+          "value": 85,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 6.1.3 e)",
+            "text": "Maximum lot coverage 85%.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-11/zoningby-law05-200-section6-1-d1zone-nov25-2026.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 6.1.3 e)",
+        "text": "Maximum lot coverage 85%.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-11/zoningby-law05-200-section6-1-d1zone-nov25-2026.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.tower.from",
+      "title": "Height above which tower rules apply",
+      "unit": "m",
+      "comparator": "max",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'D1'",
+          "value": 44,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 6.0 c)",
+            "text": "Special regulations for any building above 44.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 6.0 c)",
+        "text": "Special regulations for any building above 44.0 m.",
+        "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.tower.step",
+      "title": "Step-back of a tower above its base",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the building."
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'D1' && height > 44",
+          "value": 3,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 6.0 c) i)",
+            "text": "3.0 m step-back above the base.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 6.0 c) i)",
+        "text": "3.0 m step-back above the base.",
+        "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.tower.apart",
+      "title": "Least distance between towers",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the building."
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'D1' && height > 44",
+          "value": 25,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 6.0 d)",
+            "text": "25.0 m between exterior walls on the same property, for the part above 44.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 6.0 d)",
+        "text": "25.0 m between exterior walls on the same property, for the part above 44.0 m.",
+        "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.tower.lotLine",
+      "title": "Least distance from a tower to a side or rear lot line",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the building."
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'D1' && height > 44",
+          "value": 12.5,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 6.0 c) iii)",
+            "text": "12.5 m from side and rear lot lines for the part above 44.0 m; 9.5 m from a lane.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 6.0 c) iii)",
+        "text": "12.5 m from side and rear lot lines for the part above 44.0 m; 9.5 m from a lane.",
+        "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.lot.width",
+      "title": "Least lot width",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the building."
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'R4a'",
+          "value": 30,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 15.6.2.1 a)",
+            "text": "Minimum lot width 30.0 m. Marked \"not final and binding\" (By-law 26-178).",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'D1' && height > 44",
+          "value": 35,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 6.0 c) v)",
+            "text": "Minimum lot frontage 35.0 m for a building above 44.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 15.6.2.1 a)",
+        "text": "Minimum lot width 30.0 m. Marked \"not final and binding\" (By-law 26-178).",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section15-6-mrr-r5a-zone-dec2026.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.lot.area",
+      "title": "Least lot area",
+      "unit": "m2",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "unit": "m",
+          "description": "Height of the building."
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'TOC3'",
+          "value": 360,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 11.3.2 d)",
+            "text": "Minimum lot area 360.0 m2.",
+            "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-3-toc3zone-dec2026.pdf"
+          }
+        },
+        {
+          "when": "zone == 'D1' && height > 44",
+          "value": 1575,
+          "citation": {
+            "document": "City of Hamilton Zoning By-law 05-200",
+            "clause": "s. 6.0 c) vi)",
+            "text": "Minimum lot area 1,575.0 m2 for a building above 44.0 m.",
+            "url": "https://www.hamilton.ca/sites/default/files/2025-10/zoningby-law05-200-section6-0-generalprovisions-oct2025.pdf"
+          }
+        }
+      ],
+      "citation": {
+        "document": "City of Hamilton Zoning By-law 05-200",
+        "clause": "s. 11.3.2 d)",
+        "text": "Minimum lot area 360.0 m2.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-12/zoningby-law05-200-section11-3-toc3zone-dec2026.pdf"
+      },
+      "status": "transcribed"
+    },
+    {
+      "id": "apartment.zone.choose",
+      "title": "Zones Plot does not choose by itself",
+      "unit": "none",
+      "comparator": "min",
+      "inputs": [
+        {
+          "name": "zone",
+          "type": "string"
+        }
+      ],
+      "cases": [
+        {
+          "when": "zone == 'TOC1'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Mixed-use, transit corridor and downtown zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'TOC3'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Mixed-use, transit corridor and downtown zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'TOC4'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Mixed-use, transit corridor and downtown zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'C4'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Mixed-use, transit corridor and downtown zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'C5'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Mixed-use, transit corridor and downtown zones go where the zoning map puts them, so the person chooses them."
+          }
+        },
+        {
+          "when": "zone == 'D1'",
+          "value": 1,
+          "citation": {
+            "document": "Plot design default",
+            "clause": "Zones the person chooses",
+            "text": "Mixed-use, transit corridor and downtown zones go where the zoning map puts them, so the person chooses them."
+          }
+        }
+      ],
+      "citation": {
+        "document": "Plot design default",
+        "clause": "Zones the person chooses",
+        "text": "Mixed-use, transit corridor and downtown zones go where the zoning map puts them, so the person chooses them."
+      },
+      "status": "transcribed"
     }
   ]
 }

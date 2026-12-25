@@ -13,33 +13,50 @@ import { loadRuleset, resolve, resolveIfApplicable, type LoadedRuleset } from '.
 export const FORM_DEFAULTS: LoadedRuleset = loadRuleset(data);
 const fixed = (k: string) => resolve(FORM_DEFAULTS, `design.form.${k}`).value;
 
-export interface Figure { value: number; ruleId: string; basis: 'by-law' | 'draft' | 'guideline' | 'suggestion'; source: string; url?: string }
-export interface FormScope { zone: string | null; /** Width of the street the building faces (m). */ row: number; height: number; portionHeight: number; homes: number }
+export interface Figure { value: number; ruleId: string; basis: 'by-law' | 'draft' | 'guideline' | 'suggestion' | 'set'; source: string; url?: string }
+export interface FormScope {
+  zone: string | null; /** Width of the street the building faces (m). */ row: number; height: number; portionHeight: number; homes: number;
+  /** Shops fill the ground floor. */
+  shopped?: boolean;
+  /** Lower homes stand beside the lot; the lot is on two streets; the area of the municipality's tower map. */
+  low?: boolean; corner?: boolean; area?: string;
+}
+/** Limits a zoning map or a site exception sets, as the person entered them. */
+export interface OwnZoning { height?: Figure; fsr?: Figure }
+export const ownFigure = (value: number, key: string): Figure => ({ value, ruleId: `site.${key}`, basis: 'set', source: 'Entered by you' });
 
 const figure = (r: NonNullable<ReturnType<typeof resolveIfApplicable>>, law: boolean): Figure => ({
-  value: r.value, ruleId: r.ruleId, basis: law ? (r.status === 'transcribed' || r.status === 'verified' ? 'by-law' : 'draft') : r.citation.document === 'Plot design default' ? 'suggestion' : 'guideline',
+  value: r.value, ruleId: r.ruleId, basis: law && /By-law/i.test(r.citation.document) ? (r.status === 'transcribed' || r.status === 'verified' ? 'by-law' : 'draft') : r.citation.document === 'Plot design default' ? 'suggestion' : 'guideline',
   source: law || r.citation.document !== 'Plot design default' ? `${r.citation.document}, ${r.citation.clause}` : r.citation.document, ...(r.citation.url ? { url: r.citation.url } : {}),
 });
 /** What the municipality asks, or null where it has no such rule for this zone. */
 export function townFigure(town: LoadedRuleset | null, key: string, s: FormScope): Figure | null {
   if (!town?.rules.has(`apartment.${key}`)) return null;
-  const r = resolveIfApplicable(town, `apartment.${key}`, { zone: s.zone ?? '', height: s.height, portionHeight: s.portionHeight, homes: s.homes });
+  const r = resolveIfApplicable(town, `apartment.${key}`, { zone: s.zone ?? '', height: s.height, portionHeight: s.portionHeight, homes: s.homes, low: !!s.low, corner: !!s.corner, area: s.area ?? '' });
   return r && figure(r, true);
 }
 const guide = (k: string, row: number): Figure => figure(resolve(FORM_DEFAULTS, `design.form.${k}`, { rowWidth: row }), false);
 /** The municipality's figure, else the guideline that stands in for it. */
 const either = (town: LoadedRuleset | null, key: string, design: string, s: FormScope) => townFigure(town, key, s) ?? guide(design, s.row);
 
+const named = (town: LoadedRuleset | null, input: string): Set<string> => {
+  const out = new Set<string>();
+  for (const { rule } of town?.rules.values() ?? []) for (const c of rule.cases ?? []) for (const m of c.when.matchAll(new RegExp(`\\b${input} == '([^']+)'`, 'g'))) out.add(m[1]!);
+  return out;
+};
+/** The areas of the municipality's tower map, where it has one. */
+export const towerAreas = (town: LoadedRuleset | null): string[] => [...named(town, 'area')].sort();
+/** Whether Plot may pick a zone by itself: not one that goes only where the zoning map puts it. */
+export const picksZone = (town: LoadedRuleset | null, zone: string): boolean => !town?.rules.has('apartment.zone.choose') || !resolveIfApplicable(town, 'apartment.zone.choose', { zone });
 /** The zones of a municipality that take apartment buildings, lowest first; empty where none are loaded. */
 export function apartmentZones(town: LoadedRuleset | null): string[] {
-  const zones = new Set<string>();
-  for (const { rule } of town?.rules.values() ?? []) for (const c of rule.cases ?? []) { const z = /zone == '([^']+)'/.exec(c.when)?.[1]; if (z) zones.add(z); }
+  const zones = named(town, 'zone');
   const top = (z: string) => townFigure(town, 'height.max', { zone: z, row: 0, height: 0, portionHeight: 0, homes: 0 })?.value ?? Infinity;
   return [...zones].sort((a, b) => top(a) - top(b));
 }
 
 /** Greatest height: the zone's, else the width of the street. */
-export const heightLimit = (town: LoadedRuleset | null, zone: string | null, row: number): Figure => either(town, 'height.max', 'height', { zone, row, height: 0, portionHeight: 0, homes: 0 });
+export const heightLimit = (town: LoadedRuleset | null, zone: string | null, row: number, own?: OwnZoning): Figure => own?.height ?? either(town, 'height.max', 'height', { zone, row, height: 0, portionHeight: 0, homes: 0 });
 export const heightOf = (storeys: number, shops: boolean): number => (shops ? fixed('ground') : fixed('storey')) + (storeys - 1) * fixed('storey');
 /** Storeys that stand within a height. */
 export const storeysWithin = (height: number, shops: boolean): number => Math.max(1, 1 + Math.floor((height - heightOf(1, shops)) / fixed('storey') + 1e-6));
@@ -57,15 +74,21 @@ export interface FormLimits {
   tall: boolean;
   /** Greatest height of the wall at the street, or of the base of a tower. */
   wall: Figure; least: Figure; step: Figure; rear: Figure; plate: Figure; apart: Figure; lotLine: Figure; plane: Figure | null;
+  /** Height the plane starts at, and the height that may stand in it (m). */
+  planeBase: number; planeFree: number;
 }
+/** How far from the lot line of lower homes a floor stands for the angular plane, by the height of its top (m). */
+export const planeBack = (q: Pick<FormLimits, 'plane' | 'planeBase' | 'planeFree'>, top: number): number => (q.plane && top > q.planeFree + 1e-6 ? Math.max(0, top - q.planeBase) * Math.tan((Math.PI / 180) * (90 - q.plane.value)) : 0);
 export function formLimits(town: LoadedRuleset | null, s: FormScope): FormLimits {
-  const from = townFigure(town, 'tower.from', s)?.value ?? Math.max(guide('height', s.row).value, townFigure(town, 'height.max', s)?.value ?? 0), tall = s.height > from + 1e-6;
+  const first = townFigure(town, 'tower.storeys', s), from = townFigure(town, 'tower.from', s)?.value ?? (first && heightOf(first.value - 1, !!s.shopped)) ?? Math.max(guide('height', s.row).value, townFigure(town, 'height.max', s)?.value ?? 0), tall = s.height > from + 1e-6;
   return {
     tall, wall: tall ? either(town, 'podium.most', 'podium.most', s) : guide('streetwall', s.row), least: either(town, 'podium.least', 'podium.least', s),
     step: tall ? either(town, 'tower.step', 'tower.step', s) : guide('step.front', s.row), rear: guide('step.rear', s.row),
-    plate: either(town, 'tower.plate', 'tower.plate', s), apart: either(town, 'tower.apart', 'tower.apart', s), lotLine: either(town, 'tower.lotLine', 'tower.lotLine', s), plane: townFigure(town, 'plane', s),
+    plate: either(town, 'tower.plate', 'tower.plate', s), apart: either(town, 'tower.apart', 'tower.apart', s), lotLine: either(town, 'tower.lotLine', 'tower.lotLine', s), plane: townFigure(town, 'plane', s), planeBase: townFigure(town, 'plane.base', s)?.value ?? 0, planeFree: townFigure(town, 'plane.free', s)?.value ?? 0,
   };
 }
+/** The narrowest floor that holds homes (m). */
+export const FORM_LEAST = fixed('least');
 /** Depth of the base of a tower (m). */
 export const podiumDepth = () => fixed('podium.depth');
 
@@ -74,10 +97,11 @@ export interface Line { a: Pt; b: Pt; street: boolean; /** Behind the building, 
 const area = (b: Box) => Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0);
 export const boxArea = area;
 /** From a rectangle to a line (m). */
-function gap(b: Box, l: Line): number {
+export function boxGap(b: Box, l: { a: Pt; b: Pt }): number {
   const inside = (p: Pt) => Math.hypot(Math.max(b.x0 - p.x, 0, p.x - b.x1), Math.max(b.y0 - p.y, 0, p.y - b.y1));
   return Math.min(inside(l.a), inside(l.b), ...[pt(b.x0, b.y0), pt(b.x1, b.y0), pt(b.x1, b.y1), pt(b.x0, b.y1)].map((q) => closestOnSegment(q, l.a, l.b).dist));
 }
+const gap = boxGap;
 const between = (a: Box, b: Box) => Math.hypot(Math.max(b.x0 - a.x1, 0, a.x0 - b.x1), Math.max(b.y0 - a.y1, 0, a.y0 - b.y1));
 /** Fractions of a millimetre that leaning lot lines leave between two ways of measuring (m). */
 const HAIR = 1e-3;
@@ -101,11 +125,13 @@ export interface StackInput {
   boxes: readonly Box[]; storeys: number; shops: boolean; limits: FormLimits; lines: readonly Line[];
   /** Yard asked for at a height, from a lot line that is not a street (m). */
   yard: (top: number) => number;
+  /** Setback asked for at a height, from a street (m). */
+  street?: (top: number) => number;
   /** Depth of the floors with homes along a corridor, where the ground floor is deeper (m). */
   bar?: number;
 }
 /** The floors of each building. A floor too narrow to hold homes ends the building there. */
-export function stackFloors({ boxes, storeys, shops, limits: q, lines, yard, bar = Infinity }: StackInput): Tier[][] {
+export function stackFloors({ boxes, storeys, shops, limits: q, lines, yard, street, bar = Infinity }: StackInput): Tier[][] {
   const least = fixed('least'), rearFrom = fixed('step.rearFrom'), height = heightOf(storeys, shops), base = q.tall ? Math.min(storeys, storeysWithin(q.wall.value, shops)) : storeys;
   const ok = (b: Box | null): b is Box => !!b && b.x1 - b.x0 >= least - HAIR && b.y1 - b.y0 >= least - HAIR;
   const sidesOn = (b: Box) => ({ left: lines.some((l) => l.street && gap({ ...b, x1: b.x0 }, l) < gap({ ...b, x0: b.x1 }, l) && gap(b, l) < 2 * q.step.value + 6 && Math.abs(l.b.y - l.a.y) > Math.abs(l.b.x - l.a.x)), right: lines.some((l) => l.street && gap({ ...b, x0: b.x1 }, l) < gap({ ...b, x1: b.x0 }, l) && gap(b, l) < 2 * q.step.value + 6 && Math.abs(l.b.y - l.a.y) > Math.abs(l.b.x - l.a.x)) });
@@ -114,7 +140,8 @@ export function stackFloors({ boxes, storeys, shops, limits: q, lines, yard, bar
     let at: Box | null = b;
     if (!q.tall && top > q.wall.value + 1e-6) { const on = sidesOn(b); at = { ...b, y0: b.y0 + q.step.value, x0: b.x0 + (on.left ? q.step.value : 0), x1: b.x1 - (on.right ? q.step.value : 0) }; }
     if (!q.tall && height > rearFrom + 1e-6 && top > rearFrom + 1e-6) at = { ...at, y1: at.y1 - q.rear.value };
-    for (const l of lines) if (!l.street && at) at = hold(at, l, Math.max(yard(top), l.planed && q.plane ? top * Math.tan((Math.PI / 180) * (90 - q.plane.value)) : 0));
+    for (const l of lines) if (!l.street && at) at = hold(at, l, Math.max(yard(top), l.planed ? planeBack(q, top) : 0));
+    if (street) for (const l of lines) if (l.street && at) at = hold(at, l, street(top));
     return ok(at) ? at : null;
   };
   /** A floor never stands out past the one below it. */
@@ -131,15 +158,16 @@ export function stackFloors({ boxes, storeys, shops, limits: q, lines, yard, bar
     const stand = () => {
       if (!q.tall) { base1.forEach((f, i) => add(f, i + 1)); return; }
       const parts = (f: Box): Tier[] => {
-        const out: Tier[] = [], y1 = Math.min(f.y1, f.y0 + bar);
-        let x = f.x0;
+        const whole = base1[0]!, out: Tier[] = [], y1 = Math.min(f.y1, whole.y0 + bar);
+        let x = f.x0, was = whole.x0;
         for (const t of own) {
           // A strip beside the tower too narrow for homes of its own goes with the homes round the core.
-          const x0 = t.x0 - x <= strip ? x : t.x0, x1 = f.x1 - t.x1 <= strip ? f.x1 : t.x1;
-          if (x0 > x) out.push({ box: { ...f, x0: x, x1: x0, y1 }, from: 0, to: 0 });
-          out.push({ box: { ...f, x0, x1 }, from: 0, to: 0, core: t }); x = x1;
+          // The ground floor settles which, so an upper floor set back farther never hangs over the wing below it.
+          const x0 = t.x0 - was <= strip ? x : t.x0, x1 = whole.x1 - t.x1 <= strip ? f.x1 : t.x1;
+          if (x0 - x > (f === whole ? 0 : strip)) out.push({ box: { ...f, x0: x, x1: x0, y1 }, from: 0, to: 0 });
+          out.push({ box: { ...f, x0, x1 }, from: 0, to: 0, core: t }); x = x1; was = x1;
         }
-        if (f.x1 - x > HAIR) out.push({ box: { ...f, x0: x, y1 }, from: 0, to: 0 });
+        if (f.x1 - x > (f === whole ? HAIR : strip)) out.push({ box: { ...f, x0: x, y1 }, from: 0, to: 0 });
         return out;
       };
       const homes = base1[0] ? parts(base1[0]).reduce((n, t) => n + area(t.box), 0) : 0;
@@ -179,11 +207,11 @@ export function stackFloors({ boxes, storeys, shops, limits: q, lines, yard, bar
 /** Floor that can hold homes or shops (m2). */
 export const floorArea = (stacks: readonly (readonly Tier[])[]): number => stacks.flat().reduce((s, t) => s + area(t.box) * (t.to - t.from + 1) - (t.dark ?? 0), 0);
 
-export interface FormCheck { item: string; label: string; status: 'meets' | 'below' | 'note'; basis: Figure['basis']; text: string; source: string; url?: string; ruleId: string; required: number; provided: number }
+export interface FormCheck { item: string; label: string; status: 'meets' | 'below' | 'note' | 'ask'; basis: Figure['basis']; text: string; source: string; url?: string; ruleId: string; required: number | null; provided: number | null; most: boolean; unit: string }
 const n1 = (v: number) => v.toLocaleString('en-CA', { maximumFractionDigits: 2 });
 export function formCheck(item: string, label: string, f: Figure, provided: number, most: boolean, unit: string): FormCheck {
   const ok = most ? provided <= f.value + HAIR : provided >= f.value - HAIR;
-  return { item, label, status: ok ? 'meets' : f.basis === 'draft' ? 'note' : 'below', basis: f.basis, text: `${n1(provided)}${unit}; ${most ? 'at most' : 'at least'} ${n1(f.value)}${unit}.`, source: f.source, ...(f.url ? { url: f.url } : {}), ruleId: f.ruleId, required: f.value, provided };
+  return { item, label, status: ok ? 'meets' : f.basis === 'draft' ? 'note' : 'below', basis: f.basis, text: `${n1(provided)}${unit}; ${most ? 'at most' : 'at least'} ${n1(f.value)}${unit}.`, source: f.source, ...(f.url ? { url: f.url } : {}), ruleId: f.ruleId, required: f.value, provided, most, unit };
 }
 
 /** A rectangle of the frame on the ground. */

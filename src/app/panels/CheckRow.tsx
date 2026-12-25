@@ -1,4 +1,4 @@
-const BASIS: Record<string, string> = { code: 'Building Code', none: 'no rule', draft: 'not confirmed', set: 'your value', suggestion: 'suggestion', example: 'example, not a rule' };
+export const BASIS: Record<string, string> = { code: 'Building Code', none: 'no rule', draft: 'not confirmed', set: 'your value', suggestion: 'suggestion', example: 'example, not a rule' };
 
 const LEVEL: Record<string, string> = { fine: 'Fine', warn: 'Warning', stop: 'Stop', ask: 'Not tested' };
 
@@ -17,7 +17,7 @@ export function PlanChecks({ checks, id, name }: { checks: readonly { item: stri
 export function CheckRow({ check: c, testid, words = LEVEL }: { check: { level?: string; label: string; text: string; basis: string; source: string; url?: string }; testid: string; /** What each level is called. */ words?: Record<string, string> }) {
   return (
     <p className="small" data-testid={testid}>
-      {c.level && <strong>{words[c.level]}. </strong>}{c.label}: {c.text} <span className="muted">({BASIS[c.basis] ?? c.basis}{c.source && c.basis !== 'none' && c.basis !== 'set' ? <>, {c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.source}</a> : c.source}</> : null})</span>
+      {c.level && <strong>{words[c.level]}. </strong>}{c.label}: {c.text} {(c.level !== 'ask' || c.source) && <span className="muted">({BASIS[c.basis] ?? c.basis}{c.source && c.basis !== 'none' && c.basis !== 'set' ? <>, {c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.source}</a> : c.source}</> : null})</span>}
     </p>
   );
 }

@@ -4,7 +4,12 @@ import { garageParams, type Garage } from '../../principles/undergroundParking.t
 import { RAMP_NAMES, RAMP_SHAPES, type RampShape } from '../../principles/garageRamp.ts';
 import { useStore } from '../store.ts';
 import { useUi } from '../uiStore.ts';
-import { CheckRow, PlanChecks } from './CheckRow.tsx';
+import { zoningTableCsv } from '../../io/csvExport.ts';
+import { picksZone, towerAreas } from '../../principles/apartmentForm.ts';
+import { stopWords, zoningTable } from '../../principles/zoningTest.ts';
+import { downloadText } from '../download.ts';
+import { loadTown } from '../rulesets.ts';
+import { BASIS, CheckRow, PlanChecks } from './CheckRow.tsx';
 import { CHECK_RULES, limitRow } from '../../principles/apartmentFloor.ts';
 
 const n0 = (v: number) => Math.round(v).toLocaleString('en-CA'), n1 = (v: number) => v.toLocaleString('en-CA', { maximumFractionDigits: 1 });
@@ -48,9 +53,42 @@ function ServiceRooms({ id, flats }: { id: string; flats: ApartmentPlan }) {
   );
 }
 
+const NUMBER = (v: string) => (v === '' ? undefined : Number(v)), ZONE_WORDS = { below: 'Does not meet', warn: 'Warning', note: 'Does not meet a draft rule', ask: 'Not tested', meets: 'Meets' };
+/** Zoning: the first rule that stops the building, the limits the person enters, and each rule against what is drawn. */
+function Zoning({ id, label, flats }: { id: string; label: string; flats: ApartmentPlan }) {
+  const own = useStore((s) => s.doc.planned.find((p) => p.id === id)?.building), set = useStore((s) => s.setPlannedBuilding), town = useStore((s) => s.doc.principles.planting), areas = towerAreas(loadTown(town, 'apartments'));
+  const level = (c: ApartmentPlan['checks'][number]) => (c.status === 'below' && (c.basis === 'guideline' || c.basis === 'suggestion') ? 'warn' as const : c.status), rows = flats.checks.map((c) => ({ ...c, level: level(c) })), look = (['below', 'warn', 'note', 'ask'] as const).flatMap((l) => rows.filter((c) => c.level === l)), met = rows.filter((c) => c.level === 'meets'), stop = flats.zoning.stop, guide = flats.zoning.guidance;
+  return (
+    <div data-testid="card-zoning">
+      <p className="small" data-testid="zoning-stop"><strong>First zoning limit. </strong>{!stop && !flats.zone ? 'No apartment zone is chosen, so no by-law limit was tested.' : stopWords(flats.zoning)} {stop && <span className="muted">({BASIS[stop.figure.basis] ?? stop.figure.basis}{stop.figure.basis !== 'set' && <>, {stop.figure.url ? <a href={stop.figure.url} target="_blank" rel="noreferrer">{stop.figure.source}</a> : stop.figure.source}</>})</span>}{stop && flats.storeys < flats.zoning.storeys && ` This building has ${flats.storeys}, so zoning is not what limits its height.`}</p>
+      {guide && <p className="small" data-testid="zoning-guidance"><strong>Guidelines stop it sooner. </strong>{stopWords(guide)} <span className="muted">({BASIS[guide.stop!.figure.basis] ?? guide.stop!.figure.basis}, {guide.stop!.figure.url ? <a href={guide.stop!.figure.url} target="_blank" rel="noreferrer">{guide.stop!.figure.source}</a> : guide.stop!.figure.source})</span></p>}
+      {look.map((c) => <CheckRow key={c.item} check={c} words={ZONE_WORDS} testid={`building-${c.item}`} />)}
+      {met.length > 0 && <details><summary data-testid="building-checks">{met.length} zoning {met.length === 1 ? 'rule' : 'rules'} met</summary>{met.map((c) => <CheckRow key={c.item} check={c} words={ZONE_WORDS} testid={`building-${c.item}`} />)}</details>}
+      <details data-testid="zoning-set" open={look.some((c) => c.level === 'ask') || undefined}>
+        <summary>Set zoning</summary>
+        {flats.zones.length > 0 && (
+          <label className="field"><span>Apartment zone</span>
+            <select value={own?.zone ?? ''} data-testid="building-zone" onChange={(e) => set(id, { zone: e.target.value || undefined })}>
+              <option value="">{flats.zones.some((z) => picksZone(loadTown(town, 'apartments'), z)) ? 'Lowest zone that fits' : 'Not chosen'}</option>{flats.zones.map((z) => <option key={z} value={z}>{z}</option>)}
+            </select>
+          </label>
+        )}
+        {areas.length > 0 && (
+          <label className="field"><span>Tower area on the by-law map</span>
+            <select value={own?.area ?? ''} data-testid="building-area" onChange={(e) => set(id, { area: e.target.value || undefined })}><option value="">Not chosen</option>{areas.map((a) => <option key={a} value={a}>Area {a}</option>)}</select>
+          </label>
+        )}
+        <label className="field"><span>Greatest height from a zoning map or site exception (m)</span><input type="number" min={0} step={0.5} value={own?.height ?? ''} data-testid="building-height-most" onChange={(e) => set(id, { height: NUMBER(e.target.value) })} /></label>
+        <label className="field"><span>Greatest floor space ratio from a zoning map or site exception</span><input type="number" min={0} step={0.1} value={own?.fsr ?? ''} data-testid="building-fsr-most" onChange={(e) => set(id, { fsr: NUMBER(e.target.value) })} /></label>
+      </details>
+      <div className="row"><button type="button" data-testid="zoning-csv" onClick={() => downloadText('plot-zoning-table.csv', zoningTableCsv(label, flats.zone, zoningTable(flats.checks)), 'text/csv')}>Download zoning table (CSV)</button></div>
+    </div>
+  );
+}
+
 /** The apartment building: its height and zone, the person's own storeys, and what it is checked against. */
-export function BlockBuilding({ id, flats }: { id: string; flats: ApartmentPlan }) {
-  const shown = useUi((s) => (s.floorShown?.id === id ? s.floorShown.level : '')), show = useUi((s) => s.setFloorShown), core = flats.cores.find((c) => c.tower) ?? flats.cores[0], own = useStore((s) => s.doc.planned.find((p) => p.id === id)?.building), set = useStore((s) => s.setPlannedBuilding), below = flats.checks.filter((c) => c.status === 'below'), rest = flats.checks.filter((c) => c.status !== 'below');
+export function BlockBuilding({ id, label, flats }: { id: string; label: string; flats: ApartmentPlan }) {
+  const shown = useUi((s) => (s.floorShown?.id === id ? s.floorShown.level : '')), show = useUi((s) => s.setFloorShown), core = flats.cores.find((c) => c.tower) ?? flats.cores[0], own = useStore((s) => s.doc.planned.find((p) => p.id === id)?.building), set = useStore((s) => s.setPlannedBuilding);
   return (
     <div data-testid="card-building">
       <dl className="facts">
@@ -70,13 +108,6 @@ export function BlockBuilding({ id, flats }: { id: string; flats: ApartmentPlan 
       <label className="field"><span>Set storeys</span>
         <input type="number" min={1} step={1} value={own?.storeys ?? ''} placeholder={String(flats.storeys)} data-testid="building-storeys" onChange={(e) => set(id, { storeys: e.target.value === '' ? undefined : Number(e.target.value) })} />
       </label>
-      {flats.zones.length > 1 && (
-        <label className="field"><span>Set apartment zone</span>
-          <select value={own?.zone ?? ''} data-testid="building-zone" onChange={(e) => set(id, { zone: e.target.value || undefined })}>
-            <option value="">Lowest zone that fits</option>{flats.zones.map((z) => <option key={z} value={z}>{z}</option>)}
-          </select>
-        </label>
-      )}
       <label className="field"><span>Set lifts in each building</span><input type="number" min={1} step={1} value={own?.lifts ?? ''} placeholder={core ? String(core.lifts) : ''} data-testid="building-lifts" onChange={(e) => set(id, { lifts: e.target.value === '' ? undefined : Number(e.target.value) })} /></label>
       {core?.tower && (
         <label className="field"><span>Exit stairs in the tower</span>
@@ -86,11 +117,10 @@ export function BlockBuilding({ id, flats }: { id: string; flats: ApartmentPlan 
         </label>
       )}
       {(own?.core || core?.tower) && <CoreSize id={id} core={own?.core} drawn={core?.size} />}
+      <Zoning id={id} label={label} flats={flats} />
       <PlanChecks checks={flats.service.checks} id="service" name="service room" />
       <ServiceRooms id={id} flats={flats} />
       <PlanChecks checks={flats.floorChecks} id="floor" name="floor plan" />
-      {below.map((c) => <CheckRow key={c.item} check={c} testid={`building-${c.item}`} />)}
-      {rest.length > 0 && <details><summary data-testid="building-checks">{rest.length} building {rest.length === 1 ? 'check' : 'checks'} met</summary>{rest.map((c) => <CheckRow key={c.item} check={c} testid={`building-${c.item}`} />)}</details>}
     </div>
   );
 }
