@@ -623,6 +623,8 @@ Generator work that does not change the panels fits between these steps: lot qua
 
 **Proposed, awaiting a decision:** the steps rearranged around three scales in one project (community, lots, block), urban or suburban setting, styles compared on what they are good at, and options for each kind of public place (docs/proposals/user-journey-review.md). To be settled before Phase 13, so its tools have a home.
 
+**Proposed, awaiting a decision:** neighbourhood structure before the streets: centres, parks and a green route, main streets, uses, walking and cycling, in seven steps (docs/proposals/neighbourhood-structure.md).
+
 **Placed in the plan by the audit.** These were agreed or noted but had no phase:
 
 | Item | Phase |
