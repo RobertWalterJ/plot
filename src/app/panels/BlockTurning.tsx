@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { WINTER } from '../../principles/blockTurning.ts';
 import type { TurnResult } from '../../principles/vehicleCheck.ts';
-import { EDIT_RANGE, VEHICLE_IDS, vehicleName, type EditKey, type TestVehicle, type VehicleChoice, type VehicleUse } from '../../principles/vehicles.ts';
+import { EDIT_RANGE, SIZE_WORDS, VEHICLE_KINDS, askFor, vehicleName, vehicleOf, type EditKey, type TestVehicle, type VehicleChoice, type VehicleUse } from '../../principles/vehicles.ts';
 import { turningVehicles } from '../../principles/blockTurning.ts';
 import { turnQuery } from '../blockTurn.ts';
 import { useStore } from '../store.ts';
@@ -95,7 +95,7 @@ function VehiclePicture({ v }: { v: TestVehicle }) {
       {view.outline.map((r, i) => <polygon key={i} points={ring(r)} />)}
       {view.tires.map((r, i) => <polygon key={i} points={ring(r)} fill="currentColor" stroke="none" />)}
       {view.lines.map((r, i) => <polyline key={i} points={ring(r)} />)}
-      <text x={103} y={10} textAnchor="middle" fill="currentColor" stroke="none">{m(c.width)} m wide, wheels turn {m(c.steer)}{'\u00b0'}</text>
+      <text x={103} y={10} textAnchor="middle" fill="currentColor" stroke="none">{m(c.width)} m wide, {Number.isNaN(c.steer) ? 'steering angle not found' : `wheels turn ${m(c.steer)}\u00b0`}</text>
       <path d={at.map((a) => `M${X(a).toFixed(1)} ${low - 4}v8`).join('') + `M${X(left)} ${low}H${X(right)}`} />
       {at.slice(1).map((a, i) => (a - at[i]! > 0.01 ? <text key={i} x={(X(a) + X(at[i]!)) / 2} y={low + 13} textAnchor="middle" fill="currentColor" stroke="none">{m(a - at[i]!)}</text> : null))}
       <text x={103} y={low + 27} textAnchor="middle" fill="currentColor" stroke="none">{m(right - left)} m long</text>
@@ -105,8 +105,8 @@ function VehiclePicture({ v }: { v: TestVehicle }) {
 
 /** One vehicle: which one, and its sizes. A size that was changed marks it as custom. */
 function Editor({ use, v, own, set }: { use: VehicleUse; v: TestVehicle; own?: VehicleChoice; set: (c: VehicleChoice | null) => void }) {
-  const at = (k: EditKey | 'trailer') => (k === 'trailer' ? v.vehicle.trailer?.length : k === 'height' ? v.height ?? undefined : v.vehicle[k]);
-  const [typed, type] = useState<Partial<Record<string, string>>>({});
+  const at = (k: EditKey | 'trailer') => (k === 'trailer' ? v.vehicle.trailer?.length : k === 'height' ? v.height ?? undefined : Number.isNaN(v.vehicle[k]) ? undefined : v.vehicle[k]);
+  const theirs = v.own ? vehicleOf({ id: v.own }) : null, [typed, type] = useState<Partial<Record<string, string>>>({});
   const size = (k: EditKey | 'trailer', t: string) => {
     type({ ...typed, [k]: t });
     const x = Number(t), [lo, hi] = EDIT_RANGE[k], { [k]: _, ...rest } = own?.edit ?? {};
@@ -116,16 +116,19 @@ function Editor({ use, v, own, set }: { use: VehicleUse; v: TestVehicle; own?: V
     <fieldset style={{ minWidth: 0 }} data-testid={`vehicle-${use}`}>
       <legend>{USES[use]}{v.custom ? ', custom' : ''}</legend>
       <select value={own ? v.id : ''} aria-label={USES[use]} style={{ width: '100%', minWidth: 0 }} data-testid={`vehicle-${use}-pick`} onChange={(e) => set(e.target.value ? { id: e.target.value } : null)}>
-        <option value="">Usual: {own ? 'Plot decides' : v.name}</option>{VEHICLE_IDS.map((id) => <option key={id} value={id}>{vehicleName(id)}</option>)}
+        <option value="">Usual: {own ? 'Plot decides' : v.name}</option>{VEHICLE_KINDS.map((k) => <optgroup key={k.name} label={k.name}>{k.ids.map((id) => <option key={id} value={id}>{vehicleName(id)}</option>)}</optgroup>)}
       </select>
-      <VehiclePicture v={v} />
+      {(['length', 'width', 'front', 'wheelbase'] as const).every((k) => !v.missing.includes(k)) && <VehiclePicture v={v} />}
+      {v.missing.length > 0 && <p className="small" role="status" data-testid={`vehicle-${use}-ask`}><strong>Not tested.</strong> {askFor(v)}</p>}
+      {v.asked.map((k) => <label className="field" key={k}><span>{SIZES.find(([s]) => s === k)![1]}</span><input type="number" step="any" min={EDIT_RANGE[k][0]} max={EDIT_RANGE[k][1]} value={typed[k] ?? at(k) ?? ''} placeholder="not found" data-testid={`vehicle-${use}-ask-${k}`} onChange={(e) => size(k, e.target.value)} /></label>)}
+      {theirs && <><p className="small" data-testid={`vehicle-${use}-own`}>{theirs.name}: {askFor(theirs)}</p><div className="row"><button type="button" data-testid={`vehicle-${use}-use-own`} onClick={() => set({ id: theirs.id })}>Enter its {SIZE_WORDS[theirs.missing[0]!]}</button></div></>}
       <details>
         <summary>Sizes</summary>
-        {SIZES.filter(([k]) => k !== 'trailer' || v.vehicle.trailer).map(([k, label]) => (
+        {SIZES.filter(([k]) => (k !== 'trailer' || v.vehicle.trailer) && !v.asked.some((a) => a === k)).map(([k, label]) => (
           <label className="field" key={k}><span>{label}</span><input type="number" step="any" min={EDIT_RANGE[k][0]} max={EDIT_RANGE[k][1]} value={typed[k] ?? at(k) ?? ''} placeholder="not found" data-testid={`vehicle-${use}-${k}`} onChange={(e) => size(k, e.target.value)} /></label>
         ))}
       </details>
-      <p className="small muted">{v.standIn ? `${v.standIn} ` : ''}{v.url ? <a href={v.url} target="_blank" rel="noreferrer">{v.source}</a> : v.source}</p>
+      <p className="small muted">{v.standIn ? `${v.standIn} ` : ''}{v.note ? `${v.note} ` : ''}{v.radius ? `Its printed turning radius is ${v.radius.toLocaleString('en-CA')} m. ` : ''}{v.url ? <a href={v.url} target="_blank" rel="noreferrer">{v.source}</a> : v.source}</p>
     </fieldset>
   );
 }

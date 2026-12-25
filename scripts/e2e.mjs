@@ -1259,6 +1259,14 @@ try {
     await pg.getByTestId('vehicle-waste-wheelbase').fill('5');
     await pg.getByTestId('vehicle-waste-wheelbase').blur();
     check(/custom/i.test(await pg.getByTestId('vehicle-waste').innerText()) && /Not checked/.test(await pg.getByTestId('turning-status').innerText()), 'a vehicle with a changed size is marked custom, and the old result is taken away');
+    // A truck with sizes that were not found is not driven: the person is asked for them.
+    await pg.getByTestId('vehicle-waste-pick').selectOption('wasteHaltonRear');
+    check(/wheelbase and steering angle of this vehicle were not found/.test(await pg.getByTestId('vehicle-waste-ask').innerText()) && (await pg.getByTestId('vehicle-waste').getByTestId('vehicle-picture').count()) === 0, 'a truck with sizes that were not found asks for them and is not drawn');
+    await pg.getByTestId('turning-run').click();
+    await ready();
+    check(/Not tested\. Collection truck/.test(await turned()), 'and it is not driven');
+    for (const [k, x] of [['front', '1.6'], ['wheelbase', '5.5'], ['steer', '30']]) await pg.getByTestId(`vehicle-waste-ask-${k}`).fill(x);
+    check((await pg.getByTestId('vehicle-waste-ask').count()) === 0 && (await pg.getByTestId('vehicle-waste-ask-steer').inputValue()) === '30' && (await pg.getByTestId('vehicle-waste').getByTestId('vehicle-picture').count()) === 1, 'once they are entered it can be tested');
     await pg.getByTestId('vehicle-waste-pick').selectOption('');
     await pg.getByText('Winter snow', { exact: true }).click();
     await pg.getByTestId('turning-winter').check();

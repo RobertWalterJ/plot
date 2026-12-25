@@ -1173,6 +1173,2144 @@
       },
       "value": 4.0,
       "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNova.length",
+      "title": "Toronto articulated bus (Nova): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Added up from the drawing: 10.13, 0.81 on each side of the pivot, and 7.07.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 18.82,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNova.width",
+      "title": "Toronto articulated bus (Nova): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Width: 2.65.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.65,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNova.front",
+      "title": "Toronto articulated bus (Nova): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Front overhang, bumper to front wheels: 2.98.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.98,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNova.wheelbase",
+      "title": "Toronto articulated bus (Nova): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Wheelbase: 6.2.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNova.steer",
+      "title": "Toronto articulated bus (Nova): most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Most the front wheels turn: 35.6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 35.6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNova.lock",
+      "title": "Toronto articulated bus (Nova): seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Seconds from full left to full right: 6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNova.hitch",
+      "title": "Toronto articulated bus (Nova): hitch behind the rear wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Hitch behind the rear wheels: 1.76.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 1.76,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNova.trailer.wheelbase",
+      "title": "Toronto articulated bus (Nova): hitch to trailer wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Hitch to trailer wheels: 4.66.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 4.66,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNova.trailer.ahead",
+      "title": "Toronto articulated bus (Nova): front of the trailer ahead of the hitch",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "The rear section starts at the pivot.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNova.trailer.length",
+      "title": "Toronto articulated bus (Nova): trailer length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Added up from the drawing: 0.81 m of joint behind the pivot and 7.07 m of body.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 7.88,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNova.trailer.fold",
+      "title": "Toronto articulated bus (Nova): most the trailer folds",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Most the trailer folds: 47.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 47,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNewFlyer.length",
+      "title": "Toronto articulated bus (New Flyer): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Added up from the drawing: 9.19, 0.81 on each side of the pivot, and 7.88.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 18.69,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNewFlyer.width",
+      "title": "Toronto articulated bus (New Flyer): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Width: 2.58.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.58,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNewFlyer.front",
+      "title": "Toronto articulated bus (New Flyer): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Front overhang, bumper to front wheels: 2.14.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.14,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNewFlyer.wheelbase",
+      "title": "Toronto articulated bus (New Flyer): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Wheelbase: 5.8.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 5.8,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNewFlyer.steer",
+      "title": "Toronto articulated bus (New Flyer): most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Most the front wheels turn: 40.0.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 40.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNewFlyer.lock",
+      "title": "Toronto articulated bus (New Flyer): seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Seconds from full left to full right: 6.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNewFlyer.hitch",
+      "title": "Toronto articulated bus (New Flyer): hitch behind the rear wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Hitch behind the rear wheels: 2.04.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 2.04,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNewFlyer.trailer.wheelbase",
+      "title": "Toronto articulated bus (New Flyer): hitch to trailer wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Hitch to trailer wheels: 5.65.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 5.65,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNewFlyer.trailer.ahead",
+      "title": "Toronto articulated bus (New Flyer): front of the trailer ahead of the hitch",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "The rear section starts at the pivot.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNewFlyer.trailer.length",
+      "title": "Toronto articulated bus (New Flyer): trailer length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Added up from the drawing: 0.81 m of joint behind the pivot and 7.88 m of body.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 8.69,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busNewFlyer.trailer.fold",
+      "title": "Toronto articulated bus (New Flyer): most the trailer folds",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Toronto, Road Engineering Design Guidelines, Curb Radii (version 1.1.1, May 2018)",
+        "clause": "PDF p. 25",
+        "text": "Most the trailer folds: 70.",
+        "url": "https://www.toronto.ca/wp-content/uploads/2018/05/90c8-Curb-Radii-Guideline-Version-1.1.1-May-2018.pdf"
+      },
+      "value": 70,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.HSU2017.length",
+      "title": "Heavy single unit truck (HSU, 2017 guide): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: a traffic response letter citing the 2017 national guide, Mississauga (2020)",
+        "clause": "PDF p. 4",
+        "text": "Length: 11.5."
+      },
+      "value": 11.5,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard. Not yet checked against the document."
+    },
+    {
+      "id": "vehicle.HSU2017.width",
+      "title": "Heavy single unit truck (HSU, 2017 guide): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: a traffic response letter citing the 2017 national guide, Mississauga (2020)",
+        "clause": "PDF p. 4",
+        "text": "Width: 2.6."
+      },
+      "value": 2.6,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.HSU2017.front",
+      "title": "Heavy single unit truck (HSU, 2017 guide): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: a traffic response letter citing the 2017 national guide, Mississauga (2020)",
+        "clause": "PDF p. 4",
+        "text": "Front overhang, bumper to front wheels: 0.8."
+      },
+      "value": 0.8,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.HSU2017.wheelbase",
+      "title": "Heavy single unit truck (HSU, 2017 guide): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: a traffic response letter citing the 2017 national guide, Mississauga (2020)",
+        "clause": "PDF p. 4",
+        "text": "Wheelbase: 8.4."
+      },
+      "value": 8.4,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.HSU2017.steer",
+      "title": "Heavy single unit truck (HSU, 2017 guide): most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: a traffic response letter citing the 2017 national guide, Mississauga (2020)",
+        "clause": "PDF p. 4",
+        "text": "Most the front wheels turn: 40.0."
+      },
+      "value": 40.0,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.HSU2017.lock",
+      "title": "Heavy single unit truck (HSU, 2017 guide): seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: a traffic response letter citing the 2017 national guide, Mississauga (2020)",
+        "clause": "PDF p. 4",
+        "text": "Seconds from full left to full right: 6."
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.WB17.length",
+      "title": "Tractor and semi-trailer (WB-17): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Whitby engineering standards, roundabout design vehicle",
+        "clause": "PDF p. 161",
+        "text": "Worked out from the parts; no total is printed."
+      },
+      "value": 19.5,
+      "status": "open-question",
+      "notes": "The link to the document was not recorded. Not yet checked against the document."
+    },
+    {
+      "id": "vehicle.WB17.width",
+      "title": "Tractor and semi-trailer (WB-17): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Whitby engineering standards, roundabout design vehicle",
+        "clause": "PDF p. 161",
+        "text": "Width: 2.6."
+      },
+      "value": 2.6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB17.front",
+      "title": "Tractor and semi-trailer (WB-17): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Whitby engineering standards, roundabout design vehicle",
+        "clause": "PDF p. 161",
+        "text": "Front overhang, bumper to front wheels: 1.0."
+      },
+      "value": 1.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB17.wheelbase",
+      "title": "Tractor and semi-trailer (WB-17): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Whitby engineering standards, roundabout design vehicle",
+        "clause": "PDF p. 161",
+        "text": "Wheelbase: 5.5."
+      },
+      "value": 5.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB17.steer",
+      "title": "Tractor and semi-trailer (WB-17): most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Whitby engineering standards, roundabout design vehicle",
+        "clause": "PDF p. 161",
+        "text": "Most the front wheels turn: 24.2."
+      },
+      "value": 24.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB17.lock",
+      "title": "Tractor and semi-trailer (WB-17): seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Whitby engineering standards, roundabout design vehicle",
+        "clause": "PDF p. 161",
+        "text": "Seconds from full left to full right: 6."
+      },
+      "value": 6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB17.hitch",
+      "title": "Tractor and semi-trailer (WB-17): hitch behind the rear wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Whitby engineering standards, roundabout design vehicle",
+        "clause": "PDF p. 161",
+        "text": "Hitch behind the rear wheels: 0."
+      },
+      "value": 0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB17.trailer.wheelbase",
+      "title": "Tractor and semi-trailer (WB-17): hitch to trailer wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Whitby engineering standards, roundabout design vehicle",
+        "clause": "PDF p. 161",
+        "text": "Hitch to trailer wheels: 11.5."
+      },
+      "value": 11.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB17.trailer.ahead",
+      "title": "Tractor and semi-trailer (WB-17): front of the trailer ahead of the hitch",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Whitby engineering standards, roundabout design vehicle",
+        "clause": "PDF p. 161",
+        "text": "Front of the trailer ahead of the hitch: 1.3."
+      },
+      "value": 1.3,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB17.trailer.length",
+      "title": "Tractor and semi-trailer (WB-17): trailer length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Whitby engineering standards, roundabout design vehicle",
+        "clause": "PDF p. 161",
+        "text": "Trailer length: 14.3."
+      },
+      "value": 14.3,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.WB17.trailer.fold",
+      "title": "Tractor and semi-trailer (WB-17): most the trailer folds",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Whitby engineering standards, roundabout design vehicle",
+        "clause": "PDF p. 161",
+        "text": "Most the trailer folds: 70."
+      },
+      "value": 70,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.fireMississaugaStudy.length",
+      "title": "Fire truck in a Mississauga traffic study: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: fire truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 23",
+        "text": "Length: 12.19."
+      },
+      "value": 12.19,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMississaugaStudy.width",
+      "title": "Fire truck in a Mississauga traffic study: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: fire truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 23",
+        "text": "Width: 2.44."
+      },
+      "value": 2.44,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMississaugaStudy.front",
+      "title": "Fire truck in a Mississauga traffic study: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: fire truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 23",
+        "text": "Front overhang, bumper to front wheels: 2.13."
+      },
+      "value": 2.13,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMississaugaStudy.wheelbase",
+      "title": "Fire truck in a Mississauga traffic study: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: fire truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 23",
+        "text": "Wheelbase: 6.1."
+      },
+      "value": 6.1,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMississaugaStudy.steer",
+      "title": "Fire truck in a Mississauga traffic study: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: fire truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 23",
+        "text": "Most the front wheels turn: 31.4."
+      },
+      "value": 31.4,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMississaugaStudy.lock",
+      "title": "Fire truck in a Mississauga traffic study: seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: fire truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 23",
+        "text": "Seconds from full left to full right: 6."
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireOttawaAerial.length",
+      "title": "Aerial fire truck on an Ottawa site plan: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: aerial fire truck on one site plan reviewed, Ottawa (2020)",
+        "clause": "sheet 1",
+        "text": "Length: 13.11."
+      },
+      "value": 13.11,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard. The turning radii on the sheet do not match its own wheelbase and steering angle, so confirm the steering angle."
+    },
+    {
+      "id": "vehicle.fireOttawaAerial.width",
+      "title": "Aerial fire truck on an Ottawa site plan: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: aerial fire truck on one site plan reviewed, Ottawa (2020)",
+        "clause": "sheet 1",
+        "text": "Width: 2.59."
+      },
+      "value": 2.59,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireOttawaAerial.front",
+      "title": "Aerial fire truck on an Ottawa site plan: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: aerial fire truck on one site plan reviewed, Ottawa (2020)",
+        "clause": "sheet 1",
+        "text": "Front overhang, bumper to front wheels: 2.13."
+      },
+      "value": 2.13,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireOttawaAerial.wheelbase",
+      "title": "Aerial fire truck on an Ottawa site plan: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: aerial fire truck on one site plan reviewed, Ottawa (2020)",
+        "clause": "sheet 1",
+        "text": "Wheelbase: 6.71."
+      },
+      "value": 6.71,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireOttawaAerial.steer",
+      "title": "Aerial fire truck on an Ottawa site plan: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: aerial fire truck on one site plan reviewed, Ottawa (2020)",
+        "clause": "sheet 1",
+        "text": "Most the front wheels turn: 33.3."
+      },
+      "value": 33.3,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireOttawaAerial.lock",
+      "title": "Aerial fire truck on an Ottawa site plan: seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: aerial fire truck on one site plan reviewed, Ottawa (2020)",
+        "clause": "sheet 1",
+        "text": "Seconds from full left to full right: 6."
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMarkhamAerial.length",
+      "title": "Markham 107 ft aerial fire truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Markham aerial fire truck (2023)",
+        "clause": "sheet 1",
+        "text": "Length: 12.88.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2026/09/Safetek-Drawing-Aerial-Markham-Sourcewell-2023.pdf"
+      },
+      "value": 12.88,
+      "status": "transcribed",
+      "notes": "Example, a builder's estimate converted from inches. No steering angle is printed: ask the fire department."
+    },
+    {
+      "id": "vehicle.fireMarkhamAerial.width",
+      "title": "Markham 107 ft aerial fire truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Markham aerial fire truck (2023)",
+        "clause": "sheet 1",
+        "text": "Width: 2.54.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2026/09/Safetek-Drawing-Aerial-Markham-Sourcewell-2023.pdf"
+      },
+      "value": 2.54,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMarkhamAerial.front",
+      "title": "Markham 107 ft aerial fire truck: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Markham aerial fire truck (2023)",
+        "clause": "sheet 1",
+        "text": "Front overhang, bumper to front wheels: 2.44.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2026/09/Safetek-Drawing-Aerial-Markham-Sourcewell-2023.pdf"
+      },
+      "value": 2.44,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMarkhamAerial.wheelbase",
+      "title": "Markham 107 ft aerial fire truck: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Markham aerial fire truck (2023)",
+        "clause": "sheet 1",
+        "text": "Wheelbase: 6.25.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2026/09/Safetek-Drawing-Aerial-Markham-Sourcewell-2023.pdf"
+      },
+      "value": 6.25,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMarkhamPumper.length",
+      "title": "Markham pumper: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Markham pumper (2021)",
+        "clause": "sheet 1",
+        "text": "Length: 9.8.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2022/04/S5179-Markham-ON-Preconstruction-2-11-21.pdf"
+      },
+      "value": 9.8,
+      "status": "transcribed",
+      "notes": "Example, a builder's estimate converted from inches. No steering angle is printed: ask the fire department."
+    },
+    {
+      "id": "vehicle.fireMarkhamPumper.width",
+      "title": "Markham pumper: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Markham pumper (2021)",
+        "clause": "sheet 1",
+        "text": "Width: 2.54.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2022/04/S5179-Markham-ON-Preconstruction-2-11-21.pdf"
+      },
+      "value": 2.54,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMarkhamPumper.front",
+      "title": "Markham pumper: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Markham pumper (2021)",
+        "clause": "sheet 1",
+        "text": "Front overhang, bumper to front wheels: 2.45.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2022/04/S5179-Markham-ON-Preconstruction-2-11-21.pdf"
+      },
+      "value": 2.45,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireMarkhamPumper.wheelbase",
+      "title": "Markham pumper: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Markham pumper (2021)",
+        "clause": "sheet 1",
+        "text": "Wheelbase: 4.81.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2022/04/S5179-Markham-ON-Preconstruction-2-11-21.pdf"
+      },
+      "value": 4.81,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireVaughanPlatform.length",
+      "title": "Vaughan 100 ft platform fire truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Vaughan platform fire truck (2024)",
+        "clause": "sheet 1",
+        "text": "Length: 15.11.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2025/04/02-21-2024-Safetek-Proposal-Package-With-COB-dragged.pdf"
+      },
+      "value": 15.11,
+      "status": "transcribed",
+      "notes": "Example, a builder's estimate converted from inches. No steering angle is printed: ask the fire department. The front overhang is to the tip of the raised bucket, high above the ground. The sheet is marked as a demonstration truck, so confirm the truck in service."
+    },
+    {
+      "id": "vehicle.fireVaughanPlatform.width",
+      "title": "Vaughan 100 ft platform fire truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Vaughan platform fire truck (2024)",
+        "clause": "sheet 1",
+        "text": "Width: 2.54.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2025/04/02-21-2024-Safetek-Proposal-Package-With-COB-dragged.pdf"
+      },
+      "value": 2.54,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireVaughanPlatform.front",
+      "title": "Vaughan 100 ft platform fire truck: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Vaughan platform fire truck (2024)",
+        "clause": "sheet 1",
+        "text": "Front overhang, bumper to front wheels: 3.94.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2025/04/02-21-2024-Safetek-Proposal-Package-With-COB-dragged.pdf"
+      },
+      "value": 3.94,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireVaughanPlatform.wheelbase",
+      "title": "Vaughan 100 ft platform fire truck: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Vaughan platform fire truck (2024)",
+        "clause": "sheet 1",
+        "text": "Wheelbase: 6.35.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2025/04/02-21-2024-Safetek-Proposal-Package-With-COB-dragged.pdf"
+      },
+      "value": 6.35,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireVaughanPumper.length",
+      "title": "Vaughan pumper: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Vaughan pumper (2023)",
+        "clause": "sheet 1",
+        "text": "Length: 10.11.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2023/08/SAFETEK-Drawing-Vaughan-Fire-Services-NXT-Rev-2.pdf"
+      },
+      "value": 10.11,
+      "status": "transcribed",
+      "notes": "Example, a builder's estimate converted from inches. No steering angle is printed: ask the fire department."
+    },
+    {
+      "id": "vehicle.fireVaughanPumper.width",
+      "title": "Vaughan pumper: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Vaughan pumper (2023)",
+        "clause": "sheet 1",
+        "text": "Width: 2.51.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2023/08/SAFETEK-Drawing-Vaughan-Fire-Services-NXT-Rev-2.pdf"
+      },
+      "value": 2.51,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireVaughanPumper.front",
+      "title": "Vaughan pumper: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Vaughan pumper (2023)",
+        "clause": "sheet 1",
+        "text": "Front overhang, bumper to front wheels: 2.49.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2023/08/SAFETEK-Drawing-Vaughan-Fire-Services-NXT-Rev-2.pdf"
+      },
+      "value": 2.49,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireVaughanPumper.wheelbase",
+      "title": "Vaughan pumper: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Vaughan pumper (2023)",
+        "clause": "sheet 1",
+        "text": "Wheelbase: 4.8.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2023/08/SAFETEK-Drawing-Vaughan-Fire-Services-NXT-Rev-2.pdf"
+      },
+      "value": 4.8,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireRichmondHillPumper.length",
+      "title": "Richmond Hill pumper: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Richmond Hill pumper (2022)",
+        "clause": "sheet 1",
+        "text": "Length: 11.15.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2021/06/221018-Richmond-Hill-Rev-3.pdf"
+      },
+      "value": 11.15,
+      "status": "transcribed",
+      "notes": "Example, a builder's estimate converted from inches. No steering angle is printed: ask the fire department."
+    },
+    {
+      "id": "vehicle.fireRichmondHillPumper.width",
+      "title": "Richmond Hill pumper: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Richmond Hill pumper (2022)",
+        "clause": "sheet 1",
+        "text": "Width: 2.51.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2021/06/221018-Richmond-Hill-Rev-3.pdf"
+      },
+      "value": 2.51,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireRichmondHillPumper.front",
+      "title": "Richmond Hill pumper: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Richmond Hill pumper (2022)",
+        "clause": "sheet 1",
+        "text": "Front overhang, bumper to front wheels: 2.57.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2021/06/221018-Richmond-Hill-Rev-3.pdf"
+      },
+      "value": 2.57,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.fireRichmondHillPumper.wheelbase",
+      "title": "Richmond Hill pumper: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: builder's drawing of the Richmond Hill pumper (2022)",
+        "clause": "sheet 1",
+        "text": "Wheelbase: 6.03.",
+        "url": "https://firetrucks.ca/wp-content/uploads/2021/06/221018-Richmond-Hill-Rev-3.pdf"
+      },
+      "value": 6.03,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteOttawa.length",
+      "title": "Front-end collection truck on an Ottawa site plan: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: turning template on one site plan reviewed, Ottawa (2019)",
+        "clause": "sheet SP4",
+        "text": "Length: 10.668."
+      },
+      "value": 10.668,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteOttawa.width",
+      "title": "Front-end collection truck on an Ottawa site plan: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: turning template on one site plan reviewed, Ottawa (2019)",
+        "clause": "sheet SP4",
+        "text": "Width: 2.553."
+      },
+      "value": 2.553,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteOttawa.front",
+      "title": "Front-end collection truck on an Ottawa site plan: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: turning template on one site plan reviewed, Ottawa (2019)",
+        "clause": "sheet SP4",
+        "text": "Front overhang, bumper to front wheels: 1.371."
+      },
+      "value": 1.371,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteOttawa.wheelbase",
+      "title": "Front-end collection truck on an Ottawa site plan: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: turning template on one site plan reviewed, Ottawa (2019)",
+        "clause": "sheet SP4",
+        "text": "Wheelbase: 6.096."
+      },
+      "value": 6.096,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteOttawa.steer",
+      "title": "Front-end collection truck on an Ottawa site plan: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: turning template on one site plan reviewed, Ottawa (2019)",
+        "clause": "sheet SP4",
+        "text": "Worked out from the 11.751 m radius printed for the outer wheel."
+      },
+      "value": 34.8,
+      "status": "open-question",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteOttawa.lock",
+      "title": "Front-end collection truck on an Ottawa site plan: seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: turning template on one site plan reviewed, Ottawa (2019)",
+        "clause": "sheet SP4",
+        "text": "Seconds from full left to full right: 6."
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteOttawa.height",
+      "title": "Front-end collection truck on an Ottawa site plan: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: turning template on one site plan reviewed, Ottawa (2019)",
+        "clause": "sheet SP4",
+        "text": "Height: 3.215."
+      },
+      "value": 3.215,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wastePeel.length",
+      "title": "Collection truck on a Mississauga site plan: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: swept path drawing in one traffic study reviewed, Mississauga (2023)",
+        "clause": "PDF p. 172",
+        "text": "Length: 10.46."
+      },
+      "value": 10.46,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wastePeel.width",
+      "title": "Collection truck on a Mississauga site plan: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: swept path drawing in one traffic study reviewed, Mississauga (2023)",
+        "clause": "PDF p. 172",
+        "text": "Width: 2.55."
+      },
+      "value": 2.55,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wastePeel.front",
+      "title": "Collection truck on a Mississauga site plan: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: swept path drawing in one traffic study reviewed, Mississauga (2023)",
+        "clause": "PDF p. 172",
+        "text": "Front overhang, bumper to front wheels: 1.51."
+      },
+      "value": 1.51,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wastePeel.wheelbase",
+      "title": "Collection truck on a Mississauga site plan: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: swept path drawing in one traffic study reviewed, Mississauga (2023)",
+        "clause": "PDF p. 172",
+        "text": "5.84 m to the first rear axle and 1.27 m between the rear axles are printed. This is to the middle of the two."
+      },
+      "value": 6.475,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wastePeel.steer",
+      "title": "Collection truck on a Mississauga site plan: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: swept path drawing in one traffic study reviewed, Mississauga (2023)",
+        "clause": "PDF p. 172",
+        "text": "Most the front wheels turn: 31.8."
+      },
+      "value": 31.8,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wastePeel.lock",
+      "title": "Collection truck on a Mississauga site plan: seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: swept path drawing in one traffic study reviewed, Mississauga (2023)",
+        "clause": "PDF p. 172",
+        "text": "Seconds from full left to full right: 6."
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wastePeel.height",
+      "title": "Collection truck on a Mississauga site plan: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: swept path drawing in one traffic study reviewed, Mississauga (2023)",
+        "clause": "PDF p. 172",
+        "text": "Height: 3.205."
+      },
+      "value": 3.205,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteMississaugaStudy.length",
+      "title": "Collection truck in a Mississauga traffic study: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: garbage truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 24",
+        "text": "Length: 12.0."
+      },
+      "value": 12.0,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteMississaugaStudy.width",
+      "title": "Collection truck in a Mississauga traffic study: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: garbage truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 24",
+        "text": "Width: 2.4."
+      },
+      "value": 2.4,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteMississaugaStudy.front",
+      "title": "Collection truck in a Mississauga traffic study: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: garbage truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 24",
+        "text": "Front overhang, bumper to front wheels: 2.25."
+      },
+      "value": 2.25,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteMississaugaStudy.wheelbase",
+      "title": "Collection truck in a Mississauga traffic study: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: garbage truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 24",
+        "text": "Wheelbase: 5.49."
+      },
+      "value": 5.49,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteMississaugaStudy.steer",
+      "title": "Collection truck in a Mississauga traffic study: most the front wheels turn",
+      "unit": "degrees",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: garbage truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 24",
+        "text": "Most the front wheels turn: 24.1."
+      },
+      "value": 24.1,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteMississaugaStudy.lock",
+      "title": "Collection truck in a Mississauga traffic study: seconds from full left to full right",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Example: garbage truck in one traffic study reviewed, Mississauga (2019)",
+        "clause": "PDF p. 24",
+        "text": "Seconds from full left to full right: 6."
+      },
+      "value": 6,
+      "status": "transcribed",
+      "notes": "Example from one project, not a standard."
+    },
+    {
+      "id": "vehicle.wasteDurhamFront.length",
+      "title": "Durham front-end collection truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Length: 9.85.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 9.85,
+      "status": "transcribed",
+      "notes": "Only the size and turning radius are printed: no wheelbase, front overhang or steering angle. Not yet checked against the document."
+    },
+    {
+      "id": "vehicle.wasteDurhamFront.width",
+      "title": "Durham front-end collection truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Width: 2.77.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 2.77,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteDurhamFront.height",
+      "title": "Durham front-end collection truck: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Height: 4.31.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 4.31,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteDurhamFront.radius",
+      "title": "Durham front-end collection truck: turning radius printed for it",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Turning radius printed for it: 11.5.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 11.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteDurhamSide.length",
+      "title": "Durham side-loaded recycling truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Length: 10.76.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 10.76,
+      "status": "transcribed",
+      "notes": "Only the size and turning radius are printed: no wheelbase, front overhang or steering angle. Not yet checked against the document."
+    },
+    {
+      "id": "vehicle.wasteDurhamSide.width",
+      "title": "Durham side-loaded recycling truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Width: 2.77.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 2.77,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteDurhamSide.height",
+      "title": "Durham side-loaded recycling truck: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Height: 3.69.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 3.69,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteDurhamSide.radius",
+      "title": "Durham side-loaded recycling truck: turning radius printed for it",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Turning radius printed for it: 11.5.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 11.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteDurhamRear.length",
+      "title": "Durham curbside rear packer: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Length: 11.54.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 11.54,
+      "status": "transcribed",
+      "notes": "Only the size and turning radius are printed: no wheelbase, front overhang or steering angle. Not yet checked against the document."
+    },
+    {
+      "id": "vehicle.wasteDurhamRear.width",
+      "title": "Durham curbside rear packer: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Width: 2.77.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 2.77,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteDurhamRear.height",
+      "title": "Durham curbside rear packer: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Height: 3.69.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 3.69,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteDurhamRear.radius",
+      "title": "Durham curbside rear packer: turning radius printed for it",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Durham, Technical and Risk Management Guidelines for Municipal Waste Collection Services on Private Property (July 2024)",
+        "clause": "PDF p. 18",
+        "text": "Turning radius printed for it: 13.",
+        "url": "https://durham.ca/en/living-here/resources/Documents/GarbageandRecycling/Technical-Guidelines-for-MR-service-FINAL-rev-Jul_1_24_ACC.pdf"
+      },
+      "value": 13,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHaltonRear.length",
+      "title": "Halton rear packer: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Length: 9.7.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 9.7,
+      "status": "transcribed",
+      "notes": "Only the size and turning radius are printed: no wheelbase, front overhang or steering angle."
+    },
+    {
+      "id": "vehicle.wasteHaltonRear.width",
+      "title": "Halton rear packer: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Width: 2.7.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 2.7,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHaltonRear.height",
+      "title": "Halton rear packer: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Height: 3.7.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 3.7,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHaltonRear.radius",
+      "title": "Halton rear packer: turning radius printed for it",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Turning radius printed for it: 13.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 13,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHaltonFront.length",
+      "title": "Halton front-end collection truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Length: 9.7.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 9.7,
+      "status": "transcribed",
+      "notes": "Only the size and turning radius are printed: no wheelbase, front overhang or steering angle."
+    },
+    {
+      "id": "vehicle.wasteHaltonFront.width",
+      "title": "Halton front-end collection truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Width: 2.7.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 2.7,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHaltonFront.height",
+      "title": "Halton front-end collection truck: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Height: 3.8.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 3.8,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHaltonFront.radius",
+      "title": "Halton front-end collection truck: turning radius printed for it",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Turning radius printed for it: 11.5.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 11.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHaltonWhite.length",
+      "title": "Halton white goods truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Length: 11.7.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 11.7,
+      "status": "transcribed",
+      "notes": "Only the size and turning radius are printed: no wheelbase, front overhang or steering angle."
+    },
+    {
+      "id": "vehicle.wasteHaltonWhite.width",
+      "title": "Halton white goods truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Width: 3.2.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 3.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHaltonWhite.height",
+      "title": "Halton white goods truck: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Height: 3.8.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 3.8,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHaltonWhite.radius",
+      "title": "Halton white goods truck: turning radius printed for it",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Region of Halton, Development Design Guidelines for Source Separation of Solid Waste (2014)",
+        "clause": "Appendix 1, PDF p. 27",
+        "text": "Turning radius printed for it: 13.",
+        "url": "https://www.oakville.ca/getmedia/6b0e46da-2675-4b68-97d8-ce0a590b13ec/planning-regional-official-plan-development-design-source-separation-guideline.pdf"
+      },
+      "value": 13,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHamiltonFront.length",
+      "title": "Hamilton front-end collection truck: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+        "clause": "PDF p. 57",
+        "text": "Length: 10.0.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
+      },
+      "value": 10.0,
+      "status": "transcribed",
+      "notes": "Only the size and turning radius are printed: no wheelbase, front overhang or steering angle."
+    },
+    {
+      "id": "vehicle.wasteHamiltonFront.width",
+      "title": "Hamilton front-end collection truck: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+        "clause": "PDF p. 57",
+        "text": "Width: 2.43.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
+      },
+      "value": 2.43,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHamiltonFront.height",
+      "title": "Hamilton front-end collection truck: height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+        "clause": "PDF p. 57",
+        "text": "Height: 4.2.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
+      },
+      "value": 4.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.wasteHamiltonFront.radius",
+      "title": "Hamilton front-end collection truck: turning radius printed for it",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Hamilton, Waste Requirements for Design of New Developments and Collection (June 2026)",
+        "clause": "PDF p. 57",
+        "text": "Turning radius printed for it: 12.",
+        "url": "https://www.hamilton.ca/sites/default/files/2026-06/pedpolicies-waste-requirements-new-development-design-jun2026.pdf"
+      },
+      "value": 12,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.handyDart.length",
+      "title": "Paratransit minibus (HandyDART, British Columbia): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Length: 8.1.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 8.1,
+      "status": "transcribed",
+      "notes": "From outside Ontario. No size was found for Wheel-Trans. No steering angle is printed."
+    },
+    {
+      "id": "vehicle.handyDart.width",
+      "title": "Paratransit minibus (HandyDART, British Columbia): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Width: 2.4.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.handyDart.front",
+      "title": "Paratransit minibus (HandyDART, British Columbia): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Front overhang, bumper to front wheels: 0.9.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 0.9,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.handyDart.wheelbase",
+      "title": "Paratransit minibus (HandyDART, British Columbia): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Wheelbase: 4.7.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 4.7,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.handyDart.height",
+      "title": "Paratransit minibus (HandyDART, British Columbia): height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Height: 3.1.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 3.1,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.handyDart.radius",
+      "title": "Paratransit minibus (HandyDART, British Columbia): turning radius printed for it",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Turning radius printed for it: 9.1.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 9.1,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busTransLink.length",
+      "title": "Standard hybrid bus (Nova, British Columbia): length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Length: 12.4.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 12.4,
+      "status": "transcribed",
+      "notes": "From outside Ontario. No steering angle is printed."
+    },
+    {
+      "id": "vehicle.busTransLink.width",
+      "title": "Standard hybrid bus (Nova, British Columbia): width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Width: 2.6.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 2.6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busTransLink.front",
+      "title": "Standard hybrid bus (Nova, British Columbia): front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Front overhang, bumper to front wheels: 3.0.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 3.0,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busTransLink.wheelbase",
+      "title": "Standard hybrid bus (Nova, British Columbia): wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Wheelbase: 6.2.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 6.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busTransLink.height",
+      "title": "Standard hybrid bus (Nova, British Columbia): height",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Height: 3.3.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 3.3,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.busTransLink.radius",
+      "title": "Standard hybrid bus (Nova, British Columbia): turning radius printed for it",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "British Columbia: TransLink, Bus Infrastructure Design Guidelines (September 2018)",
+        "clause": "Table 1.2.1, PDF p. 22",
+        "text": "Turning radius printed for it: 12.5.",
+        "url": "https://www.translink.ca/-/media/translink/documents/plans-and-projects/managing-the-transit-network/transit-oriented-communities/bus_infrastructure_design_guidelines-sept_2018.pdf"
+      },
+      "value": 12.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usP.length",
+      "title": "US passenger car: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Length: 5.8.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 5.8,
+      "status": "transcribed",
+      "notes": "From the United States. No steering angle is printed. Not yet checked against the document."
+    },
+    {
+      "id": "vehicle.usP.width",
+      "title": "US passenger car: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Width: 2.1.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 2.1,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usP.front",
+      "title": "US passenger car: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Front overhang, bumper to front wheels: 0.9.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 0.9,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usP.wheelbase",
+      "title": "US passenger car: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Wheelbase: 3.4.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 3.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usSU9.length",
+      "title": "US single unit truck, 30 ft: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Length: 9.2.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 9.2,
+      "status": "transcribed",
+      "notes": "From the United States. No steering angle is printed. Not yet checked against the document."
+    },
+    {
+      "id": "vehicle.usSU9.width",
+      "title": "US single unit truck, 30 ft: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Width: 2.4.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usSU9.front",
+      "title": "US single unit truck, 30 ft: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Front overhang, bumper to front wheels: 1.2.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 1.2,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usSU9.wheelbase",
+      "title": "US single unit truck, 30 ft: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Wheelbase: 6.1.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 6.1,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usSchool65.length",
+      "title": "US school bus, 65 passengers: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Length: 10.9.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 10.9,
+      "status": "transcribed",
+      "notes": "From the United States. No steering angle is printed. Not yet checked against the document."
+    },
+    {
+      "id": "vehicle.usSchool65.width",
+      "title": "US school bus, 65 passengers: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Width: 2.4.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usSchool65.front",
+      "title": "US school bus, 65 passengers: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Front overhang, bumper to front wheels: 0.8.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 0.8,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usSchool65.wheelbase",
+      "title": "US school bus, 65 passengers: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Wheelbase: 6.5.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 6.5,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usSchool84.length",
+      "title": "US large school bus, 84 passengers: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Length: 12.2.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 12.2,
+      "status": "transcribed",
+      "notes": "From the United States. No steering angle is printed. Not yet checked against the document."
+    },
+    {
+      "id": "vehicle.usSchool84.width",
+      "title": "US large school bus, 84 passengers: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Width: 2.4.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 2.4,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usSchool84.front",
+      "title": "US large school bus, 84 passengers: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Front overhang, bumper to front wheels: 2.1.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 2.1,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usSchool84.wheelbase",
+      "title": "US large school bus, 84 passengers: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Wheelbase: 6.1.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 6.1,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usCityBus.length",
+      "title": "US city bus: length",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Length: 12.2.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 12.2,
+      "status": "transcribed",
+      "notes": "From the United States. No steering angle is printed. Not yet checked against the document."
+    },
+    {
+      "id": "vehicle.usCityBus.width",
+      "title": "US city bus: width",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Width: 2.6.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 2.6,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usCityBus.front",
+      "title": "US city bus: front overhang, bumper to front wheels",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Front overhang, bumper to front wheels: 2.1.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 2.1,
+      "status": "transcribed"
+    },
+    {
+      "id": "vehicle.usCityBus.wheelbase",
+      "title": "US city bus: wheelbase",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "US: Indiana design manual, metric edition (archived)",
+        "clause": "Figure 40-4A",
+        "text": "Wheelbase: 7.6.",
+        "url": "https://www.in.gov/dot/div/contracts/standards/dm-Archived/09Metric/Part5/Ch40/figures/Fig40-4A.pdf"
+      },
+      "value": 7.6,
+      "status": "transcribed"
     }
   ]
 }

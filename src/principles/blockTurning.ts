@@ -107,7 +107,7 @@ export function blockTurning(q: BlockTurningQuery, rules: TurnRules): BlockTurni
   const site = siteOf(q.block), vehicles = turningVehicles(q), tasks = tasksOf(q.block), gap = rules.design('gap');
   const at = { tasks, vehicles, town: q.town?.name ?? null, deadEnd: q.deadEnd };
   const report: TurnReport = site ? checkTurning({ ...at, site }, rules) : { results: [] };
-  if (vehicles.car) report.results.push(...q.block.ramps.flatMap((r, i) => (r.curve ? [passing(vehicles.car!, r.curve, gap, `lanes-${i + 1}`)] : [])));
+  if (vehicles.car && !vehicles.car.missing.length) report.results.push(...q.block.ramps.flatMap((r, i) => (r.curve ? [passing(vehicles.car!, r.curve, gap, `lanes-${i + 1}`)] : [])));
   // How high the trucks reach only matters under something: the routes tested are all in the open.
   const trucks = Object.entries(vehicles).filter(([k]) => k !== 'car').map(([, v]) => v);
   if (site && trucks.length && report.results.length) report.results.push({ id: 'height', use: 'waste', level: 'fine', check: planCheck('height', 'Clear height on the routes', 'fine', rules.design('snow'), `No building stands over the routes tested. ${trucks.map((v) => `${v.name}: ${v.height === null ? 'height not found' : `${v.height.toLocaleString('en-CA')} m high`}`).join('. ')}. Overhead wires and tree branches are not on the plan.`), ...NOTHING });

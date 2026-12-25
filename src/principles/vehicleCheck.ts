@@ -10,7 +10,7 @@ import { convexHull } from '../generators/lots/cells.ts';
 import { planCheck, type Level, type LimitRow, type PlanCheck } from './limits.ts';
 import { driveTo, drove, fieldOf, roomer, startsAt, type Drive, type Failed, type Field, type TurnGoal, type TurnLimits, type TurnSite } from './turningSearch.ts';
 import { bodies, planView, shape, wheels, wheelTracks, type PlanView, type Pose } from './vehiclePath.ts';
-import type { TestVehicle, TurnRules, VehicleUse } from './vehicles.ts';
+import { askFor, type TestVehicle, type TurnRules, type VehicleUse } from './vehicles.ts';
 
 export interface TurnTask {
   id: string; use: VehicleUse; label: string;
@@ -101,6 +101,7 @@ function testTask(q: TurnQuery, task: TurnTask, v: TestVehicle, rules: TurnRules
   const truck = task.use === 'waste', name = v.name, none = { path: [], back: [], body: [], wheels: [], tracks: { front: [], rear: [] }, stands: [], vehicle: name, spot: null, clear: null };
   const say = (level: Level, row: LimitRow, text: string, more: Partial<TurnResult> = {}): TurnResult => ({ id: task.id, use: task.use, level, check: planCheck(task.id, task.label, level, row, text), ...none, ...more });
   if (task.skip) return say('ask', gapRow, task.skip);
+  if (v.missing.length) return say('ask', gapRow, `${name}: ${askFor(v)}`);
   if (task.room && (v.vehicle.length > task.room.length + 0.25 || v.vehicle.width > task.room.width)) return say('stop', gapRow, `${name}: it is ${n1(v.vehicle.length)} m by ${n1(v.vehicle.width)} m and the space is ${n1(task.room.length)} m by ${n1(task.room.width)} m.`);
   const f = fieldOf({ ...q.site, solids }, task.extra ?? []), speed = rules.design('speed').value / 3.6;
   // Only a collector's rules on reversing are the collector's: other vehicles keep to the property line and the settings of the check.

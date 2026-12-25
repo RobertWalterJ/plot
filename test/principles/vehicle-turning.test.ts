@@ -10,7 +10,7 @@ import { blockTurning, cleanTurning, winterOf, type BlockTurningQuery, type Turn
 import { driveTo, drove, fieldOf, startsAt, type Drive } from '../../src/principles/turningSearch.ts';
 import { steadiness } from '../../src/principles/turningSmooth.ts';
 import { bodies, move, planView, poseAt, shape, wheels, wheelTracks } from '../../src/principles/vehiclePath.ts';
-import { turnRules, usualVehicle, vehicleOf } from '../../src/principles/vehicles.ts';
+import { VEHICLE_IDS, VEHICLE_KINDS, turnRules, usualVehicle, vehicleOf } from '../../src/principles/vehicles.ts';
 
 const town = (id: string) => turnRules(loadRuleset(JSON.parse(readFileSync(new URL(`../../rulesets/turning/${id}.json`, import.meta.url), 'utf8'))));
 const LIM = { reverse: 30, times: 3, turning: true, speed: 5 / 3.6 };
@@ -125,6 +125,46 @@ describe('the turning check of a block', () => {
     const own = vehicleOf({ id: 'MSU', edit: { wheelbase: 7 } })!;
     expect([own.custom, own.name.endsWith('custom'), own.vehicle.wheelbase]).toEqual([true, true, 7]);
   });
+
+  it('lists all 41 vehicles once, and asks for each size that was not found', () => {
+    expect(VEHICLE_IDS.length).toBe(41);
+    expect(VEHICLE_KINDS.flatMap((k) => k.ids).sort()).toEqual([...VEHICLE_IDS].sort());
+    const all = VEHICLE_IDS.map((id) => vehicleOf({ id })!), wanting = all.filter((v) => v.missing.length);
+    for (const v of all) for (const k of ['length', 'width', 'front', 'wheelbase', 'steer'] as const) expect(v.missing.includes(k) ? Number.isNaN(v.vehicle[k]) : v.vehicle[k] > 0, `${v.id} ${k}`).toBe(true);
+    // Five fire trucks in service, seven regional collection trucks, two from British Columbia and five from the United States.
+    expect(wanting.length).toBe(19);
+    expect(vehicleOf({ id: 'wasteHaltonRear' })!.missing).toEqual(['front', 'wheelbase', 'steer']);
+    expect(all.filter((v) => v.id.startsWith('us')).every((v) => v.name.startsWith('US '))).toBe(true);
+  });
+
+  it('does not drive a truck with no steering angle until the person enters one, and says whom to ask', () => {
+    const at = (edit?: { steer: number }) => blockTurning(ask(block({ room: room(rect(20, 0, 26, 40), pt(23, 0), pt(23, 40), rect(20, 40, 26, 46)), fireLines: [[pt(23, 0), pt(23, 39)]] }), { settings: { vehicles: { fire: { id: 'fireMarkhamAerial', ...(edit ? { edit } : {}) } } } }), town('markham')).report.results.find((x) => x.use === 'fire')!;
+    const r = at();
+    expect([r.level, r.path.length]).toEqual(['ask', 0]);
+    expect(r.check.text).toMatch(/steering angle of this vehicle was not found. Ask the fire department/);
+    expect(at({ steer: 37 }).path.length).toBeGreaterThan(10);
+  }, 60_000);
+
+  it('stands the Toronto fire truck in for one with no steering angle, and names the truck to ask about', () => {
+    const q = { truck: { length: 10, own: false }, bins: true, space: null };
+    expect(usualVehicle('fire', { ...q, town: { id: 'markham', name: 'Markham' } })).toMatchObject({ id: 'fireToronto', own: 'fireMarkhamAerial', missing: [], standIn: expect.stringContaining('Markham') });
+    // One project's truck is an example to pick, never the usual one.
+    expect(usualVehicle('fire', { ...q, town: { id: 'ottawa', name: 'Ottawa' } })).toMatchObject({ id: 'fireToronto', standIn: expect.stringContaining('Ottawa') });
+  });
+
+  it('turns the Ottawa collection truck round in a turning circle, and never in one tighter than its printed outer wheel', () => {
+    // The drawing prints 11.751 m to the outer wheel. A lane 8 m wide runs up to a round turning area.
+    const t = vehicleOf({ id: 'wasteOttawa' })!.vehicle, goes = (radius: number) => {
+      const c = pt(30, 40 + radius), site = { road: [rect(26, 0, 34, 45), shape(Array.from({ length: 72 }, (_, i) => pt(c.x + radius * Math.cos((i * Math.PI) / 36), c.y + radius * Math.sin((i * Math.PI) / 36))))], solids: [], lot: rect(0, 0, 60, 90), gates: [{ at: pt(30, 0), in: pt(0, 1) }] }, f = fieldOf(site), lim = { ...LIM, times: 0 };
+      // By way of a place low on either side of the circle, in its shares of the radius.
+      return [[-0.56, -0.33], [0.56, -0.33], [-0.43, -0.25]].some(([x, y]) => {
+        const up = driveTo(f, t, startsAt(t, site), { kind: 'near', at: pt(c.x + x! * radius, c.y + y! * radius), within: 2 }, lim, 0);
+        return drove(up) && drove(driveTo(f, t, [up.poses.at(-1)!], { kind: 'out' }, lim, 0));
+      });
+    };
+    // It has to swing out of the lane first, so it takes a circle wider than its own.
+    expect([10, 11, 11.7, 16, 18].map(goes)).toEqual([false, false, false, true, true]);
+  }, 120_000);
 
   it('keeps only sensible saved settings', () => {
     expect(cleanTurning({ vehicles: { waste: { id: 'nope' }, fire: { id: 'fireToronto', edit: { length: 900, width: 2.6 } } }, winter: { on: true, from: 0, to: 4 } })).toEqual({ vehicles: { fire: { id: 'fireToronto', edit: { width: 2.6 } } }, winter: { on: true, from: 12, to: 4 } });

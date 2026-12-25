@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leastCorner, lockCircles, poseAt, move, fold } from '../../src/principles/vehiclePath.ts';
+import { bodies, leastCorner, lockCircles, poseAt, move, fold, wheels } from '../../src/principles/vehiclePath.ts';
 import { pt } from '../../src/geometry/index.ts';
 import { vehicleOf } from '../../src/principles/vehicles.ts';
 
@@ -30,6 +30,34 @@ describe('the vehicle model against published results', () => {
     expect(Math.abs(c.curb - 11.99)).toBeLessThan(0.05);
     // 0.24 m over: the front corners of the real truck are not square.
     expect(Math.abs(c.wall - 14.22)).toBeLessThan(0.3);
+  });
+
+  // Printed on a turning template for a front-end collection truck, Ottawa (2019): outer wheel 11.751 m, outer body 12.5 m,
+  // inner wheel 7.472 m, over a 270 degree turn. Its steering angle is worked out from the outer wheel, so the other two are the
+  // test. The sheet also prints 8.931 m curb to curb, which none of its other figures agree with, so that is left out.
+  it('turns the Ottawa collection truck in the circles its sheet prints, by geometry and driven through the turn', () => {
+    const v = vehicleOf({ id: 'wasteOttawa' })!.vehicle, c = lockCircles(v);
+    expect(Math.abs(c.curb - 11.751)).toBeLessThan(0.01);
+    expect(Math.abs(c.wall - 12.5)).toBeLessThan(0.03);
+    expect(Math.abs(c.inside - 7.472)).toBeLessThan(0.03);
+    const lock = (v.steer * Math.PI) / 180, R = v.wheelbase / Math.tan(lock);
+    for (const ds of [0.05, 0.1]) {
+      let p = poseAt(pt(0, 0), 0);
+      while (p.steer < lock - 1e-9) p = move(v, p, ds, lock, 5 / 3.6);
+      const mid = pt(p.x - Math.sin(p.h) * R, p.y + Math.cos(p.h) * R), from = p.h;
+      let outer = 0, wheel = 0, inner = Infinity;
+      while (p.h - from < 1.5 * Math.PI) {
+        p = move(v, p, ds, lock, 5 / 3.6);
+        const far = (q: { x: number; y: number }) => Math.hypot(q.x - mid.x, q.y - mid.y), w = wheels(v, p)[0]!.map(far);
+        outer = Math.max(outer, ...bodies(v, p)[0]!.map(far)); wheel = Math.max(wheel, ...w); inner = Math.min(inner, ...w);
+      }
+      expect([outer - 12.5, wheel - 11.751, inner - 7.472].every((d) => Math.abs(d) < 0.03), `${outer}, ${wheel}, ${inner}`).toBe(true);
+    }
+  });
+
+  it('turns the medium truck and the car in the circles printed on an Ottawa drawing: 11.1 m and 6.3 m curb to curb', () => {
+    expect(Math.abs(lockCircles(vehicleOf({ id: 'MSU' })!.vehicle).curb - 11.1)).toBeLessThan(0.05);
+    expect(Math.abs(lockCircles(vehicleOf({ id: 'P' })!.vehicle).curb - 6.3)).toBeLessThan(0.05);
   });
 
   it('has the Toronto front-end truck turn in the 14 m outside radius the City prints', () => {
