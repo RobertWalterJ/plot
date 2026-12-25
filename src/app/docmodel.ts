@@ -49,13 +49,14 @@ export interface Street {
 export const centrelinesOf = (streets: readonly Street[]) =>
   streets.map((s) => ({ id: s.id, roadClass: s.roadClass, points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, culDeSac: s.culDeSac ?? false, ...(s.futureConnection ? { futureConnection: true } : {}) }));
 
-/** Street parts the person has set: spacing and clearances, truck sizes no municipality gives, and streets whose sidewalk goes on the other side from the one Plot picks. */
-export interface StreetDesign { values: StreetValues; flip: Record<string, true> }
+/** Street parts the person has set: spacing and clearances, truck sizes no municipality gives, streets whose sidewalk or path goes on the other side from the one Plot picks, and whether the green route has a path beside the street. */
+export interface StreetDesign { values: StreetValues; flip: Record<string, true>; paths: boolean }
 const streetDesignOf = (d: unknown): StreetDesign => {
-  const x = (d && typeof d === 'object' ? d : {}) as { values?: Record<string, unknown>; flip?: Record<string, unknown> };
+  const x = (d && typeof d === 'object' ? d : {}) as { values?: Record<string, unknown>; flip?: Record<string, unknown>; paths?: unknown };
   return {
     values: Object.fromEntries([...STREET_KEYS, ...TRUCK_KEYS].flatMap((k) => { const v = x.values?.[k]; return typeof v === 'number' && Number.isFinite(v) && v > 0 ? [[k, v]] : []; })),
     flip: Object.fromEntries(Object.entries(x.flip ?? {}).filter(([, v]) => v === true)) as Record<string, true>,
+    paths: x.paths !== false,
   };
 };
 
@@ -284,7 +285,7 @@ export const freshDoc = (): Doc => ({
   zoningId: defaultPresetId('zoning'),
   accessId: defaultPresetId('accessibility'),
   engineeringId: defaultPresetId('engineering'),
-  streetDesign: { values: {}, flip: {} },
+  streetDesign: { values: {}, flip: {}, paths: true },
   settings: {},
   params: structuredClone(DEFAULTS.params),
   mode: 'parking',

@@ -579,6 +579,20 @@
       "status": "transcribed"
     },
     {
+      "id": "street.path.width",
+      "title": "Width of a shared walking and cycling path beside a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-2, PDF p. 52; C-4, PDF p. 54; C-6, PDF p. 56",
+        "text": "Multi-use path 3.0 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "value": 3,
+      "status": "transcribed"
+    },
+    {
       "id": "street.b.tree",
       "title": "Street trees, from the street line, second side",
       "unit": "m",

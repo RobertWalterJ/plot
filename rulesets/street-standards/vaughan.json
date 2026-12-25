@@ -1064,6 +1064,20 @@
       "status": "transcribed"
     },
     {
+      "id": "street.path.width",
+      "title": "Width of a shared walking and cycling path beside a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Section 1.2 Roads (December 2020)",
+        "clause": "PDF p. 4",
+        "text": "Shared walking and cycling path: width at least 3.0 m",
+        "url": "https://www.vaughan.ca/sites/default/files/Section%201.2%20Municipal%20Infrastructure%20-%20Roads.pdf"
+      },
+      "value": 3,
+      "status": "transcribed"
+    },
+    {
       "id": "street.b.tree",
       "title": "Street trees, from the street line, second side",
       "unit": "m",

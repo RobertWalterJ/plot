@@ -25,10 +25,12 @@ export interface StreetSection {
   source: string;
   url?: string;
   note?: string;
+  /** A shared walking and cycling path on side `b`, in place of its sidewalk where the green route runs: from the street line to its near edge, and its width (m). */
+  path?: { gap: number; width: number };
 }
 
 /** Spacing and clearances along a street a person can set for the project. */
-export const STREET_KEYS = ['tree.spacing', 'tree.driveway', 'tree.hydrant', 'tree.light', 'light.spacing', 'hydrant.spacing', 'transformer.homes', 'item.driveway', 'walk.wide'] as const;
+export const STREET_KEYS = ['tree.spacing', 'tree.driveway', 'tree.hydrant', 'tree.light', 'light.spacing', 'hydrant.spacing', 'transformer.homes', 'item.driveway', 'walk.wide', 'path.width', 'path.strip'] as const;
 export type StreetKey = (typeof STREET_KEYS)[number];
 /** Facts of the trucks no municipality was found to give: blank until the person enters them (m). */
 export const TRUCK_KEYS = ['fire.wheelbase', 'fire.front', 'waste.wheelbase', 'waste.front'] as const;
@@ -95,4 +97,21 @@ export function streetSection(rules: LoadedRuleset, roadClass: string, width: nu
   const a = plain(narrow, walk), b = plain(wide, walk);
   // One of each is enough: hydrants on one side, transformers on the other.
   return { row: width, pavement: paved, a: { ...a, hydrant: null }, b: { ...b, transformer: null }, basis: byWidth || pave ? 'part' : 'suggestion', source: byWidth?.source ?? (pave ? `${pave.citation.document}, ${pave.citation.clause}` : 'Plot suggestion'), ...(byWidth?.url ? { url: byWidth.url } : {}) };
+}
+
+/**
+ * A street's cross-section with a shared path on side `b` in place of its sidewalk, inside the same right-of-way. Where that
+ * side is too narrow the pavement moves toward the other side, as municipal drawings with a path do, while the other side
+ * keeps its sidewalk and a planted strip. `short` is the extra right-of-way needed (m) where even that leaves no room.
+ */
+export function withPath(s: StreetSection, width: number, strip: number, movable = true): { section: StreetSection } | { short: number } {
+  // Where the sidewalk stands at the curb, the path goes by the street line instead, with the planting beside the curb.
+  const { a, b } = s, gap = b.walk && b.gap <= b.boulevard - b.gap - b.walk ? b.gap : suggested('gap'), lacks = gap + width + strip - b.boulevard;
+  const spare = movable ? Math.max(0, a.boulevard - (a.walk ? a.gap + a.walk : 0) - strip) : 0;
+  if (lacks > spare + 1e-6) return { short: lacks - spare };
+  const move = Math.max(0, lacks), side = (x: StreetSide, boulevard: number, inner: number): StreetSide => {
+    const planted = Math.max(boulevard - suggested('curb'), (inner + boulevard) / 2), put = (at: number | null) => (at === null ? null : at < inner + 0.5 || at > boulevard - 0.5 ? planted : at);
+    return { ...x, boulevard, tree: put(x.tree), light: put(x.light), hydrant: put(x.hydrant), transformer: put(x.transformer), tree2: null };
+  };
+  return { section: { ...s, a: move ? { ...side(a, a.boulevard - move, a.walk ? a.gap + a.walk : 0), tree2: a.tree2 } : a, b: side(b, b.boulevard + move, gap + width), path: { gap, width } } };
 }

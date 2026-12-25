@@ -1,5 +1,5 @@
 import type { TurnResult } from '../principles/vehicleCheck.ts';
-import { drawGreenRoute } from './drawCentres.ts';
+import { drawGreenRoute, ROUTE } from './drawCentres.ts';
 import type { BlockServices } from '../principles/siteServices.ts';
 import type { BlockWaste } from '../principles/wasteChecks.ts';
 import type { BlockLandscape } from '../principles/blockLandscape.ts';
@@ -66,6 +66,8 @@ export function landFill(C: Colours, use: LandUse | undefined): string {
 
 /** Pavement of streets, between the tone of a right-of-way and that of a driveway. */
 export const pavementFill = (C: Colours) => mixHex(C.road, C.parking, 0.4);
+/** A walking and cycling path beside a street, told apart from the sidewalk by the green of the route it carries. */
+export const pathFill = (C: Colours) => mixHex(ROUTE, C.walkway, 0.5);
 
 /** What a row in a block of several kinds is: ordinary, stacked or back-to-back. */
 export const rowUse = (r: { form?: string; backToBack?: boolean }): LandUse => (r.backToBack ? 'back_to_back_townhouse' : r.form === 'stackedTownhouse' ? 'stacked_townhouse' : 'condo_townhouse');
@@ -83,7 +85,7 @@ export interface SubScene {
   placed?: (PlacedBrief & { /** Lines to label it with, the fullest first: the first that fits is used. */ names?: string[][] })[];
   parkPlanting?: ParkPlanting[];
   /** The green route, drawn under the labels. */
-  greenRoute?: readonly { points: readonly { x: number; y: number }[]; kind: string }[];
+  greenRoute?: readonly { points: readonly { x: number; y: number }[]; kind: string; street?: string }[];
   /** Paved paths in parks. */
   parkPaving?: Polygon[];
   parking: BlockParking[];
@@ -799,9 +801,11 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     fillPolys(g, parts.pavement, v, pavementFill(C));
     fillPolys(g, parts.cycle, v, mixHex(C.access, C.bg, 0.45));
     fillPolys(g, parts.walks, v, C.walkway);
+    fillPolys(g, parts.paths, v, pathFill(C));
+    fillPolys(g, parts.crossings, v, mixHex(pathFill(C), pavementFill(C), 0.45));
     g.lineWidth = 0.6;
     g.strokeStyle = C.faint;
-    for (const p of [...parts.pavement, ...parts.walks]) { g.beginPath(); ringPath(g, p.outer, v); for (const h of p.holes) ringPath(g, h, v); g.stroke(); }
+    for (const p of [...parts.pavement, ...parts.walks, ...parts.paths, ...parts.crossings]) { g.beginPath(); ringPath(g, p.outer, v); for (const h of p.holes) ringPath(g, h, v); g.stroke(); }
     drawGreenery(g, { trees: parts.items.filter((i) => i.kind === 'tree').map((i) => ({ x: i.at.x, y: i.at.y, kind: 'medium' as const })), beds: [], shrubs: [], berms: [] }, v, C);
     // A lay-by on the street is drawn over the street.
     if (v.scale >= DEFAULTS.doorScale) for (const b of inside) if (b.flats?.pickup?.street) drawPickup(g, b.flats.pickup, v, C);
@@ -911,7 +915,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     }
   }
   g.font = monoFont(11, 700);
-  if (s.greenRoute?.length && !s.isolate) drawGreenRoute(g, s.greenRoute, v, C.bg);
+  if (s.greenRoute?.length && !s.isolate) drawGreenRoute(g, s.greenRoute, v, C.bg, s.streetPlan?.paths.length ? s.row : undefined);
   if (!s.isolate) for (const m of s.massings) {
     const c = worldToScreen(centroid(m.polygon.outer), v);
     labelBox(g, `${m.storeys} ST, ${m.units} U`, c.x, c.y, C.ink, C.bg);

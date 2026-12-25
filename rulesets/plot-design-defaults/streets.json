@@ -90,6 +90,34 @@
       "notes": "City of Vaughan, Section 1.2 Roads, PDF p. 4."
     },
     {
+      "id": "design.street.path.width",
+      "title": "Width of a shared walking and cycling path beside a street",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 3,
+      "status": "open-question",
+      "notes": "Richmond Hill, Division C, drawings C-2, C-4 and C-6, and City of Vaughan, Section 1.2 Roads, PDF p. 4, both use 3.0 m."
+    },
+    {
+      "id": "design.street.path.strip",
+      "title": "Least planted strip between a path and the curb",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 2,
+      "status": "open-question",
+      "notes": "Room for street trees, lights and snow. Richmond Hill, Division C, drawing C-2 shows about 2.7 m on a 20 m local street."
+    },
+    {
       "id": "design.street.curb",
       "title": "Trees and street lights to the curb",
       "unit": "m",

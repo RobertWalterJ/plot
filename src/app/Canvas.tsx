@@ -23,7 +23,7 @@ import { drawDrawing } from './drawDrawing.ts';
 import { useFormalSheet } from './useSheet.ts';
 import { drawSubdivision, type SubScene } from './drawSub.ts';
 import { housesOf } from '../principles/houses.ts';
-import { STREET_SCALE, streetPlanOf } from './streetModel.ts';
+import { routeStreets, STREET_SCALE, streetPlanOf } from './streetModel.ts';
 import { drawTerrain } from './drawTerrain.ts';
 import { drawLid } from './drawLid.ts';
 import { useLidPlaces } from './panels/LidPanel.tsx';
@@ -95,7 +95,7 @@ export function Canvas() {
       const { doc: d, sub: now } = store.getState();
       if (!now.roads) return;
       housesOf(now.fabric?.lots ?? []);
-      streetPlanOf(d, now.roads, now.fabric ?? null);
+      streetPlanOf(d, now.roads, now.fabric ?? null, planParks(d, now.roads, now.fabric)?.ways);
       setDetailFor(now.fabric ?? null);
     }, 0); });
     return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
@@ -234,6 +234,8 @@ export function Canvas() {
   const marks = useMemo(() => centres?.centres ?? (step >= 3 && sub.fabricStale && plansNeighbourhood(doc) ? centrePlaces(doc.planned.map((p) => ({ use: p.use, polygon: { outer: p.ring, holes: [] } })), neighbourhoodRule('park.min').value) : []), [centres, step, doc, sub.fabricStale]);
   const walkLines = useMemo(() => (centres && showWalkArea ? walkAreas(centres) : []), [centres, showWalkArea]);
   const showGreenRoute = useUi((s) => s.showGreenRoute), parks = useMemo(() => (step >= 3 && !sub.fabricStale ? planParks(doc, sub.roads, sub.fabric) : null), [step, doc, sub.roads, sub.fabric, sub.fabricStale]);
+  // Solid where the route has a path of its own beside the street.
+  const routeParts = useMemo(() => { const on = parks?.route && sub.roads ? routeStreets(doc, sub.roads, sub.fabric ?? null, parks.ways)?.streets : undefined; return parks?.route?.parts.map((p) => (p.street !== undefined && on?.get(p.street)?.kind === 'path' ? { ...p, kind: 'path' } : p)); }, [parks, doc, sub.roads, sub.fabric]);
   /** A park is labelled with its type in the municipality and its size. */
   const placedNamed = useMemo(() => (sub.fabric?.placed ?? []).map((b) => { const k = parks?.parks.find((x) => x.polygon === b.polygon); const size = k && parkHa(k.area); return k ? { ...b, names: [...(k.type ? [[k.type.label, size!], [...k.type.label.split(' '), size!]] : []), ['Park', size!], ['Park']] } : b; }), [parks, sub.fabric]);
   const busyTool = !!(drawing || streetDraft || placingStation || placingAccess || placingBlock || placeMap || gis);
@@ -404,14 +406,14 @@ export function Canvas() {
                   // While lots are being cut, the parks, pond and other blocks already show where they now go.
                   remnants: sub.fabricStale ? [...(sub.fabric?.remnants ?? []).filter((r) => !r.planned), ...doc.planned.map((p) => ({ polygon: { outer: p.ring, holes: [] }, use: p.use }))] : sub.fabric?.remnants ?? [],
                   placed: sub.fabricStale ? [] : placedNamed,
-                  greenRoute: showGreenRoute && !gis && !drawing && !sheetDrawing ? parks?.route?.parts : undefined,
+                  greenRoute: showGreenRoute && !gis && !drawing && !sheetDrawing ? routeParts : undefined,
                   parkPaving: sub.fabricStale ? [] : sub.fabric?.parkPaving ?? [],
                   // Graded, a berm is in the ground's own contours: the planting's outline of it would double them.
                   parkPlanting: viewId === 'grading' && grade.run?.result ? (sub.fabric?.parkPlanting ?? []).map((p) => ({ ...p, berms: [] })) : sub.fabric?.parkPlanting ?? [],
                   liveWork: sub.fabric?.liveWork ?? [],
                   parking: sub.fabric?.parking ?? [],
                   row: sub.roads?.row ?? [],
-                  streetPlan: showHouses && sub.roads && !sub.fabricStale && detailed ? streetPlanOf(doc, sub.roads, sub.fabric ?? null) : undefined,
+                  streetPlan: showHouses && sub.roads && !sub.fabricStale && detailed ? streetPlanOf(doc, sub.roads, sub.fabric ?? null, parks?.ways) : undefined,
                   streets,
                   smooth,
                   bulbs: sub.roads?.bulbs,

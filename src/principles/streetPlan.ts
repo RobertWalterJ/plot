@@ -31,12 +31,17 @@ export interface StreetPlanQuery {
   /** Parks, ponds and natural land: of two sides, the one without a sidewalk goes here. */
   quiet: readonly Polygon[];
   value: Record<StreetKey, number>;
+  /** Where the green route runs: along the streets whose section has a path, and the ways that leave them. */
+  route?: readonly { points: readonly Pt[]; street?: string }[];
 }
 export type StreetItem = 'tree' | 'light' | 'hydrant' | 'transformer';
 export interface StreetPlan {
   pavement: Polygon[];
   walks: Polygon[];
   cycle: Polygon[];
+  /** Shared walking and cycling paths beside streets, and where they cross pavement. */
+  paths: Polygon[];
+  crossings: Polygon[];
   aprons: Polygon[];
   items: { kind: StreetItem; at: Pt; street: string }[];
   /** The side of each street its sidewalk is on, looking along it as drawn, where only one side has one. */
@@ -64,7 +69,7 @@ export function besideLine(points: readonly Pt[], d: number): Pt[] {
   });
 }
 
-interface Chain { ids: string[]; line: Pt[]; at: number[]; length: number; section: StreetSection; roadClass: string; bulbs: { at: number; radius: number }[]; walkLeft: boolean; box: [number, number, number, number] }
+interface Chain { ids: string[]; line: Pt[]; at: number[]; length: number; section: StreetSection; roadClass: string; bulbs: { at: number; radius: number }[]; walkLeft: boolean; /** Where a path runs along it. */ paths: [number, number][]; box: [number, number, number, number] }
 const measure = (line: Pt[]) => { const at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1]! + gone(line[i - 1]!, line[i]!)); return at; };
 /** The nearest place on a chain: how far along, how far off, and which side (left is positive). */
 function near(c: Chain, p: Pt): { t: number; d: number; left: boolean; foot: Pt } {
@@ -100,7 +105,7 @@ function chains(q: StreetPlanQuery): Chain[] {
         const p = x ? a.line[a.line.length - 1]! : a.line[0]!, r = y ? b.line[b.line.length - 1]! : b.line[0]!;
         if (gone(p, r) > SAME || !open(p, a.ids[x ? a.ids.length - 1 : 0]!, b.ids[y ? b.ids.length - 1 : 0]!)) continue;
         const first = x ? a.line : [...a.line].reverse(), then = y ? [...b.line].reverse() : b.line;
-        list[i] = { ...a, ids: [...(x ? a.ids : [...a.ids].reverse()), ...(y ? [...b.ids].reverse() : b.ids)], line: [...first, ...then.slice(1)], flips: a.flips + b.flips };
+        list[i] = { ...a, section: a.section.path ? a.section : b.section, ids: [...(x ? a.ids : [...a.ids].reverse()), ...(y ? [...b.ids].reverse() : b.ids)], line: [...first, ...then.slice(1)], flips: a.flips + b.flips };
         list.splice(j, 1);
         again = true;
         break search;
@@ -109,8 +114,13 @@ function chains(q: StreetPlanQuery): Chain[] {
   }
   return list.map((s) => {
     const at = measure(s.line), xs = s.line.map((p) => p.x), ys = s.line.map((p) => p.y), w = s.section.row;
-    const c: Chain = { ids: s.ids, line: s.line, at, length: at[at.length - 1]!, section: s.section, roadClass: s.roadClass, bulbs: [], walkLeft: s.flips % 2 === 1, box: [0, 0, 0, 0] };
+    const c: Chain = { ids: s.ids, line: s.line, at, length: at[at.length - 1]!, section: s.section, roadClass: s.roadClass, bulbs: [], walkLeft: s.flips % 2 === 1, paths: [], box: [0, 0, 0, 0] };
     c.bulbs = q.bulbs.filter((b) => s.ids.includes(b.roadId)).map((b) => ({ at: near(c, b.centre).t, radius: b.streetLineRadius }));
+    if (s.section.path) for (const r of q.route ?? []) {
+      if (!r.street || !s.ids.includes(r.street)) continue;
+      const t = r.points.map((p) => near(c, p).t), from = Math.min(...t), to = Math.max(...t), over = c.paths.filter(([x, y]) => x < to + STEP && y > from - STEP);
+      c.paths = [...c.paths.filter((x) => !over.includes(x)), [Math.min(from, ...over.map((x) => x[0])), Math.max(to, ...over.map((x) => x[1]))]];
+    }
     // The whole of its turning circles is within reach of a street, not only the street up to them.
     for (const b of q.bulbs) if (s.ids.includes(b.roadId)) { xs.push(b.centre.x - b.streetLineRadius, b.centre.x + b.streetLineRadius); ys.push(b.centre.y - b.streetLineRadius, b.centre.y + b.streetLineRadius); }
     c.box = [Math.min(...xs) - w, Math.min(...ys) - w, Math.max(...xs) + w, Math.max(...ys) + w];
@@ -118,6 +128,46 @@ function chains(q: StreetPlanQuery): Chain[] {
   });
 }
 const within = (c: Chain, p: Pt) => p.x >= c.box[0] && p.y >= c.box[1] && p.x <= c.box[2] && p.y <= c.box[3];
+
+/** The part of a chain between two places along it. */
+const slice = (c: Chain, from: number, to: number): Pt[] => [place(c, from, 0), ...c.line.filter((_, i) => c.at[i]! > from + 1e-6 && c.at[i]! < to - 1e-6), place(c, to, 0)];
+
+/** The paths beside streets as bands, joined round corners and to the ways that leave the street. The path is on the side the sidewalk is. */
+function pathBands(all: readonly Chain[], q: StreetPlanQuery): Polygon[] {
+  const on = all.filter((c) => c.paths.length), out: Polygon[] = [], off = (c: Chain) => (c.walkLeft ? 1 : -1) * (c.section.row / 2 - c.section.path!.gap - c.section.path!.width / 2);
+  const way = (c: Chain, t: number) => { const a = place(c, Math.max(0, t - STEP), 0), b = place(c, Math.min(c.length, t + STEP), 0), l = gone(a, b) || 1; return pt((b.x - a.x) / l, (b.y - a.y) / l); };
+  const put = (line: Pt[], width: number) => { if (line.length > 1 && gone(line[0]!, line[line.length - 1]!) > 0.05) out.push(...bufferLine(line, width / 2)); };
+  for (const c of on) for (const [from, to] of c.paths) {
+    /** How far past its end the path goes to meet the path of the street it turns onto; back from it where negative. */
+    const reach = (t: number, ahead: 1 | -1): number => {
+      const at = place(c, t, 0), d = way(c, t);
+      for (const o of on) {
+        if (o === c || !within(o, at)) continue;
+        const m = near(o, at);
+        if (m.d > SAME || !o.paths.some(([x, y]) => m.t > x - STEP && m.t < y + STEP)) continue;
+        const u = way(o, m.t), cross = d.x * u.y - d.y * u.x;
+        if (Math.abs(cross) < 0.3) { put([place(c, t, off(c)), place(o, m.t, off(o))], c.section.path!.width); continue; }
+        // Where the two middle lines of the paths meet, measured along this street.
+        const gx = -u.y * off(o) + d.y * off(c), gy = u.x * off(o) - d.x * off(c);
+        return ((gx * u.y - gy * u.x) / cross) * ahead + o.section.path!.width / 2;
+      }
+      return 0;
+    };
+    const w = c.section.path!.width, before = reach(from, -1), after = reach(to, 1), a = Math.max(0, from - Math.min(0, before)), b = Math.min(c.length, to + Math.min(0, after));
+    if (b - a < 0.05) continue;
+    const line = besideLine(slice(c, a, b), off(c)), da = way(c, a), db = way(c, b), first = line[0]!, last = line[line.length - 1]!;
+    put([...(before > 0 ? [pt(first.x - da.x * before, first.y - da.y * before)] : []), ...line, ...(after > 0 ? [pt(last.x + db.x * after, last.y + db.y * after)] : [])], w);
+  }
+  // Where the route leaves the street for a park, walkway or trail: across to that side, square to the street.
+  for (const r of q.route ?? []) if (!r.street) for (const p of [r.points, [...r.points].reverse()]) for (const c of on) {
+    if (!within(c, p[0]!)) continue;
+    const m = near(c, p[0]!), next = p.find((x) => gone(x, p[0]!) > STEP);
+    if (!next || m.d > SAME || !c.paths.some(([x, y]) => m.t > x - STEP && m.t < y + STEP)) continue;
+    const n = near(c, next);
+    if (n.d > STEP / 2) put([place(c, m.t, off(c)), place(c, m.t, ((n.left ? 1 : -1) * c.section.row) / 2)], c.section.path!.width);
+  }
+  return out;
+}
 
 const inRing = (p: Pt, o: readonly Pt[]) => { let hit = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) { const a = o[i]!, b = o[j]!; if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) hit = !hit; } return hit; };
 const inside = (p: Pt, polys: readonly Polygon[]) => polys.some((q) => inRing(p, q.outer) && !q.holes.some((h) => inRing(p, h)));
@@ -147,16 +197,20 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
     }
   }
 
-  // Of two sides, the sidewalk goes on the one with fewer driveways, and never beside a park, pond or natural land where the other side can take it.
+  // Of two sides, the sidewalk goes on the one with fewer driveways, and so does a path along its own length. A sidewalk never goes beside a park, pond or natural land where the other side can take it; a path may, as no driveway crosses it there.
   for (const c of all) {
     const one = !c.section.a.walk && c.section.b.walk;
     const cost = (left: boolean) => {
       let quiet = 0, n = 0;
+      if (c.paths.length) {
+        const bay = (q.laybys ?? []).some((l) => { const m = near(c, l.aisle.outer[0]!); return m.d < c.section.row / 2 + 6 && m.left === left; });
+        return mouths.filter((m) => m.chain === c && m.left === left && c.paths.some(([x, y]) => m.to > x && m.from < y)).length + (bay ? 1000 : 0);
+      }
       if (one && q.quiet.length) for (let t = EVERY / 2; t < c.length; t += EVERY) { n++; if (inside(place(c, t, (left ? 1 : -1) * (c.section.row / 2 + LOOK)), q.quiet)) quiet++; }
       return mouths.filter((m) => m.chain === c && m.left === left).length + (n ? (quiet / n) * 1000 : 0);
     };
     c.walkLeft = cost(true) < cost(false) !== c.walkLeft;
-    if (one) for (const id of c.ids) {
+    if (one || c.paths.length) for (const id of c.ids) {
       // A street drawn against the way the chain runs has its left on the chain's right.
       const s = q.streets.find((x) => x.id === id)!, ahead = near(c, s.centreline[0]!).t <= near(c, s.centreline[s.centreline.length - 1]!).t;
       side.set(id, c.walkLeft === ahead ? 'left' : 'right');
@@ -188,6 +242,12 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
     const s = sideOf(c, left);
     if (s.cycle) tracks.push(...band(c, left, s.cycle.at - s.cycle.width / 2, s.cycle.width));
     if (!s.walk) continue;
+    // A path takes the place of the sidewalk along its length.
+    if (c.paths.length && left === c.walkLeft) {
+      const ends = c.paths.flat().sort((x, y) => x - y), stops = [0, ...ends, c.length];
+      for (let i = 0; i < stops.length; i += 2) if (stops[i + 1]! - stops[i]! > STEP) plain.push(...bufferLine(besideLine(slice(c, stops[i]!, stops[i + 1]!), (left ? 1 : -1) * (c.section.row / 2 - s.gap - s.walk / 2)), s.walk / 2));
+      continue;
+    }
     plain.push(...band(c, left, s.gap, s.walk));
     // Not where a cycle track or the curb leaves no room.
     if (q.busy.length && s.walk < wideAt && s.gap + wideAt <= (s.cycle ? s.cycle.at - s.cycle.width / 2 : s.boulevard)) { wide.push(...band(c, left, s.gap, wideAt)); reach = Math.max(reach, s.gap + wideAt); }
@@ -195,6 +255,9 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
   const beside = wide.length ? offset(q.busy, reach + ON) : [];
   const walked = union(plain, beside.length ? intersection(union(wide), beside) : []);
   const clean = (ps: Polygon[]) => ps.filter((p) => polygonArea(p) > 0.05), walks = clean(intersection(difference(laybys.length ? union(walked, laybys.flatMap((l) => l.walk)) : walked, [...pavement, ...circles, ...laybys.map((l) => l.aisle)]), row)), cycle = tracks.length ? clean(intersection(difference(union(tracks), [...pavement, ...circles, ...walks, ...laybys.map((l) => l.aisle)]), row)) : [];
+
+  const bands = union(pathBands(all, q)), paths = bands.length ? clean(intersection(difference(bands, [...pavement, ...circles, ...laybys.map((l) => l.aisle)]), row)) : [];
+  const crossings = bands.length ? clean(intersection(bands, pavement)).filter((p) => polygonArea(p) > 1) : [], besidePaths = paths.length ? clean(difference(walks, paths)) : walks;
 
   const aprons = mouths.length ? clean(difference(intersection(union(mouths.map((m) => {
     const far = (sideOf(m.chain, m.left).boulevard + m.chain.section.pavement / 4) / SKEW, on = (p: Pt) => pt(p.x + m.toward.x * far, p.y + m.toward.y * far), ring = [...m.run, on(m.run[m.run.length - 1]!), on(m.run[0]!)];
@@ -268,5 +331,5 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
     }
   }
   // Rounding at a bend can put a place outside the street or on a sidewalk of another.
-  return { pavement, walks, cycle, aprons, items: items.filter((i) => inside(i.at, row) && !inside(i.at, pavement) && !inside(i.at, walks)), side };
+  return { pavement, walks: besidePaths, cycle, paths, crossings, aprons, items: items.filter((i) => inside(i.at, row) && !inside(i.at, pavement) && !inside(i.at, walks) && !inside(i.at, paths)), side };
 }

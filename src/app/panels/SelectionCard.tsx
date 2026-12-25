@@ -14,7 +14,8 @@ import { worldToScreen } from '../draw.ts';
 import { cardRect } from '../drawGrading.ts';
 import { DEFAULTS } from '../defaults.ts';
 import { className, loadCombined, loadTown, roadClasses, townOf } from '../rulesets.ts';
-import { sectionFor, streetChecks } from '../streetModel.ts';
+import { planParks } from '../parksPlan.ts';
+import { routeStreets, sectionFor, streetChecks } from '../streetModel.ts';
 import { freeEnds } from '../streets.ts';
 import { useStore } from '../store.ts';
 import { BLOCK_USES, type BlockUse } from '../../principles/blocks.ts';
@@ -221,7 +222,8 @@ function StreetBody({ id }: { id: string }) {
   const corner = street.corner ?? DEFAULTS.cornerRadius;
   const canBulb = (() => { try { return loadCombined(defaultPresetIds(doc)).rules.has('road.culdesac.radius.streetline'); } catch { return false; } })();
   const free = freeEnds(street, roads, doc.boundary);
-  const section = road ? sectionFor(doc, road.roadClass, road.width) : null, one = !!section && !section.a.walk && !!section.b.walk, checks = roads ? streetChecks(doc, roads, fabric, id) : [];
+  const beside = roads && road && fabric ? routeStreets(doc, roads, fabric, planParks(doc, roads, fabric)?.ways) : null, on = beside?.streets.get(id), path = on?.kind === 'path';
+  const section = road ? on?.section ?? sectionFor(doc, road.roadClass, road.width) : null, one = !!section && !section.a.walk && !!section.b.walk, checks = roads ? streetChecks(doc, roads, fabric, id) : [];
   const { a, b } = section ?? { a: null, b: null }, wider = section && a!.boulevard > b!.boulevard ? a : b, narrower = wider === a ? b : a;
   return (
     <>
@@ -230,14 +232,16 @@ function StreetBody({ id }: { id: string }) {
         <dt>ROW</dt><dd>{width === undefined ? '' : `${fmt(width)} m`}</dd>
         {section && <><dt>Pavement</dt><dd data-testid="card-street-pavement">{fmt(section.pavement)} m</dd><dt>Boulevards</dt><dd>{Math.abs(a!.boulevard - b!.boulevard) < 0.005 ? `${fmt(a!.boulevard)} m each side` : `${fmt(narrower!.boulevard)} and ${fmt(wider!.boulevard)} m`}</dd></>}
         {section && b!.walk > 0 && <><dt>Sidewalk</dt><dd data-testid="card-street-walk">{fmt(b!.walk)} m, {one ? 'one side' : 'both sides'}</dd></>}
+        {path && <><dt>Path</dt><dd data-testid="card-street-path">{fmt(beside!.width)} m, shared by pedestrians and cyclists, in place of the sidewalk on one side</dd></>}
       </dl>
       {section && (
         <p className="muted small" data-testid="card-street-section">
           {section.basis === 'suggestion' ? 'Suggested cross-section. No municipal one is loaded for this street.' : <>Municipal cross-section: {section.url ? <a href={section.url} target="_blank" rel="noreferrer">{section.source}</a> : section.source}.{section.basis === 'part' ? ' Positions it does not give are suggested.' : ''}</>}{section.note ? ` ${section.note}` : ''}
         </p>
       )}
-      {one && (
-        <button onClick={() => { const { [id]: was, ...rest } = doc.streetDesign.flip; st().run('Sidewalk side', { streetDesign: { ...doc.streetDesign, flip: was ? rest : { ...rest, [id]: true } } }, `walk-side:${id}`); }} data-testid="card-street-flip">Move sidewalk to the other side</button>
+      {on?.kind === 'short' && <p className="muted small" data-testid="card-street-short">A path is wanted along this street, but a {fmt(beside!.width)} m one needs {fmt(Math.ceil(on.short * 10 - 1e-6) / 10)} m more right-of-way.</p>}
+      {(one || path) && (
+        <button onClick={() => { const { [id]: was, ...rest } = doc.streetDesign.flip; st().run(path ? 'Path side' : 'Sidewalk side', { streetDesign: { ...doc.streetDesign, flip: was ? rest : { ...rest, [id]: true } } }, `walk-side:${id}`); }} data-testid="card-street-flip">Move {path ? 'path' : 'sidewalk'} to the other side</button>
       )}
       {checks.length > 0 && (
         <ul className="list small" data-testid="card-street-checks">

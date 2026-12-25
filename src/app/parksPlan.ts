@@ -18,6 +18,7 @@ import type { Doc } from './docmodel.ts';
 import { plansNeighbourhood } from './neighbourhood.ts';
 import { mainStreetsOf, type FabricResult } from './subdivide.ts';
 import { projectTown } from './rulesets.ts';
+import type { StreetWay } from './streetModel.ts';
 import { townParks, type TownParks } from './townParks.ts';
 import { walkNetwork } from './walkNetwork.ts';
 import { yieldFromLayout } from './yieldRun.ts';
@@ -33,6 +34,8 @@ export interface PlanParks {
   /** Parkland on the plan and required (m2). */
   given: number; required: number;
   route: GreenRoute | null;
+  /** Where a walking and cycling path is wanted: the green route, and the whole of each main street. */
+  ways: StreetWay[];
   /** Places the route could not reach, by name. */
   missed: string[];
   /** Walkways through blocks, and the trails round ponds: how many, and how long (m). */
@@ -71,7 +74,7 @@ export function parksOfPlan(doc: ParksDoc, fabric: FabricResult, roads: Pick<Roa
   const route = parks.length ? greenRoute(lines, stops, (id) => mains.has(id)) : null;
   return {
     parks, small: { count: small.length, area: small.reduce((s, p) => s + polygonArea(p), 0) }, town, share, beyond: Math.round(total * (1 - share)), walk: walks.length === 1 ? walks[0]! : null, usual, ownWalk: parks.every((p) => p.type?.walk != null),
-    given: open.reduce((s, p) => s + polygonArea(p), 0), required, route, missed: route ? stops.filter((s) => route.missed.includes(s.id)).map((s) => s.label) : [], walkways: { count: fabric.walkways.length, length: fabric.walkways.reduce((s, w) => s + lengthOf(w.centreline), 0) }, pondTrail: lines.filter((l) => l.id.startsWith('pond-path-')).reduce((s, l) => s + lengthOf(l.points), 0),
+    given: open.reduce((s, p) => s + polygonArea(p), 0), required, route, ways: [...(route?.parts ?? []), ...roads.roads.filter((r) => mains.has(r.id)).map((r) => ({ points: r.centreline, street: r.id }))], missed: route ? stops.filter((s) => route.missed.includes(s.id)).map((s) => s.label) : [], walkways: { count: fabric.walkways.length, length: fabric.walkways.reduce((s, w) => s + lengthOf(w.centreline), 0) }, pondTrail: lines.filter((l) => l.id.startsWith('pond-path-')).reduce((s, l) => s + lengthOf(l.points), 0),
   };
 }
 

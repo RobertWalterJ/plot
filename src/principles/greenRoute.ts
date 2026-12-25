@@ -9,7 +9,7 @@ import { buildGraph, type NetLine } from './network.ts';
 export interface RouteStop { id: string; label: string; /** Its land, or a point on the site edge. */ polygon?: Polygon; at?: Pt; /** Its own paths on the network, where it has them: anywhere on them will do. */ on?: readonly Pt[] }
 export type RouteKind = 'path' | 'street' | 'main';
 export interface GreenRoute {
-  parts: { points: Pt[]; kind: RouteKind }[];
+  parts: { points: Pt[]; kind: RouteKind; /** The street it runs along. */ street?: string }[];
   /** Length (m) by where it runs. */
   length: Record<RouteKind, number>;
   joined: string[];
@@ -78,22 +78,22 @@ export function greenRoute(lines: readonly NetLine[], stops: readonly RouteStop[
     // The last few metres to a place are drawn, and counted with the paths.
     const kind = door ? 'path' : kindOf.get(e.line)!;
     length[kind] += e.len;
-    parts.push({ points: [g.nodes[e.a]!, g.nodes[e.b]!], kind });
+    parts.push({ points: [g.nodes[e.a]!, g.nodes[e.b]!], kind, ...(kind === 'path' ? {} : { street: e.line }) });
   }
   return { parts: chained(parts), length, joined: joined.map((k) => stops[k]!.id), missed: stops.filter((_, k) => !joined.includes(k)).map((s) => s.id) };
 }
 /** Farthest a place on a stop's edge is from the line it opens onto, and the least side that has one (m). Drawing tolerances. */
 const DOOR = 30, SIDE = 12;
 
-/** Pieces of one kind that meet end to end, as single lines. */
+/** Pieces of one kind, and on one street, that meet end to end, as single lines. */
 function chained(parts: GreenRoute['parts']): GreenRoute['parts'] {
-  const key = (p: Pt) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`, legs = new Map<string, number>(), out = parts.map((p) => ({ kind: p.kind, points: [...p.points] }));
+  const key = (p: Pt) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`, legs = new Map<string, number>(), out = parts.map((p) => ({ ...p, points: [...p.points] }));
   for (const p of parts) for (const q of [p.points[0]!, p.points[1]!]) legs.set(key(q), (legs.get(key(q)) ?? 0) + 1);
   for (let i = 0; i < out.length; i++) for (let again = true; again;) {
     again = false;
     for (let j = i + 1; j < out.length; j++) {
       const a = out[i]!, b = out[j]!;
-      if (a.kind !== b.kind) continue;
+      if (a.kind !== b.kind || a.street !== b.street) continue;
       for (const [ra, rb] of [[false, false], [false, true], [true, false], [true, true]] as const) {
         const x = ra ? [...a.points].reverse() : a.points, y = rb ? [...b.points].reverse() : b.points, k = key(y[0]!);
         if (key(x[x.length - 1]!) !== k || legs.get(k) !== 2) continue;

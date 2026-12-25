@@ -1400,6 +1400,13 @@ try {
       check(/green route joins \d+ places/.test(panel) && !(await pg.getByTestId('route-missed').count()), 'one green route joins every place');
       await pg.getByTestId('route-show').uncheck();
       check(!(await pg.getByTestId('route-show').isChecked()), 'the green route can be hidden');
+      const beside = Number(await pg.getByTestId('route-paths').getAttribute('data-metres'));
+      check(beside > 100, `paths run beside streets along the green route and main streets (${beside} m)`);
+      const lotsNow = await pg.getByTestId('results-strip').innerText();
+      await pg.getByTestId('route-paths-on').uncheck();
+      check((await pg.getByTestId('route-paths').count()) === 0 && (await pg.getByTestId('results-strip').innerText()) === lotsNow, 'paths beside streets can be turned off, and no lot changes');
+      await pg.getByTestId('route-paths-on').check();
+      await pg.getByTestId('route-paths').waitFor();
       check(/trail of .* round the stormwater pond/.test(panel), 'a trail runs round the pond');
       await pg.getByTestId('route-show').check();
       await pg.screenshot({ path: `${SHOTS}/centres-square.png` });

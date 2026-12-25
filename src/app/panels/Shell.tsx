@@ -38,7 +38,7 @@ import { SurveyCheckPanel } from './SurveyPanels.tsx';
 import { designReview } from '../designReview.ts';
 import { planCentres, walkScore } from '../centres.ts';
 import { planParks } from '../parksPlan.ts';
-import { LAND_LABELS, landFill, pavementFill } from '../drawSub.ts';
+import { LAND_LABELS, landFill, pathFill, pavementFill } from '../drawSub.ts';
 import { colours } from '../theme.ts';
 import { RIRO_ONLY_NOTE, riroOnly, SINGLE_ACCESS_NOTE, singleAccess } from '../access.ts';
 
@@ -593,7 +593,7 @@ export function Legend() {
           {mode === 'subdivision' && show.showHouses && doc.streets.length > 0 && <p className="muted small" data-testid="legend-streets">Closer in, streets show {sw(pavementFill(C))} pavement and {sw('var(--fill-walk)')} sidewalk. Ring with a dot: street light. Circle (H): fire hydrant. Square (T): transformer.</p>}
           {fabric?.placed?.some((b) => b.town || b.flats || b.shops || b.plan) && <p className="muted small" data-testid="legend-doors">Solid triangle: principal entrance.{fabric.placed.some((b) => b.flats) && ' Outlined triangle: secondary entrance. Arrow pointing out: exit only. Pair of small triangles: service double doors.'}</p>}
           {(fabric?.parkPlanting || fabric?.placed?.some((b) => b.land)) && <p className="muted small" data-testid="legend-trees">Trees: circle for shade, star for evergreen, rose for flowering. Dashed rings: berm.</p>}
-          {show.showGreenRoute && planParks(doc, useStore.getState().sub.roads, fabric)?.route && <p className="muted small" data-testid="legend-route">Green line: green route, solid on paths and through parks, dashed along streets.</p>}
+          {show.showGreenRoute && planParks(doc, useStore.getState().sub.roads, fabric)?.route && <p className="muted small" data-testid="legend-route">Green line: green route, solid on paths and through parks, dashed along streets with no path.{show.showHouses && doc.streetDesign.paths && <> Closer in, {sw(pathFill(C))} is the walking and cycling path beside a street, with outlines where it crosses.</>}</p>}
           {fabric?.lots.some((l) => l.review) && <p className="muted small">Blue dashes: lot to review.</p>}
           {colour === 'status' && <p className="muted small">Plain: passes. One hatch: flex. Cross-hatch: relief.</p>}
           <h3>On the plan</h3>

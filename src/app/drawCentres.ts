@@ -1,5 +1,5 @@
 /** The part of the streets and paths within the walk of a centre, as a soft band under the markers. */
-import type { Pt } from '../geometry/index.ts';
+import type { Polygon, Pt } from '../geometry/index.ts';
 import { worldToScreen } from './draw.ts';
 import type { View } from './store.ts';
 
@@ -16,9 +16,22 @@ export function drawWalkArea(g: CanvasRenderingContext2D, lines: readonly (reado
   g.restore();
 }
 
-const ROUTE = '#1f7a4a';
-/** The green route: one continuous line, solid through parks and along paths, dashed where it follows a street. */
-export function drawGreenRoute(g: CanvasRenderingContext2D, parts: readonly { points: readonly Pt[]; kind: string }[], v: View, halo: string) {
+export const ROUTE = '#1f7a4a';
+/** The green route: one continuous line, solid through parks and along paths, dashed where it follows a street with no path of its own.
+ * Close in, where the paths beside streets are drawn, `row` is the street land: those paths carry the route there, and the line stops at the street. */
+export function drawGreenRoute(g: CanvasRenderingContext2D, parts: readonly { points: readonly Pt[]; kind: string; street?: string }[], v: View, halo: string, row?: readonly Polygon[]) {
+  if (row) {
+    drawGreenRoute(g, parts.filter((p) => p.kind !== 'path'), v, halo);
+    g.save();
+    g.beginPath();
+    g.rect(-1e5, -1e5, 2e5, 2e5);
+    for (const p of row) for (const r of [p.outer, ...p.holes]) { r.forEach((q, i) => { const s = worldToScreen(q, v); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.closePath(); }
+    g.clip('evenodd');
+    drawGreenRoute(g, parts.filter((p) => p.kind === 'path' && p.street === undefined), v, halo);
+    g.restore();
+    return;
+  }
+  if (!parts.length) return;
   g.save();
   g.lineCap = 'round'; g.lineJoin = 'round';
   const wide = Math.max(2.5, Math.min(6, 3 * v.scale)), trace = (on: (k: string) => boolean) => {

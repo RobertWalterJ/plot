@@ -291,9 +291,11 @@ Applies to sites of 16 ha or more on new projects, or where the person switches 
 5. **Paths to the centre and parks:** a 6 m walkway is cut between two lots where the homes on at least 0.8 ha of land each walk at least 60 m less. On a site planned as a neighbourhood a block over 200 m also takes one (Ottawa's guideline is 150 to 250 m), and a walkway may be up to 120 m long.
    **Round a pond:** one trail runs just inside the edge of the pond's block and out to the streets beside it. The pond's grading is not checked against it.
 6. **Green route:** starts at the largest park and joins the nearest place not yet joined, along the network. A metre of path counts as 0.6 and a metre of main street as 1.5, so it prefers parks and quiet streets. It is a good short route, not the shortest possible. A place it cannot reach is named.
-7. **Parkland:** the pond, walkways and natural land are never counted.
+7. **Paths beside streets:** along the green route and the whole of each main street, a shared walking and cycling path takes the place of the sidewalk on one side. It is 3.0 m wide (Richmond Hill and Vaughan both use that) with at least 2.0 m planted between it and the curb. The right-of-way, the pavement width and the other sidewalk stay as they are, so no lot changes. Where the side is too narrow the pavement moves over, as in Richmond Hill's drawing C-2, but not beside a lay-by. The path takes the side with fewer driveways, and the person can move it. Streets that already have cycle tracks keep them. Where there is no room, Plot says how much more right-of-way is needed. Code: `src/principles/{streetSection,streetPlan}.ts`, `src/app/streetModel.ts`.
+   Example: Toronto's 16.5 m local street has 5.3 m on its wider side and 3.2 m on the other. A path needs 0.5 + 3.0 + 2.0 = 5.5 m, and the other side has nothing to spare beside its sidewalk, so the street needs 0.2 m more.
+8. **Parkland:** the pond, walkways and natural land are never counted.
 
-**Limits:** the route stops at the site edge unless a pedestrian access point is set there. Crossings, slopes and the parks outside the site are not counted. The weights and savings are Plot settings, not published values.
+**Limits:** the route stops at the site edge unless a pedestrian access point is set there. Crossings, slopes and the parks outside the site are not counted. The weights and savings are Plot settings, not published values. The 2.0 m planted strip is a suggestion. Sight lines at driveways, signals and markings at crossings, and which cycling facility suits each street's traffic are not checked.
 
 ## 16. Runoff, and cut and fill
 

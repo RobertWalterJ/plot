@@ -6,11 +6,11 @@
 import { housesOf } from '../principles/houses.ts';
 import { sectionOf, serviceRules } from '../principles/siteServices.ts';
 import { streetPlan, type StreetPlan } from '../principles/streetPlan.ts';
-import { curbRadius, STREET_DEFAULTS, streetRules, streetSection, type StreetSection } from '../principles/streetSection.ts';
+import { curbRadius, STREET_DEFAULTS, streetRules, streetSection, withPath, type StreetSection } from '../principles/streetSection.ts';
 import { roomAtCorner, roomInCircle, type Truck } from '../principles/truckTurns.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
-import type { Polygon, Pt } from '../geometry/index.ts';
+import { closestOnSegment, type Polygon, type Pt } from '../geometry/index.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { DEFAULTS } from './defaults.ts';
 import { defaultPresetIds, type Doc } from './docmodel.ts';
@@ -32,20 +32,51 @@ export function curbOf(doc: StreetDoc, road: { roadClass: string; width: number 
   return { boulevard: Math.min(s.a.boulevard, s.b.boulevard), arterial: existing ? null : externalClassOf(road.roadClass) === 'arterial' };
 }
 
+/** A line a walking and cycling path should follow, and the street it runs along, if any. */
+export interface StreetWay { points: readonly Pt[]; street?: string }
+/** What a path finds on a street it should follow: room for a path, cycle tracks already in its cross-section, or too little width. */
+export interface RouteStreet { id: string; roadClass: string; width: number; /** Metres of it the path should follow. */ length: number; kind: 'path' | 'cycle' | 'short'; /** Extra right-of-way needed (m). */ short: number; section: StreetSection }
+export interface RouteStreets { streets: Map<string, RouteStreet>; /** Path width (m) and whose it is. */ width: number; source: { text: string; url?: string; basis: 'guideline' | 'set' | 'suggestion' } }
+
+let found: { key: unknown[]; out: RouteStreets } | null = null;
+/** The streets a path should follow, and which of them take it within their right-of-way. */
+export function routeStreets(doc: StreetDoc, roads: RoadResult, fabric: FabricResult | null, ways: readonly StreetWay[] | null | undefined): RouteStreets | null {
+  if (!ways?.length || !doc.streetDesign.paths) return null;
+  const rules = loadCombined(defaultPresetIds(doc)), key = [roads, fabric, ways, doc.streetDesign, doc.principles.planting, doc.principles.services, rules];
+  if (found && key.every((k, i) => k === found!.key[i])) return found.out;
+  const { value, source } = streetRules(rules, doc.streetDesign.values), streets = new Map<string, RouteStreet>(), near = (p: Pt, line: readonly Pt[], d: number) => line.some((a, i) => i > 0 && closestOnSegment(p, line[i - 1]!, a).dist < d);
+  const bays = (fabric?.placed ?? []).flatMap((b) => (b.flats?.pickup?.street ? [b.flats.pickup.aisle.outer[0]!] : []));
+  for (const p of ways) {
+    const road = p.street === undefined ? undefined : roads.roads.find((r) => r.id === p.street);
+    if (!road) continue;
+    const had = streets.get(road.id), length = p.points.reduce((s, q, i) => s + (i ? Math.hypot(q.x - p.points[i - 1]!.x, q.y - p.points[i - 1]!.y) : 0), 0);
+    if (had) { had.length = Math.min(road.length, had.length + length); continue; }
+    const own = sectionFor(doc, road.roadClass, road.width), base = { id: road.id, roadClass: road.roadClass, width: road.width, length };
+    if (own.a.cycle || own.b.cycle) { streets.set(road.id, { ...base, kind: 'cycle', short: 0, section: own }); continue; }
+    // The curb a lay-by is built against stays where it is.
+    const fit = withPath(own, value['path.width'], value['path.strip'], !bays.some((q) => near(q, road.centreline, road.width / 2 + 6)));
+    streets.set(road.id, 'section' in fit ? { ...base, kind: 'path', short: 0, section: fit.section } : { ...base, kind: 'short', short: fit.short, section: own });
+  }
+  found = { key, out: { streets, width: value['path.width'], source: source['path.width'] } };
+  return found.out;
+}
+
 let kept: { key: unknown[]; plan: StreetPlan } | null = null;
-export function streetPlanOf(doc: StreetDoc, roads: RoadResult, fabric: FabricResult | null): StreetPlan {
-  const rules = loadCombined(defaultPresetIds(doc)), key = [roads, fabric, doc.streetDesign, doc.principles.planting, doc.principles.services, rules];
+export function streetPlanOf(doc: StreetDoc, roads: RoadResult, fabric: FabricResult | null, ways: readonly StreetWay[] | null = null): StreetPlan {
+  const rules = loadCombined(defaultPresetIds(doc)), key = [roads, fabric, ways, doc.streetDesign, doc.principles.planting, doc.principles.services, rules];
   if (kept && key.every((k, i) => k === kept!.key[i])) return kept.plan;
   const lots = fabric?.lots ?? [], land = [...(fabric?.remnants ?? []), ...(fabric?.placed ?? [])], of = (uses: readonly LandUse[]): Polygon[] => land.filter((r) => r.use && uses.includes(r.use)).map((r) => r.polygon);
   const drives = [...housesOf(lots).houses.flatMap((h) => (h.driveway ? [h.driveway] : [])), ...(fabric?.lanes ?? []).flatMap((l) => l.polygon), ...(fabric?.placed ?? []).flatMap((b) => [b.town, b.plan, b.shops, b.flats].flatMap((x) => x?.parking ?? []))];
   const homes = lots.flatMap((l): Pt[] => { const f = l.lines.find((x) => x.role === 'front'); return f ? [{ x: (f.a.x + f.b.x) / 2, y: (f.a.y + f.b.y) / 2 }] : []; });
   const shoulder = rules.rules.has('road.culdesac.transition.radius.curb') ? resolveIfApplicable(rules, 'road.culdesac.transition.radius.curb')?.value : undefined;
+  const along = routeStreets(doc, roads, fabric, ways)?.streets, section = (r: { id: string; roadClass: string; width: number }) => { const s = along?.get(r.id); return s?.kind === 'path' ? s.section : sectionFor(doc, r.roadClass, r.width); };
   const plan = streetPlan({
-    streets: roads.roads.map((r) => ({ id: r.id, roadClass: r.roadClass, centreline: r.centreline, section: sectionFor(doc, r.roadClass, r.width), flip: !!doc.streetDesign.flip[r.id] })),
+    streets: roads.roads.map((r) => ({ id: r.id, roadClass: r.roadClass, centreline: r.centreline, section: section(r), flip: !!doc.streetDesign.flip[r.id] })),
     row: roads.row, bulbs: roads.bulbs, junctions: roads.junctions, curb: (a, b) => curbRadius(rules, a, b).value,
     shoulder: shoulder ?? resolveIfApplicable(STREET_DEFAULTS, 'design.street.corner.radius')!.value,
     laybys: (fabric?.placed ?? []).flatMap((b) => { const k = b.flats?.pickup; return k?.street ? [{ ...k.street, aisle: k.aisle }] : []; }),
     drives, homes, busy: of(BUSY), quiet: of(QUIET), value: streetRules(rules, doc.streetDesign.values).value,
+    ...(along ? { route: ways! } : {}),
   });
   kept = { key, plan };
   return plan;
