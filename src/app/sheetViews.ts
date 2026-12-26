@@ -6,8 +6,12 @@
  * Export panel ask for the same sheet) rather than moved to a worker.
  */
 import { legendDrawing, planOnly } from '../drafting/plainSheet.ts';
-import { STYLE_DRAFT, STYLE_REGISTERED, STYLE_SITE } from '../drafting/styles.ts';
+import { STYLE_BLOCK, STYLE_DRAFT, STYLE_REGISTERED, STYLE_SITE } from '../drafting/styles.ts';
 import type { Drawing } from '../drafting/drawing.ts';
+import { buildBlockPlanSheet, blockUse } from '../drafting/blockPlanSheet.ts';
+import { phaseNotes } from '../principles/blockPlan.ts';
+import { blockPlanOf } from './blockPlanOf.ts';
+import { placeholderStreetName } from '../drafting/subdivisionPlan.ts';
 import { buildDraftPlanSheet } from '../drafting/draftPlanSheet.ts';
 import { buildRegisteredPlanSheet } from '../drafting/registeredPlanSheet.ts';
 import { buildSitePlanSheet, type StatRow } from '../drafting/sitePlanSheet.ts';
@@ -33,7 +37,7 @@ export interface FormalSheet {
 }
 export interface FormalSheetError { error: string }
 
-const FILE_BASE: Partial<Record<ViewId, string>> = { 'draft-plan': 'plot-draft-plan-sheet', 'registered-plan': 'plot-registered-plan-sheet', 'site-plan': 'plot-site-plan-sheet' };
+const FILE_BASE: Partial<Record<ViewId, string>> = { 'block-plan': 'plot-block-plan-sheet', 'draft-plan': 'plot-draft-plan-sheet', 'registered-plan': 'plot-registered-plan-sheet', 'site-plan': 'plot-site-plan-sheet' };
 
 const mm = (n: number) => String(Math.round(n));
 const at = (o: SheetOptions, i: { sheet?: string; sheetMm: { w: number; h: number }; scale: number }) =>
@@ -53,6 +57,19 @@ function make(viewId: ViewId, src: ExportSource, s: ExportSettings, o: SheetOpti
   const t = titleFields(s.title), plain = !o.fullSheet;
   if (src.mode === 'subdivision') {
     const lots = lotResultOf(src.fabric);
+    if (viewId === 'block-plan') {
+      const ph = src.phasing, plan = blockPlanOf(src.site, src.roads, src.fabric, ph?.phases ?? [], ph?.future ?? [], ph?.circle ?? (() => null));
+      const notes = phaseNotes(plan, (id) => placeholderStreetName(src.roads.roads.findIndex((r) => r.id === id)).replace('STREET', 'Street'));
+      const r = buildBlockPlanSheet({ plain, site: src.site, plan, roads: src.roads, lots: src.fabric.lots, notes, colourByUse: o.colourByUse, surveyNotes: src.surveyNotes, title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet } });
+      return {
+        drawing: r.drawing, screen: planOnly(r.drawing), key: legendDrawing(r.info.key, STYLE_BLOCK), viewId, summary: at(o, r.info),
+        facts: [
+          { id: 'phases', title: 'Phases', head: r.info.phaseRows[0], rows: r.info.phaseRows.slice(1) },
+          ...(notes.length ? [{ id: 'phase-notes', title: 'Phase notes', rows: notes.map((n) => [n]) }] : []),
+          { id: 'blocks', title: 'Blocks', head: ['Block', 'Use', 'Area', 'Homes'], rows: plan.blocks.map((b) => [String(b.number), blockUse(b), m2(b.area), b.homes === null ? 'Not set' : b.homes ? `${b.homes}${b.range ? ` (${b.range[0]} to ${b.range[1]})` : ''}` : '']) },
+        ],
+      };
+    }
     if (viewId === 'draft-plan') {
       const r = buildDraftPlanSheet({
         plain, site: src.site, roads: src.roads, lots, walkways: src.fabric.walkways, lanes: src.fabric.lanes, openSpace: src.fabric.openSpace,
@@ -99,7 +116,7 @@ let last: { key: unknown[]; value: FormalSheet | FormalSheetError } | undefined;
 export function formalSheet(viewId: ViewId, src: ExportSource | null, s: ExportSettings, o: SheetOptions): FormalSheet | FormalSheetError | null {
   if (viewId === 'mockup' || !src) return null;
   // The site polygon and label map are rebuilt on every call, so key on the results derived from them.
-  const parts = src.mode === 'subdivision' ? [src.roads, src.fabric, JSON.stringify(src.typologyLabels)] : [src.layout];
+  const parts = src.mode === 'subdivision' ? [src.roads, src.fabric, JSON.stringify(src.typologyLabels), src.phasing?.key ?? ''] : [src.layout];
   const key = [viewId, s, o, JSON.stringify(src.surveyNotes ?? []), ...parts];
   if (last && last.key.length === key.length && last.key.every((k, i) => k === key[i])) return last.value;
   let value: FormalSheet | FormalSheetError;

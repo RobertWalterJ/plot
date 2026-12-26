@@ -8,6 +8,8 @@ export interface SheetOptions {
   purposeLabels: boolean;
   /** Draft plan: the lot and block table. */
   lotTable: boolean;
+  /** Block plan: colour by land use where phases are drawn (without phases it always is). */
+  colourByUse: boolean;
   /** Site plan of a subdivision: the block it shows (id), or '' for the first one laid out. */
   siteBlock: string;
   /** Site plan: statistics layout. */
@@ -17,5 +19,5 @@ export interface SheetOptions {
 }
 
 export const defaultSheetOptions = (): SheetOptions => ({
-  fullSheet: false, lroDivision: '', siteBlock: '', purposeLabels: false, lotTable: false, statsPreset: 'default', hamiltonNotes: false,
+  fullSheet: false, lroDivision: '', colourByUse: false, siteBlock: '', purposeLabels: false, lotTable: false, statsPreset: 'default', hamiltonNotes: false,
 });

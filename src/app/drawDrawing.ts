@@ -1,7 +1,7 @@
 import type { Drawing, Entity } from '../drafting/drawing.ts';
 import { worldToScreen } from './draw.ts';
 import type { View } from './store.ts';
-import { colours } from './theme.ts';
+import { colours, resolvedTheme } from './theme.ts';
 
 const DASH: Record<string, number[]> = { CONTINUOUS: [], DASHED: [6, 3], CENTER: [12, 3, 3, 3] };
 
@@ -24,6 +24,20 @@ export function drawDrawing(g: CanvasRenderingContext2D, d: Drawing, v: View, op
     g.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
     g.restore();
   }
+  // Coloured areas lie under the lines; on a dark surface they are fainter, so that the lines and words still read.
+  const light = opts.paper || resolvedTheme() !== 'dark';
+  const paint = (over: number | undefined) => {
+    for (const f of d.fills ?? []) {
+      if (f.over !== over) continue;
+      g.save();
+      g.globalAlpha = light || over !== undefined ? 1 : 0.35;
+      g.beginPath();
+      for (const r of [f.polygon.outer, ...(f.polygon.holes ?? [])]) { r.forEach((p, i) => { const q = worldToScreen(p, v); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.closePath(); }
+      g.fillStyle = over === undefined || light ? f.color : C.bg; g.fill('evenodd');
+      g.restore();
+    }
+  };
+  paint(undefined);
   const layers = new Map(d.layers.map((l) => [l.name, l]));
   g.save();
   g.strokeStyle = ink;
@@ -35,7 +49,9 @@ export function drawDrawing(g: CanvasRenderingContext2D, d: Drawing, v: View, op
     g.setLineDash(DASH[l?.linetype ?? 'CONTINUOUS'] ?? []);
     g.lineWidth = pxPerMm > 0 ? Math.min(4, Math.max(0.6, (l?.weight ?? 0.25) * pxPerMm)) : 1;
   };
-  for (const e of d.entities) {
+  const covers = new Set((d.fills ?? []).map((f) => f.over));
+  for (const [i, e] of d.entities.entries()) {
+    if (covers.has(i)) paint(i);
     style(e);
     if (e.kind === 'polyline') {
       if (e.points.length < 2) continue;

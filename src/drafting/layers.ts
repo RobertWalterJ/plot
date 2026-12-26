@@ -13,6 +13,7 @@ export type LayerKey =
   | 'dims' | 'tables' | 'titleBlock' | 'north'
   // Formal sheets (draft plan, registered plan, site plan)
   | 'frame' | 'bearings' | 'keyPlan' | 'legend' | 'notes' | 'features' | 'contours' | 'existingRoad' | 'reserves' | 'daylight'
+  | 'phases' | 'phaseLabels' | 'temporary' | 'accesses'
   | 'adjacent' | 'monuments' | 'limitPoints' | 'stamp'
   | 'setbacks' | 'buildings' | 'hatchBuilding' | 'hatchPlanting' | 'entrances' | 'driveways' | 'sidewalks' | 'fireRoute';
 
@@ -58,6 +59,10 @@ export const DEFAULT_LAYERS: LayerMap = {
   adjacent: { name: 'C-ADJN', color: GREY, linetype: 'CONTINUOUS', description: 'Adjoining lands and their existing uses' },
   monuments: { name: 'C-PROP-MNMT', color: WHITE, linetype: 'CONTINUOUS', description: 'Monument symbols' },
   limitPoints: { name: 'C-PROP-PNTS', color: WHITE, linetype: 'CONTINUOUS', description: 'Ends of measured limits: plan points, not monuments' },
+  phases: { name: 'C-PHAS', color: RED, linetype: 'DASHED', description: 'Phase limits' },
+  phaseLabels: { name: 'C-PHAS-IDEN', color: RED, linetype: 'CONTINUOUS', description: 'Phase names and areas' },
+  temporary: { name: 'C-ROAD-TEMP', color: ORANGE, linetype: 'DASHED', description: 'Temporary turning circles and the lots held for them' },
+  accesses: { name: 'C-ROAD-ACCS', color: RED, linetype: 'CONTINUOUS', description: 'Site accesses' },
   stamp: { name: 'C-ANNO-STMP', color: WHITE, linetype: 'DASHED', description: 'Municipal stamp area' },
   fireRoute: { name: 'C-FIRE-ROUT', color: RED, linetype: 'DASHED', description: 'Fire routes' },
   setbacks: { name: 'C-PROP-SETB', color: RED, linetype: 'CENTER', description: 'Setback lines' },

@@ -11,7 +11,7 @@ import type { StreetGround } from '../principles/streetGrade.ts';
 import { gradingRules } from './gradeRun.ts';
 import { create } from 'zustand';
 import type { Polygon, Pt, Ring } from '../geometry/index.ts';
-import { difference, intersection, polygon, polygonArea } from '../geometry/index.ts';
+import { difference, intersection, polygon, polygonArea, totalArea } from '../geometry/index.ts';
 import { simplify } from '../principles/hierarchy.ts';
 import type { ParkingResult } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
@@ -244,7 +244,7 @@ interface Store {
   /** Placing blocks of the brief by clicking: the list item, or one block already placed. */
   placingBlock: { item: string } | { block: string } | { lid: string } | { star: BlockUse } | null;
   /** The corners of a block being drawn, and the outline of one being reshaped. */
-  blockDraft: { use: BlockUse; points: Pt[] } | null;
+  blockDraft: { use: BlockUse; points: Pt[]; phase?: true } | null;
   liveBlock: { id: string; ring: Ring } | null;
   /** Custom rulesets, and a counter that changes when one in use changes (so generators rerun). */
   customs: CustomEntry[];
@@ -391,6 +391,11 @@ interface Store {
   updatePoint: (id: string, patch: Partial<Omit<PlanPoint, 'id'>>) => void;
   removePoint: (id: string) => void;
   startBlock: (use: BlockUse) => void;
+  /** Phase areas: drawn like a block, listed in building order. */
+  startPhase: () => void;
+  updatePhase: (id: string, patch: { name?: string }) => void;
+  movePhase: (id: string, by: -1 | 1) => void;
+  removePhase: (id: string) => void;
   addBlockPoint: (p: Pt) => void;
   finishBlock: () => void;
   cancelBlock: () => void;
@@ -807,12 +812,30 @@ export const useStore = create<Store>((set, get) => ({
   updatePoint: (id, patch) => putPoints(get, set, 'Preferred location', get().doc.points.map((p) => (p.id === id ? { ...p, ...patch } : p)), !!(patch.at || patch.use), id),
   removePoint: (id) => putPoints(get, set, 'Remove preferred location', get().doc.points.filter((p) => p.id !== id), true),
   startBlock: (use) => set({ blockDraft: { use, points: [] }, placingBlock: null, placingStation: false, placingAccess: false, streetDraft: null, drawing: null, selection: {}, message: '' }),
+  startPhase: () => { get().startBlock('undecided'); set({ blockDraft: { use: 'undecided', points: [], phase: true } }); },
+  updatePhase: (id, patch) => get().run('Rename phase', { phases: get().doc.phases.map((p) => (p.id === id ? { ...p, ...patch } : p)) }, `phase:${id}`),
+  movePhase: (id, by) => {
+    const phases = [...get().doc.phases], i = phases.findIndex((p) => p.id === id), j = i + by;
+    if (i < 0 || j < 0 || j >= phases.length) return;
+    [phases[i], phases[j]] = [phases[j]!, phases[i]!];
+    get().run('Reorder phases', { phases }, `phase-order:${newId('k')}`);
+  },
+  removePhase: (id) => get().run('Remove phase', { phases: get().doc.phases.filter((p) => p.id !== id) }, `phase-remove:${id}`),
   addBlockPoint: (p) => set((s) => (s.blockDraft ? { blockDraft: { ...s.blockDraft, points: [...s.blockDraft.points, p] } } : {})),
   cancelBlock: () => set({ blockDraft: null }),
   finishBlock: () => {
     const { blockDraft, doc } = get();
     if (!blockDraft) return;
-    const points = blockDraft.points.filter((p, i, l) => !i || Math.hypot(p.x - l[i - 1]!.x, p.y - l[i - 1]!.y) > 1e-6), b = drawnBlock(doc, points, rowOf(doc));
+    const points = blockDraft.points.filter((p, i, l) => !i || Math.hypot(p.x - l[i - 1]!.x, p.y - l[i - 1]!.y) > 1e-6);
+    if (blockDraft.phase) {
+      set({ blockDraft: null });
+      if (points.length < 3 || totalArea(intersection([polygon(points)], [polygon(doc.boundary)])) < 1) { useUi.getState().showToast('A phase needs at least three corners and some of the site inside it.'); return; }
+      const used = new Set(doc.phases.map((p) => p.name));
+      let n = 1; while (used.has(`Phase ${n}`)) n++;
+      get().run('Draw phase', { phases: [...doc.phases, { id: newId('f'), name: `Phase ${n}`, ring: points }] }, `phase-draw:${newId('k')}`);
+      return;
+    }
+    const b = drawnBlock(doc, points, rowOf(doc));
     set({ blockDraft: null });
     if (typeof b === 'string') { useUi.getState().showToast(b); return; }
     const item = { id: newId('b'), use: blockDraft.use, count: 1, area: Math.round(polygonArea(polygon([...b.ring]))) }, id = newId('p');

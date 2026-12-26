@@ -676,6 +676,15 @@ export function Canvas() {
                 </>
               );
             })()}
+            {step === 3 && doc.phases.map((ph) => {
+              const pts = ph.ring.map((q) => worldToScreen(q, view)), top = pts.reduce((m, q) => (q.y < m.y || (q.y === m.y && q.x < m.x) ? q : m));
+              return (
+                <Group key={ph.id} listening={false}>
+                  <Line points={pts.flatMap((q) => [q.x, q.y])} closed stroke={INK} strokeWidth={2} dash={[14, 7]} />
+                  <Text x={top.x + 6} y={top.y + 6} text={ph.name} fontSize={14} fontStyle="bold" fontFamily='"Space Grotesk", sans-serif' fill={INK} />
+                </Group>
+              );
+            })}
             {blockDraft && (() => {
               const pts = [...blockDraft.points, ...(hover ? [hover.pt] : [])].map((q) => worldToScreen(q, view));
               return (

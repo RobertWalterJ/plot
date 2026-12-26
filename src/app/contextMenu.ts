@@ -109,6 +109,7 @@ export function planMenu(at: Pt): PlanMenu {
   }
   if (hasSite && doc.mode === 'subdivision') {
     items.push({ id: 'star', label: 'Put a star here', sub: POINT_USES.map((x) => ({ id: `star-${x}`, label: pointLabel({ use: x }), run: () => st().addPoint(x, at) })) });
+    items.push({ id: 'draw-phase', label: 'Draw a phase', run: () => st().startPhase() });
     items.push({ id: 'draw-block', label: 'Draw a block', sub: BLOCK_USES.map((x) => ({ id: `draw-${x}`, label: BLOCK_LABELS[x], run: () => st().startBlock(x) })) });
     if (doc.streets.some((s) => s.keep)) items.push({ id: 'redo-area', label: 'Redraw the streets in this area', run: () => st().redoArea(at) });
   }

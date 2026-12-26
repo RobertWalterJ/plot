@@ -17,6 +17,7 @@ import { More } from './More.tsx';
 import { ParamsPanel } from './ParamsPanel.tsx';
 import type { FabricResult } from '../subdivide.ts';
 import { BlocksPanel } from './BlocksPanel.tsx';
+import { PhasesPanel } from './PhasesPanel.tsx';
 import { PointsPanel } from './PointsPanel.tsx';
 import { CentresPanel } from './CentresPanel.tsx';
 import { ParksPanel } from './ParksPanel.tsx';
@@ -243,6 +244,7 @@ export function LayoutCard() {
               <ParksPanel />
               <PointsPanel />
               <BlocksPanel />
+              <PhasesPanel />
               <More id="layout-mix" label="Housing mix">
                 <HouseStyles />
                 <MixBar />

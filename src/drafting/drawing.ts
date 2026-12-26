@@ -48,6 +48,8 @@ export interface Drawing {
   page?: { w: number; h: number; margin: number };
   /** Set on a plain plan: how many entities, from the first, are the plan itself, and what they cover. */
   plan?: { entities: number; extents: Extents };
+  /** Areas coloured under the lines, on screen and in a PDF. CAD files get the outlines only. `over`: drawn over that many entities instead, as a clear ground for a label. */
+  fills?: { polygon: Polygon; color: string; over?: number }[];
 }
 
 export const emptyExtents = (): Extents => ({ min: { x: Infinity, y: Infinity }, max: { x: -Infinity, y: -Infinity } });

@@ -12,6 +12,7 @@ import { BLOCK_USES, type BlockUse } from '../principles/blocks.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { mainRowType } from '../principles/mainRows.ts';
 import { sanitiseBrief, sanitisePlanned, type BriefItem, type PlannedBlock } from './brief.ts';
+import { sanitisePhases, type PhaseArea } from '../principles/blockPlan.ts';
 import { sanitisePoints, type PlanPoint } from './planPoints.ts';
 import { intersection, polygon, polygonArea, totalArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { MixBasis, Typology } from '../generators/lots/index.ts';
@@ -218,6 +219,8 @@ export interface Doc {
   planned: PlannedBlock[];
   /** Starred points: about where the person wants parks, schools, the centre and other uses (planPoints.ts). */
   points: PlanPoint[];
+  /** Phase areas, in the order they are built (blockPlan.ts). Land in none is the last phase. */
+  phases: PhaseArea[];
   /** Homes near the site, outside it, that would use its shops: entered by the person for the shop estimate. */
   nearbyHomes: number;
   /** Everyday shop floor nearby, built or planned (m2). Null: not known, which is not the same as none. */
@@ -317,6 +320,7 @@ export const freshDoc = (): Doc => ({
   brief: [],
   planned: [],
   points: [],
+  phases: [],
   nearbyHomes: 0,
   nearbyShops: null,
   centres: { plan: 'auto', skip: [], centres: null, goal: null, at: null },
@@ -364,6 +368,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.brief = sanitiseBrief(r.brief);
   merged.planned = sanitisePlanned(r.planned);
   merged.points = sanitisePoints(r.points);
+  merged.phases = sanitisePhases(r.phases);
   merged.centres = cleanCentres(r.centres);
   merged.nearbyShops = typeof r.nearbyShops === 'number' && r.nearbyShops >= 0 ? r.nearbyShops : null;
   for (const [k, most] of [['shopShare', 100], ['shopTrade', 90]] as const) merged[k] = typeof r[k] === 'number' && r[k] >= 0 && r[k] <= most ? r[k] : null;

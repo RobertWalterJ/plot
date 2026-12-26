@@ -26,7 +26,7 @@ export interface TextStyle {
 }
 
 export interface SheetStyle {
-  id: 'draft' | 'registered' | 'site';
+  id: 'draft' | 'registered' | 'site' | 'block';
   /** Black on white only: every layer is forced to ACI 7. */
   monochrome: boolean;
   /** Margin line inset from the sheet edge (mm). */
@@ -77,6 +77,20 @@ export const STYLE_SITE: SheetStyle = {
     entrances: 0.35, tables: 0.25, titleBlock: 0.35, north: 0.25, keyPlan: 0.09, legend: 0.25, notes: 0.25, existingRoad: 0.25, stamp: 0.25,
   },
   linetypes: { siteBoundary: 'CENTER', setbacks: 'CENTER' },
+};
+
+/** Block plan: blocks and phases to read at a glance, so larger words than a draft plan and heavy phase lines. */
+export const STYLE_BLOCK: SheetStyle = {
+  id: 'block',
+  // The colour is in the areas; every line and word prints black.
+  monochrome: true,
+  marginMm: 10,
+  text: { title: 7, heading: 4, body: 2.5, number: 4, lotDetail: 2.3, street: 2.8, bearing: 1.8, note: 2 },
+  weights: {
+    siteBoundary: 0.8, phases: 0.7, phaseLabels: 0.35, temporary: 0.35, accesses: 0.35, roadRow: 0.25, roadCentre: 0.13, blocks: 0.35, openSpace: 0.35, walkways: 0.18, remnants: 0.25,
+    tables: 0.25, titleBlock: 0.35, north: 0.25, frame: 0.5, legend: 0.25, notes: 0.25, hatchPlanting: 0.09,
+  },
+  linetypes: { siteBoundary: 'CENTER', openSpace: 'CONTINUOUS' },
 };
 
 /** The layer standard with a sheet style's weights, linetypes and (for black-and-white sheets) colour applied. */

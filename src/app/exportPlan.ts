@@ -4,7 +4,8 @@
  * choices, build the drawing at the scale it will print at, and say whether
  * it fits the sheet.
  */
-import type { Polygon } from '../geometry/index.ts';
+import type { Polygon, Pt } from '../geometry/index.ts';
+import type { PhaseArea } from '../principles/blockPlan.ts';
 import { coordArea, type Drawing, type Extents, isEmptyExtents } from '../drafting/drawing.ts';
 import { buildSitePlan } from '../drafting/sitePlan.ts';
 import { subdivisionPlan, type LandUseSchedule } from '../drafting/subdivisionPlan.ts';
@@ -108,8 +109,11 @@ export function pickScale(
   return { scale: candidates[lo]!, fits: true };
 }
 
+/** What the block plan needs besides the layout. */
+export interface Phasing { phases: readonly PhaseArea[]; future: readonly Pt[]; circle: (roadClass: string) => number | null; key: string }
+
 export type ExportSource =
-  | { mode: 'subdivision'; site: Polygon; roads: RoadResult; fabric: FabricResult; typologyLabels: Record<string, string>; surveyNotes?: string[] }
+  | { mode: 'subdivision'; site: Polygon; roads: RoadResult; fabric: FabricResult; typologyLabels: Record<string, string>; surveyNotes?: string[]; phasing?: Phasing }
   | { mode: 'parking'; boundary: Polygon; layout: ParkingLayout; surveyNotes?: string[] };
 
 export interface ExportPlan {

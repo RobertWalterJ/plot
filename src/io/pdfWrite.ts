@@ -120,6 +120,14 @@ function renderPdf(drawing: Drawing, size: { w: number; h: number }, scale: numb
     c.push(`${f(margin * MM_TO_PT)} ${f(margin * MM_TO_PT)} ${f((size.w - 2 * margin) * MM_TO_PT)} ${f((size.h - 2 * margin) * MM_TO_PT)} re S`);
   }
 
+  const paint = (over?: number) => { for (const a of drawing.fills ?? []) {
+    if (a.over !== over) continue;
+    const rgb = [1, 3, 5].map((i) => f(parseInt(a.color.slice(i, i + 2), 16) / 255)).join(' ');
+    c.push(`${rgb} rg ${[a.polygon.outer, ...(a.polygon.holes ?? [])].map((r) => `${r.map((p, i) => `${f(mapX(p.x))} ${f(mapY(p.y))} ${i ? 'l' : 'm'}`).join(' ')} h`).join(' ')} f*`);
+  } };
+  paint();
+  const covers = new Set((drawing.fills ?? []).map((a) => a.over));
+
   let lastStyle = '';
   const style = (e: Entity) => {
     const l = layers.get(e.layer);
@@ -133,7 +141,8 @@ function renderPdf(drawing: Drawing, size: { w: number; h: number }, scale: numb
     c.push(`${f(wt)} w ${f(r / 255)} ${f(g / 255)} ${f(b / 255)} RG ${f(r / 255)} ${f(g / 255)} ${f(b / 255)} rg [${dash}] 0 d`);
   };
 
-  for (const e of drawing.entities) {
+  for (const [i, e] of drawing.entities.entries()) {
+    if (covers.has(i)) { paint(i); lastStyle = ''; }
     style(e);
     switch (e.kind) {
       case 'polyline': {

@@ -52,6 +52,17 @@ function FullSheet({ what }: { what: string }) {
   return <label className="check"><input type="checkbox" checked={on} onChange={(e) => set({ fullSheet: e.target.checked })} data-testid="opt-full-sheet" /> Full sheet, with {what}</label>;
 }
 
+export function BlockPlanOptions() {
+  const on = useUi((s) => s.sheetOptions.colourByUse), set = useUi((s) => s.setSheetOptions), phases = useStore((s) => s.doc.phases.length);
+  return (
+    <div>
+      <FullSheet what="title block and tables" />
+      {phases > 0 && <label className="check"><input type="checkbox" checked={on} onChange={(e) => set({ colourByUse: e.target.checked })} data-testid="opt-colour-use" /> Colour by land use instead of phase</label>}
+      <SheetLine />
+    </div>
+  );
+}
+
 export function DraftPlanOptions() {
   const o = useUi((s) => s.sheetOptions);
   const set = useUi((s) => s.setSheetOptions);

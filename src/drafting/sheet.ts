@@ -45,6 +45,10 @@ export class Sheet {
 
   poly(key: LayerKey, points: readonly Pt[], closed: boolean): void { addPolyline(this.drawing, this.use(key), points, closed); }
   polygon(key: LayerKey, p: Polygon): void { addPolygon(this.drawing, this.use(key), p); }
+  /** Colour an area under the lines. */
+  fill(color: string, polygon: Polygon): void { (this.drawing.fills ??= []).push({ polygon, color }); }
+  /** A clear ground for a label, over the lines drawn so far. */
+  cover(color: string, polygon: Polygon): void { (this.drawing.fills ??= []).push({ polygon, color, over: this.drawing.entities.length }); }
   line(key: LayerKey, a: Pt, b: Pt): void { addLine(this.drawing, this.use(key), a, b); }
   circle(key: LayerKey, c: Pt, r: number, filled = false): void { addCircle(this.drawing, this.use(key), c, r, filled); }
   text(key: LayerKey, at: Pt, text: string, height: number, o: { rotation?: number; align?: TextAlign } = {}): void {

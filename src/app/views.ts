@@ -9,9 +9,9 @@ import type { EditorMode } from './docmodel.ts';
 import { MockupOptions } from './panels/MockupOptions.tsx';
 import { drawGradingView } from './gradingView.ts';
 import { GradingOptions } from './panels/GradingPanels.tsx';
-import { DraftPlanOptions, RegisteredPlanOptions, SitePlanOptions } from './panels/SheetOptionsPanels.tsx';
+import { BlockPlanOptions, DraftPlanOptions, RegisteredPlanOptions, SitePlanOptions } from './panels/SheetOptionsPanels.tsx';
 
-export type ViewId = 'mockup' | 'draft-plan' | 'registered-plan' | 'site-plan' | 'grading';
+export type ViewId = 'mockup' | 'block-plan' | 'draft-plan' | 'registered-plan' | 'site-plan' | 'grading';
 
 export interface ViewDrawContext {
   g: CanvasRenderingContext2D;
@@ -47,6 +47,7 @@ export interface ViewDef {
 
 export const VIEWS: ViewDef[] = [
   { id: 'mockup', label: 'Mock-up', description: 'Coloured blocks, lots and streets as they are laid out now.', modes: ['parking', 'subdivision'], ready: true, Options: MockupOptions },
+  { id: 'block-plan', label: 'Block plan', description: 'Every block numbered with its use, area and homes, and the phases it is built in.', modes: ['subdivision'], ready: true, formal: true, replaces: true, Options: BlockPlanOptions },
   { id: 'draft-plan', label: 'Draft plan', description: 'The plan of subdivision as drafted, in black and white.', modes: ['subdivision'], ready: true, formal: true, replaces: true, Options: DraftPlanOptions },
   { id: 'registered-plan', label: 'Registered plan', description: 'Lots and blocks with their bearings and distances. Illustrative only, not a survey.', modes: ['subdivision'], ready: true, formal: true, replaces: true, Options: RegisteredPlanOptions },
   { id: 'site-plan', label: 'Site plan', description: 'One site or one block with its buildings, driveways, walkways, dimensions and statistics.', modes: ['parking', 'subdivision'], ready: true, formal: true, replaces: true, Options: SitePlanOptions },

@@ -550,7 +550,7 @@ try {
   check((await page.getByTestId('measure-bar').count()) === 0, 'measuring closes');
   await fullSheet(true);
 
-  for (const [id, base, texts] of [['draft-plan', 'plot-draft-plan-sheet', /DRAFT PLAN OF SUBDIVISION/], ['registered-plan', 'plot-registered-plan-sheet', /PLAN 66M-/]]) {
+  for (const [id, base, texts] of [['block-plan', 'plot-block-plan-sheet', /BLOCK PLAN/], ['draft-plan', 'plot-draft-plan-sheet', /DRAFT PLAN OF SUBDIVISION/], ['registered-plan', 'plot-registered-plan-sheet', /PLAN 66M-/]]) {
     if (id === 'registered-plan') { await page.getByTestId('view-registered-plan').click(); await page.getByTestId('opt-lro').selectOption('66'); } else await page.getByTestId(`view-${id}`).click();
     await sheetReady();
     check((await page.getByTestId(`view-${id}`).getAttribute('aria-pressed')) === 'true', `${id} is the active view`);
@@ -2005,6 +2005,21 @@ try {
     check(/star/.test(await pg.getByTestId('point-status').innerText()), 'and the panel says how near it is');
     check(four.planned.some((p) => p.id === park.id && p.keep), 'the drawn park stays');
     if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/kept-and-stars.png` });
+    // SPEC 6.9: a phase drawn over part of the site, its totals, and the block plan.
+    await pg.getByTestId('phase-draw').click(); at = await place();
+    for (const q of [inSite(0.45, 0.35), inSite(0.97, 0.35), inSite(0.97, 0.97), inSite(0.45, 0.97)]) { const c = at(q); await pg.mouse.click(c.x, c.y); await pg.waitForTimeout(450); }
+    await pg.keyboard.press('Enter'); await settled();
+    const cells = await pg.getByTestId('phase-totals').locator('tbody tr').evaluateAll((rows) => rows.map((r) => [...r.children].map((c) => c.textContent)));
+    const has = (v) => Number.parseFloat(v);
+    check(cells.map((r) => r[0]).join() === 'Phase 1,Later phase,Total', `a drawn phase and the land left make two phases (${cells.map((r) => r.join(' ')).join('; ')})`);
+    check(Math.abs(has(cells[0][1]) + has(cells[1][1]) - has(cells[2][1])) < 0.02 && has(cells[0][2]) + has(cells[1][2]) === has(cells[2][2]), 'their areas and homes add up');
+    check(Math.abs(has(cells[2][1]) - Math.abs(four.boundary.reduce((t, q, i) => { const r = four.boundary[(i + 1) % four.boundary.length]; return t + (q.x * r.y - r.x * q.y) / 2; }, 0)) / 10000) < 0.02, 'to the area of the site');
+    check(JSON.stringify((await saved()).streets) === JSON.stringify(four.streets), 'a phase changes nothing in the layout');
+    await pg.getByTestId('phase-plan').click(); await pg.getByTestId('sheet-line').waitFor();
+    check((await pg.getByTestId('view-block-plan').getAttribute('aria-pressed')) === 'true' && /mm at 1:/.test(await pg.getByTestId('sheet-line').innerText()), 'the block plan opens from the panel');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/block-plan.png` });
+    await pg.getByTestId('step-3').click(); await pg.getByRole('button', { name: 'Remove Phase 1' }).click();
+    check((await pg.getByTestId('phase-item').count()) === 0, 'a phase can be removed');
     check(errs.length === 0, `no page errors drawing blocks and stars (${errs.join('; ')})`);
     await ctx.close();
   }

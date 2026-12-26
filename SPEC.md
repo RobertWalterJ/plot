@@ -307,6 +307,18 @@ Three ways to say what stays or what goes where, from firm to general. Each work
 
 **Not built:** kept streets are not moved to improve the lots beside them, and nothing suggests that they should be.
 
+### 6.9 Block plan and phases (December 2026)
+
+The layout at the scale of blocks, for deciding structure and order before lots. Code: `src/principles/blockPlan.ts` (pure), `src/app/blockPlanOf.ts`, `src/drafting/blockPlanSheet.ts`, `src/app/panels/PhasesPanel.tsx`.
+
+- **Numbered blocks.** Every piece of the site is one numbered block or a street: lots between the same streets as one block, each park, pond, school, civic, mixed-use or other placed block, natural land, lanes, walkways, and land still to be allocated. Numbers run phase by phase, lots and building blocks before parks, lanes and walkways, north to south and west to east. The blocks and streets add up to the site; any difference is a row of its own in the table.
+- **Homes.** The homes on the plan, with a range beside them for a block of lots: the same frontage all in the widest, and all in the narrowest, house type on this plan. A block whose homes are not decided says "not set" and is never counted as none.
+- **Phases** (`Doc.phases`). The person draws an area for each phase; the list is the order of building, and land in no area is the last phase. An area is kept as drawn, so it holds when the layout changes. Whole lots and blocks go to the phase with most of their land. A street is built with the first phase that has a lot or building on it, and stops where the phase line crosses it; a line within 30 m of a junction is read as at the junction (a drawing tolerance, not a standard).
+- **What each phase needs.** Accesses open once it is built; streets that cannot be reached until a later phase; where a street stops, a temporary turning circle at the municipality's radius for that class of street, and the lots held until the street goes on. Where the standards in use give no radius, Plot says to ask the municipality and holds no lots.
+- **Sheet.** "Block plan" in Export: phases in colour (or land uses, always when there are no phases), parks and ponds in their own colour, phase limits dashed, accesses as arrows, turning circles dashed, held lots hatched. The full sheet adds the phase and block tables, notes and title block. DXF carries the outlines, not the colours.
+
+**Not built:** road widenings, 0.3 m reserves and daylight triangles are not numbered, since the layout does not make them yet. Phases are not proposed, and servicing order is not checked.
+
 ## 7. Lot fabric generator (`lot_fabric`)
 
 This is the heart of the subdivision side.

@@ -207,9 +207,9 @@ describe('views registry', () => {
   it('has every view ready, the formal ones marked and replacing the mock-up', () => {
     expect(viewById('mockup').ready).toBe(true);
     expect(VIEWS.filter((v) => !v.ready)).toEqual([]);
-    expect(VIEWS.filter((v) => v.formal && v.replaces).map((v) => v.id)).toEqual(['draft-plan', 'registered-plan', 'site-plan']);
+    expect(VIEWS.filter((v) => v.formal && v.replaces).map((v) => v.id)).toEqual(['block-plan', 'draft-plan', 'registered-plan', 'site-plan']);
     expect(viewsFor('parking').map((v) => v.id)).toEqual(['mockup', 'site-plan']);
-    expect(viewsFor('subdivision').map((v) => v.id)).toEqual(['mockup', 'draft-plan', 'registered-plan', 'site-plan']);
+    expect(viewsFor('subdivision').map((v) => v.id)).toEqual(['mockup', 'block-plan', 'draft-plan', 'registered-plan', 'site-plan']);
     expect(viewById('nope').id).toBe('mockup');
   });
   it('can render a Drawing model over the canvas', () => {
