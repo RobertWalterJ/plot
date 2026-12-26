@@ -3,7 +3,7 @@
  * one builds, the ways in, and the temporary turning circles where a street waits for a later phase. Lots are not drawn,
  * except those a turning circle holds back.
  */
-import { bounds, pointInPolygon, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
+import { bounds, difference, labelPoint, pointInPolygon, polygonArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { distanceToRing } from '../generators/roads/ends.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { BlockPlan, NumberedBlock } from '../principles/blockPlan.ts';
@@ -52,14 +52,15 @@ export function phaseTable(p: BlockPlan): string[][] {
 }
 
 /** Every line of a label inside the block, turned the way the block runs. */
-function labelIn(b: NumberedBlock, lines: { text: string; h: number }[]): { at: Pt; text: string; h: number; rotation: number }[] | null {
+function labelIn(b: NumberedBlock, lines: { text: string; h: number }[], hatched: readonly Polygon[]): { at: Pt; text: string; h: number; rotation: number }[] | null {
   const main = [...b.polygon].sort((x, y) => Math.abs(bounds(y.outer).maxX - bounds(y.outer).minX) - Math.abs(bounds(x.outer).maxX - bounds(x.outer).minX)).find((p) => pointInPolygon(b.label, p)) ?? b.polygon[0]!;
   const total = lines.reduce((s, l) => s + l.h * 1.6, 0);
-  for (const rotation of [0, longAxisRotation(main)]) {
+  // The block's own middle first, then a point clear of its edges and of any held lots.
+  for (const c of [b.label, labelPoint(hatched.length ? biggest(difference([main], hatched)) ?? main : main)]) for (const rotation of [0, longAxisRotation(main)]) {
     const r = (rotation * Math.PI) / 180, up = { x: -Math.sin(r), y: Math.cos(r) };
     let k = total / 2;
-    const out = lines.map((l) => { k -= l.h * 1.6; return { at: { x: b.label.x + up.x * (k + l.h * 0.3), y: b.label.y + up.y * (k + l.h * 0.3) }, text: l.text, h: l.h, rotation }; });
-    if (out.every((l) => textBox(l.at, l.text, l.h, l.rotation).every((q) => pointInPolygon(q, main)))) return out;
+    const out = lines.map((l) => { k -= l.h * 1.6; return { at: { x: c.x + up.x * (k + l.h * 0.3), y: c.y + up.y * (k + l.h * 0.3) }, text: l.text, h: l.h, rotation }; });
+    if (out.every((l) => textBox(l.at, l.text, l.h, l.rotation).every((q) => pointInPolygon(q, main) && !hatched.some((p) => pointInPolygon(q, p))))) return out;
   }
   return null;
 }
@@ -149,10 +150,11 @@ export function buildBlockPlanSheet(input: BlockPlanSheetInput): { drawing: Draw
   }
 
   // Block labels: as many lines as fit inside; a block too small for its number has it in the table only.
+  const held = new Set(plan.phases.flatMap((x) => x.stops.flatMap((q) => q.held))), hatched = input.lots.filter((l) => held.has(l.number)).map((l) => l.polygon);
   for (const b of plan.blocks) {
     const number = { text: String(b.number), h: hN }, use = { text: blockUse(b).toUpperCase(), h: hD }, area = { text: ha(b.area), h: hD }, count = homesLine(b), more = count ? [{ text: count, h: hD }] : [];
     const tries = [[number, use, area, ...more], [number, area, ...more], [number, area], [number], [{ ...number, h: hD }]];
-    const label = tries.reduce<ReturnType<typeof labelIn>>((got, t) => got ?? labelIn(b, t), null);
+    const label = tries.reduce<ReturnType<typeof labelIn>>((got, t) => got ?? labelIn(b, t, hatched), null);
     for (const l of label ?? []) { s.text('lotLabels', l.at, l.text, l.h, { rotation: l.rotation, align: 'center' }); room.take(textBox(l.at, l.text, l.h, l.rotation)); }
   }
   // Phase names, as near the middle of each phase as there is room.
@@ -200,4 +202,5 @@ export function buildBlockPlanSheet(input: BlockPlanSheetInput): { drawing: Draw
 }
 
 const boxAt = (at: Pt, w: number, h: number) => [{ x: at.x - w / 2, y: at.y - h * 0.45 }, { x: at.x + w / 2, y: at.y - h * 0.45 }, { x: at.x + w / 2, y: at.y + h * 1.45 }, { x: at.x - w / 2, y: at.y + h * 1.45 }] as const;
+const biggest = (ps: readonly Polygon[]) => [...ps].sort((a, b) => polygonArea(b) - polygonArea(a))[0];
 const size = (p: Polygon) => { const b = bounds(p.outer); return (b.maxX - b.minX) * (b.maxY - b.minY); };
