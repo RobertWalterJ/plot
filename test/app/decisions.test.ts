@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { centroid, pointInPolygon, polygon, pt, type Pt } from '../../src/geometry/index.ts';
 import { curvedStreets } from '../../src/app/pattern.ts';
-import { decisionOf } from '../../src/app/decisionMarks.ts';
+import { asDrawn, decisionOf } from '../../src/app/decisionMarks.ts';
 import { decisionNotes, decisionsOf, holdPreferred } from '../../src/app/decisions.ts';
 import { defaultPresetIds, migrateDoc, moveStreetNode, type Doc } from '../../src/app/docmodel.ts';
 import { loadCombined, roadClasses } from '../../src/app/rulesets.ts';
@@ -70,6 +70,17 @@ describe('setting a decision', () => {
     }
     st().undo();
     expect(state('a')).toBe('fixed');
+  });
+  it('does not count as a change to the layout, but any other change does', () => {
+    const was = st().doc.streets;
+    st().decide('street', 's', { state: 'preferred' });
+    st().decide('street', 's', { why: 'Views' });
+    expect(st().doc.streets).not.toBe(was);
+    expect(asDrawn(st().doc.streets)).toBe(was);
+    // The same streets loaded again are a new layout: the drawing was cleared and must be made again.
+    expect(asDrawn([...was])).not.toBe(was);
+    st().setStreetProps('s', { corner: 12 });
+    expect(asDrawn(st().doc.streets)).toBe(st().doc.streets);
   });
   it('moves a fixed block with its shape', () => {
     st().decide('block', 'p', { state: 'fixed' });

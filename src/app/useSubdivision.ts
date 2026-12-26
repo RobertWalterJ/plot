@@ -1,3 +1,4 @@
+import { asDrawn } from './decisionMarks.ts';
 import { useEffect, useMemo, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
 import { walk } from '../core/zones.ts';
@@ -25,8 +26,7 @@ export function useSubdivision() {
   const streets = liveStreets ?? doc.streets;
   const siteRules = doc.zones.rules;
   // Calling a street, a block or reserved land fixed, preferred or unknown moves nothing, so it does not redraw the plan.
-  const streetKey = useMemo(() => JSON.stringify(centrelinesOf(streets)), [streets]);
-  const landKey = useMemo(() => JSON.stringify(doc.openSpace.map((o) => [o.ring, o.use, o.source])), [doc.openSpace]);
+  const streetKey = asDrawn(streets), landKey = asDrawn(doc.openSpace);
 
   // Roads (and blocks).
   useEffect(() => {

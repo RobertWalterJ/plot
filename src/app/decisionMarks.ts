@@ -21,3 +21,9 @@ export function cleanMark(raw: Marked | null | undefined): Marked {
   const why = typeof raw?.why === 'string' ? raw.why.trim().slice(0, 200) : '';
   return { ...(raw?.mark === 'preferred' || raw?.mark === 'unknown' ? { mark: raw.mark } : {}), ...(why ? { why } : {}) };
 }
+
+/** Lists that differ from an earlier one only in how settled things are, by the list they came from. */
+const drawnAs = new WeakMap<object, object>();
+export const sameLayout = <T extends object>(next: T, was: T): T => { drawnAs.set(next, asDrawn(was)); return next; };
+/** The list the plan was drawn from: a decision makes a new list, but nothing in it has moved. */
+export const asDrawn = <T extends object>(list: T): T => (drawnAs.get(list) as T | undefined) ?? list;

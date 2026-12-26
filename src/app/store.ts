@@ -47,7 +47,7 @@ import {
   setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Principles, type Street,
 } from './docmodel.ts';
 import { insertNode, removeNode, setEdge } from './edges.ts';
-import { heldAfterEdit, withDecision, type Decision, type Marked } from './decisionMarks.ts';
+import { heldAfterEdit, sameLayout, withDecision, type Decision, type Marked } from './decisionMarks.ts';
 import type { DecisionKind } from './decisions.ts';
 import { useUi } from './uiStore.ts';
 import { loadCustoms, persistCustoms, type CustomEntry } from './customRulesets.ts';
@@ -865,9 +865,9 @@ export const useStore = create<Store>((set, get) => ({
       const { keep: _, mark: said, ...rest } = x as Marked & { keep?: boolean };
       return { ...rest, ...(said === 'unknown' ? { mark: said } : {}) } as T;
     });
-    if (kind === 'street') { get().run(label, { streets: put(doc.streets) }, key); return; }
+    if (kind === 'street') { get().run(label, { streets: sameLayout(put(doc.streets), doc.streets) }, key); return; }
     if (kind === 'point') { get().run(label, { points: mark(doc.points) }, key); return; }
-    if (kind === 'land') { get().run(label, { openSpace: mark(doc.openSpace) }, key); return; }
+    if (kind === 'land') { get().run(label, { openSpace: sameLayout(mark(doc.openSpace), doc.openSpace) }, key); return; }
     if (kind === 'access') { get().run(label, { accessPoints: mark(doc.accessPoints) }, key); return; }
     // A block the person has decided on is a line of its own in the block list, so the rest of its line can still move.
     const own = state && state !== 'open' ? splitBlock(doc, id, newId('b'), {}) : doc;
