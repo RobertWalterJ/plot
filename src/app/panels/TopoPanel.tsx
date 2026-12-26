@@ -46,17 +46,17 @@ function TopoDetails({ g }: { g: Ground }) {
       </label>
       <p className="muted small">Added to every elevation, as typed. Plot never converts a datum itself: use a published conversion or the surveyor{'\u2019'}s offset.</p>
       <label className="field"><span>File units</span>
-        <select value={g.fileUnits} onChange={(e) => patch('Ground units', { fileUnits: e.target.value as FileUnits }, 'ground-units')} data-testid="topo-units">
+        <select value={g.fileUnits} onChange={(e) => patch('Ground units', { fileUnits: e.target.value as FileUnits, placed: undefined }, 'ground-units')} data-testid="topo-units">
           {(Object.keys(UNIT_LABELS) as FileUnits[]).map((u) => <option key={u} value={u}>{UNIT_LABELS[u]}</option>)}
         </select>
       </label>
       {units && <p className="muted small">{units}</p>}
       <div className="row">
         <label className="field" style={{ flex: 1, marginBottom: 0 }}><span>Shift east (m)</span>
-          <input type="number" step="0.1" value={Number(g.shift.x.toFixed(3))} onChange={(e) => patch('Ground shift', { shift: { ...g.shift, x: num(e.target.value) } }, 'ground-shift-x')} data-testid="topo-shift-x" />
+          <input type="number" step="0.1" value={Number(g.shift.x.toFixed(3))} onChange={(e) => patch('Ground shift', { shift: { ...g.shift, x: num(e.target.value) }, placed: undefined }, 'ground-shift-x')} data-testid="topo-shift-x" />
         </label>
         <label className="field" style={{ flex: 1, marginBottom: 0 }}><span>Shift north (m)</span>
-          <input type="number" step="0.1" value={Number(g.shift.y.toFixed(3))} onChange={(e) => patch('Ground shift', { shift: { ...g.shift, y: num(e.target.value) } }, 'ground-shift-y')} data-testid="topo-shift-y" />
+          <input type="number" step="0.1" value={Number(g.shift.y.toFixed(3))} onChange={(e) => patch('Ground shift', { shift: { ...g.shift, y: num(e.target.value) }, placed: undefined }, 'ground-shift-y')} data-testid="topo-shift-y" />
         </label>
       </div>
       {rows.length > 0 && (

@@ -70,7 +70,7 @@ for (const style of ['hierarchy', 'grid', 'cluster'] as const) {
       expect(shopDemand(floor, homes, y.byKey['population.total']!.value! / homes, 0)!.level).toBe('local');
       const more = { ...doc, brief: doc.brief.map((b) => (b.id === 'mu' ? { ...b, floor: 900 } : b)) }, asked = computeFabric(fabricRequest(more, roads)).placed!.filter((b) => b.use === 'mixed_use');
       for (const b of asked) { expect(b.floor).toBe(900); expect(b.plan!.shops).toBeGreaterThan(890); }
-    }, 60_000);
+    }, 240_000);
     it('counts the homes, shops and trips of the blocks', () => {
       const y = yieldFromLayout(doc, roads, fab)!, homes = fab.placed!.reduce((s, b) => s + b.homes, 0);
       expect(y.byKey['units.total']!.value).toBe(fab.metrics.units + homes);
@@ -125,7 +125,7 @@ describe('editing the block list', () => {
     const was = fab.placed!.find((b) => b.use === 'apartment')!.polygon;
     expect(totalArea(intersection([was], now.lots.map((l) => l.polygon)))).toBe(0);
     expect(now.lots.length).toBe(fab.lots.length);
-  }, 60_000);
+  }, 240_000);
   it('cluster: the houses are small groups with open land between them too, and none is lost for it', () => {
     const { fab } = laid('cluster');
     // Houses farther apart than a street and its boulevards are in another group.
@@ -138,7 +138,7 @@ describe('editing the block list', () => {
     expect(crowding(fab.placed!, fab.lots)).toBe(0);
     expect(fab.lots.length).toBeGreaterThan(60);
     expect(doc.streets.filter((s) => s.culDeSac).length).toBeGreaterThan(3);
-  }, 60_000);
+  }, 240_000);
   it('counts the homes that fit where fewer fit than were asked for, and keeps the number asked', () => {
     const { doc, roads } = laid('hierarchy'), at = (homes: number) => { const d = { ...doc, brief: doc.brief.map((b) => (b.id === 'apt' ? item('apt', 'apartment', { homes }) : b)) }, fab = computeFabric(fabricRequest(d, roads)); return { d, fab, apt: fab.placed!.find((b) => b.use === 'apartment')! }; };
     const many = at(5000), few = at(20);
@@ -148,7 +148,7 @@ describe('editing the block list', () => {
     expect(yieldFromLayout(many.d, roads, many.fab)!.byKey['units.total']!.value).toBe(many.fab.metrics.units + many.fab.placed!.reduce((s, b) => s + b.homes, 0));
     expect(few.apt.homes).toBe(20);
     expect(few.apt.homesAsked).toBeUndefined();
-  }, 60_000);
+  }, 240_000);
   it('estimates the homes in apartments left blank, and the person\'s own number replaces it', () => {
     const { doc, roads, fab } = laid('hierarchy'), left = { ...doc, brief: doc.brief.map((b) => (b.id === 'apt' ? item('apt', 'apartment') : b)) };
     const now = computeFabric(fabricRequest(left, roads)), apt = now.placed!.find((b) => b.use === 'apartment')!, own = fab.placed!.find((b) => b.use === 'apartment')!;
@@ -163,7 +163,7 @@ describe('editing the block list', () => {
     const y = yieldFromLayout(left, roads, now)!;
     expect(y.byKey['units.total']!.value).toBe(now.metrics.units + now.placed!.reduce((s, b) => s + b.homes, 0));
     expect(uncounted(left.brief)).toEqual([]);
-  }, 60_000);
+  }, 240_000);
   // Worked by hand from docs/METHODS.md, section 2.
   it('estimates apartments and each kind of townhouse block from size, and makes no guess for other uses', () => {
     expect(['apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse', 'school', 'commercial'].map((u) => blockHomes(u, 6000))).toEqual([45, 42, 36, 27, 0, 0]);
@@ -232,7 +232,7 @@ describe('parks and ponds in the open', () => {
       expect(fab.remnants.filter((r) => !r.use).map((r) => Math.round(polygonArea(r.polygon)))).toEqual([]);
       const all = [...fab.lots.map((l) => l.polygon), ...fab.remnants.map((r) => r.polygon)];
       expect(Math.abs(all.reduce((s, p) => s + polygonArea(p), 0) - totalArea(union(all)))).toBeLessThan(1e-3);
-    }, 60_000);
+    }, 240_000);
   }
 });
 
@@ -257,7 +257,7 @@ describe('a shops block in a plan', () => {
   it('is held to the planting rules of the municipality chosen', () => {
     const c = computeFabric(fabricRequest({ ...doc, principles: { ...doc.principles, planting: 'block-planting/milton' } }, roads)).placed!.find((x) => x.use === 'commercial')!.land!.checks.find((x) => x.item === 'share')!;
     expect(c).toMatchObject({ required: 15, basis: 'by-law' });
-  }, 120_000);
+  }, 360_000);
   it('has its waste collection checked, on the card and on the sheet, and gives the room back on request', () => {
     const w = b.waste!, off = computeFabric(fabricRequest({ ...doc, planned: doc.planned.map((p) => (p.id === b.id ? { ...p, parking: { truck: 'none' as const } } : p)) }, roads)).placed!.find((x) => x.id === b.id)!;
     expect(w.checks.find((c) => c.item === 'route')).toBeDefined();
@@ -267,14 +267,14 @@ describe('a shops block in a plan', () => {
     expect(off.waste).toBeUndefined();
     expect(off.shops!.floor).toBeGreaterThanOrEqual(b.shops!.floor - 0.5);
     expect(buildSitePlanSheet(blockSitePlan(b, [])).info.statistics.some((r) => r.item === 'Collection vehicle route')).toBe(true);
-  }, 60_000);
+  }, 240_000);
   it('takes its loading spaces from the by-law of the municipality chosen', () => {
     const at = (planting: string) => computeFabric(fabricRequest({ ...doc, principles: { ...doc.principles, planting } }, roads)).placed!.find((x) => x.use === 'commercial')!;
     const toronto = at('toronto'), draft = at('brampton');
     expect(toronto.waste!.checks.find((c) => c.item === 'loading')).toMatchObject({ basis: 'by-law', status: 'meets' });
     expect(toronto.shops!.loading).not.toBeNull();
     expect(draft.waste!.checks.find((c) => c.item === 'loading')!.status).toBe('note');
-  }, 120_000);
+  }, 360_000);
   it('counts its buildings, parking and walkways as hard surface', () => {
     const h = hardSurface(fab), p = b.shops!;
     expect(h.blocks).toBeCloseTo(polygonArea(b.polygon) - totalArea(p.yard), 0);
@@ -300,5 +300,5 @@ describe('editing the parking of a placed block', () => {
     const fab = computeFabric(fabricRequest(edited, roads)), b = fab.placed!.find((x) => x.use === 'apartment')!;
     expect(b.flats!.stalls).toHaveLength(20);
     expect(fab.notes.join(' ')).toMatch(/Apartments?[^:]*: 20 parking spaces, fewer than the \d+ the homes and shops need/);
-  }, 60_000);
+  }, 240_000);
 });

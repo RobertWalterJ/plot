@@ -10,6 +10,8 @@
  * number: the offset is whatever the user types.
  */
 import type { Pt, Ring } from '../geometry/index.ts';
+import { makeGrid, sampleGrid } from '../terrain/grid.ts';
+import { crsToLocal, findCrs, getCrs, isGeoreferenced, localGeoref, localToCrs, transformPoint, type ProjectGeoref } from '../geo/crs.ts';
 import {
   guessLayerRole, readDxfSurvey, readGeoTiffDem, readPnezdCsv, surveyToTin, type Grid, type Survey, type SurveyBreakline, type SurveyContour,
   type SurveyPoint, type Tin, type TerrainWarning,
@@ -46,6 +48,10 @@ export interface Ground {
   fileUnits: FileUnits;
   /** Added to every x and y after the units factor: places the survey on the site. */
   shift: Pt;
+  /** Radians the file's coordinates are turned, counter-clockwise, before the shift: only where the project's north is not the map's. */
+  turn?: number;
+  /** How the file was put on the site: by its own map coordinates, because it already lay over it, or centred on it. */
+  placed?: 'coordinates' | 'overlap' | 'centred';
   roles: Record<string, GroundRole>;
 }
 
@@ -82,22 +88,28 @@ export function layerTable(g: Ground): LayerRow[] {
 
 const roleOf = (g: Ground, layer: string, counts: { points: number; breaklines: number; contours: number }): GroundRole => g.roles[layer] ?? autoRole(layer, counts);
 
+/** From the file's coordinates to the project's: units, turn, then shift. */
+export function placer(g: Pick<Ground, 'fileUnits' | 'turn' | 'shift'>): (p: Pt) => Pt {
+  const k = UNIT_FACTORS[g.fileUnits], c = Math.cos(g.turn ?? 0) * k, s = Math.sin(g.turn ?? 0) * k;
+  return (p) => ({ x: c * p.x - s * p.y + g.shift.x, y: s * p.x + c * p.y + g.shift.y });
+}
+
 /** Apply the role table, units, offset and shift: the survey as the surface will see it, in project metres. */
 export function groundSurvey(g: Ground): Survey | null {
   const s = g.survey;
   if (!s) return null;
   const k = UNIT_FACTORS[g.fileUnits];
-  const tx = (x: number) => x * k + g.shift.x, ty = (y: number) => y * k + g.shift.y, tz = (z: number) => z * k + g.verticalOffset;
+  const xy = placer(g), tz = (z: number) => z * k + g.verticalOffset;
   const table = new Map(layerTable(g).map((r) => [r.layer, r.role]));
   const role = (layer: string) => table.get(layer) ?? 'spot';
   const points: SurveyPoint[] = [];
   const breaklines: SurveyBreakline[] = [];
   const contours: SurveyContour[] = [];
-  for (const p of s.points) if (role(p.layer ?? 'Points') !== 'ignore') points.push({ ...p, x: tx(p.x), y: ty(p.y), z: tz(p.z) });
+  for (const p of s.points) if (role(p.layer ?? 'Points') !== 'ignore') points.push({ ...p, ...xy(p), z: tz(p.z) });
   for (const b of s.breaklines) {
     const r = role(b.layer ?? b.kind);
     if (r === 'ignore') continue;
-    const vs = b.vertices.map((v) => ({ x: tx(v.x), y: ty(v.y), z: tz(v.z) }));
+    const vs = b.vertices.map((v) => ({ ...xy(v), z: tz(v.z) }));
     if (r === 'spot') for (const v of vs) points.push({ ...v, source: 'breakline', layer: b.layer ?? b.kind, confidence: 'medium' });
     else if (r === 'contour') contours.push({ elevation: vs.reduce((a, v) => a + v.z, 0) / vs.length, vertices: vs.map((v) => ({ x: v.x, y: v.y })), layer: b.layer });
     else breaklines.push({ ...b, vertices: vs });
@@ -105,7 +117,7 @@ export function groundSurvey(g: Ground): Survey | null {
   for (const c of s.contours) {
     const r = role(c.layer ?? 'Contours');
     if (r === 'ignore') continue;
-    const vs = c.vertices.map((v) => ({ x: tx(v.x), y: ty(v.y) }));
+    const vs = c.vertices.map(xy);
     const z = tz(c.elevation);
     if (r === 'spot') for (const v of vs) points.push({ ...v, z, source: 'contour', layer: c.layer, confidence: 'low' });
     else if (r === 'breakline') breaklines.push({ id: `C${breaklines.length + 1}`, kind: 'breakline', layer: c.layer, vertices: vs.map((v) => ({ ...v, z })) });
@@ -114,7 +126,7 @@ export function groundSurvey(g: Ground): Survey | null {
   const provenance = points.length > 0 ? 'survey' : 'contours-only';
   return {
     ...s, points, breaklines, contours,
-    structures: s.structures.map((q) => ({ ...q, x: tx(q.x), y: ty(q.y), rim: q.rim === undefined ? undefined : tz(q.rim), invert: q.invert === undefined ? undefined : tz(q.invert) })),
+    structures: s.structures.map((q) => ({ ...q, ...xy(q), rim: q.rim === undefined ? undefined : tz(q.rim), invert: q.invert === undefined ? undefined : tz(q.invert) })),
     metadata: { ...s.metadata, provenance, planningOnly: provenance !== 'survey', verticalOffsetApplied: g.verticalOffset },
   };
 }
@@ -142,7 +154,11 @@ export function groundWarnings(g: Ground): TerrainWarning[] {
   if (g.fileUnits !== 'm' && !g.survey?.metadata.unitsNote.includes('converted')) {
     out.push({ code: 'units-declared', severity: 'info', message: `Coordinates and heights were read as ${UNIT_LABELS[g.fileUnits].toLowerCase()} and converted to metres.` });
   }
-  if (g.shift.x !== 0 || g.shift.y !== 0) {
+  if (g.placed === 'coordinates') {
+    out.push({ code: 'survey-placed', severity: 'info', message: 'The file is placed by its own map coordinates, read in the coordinate system of this project.' });
+  } else if (g.placed === 'centred') {
+    out.push({ code: 'survey-centred', severity: 'warn', message: `The file is centred on the site, not placed by its coordinates (moved ${r3(g.shift.x)} m east and ${r3(g.shift.y)} m north), so levels may be read in the wrong place. Give the site its map position first and import again, or correct the shift under More.` });
+  } else if (g.shift.x !== 0 || g.shift.y !== 0) {
     out.push({ code: 'survey-shifted', severity: 'info', message: `The survey was moved ${r3(g.shift.x)} m east and ${r3(g.shift.y)} m north to sit on the site. Edit the shift under More if it is wrong.` });
   }
   if (g.dem) out.push({ code: 'dem-planning-only', severity: 'warn', message: 'A DEM is planning-level ground. Grading from it is a screening, not a design.' });
@@ -192,9 +208,9 @@ export const hasSurface = (s: GroundSurface | null): s is GroundSurface => !!s &
 
 /** Where the ground sits, in project metres (after units and shift), or null when it has no extent. */
 export function groundBounds(g: Ground): { minX: number; minY: number; maxX: number; maxY: number } | null {
-  const k = UNIT_FACTORS[g.fileUnits];
+  const xy = placer(g);
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  const add = (x: number, y: number) => { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; };
+  const add = (px: number, py: number) => { const { x, y } = xy({ x: px, y: py }); if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; };
   if (g.dem) {
     const d = g.dem;
     add(d.x0 - d.cell / 2, d.y0 - d.cell / 2); add(d.x0 + (d.nx - 0.5) * d.cell, d.y0 + (d.ny - 0.5) * d.cell);
@@ -205,9 +221,10 @@ export function groundBounds(g: Ground): { minX: number; minY: number; maxX: num
     for (const c of s.contours) for (const v of c.vertices) add(v.x, v.y);
   }
   if (!Number.isFinite(minX)) return null;
-  return { minX: minX * k + g.shift.x, minY: minY * k + g.shift.y, maxX: maxX * k + g.shift.x, maxY: maxY * k + g.shift.y };
+  return { minX, minY, maxX, maxY };
 }
 
+type Box = { minX: number; minY: number; maxX: number; maxY: number };
 const bboxOf = (r: Ring) => ({ minX: Math.min(...r.map((p) => p.x)), maxX: Math.max(...r.map((p) => p.x)), minY: Math.min(...r.map((p) => p.y)), maxY: Math.max(...r.map((p) => p.y)) });
 
 /**
@@ -220,10 +237,49 @@ const bboxOf = (r: Ring) => ({ minX: Math.min(...r.map((p) => p.x)), maxX: Math.
 export function placeOnSite(bounds: { minX: number; minY: number; maxX: number; maxY: number }, boundary: Ring): Pt {
   if (boundary.length < 3) return { x: -bounds.minX, y: -bounds.minY };
   const s = bboxOf(boundary);
-  const ox = Math.min(bounds.maxX, s.maxX) - Math.max(bounds.minX, s.minX), oy = Math.min(bounds.maxY, s.maxY) - Math.max(bounds.minY, s.minY);
-  const cover = ox > 0 && oy > 0 ? (ox * oy) / ((s.maxX - s.minX) * (s.maxY - s.minY) || 1) : 0;
-  if (cover >= 0.5) return { x: 0, y: 0 };
+  if (covers(bounds, s)) return { x: 0, y: 0 };
   return { x: (s.minX + s.maxX) / 2 - (bounds.minX + bounds.maxX) / 2, y: (s.minY + s.maxY) / 2 - (bounds.minY + bounds.maxY) / 2 };
+}
+
+/** Whether a file's extent takes in at least half of the site's. */
+const covers = (b: Box, s: Box) => {
+  const ox = Math.min(b.maxX, s.maxX) - Math.max(b.minX, s.minX), oy = Math.min(b.maxY, s.maxY) - Math.max(b.minY, s.minY);
+  return ox > 0 && oy > 0 && ox * oy >= 0.5 * ((s.maxX - s.minX) * (s.maxY - s.minY) || 1);
+};
+
+/** Put a file on the site: by its map coordinates where the project has a map position and they fall on the site, otherwise as `placeOnSite` does. */
+function placed(g: Ground, boundary: Ring, georef: ProjectGeoref): Ground {
+  if (isGeoreferenced(georef) && boundary.length >= 3) {
+    const turn = -(georef.transform?.rotation ?? 0), o = crsToLocal(georef, { x: 0, y: 0 });
+    const at: Ground = { ...g, shift: { x: r3(o.x), y: r3(o.y) }, placed: 'coordinates', ...(turn ? { turn } : {}) }, b = groundBounds(at);
+    if (b && covers(b, bboxOf(boundary))) return at;
+  }
+  const b = groundBounds(g), shift = b ? placeOnSite(b, boundary) : { x: 0, y: 0 };
+  return { ...g, shift, ...(boundary.length < 3 ? {} : { placed: shift.x || shift.y ? 'centred' as const : 'overlap' as const }) };
+}
+
+/** Land kept round the site when a DEM is cut to it (m): a file setting, not a standard. */
+const DEM_MARGIN = 100;
+
+/** A DEM on the project's own grid, for the site and the land round it, or null where the project or the file has no usable map position. */
+async function demOnSite(data: ArrayBuffer, epsg: number | null, boundary: Ring, georef: ProjectGeoref): Promise<Grid | null> {
+  if (boundary.length < 3 || !isGeoreferenced(georef)) return null;
+  const from = epsg === null ? getCrs(georef.crs) : findCrs(epsg);
+  if (!from || from.kind !== 'projected') return null;
+  const s = bboxOf(boundary), m = DEM_MARGIN, toFile = (p: Pt) => transformPoint(georef.crs, from.id, localToCrs(georef, p));
+  const area = { minX: s.minX - m, minY: s.minY - m, maxX: s.maxX + m, maxY: s.maxY + m };
+  const inFile = bboxOf([[area.minX, area.minY], [area.maxX, area.minY], [area.maxX, area.maxY], [area.minX, area.maxY]].map(([x, y]) => toFile({ x: x!, y: y! })));
+  const read = await readGeoTiffDem(data, { bounds: inFile }).catch(() => null);
+  if (!read) return null;
+  const src = thinGrid(read.grid), out = makeGrid(area, src.cell);
+  for (let j = 0; j < out.ny; j++) for (let i = 0; i < out.nx; i++) { const q = toFile({ x: out.x0 + i * out.cell, y: out.y0 + j * out.cell }); out.z[j * out.nx + i] = sampleGrid(src, q.x, q.y); }
+  // A file that misses most of the site is not in the system it was read in.
+  let on = 0, all = 0;
+  for (let j = 0; j < out.ny; j++) for (let i = 0; i < out.nx; i++) {
+    const x = out.x0 + i * out.cell, y = out.y0 + j * out.cell;
+    if (x >= s.minX && x <= s.maxX && y >= s.minY && y <= s.maxY) { all++; if (!Number.isNaN(out.z[j * out.nx + i]!)) on++; }
+  }
+  return on >= all / 2 ? out : null;
 }
 
 const maxDemCells = 160_000;
@@ -264,7 +320,7 @@ export const groundFormat = (name: string): Ground['format'] | null =>
   /\.dxf$/i.test(name) ? 'dxf' : /\.(csv|txt|pnezd|xyz)$/i.test(name) ? 'csv' : /\.tiff?$/i.test(name) ? 'geotiff' : null;
 
 /** Read a topographic file into a Ground, placed on the site. Throws GroundImportError with a plain message. */
-export async function importGround(fileName: string, bytes: Uint8Array, boundary: Ring = []): Promise<Ground> {
+export async function importGround(fileName: string, bytes: Uint8Array, boundary: Ring = [], georef: ProjectGeoref = localGeoref()): Promise<Ground> {
   const format = groundFormat(fileName);
   if (!format) throw new GroundImportError('Topo files can be DXF, CSV (PNEZD) or GeoTIFF.');
   const base: Omit<Ground, 'survey' | 'dem'> = { fileName, format, datum: '', datumInFile: null, verticalOffset: 0, fileUnits: 'm', shift: { x: 0, y: 0 }, roles: {} };
@@ -272,19 +328,17 @@ export async function importGround(fileName: string, bytes: Uint8Array, boundary
     if (format === 'geotiff') {
       const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
       const r = await readGeoTiffDem(copy);
-      const grid = thinGrid(r.grid);
+      const own = await demOnSite(copy, r.epsg, boundary, georef), grid = own ?? thinGrid(r.grid);
       const dem: GroundDem = { x0: r3(grid.x0), y0: r3(grid.y0), cell: grid.cell, nx: grid.nx, ny: grid.ny, z: Array.from(grid.z, (v) => (Number.isNaN(v) ? NaN : r3(v))) };
       const g: Ground = { ...base, survey: null, dem };
-      const b = groundBounds(g);
-      return { ...g, shift: b ? placeOnSite(b, boundary) : { x: 0, y: 0 } };
+      return own ? { ...g, placed: 'coordinates' } : placed(g, boundary, localGeoref());
     }
     const text = new TextDecoder().decode(bytes);
     const raw = format === 'dxf' ? readDxfSurvey(text) : readPnezdCsv(text);
     const survey = compactSurvey(raw, format);
     const g: Ground = { ...base, survey, dem: null, datumInFile: survey.metadata.datum, datum: survey.metadata.datum ?? '' };
     g.roles = Object.fromEntries(layerTable(g).map((r) => [r.layer, r.role]));
-    const b = groundBounds(g);
-    return { ...g, shift: b ? placeOnSite(b, boundary) : { x: 0, y: 0 } };
+    return placed(g, boundary, georef);
   } catch (e) {
     if (e instanceof GroundImportError) throw e;
     throw new GroundImportError(e instanceof Error && e.message ? e.message : 'This file could not be read.');
@@ -314,6 +368,8 @@ export function sanitiseGround(raw: unknown): Ground | null {
     verticalOffset: finite(g.verticalOffset) ? g.verticalOffset : 0,
     fileUnits: units,
     shift: g.shift && finite(g.shift.x) && finite(g.shift.y) ? { x: g.shift.x, y: g.shift.y } : { x: 0, y: 0 },
+    ...(finite(g.turn) && g.turn !== 0 ? { turn: g.turn } : {}),
+    ...(g.placed === 'coordinates' || g.placed === 'overlap' || g.placed === 'centred' ? { placed: g.placed } : {}),
     roles: Object.fromEntries(Object.entries(g.roles ?? {}).filter(([, v]) => roleOk(v))) as Record<string, GroundRole>,
   };
 }

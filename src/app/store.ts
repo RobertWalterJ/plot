@@ -54,7 +54,7 @@ import { addScenario, deleteScenario, duplicateScenario, loadScenarios, persistS
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS, SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from './sample.ts';
 import type { FabricResult } from './subdivide.ts';
 import type { GradingRun, TerrainResult } from './gradeRun.ts';
-import { importGround, type Ground } from './ground.ts';
+import { importGround, placer, type Ground } from './ground.ts';
 import { pinFfe, pinSpot, type GradingSettings } from './gradingModel.ts';
 
 export type { Doc, EditorMode, Street };
@@ -1021,13 +1021,13 @@ export const useStore = create<Store>((set, get) => ({
   importTopo: async (fileName, bytes) => {
     set({ groundFlow: { busy: true, error: '' } });
     try {
-      const ground = await importGround(fileName, bytes, get().doc.boundary);
+      const ground = await importGround(fileName, bytes, get().doc.boundary, get().doc.georef);
       // A topographic survey can carry easements, tops of bank and the like too. Review it unless the project already has a review;
       // the constraints move by the same shift that places the ground on the site.
       let survey: SurveyReviewState | null = null;
       if (ground.format === 'dxf' && !get().doc.survey?.constraints.length) {
         const review = reviewSurvey({ entities: readSurveyEntities(new TextDecoder().decode(bytes)).entities });
-        if (review.constraints.length) survey = newSurveyState(fileName, 'dxf', transformConstraints(review.constraints, (p) => ({ x: p.x + ground.shift.x, y: p.y + ground.shift.y })));
+        if (review.constraints.length) survey = newSurveyState(fileName, 'dxf', transformConstraints(review.constraints, placer(ground)));
       }
       get().run('Import topo', survey ? { ground, survey } : { ground }, `topo:${newId('k')}`);
       if (survey) useUi.getState().setSurveyShow(true);
