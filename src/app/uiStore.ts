@@ -146,6 +146,9 @@ interface Ui extends Saved {
   showReference: boolean;
   /** The buildings and streets read round the site. */
   showSurroundings: boolean;
+  /** Draw the natural hazards, their setbacks, and the permit and study areas. */
+  showHazards: boolean;
+  setShowHazards: (on: boolean) => void;
   /** Draw every survey constraint on the plan. Off until a survey is reviewed; the person turns it off when done (SPEC 21.7). */
   surveyShow: boolean;
   /** One constraint to emphasise on the plan (hovered or picked in a list), drawn even when the overlay is off. */
@@ -254,6 +257,7 @@ export const useUi = create<Ui>((set, get) => ({
   sheetOpen: false,
   showReference: true,
   showSurroundings: true,
+  showHazards: true,
   surveyShow: false,
   surveyFocus: null,
   setStep: (step) => set({ step, cardOpen: true, sheetOpen: true, menuOpen: false, checkTab: 'check' }),
@@ -298,6 +302,7 @@ export const useUi = create<Ui>((set, get) => ({
   },
   setShowReference: (showReference) => set({ showReference }),
   setShowSurroundings: (showSurroundings) => set({ showSurroundings }),
+  setShowHazards: (showHazards) => set({ showHazards }),
   setSurveyShow: (surveyShow) => set({ surveyShow, ...(surveyShow ? {} : { surveyFocus: null }) }),
   setSurveyFocus: (surveyFocus) => set({ surveyFocus }),
   setShow: (patch) => {

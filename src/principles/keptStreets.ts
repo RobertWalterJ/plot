@@ -219,6 +219,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
   // The land behind the row of lots along each kept street. Land too narrow for a row of its own goes to the lots.
   const behind = difference(free, lines.flatMap((l) => rowOf(l, bulb, d)));
   const cells = offset(offset(behind, -d / 2), d / 2).flatMap((p) => intersection([p], behind)).filter((p) => polygonArea(p) >= d * d).sort((a, b) => polygonArea(b) - polygonArea(a));
+  const areaAt = (at: Pt) => cells.map((c) => ({ c, d: pointInPolygon(at, c) ? 0 : onRing(c, at) })).sort((a, b) => a.d - b.d)[0]?.c;
   const used = new Set<AccessPoint>(), stations = lines.map((l) => meetings(l, all).map((s) => ({ s, side: 0 })));
   const openSpace = [...none.openSpace], tiers = { ...none.tiers };
 
@@ -287,6 +288,8 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
   let bare = 0;
   const there = (): MeetingLine[] => [...all.map((l) => ({ id: l.id, points: l.points, shape: l.shape, width: l.width })), ...made.slice(runOn.length).map((c, i) => meetingLine({ ...c, id: `=${i}` }, input))];
   for (const cell of cells) {
+    // A block with a preferred location waits for the area that holds it. Where it does not fit there, the areas after it can take it.
+    const offer = missed.filter((a) => { const at = a.at ?? a.near; return !at || cells.indexOf(areaAt(at)!) <= cells.indexOf(cell); });
     const ways = waysInto(cell), own = points.filter((p) => onRing(cell, p.at) <= HIERARCHY.onEdge);
     for (const p of own) used.add(p);
     const accessPoints: AccessPoint[] = [...own, ...ways.map((w, i) => ({ id: `kept${i}`, at: w.at, externalClass: lines[w.line]!.roadClass, movement: 'full' as const }))];
@@ -295,7 +298,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
     // A block on the edge of the area is read a little smaller, so a street can run along its other sides.
     const inside = [...reserved, ...inner].flatMap((b) => (totalArea(intersection([b], [cell])) < 1 ? [] : onEdge(b, cell) ? offset([b], -KEPT.shrink) : [b])).flatMap((b) => intersection([b], offset([cell], -KEPT.shrink)));
     const laid = new Map<string, StreetLayout>(), lay = (style: StreetLayoutInput['style'], ways: AccessPoint[]) => { const key = `${style} ${ways.map((w) => w.id).join()}`; let had = laid.get(key); if (!had) laid.set(key, (had = laidOut(style, ways))); return had; };
-    const laidOut = (style: StreetLayoutInput['style'], ways: AccessPoint[]) => proposeStreetLayout({ ...input, style, site: cell, accessPoints: ways, reserved: inside, trim: true, ragged: input.ragged || noBuild.some((b) => totalArea(intersection(offset([b], KEPT.touch), [cell])) > 0), ...(missed.length ? { blocks: missed } : {}) });
+    const laidOut = (style: StreetLayoutInput['style'], ways: AccessPoint[]) => proposeStreetLayout({ ...input, style, site: cell, accessPoints: ways, reserved: inside, trim: true, ragged: input.ragged || noBuild.some((b) => totalArea(intersection(offset([b], KEPT.touch), [cell])) > 0), ...(offer.length ? { blocks: offer } : {}) });
     // Each street that comes in through the row of lots runs on to the kept street's centreline.
     const joined = (r: StreetLayout) => r.centrelines.map((c) => {
       const q = [...c.points];
@@ -349,7 +352,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
       r = pared(best.x, best.n);
     }
     if (!r.centrelines.length) { notes.push(...r.notes); continue; }
-    if (r.missed) missed = r.missed;
+    if (r.missed) missed = [...missed.filter((a) => !offer.includes(a)), ...r.missed];
     placed.push(...(r.blocks ?? []));
     openSpace.push(...r.openSpace.slice(inside.length));
     notes.push(...r.notes.filter((n) => !/^Access point/.test(n)));

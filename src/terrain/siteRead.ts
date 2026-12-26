@@ -66,7 +66,7 @@ function plane(xs: readonly number[], ys: readonly number[], zs: readonly number
 }
 
 /** Cells of a mask as polygons, a row at a time. */
-function maskPolygons(g: Grid, on: (c: number) => boolean): Polygon[] {
+export function maskPolygons(g: Grid, on: (c: number) => boolean): Polygon[] {
   const h = g.cell / 2, strips: Polygon[] = [];
   for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) {
     if (!on(j * g.nx + i)) continue;

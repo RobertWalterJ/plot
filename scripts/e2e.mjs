@@ -873,6 +873,35 @@ try {
   await more('site');
   check((await page.getByTestId('reference-toggle').count()) === 1, 'the other survey layers are a reference layer that can be toggled');
 
+  // Natural hazards: a made-up flood plain over the south edge, from a map file, and a bank drawn with a distance of the person's own.
+  const flood = [[619990, 4839990], [620070, 4839990], [620070, 4840015], [619990, 4840015], [619990, 4839990]];
+  await page.getByTestId('hazard-input').setInputFiles({ name: 'Regulatory_Floodplain.geojson', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ type: 'FeatureCollection', name: 'Regulatory_Floodplain', crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:EPSG::26917' } }, features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [flood] } }] })) });
+  await page.getByTestId('hazard-floodplain').waitFor({ timeout: 10000 });
+  const clear = async () => Number((await page.getByTestId('hazard-facts').innerText()).match(/([\d.]+) ha/)[1]);
+  check((await clear()) > 0.05 && (await clear()) < 0.12, 'a flood plain loaded from a map file is kept clear, in its place on the site');
+  await page.getByTestId('hazard-kind').selectOption('wetland');
+  await page.getByTestId('hazard-draw').click();
+  const hazardBox = await page.getByTestId('canvas').boundingBox(), corner = [[0.5, 0.5], [0.56, 0.5], [0.53, 0.56]];
+  for (const [x, y] of corner) { await page.mouse.click(hazardBox.x + hazardBox.width * x, hazardBox.y + hazardBox.height * y); await page.waitForTimeout(450); }
+  await page.keyboard.press('Enter');
+  await page.getByTestId('hazard-wetland').waitFor({ timeout: 5000 });
+  check(/not found/i.test(await page.getByTestId('hazard-wetland').innerText()) && (await page.getByTestId('hazard-distance-wetland').inputValue()) === '', 'a setback with no source stays blank, never zero');
+  const kept = await clear();
+  await page.getByTestId('hazard-distance-wetland').fill('10');
+  await page.waitForFunction((v) => Number(document.querySelector('[data-testid="hazard-facts"]').innerText.match(/([\d.]+) ha/)[1]) > v, kept, { timeout: 5000 });
+  check(true, 'a setback the person enters adds to the land kept clear');
+  check(/No setback found/.test(await page.getByTestId('hazard-checks').innerText()) === false && /No habitat is entered/.test(await page.getByTestId('hazard-checks').innerText()), 'the panel says what is still not known');
+  await go(3);
+  await page.getByTestId('mode-parking').click();
+  const spaces = async () => { await page.waitForFunction(() => document.querySelector('[data-testid="stall-count"]') && document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 15000 }); return Number(await page.getByTestId('stall-count').innerText()); };
+  const withLand = await spaces();
+  await go(1);
+  for (const kind of ['floodplain', 'wetland']) await page.getByTestId(`hazard-${kind}`).locator('input[type=checkbox]').first().uncheck();
+  await page.waitForTimeout(600);
+  const without = await spaces();
+  check(withLand > 0 && without > withLand, `the parking layout stays off land to keep clear (${withLand} spaces, ${without} without it)`);
+  if (process.env.E2E_SHOT_DIR) await page.screenshot({ path: `${process.env.E2E_SHOT_DIR}/natural-hazards.png` });
+
   // ---- Screenshots: light, dark and narrow ----
   const shotPage = async (viewport, scheme, file, after) => {
     if (!file) return;

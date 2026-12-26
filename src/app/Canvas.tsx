@@ -41,6 +41,8 @@ import { gridStepFor, snapPoint, type SnapResult } from './snap.ts';
 import { boundsFit, fitInsets, resolveLotColour, useStore } from './store.ts';
 import { colours } from './theme.ts';
 import { housesLines } from './siteSides.ts';
+import { drawHazards } from './drawHazards.ts';
+import { hazardsOf } from './hazards.ts';
 import { drawSurroundings } from './drawSurroundings.ts';
 import { pointInPolygon } from '../geometry/index.ts';
 import { decisionsOf } from './decisions.ts';
@@ -80,6 +82,7 @@ export function Canvas() {
   const placingStation = useStore((s) => s.placingStation);
   const placingAccess = useStore((s) => s.placingAccess);
   const placingBlock = useStore((s) => s.placingBlock);
+  const showHazards = useUi((s) => s.showHazards), hazards = useMemo(() => (showHazards ? hazardsOf(doc) : null), [showHazards, doc.boundary, doc.hazards, doc.zoningId, doc.principles.planting]);
   const blockDraft = useStore((s) => s.blockDraft), liveBlock = useStore((s) => s.liveBlock);
   const lidPlaces = useLidPlaces();
   const terrain = useStore((s) => s.terrain);
@@ -489,6 +492,7 @@ export function Canvas() {
                   } : undefined,
                   selectedStall: selection.stall,
                 });
+                if (hazards && !drawing && !gis && !sheetDrawing) drawHazards(g, hazards, view);
                 if (sides.length && !drawing && !around) drawHousesBeside(g, sides, (m, n) => !pointInPolygon({ x: m.x + n.x, y: m.y + n.y }, { outer: ring, holes: [] }), view, colours().ink, colours().bg);
                 if (walkLines.length && !gis && !drawing && !sheetDrawing) drawWalkArea(g, walkLines, view, '#2f8f5b');
                 if (showReference && !gis) drawReference(g, doc.reference, view);

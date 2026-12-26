@@ -2,6 +2,7 @@
  * The saved project shape and the pure edits made to it. The store wraps
  * these in undoable commands; keeping them here makes them testable.
  */
+import { sanitiseHazards, type Hazards } from '../principles/naturalHazards.ts';
 import type { Surroundings } from '../geo/surroundings.ts';
 import { sanitiseSurroundings } from './surroundings.ts';
 import { cleanTurning, type TurnSettings } from '../principles/blockTurning.ts';
@@ -213,6 +214,8 @@ export interface Doc {
   besideHouses: Pt[];
   /** What stands round the site, read from OpenStreetMap when the person asks for it (surroundings.ts). */
   surroundings: Surroundings | null;
+  /** Natural hazards and natural heritage features, and the distances the person set (hazards.ts). The land they keep clear is in `openSpace`. */
+  hazards: Hazards;
   /** Open space reserved before streets and lots (SPEC 22.6): parks and greens, and the cluster style's landscape edge. Lots keep off it. */
   openSpace: ReservedOpenSpace[];
   /** The blocks the person needs (SPEC 24 step 5), and the blocks placed for them. Lots keep off those. */
@@ -254,6 +257,8 @@ export interface ReservedOpenSpace extends Marked {
   use: 'park' | 'landscape' | 'conservation';
   /** 'user': placed by the person, kept when streets are proposed again and cut out before them; 'style': made by the cluster style, replaced. */
   source: 'user' | 'style';
+  /** Worked out from the natural hazards and heritage, and replaced when they change. */
+  hazard?: true;
 }
 
 /** Clean saved reserved open space: keep closed rings of three or more finite points. */
@@ -262,7 +267,7 @@ export function sanitiseOpenSpace(raw: unknown): ReservedOpenSpace[] {
   return raw.flatMap((x): ReservedOpenSpace[] => {
     const o = x as Partial<ReservedOpenSpace> | null;
     if (!o || typeof o.id !== 'string' || !Array.isArray(o.ring) || o.ring.length < 3 || !o.ring.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))) return [];
-    return [{ id: o.id, ring: o.ring.map((p) => ({ x: p.x, y: p.y })), use: o.use === 'landscape' || o.use === 'conservation' ? o.use : 'park', source: o.source === 'style' ? 'style' : 'user', ...cleanMark(o) }];
+    return [{ id: o.id, ring: o.ring.map((p) => ({ x: p.x, y: p.y })), use: o.use === 'landscape' || o.use === 'conservation' ? o.use : 'park', source: o.source === 'style' ? 'style' : 'user', ...(o.hazard ? { hazard: true as const } : {}), ...cleanMark(o) }];
   });
 }
 
@@ -317,6 +322,7 @@ export const freshDoc = (): Doc => ({
   accessPoints: [],
   besideHouses: [],
   surroundings: null,
+  hazards: { features: [], distances: {} },
   openSpace: [],
   brief: [],
   planned: [],
@@ -364,6 +370,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.survey = sanitiseSurveyState(r.survey);
   merged.accessPoints = sanitiseAccessPoints(r.accessPoints);
   merged.surroundings = sanitiseSurroundings(r.surroundings);
+  merged.hazards = sanitiseHazards(r.hazards);
   merged.besideHouses = (Array.isArray(r.besideHouses) ? r.besideHouses : []).flatMap((p: Pt | null) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? [{ x: p.x, y: p.y }] : []));
   merged.openSpace = sanitiseOpenSpace(r.openSpace);
   merged.brief = sanitiseBrief(r.brief);

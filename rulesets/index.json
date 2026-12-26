@@ -287,7 +287,8 @@
       "waste": "waste-collection/dufferin",
       "loading": "loading/grand-valley",
       "streets": "street-standards/grand-valley",
-      "turning": "turning/dufferin"
+      "turning": "turning/dufferin",
+      "hazards": "natural-hazards/grand-valley"
     },
     {
       "id": "hamilton",

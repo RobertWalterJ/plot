@@ -1,0 +1,140 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "natural-hazards/grand-valley",
+  "name": "Grand Valley: setbacks from natural hazards and natural heritage",
+  "jurisdiction": "Town of Grand Valley, Ontario",
+  "document": "Town of Grand Valley Official Plan (March 2026)",
+  "sourceVersion": "March 2026",
+  "sourceUrl": "https://media-001-ca.cdn.govstack.com/townofgrandvalley-004-ca/media/54djydtv/grand-valley-official-plan-opa-8-approved-2026-03-23_apr-2026.pdf",
+  "review": "Transcribed 2026-12. The Official Plan sets the distance from the top of bank; the draft by-law sets the rest and is not in force. No distance was found for a woodland or for habitat: an environmental impact study sets those.",
+  "rules": [
+    {
+      "id": "hazard.setback.bank",
+      "title": "Buildings and structures from the top of bank of the river and its tributaries",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "Town of Grand Valley Official Plan (March 2026)",
+        "clause": "s. 5.3.1.3",
+        "text": "All new buildings and structures shall be set back 30 metres from the top of bank of the [river] and its tributaries",
+        "url": "https://media-001-ca.cdn.govstack.com/townofgrandvalley-004-ca/media/54djydtv/grand-valley-official-plan-opa-8-approved-2026-03-23_apr-2026.pdf"
+      },
+      "value": 30,
+      "status": "transcribed",
+      "notes": "A lesser setback needs a zoning by-law amendment, a geotechnical study and the conservation authority. Whether a watercourse counts as a tributary is for the municipality to confirm."
+    },
+    {
+      "id": "hazard.study.adjacent",
+      "title": "Adjacent lands of a natural heritage feature, where a study may be needed",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "Town of Grand Valley Official Plan (March 2026)",
+        "clause": "s. 5.2.1.2",
+        "text": "adjacent lands are defined as 120 metres for all natural heritage features except that it shall be 50 metres for significant Earth Science Areas of natural and scientific interest",
+        "url": "https://media-001-ca.cdn.govstack.com/townofgrandvalley-004-ca/media/54djydtv/grand-valley-official-plan-opa-8-approved-2026-03-23_apr-2026.pdf"
+      },
+      "value": 120,
+      "status": "transcribed",
+      "notes": "A study area, not a setback."
+    },
+    {
+      "id": "hazard.setback.watercourse",
+      "title": "Buildings and structures from the top of bank or high-water mark of a stream, creek or municipal drain",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "Town of Grand Valley draft Zoning By-law (May 2026)",
+        "clause": "s. 3.24.5",
+        "text": "a minimum of 15m from the top of bank high-water mark of any river, stream, creek or municipal drain",
+        "url": "https://media-001-ca.cdn.govstack.com/townofgrandvalley-004-ca/media/f4vlcpus/grand-valley-draft-zbl-2026-05-04.pdf"
+      },
+      "value": 15,
+      "status": "open-question",
+      "notes": "From a draft by-law that has not been confirmed as passed. Shown, not applied, until the person says to."
+    },
+    {
+      "id": "hazard.slope.steep",
+      "title": "Slope that takes a setback",
+      "unit": "percent",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "Town of Grand Valley draft Zoning By-law (May 2026)",
+        "clause": "s. 3.24.6",
+        "text": "a slope in excess of 25%",
+        "url": "https://media-001-ca.cdn.govstack.com/townofgrandvalley-004-ca/media/f4vlcpus/grand-valley-draft-zbl-2026-05-04.pdf"
+      },
+      "value": 25,
+      "status": "open-question",
+      "notes": "From a draft by-law that has not been confirmed as passed. Shown, not applied, until the person says to."
+    },
+    {
+      "id": "hazard.setback.slope",
+      "title": "Buildings and structures from the top of a slope over 25%",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "Town of Grand Valley draft Zoning By-law (May 2026)",
+        "clause": "s. 3.24.6",
+        "text": "a minimum of 15m from the top of bank of a slope in excess of 25%",
+        "url": "https://media-001-ca.cdn.govstack.com/townofgrandvalley-004-ca/media/f4vlcpus/grand-valley-draft-zbl-2026-05-04.pdf"
+      },
+      "value": 15,
+      "status": "open-question",
+      "notes": "From a draft by-law that has not been confirmed as passed. Shown, not applied, until the person says to."
+    },
+    {
+      "id": "hazard.setback.coldStream",
+      "title": "Buildings and structures from a cold-water stream",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "Town of Grand Valley draft Zoning By-law (May 2026)",
+        "clause": "s. 3.24.7",
+        "text": "within 30m of a cold-water stream",
+        "url": "https://media-001-ca.cdn.govstack.com/townofgrandvalley-004-ca/media/f4vlcpus/grand-valley-draft-zbl-2026-05-04.pdf"
+      },
+      "value": 30,
+      "status": "open-question",
+      "notes": "From a draft by-law that has not been confirmed as passed. Shown, not applied, until the person says to."
+    },
+    {
+      "id": "hazard.setback.wetland",
+      "title": "Buildings and structures from a local or unevaluated wetland",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "Town of Grand Valley draft Zoning By-law (May 2026)",
+        "clause": "s. 3.24.9",
+        "text": "a minimum of 30m from the edge of a local or unevaluated wetland",
+        "url": "https://media-001-ca.cdn.govstack.com/townofgrandvalley-004-ca/media/f4vlcpus/grand-valley-draft-zbl-2026-05-04.pdf"
+      },
+      "value": 30,
+      "status": "open-question",
+      "notes": "From a draft by-law that has not been confirmed as passed. Shown, not applied, until the person says to."
+    },
+    {
+      "id": "hazard.setback.wetlandSignificant",
+      "title": "Buildings and structures from a provincially significant wetland",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "Town of Grand Valley draft Zoning By-law (May 2026)",
+        "clause": "s. 3.24.9",
+        "text": "A minimum setback of 120m is required to a wetland identified as Provincially Significant",
+        "url": "https://media-001-ca.cdn.govstack.com/townofgrandvalley-004-ca/media/f4vlcpus/grand-valley-draft-zbl-2026-05-04.pdf"
+      },
+      "value": 120,
+      "status": "open-question",
+      "notes": "From a draft by-law that has not been confirmed as passed. Shown, not applied, until the person says to."
+    }
+  ]
+}

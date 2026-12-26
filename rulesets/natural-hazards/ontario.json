@@ -1,0 +1,59 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "natural-hazards/ontario",
+  "name": "Ontario: land a conservation authority regulates",
+  "jurisdiction": "Ontario",
+  "document": "Ontario Regulation 41/24, Prohibited Activities, Exemptions and Permits",
+  "sourceVersion": "Consolidation read December 2026",
+  "sourceUrl": "https://www.ontario.ca/laws/regulation/240041",
+  "review": "Transcribed 2026-12 from the regulation. These distances say where a permit of the conservation authority is needed. They are not setbacks, and the text of the regulation governs over any map of the regulated area.",
+  "rules": [
+    {
+      "id": "hazard.permit.valley",
+      "title": "Regulated land beyond the stable top of bank of a river or stream valley",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "Ontario Regulation 41/24, Prohibited Activities, Exemptions and Permits",
+        "clause": "s. 2 (1), paragraphs 1 and 2",
+        "text": "the valley extends from the stable top of the bank, plus 15 metres, to a similar point on the opposite side",
+        "url": "https://www.ontario.ca/laws/regulation/240041"
+      },
+      "value": 15,
+      "status": "transcribed",
+      "notes": "Where the slope is not stable, the distance is measured from the predicted long term stable slope, which a geotechnical study sets."
+    },
+    {
+      "id": "hazard.permit.floodplain",
+      "title": "Regulated land beyond the flood plain where no valley is apparent",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "Ontario Regulation 41/24, Prohibited Activities, Exemptions and Permits",
+        "clause": "s. 2 (1), paragraph 3",
+        "text": "an additional 15-metre allowance on each side, except in areas within the jurisdiction of the Niagara Peninsula Conservation Authority",
+        "url": "https://www.ontario.ca/laws/regulation/240041"
+      },
+      "value": 15,
+      "status": "transcribed",
+      "notes": "Measured from the farther of the flood plain and the predicted meander belt. The meander belt needs a study."
+    },
+    {
+      "id": "hazard.permit.wetland",
+      "title": "Regulated land round a wetland",
+      "unit": "m",
+      "comparator": "min",
+      "inputs": [],
+      "citation": {
+        "document": "Ontario Regulation 41/24, Prohibited Activities, Exemptions and Permits",
+        "clause": "s. 2 (3)",
+        "text": "the areas within an authority's area of jurisdiction that are within 30 metres of a wetland",
+        "url": "https://www.ontario.ca/laws/regulation/240041"
+      },
+      "value": 30,
+      "status": "transcribed"
+    }
+  ]
+}

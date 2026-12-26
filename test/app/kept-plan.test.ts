@@ -95,6 +95,15 @@ describe('starred points', () => {
     expect(Math.hypot(centroid(school.ring).x - at.x, centroid(school.ring).y - at.y)).toBeLessThan(Math.sqrt(area(school.ring)));
     expect(propose({ ...doc, brief: r.brief, points: [] }).brief.some((b) => b.use === 'school')).toBe(false);
   }, 60_000);
+  it('keep their block in the area that holds the star, on each side of a kept street', () => {
+    // Four areas round a crossing, a small park starred in each: none goes to the first area drawn.
+    const site = [pt(0, 0), pt(640, 0), pt(640, 560), pt(0, 560)], stars = [pt(150, 140), pt(490, 140), pt(150, 420), pt(490, 420)];
+    const kept = [{ ...MAIN, points: [pt(320, 0), pt(320, 560)] }, { ...MAIN, id: 'k2', points: [pt(0, 280), pt(640, 280)] }];
+    const access = [{ id: 'a', at: pt(320, 0), externalClass: 'collector', movement: 'full' }, { id: 'b', at: pt(640, 280), externalClass: 'local', movement: 'full' }] as Doc['accessPoints'];
+    const r = propose({ ...base('grid'), boundary: site, accessPoints: access, streets: kept, brief: [{ id: 'b', use: 'park' as const, count: 4, area: 2000 }], points: stars.map((at, i) => ({ id: `s${i}`, use: 'park' as const, at })) } as Doc);
+    const parks = r.planned.filter((p) => p.use === 'park').map((p) => centroid(p.ring));
+    for (const q of stars) expect(parks.some((c) => c.x > 320 === q.x > 320 && c.y > 280 === q.y > 280), JSON.stringify({ q, parks })).toBe(true);
+  }, 60_000);
   it('move the main park and the centre', () => {
     const star = (x: number, y: number, use: 'park' | 'mixed_use') => ({ id: use, use, at: pt(x, y) });
     const far = (p: Pt, use: 'park' | 'mixed_use', points: Doc['points']) => { const b = propose({ ...base('grid'), points } as Doc).planned.filter((x) => x.use === use).map((x) => centroid(x.ring)); return Math.min(...b.map((c) => Math.hypot(c.x - p.x, c.y - p.y))); };

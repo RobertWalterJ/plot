@@ -47,6 +47,8 @@ import {
   setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Principles, type Street,
 } from './docmodel.ts';
 import { insertNode, removeNode, setEdge } from './edges.ts';
+import { groundBanks, withHazardLand } from './hazards.ts';
+import type { HazardFeature, HazardKind } from '../principles/naturalHazards.ts';
 import { heldAfterEdit, sameLayout, withDecision, type Decision, type Marked } from './decisionMarks.ts';
 import type { DecisionKind } from './decisions.ts';
 import { useUi } from './uiStore.ts';
@@ -155,6 +157,8 @@ function putPoints(get: () => Store, set: (s: Partial<Store>) => void, label: st
 }
 
 /** What a street proposal reads of the project: a change to any of it while the streets are drawn makes the answer out of date. */
+/** A map layer belongs to the place it was read at: it goes when the site is moved. What was drawn or read from the ground stays. */
+const unmapped = (doc: Doc): Partial<Doc> => (doc.hazards.features.some((f) => f.by === 'map') ? { hazards: { ...doc.hazards, features: doc.hazards.features.filter((f) => f.by !== 'map') } } : {});
 const READ_FOR_STREETS = ['boundary', 'streets', 'accessPoints', 'principles', 'lotMix', 'openSpace', 'brief', 'planned', 'points', 'centres', 'maxLotDepth'] as const;
 
 /** Draw streets, in the background on a large site. If the project changes meanwhile the request is made again; on another site it is dropped. */
@@ -246,7 +250,14 @@ interface Store {
   /** Placing blocks of the brief by clicking: the list item, or one block already placed. */
   placingBlock: { item: string } | { block: string } | { lid: string } | { star: BlockUse } | null;
   /** The corners of a block being drawn, and the outline of one being reshaped. */
-  blockDraft: { use: BlockUse; points: Pt[]; phase?: true } | null;
+  blockDraft: { use: BlockUse; points: Pt[]; phase?: true; hazard?: HazardKind } | null;
+  /** Draw the area of a natural hazard or heritage feature. */
+  startHazard: (kind: HazardKind) => void;
+  addHazards: (label: string, features: HazardFeature[]) => void;
+  updateHazards: (ids: readonly string[], patch: Partial<Pick<HazardFeature, 'kind' | 'off'>> | null) => void;
+  /** A distance in place of the municipality's; null goes back to it. */
+  setHazardDistance: (kind: HazardKind, m: number | null) => void;
+  readHazardBanks: () => void;
   liveBlock: { id: string; ring: Ring } | null;
   /** Custom rulesets, and a counter that changes when one in use changes (so generators rerun). */
   customs: CustomEntry[];
@@ -527,8 +538,11 @@ export const useStore = create<Store>((set, get) => ({
   gis: null,
   placeMap: null,
 
-  run: (label, patch, key = label) => {
+  run: (label, given, key = label) => {
     const { doc, undoStack } = get();
+    // Land the natural hazards keep clear follows the site, the features and the municipality.
+    const next = { ...doc, ...given }, follows = (next.hazards.features.length || doc.openSpace.some((o) => o.hazard)) && ((['boundary', 'hazards', 'zoningId'] as const).some((k) => k in given && given[k] !== doc[k]) || (!!given.principles && given.principles.planting !== doc.principles.planting));
+    const patch: Partial<Doc> = follows ? { ...given, openSpace: withHazardLand(next, () => newId('o')) } : given;
     const keys = Object.keys(patch) as (keyof Doc)[];
     const before = pick(doc, keys);
     const now = Date.now();
@@ -612,7 +626,7 @@ export const useStore = create<Store>((set, get) => ({
 
   loadBoundary: (ring, others = []) => {
     set({ drawing: null, selection: {}, live: null });
-    get().run('Load site', { boundary: ring, others, georef: localGeoref(), reference: [], survey: null, besideHouses: [], surroundings: null }, `load:${Date.now()}`);
+    get().run('Load site', { boundary: ring, others, georef: localGeoref(), reference: [], survey: null, besideHouses: [], surroundings: null, hazards: { features: [], distances: {} } }, `load:${Date.now()}`);
     get().fit();
   },
   reset: () => {
@@ -707,7 +721,7 @@ export const useStore = create<Store>((set, get) => ({
   },
   setCompare: (ids) => set({ compareIds: ids }),
   // What was read round the site belongs to where it was: a site moved on the map loses it and can read it again.
-  setGeoref: (g) => get().run('Coordinate system', { georef: g, surroundings: null }, 'georef'),
+  setGeoref: (g) => get().run('Coordinate system', { georef: g, surroundings: null, ...unmapped(get().doc) }, 'georef'),
 
   gisStart: (fileName, source, review = null) => {
     const flow = gisCompute({ fileName, source, sourceCrs: '', targetCrs: '', result: null, preview: null, error: '', hover: null, review });
@@ -766,7 +780,7 @@ export const useStore = create<Store>((set, get) => ({
   },
   placeMove: (d) => { const p = get().placeMap; if (p) set({ placeMap: { ...p, georef: moveGeoref(p.georef, d) } }); },
   placeRotate: (deg) => { const p = get().placeMap; if (p) set({ placeMap: { ...p, rotationDeg: deg, georef: rotateGeorefAbout(p.georef, p.pivot, (deg * Math.PI) / 180) } }); },
-  placeDone: () => { const p = get().placeMap; if (p) { get().run('Place on map', { georef: p.georef, surroundings: null }, `place:${newId('k')}`); set({ placeMap: null }); } },
+  placeDone: () => { const p = get().placeMap; if (p) { get().run('Place on map', { georef: p.georef, surroundings: null, ...unmapped(get().doc) }, `place:${newId('k')}`); set({ placeMap: null }); } },
   placeCancel: () => set({ placeMap: null }),
   setCustoms: (list) => {
     const before = get().customs.map((e) => `${e.id}@${e.rev}`).join('|');
@@ -815,6 +829,23 @@ export const useStore = create<Store>((set, get) => ({
   removePoint: (id) => putPoints(get, set, 'Remove preferred location', get().doc.points.filter((p) => p.id !== id), true),
   startBlock: (use) => set({ blockDraft: { use, points: [] }, placingBlock: null, placingStation: false, placingAccess: false, streetDraft: null, drawing: null, selection: {}, message: '' }),
   startPhase: () => { get().startBlock('undecided'); set({ blockDraft: { use: 'undecided', points: [], phase: true } }); },
+  startHazard: (hazard) => { get().startBlock('undecided'); set({ blockDraft: { use: 'undecided', points: [], hazard } }); },
+  addHazards: (label, features) => { const { hazards } = get().doc; if (features.length) get().run(label, { hazards: { ...hazards, features: [...hazards.features, ...features] } }, `hazard-add:${newId('k')}`); },
+  updateHazards: (ids, patch) => {
+    const { hazards } = get().doc, features = hazards.features.flatMap((f) => (!ids.includes(f.id) ? [f] : patch ? [{ ...f, ...patch }] : []));
+    get().run(patch ? 'Natural features' : 'Remove natural features', { hazards: { ...hazards, features } }, `hazard:${newId('k')}`);
+  },
+  setHazardDistance: (kind, m) => {
+    const { hazards } = get().doc, { [kind]: _, ...rest } = hazards.distances;
+    get().run('Setback', { hazards: { ...hazards, distances: m === null ? rest : { ...rest, [kind]: m } } }, `hazard-distance:${kind}`);
+  },
+  readHazardBanks: () => {
+    const { doc, terrain } = get();
+    if (!terrain.result) return;
+    const found = groundBanks(doc, terrain.result.grid, () => newId('h')), features = [...doc.hazards.features.filter((f) => f.by !== 'ground'), ...found];
+    if (!found.length) { useUi.getState().showToast('The ground levels show no steep bank along the streams and ditches on the plan.'); return; }
+    get().run('Read the banks from the ground', { hazards: { ...doc.hazards, features } }, `hazard-ground:${newId('k')}`);
+  },
   updatePhase: (id, patch) => get().run('Rename phase', { phases: get().doc.phases.map((p) => (p.id === id ? { ...p, ...patch } : p)) }, `phase:${id}`),
   movePhase: (id, by) => {
     const phases = [...get().doc.phases], i = phases.findIndex((p) => p.id === id), j = i + by;
@@ -835,6 +866,12 @@ export const useStore = create<Store>((set, get) => ({
       const used = new Set(doc.phases.map((p) => p.name));
       let n = 1; while (used.has(`Phase ${n}`)) n++;
       get().run('Draw phase', { phases: [...doc.phases, { id: newId('f'), name: `Phase ${n}`, ring: points }] }, `phase-draw:${newId('k')}`);
+      return;
+    }
+    if (blockDraft.hazard) {
+      set({ blockDraft: null });
+      if (points.length < 3) { useUi.getState().showToast('An area needs at least three corners.'); return; }
+      get().addHazards('Draw natural feature', [{ id: newId('h'), kind: blockDraft.hazard, ring: points, source: 'Drawn by you', by: 'person' }]);
       return;
     }
     const b = drawnBlock(doc, points, rowOf(doc));

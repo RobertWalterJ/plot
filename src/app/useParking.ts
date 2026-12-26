@@ -5,6 +5,7 @@ import { defaultPresetIds } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
+import { hazardLand } from './hazards.ts';
 import { surveyGeneratorInputs } from './subdivide.ts';
 
 /** Parking mode: regenerate the layout (debounced, in a worker) whenever the site or any setting changes. */
@@ -37,7 +38,7 @@ export function useParking() {
         settings: doc.settings,
         params: toParkingParams(doc.params),
         mode: doc.params.mode,
-        exclusions: surveyGeneratorInputs(doc.survey, 'local').parkingExclusions,
+        exclusions: [...surveyGeneratorInputs(doc.survey, 'local').parkingExclusions, ...hazardLand(doc.openSpace)],
       }, (res) => {
         const st = useStore.getState();
         setGen({ status: mine === change.current ? 'done' : 'running', result: res.result, wallMs: res.wallMs });
@@ -45,7 +46,7 @@ export function useParking() {
       }, (error) => { if (mine === change.current) setGen({ status: 'error', error }); });
     }, DEFAULTS.regenerateDelayMs);
     return () => clearTimeout(timer);
-  }, [on, ring, doc.zoningId, doc.accessId, doc.settings, doc.params, doc.survey, setGen, rev]);
+  }, [on, ring, doc.zoningId, doc.accessId, doc.settings, doc.params, doc.survey, doc.openSpace, setGen, rev]);
 
   useEffect(() => () => runner.current.dispose(), []);
 }

@@ -344,6 +344,25 @@ Every street and block on the plan says how settled it is (`src/app/decisionMark
 
 **Not built:** a decision on a use the block list asks for before a block of it is placed (a star does this), and on the lots themselves.
 
+### 6.11 Natural hazards and natural heritage (December 2026)
+
+Flood plains, valley and creek banks, steep slopes, watercourses, wetlands, woodland and habitat, on the Site step (`src/principles/naturalHazards.ts`, `src/app/hazards.ts`). Three kinds of land are kept apart:
+
+| Land | What it does |
+|---|---|
+| Keep clear: the feature and its setback | Streets, lots, blocks and parks stay off it. It is reserved natural land and never counts as parkland. |
+| Conservation authority permit | Drawn and counted. O. Reg. 41/24 s. 2: 15 m past a valley or flood plain, 30 m round a wetland. The authority's own map is used where it is loaded. |
+| Study may be needed | Drawn and counted. The municipality's adjacent lands, such as 120 m. |
+
+- **Features** come from a map file (shapefile zip, GeoJSON, GeoPackage, DXF), from the streams, wetlands and woods read with the surroundings, or drawn by the person. A layer whose name does not say what it is gets a question, never a guess.
+- **Setbacks** come from `rulesets/natural-hazards/<town>.json`. A policy in force applies. One in a draft is shown and applies only when the person takes it. One not found is said so and is never read as zero. The person can set any distance.
+- **Banks from the ground levels.** With a survey or elevation model, Plot reads steep ground beside a stream or ditch as its bank. It is a first reading, and the panel says who confirms it. With a bank on the plan, the setback starts there instead of at the line of the stream.
+- **Tidy edge.** Notches too narrow for a lot are filled, and strips no lot fits on join the natural land. Land is only ever added. The distances are Plot's own (`LAND`).
+- **The rest follows.** The land updates with the site, the features, the distances and the municipality, in the same undo step.
+- **Checks:** a lot or block on land to keep clear is a Stop. Street crossings, a pond there, lots in the permit area and lots in the study area are Warnings. What is not known is listed: setbacks not found, a top of bank not entered, no habitat entered.
+
+**Not built:** the setback, permit and study lines on the drawing sheets; the meander belt; the two-zone flood plain (floodway and flood fringe); reading the authority's layers straight from its map service; setbacks for municipalities other than Grand Valley.
+
 ## 7. Lot fabric generator (`lot_fabric`)
 
 This is the heart of the subdivision side.
@@ -1099,6 +1118,7 @@ Credit lives in the code and the repository, not in the interface. The one place
 - `gdal3.js`: licence and download size to be confirmed before any use; `geotiff` and `proj4` cover the current need.
 - DWG: converted to DXF outside Plot with an external converter, never linked.
 - Reference methods only, reimplemented in TypeScript: OSMnx, momepy (BSD/MIT) for street network and morphology metrics.
+  - *Proposed, not built:* the prevailing direction of the streets around a site, from their bearings folded to a quarter turn and weighted by length (the idea behind OSMnx orientation order), with how strongly they agree. Nearer streets count more. It would be a choice for the grid beside the property lines, and never outrank a street the person drew.
 
 **Considered for the lot cutter and not added (Phase 8, December 2026)**
 - Straight skeleton: `straight-skeleton` 2.x and 3.x, `@matthewjacobson/str8` and forks of them: rejected. They are MIT wrappers, but the WebAssembly they ship is CGAL's `Straight_skeleton_2`, which is GPL-3.0 or commercial, and the bundles are about 2 MB. `straight-skeleton` 1.x (MIT, pure TypeScript, a port of a C# Felkel-Obdrzalek implementation): rejected as not robust enough. On 300 random star-shaped concave polygons, 10 (3.3%) threw or returned faces whose areas did not sum to the polygon. It passed 200 orthogonal staircase polygons. `straight-skeleton-geojson` (a port of the same code) says itself that it is not robust. Plot keeps its own skeleton in `src/generators/lots/cells.ts`. It is a generalised Voronoi of the frontage chains, built on `delaunator` from 1 m samples and clipped with `clipper2-ts`. On a convex block this is the straight skeleton. At a reflex corner it follows the medial axis, so the cut between two strips bends rather than running along the bisector. The partition and nearest-chain property tests in `test/generators/lotCutter.test.ts` exercise it on concave and acute polygons.
@@ -1210,7 +1230,7 @@ From a review of 45 public Ontario grading, drainage area and servicing plans (`
 - **Low impact development has its entry (built December 2026).** The Analyse step lists rain gardens or bioswales, infiltration trenches, soakaway pits, underground tanks, rooftop storage and green roofs, each with the person's own dimensions and no defaults (`stormwater/lid.ts`). Sized features are drawn to scale on the mock-up and the grading view. Only features that keep water on the site count toward the water balance: rooftop storage, and a tank whose water is not reused, hold a storm back and let it go. **Suggested places** come with a reason and no size: the low side of parks, the low end of rear lanes, and boulevards beside corner lots where no driveway crosses. Still to build: LID on the grading sheet (which does not exist yet) and on a block's site plan, the release rate of rooftop drains, and soil and groundwater limits.
 - **What the two estimates cover (December 2026).** Cut and fill compares existing with finished ground over the lots, streets and lanes. It leaves out basements, topsoil, road base, ponds, parks and other blocks, and the panel says so. The water balance counts the houses, garages and driveways drawn, blocks laid out for townhouses, a main street, shops or apartments, and the whole right-of-way; a block with no layout (a school) is named as not counted. Still to build: basement and pond excavation in cut and fill, and the paved share of the right-of-way.
 - **Rear lanes are graded (built December 2026).** A lane has its own profile, held at the street lines where it meets them and following the ground between, with a catch basin at any sag. A lot on a lane (type FL, Plot's own code) drains to the street in front and to the lane behind, with no rear swale, rear yard basin or driveway test. The lane counts in cut and fill and as hard surface. Not modelled: the garage pad, whose floor follows the lane, and lane cross-section and drainage design.
-- **Terrain shapes the streets (built, Phase 16).** Lots still take no account of slope beyond the grading checks.
+- **Terrain shapes the streets (built, Phase 16).** Lots still take no account of slope beyond the grading checks. **Limit found December 2026:** on an invented steep hill in the middle of a site, no street style found a better route, so 270 to 440 m of street stayed over the grade limit. Plot said so and the grading cut and filled it back within the limit. Only one other layout, or one set of turned grids, is tried.
 
 ### 19.9 Open questions
 
