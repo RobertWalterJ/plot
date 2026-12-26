@@ -68,6 +68,9 @@ describe('labels on the plan sheets', () => {
         const id = all.filter((t) => t.text === c.id), lines = [`R=${c.radius.toFixed(2)}`, `A=${c.arc.toFixed(2)}`, `C=${c.chord.toFixed(2)}`];
         for (const l of lines) expect(all.some((t) => t.text === l && id.some((i) => near(i.at, t.at) < 5 * t.height)), `${c.id} ${l}`).toBe(true);
       }
+      // Both ends of every curve carry a dot.
+      const dots = drawing.entities.flatMap((e) => (e.kind === 'circle' && e.filled ? [e.centre] : []));
+      for (const e of info.limits.filter((x) => x.kind === 'curve')) for (const p of [e.a, e.b]) expect(dots.some((q) => near(p, q) < 0.02), e.curveId).toBe(true);
       expect(overlaps(drawing)).toEqual([]);
     }
   }, 30_000);

@@ -494,6 +494,9 @@ function curveLabel(s: Sheet, room: LabelRoom, e: LimitEntry & { run: Run }, out
   return false;
 }
 
+/** Radius of the dot at the end of a measured limit (paper mm). A drafting choice. */
+const POINT_MM = 0.45;
+
 function drawBody(
   s: Sheet, legend: Legend, input: RegisteredPlanSheetInput, style: SheetStyle,
   entries: (LimitEntry & { run: Run; rightOut: boolean; hostLen: number })[], blocks: { number: number; poly: Polygon; purpose?: string }[],
@@ -541,6 +544,14 @@ function drawBody(
   // Bearings, distances and curve numbers on every limit, each where no other label is.
   const room = new LabelRoom(s);
   const rough = (a: Pt, b: Pt) => distance(a, b);
+  // A dot at each end of every measured limit, so a figure is read between its two points. Solid and round: not a monument symbol.
+  const dots = new Map<string, Pt>(), radius = s.mm(POINT_MM);
+  for (const e of entries) for (const p of [e.a, e.b]) dots.set(`${Math.round(p.x * 100)},${Math.round(p.y * 100)}`, p);
+  for (const p of dots.values()) {
+    s.circle('limitPoints', p, radius, true);
+    room.take([{ x: p.x - radius, y: p.y - radius }, { x: p.x + radius, y: p.y - radius }, { x: p.x + radius, y: p.y + radius }, { x: p.x - radius, y: p.y + radius }]);
+  }
+  legend.add({ id: 'points', label: 'END OF A MEASURED LINE OR ARC (PLAN POINT, NOT A MONUMENT)', swatch: { kind: 'symbol', layer: 'limitPoints', draw: (sh, c, size) => sh.circle('limitPoints', c, size * 0.14, true) } });
   /** What a curve's measurements keep off: street limits and centrelines. */
   const lines: [Pt, Pt][] = [...rowSegs.map((g): [Pt, Pt] => [g.a, g.b]), ...input.roads.roads.flatMap((r) => r.centreline.slice(1).map((b, i): [Pt, Pt] => [r.centreline[i]!, b]))];
   // Straight limits first, so that a curve's measurements go where they leave room.

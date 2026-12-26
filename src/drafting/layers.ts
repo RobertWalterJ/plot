@@ -13,7 +13,7 @@ export type LayerKey =
   | 'dims' | 'tables' | 'titleBlock' | 'north'
   // Formal sheets (draft plan, registered plan, site plan)
   | 'frame' | 'bearings' | 'keyPlan' | 'legend' | 'notes' | 'features' | 'contours' | 'existingRoad' | 'reserves' | 'daylight'
-  | 'adjacent' | 'monuments' | 'stamp'
+  | 'adjacent' | 'monuments' | 'limitPoints' | 'stamp'
   | 'setbacks' | 'buildings' | 'hatchBuilding' | 'hatchPlanting' | 'entrances' | 'driveways' | 'sidewalks' | 'fireRoute';
 
 export interface LayerDef { name: string; color: number; linetype: Linetype; description: string; /** Plot weight, paper mm. */ weight?: number }
@@ -57,6 +57,7 @@ export const DEFAULT_LAYERS: LayerMap = {
   daylight: { name: 'C-ROAD-DAYL', color: ORANGE, linetype: 'CONTINUOUS', description: 'Corner roundings (daylight triangles)' },
   adjacent: { name: 'C-ADJN', color: GREY, linetype: 'CONTINUOUS', description: 'Adjoining lands and their existing uses' },
   monuments: { name: 'C-PROP-MNMT', color: WHITE, linetype: 'CONTINUOUS', description: 'Monument symbols' },
+  limitPoints: { name: 'C-PROP-PNTS', color: WHITE, linetype: 'CONTINUOUS', description: 'Ends of measured limits: plan points, not monuments' },
   stamp: { name: 'C-ANNO-STMP', color: WHITE, linetype: 'DASHED', description: 'Municipal stamp area' },
   fireRoute: { name: 'C-FIRE-ROUT', color: RED, linetype: 'DASHED', description: 'Fire routes' },
   setbacks: { name: 'C-PROP-SETB', color: RED, linetype: 'CENTER', description: 'Setback lines' },

@@ -60,7 +60,7 @@ export const STYLE_REGISTERED: SheetStyle = {
   weights: {
     siteBoundary: 0.7, roadRow: 0.5, lots: 0.5, blocks: 0.5, remnants: 0.5, walkways: 0.5, openSpace: 0.5, reserves: 0.35,
     roadCentre: 0.18, existingRoad: 0.25, features: 0.18, adjacent: 0.18, dims: 0.13, lotDims: 0.13, tables: 0.25, titleBlock: 0.25,
-    north: 0.25, frame: 0.5, keyPlan: 0.25, legend: 0.25, notes: 0.25, monuments: 0.35, daylight: 0.35,
+    north: 0.25, frame: 0.5, keyPlan: 0.25, legend: 0.25, notes: 0.25, monuments: 0.35, limitPoints: 0.13, daylight: 0.35,
   },
   linetypes: { openSpace: 'CONTINUOUS', existingRoad: 'DASHED', roadCentre: 'CENTER' },
 };

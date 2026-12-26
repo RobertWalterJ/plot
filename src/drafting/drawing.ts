@@ -21,7 +21,7 @@ export interface Layer {
 
 export interface PolylineEntity { kind: 'polyline'; layer: string; points: Pt[]; closed: boolean }
 export interface LineEntity { kind: 'line'; layer: string; a: Pt; b: Pt }
-export interface CircleEntity { kind: 'circle'; layer: string; centre: Pt; radius: number }
+export interface CircleEntity { kind: 'circle'; layer: string; centre: Pt; radius: number; /** A solid dot on screen and in a PDF. */ filled?: true }
 export interface TextEntity {
   kind: 'text';
   layer: string;
@@ -100,8 +100,8 @@ export function addLine(d: Drawing, layer: string, a: Pt, b: Pt): void {
   grow(d.extents, b);
 }
 
-export function addCircle(d: Drawing, layer: string, centre: Pt, radius: number): void {
-  d.entities.push({ kind: 'circle', layer, centre: { ...centre }, radius });
+export function addCircle(d: Drawing, layer: string, centre: Pt, radius: number, filled = false): void {
+  d.entities.push({ kind: 'circle', layer, centre: { ...centre }, radius, ...(filled ? { filled: true as const } : {}) });
   grow(d.extents, { x: centre.x - radius, y: centre.y - radius });
   grow(d.extents, { x: centre.x + radius, y: centre.y + radius });
 }

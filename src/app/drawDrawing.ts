@@ -48,7 +48,7 @@ export function drawDrawing(g: CanvasRenderingContext2D, d: Drawing, v: View, op
       g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
     } else if (e.kind === 'circle') {
       const c = worldToScreen(e.centre, v);
-      g.beginPath(); g.arc(c.x, c.y, e.radius * v.scale, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(c.x, c.y, e.radius * v.scale, 0, Math.PI * 2); if (e.filled) g.fill(); g.stroke();
     } else if (e.kind === 'text') {
       const px = e.height * v.scale / 0.718;
       if (px < 4) continue;

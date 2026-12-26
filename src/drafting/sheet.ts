@@ -46,7 +46,7 @@ export class Sheet {
   poly(key: LayerKey, points: readonly Pt[], closed: boolean): void { addPolyline(this.drawing, this.use(key), points, closed); }
   polygon(key: LayerKey, p: Polygon): void { addPolygon(this.drawing, this.use(key), p); }
   line(key: LayerKey, a: Pt, b: Pt): void { addLine(this.drawing, this.use(key), a, b); }
-  circle(key: LayerKey, c: Pt, r: number): void { addCircle(this.drawing, this.use(key), c, r); }
+  circle(key: LayerKey, c: Pt, r: number, filled = false): void { addCircle(this.drawing, this.use(key), c, r, filled); }
   text(key: LayerKey, at: Pt, text: string, height: number, o: { rotation?: number; align?: TextAlign } = {}): void {
     addText(this.drawing, this.use(key), at, text, height, o);
   }
