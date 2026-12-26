@@ -6,15 +6,36 @@ export const DECISION_LABEL: Record<Decision, string> = { fixed: 'Fixed', prefer
 export interface Marked { mark?: 'preferred' | 'unknown'; /** The reason, or what is needed to settle it. */ why?: string }
 type Keepable = Marked & { keep?: boolean };
 
+/**
+ * What is fixed about a fixed block (SPEC 6.10). With nothing said, its exact outline is, and with it where and how large
+ * it is. Otherwise Plot may shape it, and holds only what is listed. `use` and `program` are held in the block list.
+ */
+export type Hold = 'place' | 'size' | 'use' | 'program';
+export const HOLDS: readonly Hold[] = ['place', 'size', 'use', 'program'];
+export const HOLD_LABEL: Record<Hold, string> = { place: 'Location', size: 'Area', use: 'Land use', program: 'Homes, floor area and students' };
+export interface Holding { hold?: Hold[]; /** What it must stay beside: a fixed street, a fixed block, reserved land or a star. */ beside?: string }
+/** The outline itself is fixed: nothing changes it without the person. An unknown block holds its outline too. */
+export const exactly = (x: Keepable & Holding): boolean => !!x.keep && !x.hold;
+/** Fixed in some other way, so Plot may place it again. */
+export const movable = (x: Holding): boolean => !!x.hold && !x.hold.includes('place');
+export function cleanHold(raw: Holding | null | undefined): Holding {
+  const hold = Array.isArray(raw?.hold) ? HOLDS.filter((h) => raw!.hold!.includes(h)) : null;
+  return { ...(hold ? { hold } : {}), ...(typeof raw?.beside === 'string' ? { beside: raw.beside } : {}) };
+}
+
 export const decisionOf = (x: Keepable): Decision => x.mark ?? (x.keep ? 'fixed' : 'open');
 
 export function withDecision<T extends Keepable>(x: T, d: Decision): T {
-  const { keep: _k, mark: _m, why, ...rest } = x;
-  return { ...rest, ...(d === 'fixed' || d === 'unknown' ? { keep: true } : {}), ...(d === 'preferred' || d === 'unknown' ? { mark: d } : {}), ...(why && d !== 'open' ? { why } : {}) } as T;
+  const { keep: _k, mark: _m, why, hold, beside, ...rest } = x as T & Holding;
+  return { ...rest, ...(d === 'fixed' || d === 'unknown' ? { keep: true } : {}), ...(d === 'preferred' || d === 'unknown' ? { mark: d } : {}), ...(why && d !== 'open' ? { why } : {}), ...(d === 'fixed' && hold ? { hold } : {}), ...(d === 'fixed' && beside ? { beside } : {}) } as T;
 }
 
 /** After the person moves or reshapes something: fixed, unless they have called it preferred or unknown. */
-export const heldAfterEdit = <T extends Keepable>(x: T): T => (x.mark ? x : { ...x, keep: true });
+export function heldAfterEdit<T extends Keepable>(x: T): T {
+  // A change Plot suggested was to the shape it had.
+  const { offer: _, ...rest } = x as T & { offer?: unknown };
+  return (x.mark ? rest : { ...rest, keep: true }) as T;
+}
 
 /** A saved mark, for each of the saved kinds. */
 export function cleanMark(raw: Marked | null | undefined): Marked {

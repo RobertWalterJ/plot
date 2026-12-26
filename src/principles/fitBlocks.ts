@@ -26,6 +26,8 @@ export interface FittedLayout extends KeptLayout {
   kept: Polygon[];
   /** Which of them changed shape. */
   changed: boolean[];
+  /** A shape for a block that must stay as it is, that would let the streets meet better: for the person to accept or not. */
+  offers: ({ ring: Polygon; bad: [number, number] } | null)[];
 }
 
 const largest = (p: readonly Polygon[]) => [...p].sort((a, b) => polygonArea(b) - polygonArea(a))[0];
@@ -76,7 +78,8 @@ function notched(ring: readonly Pt[]): boolean {
   return turns.some((t) => t > 0.05) && turns.some((t) => t < -0.05);
 }
 
-export function layoutFittingBlocks(input: StreetLayoutInput, kept: KeptInput, minAngle: number): FittedLayout {
+/** `exact`: blocks whose outline is fixed. They are never changed; what would help is offered. `sized`: blocks that take in no land. */
+export function layoutFittingBlocks(input: StreetLayoutInput, kept: KeptInput, minAngle: number, exact: readonly boolean[] = [], sized: readonly boolean[] = []): FittedLayout {
   const half = (input.lotDepth * (1 - SEARCH.squeeze)) / 2, blocks = [...kept.blocks];
   const inArea = (r: KeptLayout, b: Polygon) => !r.area || totalArea(intersection([r.area], [b])) > 0;
   const lay = (now: Polygon[]) => {
@@ -87,13 +90,17 @@ export function layoutFittingBlocks(input: StreetLayoutInput, kept: KeptInput, m
     return { r, bad: badMeetings(lines, minAngle).length, thin, now, beside };
   };
   const first = lay(blocks);
-  let best = first;
+  let best = first, wish: ReturnType<typeof lay> | null = null;
   if (blocks.length && first.r.centrelines.length && (first.bad || first.thin > FIT.thin)) {
     const a = gridBearing(input.site, input.grid!, input.accessPoints), room = input.lotDepth + input.local.width;
-    const next = lay(blocks.map((b) => (inArea(first.r, b) ? squared(b, input.site, a, room) : b)));
-    if (next.r.centrelines.length && (next.bad < first.bad || (next.bad === first.bad && next.thin < first.thin))) best = next;
+    const square = (all: boolean) => blocks.map((b, i) => (inArea(first.r, b) && (all || !exact[i]) ? squared(b, input.site, a, room) : b));
+    const better = (x: ReturnType<typeof lay>, y: ReturnType<typeof lay>) => x.r.centrelines.length > 0 && (x.bad < y.bad || (x.bad === y.bad && x.thin < y.thin));
+    if (blocks.some((_, i) => !exact[i])) { const next = lay(square(false)); if (better(next, first)) best = next; }
+    // A fixed shape is worth asking about only where streets meet badly because of it.
+    if (exact.some(Boolean) && best.bad) { const next = lay(square(true)); if (next.r.centrelines.length && next.bad < best.bad) wish = next; }
   }
   // A squared block takes in what thin land is left beside it. One that keeps its own shape keeps it exactly.
-  const done = best === first ? blocks : best.now.map((b, i) => (best.beside[i] ? filled(b, best.beside[i]!) : b));
-  return { ...best.r, kept: done, changed: done.map((b, i) => totalArea(difference([b], [blocks[i]!])) + totalArea(difference([blocks[i]!], [b])) > FIT.least) };
+  const done = best === first ? blocks : best.now.map((b, i) => (best.beside[i] && !exact[i] && !sized[i] ? filled(b, best.beside[i]!) : b));
+  const moved = (b: Polygon, i: number) => totalArea(difference([b], [blocks[i]!])) + totalArea(difference([blocks[i]!], [b])) > FIT.least;
+  return { ...best.r, kept: done, changed: done.map(moved), offers: blocks.map((_, i) => (wish && exact[i] && moved(wish.now[i]!, i) ? { ring: wish.now[i]!, bad: [best.bad, wish.bad] } : null)) };
 }

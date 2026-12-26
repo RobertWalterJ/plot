@@ -13,10 +13,12 @@ import { circlePolygon } from '../generators/roads/ends.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import { isLarge, placeBlocks, type BlockAsk, type PlacedBlock } from './blocks.ts';
 import { accessGate } from './boundary.ts';
-import { alongLine, distToLine, servedShare, type AccessPoint } from './curvilinear.ts';
-import { HIERARCHY, proposeStreetLayout, shapeOf, withRadius, type StreetLayout, type StreetLayoutInput } from './hierarchy.ts';
+import { alongLine, distToLine, Layout, SEARCH, servedShare, type AccessPoint } from './curvilinear.ts';
+import { blocksBetween, goodFrontage, HIERARCHY, proposeStreetLayout, shapeOf, withRadius, type StreetLayout, type StreetLayoutInput } from './hierarchy.ts';
 import { entriesOf, roadRank } from './mainStreets.ts';
 import { classByTraffic } from './streetClasses.ts';
+import { rowDepths, sharedGrids, type NeighbourhoodFrame, type SharedGrid } from './sharedGrid.ts';
+import { streetGrade } from './streetGrade.ts';
 import { badMeetings, type BadMeeting, type MeetingLine } from './streetMeetings.ts';
 
 export const KEPT = {
@@ -54,11 +56,15 @@ export interface KeptInput {
   others?: readonly KeptStreet[];
   /** New streets that carry on from the end of a kept one. They divide the land as kept streets do. */
   runOn?: readonly KeptStreet[];
+  /** The structure of each neighbourhood from last time (SPEC 6.12): its crossings stay where they can. */
+  frames?: readonly NeighbourhoodFrame[];
 }
 
 export interface KeptLayout extends StreetLayout {
   /** The area laid out again, where one was asked for. */
   area?: Polygon;
+  /** The structure of each neighbourhood laid out on one grid. */
+  frames?: NeighbourhoodFrame[];
 }
 
 interface Line extends KeptStreet { shape: Pt[] }
@@ -128,6 +134,21 @@ const fronts = (b: Polygon, rows: readonly Polygon[]) => totalArea(intersection(
 export function keptAreas(site: Polygon, streets: readonly KeptStreet[], out: readonly Polygon[] = [], bulb = 0): Polygon[] {
   const row = streets.map(shaped).flatMap((l) => rowOf(l, bulb));
   return difference([site], [...row, ...out]).sort((a, b) => polygonArea(b) - polygonArea(a));
+}
+
+/** A neighbourhood: the land between the streets of the highest class kept and the site edge, with the longest other street kept in it. */
+export interface Neighbourhood { land: Polygon; spine: number; inside: number[]; round: number[] }
+
+/** The neighbourhoods a set of kept streets makes, by their places in the list. Streets all of one class make the whole site one, but for those along its edge. */
+export function neighbourhoodsOf(site: Polygon, streets: readonly KeptStreet[], out: readonly Polygon[] = []): Neighbourhood[] {
+  const ranks = streets.map((s) => roadRank(s.roadClass)), top = Math.max(...ranks), one = ranks.every((r) => r === top), lines = streets.map(shaped);
+  // A street along the site edge has land on one side only, so it is round a neighbourhood and never its main street.
+  const edge = (i: number) => { const l = lines[i]!, long = lineLength(l.shape); return [0.25, 0.5, 0.75].every((f) => onRing(site, alongLine(l.shape, f * long).at) < l.width); };
+  const round = streets.flatMap((_, i) => ((!one && ranks[i] === top) || edge(i) ? [i] : [])), rest = streets.flatMap((_, i) => (round.includes(i) ? [] : [i]));
+  return keptAreas(site, round.map((i) => streets[i]!), out).flatMap((land) => {
+    const own = rest.filter((i) => pointInPolygon(alongLine(lines[i]!.shape, lineLength(lines[i]!.shape) / 2).at, land)).sort((a, b) => lineLength(lines[b]!.shape) - lineLength(lines[a]!.shape));
+    return own.length ? [{ land, spine: own[0]!, inside: own.slice(1), round }] : [];
+  });
 }
 
 /**
@@ -286,10 +307,11 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
   };
 
   let bare = 0;
+  const frames: NeighbourhoodFrame[] = [];
   const there = (): MeetingLine[] => [...all.map((l) => ({ id: l.id, points: l.points, shape: l.shape, width: l.width })), ...made.slice(runOn.length).map((c, i) => meetingLine({ ...c, id: `=${i}` }, input))];
-  for (const cell of cells) {
+  const byCell = (cells: readonly Polygon[]) => { for (const cell of cells) {
     // A block with a preferred location waits for the area that holds it. Where it does not fit there, the areas after it can take it.
-    const offer = missed.filter((a) => { const at = a.at ?? a.near; return !at || cells.indexOf(areaAt(at)!) <= cells.indexOf(cell); });
+    const offer = missed.filter((a) => { const at = a.at ?? a.near; return !at || order.indexOf(areaAt(at)!) <= order.indexOf(cell); });
     const ways = waysInto(cell), own = points.filter((p) => onRing(cell, p.at) <= HIERARCHY.onEdge);
     for (const p of own) used.add(p);
     const accessPoints: AccessPoint[] = [...own, ...ways.map((w, i) => ({ id: `kept${i}`, at: w.at, externalClass: lines[w.line]!.roadClass, movement: 'full' as const }))];
@@ -358,7 +380,71 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
     notes.push(...r.notes.filter((n) => !/^Access point/.test(n)));
     for (const k of ['through', 'crescents', 'courts'] as const) tiers[k] += r.tiers[k];
     made.push(...joined(r));
+  } };
+
+  // The grid is one for each neighbourhood, on both sides of the street through it, where that serves the lots better than
+  // a grid for each piece of land between the kept streets (SPEC 6.12).
+  const most = input.lanes ? input.lanes.most + input.lanes.width / 2 : Math.max(d * (1 + SEARCH.squeeze), input.maxLotDepth ?? d);
+  const worth = (land: Polygon, mine: readonly Centreline[]) => {
+    const rest = taken.concat(inner), open = difference([land], [...rest, ...noBuild, ...reserved]).sort((a, b) => polygonArea(b) - polygonArea(a))[0] ?? land;
+    const L = new Layout({ site: open, lotDepth: input.lanes?.lotDepth ?? d, bulbRadius: bulb, local: input.local, collector: input.collector, spacing: 0, courtLength: 0, sway: 0 });
+    const put = (c: Centreline, width: number) => { const shape = shapeOf(c); L.push({ line: c, shape, width, bulb: c.culDeSac && bulb > 0 ? alongLine(shape, Math.max(0, lineLength(shape) - bulb)).at : null, parent: -1, side: 0 }); };
+    for (const l of all) put({ ...l, points: l.shape, corner: 0 }, l.width);
+    for (const c of mine) put(c, c.roadClass === input.collector.roadClass ? input.collector.width : input.local.width);
+    const bad = weightOf(badMeetings([...there(), ...mine.map((c, i) => meetingLine({ ...c, id: `+${i}` }, input))], input.minAngle));
+    const half = (d * (1 - SEARCH.squeeze)) / 2, free = difference([open], L.placed.flatMap((p) => L.rowOf(p))), thin = totalArea(free) - totalArea(intersection(offset(offset(free, -half), half), free));
+    const steep = input.ground ? mine.reduce((sum, c) => sum + streetGrade(shapeOf(c), c.roadClass, input.ground!).over, 0) : 0;
+    return goodFrontage(L, most) - HIERARCHY.frontageCost * mine.reduce((sum, c) => sum + lineLength(shapeOf(c)), 0) - (totalArea(intersection(L.unserved(), [open])) + 2 * Math.max(0, thin)) / d - HIERARCHY.meeting * bad - HIERARCHY.steepPrice[input.slope ?? 'balanced'] * steep;
+  };
+  const groups = input.style === 'grid' && !runOn.length ? neighbourhoodsOf(site, kept.streets, noBuild) : [], order: Polygon[] = [], left = new Set(cells);
+  for (const g of groups) {
+    const mine = cells.filter((c) => left.has(c) && totalArea(intersection([c], [g.land])) > 0.5 * polygonArea(c));
+    // One area on its own is laid to its neighbourhood's record, with the streets outside it as they are.
+    const spine = lines[g.spine]!, held = kept.frames?.find((f) => f.spine === spine.id);
+    if (!mine.length || (kept.only && !held)) continue;
+    for (const c of mine) left.delete(c);
+    order.push(...mine);
+    // As it is laid out piece by piece, and what that changed, so it can be taken back.
+    const was = { missed: [...missed], placed: placed.length, openSpace: openSpace.length, notes: notes.length, made: made.length, bare, tiers: { ...tiers }, used: [...used], stations: stations.map((x) => x.length) };
+    byCell(mine);
+    const pieces = worth(g.land, made.slice(was.made));
+    const now = { missed, placed: placed.slice(was.placed), openSpace: openSpace.slice(was.openSpace), notes: notes.slice(was.notes), made: made.slice(was.made), bare, tiers: { ...tiers }, used: [...used], stations: stations.map((x, i) => x.slice(was.stations[i]!)) };
+    missed = was.missed; placed.length = was.placed; openSpace.length = was.openSpace; notes.length = was.notes; made.length = was.made; bare = was.bare; Object.assign(tiers, was.tiers);
+    used.clear(); for (const p of was.used) used.add(p);
+    stations.forEach((x, i) => { x.length = was.stations[i]!; });
+    const doors = points.filter((p) => onRing(g.land, p.at) <= HIERARCHY.onEdge && !lines.some((l) => distToLine(p.at, l.shape) < l.width / 2));
+    const tries = sharedGrids({
+      land: g.land, site, noBuild, blocks: [...kept.blocks, ...placed.map((b) => b.polygon), ...reserved].filter((b) => totalArea(intersection([b], [g.land])) > 1),
+      spine, inside: g.inside.map((i) => lines[i]!), round: g.round.map((i) => lines[i]!),
+      junctions: g.round.flatMap((i) => stations[i]!.map((j) => { const { at, dir } = alongLine(lines[i]!.shape, j.s); return { at, line: lines[i]!.id, from: go(at, pt(-dir.y * j.side, dir.x * j.side), 10) }; })),
+      junctionSpacing: input.junctionSpacing, doors: doors.map((p) => p.at), local: input.local, bendRadius: input.bendRadius ?? 0, edgeDepth: d, row: rowDepths(d, input.maxLotDepth ?? d, input.lanes), blockLength: input.grid!.blockLength,
+      minAngle: ((input.minAngle ?? 60) * Math.PI) / 180, ...(held ? { held } : {}),
+      ...(kept.only && area ? { only: { area, others: all.slice(lines.length) } } : {}),
+    }).map((x) => ({ x, v: worth(g.land, x.centrelines) }));
+    const best = tries.reduce<{ x: SharedGrid; v: number } | null>((a, b) => (!a || b.v > a.v + 1e-6 ? b : a), null);
+    if (best && (held || best.v > pieces + 1e-6)) {
+      const lots = blocksBetween({
+        site: g.land, bulbRadius: bulb, lotDepth: d, accessPoints: points, parks: [...reserved, ...kept.blocks], taken: [...kept.blocks, ...placed.map((b) => b.polygon), ...reserved, ...noBuild], ...(input.low?.length ? { low: input.low } : {}), ...(input.houses?.length ? { houses: input.houses } : {}),
+        streets: [...lines.map((l) => ({ points: l.shape, corner: 0, width: l.width, main: roadRank(l.roadClass) > 0, court: !!l.culDeSac })), ...best.x.centrelines.map((c) => ({ points: c.points, corner: c.corner ?? 0, width: input.local.width, main: false, court: false }))],
+      }, missed.filter((a) => { const at = a.at ?? a.near; return !at || pointInPolygon(at, g.land); }));
+      placed.push(...lots.placed);
+      missed = [...missed.filter((a) => { const at = a.at ?? a.near; return at && !pointInPolygon(at, g.land); }), ...lots.missed];
+      made.push(...best.x.centrelines); frames.push(kept.only ? held! : best.x.frame); tiers.through += best.x.centrelines.length;
+      for (const p of doors) if (best.x.centrelines.some((c) => distToLine(p.at, c.points) < KEPT.join)) used.add(p);
+      // Where its streets meet the ones round it, so the next neighbourhood lines up with them.
+      for (const c of best.x.centrelines) { const q = shapeOf(c); for (const [e, back] of [[q[0]!, q[1]!], [q[q.length - 1]!, q[q.length - 2]!]] as const) for (const i of g.round) {
+        const at = stationOf(lines[i]!.shape, e), dir = alongLine(lines[i]!.shape, at.s).dir;
+        if (at.d < 0.1) stations[i]!.push({ s: at.s, side: dir.x * (back.y - e.y) - dir.y * (back.x - e.x) > 0 ? 1 : -1 });
+      } }
+      continue;
+    }
+    ({ missed } = now); placed.push(...now.placed); openSpace.push(...now.openSpace); notes.push(...now.notes); made.push(...now.made); bare = now.bare; Object.assign(tiers, now.tiers);
+    used.clear(); for (const p of now.used) used.add(p);
+    now.stations.forEach((x, i) => stations[i]!.push(...x));
   }
+  const alone = cells.filter((c) => left.has(c));
+  order.push(...alone);
+  byCell(alone);
   // An access point beside a kept street, with no street of its own yet, is joined to it.
   for (const p of points) {
     if (used.has(p) || all.some((l) => distToLine(p.at, l.shape) < KEPT.join) || (area && onRing(area, p.at) > KEPT.join)) continue;
@@ -368,7 +454,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
     else notes.push(`Access point ${points.indexOf(p) + 1} is not joined to a street: draw one from it.`);
   }
   const fresh = made.map((c, i) => ({ ...c, id: `N${i + 1}` })), openLand = [...openSpace];
-  const out: KeptLayout = { centrelines: fresh, notes: [...new Set(notes)], openSpace: openLand, tiers, blocks: placed, missed, ...(area ? { area } : {}) };
+  const out: KeptLayout = { centrelines: fresh, notes: [...new Set(notes)], openSpace: openLand, tiers, blocks: placed, missed, ...(area ? { area } : {}), ...(frames.length ? { frames } : {}) };
   if (!load || !(fresh.length || lines.length)) return out;
   // The classes come from the traffic of the whole network. A street the person keeps keeps its class.
   const own = all.filter((l) => !runOn.some((o) => o.id === l.id)), stay = new Set(own.map((l) => l.id)), c = classByTraffic({ site, lines: [...own, ...fresh] as Centreline[], access: points, collector: input.collector.roadClass, load, fixed: stay });

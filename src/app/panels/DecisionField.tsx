@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { DECISION_CHOICES, DECISION_LABEL, type Decision, type DecisionKind } from '../decisions.ts';
+import { polygon, polygonArea } from '../../geometry/index.ts';
+import { besideChoices, DECISION_CHOICES, DECISION_LABEL, type Decision, type DecisionKind } from '../decisions.ts';
+import { HOLD_LABEL, HOLDS } from '../decisionMarks.ts';
 import { useStore } from '../store.ts';
 
 /** What each choice means the next time Plot draws the plan. */
 export const decisionHint = (kind: DecisionKind, d: Decision): string => {
   if (d === 'unknown') return 'Waiting on information or a decision. It holds its place and stays on the Decisions list until you settle it.';
   if (d === 'open') return 'Plot may move, reshape or remove it when it redraws the plan.';
-  if (d === 'fixed') return 'Keeps its place and shape when Plot redraws the plan.';
+  if (d === 'fixed') return kind === 'block' ? 'Plot keeps what is fixed when it redraws the plan.' : 'Keeps its place and shape when Plot redraws the plan.';
   if (kind === 'point') return 'Plot places the use on suitable land near here.';
   return kind === 'street' ? 'Stays when Plot redraws the plan. If something fixed is in its way, it comes off.' : 'Stays when Plot redraws the plan. If something fixed is in its way, Plot moves it as near as it can.';
 };
@@ -28,12 +30,71 @@ export function DecisionSelect({ kind, id, state, label }: { kind: DecisionKind;
   );
 }
 
+/** What is fixed about a fixed block: its exact outline unless the person says otherwise (SPEC 6.10). */
+function HoldField({ id }: { id: string }) {
+  const doc = useStore((s) => s.doc), b = doc.planned.find((p) => p.id === id), set = useStore.getState().holdBlock;
+  if (!b) return null;
+  const parts = b.hold, near = parts ? besideChoices(doc, id) : [];
+  return (
+    <>
+      <label className="field"><span>What is fixed</span>
+        <select value={parts ? 'parts' : 'shape'} onChange={(e) => set(id, { hold: e.target.value === 'parts' ? ['place', 'size', 'use', 'program'] : null })} data-testid="hold">
+          <option value="shape">Exact shape and location</option>
+          <option value="parts">Only what I choose</option>
+        </select>
+      </label>
+      {parts ? (
+        <>
+          {HOLDS.map((h) => <label key={h} className="check"><input type="checkbox" checked={parts.includes(h)} onChange={(e) => set(id, { hold: e.target.checked ? [...parts, h] : parts.filter((x) => x !== h) })} data-testid={`hold-${h}`} /> {HOLD_LABEL[h]}</label>)}
+          {(near.length > 0 || b.beside) && (
+            <label className="field"><span>Beside</span>
+              <select value={b.beside ?? ''} onChange={(e) => set(id, { beside: e.target.value || null })} data-testid="hold-beside">
+                <option value="">Anything</option>
+                {near.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
+              </select>
+            </label>
+          )}
+          <p className="muted small">Plot may change the shape{parts.includes('place') ? '' : ' and move the block'}. If it cannot keep to what is fixed, it says so.</p>
+        </>
+      ) : <p className="muted small">Plot never changes it. Where another shape would work better, Plot suggests one and you decide.</p>}
+    </>
+  );
+}
+
+/** A change of shape Plot suggests for a fixed block, for the person to accept or not. */
+function OfferField({ id }: { id: string }) {
+  const b = useStore((s) => s.doc.planned.find((p) => p.id === id)), answer = useStore.getState().answerOffer;
+  if (!b?.offer) return null;
+  const area = (r: typeof b.ring) => `${Math.round(polygonArea(polygon([...r]))).toLocaleString('en-CA')} m\u00b2`;
+  return (
+    <div className="brief-item" data-testid="offer">
+      <p className="small"><strong>Plot suggests another shape.</strong> {b.offer.why} The area would go from {area(b.ring)} to {area(b.offer.ring)}.</p>
+      <div className="row"><button onClick={() => answer(id, true)} data-testid="offer-accept">Accept and redraw</button><button onClick={() => answer(id, false)} data-testid="offer-keep">Keep my shape</button></div>
+    </div>
+  );
+}
+
+/** Land beside a fixed block that no lot could be cut from, which the block could take in. */
+function TakeInField({ id }: { id: string }) {
+  const x = useStore((s) => s.sub.fabric?.takeIn?.find((t) => t.planned === id));
+  if (!x) return null;
+  return (
+    <div className="brief-item" data-testid="take-in">
+      <p className="small"><strong>{Math.round(x.area).toLocaleString('en-CA')} m² beside this block holds no lot.</strong> The shape is fixed, so Plot left the land out. The block could take it in.</p>
+      <div className="row"><button onClick={() => useStore.getState().reshapeBlock(id, x.ring)} data-testid="take-in-accept">Add it to the block</button></div>
+    </div>
+  );
+}
+
 /** How settled a street or block is, on its card. */
 export function DecisionField({ kind, id, state, why }: { kind: DecisionKind; id: string; state: Decision; why: string | undefined }) {
   return (
     <>
       <label className="field"><span>Decision</span><DecisionSelect kind={kind} id={id} state={state} label="Decision" /></label>
       <p className="muted small" data-testid="decision-hint">{decisionHint(kind, state)}</p>
+      {kind === 'block' && <OfferField id={id} />}
+      {kind === 'block' && <TakeInField id={id} />}
+      {kind === 'block' && state === 'fixed' && <HoldField id={id} />}
       {state !== 'open' && <DecisionNote key={id} kind={kind} id={id} state={state} why={why} />}
     </>
   );

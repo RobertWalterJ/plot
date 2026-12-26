@@ -2,6 +2,7 @@
  * Pure compute for Subdivision mode: roads, then lots and parking per block.
  * Runs inside the worker; kept free of browser APIs so tests can call it.
  */
+import { exactly } from './decisionMarks.ts';
 import { cellPolygon, layOver, stillFit, type HandLots } from '../generators/lots/hand.ts';
 import type { Cell } from '../generators/lots/edit.ts';
 import { acceptedOn, type AcceptedLot } from './lotEdits.ts';
@@ -59,7 +60,7 @@ import { streetEdges } from './designReview.ts';
 import { sharedBoundary } from '../generators/parks/access.ts';
 import { checkWaste, joinWaste, loadingNeeds, loadsToDraw, wasteViolations, type BlockWaste, type LoadQuery } from '../principles/wasteChecks.ts';
 import { joinLand, joinTown, plantedFlats, plantedMain, plantedShops, plantedTown, type PlantingCost, type PlantingRules, townAmenity } from '../principles/plantedBlocks.ts';
-import { BLOCK_LABELS, HOME_USES, SHOP_FLOOR_USES, blockHomes, blockLoad, openFronts, shopSupport, shopsBlockFloor } from './brief.ts';
+import { BLOCK_LABELS, HOME_USES, SHOP_FLOOR_USES, blockHomes, blockLoad, openFronts, shopSupport, shopsBlockFloor, type PlannedBlock } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { roadRank } from '../principles/mainStreets.ts';
@@ -155,7 +156,7 @@ export interface PrinciplesRequest {
   nearbyHomes?: number;
   cluster: { share: number } | null;
   /** Open space reserved before streets and lots (SPEC 22.6): lots keep off it and it is labelled a park or landscape block. */
-  reserved?: { polygon: Polygon; use: LandUse; /** The brief's block: its label and what the person says it holds. */ planned?: { id: string; label: string; homes?: number; floor?: number; students?: number; level?: SchoolLevel; parking?: ParkingEdit; building?: BuildingEdit; mix?: BlockMix } }[];
+  reserved?: { polygon: Polygon; use: LandUse; /** The brief's block: its label and what the person says it holds. */ planned?: { id: string; label: string; /** Its outline is fixed, or its area is: it takes in no land beside it. */ held?: 'shape' | 'size'; homes?: number; floor?: number; students?: number; level?: SchoolLevel; parking?: ParkingEdit; building?: BuildingEdit; mix?: BlockMix } }[];
   tod: { coreDistance: number; edgeDistance: number; apartmentDistance?: number; coreMix: Mix; edgeMix: Mix } | null;
   /** The site is planned as a neighbourhood: the housing mix steps down from its centre, in bands by the walk to it (m). `step`: 0 even, 1 fully sorted. */
   neighbourhood?: { walk: number; step: number; parkMin: number; /** Width of the paths in its parks and round its ponds, and the longest walkway between its streets (m). */ path: number; walkway: number } | null;
@@ -300,6 +301,8 @@ export interface FabricResult {
   parkPlanting?: ParkPlanting[];
   /** Every way on foot, joined where they meet: streets, walkways and paths in parks. */
   network?: NetLine[];
+  /** Land no lot could be cut from beside a block whose shape is fixed, with the outline the block would have if it took it in: for the person to accept (SPEC 6.8). */
+  takeIn?: { planned: string; ring: Pt[]; area: number }[];
   /** The paved paths in the parks of a site planned as a neighbourhood. */
   parkPaving?: Polygon[];
   gradient: BlockGradientOut[] | null;
@@ -454,7 +457,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     lotJobs = from.flatMap((j) => (totalArea(intersection([j.polygon], all)) < 1e-6 ? [j] : difference([j.polygon], all).flatMap(opened).filter((p) => {
       if (polygonArea(p) >= RESERVED_SPECK && offset([p], -RESERVED_HAIRLINE).length) return true;
       const grown = offset([p], RESERVED_HAIRLINE);
-      const home = reservedBlocks.map((r) => ({ r, touch: totalArea(intersection(grown, [r.polygon])) })).sort((a, b) => b.touch - a.touch)[0];
+      const home = reservedBlocks.filter((r) => !r.planned || !res.some((x) => x.planned?.held && x.planned.id === r.planned)).map((r) => ({ r, touch: totalArea(intersection(grown, [r.polygon])) })).sort((a, b) => b.touch - a.touch)[0];
       const u = home && home.touch > 0 ? union([home.r.polygon], [p]) : [];
       if (u.length !== 1) return polygonArea(p) > 0;
       home!.r.polygon = u[0]!;
@@ -463,7 +466,8 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   }
   // The front of a placed block was cut to the streets before they were drawn exactly, so on a gentle bend it can stop a
   // hand short of the street line. That strip is the block's, not a tail on the lot beside it.
-  const placedNow = remnants.filter((r) => r.planned);
+  const heldNow = new Map((pr?.reserved ?? []).flatMap((r) => (r.planned?.held ? [[r.planned.id, r.planned.held] as const] : []))), grows = (r: { planned?: string }) => !r.planned || !heldNow.has(r.planned);
+  const placedNow = remnants.filter((r) => r.planned && grows(r));
   if (placedNow.length) lotJobs = lotJobs.flatMap((j) => {
     const core = offset(offset([j.polygon], -FRONT_HAIR), FRONT_HAIR);
     if (!core.length) return [j];
@@ -562,7 +566,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   }
   // Land beside a block placed for the brief joins the block while the block stays one plain shape, up to `most` times
   // its first size. True where it did.
-  const asked = new Map(remnants.filter((r) => r.planned).map((r) => [r, polygonArea(r.polygon)]));
+  const asked = new Map(remnants.filter((r) => r.planned && grows(r)).map((r) => [r, polygonArea(r.polygon)]));
   const fullness = (p: Polygon) => polygonArea(p) / polygonArea({ outer: convexHull(p.outer), holes: [] });
   const beside = (land: Polygon) => {
     const grown = offset([land], RESERVED_HAIRLINE);
@@ -699,7 +703,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const r = remnants[i]!;
     if (r.reason !== BEHIND_LOTS) continue;
     const grown = offset([r.polygon], BEHIND_REACH);
-    const home = remnants.map((o) => ({ o, touch: o !== r && o.kind === 'block' && o.use && OPEN_LAND.includes(o.use) ? totalArea(intersection(grown, [o.polygon])) : 0 }))
+    const home = remnants.map((o) => ({ o, touch: o !== r && grows(o) && o.kind === 'block' && o.use && OPEN_LAND.includes(o.use) ? totalArea(intersection(grown, [o.polygon])) : 0 }))
       .filter((x) => x.touch > 0).sort((a, b) => b.touch - a.touch)
       .find(({ o }) => { const u = bridged(o.polygon, r.polygon, othersOf(o.polygon, r.polygon)); if (!u.length || totalArea(u.slice(1)) > RESERVED_LOSS) return false; o.polygon = u[0]!; return true; });
     if (home) remnants.splice(i, 1);
@@ -727,7 +731,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     if (polygonArea(r.polygon) >= RESERVED_SPECK && offset([r.polygon], -RESERVED_HAIRLINE).length) continue;
     const grown = offset([r.polygon], RESERVED_HAIRLINE);
     const homes: { poly: Polygon; lot?: (typeof lots)[number]; set: (p: Polygon) => void; touch: number }[] = [
-      ...remnants.filter((x) => x !== r && x.use && x.kind === 'block').map((x) => ({ poly: x.polygon, set: (p: Polygon) => { x.polygon = p; } })),
+      ...remnants.filter((x) => x !== r && grows(x) && x.use && x.kind === 'block').map((x) => ({ poly: x.polygon, set: (p: Polygon) => { x.polygon = p; } })),
       ...lots.map((l) => ({ poly: l.polygon, lot: l, set: (p: Polygon) => { l.polygon = p; l.area = polygonArea(p); } })),
     ].map((h) => ({ ...h, touch: totalArea(intersection(grown, [h.poly])) })).filter((h) => h.touch > 0).sort((x, y) => y.touch - x.touch);
     for (const home of homes) {
@@ -818,8 +822,22 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     if (flats && !town && bare.length) flats = { ...flats, yard: [...flats.yard, ...bare] };
     return { town, flats, rooms: towns.flatMap((t) => (t.collection ? [{ room: t.collection, doors: t.rows.flatMap((r) => r.doors.map((d) => d.at)), homes: t.homes }] : [])), land: joinLand(lands), cost, wasteCost, faults, report: mixReport(mix, use, MIX_USES, drawn, (u) => BLOCK_LABELS[u as BlockUse], DEFAULTS.mixTolerance, 'buildings') };
   };
+  // A block whose shape is fixed takes in nothing. What it would have taken is suggested.
+  const takeIn = remnants.filter((x) => x.planned && heldNow.get(x.planned) === 'shape').flatMap((x) => {
+    let whole = x.polygon;
+    const first = polygonArea(whole), spare = remnants.filter((r) => !r.planned && r !== x && (!r.use || r.reason === OPEN_SPACE_CANDIDATE)).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon));
+    for (const r of spare) {
+      if (totalArea(intersection(offset([r.polygon], RESERVED_HAIRLINE), [whole])) / RESERVED_HAIRLINE < DEFAULT_VALIDITY_PARAMS.minEdge) continue;
+      const u = bridged(whole, r.polygon, othersOf(whole, r.polygon)), next = u[0];
+      if (!next || totalArea(u.slice(1)) > RESERVED_LOSS || next.holes.length || polygonArea(next) > first * (1 + BLOCK_ODD) || fullness(next) < fullness(whole) - BLOCK_LEG) continue;
+      whole = next;
+    }
+    const area = polygonArea(whole) - first;
+    return area > RESERVED_SPECK ? [{ planned: x.planned!, ring: despike(whole).outer.map((p) => pt(p.x, p.y)), area }] : [];
+  });
+  if (takeIn.length) notes.push(`Needs a decision: ${takeIn.map((t) => `${Math.round(t.area)} m² beside the fixed block "${q.principles?.reserved?.find((r) => r.planned?.id === t.planned)?.planned?.label ?? ''}"`).join(' and ')} holds no lot. Its shape is fixed, so the land was left out. The block's card shows how it could take it in.`);
   // Joining pieces to a placed block can leave its outline running out along a line and straight back: no land, but no line cuts it cleanly.
-  for (const r of remnants) if (r.planned) r.polygon = despike(r.polygon);
+  for (const r of remnants) if (r.planned && grows(r)) r.polygon = despike(r.polygon);
   // A lot line and a block line drawn apart by a millimetre of rounding overlap along their length: the line is the lot's.
   for (const r of remnants) if (r.planned) {
     const over = lots.filter((l) => totalArea(intersection([l.polygon], [r.polygon])) > 0).map((l) => l.polygon), own = over.length ? difference([r.polygon], over).filter((p) => !isLine(p, HAIRLINE)) : [];
@@ -1039,7 +1057,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     }
   }
   return {
-    lots, remnants, ...(parkPlanting.length ? { parkPlanting } : {}), ...(network.length ? { network: network.map(({ curb: _, ...l }) => l) } : {}), ...(parkPaving.length ? { parkPaving } : {}), ...(placed.length ? { placed } : {}), ...(liveWork.length ? { liveWork } : {}), mix, maxMixGap, ...(Object.keys(blockMix).length ? { blockMix } : {}),
+    lots, remnants, ...(parkPlanting.length ? { parkPlanting } : {}), ...(network.length ? { network: network.map(({ curb: _, ...l }) => l) } : {}), ...(parkPaving.length ? { parkPaving } : {}), ...(takeIn.length ? { takeIn } : {}), ...(placed.length ? { placed } : {}), ...(liveWork.length ? { liveWork } : {}), mix, maxMixGap, ...(Object.keys(blockMix).length ? { blockMix } : {}),
     metrics: {
       lots: lots.length, units, lotBlockArea, lotArea: lots.reduce((s, l) => s + l.area, 0),
       unitsPerHa: lotBlockArea ? units / (lotBlockArea / 10000) : 0,
@@ -1112,6 +1130,8 @@ export const mainStreetsOf = (roads: Pick<RoadResult, 'roads'>): { points: Pt[];
 };
 
 /** Whether the streets on the plan were drawn round a neighbourhood's parks, pond and centre. Turned on over older streets, it changes nothing until they are drawn again. */
+/** A fixed block that takes in no land: its outline is fixed, or its area. */
+const heldAs = (b: PlannedBlock): 'shape' | 'size' | null => (exactly(b) ? 'shape' : b.keep && b.hold?.includes('size') ? 'size' : null);
 const drawnAsNeighbourhood = (doc: Doc): boolean => plansNeighbourhood(doc) && !!doc.planned?.length;
 /** The longest block before a walkway crosses it (m): the person's figure, and on a site drawn as a neighbourhood no more than its guideline. */
 export const blockLimit = (doc: Doc): number => (drawnAsNeighbourhood(doc) ? Math.min(doc.principles.midblock.maxBlockLength, neighbourhoodRule('block.max').value) : doc.principles.midblock.maxBlockLength);
@@ -1127,7 +1147,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
   // A block's front was cut to the street before the streets were drawn exactly, so it may fall a hair short of the
   // street line. It is grown past that hair, clear of the other blocks; the street block it stands in trims it.
   const rings = (doc.planned ?? []).map((b) => polygon([...b.ring]));
-  const blocks = rings.map((r, i) => difference(offset([r], PLANNED_HAIR), rings.filter((_, k) => k !== i)).sort((a, b) => polygonArea(b) - polygonArea(a))[0] ?? r);
+  const blocks = rings.map((r, i) => (heldAs(doc.planned![i]!) ? r : difference(offset([r], PLANNED_HAIR), rings.filter((_, k) => k !== i)).sort((a, b) => polygonArea(b) - polygonArea(a))[0] ?? r));
   // The class of a street the survey keeps is not known.
   const kept = new Set((doc.survey ? surveyGeneratorInputs(doc.survey, fixedStreetClass(doc)).fixedStreets : []).map((f) => f.id));
   return {
@@ -1145,7 +1165,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
         : [{ polygon: polygon(o.ring), use: o.use }])),
       ...(doc.planned ?? []).map((b, n) => {
         const i = doc.brief.find((x) => x.id === b.item);
-        return { polygon: blocks[n]!, use: b.use, planned: { id: b.id, label: BLOCK_LABELS[b.use], ...(b.parking ? { parking: b.parking } : {}), ...(b.building ? { building: b.building } : {}), ...(b.mix ? { mix: b.mix } : {}), ...(i?.homes && HOME_USES.includes(b.use) ? { homes: i.homes } : {}), ...(i?.floor && SHOP_FLOOR_USES.includes(b.use) ? { floor: i.floor } : {}), ...(i?.students && b.use === 'school' ? { students: i.students } : {}), ...(i?.level ? { level: i.level } : {}) } };
+        return { polygon: blocks[n]!, use: b.use, planned: { id: b.id, label: BLOCK_LABELS[b.use], ...(heldAs(b) ? { held: heldAs(b)! } : {}), ...(b.parking ? { parking: b.parking } : {}), ...(b.building ? { building: b.building } : {}), ...(b.mix ? { mix: b.mix } : {}), ...(i?.homes && HOME_USES.includes(b.use) ? { homes: i.homes } : {}), ...(i?.floor && SHOP_FLOOR_USES.includes(b.use) ? { floor: i.floor } : {}), ...(i?.students && b.use === 'school' ? { students: i.students } : {}), ...(i?.level ? { level: i.level } : {}) } };
       }),
     ],
     tod: p.tod.on ? { coreDistance: p.tod.coreDistance, edgeDistance: p.tod.edgeDistance, apartmentDistance: p.tod.apartmentDistance ?? undefined, coreMix: p.tod.coreMix, edgeMix: p.tod.edgeMix } : null,

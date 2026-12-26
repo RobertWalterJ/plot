@@ -12,9 +12,10 @@ import { TRAFFIC_DEFAULTS } from '../principles/trafficDefaults.ts';
 import { resolve, resolveIfApplicable, loadRuleset, type LoadedRuleset } from '../rules/index.ts';
 import { computeParkland, personsPerUnit, resolveRetail, retailCapacity, torontoPpuRules } from '../yield/index.ts';
 import volumes from '../../rulesets/toronto-road-classification/traffic-volume.json' with { type: 'json' };
-import { openPoints, pointsWithoutBlocks, toPoints } from './planPoints.ts';
+import { openPoints, pointsWithoutBlocks, toPoints, type PlanPoint } from './planPoints.ts';
 import { SHOP_USES, asksLeft, blockAsks, type BriefItem, ringArea } from './brief.ts';
-import { toPreferred } from './decisions.ts';
+import type { Pt } from '../geometry/index.ts';
+import { nearestOf, toPreferred } from './decisions.ts';
 import { DEFAULTS } from './defaults.ts';
 import { designLotDepth, type Typology } from '../generators/lots/index.ts';
 import { inZones } from '../generators/lots/zones.ts';
@@ -24,7 +25,7 @@ import { projectTown } from './rulesets.ts';
 import { townParks } from './townParks.ts';
 import { PPU_CATEGORY, parklandFor } from './yieldRun.ts';
 
-export type NeighbourhoodDoc = Pick<Doc, 'boundary'> & Partial<Pick<Doc, 'centres' | 'brief' | 'planned' | 'points' | 'lotMix' | 'maxLotDepth' | 'nearbyHomes' | 'nearbyShops' | 'openSpace' | 'principles' | 'yield' | 'zoningId'>>;
+export type NeighbourhoodDoc = Pick<Doc, 'boundary'> & Partial<Pick<Doc, 'centres' | 'brief' | 'planned' | 'points' | 'streets' | 'lotMix' | 'maxLotDepth' | 'nearbyHomes' | 'nearbyShops' | 'openSpace' | 'principles' | 'yield' | 'zoningId'>>;
 
 const val = (id: string) => neighbourhoodRule(id).value;
 export const VOLUMES = loadRuleset(volumes);
@@ -121,7 +122,8 @@ export function neighbourhoodBrief(doc: NeighbourhoodDoc, rules: LoadedRuleset, 
 export function neighbourhoodAsks(doc: NeighbourhoodDoc, brief: readonly BriefItem[], support: number | undefined): BlockAsk[] {
   // Blocks that stay where they are have taken their place already.
   const still = (doc.planned ?? []).filter((p) => p.keep), asks = asksLeft(blockAsks(brief, support, areaOf(doc)), still), stars = doc.points ?? [];
-  if (!plansNeighbourhood(doc)) return toPreferred(toPoints(asks, stars, still), doc.planned ?? []);
+  const besideAt = (id: string, from: Pt) => nearestOf({ streets: doc.streets ?? [], planned: doc.planned ?? [], points: stars as PlanPoint[], openSpace: doc.openSpace ?? [] }, id, [from], () => 0)?.at ?? null;
+  if (!plansNeighbourhood(doc)) return toPreferred(toPoints(asks, stars, still), doc.planned ?? [], besideAt);
   const parks = brief.filter((b) => b.use === 'park' && asks.some((a) => a.item === b.id)), main = parks[0]?.id, auto = new Set(brief.filter((b) => b.auto).map((b) => b.id));
   const seen = new Set<string>(), shops = asks.find((a) => SHOP_USES.includes(a.use) && !a.at)?.item;
   return toPreferred(toPoints(asks.map((a) => {
@@ -131,5 +133,5 @@ export function neighbourhoodAsks(doc: NeighbourhoodDoc, brief: readonly BriefIt
     seen.add(a.item);
     const core = a.use === 'park' && !first ? 'spread' as const : 'centre' as const;
     return { ...a, core, ...(core === 'centre' && doc.centres?.at && (a.use === 'park' || a.item === shops) ? { near: doc.centres.at } : {}) };
-  }), stars, still), doc.planned ?? []);
+  }), stars, still), doc.planned ?? [], besideAt);
 }

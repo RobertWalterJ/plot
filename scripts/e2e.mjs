@@ -2054,22 +2054,29 @@ try {
     check(/cross/.test(await pg.getByTestId('brief-message').innerText()), 'Plot says that streets cross it');
     await pg.getByTestId('brief-propose').click(); await settled();
     const two = await saved();
-    // The block gives a little so the streets meet properly: its place and about its size hold, and the message says so.
-    const areaOf = (ring) => Math.abs(ring.reduce((t, q, i) => { const r = ring[(i + 1) % ring.length]; return t + (q.x * r.y - r.x * q.y) / 2; }, 0)), middle = (ring) => ({ x: ring.reduce((t, q) => t + q.x, 0) / ring.length, y: ring.reduce((t, q) => t + q.y, 0) / ring.length });
-    const fitted = two.planned.find((p) => p.id === park.id)?.ring ?? [], [m0, m1] = [middle(park.ring), middle(fitted)];
-    check(fitted.length >= 4 && Math.abs(areaOf(fitted) / areaOf(park.ring) - 1) < 0.35 && Math.hypot(m0.x - m1.x, m0.y - m1.y) < 25, 'the streets are laid round it and it keeps its place and about its size');
-    check(/shape was adjusted/.test(await pg.locator('body').innerText()), 'and Plot says its shape was adjusted');
-    park.ring = fitted;
-    // On the plan it may lose a strip to a street bend, no more.
+    // Its shape is fixed: the streets go round it as it was drawn.
+    const areaOf = (ring) => Math.abs(ring.reduce((t, q, i) => { const r = ring[(i + 1) % ring.length]; return t + (q.x * r.y - r.x * q.y) / 2; }, 0));
+    check(JSON.stringify(two.planned.find((p) => p.id === park.id)?.ring) === JSON.stringify(park.ring), 'the streets are laid round it and its shape is exactly as drawn');
     const drawnArea = areaOf(park.ring);
     const shown = Number((/1 placed, ([\d,]+) m/.exec(await pg.getByTestId('blocks-panel').innerText()) ?? [])[1]?.replace(/,/g, ''));
-    check(shown > 0.9 * drawnArea, `and keeps its land (${shown} of ${Math.round(drawnArea)} m2)`);
+    check(Math.abs(shown - drawnArea) <= 2, `and keeps its land (${shown} of ${Math.round(drawnArea)} m2)`);
     // Select it and drag its left corner, clear of the card.
     const mid = { x: park.ring.reduce((s, q) => s + q.x, 0) / park.ring.length, y: park.ring.reduce((s, q) => s + q.y, 0) / park.ring.length };
     at = await place(); let s = at(mid);
     await pg.mouse.click(s.x, s.y);
     await pg.getByTestId('selection-card').getByTestId('decision').waitFor();
     check((await pg.getByTestId('selection-card').getByTestId('decision').inputValue()) === 'fixed', 'its card shows that it is fixed');
+    // What is fixed about it: the exact shape, or only some things.
+    const card = pg.getByTestId('selection-card');
+    check((await card.getByTestId('hold').inputValue()) === 'shape' && (await card.getByTestId('hold-place').count()) === 0, 'by its exact shape, unless the person says otherwise');
+    await card.getByTestId('hold').selectOption('parts');
+    await card.getByTestId('hold-place').uncheck();
+    await pg.waitForTimeout(900);
+    const part = (await saved()).planned.find((p) => p.id === park.id);
+    check(part.keep && part.hold.join() === 'size,use,program' && JSON.stringify(part.ring) === JSON.stringify(park.ring), 'its area, use and program can be fixed without its location, and nothing moves yet');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/what-is-fixed.png` });
+    await card.getByTestId('hold').selectOption('shape');
+    await pg.waitForTimeout(500);
     s = at([...park.ring].sort((p, q) => p.x - q.x)[0]); await pg.mouse.move(s.x, s.y); await pg.mouse.down(); await pg.mouse.move(s.x - 8, s.y, { steps: 3 }); await pg.mouse.move(s.x - 24, s.y, { steps: 3 }); await pg.mouse.up(); await settled();
     const three = await saved();
     check(JSON.stringify(three.planned.find((p) => p.id === park.id)?.ring) !== JSON.stringify(park.ring), 'dragging a corner reshapes it');

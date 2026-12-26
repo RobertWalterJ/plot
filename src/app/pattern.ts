@@ -1,4 +1,4 @@
-import type { StreetGround } from '../principles/streetGrade.ts';
+import { streetGrade, type StreetGround } from '../principles/streetGrade.ts';
 import { proposeGrid } from '../principles/streets.ts';
 import { solverAccess } from './access.ts';
 import { alongLine, proposeCrescents, type ClassSpec } from '../principles/curvilinear.ts';
@@ -12,7 +12,9 @@ import { resolve, resolveIfApplicable, type LoadedRuleset } from '../rules/index
 import { HOUSE_STYLES, LAYOUT_DEFAULTS, type HouseStyle, type PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
 import { bufferLine, centroid, difference, offset, pointInPolygon, polygon, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
-import { asMarked, carryPreferred, holdPreferred } from './decisions.ts';
+import { asMarked, carryPreferred, holdConflicts, holdPreferred, plotAdded } from './decisions.ts';
+import { exactly, movable } from './decisionMarks.ts';
+import type { NeighbourhoodFrame } from '../principles/sharedGrid.ts';
 import { DEFAULTS } from './defaults.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { LANE_CLASSES } from './rulesets.ts';
@@ -194,7 +196,7 @@ const lowGround = (doc: ProposeDoc): { low?: readonly Pt[] } => {
   return doc.levels?.low ? { low: doc.levels.low } : outlet ? { low: [outlet.at] } : {};
 };
 
-export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres' | 'besideHouses' | 'surroundings'>> & {
+export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres' | 'besideHouses' | 'surroundings' | 'points' | 'frames'>> & {
   /** The existing ground, where there is a survey (siteGround.ts). */
   levels?: StreetGround;
 };
@@ -210,14 +212,16 @@ export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Par
  */
 export function curvedStreets(
   own: ProposeDoc, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string, only?: Pt,
-): { streets: Street[]; notes: string[]; openSpace: ReservedOpenSpace[]; planned: PlannedBlock[]; brief: BriefItem[] } {
+): { streets: Street[]; notes: string[]; openSpace: ReservedOpenSpace[]; planned: PlannedBlock[]; brief: BriefItem[]; frames?: NeighbourhoodFrame[] } {
   const c = p.curve, had = [...(own.brief ?? [])];
   if (!c || own.boundary.length < 3) return { streets: [], notes: ['Load a site first.'], openSpace: [], planned: [], brief: had };
   const collector: ClassSpec = { roadClass: pickClass(c.roadClasses.collector, classes), width: 0, minRadius: c.minRadius.collector };
   const local: ClassSpec = { roadClass: pickClass(c.roadClasses.local, classes), width: 0, minRadius: c.minRadius.local };
   const cw = rowWidth(rules, collector.roadClass), lw = rowWidth(rules, local.roadClass);
   if (cw === null || lw === null) return { streets: [], notes: ['The road standards have no right-of-way width for these road classes.'], openSpace: [], planned: [], brief: had };
-  const noBuild = noStreetLand(own), { doc, gone } = holdPreferred(own, (k) => rowWidth(rules, k) ?? lw, noBuild);
+  // A block fixed in part, but not in its place, is placed again like one Plot chose.
+  const free: ProposeDoc = { ...own, planned: (own.planned ?? []).map((b): PlannedBlock => { if (!movable(b)) return b; const { keep: _, ...rest } = b; return rest; }) };
+  const noBuild = noStreetLand(own), { doc, gone } = holdPreferred(free, (k) => rowWidth(rules, k) ?? lw, noBuild);
   collector.width = cw; local.width = lw;
   const link = LINK_CLASSES.map((roadClass): ClassSpec => ({ roadClass, width: rowWidth(rules, roadClass) ?? 0, minRadius: local.minRadius })).find((x) => classes.includes(x.roadClass) && x.width > lw && x.width < cw);
   const lotDepth = designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
@@ -269,7 +273,7 @@ export function curvedStreets(
     conservationAccessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth,
   };
   const around = stay.length || still.length || only;
-  const r: KeptLayout & Partial<FittedLayout> = around ? layoutFittingBlocks(input, { streets: stay.map(spec), blocks: still.map((b) => polygon([...b.ring])), between: neighbourhoodRule('block.max').value, ...(only ? { only, others: others.map(spec) } : {}) }, input.minAngle!) : proposeStreetLayout(input);
+  const r: KeptLayout & Partial<FittedLayout> = around ? layoutFittingBlocks(input, { streets: stay.map(spec), blocks: still.map((b) => polygon([...b.ring])), between: neighbourhoodRule('block.max').value, ...(own.frames?.length ? { frames: own.frames } : {}), ...(only ? { only, others: others.map(spec) } : {}) }, input.minAngle!, still.map(exactly), still.map((b) => !!b.hold?.includes('size'))) : proposeStreetLayout(input);
   // A kept block gives a little where the streets could not meet properly round it.
   const fitted = new Map(still.flatMap((b, i) => (r.changed?.[i] ? [[b.id, r.kept![i]!.outer] as const] : [])));
   if (around && !r.centrelines.length) return { streets: [], notes: r.notes.length ? r.notes : ['The streets you kept already reach this land, so there is none to add. Plot lays the lots out on them.'], openSpace: [], planned: [], brief: had };
@@ -289,8 +293,24 @@ export function curvedStreets(
     const ring = fitted.get(b.id), size = (q: readonly Pt[]) => `${(Math.round(polygonArea(polygon([...q])) / 10) * 10).toLocaleString('en-CA')} m²`;
     if (ring) notes.push(`${BLOCK_LABELS[b.use]}: the shape was adjusted so the streets round it meet properly. It covers ${size(ring)}; it covered ${size(b.ring)}. Undo brings back the shape you had.`);
   }
+  const offered = new Map(still.flatMap((b, i) => { const x = r.offers?.[i]; return x ? [[b.id, { ring: x.ring.outer, why: `Streets meet at too sharp an angle or too close together in ${x.bad[0]} ${x.bad[0] === 1 ? 'place' : 'places'}; with this shape, ${x.bad[1] || 'none'}.` }] as const] : []; }));
+  if (offered.size) notes.push(`Needs a decision: Plot suggests a change of shape for ${offered.size === 1 ? 'one fixed block' : `${offered.size} fixed blocks`} (${still.filter((b) => offered.has(b.id)).map((b) => BLOCK_LABELS[b.use]).join(', ')}). It has not been made. See it on the block's card.`);
   const back = carryPreferred(again, keepParking(again, plannedFrom(r.blocks ?? [], () => newId('p'))));
   const off = doc.streets.flatMap((s, i) => (gone.includes(s.id) && !others.includes(s) ? [`Street ${i + 1}`] : []));
   if (off.length) notes.push(`${off.join(', ')} ${off.length === 1 ? 'was preferred and is' : 'were preferred and are'} off the plan: something fixed is in the way.`);
-  return { streets: [...asMarked([...stay, ...others], own.streets), ...toStreets(r.centrelines)], notes: [...notes, ...back.notes, ...missedNote(r.missed ?? [])], openSpace: [...kept, ...otherLand, ...made], planned: [...asMarked([...still, ...otherBlocks], own.planned ?? []).map((b) => (fitted.has(b.id) ? { ...b, ring: fitted.get(b.id)! } : b)), ...back.planned], brief };
+  const planned = [...asMarked([...still, ...otherBlocks], own.planned ?? []).map((b): PlannedBlock => { const { offer: _, ...rest } = b, offer = offered.get(b.id); return fitted.has(b.id) ? { ...rest, ring: fitted.get(b.id)! } : offer ? { ...rest, offer } : only && b.offer ? b : rest; }), ...back.planned];
+  const streets = [...asMarked([...stay, ...others], own.streets), ...toStreets(r.centrelines)], wide = (k: string) => rowWidth(rules, k) ?? lw;
+  notes.push(...holdConflicts({ streets, planned, points: own.points ?? [], openSpace: own.openSpace ?? [] }, own.planned ?? [], wide, lw));
+  // A street too steep goes back to who can change it: one the person fixed is theirs, one Plot drew needs grading or another route.
+  if (doc.levels) {
+    const steep = streets.flatMap((x, i) => { const g = streetGrade(filletPolyline([...x.points], x.corner ?? DEFAULTS.cornerRadius), x.roadClass, doc.levels!); return g.steep > 0 ? [{ label: `Street ${i + 1}`, own: !!x.keep, g, most: doc.levels!.maxGrade[x.roadClass]! }] : []; });
+    const say = (l: typeof steep) => l.map((x) => `${x.label} (${Math.round(x.g.steep)} m over ${+(x.most * 100).toFixed(1)}%, up to ${(x.g.max * 100).toFixed(1)}%)`).join(', '), mine = steep.filter((x) => x.own), theirs = steep.filter((x) => !x.own);
+    if (mine.length) notes.push(`Needs a decision: on the ground as it is, streets you fixed are steeper than the grade limit in use: ${say(mine)}. Move them, or regrade there.`);
+    if (theirs.length) notes.push(`On the ground as it is, streets Plot drew are steeper than the grade limit in use: ${say(theirs)}. They need regrading, or a fixed street moved to open another route.`);
+  }
+  const added = plotAdded({ brief, planned });
+  if (added.length) notes.push(`Added by Plot, for you to keep or remove: ${added.map((b) => `${BLOCK_LABELS[b.use].toLowerCase()}${b.count > 1 ? ` (${b.count})` : ''}`).join(', ')}.`);
+  // One area on its own leaves the other neighbourhoods as they were.
+  const frames = [...(r.frames ?? []), ...(only ? (own.frames ?? []).filter((f) => !r.frames?.some((x) => x.spine === f.spine)) : [])];
+  return { streets, notes: [...notes, ...back.notes, ...missedNote(r.missed ?? [])], openSpace: [...kept, ...otherLand, ...made], planned, brief, ...(frames.length ? { frames } : {}) };
 }

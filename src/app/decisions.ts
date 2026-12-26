@@ -2,18 +2,20 @@
  * How settled each street, block, use and piece of land is (SPEC 6.10): fixed, preferred, open or unknown. What the
  * person draws or keeps is fixed, a star is preferred, and what Plot proposed is open, until they say otherwise.
  */
-import { bufferLine, centroid, intersection, pointInPolygon, polygon, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { bufferLine, centroid, closestOnSegment, intersection, pointInPolygon, polygon, polygonArea, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { BlockAsk } from '../principles/blocks.ts';
 import type { SiteAccess } from './access.ts';
 import { BLOCK_LABELS, type PlannedBlock } from './brief.ts';
-import { decisionOf, type Decision, type Marked } from './decisionMarks.ts';
+import { decisionOf, HOLD_LABEL, movable, type Decision, type Hold, type Marked } from './decisionMarks.ts';
 import { DEFAULTS } from './defaults.ts';
 import type { Doc, Street } from './docmodel.ts';
 import { pointLabel } from './planPoints.ts';
 
 /** Least overlap that counts as meeting (m2). */
 const MEETS = 1;
+/** How far a fixed area may be out, as a share: rounding of the outline. */
+const AREA_SLACK = 0.01;
 
 /**
  * The project with what stays marked as kept, for one drawing of the plan. A preferred street or block stays unless
@@ -42,12 +44,12 @@ export function holdPreferred<T extends Pick<Doc, 'streets'> & Partial<Pick<Doc,
 export const asMarked = <T extends { id: string }>(drawn: readonly T[], own: readonly T[]): T[] => { const was = new Map(own.map((x) => [x.id, x])); return drawn.map((x) => was.get(x.id) ?? x); };
 
 /** Send blocks to where the preferred ones that gave way stood. A block with a star or a place of its own goes there. */
-export function toPreferred(asks: readonly BlockAsk[], planned: readonly PlannedBlock[]): BlockAsk[] {
+export function toPreferred(asks: readonly BlockAsk[], planned: readonly PlannedBlock[], beside: (id: string, from: Pt) => Pt | null = () => null): BlockAsk[] {
   const out = [...asks];
   for (const p of planned) {
-    if (p.keep || p.mark !== 'preferred') continue;
-    const i = out.findIndex((a) => a.item === p.item && !a.at);
-    if (i >= 0) out[i] = { ...out[i]!, at: centroid(p.ring) };
+    if (p.keep || (p.mark !== 'preferred' && !movable(p))) continue;
+    const i = out.findIndex((a) => a.item === p.item && !a.at), at = centroid(p.ring);
+    if (i >= 0) out[i] = { ...out[i]!, at: (p.beside && beside(p.beside, at)) || at };
   }
   return out;
 }
@@ -56,16 +58,52 @@ export function toPreferred(asks: readonly BlockAsk[], planned: readonly Planned
 export function carryPreferred(before: readonly PlannedBlock[], after: readonly PlannedBlock[]): { planned: PlannedBlock[]; notes: string[] } {
   const planned = [...after], notes: string[] = [], had = new Set(before.map((b) => b.id)), taken = new Set<number>();
   for (const b of before) {
-    if (b.keep || b.mark !== 'preferred') continue;
+    const moves = movable(b), called = `${moves ? 'fixed' : 'preferred'} block "${BLOCK_LABELS[b.use]}"`;
+    if (b.keep || (b.mark !== 'preferred' && !moves)) continue;
     const at = centroid(b.ring), far = (i: number) => { const c = centroid(planned[i]!.ring); return Math.hypot(c.x - at.x, c.y - at.y); };
     const i = planned.map((_, k) => k).filter((k) => !taken.has(k) && !had.has(planned[k]!.id) && planned[k]!.item === b.item && planned[k]!.use === b.use).sort((p, q) => far(p) - far(q))[0];
-    if (i === undefined) { notes.push(`The preferred block "${BLOCK_LABELS[b.use]}" has no room and is off the plan.`); continue; }
+    if (i === undefined) { notes.push(`The ${called} has no room and is off the plan.`); continue; }
     taken.add(i);
-    planned[i] = { ...planned[i]!, mark: 'preferred', ...(b.why ? { why: b.why } : {}) };
-    if (!pointInPolygon(at, polygon([...planned[i]!.ring]))) notes.push(`The preferred block "${BLOCK_LABELS[b.use]}" did not fit in the same place. Its middle is now ${Math.round(far(i))} m away.`);
+    // Fixed in part, it is the same block in a new place.
+    if (moves) { const { offer: _, ...own } = b; planned[i] = { ...own, ring: planned[i]!.ring, keep: true }; }
+    else planned[i] = { ...planned[i]!, mark: 'preferred', ...(b.why ? { why: b.why } : {}) };
+    if (!moves && !pointInPolygon(at, polygon([...planned[i]!.ring]))) notes.push(`The ${called} did not fit in the same place. Its middle is now ${Math.round(far(i))} m away.`);
   }
   return { planned, notes };
 }
+
+/** Things a block can be told to stay beside: what keeps its name when the plan is drawn again. */
+export function besideChoices(doc: Pick<Doc, 'streets' | 'planned' | 'points' | 'openSpace' | 'accessPoints'>, block: string): { id: string; label: string }[] {
+  return decisionsOf(doc).filter((r) => r.id !== block && r.kind !== 'access' && (r.kind === 'point' || (r.state !== 'open' && r.state !== 'preferred'))).map((r) => ({ id: r.id, label: r.label }));
+}
+
+/** The nearest point of a thing on the plan, and how far it is. */
+export function nearestOf(doc: Pick<Doc, 'streets' | 'planned' | 'points' | 'openSpace'>, id: string, from: readonly Pt[], width: (roadClass: string) => number): { at: Pt; dist: number } | null {
+  const star = doc.points.find((p) => p.id === id), street = doc.streets.find((s) => s.id === id), ring = doc.planned.find((p) => p.id === id)?.ring ?? doc.openSpace.find((o) => o.id === id)?.ring;
+  const line = street ? filletPolyline([...street.points], street.corner ?? DEFAULTS.cornerRadius) : ring ? [...ring, ring[0]!] : star ? [star.at, star.at] : null;
+  if (!line) return null;
+  const to = (p: Pt, l: readonly Pt[]) => l.slice(1).map((b, i) => closestOnSegment(p, l[i]!, b)).reduce((a, b) => (b.dist < a.dist ? b : a));
+  const near = [...from.map((p) => { const n = to(p, line); return { at: n.pt, dist: n.dist }; }), ...(from.length > 2 ? line.map((p) => ({ at: p, dist: pointInPolygon(p, polygon([...from])) ? 0 : to(p, [...from, from[0]!]).dist })) : [])].reduce((a, b) => (b.dist < a.dist ? b : a));
+  return { at: near.at, dist: Math.max(0, near.dist - (street ? width(street.roadClass) / 2 : 0)) };
+}
+
+/** Where a block fixed in part has not been able to keep to what was fixed. `street`: the width of a local street, which may lie between two things that are beside each other. */
+export function holdConflicts(doc: Pick<Doc, 'streets' | 'planned' | 'points' | 'openSpace'>, before: readonly PlannedBlock[], width: (roadClass: string) => number, street: number): string[] {
+  return doc.planned.flatMap((b) => {
+    const was = before.find((x) => x.id === b.id), out: string[] = [], area = (r: PlannedBlock['ring']) => polygonArea(polygon([...r]));
+    if (!b.hold && !b.beside) return [];
+    if (was && b.hold?.includes('size') && Math.abs(area(b.ring) - area(was.ring)) > AREA_SLACK * area(was.ring)) out.push(`its area is fixed at ${Math.round(area(was.ring))} m² and only ${Math.round(area(b.ring))} m² fits`);
+    const near = b.beside ? nearestOf(doc, b.beside, b.ring, width) : null, label = b.beside && besideChoices({ ...doc, accessPoints: [] }, b.id).find((c) => c.id === b.beside)?.label;
+    if (near && label && near.dist > street + 1) out.push(`it is ${Math.round(near.dist)} m from ${label}, which it should be beside`);
+    return out.length ? [`Needs a decision, ${BLOCK_LABELS[b.use]}: ${out.join('; ')}. Move the block, or change what is fixed.`] : [];
+  });
+}
+
+/** Blocks Plot added to the list that the person has not taken up or taken off. */
+export const plotAdded = (doc: Pick<Doc, 'brief' | 'planned'>) => doc.brief.filter((b) => b.auto && !b.starred && doc.planned.some((p) => p.item === b.id));
+
+/** What a block fixed in part keeps, in words. */
+export const holdText = (hold: readonly Hold[] | undefined): string => (hold ? hold.map((h) => HOLD_LABEL[h].toLowerCase()).join(', ') || 'nothing yet' : 'exact shape and location');
 
 export { DECISION_LABEL, type Decision } from './decisionMarks.ts';
 export type DecisionKind = 'street' | 'block' | 'point' | 'land' | 'access';

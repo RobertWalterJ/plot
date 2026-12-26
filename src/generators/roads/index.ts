@@ -172,7 +172,7 @@ export function generateRoads(input: RoadInput): RoadResult {
           const a = other.points[i]!, b = other.points[i + 1]!;
           const c = closestOnSegment(p, a, b);
           if (c.dist > snap) continue;
-          const tip = [other.points[0]!, other.points[other.points.length - 1]!].some((q) => Math.hypot(q.x - c.pt.x, q.y - c.pt.y) < SAME_JUNCTION);
+          const tip = [other.points[0]!, other.points[other.points.length - 1]!].some((q) => Math.hypot(q.x - c.pt.x, q.y - c.pt.y) <= snap);
           if (!best || (best.tip && !tip) || (best.tip === tip && c.dist < best.dist)) best = { pt: c.pt, dist: c.dist, id: other.id, dir: pt(b.x - a.x, b.y - a.y), tip };
         }
       }

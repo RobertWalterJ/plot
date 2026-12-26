@@ -36,7 +36,7 @@ import { drawStreets } from './streetRun.ts';
 import { cleanMix, isMixUse, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
 import type { BuildingEdit } from '../principles/apartmentBlock.ts';
-import { cleanBuilding, cleanParking, editItem, removeItem, splitBlock, type BriefItem } from './brief.ts';
+import { cleanBuilding, cleanParking, editItem, removeItem, splitBlock, type BriefItem, type PlannedBlock } from './brief.ts';
 import type { BlockUse } from '../principles/blocks.ts';
 import { drawnBlock, drawnNote } from './drawnBlocks.ts';
 import { neighbourhoodBrief, plansNeighbourhood } from './neighbourhood.ts';
@@ -51,7 +51,7 @@ import {
 import { insertNode, removeNode, setEdge } from './edges.ts';
 import { groundBanks, withHazardLand } from './hazards.ts';
 import type { HazardFeature, HazardKind } from '../principles/naturalHazards.ts';
-import { heldAfterEdit, sameLayout, withDecision, type Decision, type Marked } from './decisionMarks.ts';
+import { HOLDS, type Hold, heldAfterEdit, sameLayout, withDecision, type Decision, type Marked } from './decisionMarks.ts';
 import type { DecisionKind } from './decisions.ts';
 import { useUi } from './uiStore.ts';
 import { loadCustoms, persistCustoms, type CustomEntry } from './customRulesets.ts';
@@ -161,7 +161,7 @@ function putPoints(get: () => Store, set: (s: Partial<Store>) => void, label: st
 /** What a street proposal reads of the project: a change to any of it while the streets are drawn makes the answer out of date. */
 /** A map layer belongs to the place it was read at: it goes when the site is moved. What was drawn or read from the ground stays. */
 const unmapped = (doc: Doc): Partial<Doc> => (doc.hazards.features.some((f) => f.by === 'map') ? { hazards: { ...doc.hazards, features: doc.hazards.features.filter((f) => f.by !== 'map') } } : {});
-const READ_FOR_STREETS = ['boundary', 'streets', 'accessPoints', 'principles', 'lotMix', 'openSpace', 'brief', 'planned', 'points', 'centres', 'maxLotDepth'] as const;
+const READ_FOR_STREETS = ['boundary', 'streets', 'accessPoints', 'principles', 'lotMix', 'openSpace', 'brief', 'planned', 'points', 'centres', 'maxLotDepth', 'frames'] as const;
 
 /** Draw streets, in the background on a large site. If the project changes meanwhile the request is made again; on another site it is dropped. */
 function layStreets(get: () => Store, set: (s: Partial<Store>) => void, doc: Doc, preset: PatternPreset, parentId: string | undefined, again: () => void, done: (r: ReturnType<typeof curvedStreets>) => void, only?: Pt) {
@@ -429,6 +429,12 @@ interface Store {
   reshapeBlock: (id: string, ring: Ring) => void;
   /** Say how settled something on the plan is, or why. */
   decide: (kind: DecisionKind, id: string, patch: { state?: Decision; why?: string }) => void;
+  /** What is fixed about a fixed block: its exact outline (null), or only the things listed, and what it stays beside. */
+  holdBlock: (id: string, what: { hold?: readonly Hold[] | null; beside?: string | null }) => void;
+  /** Take up the change of shape Plot suggests for a fixed block, or drop it. */
+  answerOffer: (id: string, accept: boolean) => void;
+  /** Keep blocks Plot added to the list: they are the person's from then on. */
+  adoptBrief: (id: string) => void;
   /** Draw the streets again in the one area between kept streets that a point is in. */
   redoArea: (at: Pt) => void;
   setNearbyShops: (m2: number | null) => void;
@@ -956,13 +962,30 @@ export const useStore = create<Store>((set, get) => ({
     const own = state && state !== 'open' ? splitBlock(doc, id, newId('b'), {}) : doc;
     get().run(label, { brief: own.brief, planned: put(own.planned) }, key);
   },
+  holdBlock: (id, { hold, beside }) => {
+    const { doc } = get(), b = doc.planned.find((p) => p.id === id);
+    if (!b?.keep) return;
+    const { hold: had, beside: next, ...rest } = b, now = hold === undefined ? had : hold ?? undefined, to = beside === undefined ? next : beside ?? undefined;
+    const put: PlannedBlock = { ...rest, ...(now ? { hold: HOLDS.filter((h) => now.includes(h)) } : {}), ...(now && to ? { beside: to } : {}) };
+    // The area to hold is the one it has.
+    const own = now?.includes('size') ? splitBlock(doc, id, newId('b'), { area: Math.round(polygonArea(polygon([...b.ring]))) }) : doc;
+    get().run('What is fixed', { brief: own.brief, planned: sameLayout(own.planned.map((p) => (p.id === id ? { ...put, item: p.item } : p)), doc.planned) }, `hold:${id}`);
+  },
+  answerOffer: (id, accept) => {
+    const { doc } = get(), b = doc.planned.find((p) => p.id === id);
+    if (!b?.offer) return;
+    const { offer, ...rest } = b, planned = doc.planned.map((p) => (p.id === id ? { ...rest, ...(accept ? { ring: offer.ring } : {}) } : p));
+    get().run(accept ? 'Accept suggested shape' : 'Keep shape', { planned: accept ? planned : sameLayout(planned, doc.planned) }, `offer:${id}`);
+    if (accept) get().setLayoutStyle(doc.principles.layout.style);
+  },
+  adoptBrief: (id) => get().run('Keep added block', { brief: get().doc.brief.map((b) => { if (b.id !== id) return b; const { auto: _, ...own } = b; return own; }) }, `adopt:${id}`),
   redoArea: (at) => {
     const { doc } = get(), found = findPattern(doc.principles.pattern ?? 'curvilinear'), preset = found?.curve && found.streets.kind !== 'crescent' ? found : findPattern('curvilinear')!;
     layStreets(get, set, doc, preset, undefined, () => get().redoArea(at), (r) => {
       set({ message: r.notes.join(' ') });
       if (!r.streets.length) { useUi.getState().showToast(r.notes[0] ?? 'No streets fit this area.'); return; }
       set({ selection: {}, streetDraft: null, liveStreets: null });
-      get().run('Redraw one area', { streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief }, `redo-area:${newId('k')}`);
+      get().run('Redraw one area', { streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] }, `redo-area:${newId('k')}`);
     }, at);
   },
   setLayoutStyle: (style, slope) => {
@@ -974,7 +997,7 @@ export const useStore = create<Store>((set, get) => ({
     layStreets(get, set, { ...doc, principles }, curved, undefined, () => get().setLayoutStyle(style, slope), (r) => {
       if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
       set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
-      get().run(label, { principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief }, `layout-style:${newId('k')}`);
+      get().run(label, { principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] }, `layout-style:${newId('k')}`);
     });
   },
   proposeCurvedStreets: (presetId, how) => {
@@ -982,7 +1005,7 @@ export const useStore = create<Store>((set, get) => ({
     const preset = findPattern(presetId);
     if (!preset) return;
     // Streets are added in the land between the ones there: every street and block stays.
-    const add = how === 'add' && preset.streets.kind !== 'crescent', from = add ? { ...doc, streets: doc.streets.map((s) => ({ ...s, keep: true })), planned: doc.planned.map((p) => ({ ...p, keep: true })) } : doc;
+    const add = how === 'add' && preset.streets.kind !== 'crescent', from = add ? { ...doc, streets: doc.streets.map((s) => ({ ...s, keep: true })), planned: doc.planned.map(({ hold: _, ...p }) => ({ ...p, keep: true })) } : doc;
     layStreets(get, set, from, preset, selection.street, () => get().proposeCurvedStreets(presetId, how), (r) => {
       if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); return; }
       set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
@@ -994,7 +1017,7 @@ export const useStore = create<Store>((set, get) => ({
       // Crescents are added to the street they loop off; the collector pattern may replace.
       const replace = how === 'replace' && preset.streets.kind !== 'crescent';
       // Replacing the streets also replaces the open space the layout style reserved (the person's own parks stay).
-      get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned, brief: r.brief } : {}) }, `curved:${newId('k')}`);
+      get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] } : {}) }, `curved:${newId('k')}`);
     });
   },
   setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => ({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),

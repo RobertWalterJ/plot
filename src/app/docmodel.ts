@@ -2,6 +2,7 @@
  * The saved project shape and the pure edits made to it. The store wraps
  * these in undoable commands; keeping them here makes them testable.
  */
+import { sanitiseFrames, type NeighbourhoodFrame } from '../principles/sharedGrid.ts';
 import { NO_HAND_LOTS, type HandLots } from '../generators/lots/hand.ts';
 import { sanitiseAccepted, sanitiseHandLots, type AcceptedLot } from './lotEdits.ts';
 import { sanitiseHazards, type Hazards } from '../principles/naturalHazards.ts';
@@ -223,6 +224,8 @@ export interface Doc {
   /** The blocks the person needs (SPEC 24 step 5), and the blocks placed for them. Lots keep off those. */
   brief: BriefItem[];
   planned: PlannedBlock[];
+  /** What was decided for each neighbourhood when its streets were drawn (SPEC 6.12): its main street and the crossings along it. */
+  frames: NeighbourhoodFrame[];
   /** Starred points: about where the person wants parks, schools, the centre and other uses (planPoints.ts). */
   points: PlanPoint[];
   /** Phase areas, in the order they are built (blockPlan.ts). Land in none is the last phase. */
@@ -331,6 +334,7 @@ export const freshDoc = (): Doc => ({
   openSpace: [],
   brief: [],
   planned: [],
+  frames: [],
   points: [],
   phases: [],
   nearbyHomes: 0,
@@ -382,6 +386,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.openSpace = sanitiseOpenSpace(r.openSpace);
   merged.brief = sanitiseBrief(r.brief);
   merged.planned = sanitisePlanned(r.planned);
+  merged.frames = sanitiseFrames(r.frames);
   merged.points = sanitisePoints(r.points);
   merged.phases = sanitisePhases(r.phases);
   merged.centres = cleanCentres(r.centres);
