@@ -867,7 +867,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   const shopsElsewhere = inPlan.reduce((s, b) => s + (b.full ? 0 : floorOf(b) ?? 0), 0);
   const mains = inPlan.filter((b) => b.full), open = openFronts(mains.map((b) => ({ fronts: shopFronts(b.full!), ...(b.planned.floor ? { floor: b.planned.floor } : {}) })), most - shopsElsewhere);
   // Collection is checked once the land is settled: the truck's route takes longer to find than the block does to draw.
-  const settled = !((q.leftovers === 'defer' || q.leftovers === 'held' || q.share) && remnants.some((r) => r.reason === PENDING));
+  const settled = !q.share && !((q.leftovers === 'defer' || q.leftovers === 'held') && remnants.some((r) => r.reason === PENDING));
   const collectionOf = (b: (typeof inPlan)[number], walks: Pick<PlacedBrief, 'plan' | 'shops' | 'flats' | 'town'>, floor: number, homes: number): BlockWaste | undefined => {
     const { rules, off, book, needs } = b.waste, town = townOf(pr!.planting)?.name ?? null, box = bounds(b.polygon.outer), FAR = 60;
     if (!settled || off) return undefined;

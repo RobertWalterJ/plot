@@ -52,6 +52,7 @@ import { coordArea, ringAreaLocal, ringCentroidLocal, textWidth, type Drawing } 
 import { azimuthDeg, formatDistance, formatQuadrant, placeAlong, distance, readableRotation, DEFAULT_SECONDS_STEP } from './cogo.ts';
 import type { LayerOverrides } from './layers.ts';
 import { drawLotLabels } from './lotKit.ts';
+import { LabelRoom, streetLabels, textBox } from './labelRoom.ts';
 import { groupStraight, ringRuns, runKey, type Run } from './linework.ts';
 import { detectArcs } from './curves.ts';
 import {
@@ -461,6 +462,9 @@ function registeredNotes(input: RegisteredPlanSheetInput): string[] {
   ];
 }
 
+/** Other places along a limit for its label, as shares of its length. */
+const ALONG = [0.5, 0.35, 0.65, 0.22, 0.78, 0.12, 0.88] as const;
+
 function drawBody(
   s: Sheet, legend: Legend, input: RegisteredPlanSheetInput, style: SheetStyle,
   entries: (LimitEntry & { run: Run; rightOut: boolean; hostLen: number })[], blocks: { number: number; poly: Polygon; purpose?: string }[],
@@ -475,20 +479,9 @@ function drawBody(
   for (const b of blocks) s.polygon('blocks', b.poly);
   legend.add({ id: 'limits', label: 'LIMITS OF LOTS, BLOCKS AND STREETS', swatch: { kind: 'line', layer: 'lots' } });
 
-  // Streets: centreline, name, width across the street.
-  input.roads.roads.forEach((r, i) => {
+  // Street centrelines. Names and widths come last, where there is room.
+  input.roads.roads.forEach((r) => {
     s.poly('roadCentre', r.centreline, false);
-    let best = 0, bk = 0;
-    for (let k = 0; k < r.centreline.length - 1; k++) { const d = distance(r.centreline[k]!, r.centreline[k + 1]!); if (d > best) { best = d; bk = k; } }
-    const a = r.centreline[bk], b = r.centreline[bk + 1];
-    if (!a || !b) return;
-    const pl = placeAlong(a, b, { side: 'above', gap: hS * 0.2, height: hS, t: 0.5 });
-    s.text('roadLabels', pl.at, placeholderStreetName(i), hS, { rotation: pl.rotation, align: 'center' });
-    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    const u = { x: (b.x - a.x) / best, y: (b.y - a.y) / best };
-    const n = { x: -u.y, y: u.x };
-    const w2 = r.width / 2;
-    s.dim('dims', { x: m.x - n.x * w2, y: m.y - n.y * w2 }, { x: m.x + n.x * w2, y: m.y + n.y * w2 }, 0, hB, fmt2(r.width));
   });
   drawLanes(s, input.lanes, hD);
   legend.add({ id: 'centre', label: input.lanes?.length ? 'STREET OR LANE CENTRELINE' : 'STREET CENTRELINE', swatch: { kind: 'line', layer: 'roadCentre' } });
@@ -516,7 +509,8 @@ function drawBody(
     if (input.purposeLabels !== false) put(-hD * (purpose ? 1.3 : 1.0), `${(coordArea(b.poly) / 10000).toFixed(4)} ha`, hD);
   }
 
-  // Bearings, distances and curve numbers on every limit.
+  // Bearings, distances and curve numbers on every limit, each where no other label is.
+  const room = new LabelRoom(s);
   const rough = (a: Pt, b: Pt) => distance(a, b);
   for (const e of entries) {
     const boundary = e.source === 'boundary';
@@ -537,22 +531,29 @@ function drawBody(
       const gap = near + stack * h * 1.5;
       return placeAlong(e.a, e.b, { side: outsideAbove ? 'above' : 'below', gap, height: h, t });
     };
+    const clear = (text: string, h: number, stack: 0 | 1, t: number) => room.place([t, ...ALONG].map((k) => { const p = place(stack, h, k); return { ...p, box: textBox(p.at, text, h, p.rotation, 'center', 0) }; }));
     if (e.kind === 'curve') {
       const h = fit(e.curveId!, hB * 1.1);
-      const p = place(0, h);
+      const p = clear(e.curveId!, h, 0, 0.5);
       s.text('bearings', p.at, e.curveId!, h, { rotation: p.rotation, align: 'center' });
       continue;
     }
     let stack: 0 | 1 = 0;
     if (e.bearingHere) {
       const h = boundary ? hB : fit(e.bearing, hB);
-      const p = place(0, h, split ? 0.22 : 0.5);
+      const p = clear(e.bearing, h, 0, split ? 0.22 : 0.5);
       s.text('bearings', p.at, e.bearing, h, { rotation: p.rotation, align: 'center' });
       stack = split ? 0 : 1;
     }
     const h = fit(e.distance, hB);
-    const p = place(stack, h, split ? 0.78 : 0.5);
+    const p = clear(e.distance, h, stack, split ? 0.78 : 0.5);
     s.text('bearings', p.at, e.distance, h, { rotation: p.rotation, align: 'center' });
   }
+  const wide = (w: number) => `(${fmt2(w)} WIDE)`;
+  streetLabels(s, room, input.roads.roads, { name: placeholderStreetName, height: hS, gap: hS * 0.45, width: { text: wide, height: hB } }).forEach((l, i) => {
+    if (!l) return;
+    s.text('roadLabels', l.name.at, placeholderStreetName(i), hS, { rotation: l.name.rotation, align: 'center' });
+    s.text('roadLabels', l.width.at, wide(input.roads.roads[i]!.width), hB, { rotation: l.width.rotation, align: 'center' });
+  });
   void ringAreaLocal; void azimuthDeg; void readableRotation;
 }

@@ -1,6 +1,6 @@
 import { pointInPolygon, type Pt } from '../geometry/index.ts';
 import type { Lot } from '../generators/lots/index.ts';
-import { coordArea, ringCentroidLocal } from './drawing.ts';
+import { coordArea, ringCentroidLocal, textWidth } from './drawing.ts';
 import { readableRotation } from './cogo.ts';
 import { frontChain, type Seg } from './subdivisionPlan.ts';
 import type { Sheet } from './sheet.ts';
@@ -18,6 +18,9 @@ export interface LotLabelOptions {
   tag?: string;
 }
 
+/** Text steeper than this reads bottom to top whichever way it leans (degrees): a drafting setting. */
+const READ_RIGHT = 80;
+
 export const lotAreaText = (lot: Lot) => `${coordArea(lot.polygon).toFixed(2)} m\u00b2`;
 
 /** Where a lot's label sits: inside the lot, with text running along its depth. */
@@ -31,6 +34,8 @@ export function lotLabelFrame(lot: Lot, row: readonly Seg[]): { c: Pt; rot: numb
     const a = ring[chain.from]!, b = ring[chain.to]!;
     const ux = b.x - a.x, uy = b.y - a.y;
     if (Math.hypot(ux, uy) > 1e-9) rot = readableRotation((Math.atan2(ux, -uy) * 180) / Math.PI);
+    // Upright text reads from the right-hand side of the sheet, on every lot alike.
+    if (rot < -READ_RIGHT) rot += 180;
   }
   const r = (rot * Math.PI) / 180;
   return { c, rot, up: { x: -Math.sin(r), y: Math.cos(r) }, chain };
@@ -66,13 +71,67 @@ export function drawLotLabels(s: Sheet, lot: Lot, row: readonly Seg[], o: LotLab
   // falls in the lot next door.
   const fits = (c: Pt) => [d * 0.8, -d * 0.7].every((b) => pointInPolygon({ x: c.x + f.up.x * b, y: c.y + f.up.y * b }, lot.polygon));
   if (!fits(f.c)) { const r = roomiest(lot.polygon.outer, (p) => pointInPolygon(p, lot.polygon)); if (r) f.c = r; }
-  const at = (b: number): Pt => ({ x: f.c.x + f.up.x * b, y: f.c.y + f.up.y * b });
-  s.text('lotLabels', at(d * 0.8), String(lot.number), o.numberH, { rotation: f.rot, align: 'center' });
-  if (o.tag) s.text('lotLabels', at(d * 0.8 + o.numberH * 1.35), o.tag, d, { rotation: f.rot, align: 'center' });
-  s.text('lotLabels', at(-d * 0.7), lotAreaText(lot), d, { rotation: f.rot, align: 'center' });
-  if (o.showDims) s.text('lotLabels', at(-d * 2.2), `${lot.frontage.toFixed(o.dimDecimals)}x${lot.depth.toFixed(o.dimDecimals)}`, d, { rotation: f.rot, align: 'center' });
-  if (o.frontDim && f.chain && f.chain.length > 0) {
-    const ring = lot.polygon.outer;
-    s.dim('lotDims', ring[f.chain.from]!, ring[f.chain.to]!, -d * 2.2, d * 0.9, f.chain.length.toFixed(2));
+  const across = f.up, along = { x: across.y, y: -across.x };
+  const at = (b: number, a = 0): Pt => ({ x: f.c.x + across.x * b + along.x * a, y: f.c.y + across.y * b + along.y * a });
+  const put = (b: number, a: number, text: string, h: number) => s.text('lotLabels', at(b, a), text, h, { rotation: f.rot, align: 'center' });
+  const number = String(lot.number), H = o.numberH;
+  const details = [lotAreaText(lot), ...(o.showDims ? [`${lot.frontage.toFixed(o.dimDecimals)}x${lot.depth.toFixed(o.dimDecimals)}`] : [])];
+  // The number sits in the middle of the lot, the rest beside it along the lot. A lot too shallow for that stacks them.
+  const top = d * 0.8 + H + (o.tag ? H * 0.35 + d : 0), low = o.showDims ? -d * 2.2 : -d * 0.7;
+  const [w0, w1] = chord(f.c, across, lot.polygon.outer), [l0, l1] = chord(f.c, along, lot.polygon.outer);
+  const k = (w0 + w1) / 2 - (top + low) / 2;
+  const wn = textWidth(number, H), wt = o.tag ? textWidth(o.tag, d) + d : 0, wd = Math.max(...details.map((x) => textWidth(x, d)));
+  const inLine = wn + wt + d + wd;
+  const m = (w0 + w1) / 2, right = wn / 2 + wt + d + wd + d / 2, centred = right < l1 || right < -l0;
+  if (centred || (top - low + d * 0.6 > w1 - w0 && inLine + d < l1 - l0)) {
+    const a0 = centred ? 0 : (l0 + l1) / 2 - inLine / 2 + wn / 2, dir = centred && right >= l1 ? -1 : 1;
+    put(m - H / 2, a0, number, H);
+    if (o.tag) put(m - d / 2, a0 + dir * (wn / 2 + wt / 2), o.tag, d);
+    const x = a0 + dir * (wn / 2 + wt + d + wd / 2), n = details.length;
+    details.forEach((text, i) => put(m + d * (n * 0.75 - 0.25 - i * 1.5) - d, x, text, d));
+  } else {
+    put(d * 0.8 + k, 0, number, H);
+    if (o.tag) put(d * 0.8 + H * 1.35 + k, 0, o.tag, d);
+    details.forEach((text, i) => put(-d * (0.7 + 1.5 * i) + k, 0, text, d));
   }
+  if (o.frontDim && f.chain && f.chain.length > 0) {
+    // A corner lot's frontage turns the corner, so each street side gets its own dimension.
+    const ring = lot.polygon.outer;
+    for (const r of straightFronts(ring, f.chain)) s.dim('lotDims', ring[r.from]!, ring[r.to]!, -d * 2.2, d * 0.9, r.length.toFixed(2));
+  }
+}
+
+/** How far the lot runs each way from a point inside it, along a direction. */
+function chord(c: Pt, u: Pt, ring: readonly Pt[]): [number, number] {
+  let lo = -Infinity, hi = Infinity;
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, ax = a.x - c.x, ay = a.y - c.y, bx = b.x - c.x, by = b.y - c.y;
+    const p = u.x * ay - u.y * ax, q = u.x * by - u.y * bx;
+    if (p > 0 === q > 0) return;
+    const t = p / (p - q), k = (ax + (bx - ax) * t) * u.x + (ay + (by - ay) * t) * u.y;
+    if (k >= 0) hi = Math.min(hi, k); else lo = Math.max(lo, k);
+  });
+  return [Number.isFinite(lo) ? lo : 0, Number.isFinite(hi) ? hi : 0];
+}
+
+/** What counts as turning a corner, not following a curved street: drafting settings. */
+const CORNER = { radius: 20, turn: Math.PI / 6, least: 3 } as const;
+
+/** The parts of a lot's street line between corners, each with its length. A lot that turns no corner keeps its one frontage. */
+export function straightFronts(ring: readonly Pt[], chain: { from: number; to: number; length: number }): { from: number; to: number; length: number }[] {
+  const n = ring.length, edges = ((chain.to - chain.from + n - 1) % n) + 1, P = (i: number) => ring[(chain.from + i) % n]!;
+  const len = (i: number) => Math.hypot(P(i + 1).x - P(i).x, P(i + 1).y - P(i).y), dir = (i: number) => Math.atan2(P(i + 1).y - P(i).y, P(i + 1).x - P(i).x);
+  const out: { from: number; to: number; length: number }[] = [];
+  let start = 0, sum = 0;
+  for (let i = 0; i < edges; i++) {
+    sum += len(i);
+    let corner = i === edges - 1;
+    if (!corner) {
+      const t = Math.abs(Math.atan2(Math.sin(dir(i + 1) - dir(i)), Math.cos(dir(i + 1) - dir(i))));
+      corner = t > CORNER.turn || (t > 0.01 && Math.min(len(i), len(i + 1)) / t < CORNER.radius);
+    }
+    if (corner) { out.push({ from: (chain.from + start) % n, to: (chain.from + i + 1) % n, length: sum }); start = i + 1; sum = 0; }
+  }
+  const kept = out.filter((r) => r.length >= CORNER.least);
+  return out.length > 1 && kept.length ? kept : [chain];
 }

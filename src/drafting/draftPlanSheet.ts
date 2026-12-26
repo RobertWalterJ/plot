@@ -39,6 +39,7 @@ import { detectArcs, formatDms } from './curves.ts';
 import { placeAlong, azimuthDeg, canonicalAzimuth, formatQuadrant } from './cogo.ts';
 import type { LayerOverrides } from './layers.ts';
 import { drawLotLabels } from './lotKit.ts';
+import { LabelRoom, streetLabels, textBox } from './labelRoom.ts';
 import {
   CRS_PRESETS, Legend, METRIC_NOTE, Paper, SPECIMEN_DISCLAIMER, boxedBlock, drawKeyPlan, hatchPolygon, labelValueBlock, longAxisRotation, paragraphs, ranges, th,
   type ExistingStreet, type KeyPlanInput, type KeyPlanResult,
@@ -259,6 +260,9 @@ function drawFeature(s: Sheet, legend: Legend, f: FeatureInput): void {
   s.text('features', ringCentroidLocal(f.geometry.outer), label, s.mm(1.6), { align: 'center' });
 }
 
+/** How far a curve number may sit from its arc, outside first (paper mm). */
+const CURVE_OFFSET_MM = [5, -5, 3, -3, 7] as const;
+
 function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   const { input, style } = ctx;
   const site = input.site;
@@ -283,36 +287,13 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   for (const b of input.blocks ?? input.roads.blocks) s.polygon('blocks', b);
   legend.add({ id: 'block', label: 'BLOCK LIMIT', swatch: { kind: 'line', layer: 'blocks' } });
 
-  // Proposed streets: centreline, name, width, curve labels.
+  // Proposed streets: centrelines and curves. Names, widths and curve numbers come last, where there is room.
   ctx.curves.length = 0;
   input.roads.roads.forEach((r, i) => {
     s.poly('roadCentre', r.centreline, false);
-    const pts = r.centreline;
-    if (pts.length >= 2) {
-      let total = 0;
-      for (let k = 0; k < pts.length - 1; k++) total += Math.hypot(pts[k + 1]!.x - pts[k]!.x, pts[k + 1]!.y - pts[k]!.y);
-      let run = 0;
-      for (let k = 0; k < pts.length - 1; k++) {
-        const a = pts[k]!, b = pts[k + 1]!;
-        const l = Math.hypot(b.x - a.x, b.y - a.y);
-        if (run + l >= total / 2 || k === pts.length - 2) {
-          const t = l > 0 ? Math.max(0, Math.min(1, (total / 2 - run) / l)) : 0;
-          const name = placeholderStreetName(i);
-          const n1 = placeAlong(a, b, { side: 'above', gap: hS * 0.3, height: hS, t });
-          s.text('roadLabels', n1.at, name, hS, { rotation: n1.rotation, align: 'center' });
-          const n2 = placeAlong(a, b, { side: 'below', gap: hS * 0.3, height: hD * 1.3, t });
-          s.text('roadLabels', n2.at, `${Number(r.width.toFixed(2))} m`, hD * 1.3, { rotation: n2.rotation, align: 'center' });
-          break;
-        }
-        run += l;
-      }
-    }
     for (const c of detectArcs(r.centreline)) {
       const rec: CurveRecord = { ...c, id: `C${ctx.curves.length + 1}`, road: placeholderStreetName(i) };
       ctx.curves.push(rec);
-      const m = r.centreline[Math.floor((c.startIndex + c.endIndex) / 2)]!;
-      const ox = m.x - c.centre.x, oy = m.y - c.centre.y, ol = Math.hypot(ox, oy) || 1;
-      s.text('roadLabels', { x: m.x + (ox / ol) * s.mm(5), y: m.y + (oy / ol) * s.mm(5) }, rec.id, hD * 1.2, { align: 'center' });
     }
   });
   drawLanes(s, input.lanes, hD * 1.3);
@@ -382,6 +363,24 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
     legend.add({ id: 'contour', label: 'EXISTING CONTOUR (m)', swatch: { kind: 'line', layer: 'contours' } });
   }
 
+  // Street names with their widths, then curve numbers beside the arcs.
+  const room = new LabelRoom(s), metres = (w: number) => `${Number(w.toFixed(2))} m`;
+  streetLabels(s, room, input.roads.roads, { name: placeholderStreetName, height: hS, gap: hS * 0.45, width: { text: metres, height: hD * 1.3 } }).forEach((l, i) => {
+    if (!l) return;
+    s.text('roadLabels', l.name.at, placeholderStreetName(i), hS, { rotation: l.name.rotation, align: 'center' });
+    s.text('roadLabels', l.width.at, metres(input.roads.roads[i]!.width), hD * 1.3, { rotation: l.width.rotation, align: 'center' });
+  });
+  for (const c of ctx.curves) {
+    const line = input.roads.roads.find((r, i) => placeholderStreetName(i) === c.road)!.centreline, h = hD * 1.2, places: { at: Pt; box: ReturnType<typeof textBox> }[] = [];
+    const middle = (c.startIndex + c.endIndex) / 2;
+    const order = Array.from({ length: c.endIndex - c.startIndex + 1 }, (_, i) => c.startIndex + i).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle) || a - b);
+    for (const i of order) for (const out of CURVE_OFFSET_MM) {
+      const m = line[i]!, ox = m.x - c.centre.x, oy = m.y - c.centre.y, ol = Math.hypot(ox, oy) || 1, at = { x: m.x + (ox / ol) * s.mm(out), y: m.y + (oy / ol) * s.mm(out) };
+      places.push({ at, box: textBox(at, c.id, h) });
+    }
+    s.text('roadLabels', room.place(places).at, c.id, h, { align: 'center' });
+  }
+
   // Existing uses of adjoining lands (s. 51(17)(e)), one label per side.
   const gap = s.mm(4), lh = th(s, style, 'note');
   const cx = (sb.minX + sb.maxX) / 2, cy = (sb.minY + sb.maxY) / 2;
@@ -389,10 +388,12 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   const text = (side: 'N' | 'E' | 'S' | 'W') => `ADJOINING LAND (${side}): EXISTING USE: ${adj[side] ?? `[${TO_BE_PROVIDED.toUpperCase()}]`}`;
   // A plain plan has no blanks to fill in: only what is known is written.
   const known = (side: 'N' | 'E' | 'S' | 'W') => !input.plain || !!adj[side];
-  if (known('N')) s.text('adjacent', { x: cx, y: sb.maxY + gap }, text('N'), lh, { align: 'center' });
-  if (known('S')) s.text('adjacent', { x: cx, y: sb.minY - gap - lh }, text('S'), lh, { align: 'center' });
-  if (known('E')) s.text('adjacent', { x: sb.maxX + gap + lh, y: cy }, text('E'), lh, { align: 'center', rotation: 90 });
-  if (known('W')) s.text('adjacent', { x: sb.minX - gap, y: cy }, text('W'), lh, { align: 'center', rotation: 90 });
+  // The boundary notes of a full sheet lie nearest the line, so the adjoining use goes outside them.
+  const off = input.plain ? gap : gap + lh * 4.5;
+  if (known('N')) s.text('adjacent', { x: cx, y: sb.maxY + off }, text('N'), lh, { align: 'center' });
+  if (known('S')) s.text('adjacent', { x: cx, y: sb.minY - off - lh }, text('S'), lh, { align: 'center' });
+  if (known('E')) s.text('adjacent', { x: sb.maxX + off + lh, y: cy }, text('E'), lh, { align: 'center', rotation: 90 });
+  if (known('W')) s.text('adjacent', { x: sb.minX - off, y: cy }, text('W'), lh, { align: 'center', rotation: 90 });
   for (const l of input.adjoiningLabels ?? []) s.text('adjacent', l.at, `ADJOINING: ${l.text}`, lh);
 
   if (input.plain) return;

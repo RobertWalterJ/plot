@@ -101,9 +101,15 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
  */
 const blocksDone = new LotCache();
 let latest = 0;
-/** Helpers finishing blocks for the request in hand. */
-let helpers: Worker[] = [];
-const dismiss = () => { for (const h of helpers) h.terminate(); helpers = []; };
+/** Helpers finishing blocks, how many are still at it, whether a block has come in since the last redraw, and what they work on. */
+let helpers: Worker[] = [], busy = 0, fresh = false, wake = () => {}, settling = '';
+const dismiss = () => { for (const h of helpers) h.terminate(); helpers = []; busy = 0; settling = ''; };
+/**
+ * What the lots of a request are cut from, as text: all of it but what the blocks of the block list hold. An edit inside
+ * a block (its storeys, parking, amenity space) leaves this as it was, so the helpers carry on with the lots. It need
+ * not be exact: a finished block is stored by all it was cut from, so one that does not fit the new request is not used.
+ */
+const lotsFrom = (q: Extract<WorkerRequest, { kind: 'fabric' }>) => JSON.stringify({ ...q, id: 0 }, (k, v) => (k === 'planned' && v && typeof v === 'object' && 'id' in v ? v.id : v));
 /** One core is left for the page and one for this worker; more helpers than this gain little, as the largest block takes as long. */
 const MOST_HELPERS = 6, helperCount = () => Math.max(1, Math.min(MOST_HELPERS, (self.navigator?.hardwareConcurrency ?? 4) - 1));
 /** Shortest time (ms) between two redraws of the plan as blocks come in finished: a drawing setting. */
@@ -121,23 +127,29 @@ function settleShare(q: Extract<WorkerRequest, { kind: 'settle' }>) {
 /**
  * The blocks a first layout left to finish, shared out among helpers. Each finished block goes in this worker's store and
  * the plan is drawn again with it, so land fills in as it is settled. A helper that fails leaves its blocks to the last run.
+ * A small site has one helper that takes its blocks in turn, as they are then cut in the last run. One large block can take
+ * many seconds: cut here, it would keep this worker from a newer request until the page restarted it, store and all.
  */
 async function settleTogether(q: Extract<WorkerRequest, { kind: 'fabric' }>, redraw: (r: FabricResult) => void) {
   if (typeof Worker === 'undefined') return;
-  let busy = 0, fresh = false, wake = () => {};
-  const of = helperCount(), stored = blocksDone.all();
-  for (let part = 0; part < of; part++) {
-    const h = new Worker(self.location.href, { type: 'module' });
-    const finished = () => { busy--; h.terminate(); wake(); };
-    busy++;
-    h.onmessage = (e: MessageEvent<HelperMessage>) => { if ('block' in e.data) { blocksDone.put(e.data.block.key, e.data.block.entry); fresh = true; wake(); } else finished(); };
-    h.onerror = finished;
-    helpers.push(h);
-    h.postMessage({ ...q, kind: 'settle', share: { part, of }, stored, custom: customEntries() } satisfies WorkerRequest);
+  const together = finishedSideBySide(q), of = together ? helperCount() : 1, from = lotsFrom(q);
+  if (!busy || settling !== from) {
+    dismiss();
+    settling = from; fresh = false;
+    const stored = blocksDone.all();
+    for (let part = 0; part < of; part++) {
+      const h = new Worker(self.location.href, { type: 'module' });
+      const finished = () => { h.terminate(); if (!helpers.includes(h)) return; helpers = helpers.filter((x) => x !== h); busy--; wake(); };
+      busy++;
+      h.onmessage = (e: MessageEvent<HelperMessage>) => { if ('block' in e.data) { blocksDone.put(e.data.block.key, e.data.block.entry); fresh = true; if (together) wake(); } else finished(); };
+      h.onerror = finished;
+      helpers.push(h);
+      h.postMessage({ ...q, kind: 'settle', share: { part, of }, ...(together ? {} : { leftovers: 'resolve' as const }), stored, custom: customEntries() } satisfies WorkerRequest);
+    }
   }
   while (busy && latest === q.id) {
     await Promise.race([new Promise<void>((r) => { wake = r; }), new Promise((r) => setTimeout(r, REDRAW_MS))]);
-    if (!fresh || !busy || latest !== q.id) continue;
+    if (!together || !fresh || !busy || latest !== q.id) continue;
     fresh = false;
     const t = performance.now(), r = await stepped(fabricSteps({ ...q, leftovers: 'held' }, blocksDone), q.id);
     if (!r) return;
@@ -164,7 +176,7 @@ async function stepped<T>(it: Generator<LotStep, T, void>, id: number, progress?
 }
 async function runFabric(q: Extract<WorkerRequest, { kind: 'fabric' }>, t0: number, send: (m: WorkerResponse) => void) {
   latest = q.id;
-  dismiss();
+  if (q.leftovers || settling !== lotsFrom(q)) dismiss();
   send({ id: q.id, started: true });
   try {
     if (q.leftovers) {
@@ -176,8 +188,8 @@ async function runFabric(q: Extract<WorkerRequest, { kind: 'fabric' }>, t0: numb
     if (!first) return;
     const pending = first.remnants.some((r) => r.reason === PENDING);
     send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0, ...(pending ? { partial: true } : {}) });
-    if (!pending) return;
-    if (finishedSideBySide(q)) await settleTogether(q, (result) => send({ id: q.id, ok: true, kind: 'fabric', result, wallMs: performance.now() - t0, partial: true }));
+    if (!pending) { dismiss(); return; }
+    await settleTogether(q, (result) => send({ id: q.id, ok: true, kind: 'fabric', result, wallMs: performance.now() - t0, partial: true }));
     if (latest !== q.id) return;
     const full = await stepped(fabricSteps({ ...q, leftovers: 'resolve' }, blocksDone), q.id);
     if (full) send({ id: q.id, ok: true, kind: 'fabric', result: full, wallMs: performance.now() - t0 });
