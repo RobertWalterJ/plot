@@ -30,7 +30,7 @@ import type { Centreline } from '../generators/roads/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
 import { sharedBoundary } from '../generators/parks/access.ts';
-import { alongLine, bendSpacing, bindAll, courtEndOf, crossesRing, proposeCollector, renumber, type AccessPoint } from './curvilinear.ts';
+import { alongLine, bendSpacing, bindAll, courtEndOf, crossesRing, distToLine, proposeCollector, renumber, type AccessPoint } from './curvilinear.ts';
 import { isEntry, NETWORK } from './boundary.ts';
 import { mainStreets } from './mainStreets.ts';
 import type { StreetLayout, StreetLayoutInput } from './hierarchy.ts';
@@ -111,6 +111,12 @@ export function stationsOf(line: readonly Pt[], land: readonly Polygon[]): [numb
 
 const fits = (land: Polygon[], room: Polygon[]) => totalArea(difference(land, room)) <= TOL.fit;
 
+/** Least distance between two straight lines: 0 where they cross. */
+function apart(a: readonly Pt[], b: readonly Pt[]): number {
+  if (intersection(band(a, TOL.join), band(b, TOL.join)).length) return 0;
+  return Math.min(...a.map((p) => distToLine(p, b)), ...b.map((p) => distToLine(p, a)));
+}
+
 export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   const c = input.cluster!;
   const d = input.lotDepth, wl = input.local.width, wc = input.collector.width, R = input.bulbRadius;
@@ -155,12 +161,14 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   const pos = (from: 0 | 1, s: number) => (from === 0 ? s : total - s);
 
   /** The longest court that fits at station s on one side, or null. */
-  const courtAt = (from: 0 | 1, s: number, side: 1 | -1): Court | null => {
+  const courtAt = (from: 0 | 1, s: number, side: 1 | -1, others: readonly Court[]): Court | null => {
     const { at, dir } = alongLine(shape, pos(from, s));
     const n = pt(-dir.y * side, dir.x * side);
     for (let k = 0; k <= TOL.lengthSteps; k++) {
       const l = lMax - ((lMax - lMin) * k) / TOL.lengthSteps;
       if (l < lMin) break;
+      // On the inside of a bend the courts lean toward each other: each stops with a row of lots between it and the next.
+      if (others.some((o) => len(o.line.points[0]!, at) > TOL.fit && apart([at, add(at, n, l)], o.line.points) < d + wl)) continue;
       const end = add(at, n, l), bulb = add(at, n, Math.max(wc / 2, l - R));
       // The stem's band and the bulb's ring, joined with a curve of one lot depth where the ring stands out from the
       // band, so the lots' rear line runs round the bulb with no step in it.
@@ -200,7 +208,7 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
     if (!open.length || area() >= target) break;
     const nd = open.sort((x, y) => x.courts.length - y.courts.length)[0]!;
     if (nd.next + wl / 2 + d > reachOf(nd.from)) { nd.done = true; continue; }
-    const got = ([1, -1] as const).map((side) => courtAt(nd.from, nd.next, side)).filter((k): k is Court => !!k);
+    const got = ([1, -1] as const).map((side) => courtAt(nd.from, nd.next, side, nodes.flatMap((o) => o.courts))).filter((k): k is Court => !!k);
     if (!got.length) {
       // Before the first court, look further in for one; after it, the node is complete.
       if (nd.courts.length) nd.done = true; else nd.next += step / 2;
@@ -227,7 +235,8 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
       const at = Array.from({ length: g }, (_, i) => Math.round(((i + 1) * n) / (g + 1)));
       const moved = old.stops.map((s, i) => s + c.groupGap * at.filter((x) => x <= i).length);
       const sideOf = (k: Court) => { const { dir } = alongLine(shape, pos(nd.from, k.stop!)); return (dir.x * k.dir.y - dir.y * k.dir.x > 0 ? 1 : -1) as 1 | -1; };
-      const courts = old.courts.map((k) => courtAt(nd.from, moved[old.stops.indexOf(k.stop!)]!, sideOf(k)));
+      const courts: (Court | null)[] = [];
+      for (const k of old.courts) courts.push(courtAt(nd.from, moved[old.stops.indexOf(k.stop!)]!, sideOf(k), [...nodes.flatMap((o) => (o === nd ? [] : o.courts)), ...courts.filter((x): x is Court => !!x)]));
       if (courts.some((k, i) => !k || totalArea(k.land) < TOL.splitKeeps * totalArea(old.courts[i]!.land))) continue;
       nd.courts = courts as Court[]; nd.stops = moved; nd.last = moved[n - 1]!; nd.first = moved[0]!;
       break;

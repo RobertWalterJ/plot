@@ -181,8 +181,8 @@ function placeFor(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] =
   if (BUSY.includes(ask.use) && busy.length) return (m) => Math.min(...busy.map((b) => dist(m, b)));
   if (BUSY.includes(ask.use) && entry) return (m) => dist(m, entry);
   if (ask.use === 'school' && parks.length) return (m) => Math.min(...parks.map((p) => distToLine(m, [...p.outer, p.outer[0]!])));
-  // A community centre, library or place of worship faces the square at the centre: beside a park, near the shops.
-  if (ask.use === 'civic' && (parks.length || busy.length)) return (m) => (parks.length ? Math.min(...parks.map((p) => distToLine(m, [...p.outer, p.outer[0]!]))) : 0) + (busy.length ? Math.min(...busy.map((b) => dist(m, b))) : 0);
+  // A community centre, library or place of worship faces the square at the centre: beside a park first, then near the shops.
+  if (ask.use === 'civic' && (parks.length || busy.length)) return (m) => (parks.length ? 4 * Math.min(...parks.map((p) => distToLine(m, [...p.outer, p.outer[0]!]))) : 0) + (busy.length ? Math.min(...busy.map((b) => dist(m, b))) : 0);
   if (ask.use === 'park' || ask.use === 'school' || ask.use === 'civic') return (m) => dist(m, at.centre ?? centre);
   // With no ground levels, a pond keeps clear of the ways in, the shops and the parks alike.
   if (ask.core) { const keep = [...at.entries, ...busy, ...parks.map(middle)]; return (m) => (keep.length ? -Math.min(...keep.map((e) => dist(m, e))) : 0); }
@@ -208,6 +208,19 @@ export function placeBlocks(at: BlockSite, asks: readonly BlockAsk[]): { placed:
       }
       const both = pair as { one: Polygon; two: Polygon } | null;
       if (both) { list.splice(mate, 1); put(ask, both.one); put(other, both.two); continue; }
+    }
+    // A park with a civic site to come is placed where the civic site finds room beside it (SPEC 6.4, where uses go).
+    const next = ask.use === 'park' && !ask.at && !ask.core && !at.parks.length && !placed.some((q) => q.use === 'park') ? list.findIndex((o) => o.use === 'civic' && !o.at && !o.core) : -1;
+    if (next >= 0) {
+      const civic = list[next]!, deep = Math.sqrt(civic.area) * BLOCK_SEARCH.facing;
+      let pair: { cost: number; one: Polygon; two: Polygon } | null = null;
+      for (const one of places(at, free, ask, away)) {
+        if (pair && one.cost >= pair.cost) break;
+        const edge = [...one.polygon.outer, one.polygon.outer[0]!], two = bestPlace(at, difference(free, [one.polygon]), civic, (q) => distToLine(q, edge), deep);
+        if (two && (!pair || one.cost + two.cost < pair.cost)) pair = { cost: one.cost + two.cost, one: one.polygon, two: two.polygon };
+      }
+      const both = pair as { one: Polygon; two: Polygon } | null;
+      if (both) { list.splice(next, 1); put(ask, both.one); put(civic, both.two); continue; }
     }
     const found = bestPlace(at, free, ask, away);
     if (found) put(ask, found.polygon); else missed.push(ask);

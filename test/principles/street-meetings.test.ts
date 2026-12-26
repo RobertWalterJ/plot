@@ -6,6 +6,7 @@ import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE } from '../../src/ap
 import { filletPolyline } from '../../src/geometry/alignment.ts';
 import { centroid, polygon, polygonArea, pt, type Pt } from '../../src/geometry/index.ts';
 import { squared } from '../../src/principles/fitBlocks.ts';
+import { distToLine, servedShare } from '../../src/principles/curvilinear.ts';
 import { findPattern } from '../../src/principles/presets.ts';
 import { badMeetings, type MeetingLine } from '../../src/principles/streetMeetings.ts';
 import { layoutStreets } from '../fabricChecks.ts';
@@ -75,4 +76,47 @@ describe('kept blocks and the streets round them (SPEC 6.8)', () => {
     expect(Math.hypot(c.x - d.x, c.y - d.y)).toBeLessThan(1e-3);
     expect(s.outer).toHaveLength(4);
   });
+});
+
+describe('the curved styles (SPEC 6.4, 6.8)', () => {
+  type Access = ProposeDoc['accessPoints'];
+  const way = (id: string, at: Pt) => ({ id, at, externalClass: 'collector', movement: 'full' });
+  const laid = (style: 'hierarchy' | 'cluster', site: Pt[], access: ReturnType<typeof way>[], streets: ProposeDoc['streets'] = []) => {
+    const doc = { ...layoutStreets(site, [], 'curvilinear', style, access as never).doc, accessPoints: access as Access, streets }, ids = defaultPresetIds(doc), rules = loadCombined(ids);
+    const r = curvedStreets(doc, findPattern('curvilinear')!, rules, roadClasses(ids));
+    const lines = r.streets.map((s) => ({ id: s.id, points: s.points, shape: filletPolyline([...s.points], s.corner ?? 30), width: rowWidth(rules, s.roadClass)! }));
+    return { r, bad: badMeetings(lines, 70).map((b) => `${b.kind} ${b.ids.join(' ')}`) };
+  };
+  const drawn = [
+    { site: [pt(377, 309), pt(104, 308), pt(-36, 147), pt(163, -16), pt(345, -10), pt(516, 170)], line: [pt(58, 70), pt(202, 159), pt(226, 126)] },
+    { site: [pt(288, 353), pt(32, 289), pt(-26, 113), pt(218, -24), pt(451, 32), pt(528, 200)], line: [pt(419, 270), pt(295, 187), pt(191, 167)] },
+  ];
+
+  it('stop two cul-de-sacs on the inside of a bend before they run into each other', () => {
+    for (const [site, at] of [[[pt(459, 254), pt(89, 318), pt(-28, 119), pt(217, -24), pt(454, 62)], pt(276, 286)], [[pt(278, 393), pt(36, 333), pt(-28, 147), pt(233, -27), pt(453, 123)], pt(170, 366)]] as [Pt[], Pt][]) {
+      const { r, bad } = laid('cluster', site, [way('a', at)]);
+      expect(r.streets.filter((s) => s.culDeSac).length).toBeGreaterThan(3);
+      expect(bad).toEqual([]);
+    }
+  });
+
+  it('meet each other and a street drawn partway in, all of one network, and reach most of the land', () => {
+    for (const { site, line: points } of drawn) {
+      const kept = { id: 'k', points, roadClass: 'major-local', corner: 40, keep: true }, { r, bad } = laid('hierarchy', site, [way('a', points[0]!)], [kept]);
+      // The drawn street's own bend is the person's.
+      expect(bad.filter((b) => b !== 'corner k')).toEqual([]);
+      expect(r.streets).toContainEqual(kept);
+      const lines = r.streets.map((s) => filletPolyline([...s.points], s.corner ?? 30)), seen = new Set([0]);
+      const near = (a: Pt[], b: Pt[]) => [a[0]!, a[a.length - 1]!].some((q) => distToLine(q, b) < 2);
+      for (let more = true; more;) { more = false; lines.forEach((l, i) => { if (!seen.has(i) && [...seen].some((k) => near(l, lines[k]!) || near(lines[k]!, l))) { seen.add(i); more = true; } }); }
+      expect(seen.size).toBe(lines.length);
+      const reach = servedShare({ site: polygon(site), lotDepth: 32, bulbRadius: 15.25, local: { roadClass: 'minor-local', width: 16.5, minRadius: 40 }, collector: { roadClass: 'major-local', width: 20, minRadius: 70 } }, r.streets as never).served;
+      expect(reach).toBeGreaterThan(0.85);
+    }
+  }, 60_000);
+
+  it('say the radius of every street that bends, so what is measured is what is drawn', () => {
+    const { r } = laid('hierarchy', drawn[0]!.site, [way('a', drawn[0]!.line[0]!)], [{ id: 'k', points: drawn[0]!.line, roadClass: 'major-local', corner: 40, keep: true }]);
+    expect(r.streets.filter((s) => s.points.length > 2 && s.corner === undefined)).toEqual([]);
+  }, 30_000);
 });

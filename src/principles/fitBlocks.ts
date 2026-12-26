@@ -63,11 +63,11 @@ function thinBeside(block: Polygon, open: readonly Polygon[], half: number): Bes
   return { cell, near: difference(rest, offset(offset(rest, -half), half)).filter((p) => polygonArea(p) > FIT.least && totalArea(intersection(offset([p], 0.1), [block])) > 0.1) };
 }
 
-/** The block with that land, where it makes a clean shape. */
+/** The block with that land, where it makes a clean shape, and without the corners a street curves across. */
 function filled(block: Polygon, { cell, near }: Beside): Polygon {
   const all = largest(offset(offset(union([...offset([block], 0.01), ...offset(near, 0.01)]), -2), 2));
   const inCell = all && largest(intersection([all], [cell]));
-  return inCell && !inCell.holes.length && polygonArea(inCell) > polygonArea(block) + FIT.least && !notched(inCell.outer) ? inCell : block;
+  return inCell && !inCell.holes.length && polygonArea(inCell) > polygonArea(block) + FIT.least && !notched(inCell.outer) ? inCell : largest(intersection([block], [cell])) ?? block;
 }
 
 /** Does a ring turn inward anywhere? */

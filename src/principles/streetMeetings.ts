@@ -25,7 +25,6 @@ export const MEET = {
 export interface MeetingLine { id: string; shape: readonly Pt[]; /** The corners before they are rounded. */ points?: readonly Pt[]; width: number }
 export interface BadMeeting { kind: 'overlap' | 'corner' | 'slant' | 'jog'; ids: string[]; at: Pt; /** Length over which the rights-of-way overlap (m). */ length: number }
 
-const box = (l: MeetingLine) => { const m = l.width / 2; return { x0: Math.min(...l.shape.map((q) => q.x)) - m, x1: Math.max(...l.shape.map((q) => q.x)) + m, y0: Math.min(...l.shape.map((q) => q.y)) - m, y1: Math.max(...l.shape.map((q) => q.y)) + m }; };
 
 /** Where two lines cross or an end of one stands on the other. */
 function nodesOf(a: readonly Pt[], b: readonly Pt[]): Pt[] {
@@ -68,25 +67,57 @@ function samples(l: readonly Pt[], step: number): Pt[] {
   return out;
 }
 
+/** What one pair of streets does, from their shapes alone. */
+interface Pair {
+  slants: Pt[];
+  overlap: { at: Pt; length: number } | null;
+  /** For each end of the first and of the second: does it stand on the other, and is that one of the other's own ends? */
+  ends: { on: boolean; tip: boolean }[];
+}
+
+/** Pairs already worked out. A search moves one street at a time, so the others are asked for again and again. */
+const known = new WeakMap<readonly Pt[], WeakMap<readonly Pt[], { key: string; pair: Pair }>>();
+const boxes = new WeakMap<readonly Pt[], { x0: number; x1: number; y0: number; y1: number }>();
+const APART: Pair = { slants: [], overlap: null, ends: [0, 1, 2, 3].map(() => ({ on: false, tip: false })) };
+
+function boxOf(l: readonly Pt[]) {
+  let b = boxes.get(l);
+  if (!b) { b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }; for (const q of l) { b.x0 = Math.min(b.x0, q.x); b.x1 = Math.max(b.x1, q.x); b.y0 = Math.min(b.y0, q.y); b.y1 = Math.max(b.y1, q.y); } boxes.set(l, b); }
+  return b;
+}
+
+function pairOf(a: MeetingLine, b: MeetingLine, minAngle: number): Pair {
+  const half = (a.width + b.width) / 2, p = boxOf(a.shape), q = boxOf(b.shape), room = Math.max(half, MEET.join);
+  if (p.x0 > q.x1 + room || q.x0 > p.x1 + room || p.y0 > q.y1 + room || q.y0 > p.y1 + room) return APART;
+  const key = `${a.width}/${b.width}/${minAngle}`;
+  let of = known.get(a.shape);
+  if (!of) known.set(a.shape, (of = new WeakMap()));
+  const had = of.get(b.shape);
+  if (had?.key === key) return had.pair;
+  const nodes = nodesOf(a.shape, b.shape);
+  let length = 0, at: Pt | null = null, near = Infinity;
+  for (const here of samples(a.shape, MEET.step)) {
+    if (here.x < q.x0 - room || here.x > q.x1 + room || here.y < q.y0 - room || here.y > q.y1 + room) continue;
+    const d = distToLine(here, b.shape);
+    if (d >= half - MEET.slack || nodes.some((n) => Math.hypot(n.x - here.x, n.y - here.y) < half * MEET.reach)) continue;
+    length += MEET.step;
+    if (d < near) { near = d; at = here; }
+  }
+  const slants = minAngle ? nodes.filter((n, k) => (angleAt(a.shape, b.shape, n) ?? 90) < minAngle - 0.5 && !nodes.slice(0, k).some((o) => Math.hypot(o.x - n.x, o.y - n.y) < half)) : [];
+  const ends = ([[a.shape, b.shape], [b.shape, a.shape]] as const).flatMap(([l, o]) => [l[0]!, l[l.length - 1]!].map((e) => { const on = distToLine(e, o) < MEET.join; return { on, tip: on && directionAt(o, e).end }; }));
+  const pair: Pair = { slants, overlap: at && { at, length }, ends };
+  of.set(b.shape, { key, pair });
+  return pair;
+}
+
 export function badMeetings(lines: readonly MeetingLine[], minAngle = 0): BadMeeting[] {
-  const out: BadMeeting[] = [], boxes = lines.map(box), along = new Map<number, Pt[]>();
-  const stations = (i: number) => { let q = along.get(i); if (!q) along.set(i, (q = samples(lines[i]!.shape, MEET.step))); return q; };
+  const out: BadMeeting[] = [], touching = lines.map(() => [{ on: 0, through: false }, { on: 0, through: false }]);
   lines.forEach((a, i) => {
     for (let j = i + 1; j < lines.length; j++) {
-      const b = lines[j]!, p = boxes[i]!, q = boxes[j]!;
-      if (p.x0 > q.x1 || q.x0 > p.x1 || p.y0 > q.y1 || q.y0 > p.y1) continue;
-      const half = (a.width + b.width) / 2, nodes = nodesOf(a.shape, b.shape);
-      let length = 0, at: Pt | null = null, near = Infinity;
-      for (const here of stations(i)) {
-        if (here.x < q.x0 - half || here.x > q.x1 + half || here.y < q.y0 - half || here.y > q.y1 + half) continue;
-        const d = distToLine(here, b.shape);
-        if (d >= half - MEET.slack || nodes.some((n) => Math.hypot(n.x - here.x, n.y - here.y) < half * MEET.reach)) continue;
-        length += MEET.step;
-        if (d < near) { near = d; at = here; }
-      }
-      const slants = minAngle ? nodes.filter((n, k) => (angleAt(a.shape, b.shape, n) ?? 90) < minAngle - 0.5 && !nodes.slice(0, k).some((o) => Math.hypot(o.x - n.x, o.y - n.y) < half)) : [];
-      for (const at of slants) out.push({ kind: 'slant', ids: [a.id, b.id], at, length: 0 });
-      if (at) out.push({ kind: 'overlap', ids: [a.id, b.id], at, length });
+      const b = lines[j]!, pair = pairOf(a, b, minAngle);
+      for (const at of pair.slants) out.push({ kind: 'slant', ids: [a.id, b.id], at, length: 0 });
+      if (pair.overlap) out.push({ kind: 'overlap', ids: [a.id, b.id], ...pair.overlap });
+      pair.ends.forEach((e, k) => { if (e.on) { const t = touching[k < 2 ? i : j]![k % 2]!; t.on++; t.through ||= !e.tip; } });
     }
     const pts = a.points ?? a.shape;
     for (let k = 1; k + 1 < pts.length; k++) {
@@ -96,10 +127,7 @@ export function badMeetings(lines: readonly MeetingLine[], minAngle = 0): BadMee
     }
   });
   // Ends of streets that stand on another street, or where two others meet end to end.
-  const ends = lines.flatMap((a, i) => [a.shape[0]!, a.shape[a.shape.length - 1]!].filter((e) => {
-    const there = lines.filter((b, j) => j !== i && distToLine(e, b.shape) < MEET.join);
-    return there.length > 1 || there.some((b) => !directionAt(b.shape, e).end);
-  }).map((at) => ({ at, i })));
+  const ends = lines.flatMap((a, i) => [a.shape[0]!, a.shape[a.shape.length - 1]!].flatMap((at, k) => { const t = touching[i]![k]!; return t.on > 1 || t.through ? [{ at, i }] : []; }));
   ends.forEach((a, k) => {
     for (const b of ends.slice(k + 1)) {
       const d = Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y), ids = [lines[a.i]!.id, lines[b.i]!.id];

@@ -544,7 +544,8 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   const large = totalArea([site]) > HIERARCHY.largeSite, half = (n: number) => (large ? Math.ceil(n / 2) : n);
   const finish = (L: Layout) => repair(L, L.placed[0]!.shape, 2 * input.courtLength, input.junctionSpacing);
   const consider = (L: Layout, notes: string[], through: number, open: Polygon[], streets: Placed[]) => {
-    const w = networkWorth(L, entries);
+    // Streets that meet badly cost more than the lots they bring, as in the grid (SPEC 6.4).
+    const w = networkWorth(L, entries) - meetingCost(L, input.minAngle);
     const added = L.placed.slice(through), courts = added.filter((p) => p.bulb).length;
     laid.push({ L, worth: w, crossings: crossingsIn(L, entries), unserved: totalArea(L.unserved()), notes, tiers: { through, crescents: added.length - courts, courts }, open, streets });
   };
@@ -634,6 +635,9 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   if (centrelines.length === 1) notes.push('Only the through street fit: the site is too narrow for crescents or courts at this lot depth.');
   return { centrelines, notes, openSpace: [...openSpace, ...best.open.map((p) => ({ polygon: p, use: 'park' as const }))], tiers: best.tiers };
 }
+
+/** What the bad meetings of a network cost (SPEC 6.4). */
+const meetingCost = (L: Layout, minAngle?: number) => badMeetings(L.placed.map((p, i) => ({ id: String(i), shape: p.shape, points: p.line.points, width: p.width })), minAngle).reduce((sum, m) => sum + HIERARCHY.meeting + m.length, 0);
 
 /** Places where four or more street legs meet. */
 const crossingsIn = (L: Layout, entries: readonly Entry[]) => networkOf(L, entries).nodes.filter((n) => n.legs > 3).length;
@@ -1002,7 +1006,7 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
     const L = new Layout({ ...input, site });
     for (const c of r.centrelines) L.push(spinePlaced(c, { collector: c.roadClass === input.collector.roadClass ? input.collector : input.local, bulbRadius: input.bulbRadius }));
     // Streets that run into each other away from an intersection, or turn back on themselves, cost more than the lots they bring.
-    const bad = badMeetings(L.placed.map((p, i) => ({ id: String(i), shape: p.shape, points: r.centrelines[i]!.points, width: p.width })), input.minAngle).reduce((sum, m) => sum + HIERARCHY.meeting + m.length, 0);
+    const bad = meetingCost(L, input.minAngle);
     const plain = goodFrontage(L, input.trim ? most : d * (1 + SEARCH.squeeze)) - HIERARCHY.frontageCost * L.length() - totalArea(L.unserved()) / d - bad;
     if (!input.trim) return plain;
     // Land between streets too thin for a row of lots costs what it would have held on both sides.
@@ -1017,9 +1021,25 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   return best.r;
 }
 
+const shapes = new WeakMap<Centreline, Pt[]>();
+/** A street's line with its corners rounded, worked out once. */
+export function shapeOf(c: Centreline): Pt[] {
+  let s = shapes.get(c);
+  if (!s) shapes.set(c, (s = filletPolyline([...c.points], c.corner ?? 0)));
+  return s;
+}
+
+/** A street that bends with its radius said: the bend standard's at a right-angle bend, the least a local street may have at a slighter one. */
+export function withRadius<T extends Centreline>(c: T, input: Pick<StreetLayoutInput, 'local' | 'collector' | 'bendRadius'>): T {
+  if (c.corner !== undefined || c.points.length < 3) return c;
+  const main = c.roadClass === input.collector.roadClass, elbow = Math.max(0, (input.bendRadius ?? 0) - input.local.width / 2);
+  const most = Math.max(...c.points.slice(1, -1).map((q, i) => Math.abs(turnAt(c.points[i]!, q, c.points[i + 2]!))));
+  return most > HIERARCHY.bendTurn && elbow && !main ? { ...c, corner: elbow, bend: true } : { ...c, corner: (main ? input.collector : input.local).minRadius };
+}
+
 /** The bad meetings of a layout's streets. */
 function meetingsOf(centrelines: readonly Centreline[], input: StreetLayoutInput) {
-  return badMeetings(centrelines.map((c) => ({ id: c.id, shape: filletPolyline([...c.points], c.corner ?? 0), points: c.points, width: (c.roadClass === input.collector.roadClass ? input.collector : input.local).width })), input.minAngle);
+  return badMeetings(centrelines.map((c) => ({ id: c.id, shape: shapeOf(c), points: c.points, width: (c.roadClass === input.collector.roadClass ? input.collector : input.local).width })), input.minAngle);
 }
 
 /**
@@ -1028,7 +1048,7 @@ function meetingsOf(centrelines: readonly Centreline[], input: StreetLayoutInput
  * only where it leaves fewer bad meetings and every street that joined still joins.
  */
 function metSquare(r: StreetLayout, input: StreetLayoutInput): StreetLayout {
-  const w = input.local.width, reach = HIERARCHY.endReach * w, radius = input.local.minRadius, shapeOf = (c: Centreline) => filletPolyline([...c.points], c.corner ?? 0);
+  const w = input.local.width, reach = HIERARCHY.endReach * w, radius = input.local.minRadius;
   let all = r.centrelines, bad = meetingsOf(all, input);
   const inner = (c: Centreline) => c.id.startsWith('G') && !(input.accessPoints ?? []).some((q) => distToLine(q.at, c.points) < NETWORK.join);
   for (let round = 0; bad.length && round < HIERARCHY.endRounds; round++) {
@@ -1175,7 +1195,7 @@ function layGrid(given: StreetLayoutInput, way: GridWay = {}): StreetLayout {
   const ring = (cutting.length ? difference(inset, offset(cutting, w / 2)) : inset).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
   if (!ring || polygonArea(ring) < (2 * d + w) * (2 * d + w)) return { centrelines: [], notes: ['No grid fits this site at this lot depth: the site is too small for a perimeter street with lots on both sides.'], openSpace, tiers: { through: 0, crescents: 0, courts: 0 } };
   const whole = holes.filter((h) => !cutting.includes(h));
-  const loops = [simplify(ring.outer, ease), ...(way.frame ? [] : whole).map((h) => offset([h], w / 2)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => blunt(simplify(h, HIERARCHY.simplify), w / 2))];
+  const loops = [blunt(simplify(ring.outer, ease), w / 2), ...(way.frame ? [] : whole).map((h) => offset([h], w / 2)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => blunt(simplify(h, HIERARCHY.simplify), w / 2))];
   const insideLoops = difference([polygon(loops[0]!)], loops.slice(1).map((h) => polygon(h)));
   const opened = loops.map((l, i) => (i && input.trim ? openLoop(l, loops[0]!, w + d * (1 - SEARCH.squeeze)) : null));
   const inner = insideLoops.sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? polygon(loops[0]!);
@@ -1288,7 +1308,7 @@ function longThroughAt(pieces: readonly { kind: 'long' | 'cross'; at: number }[]
   return ys.sort((x, y) => Math.abs(x - target) - Math.abs(y - target))[0]!;
 }
 
-/** A street round a block with its sharp corners cut off, no further from the block there than along its sides, so no corner turns back on itself. */
+/** A street round a block or round the edge of the site with its sharp corners cut off, no further from the block there than along its sides, so no corner turns back on itself. */
 function blunt(ring: readonly Pt[], off: number): Pt[] {
   const n = ring.length;
   return ring.flatMap((q, i) => {
