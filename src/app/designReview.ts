@@ -143,7 +143,7 @@ export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly
     if (few.length) say('lots.house', false, `${plural(few.length, 'lot')} ${few.length === 1 ? 'takes' : 'take'} only one house plan, which leaves a builder no choice: ${name(few)}.`);
     if (again.length) say('lots.house', false, `The same house would repeat too often on ${plural(again.length, 'lot')}: ${name(again)}.`);
     if (h.houses.length) say('lots.house', true, `${plural(h.houses.length, 'house')} from ${plural(plans, 'plan')}.`);
-    if (apart.length) say('lots.house', false, `${plural(apart.length, 'attached home')} cannot share a whole wall, because the side lot lines are not parallel: ${name(apart)}.`);
+    if (apart.length) say('lots.house', false, `${plural(apart.length, 'attached home')} cannot share a whole wall with the home beside, because of the angle between their lots or because no attached lot stands there: ${name(apart)}.`);
   }
 
   if (fabric.lanes?.length) {

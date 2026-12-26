@@ -118,6 +118,10 @@ export interface StreetLayout extends Proposal {
 export const HIERARCHY = {
   /** What a bad meeting of two streets costs, in metres of lot frontage: more than any gain in lots, so a layout without one is kept where there is one. */
   meeting: 2000,
+  /** How far the end of a grid street may move along the street round the edge to meet it well (street widths), how many are put right, and the most it bends there (radians). */
+  endReach: 3,
+  endRounds: 6,
+  endTurn: (60 * Math.PI) / 180,
   /** The most blocks a grid is set by. */
   frames: 4,
   /** A corner of a street round a block sharper than this is cut off (radians off straight). */
@@ -1005,12 +1009,56 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
     const free = difference([site], L.placed.flatMap((p) => bufferLine(p.shape, p.width / 2))), half = (d * (1 - SEARCH.squeeze)) / 2;
     return plain - (2 * Math.max(0, totalArea(free) - totalArea(intersection(offset(offset(free, -half), half), free)))) / d;
   };
-  const fit = (r: StreetLayout) => (input.trim ? trimmed(r, input, worth) : { r, worth: worth(r) });
+  const fit = (given: StreetLayout) => { const r = metSquare(given, input); return input.trim ? trimmed(r, input, worth) : { r, worth: worth(r) }; };
   let best = fit(own);
   // No street runs through a park or a block the grid was asked to leave alone.
   const core = offset(input.reserved ?? [], -w / 4), enters = (r: StreetLayout) => core.length > 0 && r.centrelines.some((c) => totalArea(intersection(bufferLine(filletPolyline(c.points, c.corner ?? 0), 0.5), core)) > 1);
   for (const way of ways) { const r = layGrid(input, way); if (!r.centrelines.length || enters(r)) continue; const v = fit(r); if (v.worth > best.worth + 1e-6) best = v; }
   return best.r;
+}
+
+/** The bad meetings of a layout's streets. */
+function meetingsOf(centrelines: readonly Centreline[], input: StreetLayoutInput) {
+  return badMeetings(centrelines.map((c) => ({ id: c.id, shape: filletPolyline([...c.points], c.corner ?? 0), points: c.points, width: (c.roadClass === input.collector.roadClass ? input.collector : input.local).width })), input.minAngle);
+}
+
+/**
+ * The grid with the ends of its streets put right where they meet the street round the edge badly. Such an end moves
+ * along that street, to line up with a way in where one is near, and the street bends to meet it square. A move is kept
+ * only where it leaves fewer bad meetings and every street that joined still joins.
+ */
+function metSquare(r: StreetLayout, input: StreetLayoutInput): StreetLayout {
+  const w = input.local.width, reach = HIERARCHY.endReach * w, radius = input.local.minRadius, shapeOf = (c: Centreline) => filletPolyline([...c.points], c.corner ?? 0);
+  let all = r.centrelines, bad = meetingsOf(all, input);
+  const inner = (c: Centreline) => c.id.startsWith('G') && !(input.accessPoints ?? []).some((q) => distToLine(q.at, c.points) < NETWORK.join);
+  for (let round = 0; bad.length && round < HIERARCHY.endRounds; round++) {
+    const edges = all.filter((c) => c.id.startsWith('P')), joints = all.filter((c) => !c.id.startsWith('P') && !inner(c)).flatMap((c) => [c.points[0]!, c.points[c.points.length - 1]!]).filter((q) => edges.some((e) => distToLine(q, shapeOf(e)) < NETWORK.join));
+    let best: { all: Centreline[]; bad: typeof bad; cost: number } | null = null;
+    for (const c of all) if (inner(c) && bad.some((b) => b.ids.includes(c.id))) for (const last of [true, false]) {
+      const pts = last ? [...c.points] : [...c.points].reverse(), tip = pts[pts.length - 1]!, start = pts[0]!;
+      if (!bad.some((b) => b.ids.includes(c.id) && len(sub(b.at, tip)) < reach)) continue;
+      const others = all.filter((x) => x !== c), before = shapeOf(c), held = others.flatMap((x) => [x.points[0]!, x.points[x.points.length - 1]!]).filter((q) => len(sub(q, tip)) > NETWORK.join && distToLine(q, before) < NETWORK.join);
+      const feet = edges.flatMap((e) => e.points.slice(1).flatMap((q, i) => {
+        const p = e.points[i]!, long = len(sub(q, p)), u = unit(sub(q, p));
+        return [...joints.filter((j) => distToLine(j, [p, q]) < NETWORK.join).map((at) => ({ at, u, cost: 0 })), ...Array.from({ length: Math.floor(long / HIERARCHY.station) + 1 }, (_, k) => ({ at: add(p, u, k * HIERARCHY.station), u, cost: 1 }))];
+      })).filter((f) => len(sub(f.at, tip)) < reach);
+      const kept = [start, ...pts.slice(1, -1).filter((q) => len(sub(q, tip)) > reach)], from = kept[kept.length - 1]!;
+      for (const f of feet) {
+        const side = f.u.x * (from.y - f.at.y) - f.u.y * (from.x - f.at.x) > 0 ? 1 : -1, n = pt(-f.u.y * side, f.u.x * side), d = unit(sub(f.at, from)), off = Math.acos(Math.min(1, Math.max(-1, -(d.x * n.x + d.y * n.y))));
+        if (off > HIERARCHY.endTurn) continue;
+        const straight = off <= SEARCH.maxTurn, bend = add(f.at, n, w + radius * Math.tan(off / 2));
+        if (!straight && len(sub(bend, from)) < w + radius * Math.tan(off / 2)) continue;
+        const now = straight ? [...kept, f.at] : [...kept, bend, f.at], moved: Centreline = { ...c, points: last ? now : now.reverse(), ...(straight ? {} : { corner: Math.max(c.corner ?? 0, radius) }) };
+        const line = shapeOf(moved);
+        if (held.some((q) => distToLine(q, line) >= NETWORK.join)) continue;
+        const next = all.map((x) => (x === c ? moved : x)), left = meetingsOf(next, input), cost = left.length * 1000 + f.cost * reach + len(sub(f.at, tip));
+        if (left.length < bad.length && (!best || cost < best.cost)) best = { all: next, bad: left, cost };
+      }
+    }
+    if (!best) break;
+    ({ all, bad } = best);
+  }
+  return all === r.centrelines ? r : { ...r, centrelines: all };
 }
 
 /**

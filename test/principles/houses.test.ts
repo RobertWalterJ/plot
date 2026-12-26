@@ -2,7 +2,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { difference, intersection, polygon, polygonArea, pt, totalArea, type Pt } from '../../src/geometry/index.ts';
 import { houseLabel, sitingMeasures } from '../../src/principles/siting.ts';
-import { depthRange, houseParams, housesOf, repeated, takesHouse, placeHouses, type House, type HouseLot } from '../../src/principles/houses.ts';
+import { depthRange, houseParams, housesOf, repeated, takesHouse, takesPair, placeHouses, type House, type HouseLot } from '../../src/principles/houses.ts';
 import { MEASUREMENT_SITES } from '../measurementSites.ts';
 
 const P = houseParams();
@@ -47,7 +47,7 @@ describe('houses on lots', () => {
         const ahead = (ring: readonly Pt[]) => Math.max(...ring.map((q) => q.x * h.door.out.x + q.y * h.door.out.y));
         expect(ahead(h.porch.outer)).toBeGreaterThanOrEqual(ahead(h.garage.outer) - 1e-6);
         // Wall to wall, the depth is one measured for homes of its type and width, or the lot is listed.
-        const range = depthRange(kind, h.width)!;
+        const range = depthRange(kind, kind === 'townhouse' ? Math.min(h.width, 9) : h.width)!;
         if (!r.short.includes('a')) { expect(h.depth).toBeGreaterThanOrEqual(range[0] - 1e-9); expect(h.depth).toBeLessThanOrEqual(range[1] + 1e-9); }
         else expect(h.depth).toBeLessThan(range[0]);
         expect(h.mainFloor).toBeCloseTo(polygonArea(h.footprint) - polygonArea(h.garage), 6);
@@ -152,6 +152,30 @@ describe('houses on lots', () => {
     expect(Math.max(...a!.footprint.outer.map((p) => p.x))).toBeCloseTo(9, 2);
     expect(Math.min(...b!.footprint.outer.map((p) => p.x))).toBeCloseTo(9, 2);
     expect(apart).toEqual([]);
+  });
+
+  it('places a semi-detached house as one building where the lots differ or fan out', () => {
+    fc.assert(fc.property(fc.double({ min: 8, max: 14, noNaN: true }), fc.double({ min: 8, max: 14, noNaN: true }), fc.double({ min: 0, max: 8, noNaN: true }), fc.double({ min: 30, max: 40, noNaN: true }), (w1, w2, spread, d) => {
+      const fan = lot('b', w1, w2, d, { kind: 'semi-detached', left: 'shared' });
+      // The far side fans out; the shared wall stays where it is.
+      const out = (q: Pt) => (q.x > w1 + 1 ? pt(q.x + (spread * q.y) / d, q.y) : q);
+      const wide = { ...fan, polygon: polygon(fan.polygon.outer.map(out)), envelope: polygon(fan.envelope!.outer.map(out)), lines: fan.lines.map((l) => ({ ...l, a: out(l.a), b: out(l.b) })) } as HouseLot;
+      const pair = [lot('a', 0, w1, d, { kind: 'semi-detached', right: 'shared' }), wide], r = placeHouses(pair);
+      expect(takesPair(pair[0]!, pair[1]!)).toBe(true);
+      expect(r.apart).toEqual([]);
+      const [a, b] = r.houses, xs = (h: House) => h.footprint.outer.map((q) => q.x), ys = (h: House) => h.footprint.outer.map((q) => q.y);
+      expect(Math.max(...xs(a!))).toBeCloseTo(w1, 1);
+      expect(Math.min(...xs(b!))).toBeCloseTo(w1, 1);
+      expect(a!.model).toBe(b!.model);
+      expect(a!.facing.x * b!.facing.x + a!.facing.y * b!.facing.y).toBeGreaterThan(0.9999);
+      expect(Math.min(...ys(a!))).toBeCloseTo(Math.min(...ys(b!)), 2);
+      expect(a!.garageSide).not.toBe(b!.garageSide);
+    }), { numRuns: 60 });
+  });
+
+  it('fills a townhouse lot between two others from wall to wall', () => {
+    const h = placeHouses([lot('a', 0, 9.6, 33, { kind: 'townhouse', left: 'shared', right: 'shared' })]).houses[0]!;
+    expect(h.width).toBeGreaterThan(9.55);
   });
 
   it('says so when no plan fits, when only one does, and when shared walls splay', () => {

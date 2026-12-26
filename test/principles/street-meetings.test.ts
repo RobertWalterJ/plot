@@ -29,6 +29,18 @@ describe('where streets meet badly (SPEC 6.4)', () => {
     expect(badMeetings([line('a', pt(0, 0), pt(100, 0), pt(20, 60))]).map((b) => b.kind)).toEqual(['corner']);
   });
 
+  it('counts each slanted end of a street that meets another twice', () => {
+    const ring = line('r', pt(0, 0), pt(200, 0), pt(200, 100), pt(0, 100)), c = line('c', pt(40, 0), pt(100, 100));
+    expect(badMeetings([ring, c], 70).filter((b) => b.kind === 'slant')).toHaveLength(2);
+  });
+
+  it('finds two streets across from each other that are out of line by less than a street', () => {
+    const main = line('a', pt(0, 0), pt(300, 0)), up = line('b', pt(100, 0), pt(100, 90));
+    expect(badMeetings([main, up, line('c', pt(110, 0), pt(110, -90))], 70)).toHaveLength(1);
+    expect(badMeetings([main, up, line('c', pt(100, 0), pt(100, -90))], 70)).toEqual([]);
+    expect(badMeetings([main, up, line('c', pt(170, 0), pt(170, -90))], 70)).toEqual([]);
+  });
+
   it('does not count two pieces of one street, end to end, as an intersection', () => {
     expect(badMeetings([line('a', pt(0, 0), pt(100, 0)), line('b', pt(100, 0), pt(200, 5))], 70)).toEqual([]);
   });

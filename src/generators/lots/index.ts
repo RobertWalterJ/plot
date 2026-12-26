@@ -37,7 +37,7 @@ import { blockStrips, cutStrip, setbackMeasure, sideAt, type Division, type Stri
 import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
 import { designDefault } from './designDefaults.ts';
-import { narrowestAttached, takesHouse } from '../../principles/houses.ts';
+import { narrowestAttached, takesHouse, takesPair } from '../../principles/houses.ts';
 import { blockZones, LotCache, nearEdges, NotStored, polyText, rowEdges as rowEdgeTexts, rulesKey } from './pieceCache.ts';
 
 export { LotCache, NotStored };
@@ -2267,7 +2267,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * that its halves would still stand over the lots beside them is cut at once into the number nearest its typology's
    * typical area.
    */
-  const splitLarge = (list: Built[], block: number, only: (b: Built) => boolean = () => true) => {
+  const splitLarge = (list: Built[], block: number, only: (b: Built) => boolean = () => true, apart = false) => {
     for (let k = 0; k < list.length; k++) {
       const b = list[k]!;
       if (!only(b)) continue;
@@ -2275,7 +2275,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       const rq = t && reqs.get(t.id);
       if (!t || !rq || b.lot.frontage < 2 * rq.frontage - 1e-9 || b.lot.area < 2 * rq.area - 1e-9) continue;
       // Semi-detached and townhouse lots come in their groups: a large one is cut into lots that stand alone.
-      const types = (t.kind === 'detached' ? [t] : lone()).filter((u) => mixOk([u.id, u.id], [t.id]));
+      const types = (t.kind === 'detached' ? [t] : lone()).filter((u) => mixOk([u.id, u.id], [t.id]) && (!apart || u.kind === 'detached'));
       let done = false;
       for (const c of cuts(b, SHARES)) {
         const h = halves(b.lot.polygon, c.p, c.d);
@@ -2308,7 +2308,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       // Where its own kind does not fit (land too shallow for a detached house's yards, say), a whole row of another may. The mix is a target, so it does not hold back land no other way of dividing uses.
       if (!done) for (const u of active) {
         const ru = reqs.get(u.id), least = u.kind === 'townhouse' ? u.unitsPerRow?.min ?? 1 : u.kind === 'semi-detached' ? 2 : 1;
-        if (u.id === t.id || !ru) continue;
+        if (u.id === t.id || !ru || (apart && u.kind !== 'detached')) continue;
         const top = Math.floor(Math.min(b.lot.frontage / Math.max(ru.frontage, u.targetFrontage ?? 0), b.lot.area / ru.area) + 1e-9);
         for (let n = top; n >= Math.max(2, least, top - OTHER_ROWS); n--) {
           if (u.kind === 'semi-detached' && n % 2) continue;
@@ -2426,6 +2426,14 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
 
   /** Whether no house in the library stands on a lot that is not already left for the person. */
   const isBare = (b: Built) => { if (b.lot.review || b.lot.status === 'action') return false; const e = b.envelope(); return !takesHouse({ ...b.lot, envelope: e.envelope, lines: e.lines }); };
+  /** A detached lot with a house on it from a piece of land, or null. */
+  const home = (q: Polygon, t: Typology, block: number) => { const b = freeLot(q, t, block); return b && !isBare(b) ? b : cornerHome(q, t, block); };
+  /** Whether a semi-detached lot and the one it shares a wall with cannot hold one house between them. */
+  const splitPair = (x: Built, list: readonly Built[]) => {
+    const own = (b: Built) => { const e = b.envelope(); return { ...b.lot, envelope: e.envelope, lines: e.lines }; }, me = own(x);
+    return list.some((y) => y !== x && y.lot.typology === x.lot.typology && !y.lot.review && y.lot.status !== 'action' && besideLot(x.lot, y.lot) && !takesPair(me, own(y)));
+  };
+
   /**
    * Half of a semi-detached pair can land on a corner of the site where its shared wall keeps every house from reaching
    * the street. The pair then moves one lot along and the detached lot beside it takes the corner: as many lots of each type.
@@ -2435,12 +2443,32 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     if (!detached) return;
     for (const x of [...list]) {
       const semi = active.find((t) => t.id === x.lot.typology);
-      if (semi?.kind !== 'semi-detached' || !list.includes(x) || !isBare(x)) continue;
+      if (semi?.kind !== 'semi-detached' || !list.includes(x)) continue;
+      const bare = isBare(x);
+      if (!bare && !splitPair(x, list)) continue;
       const shared = x.envelope().lines.filter((l) => l.role === 'interiorSide' && !l.open);
       const mates = list.filter((y) => y !== x && y.lot.typology === semi.id && shared.some((l) => distToRow(pt((l.a.x + l.b.x) / 2, (l.a.y + l.b.y) / 2), [y.lot.polygon]) <= SAME_POINT));
-      const lone = freeLot(x.lot.polygon, detached, block);
-      if (mates.length !== 1 || !lone || isBare(lone)) continue;
+      if (mates.length !== 1) continue;
       const mate = mates[0]!;
+      if (!bare) {
+        // Both take a house, but not one house: round the inside of a bend the halves would stand apart. Two detached
+        // lots, then, on the line between them or, where one is short of room, on a line moved along the street.
+        const u = union([x.lot.polygon, mate.lot.polygon]);
+        const moved = u.length === 1 && !u[0]!.holes.length ? cuts({ ...x, lot: { ...x.lot, polygon: u[0]! } }, SHARES).flatMap((c) => { const h = halves(u[0]!, c.p, c.d); return h ? [h] : []; }) : [];
+        for (const [p, q] of [[x.lot.polygon, mate.lot.polygon] as const, ...moved]) {
+          const one = home(p, detached, block), two = one && home(q, detached, block);
+          if (!one || !two) continue;
+          const made = [one, two], after = [...list.filter((y) => y !== x && y !== mate), ...made];
+          if (uneven(after, made) || fabricBad(after, made)) continue;
+          for (const y of [x, mate]) tally(y, -1);
+          for (const y of made) tally(y, 1);
+          list.splice(0, list.length, ...after);
+          break;
+        }
+        continue;
+      }
+      const lone = freeLot(x.lot.polygon, detached, block);
+      if (!lone || isBare(lone)) continue;
       search: for (const next of list.filter((y) => y.lot.typology === detached.id && besideLot(mate.lot, y.lot))) {
         const u = union([mate.lot.polygon, next.lot.polygon]);
         if (u.length !== 1 || u[0]!.holes.length) continue;
@@ -2536,7 +2564,70 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     }
   };
 
-  const fitCorners = (list: Built[], block: number) => { pairOffCorner(list, block); apartAtCorner(list, block); };
+  /**
+   * A semi-detached lot whose neighbour across the shared wall is no longer its other half (one of them was joined,
+   * moved or divided again) finds a new one: a lot beside it in the same position, with the wall on the line between
+   * them, else it becomes a detached lot. Without this, each half keeps a house of its own with a blank wall.
+   */
+  const pairLoose = (list: Built[], block: number, rounds = 3): void => {
+    const detached = active.find((t) => t.kind === 'detached');
+    const isSemi = (b: Built) => active.find((t) => t.id === b.lot.typology)?.kind === 'semi-detached' && b.lot.status !== 'action';
+    const walls = (b: Built) => b.envelope().lines.filter((l) => l.role === 'interiorSide' && !l.open);
+    const meets = (x: Built, y: Built) => walls(x).some((l) => { const m = pt((l.a.x + l.b.x) / 2, (l.a.y + l.b.y) / 2); return walls(y).some((o) => closestOnSegment(m, o.a, o.b).dist <= SAME_POINT); });
+    /** The lots made here. One wide enough for two is divided again, and what that leaves without a partner is looked at once more. */
+    const before = new Set(list);
+    const fresh: Built[] = [];
+    const swap = (gone: readonly Built[], made: readonly Built[]) => {
+      const after = [...list.filter((y) => !gone.includes(y)), ...made];
+      if (uneven(after, made) || fabricBad(after, made)) return false;
+      for (const y of gone) tally(y, -1);
+      for (const y of made) tally(y, 1);
+      list.splice(0, list.length, ...after);
+      fresh.push(...made);
+      return true;
+    };
+    const semis = list.filter(isSemi), loose = semis.filter((x) => !semis.some((y) => y !== x && meets(x, y)));
+    for (const x of loose) {
+      if (!list.includes(x)) continue;
+      const t = active.find((v) => v.id === x.lot.typology)!;
+      const paired = loose.some((y) => {
+        if (y === x || !list.includes(y) || y.lot.typology !== t.id) return false;
+        const pairUp = (p: Polygon, q: Polygon, wall: { p: Pt; d: Pt }) => {
+          const one = freeLot(p, t, block, false, wall), two = one && freeLot(q, t, block, false, wall);
+          return !!one && !!two && meets(one, two) && !splitPair(one, [one, two]) && swap([x, y], [one, two]);
+        };
+        // On the line between them as it stands, if it is one line; else on a new one across the two together.
+        const on = x.lot.polygon.outer.filter((a) => y.lot.polygon.outer.some((q) => len(a, q) <= SAME_POINT));
+        if (on.length >= 2) {
+          const a = on[0]!, b = on.reduce((far, q) => (len(q, a) > len(far, a) ? q : far), a);
+          if (len(a, b) > SAME_POINT && pairUp(x.lot.polygon, y.lot.polygon, { p: a, d: unit(pt(b.x - a.x, b.y - a.y)) })) return true;
+        }
+        const u = union([x.lot.polygon, y.lot.polygon]);
+        if (u.length !== 1 || u[0]!.holes.length) return false;
+        return cuts({ ...x, lot: { ...x.lot, polygon: u[0]! } }, SHARES).some((c) => { const h = halves(u[0]!, c.p, c.d); return !!h && pairUp(h[0], h[1], c); });
+      });
+      if (paired) continue;
+      const lone = detached && (freeLot(x.lot.polygon, detached, block) ?? cornerHome(x.lot.polygon, detached, block));
+      if (lone && (!isBare(lone) || isBare(x)) && swap([x], [lone])) continue;
+      if (detached) touching(x.lot.polygon, list.filter((y) => y.lot.typology === detached.id)).some((y) => {
+        // Else it and a detached lot beside it are divided again, into a pair or two detached lots.
+        const u = union([x.lot.polygon, y.lot.polygon]);
+        if (u.length !== 1 || u[0]!.holes.length) return false;
+        return cuts({ ...y, lot: { ...y.lot, polygon: u[0]! } }, SHARES).some((c) => {
+          const h = halves(u[0]!, c.p, c.d);
+          return !!h && [t, detached].some((z) => {
+            const make = (q: Polygon) => (z === t ? freeLot(q, z, block, false, c) : home(q, z, block)), one = make(h[0]), two = one && make(h[1]);
+            return !!one && !!two && !isBare(one) && !isBare(two) && (z !== t || (meets(one, two) && !splitPair(one, [one, two]))) && swap([x, y], [one, two]);
+          });
+        });
+      });
+    }
+    if (!fresh.length) return;
+    splitLarge(list, block, (b) => !before.has(b), true);
+    if (rounds > 1) pairLoose(list, block, rounds - 1);
+  };
+
+  const fitCorners = (list: Built[], block: number) => { pairOffCorner(list, block); apartAtCorner(list, block); pairLoose(list, block); };
 
   /** How bad a block's division is, in lots: land no lot or park uses counts by the lots it could have held, and lots left for the person count too. */
   const badness = (pi: number, from: number): number => {
@@ -2567,7 +2658,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       return { how, chains, built: built[pi]!, rem: remnants.slice(r0), dropped, mix: mixNow(), score: built[pi]!.length - badness(pi, r0) };
     };
     const usual = run({}, quick);
-    if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) { if (usual.built.length - usual.score >= 1) fitCorners(built[pi]!, piece.block); return; }
+    if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) { if (usual.built.length - usual.score >= 1) fitCorners(built[pi]!, piece.block); else pairLoose(built[pi]!, piece.block); return; }
     const ways: Way[] = [{ shortKeeps: true }, { bentRear: true }, ...(rowsAndOthers ? [{ bends: 'mix' as const }, { bends: 'detached' as const }] : []), ...(usual.chains.length > 1 && usual.chains.length <= FEW_STREETS ? usual.chains.map((without) => ({ without })) : [])];
     const first = run({}, true).score;
     const next = ways.map((how) => run(how, true)).filter((x) => x.score > first + 1e-9 && x.score >= NEAR_USUAL * usual.score).sort((x, y) => y.score - x.score)[0];

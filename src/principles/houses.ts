@@ -116,7 +116,7 @@ interface Shape { /** Whether the garage opens on a lane. */ lane: boolean; ring
 
 /** A lane home: the porch across the front, no garage in it and nothing else on the street side. */
 function laneShape(width: number, type: Type, plan: Plan, p: HouseParams, corner?: Corner): Shape | null {
-  const range = type.depths.find((x) => width <= x.upTo + 1e-9);
+  const range = (type.depths.find((x) => width <= x.upTo + 1e-9) ?? (type === models.lane.attached ? type.depths[type.depths.length - 1] : undefined));
   if (!range || width < (plan.widthFrom ?? 0)) return null;
   const cut = corner && width >= p['entry.width'] + corner.depth ? corner : undefined, e = cut ? 0 : plan.porch;
   const depth = plan.depth ?? range.from + (range.to - range.from) * (plan.at ?? 0), rear = e + depth, r = plan.rearStep, cutAt = width * (1 - plan.rearShare), porch = Math.min(width, p['porch.width']);
@@ -129,7 +129,8 @@ function shapeOf(width: number, type: Type, plan: Plan, frontage: number, p: Hou
   if (plan.lane) return laneShape(width, type, plan, p, corner);
   const cars = frontage >= p['garage.doubleLot'] && width >= p['garage.double'] + p['entry.width'] ? 2 : 1, slim = type !== DETACHED && width < p['garage.single'] + p['entry.width'];
   const garage = cars === 2 ? p['garage.double'] : slim ? p['garage.narrow'] : p['garage.single'];
-  const range = type.depths.find((x) => width <= x.upTo + 1e-9);
+  // A home between two others fills its lot, so it can be wider than any measured: it takes the depths of the widest one.
+  const range = type.depths.find((x) => width <= x.upTo + 1e-9) ?? (type === DETACHED ? undefined : type.depths[type.depths.length - 1]);
   if (!range || width < garage + (slim ? p['entry.narrow'] : p['entry.width']) - 1e-9 || width < (plan.widthFrom ?? 0)) return null;
   // A side entrance needs a front room beside the garage as well as its porch; without the width the door stays in front.
   const cut = corner && width >= garage + p['entry.width'] + corner.depth - 1e-9 ? corner : undefined;
@@ -313,7 +314,8 @@ function fitJoined(site: Site, type: Type, plan: Plan, widest: number, garage: S
     const b = site.boxes[i]!, top = b.y0, back = Math.max(site.setback, p['drive.length'] - size.garageAt), from = Math.max(top, nearestAhead(site.ahead[i]!) + back), last = Math.max(top, lineAhead(site.ahead[i]!) + back) + p['slide.max'];
     for (let y = from; y <= last + 1e-9 && y + size.reach <= b.y1 + HAIR * 2; y += p['slide.step']) {
       const width = Math.min(widest, Math.floor(widthAt(env, y, size.reach) * 100) / 100);
-      if (best && width <= best.shape.width + p['slide.step']) continue;
+      // Farther back only for a home wider by more than it gives up in front, so a row keeps its front line.
+      if (best && width - best.shape.width <= Math.max(p['slide.step'], y - best.y)) continue;
       const shape = shapeOf(width, type, plan, site.lot.frontage, p, corner), r = shape && room(env, shape, y, garage === 'right');
       if (!shape || !r) continue;
       const spot: Spot = { shape, frame: i, y, x: site.party.left ? r[0] : site.party.right ? r[1] : (r[0] + r[1]) / 2, flip: garage === 'right' };
@@ -406,6 +408,57 @@ function rearGarage(site: Site, spot: Spot, side: Side, p: HouseParams): Rear | 
 }
 
 /** House widths are cut down to the whole centimetre, so room for one is asked for with a centimetre to spare. */
+/** How far a wall may miss its lot line where the yards behind a bend are ragged (m). A drawing tolerance. */
+const WALL = 0.03;
+/** Where a lot's shared wall stands in the frame along it: across, or null where it has none on that side. */
+function wallAt(site: Site, side: Side): number | null {
+  const f = site.frames[0]!, long = site.lot.lines.filter((l) => l.role === 'interiorSide' && !l.open).map((l) => [toFrame(f, l.a), toFrame(f, l.b)] as const).filter(([a, b]) => Math.abs(b.y - a.y) > Math.abs(b.x - a.x) && (site.party.left !== site.party.right || (side === 'left') === (a.x + b.x < 0)));
+  if (!long.length) return null;
+  const [a, b] = long.reduce((m, l) => (Math.abs(l[1].y - l[0].y) > Math.abs(m[1].y - m[0].y) ? l : m));
+  return (a.x + b.x) / 2;
+}
+/** One half of a semi-detached house: which lot, and the side its other half is on. */
+interface Half { t: Tried; wall: Side; at: number; /** From this lot's frame to the first half's, along the wall. */ shift: number }
+const halfOf = (t: Tried, wall: Side): Half | null => { const at = t.site?.walls ? wallAt(t.site, wall) : null; return at === null ? null : { t, wall, at, shift: 0 }; };
+/** A half with its front at `y` and its side on the shared wall, or null where the yards, the driveway or the coverage do not allow it. */
+function standHalf({ t, wall, at }: Half, plan: Plan, width: number, y: number, garage: Side, p: HouseParams): Spot | null {
+  const site = t.site!, { lot } = site, shape = shapeOf(width, t.type, plan, lot.frontage, p, site.streetWall ? models.corner : undefined);
+  if (!shape) return null;
+  const x = wall === 'left' ? at : at - width, r = room(site.envs[0]!, shape, y, garage === 'right');
+  if (!r || x < r[0] - WALL || x > r[1] + WALL) return null;
+  if (y < lineAhead(site.ahead[0]!, x, x + width) + Math.max(site.setback, shape.lane ? 0 : p['drive.length'] - shape.garageAt) - HAIR) return null;
+  const cap = lot.requirements?.coverage ? (lot.requirements.coverage.value / 100) * polygonArea(lot.polygon) : Infinity;
+  const spot: Spot = { shape, frame: 0, y, x, flip: garage === 'right' }, way = driveWay(site, spot, p);
+  if (!way || !clearOfHoles(site, spot)) return null;
+  const rear = shape.lane ? rearGarage(site, spot, garage, p) : undefined;
+  if (rear === null || areaOf(shape) + (rear ? polygonArea(rear.garage) : 0) > cap) return null;
+  return { ...spot, ...(way === 'straight' ? {} : { drive: way }), ...(rear ? { rear } : {}) };
+}
+/** Both halves of a semi-detached house on one plan and width, mirrored at the shared wall with their fronts in line: garages together at the wall, else both at the outer sides. */
+function standPair(a: Half, b: Half, plan: Plan, width: number, p: HouseParams): { spots: [Spot, Spot]; outside: boolean } | null {
+  const front = (h: Half) => { const s = h.t.site!, x = h.wall === 'left' ? h.at : h.at - width, probe = shapeOf(width, h.t.type, plan, s.lot.frontage, p); return probe ? lineAhead(s.ahead[0]!, x, x + width) + Math.max(s.setback, probe.lane ? 0 : p['drive.length'] - probe.garageAt) + h.shift : Infinity; };
+  const from = Math.max(front(a), front(b));
+  if (from === Infinity) return null;
+  for (const outside of [false, true]) for (let y = from; y <= from + p['slide.max'] + 1e-9; y += p['slide.step']) {
+    const one = standHalf(a, plan, width, y - a.shift, outside ? other(a.wall) : a.wall, p), two = one && standHalf(b, plan, width, y - b.shift, outside ? other(b.wall) : b.wall, p);
+    if (one && two) return { spots: [one, two], outside };
+  }
+  return null;
+}
+/** The other half of each semi-detached lot: the lot whose front meets its own at the shared wall. The first of two is on the left as seen from the street. */
+function pairsOf(known: readonly Tried[]): Map<number, number> {
+  const semis = known.flatMap((t, i) => (t.site?.lot.kind === 'semi-detached' ? [{ i, s: t.site }] : [])), out = new Map<number, number>();
+  for (const l of semis) for (const r of semis) if (l !== r && !out.has(l.i) && !out.has(r.i) && l.s.party.right && r.s.party.left && l.s.lot.typology === r.s.lot.typology && near(l.s.end, r.s.start)) { out.set(l.i, r.i); out.set(r.i, l.i); }
+  return out;
+}
+const halves = (l: Tried, r: Tried): [Half, Half] | null => {
+  const a = halfOf(l, 'right'), b = halfOf(r, 'left');
+  if (!a || !b) return null;
+  const f = l.site!.frames[0]!, g = r.site!.frames[0]!;
+  if (f.n.x * g.n.x + f.n.y * g.n.y < EVEN) return null;
+  return [a, { ...b, shift: (g.o.x - f.o.x) * f.n.x + (g.o.y - f.o.y) * f.n.y }];
+};
+
 const CENTIMETRE = 0.01;
 /** The least room for the narrowest attached home with a garage in its front: a narrow garage and a front door beside it (m). */
 export const narrowestAttached = (p: HouseParams = DEFAULTS): number => p['garage.narrow'] + p['entry.narrow'] + CENTIMETRE;
@@ -415,6 +468,16 @@ export function takesHouse(lot: HouseLot, p: HouseParams = DEFAULTS): boolean {
   if (!HOUSE_KINDS.includes(lot.kind)) return true;
   const t = lotOf(lot, p);
   return t.site !== null && takesAny(t, p);
+}
+/** Whether two semi-detached lots side by side can hold one house, its halves sharing the whole wall between them. True where they are not a pair. */
+export function takesPair(one: HouseLot, two: HouseLot, p: HouseParams = DEFAULTS): boolean {
+  const known = [lotOf(one, p), lotOf(two, p)], mate = pairsOf(known).get(0);
+  if (mate === undefined) return true;
+  const [l, r] = known[0]!.site!.party.right ? [known[0]!, known[1]!] : [known[1]!, known[0]!], sides = halves(l, r), { models: plans, widths } = l.type;
+  if (!sides) return false;
+  const least = plans[0]!.lane ? widths[0]! : narrowestAttached(p);
+  // The short plans at the least width stand in the most places, so they are asked first.
+  return [...plans].sort((x, y) => (x.depth ?? 99) - (y.depth ?? 99)).some((plan) => [least, ...widths].some((w) => standPair(sides[0], sides[1], plan, w, p) !== null));
 }
 function takesAny(t: Tried, p: HouseParams): boolean {
   const { type } = t, { lot } = t.site!;
@@ -473,6 +536,7 @@ export function placeHouses(lots: readonly HouseLot[], p: HouseParams = DEFAULTS
   const placed: { at: Pt; look: string }[] = [];
   const known = lots.map((l) => lotOf(l, p)), offers = offersFor(known, p);
   let prev: { site: Site; garage: Side; plan: number } | null = null, turn = 0;
+  const pairs = pairsOf(known), joint = new Map<number, { spot: Spot; plan: Plan }[]>();
   for (const [n, lot] of lots.entries()) {
     const here = known[n]!, site = here.site;
     if (!site) { out.none.push(lot.id); prev = null; continue; }
@@ -491,6 +555,21 @@ export function placeHouses(lots: readonly HouseLot[], p: HouseParams = DEFAULTS
     };
     const wide = type.widths[type.widths.length - 1]!, most = Math.min(here.room, lot.kind === 'detached' ? Infinity : wide), order = (ws: readonly number[]) => [...ws.filter((w) => w <= most + HAIR).reverse(), ...ws.filter((w) => w > most + HAIR)];
     const turned = (plans: readonly Plan[]) => plans.map((_, k) => plans[(first + k) % plans.length]!);
+    // A semi-detached house is placed as one building, both halves together.
+    const mate = pairs.get(n);
+    if (mate !== undefined && !joint.has(n)) {
+      const left = site.party.right, two = left ? halves(here, known[mate]!) : halves(known[mate]!, here), both: { spots: [Spot, Spot]; plan: Plan }[] = [];
+      if (two) {
+        const take = (plan: Plan, w: number) => { if (both.length < p['models.min'] && !both.some((b) => b.plan === plan)) { const s = standPair(two[0], two[1], plan, w, p); if (s) both.push({ spots: s.spots, plan }); } };
+        const least = here.type.models[0]!.lane ? 0 : narrowestAttached(p), own = size ? order(size) : [], widths = [...own, ...[...type.widths].reverse()], between: number[] = [];
+        for (let w = type.widths[0]! - p['slide.step']; w >= least; w -= p['slide.step']) between.push(w);
+        for (const w of own) for (const plan of turned(offer!.get(w)!)) take(plan, w);
+        for (const plans of [turned(usual), spare]) for (const w of [...widths, ...between, least]) for (const plan of plans) take(plan, w);
+      }
+      joint.set(n, both.map((b) => ({ spot: b.spots[left ? 0 : 1], plan: b.plan })));
+      joint.set(mate, both.map((b) => ({ spot: b.spots[left ? 1 : 0], plan: b.plan })));
+    }
+    found.push(...(joint.get(n) ?? []));
     // The plan's own short list first, widest first, then any other plan and width in the library, so an odd lot still takes a house. The short plans come last.
     const listed = size ? order(size) : [], rest = inside ? [p['width.townInside']] : order(type.widths);
     for (const w of listed) for (const plan of turned(offer!.get(w)!)) put(plan, w, true);
@@ -498,6 +577,7 @@ export function placeHouses(lots: readonly HouseLot[], p: HouseParams = DEFAULTS
       for (const w of [...listed, ...rest]) for (const plan of plans) put(plan, w, !inside);
       if (!inside && lot.kind !== 'detached') for (const plan of plans) put(plan, wide, false);
     }
+    if (joint.get(n)?.length === 1) found.length = 1;
     if (!found.length) { out.none.push(lot.id); prev = null; continue; }
     // How many fronts of the same plan already stand near it: that many letters on is the first front not yet used here.
     const seen = found.map(({ spot, plan }) => {
@@ -509,7 +589,7 @@ export function placeHouses(lots: readonly HouseLot[], p: HouseParams = DEFAULTS
     });
     // Where the first choice would need a front more than a builder draws, the lot's other plan is used instead.
     const swap: 0 | 1 = lot.kind === 'detached' && seen[0]!.look >= p['fronts.max'] && found.length > 1 && !found[1]!.plan.depth && seen[1]!.look < seen[0]!.look ? 1 : 0, pick: { spot: Spot; plan: Plan } = found[swap]!, { centre, model, look } = seen[swap]!;
-    if (site.walls && (pick.spot.frame >= site.walls || !site.parallel)) out.apart.push(lot.id);
+    if (site.walls && !joint.get(n)?.length && (mate !== undefined || lot.kind === 'semi-detached' || pick.spot.frame >= site.walls || !site.parallel)) out.apart.push(lot.id);
     if (found.length < p['models.min']) out.few.push(lot.id);
     if (pick.plan.depth) out.short.push(lot.id);
     if (size && !size.includes(Math.round(pick.spot.shape.width * 100) / 100)) out.odd.push(lot.id);
@@ -529,7 +609,7 @@ export function placeHouses(lots: readonly HouseLot[], p: HouseParams = DEFAULTS
       door: cut ? { at: at(pt(shape.width - cut.depth, (cut.y0 + cut.y1) / 2)), out: flip ? pt(-f.t.x, -f.t.y) : f.t } : { at: at(pt(porchMid, shape.entryAt)), out: facing },
       entrance: cut ? 'side' : 'front', facing, setback: y - line, garageSetback: back?.setback ?? y + shape.garageAt - line,
     });
-    prev = { site, garage: side, plan: Math.max(0, usual.indexOf(pick.plan)) };
+    prev = { site, garage: pick.spot.flip ? 'right' : 'left', plan: Math.max(0, usual.indexOf(pick.plan)) };
   }
   return out;
 }

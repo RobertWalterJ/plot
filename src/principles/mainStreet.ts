@@ -148,11 +148,12 @@ export function mainStreetBlock(input: MainStreetInput, reserve = 0): MainStreet
     for (let i = 0; i < n; i++) { const x = a + ((b - a) * (i + 0.5)) / n; doors.push({ at: pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y), out: pt(-f.n.x, -f.n.y) }); }
   };
   let x = 0, driveAt: number | null = null, first = true, left = input.open ?? Infinity;
-  let passages = 0, last = 0;
+  // The shops start where the first building fits: a block may run out to a point at the junction.
+  let passages = 0, last = 0, start = 0;
   while (x < length - unit) {
     if (!fromSide && driveAt === null && x >= p['spacing.drive']) { driveAt = x; x += drive; last = x; continue; }
     // A stretch too short for anything past it takes the rest, so no gap is left at the end.
-    const core = Math.min(p['length.core'], length);
+    const core = Math.min(start + p['length.core'], length);
     if (x < core && core - x >= 2 * p['width.shop']) {
       const to = Math.min(x + p['length.building'], length - core < 2 * unit ? length : core);
       const t = trim(x, to, p['setback.mixed'], back, 2 * p['width.shop']);
@@ -165,7 +166,7 @@ export function mainStreetBlock(input: MainStreetInput, reserve = 0): MainStreet
         forecourt(t.a, t.b, p['setback.mixed'], fronts);
         first = false;
         last = t.b;
-      }
+      } else if (first) start = to;
       x = to;
     } else {
       // A row of live-work units, broken where a building would be.

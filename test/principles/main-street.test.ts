@@ -6,7 +6,7 @@ import { SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE } from '../../src/app/sample.t
 import { bufferLine, difference, intersection, polygon, polygonArea, pt, totalArea, union, type Pt } from '../../src/geometry/index.ts';
 import { filletPolyline } from '../../src/geometry/alignment.ts';
 import { proposeStreetLayout } from '../../src/principles/hierarchy.ts';
-import { mainStreetBlock, mainStreetDepth, mainStreetFaults, mainStreetParams } from '../../src/principles/mainStreet.ts';
+import { mainStreetBlock, mainStreetDepth, mainStreetFaults, mainStreetOn, mainStreetParams } from '../../src/principles/mainStreet.ts';
 import { findPattern, LAYOUT_DEFAULTS } from '../../src/principles/presets.ts';
 
 const P = mainStreetParams(), DEPTH = mainStreetDepth(P);
@@ -88,5 +88,15 @@ describe('blocks the person asked for', () => {
     // Homes are counted from the layout or the size of a block where the person gives no figures; students are not.
     expect(uncounted(brief)).toEqual([]);
     expect(uncounted([{ id: 't', use: 'condo_townhouse', count: 1, area: null }, { id: 's', use: 'school', count: 1, area: null }]).map((b) => b.use)).toEqual(['school']);
+  });
+});
+
+describe('a block that runs out to a point at the junction', () => {
+  it('has its shops where the first building fits, not nowhere', () => {
+    const block = polygon([pt(0, 10), pt(130, 10), pt(130, 70), pt(75, 70)]), plan = mainStreetOn(block, [{ points: [pt(-50, 0), pt(200, 0)], width: 20 }], [pt(-20, 0)], mainStreetParams());
+    expect(plan!.shops).toBeGreaterThan(0);
+    const faults = mainStreetFaults(block, plan!);
+    expect(faults.gap).toBeLessThan(0.01);
+    expect(Math.abs(faults.overlap)).toBeLessThan(0.01);
   });
 });

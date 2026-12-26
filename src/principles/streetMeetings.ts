@@ -1,12 +1,13 @@
 /**
  * Where streets meet badly (SPEC 6.4): two rights-of-way that run into each other away from an intersection, an
- * intersection so slanted that they do so beside it, one sharper than the municipality allows, and a street that turns
- * back on itself in one corner.
+ * intersection so slanted that they do so beside it, one sharper than the municipality allows, two streets that meet a
+ * third across from each other less than a street's width out of line (a jog), and a street that turns back on itself in
+ * one corner.
  *
  * Pure functions. The values in MEET are drawing tolerances and search settings, not standards.
  */
 import { closestOnSegment, pt, type Pt } from '../geometry/index.ts';
-import { distToLine } from './curvilinear.ts';
+import { distToLine, LINED_UP } from './curvilinear.ts';
 
 export const MEET = {
   /** Step along a street between the places looked at (m). */
@@ -22,7 +23,7 @@ export const MEET = {
 } as const;
 
 export interface MeetingLine { id: string; shape: readonly Pt[]; /** The corners before they are rounded. */ points?: readonly Pt[]; width: number }
-export interface BadMeeting { kind: 'overlap' | 'corner' | 'slant'; ids: string[]; at: Pt; /** Length over which the rights-of-way overlap (m). */ length: number }
+export interface BadMeeting { kind: 'overlap' | 'corner' | 'slant' | 'jog'; ids: string[]; at: Pt; /** Length over which the rights-of-way overlap (m). */ length: number }
 
 const box = (l: MeetingLine) => { const m = l.width / 2; return { x0: Math.min(...l.shape.map((q) => q.x)) - m, x1: Math.max(...l.shape.map((q) => q.x)) + m, y0: Math.min(...l.shape.map((q) => q.y)) - m, y1: Math.max(...l.shape.map((q) => q.y)) + m }; };
 
@@ -83,8 +84,8 @@ export function badMeetings(lines: readonly MeetingLine[], minAngle = 0): BadMee
         length += MEET.step;
         if (d < near) { near = d; at = here; }
       }
-      const slant = minAngle ? nodes.find((n) => (angleAt(a.shape, b.shape, n) ?? 90) < minAngle - 0.5) : undefined;
-      if (slant) out.push({ kind: 'slant', ids: [a.id, b.id], at: slant, length: 0 });
+      const slants = minAngle ? nodes.filter((n, k) => (angleAt(a.shape, b.shape, n) ?? 90) < minAngle - 0.5 && !nodes.slice(0, k).some((o) => Math.hypot(o.x - n.x, o.y - n.y) < half)) : [];
+      for (const at of slants) out.push({ kind: 'slant', ids: [a.id, b.id], at, length: 0 });
       if (at) out.push({ kind: 'overlap', ids: [a.id, b.id], at, length });
     }
     const pts = a.points ?? a.shape;
@@ -92,6 +93,17 @@ export function badMeetings(lines: readonly MeetingLine[], minAngle = 0): BadMee
       const u = { x: pts[k]!.x - pts[k - 1]!.x, y: pts[k]!.y - pts[k - 1]!.y }, v = { x: pts[k + 1]!.x - pts[k]!.x, y: pts[k + 1]!.y - pts[k]!.y };
       const turn = (Math.abs(Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y)) * 180) / Math.PI;
       if (turn > MEET.turn) out.push({ kind: 'corner', ids: [a.id], at: pts[k]!, length: 0 });
+    }
+  });
+  // Ends of streets that stand on another street, or where two others meet end to end.
+  const ends = lines.flatMap((a, i) => [a.shape[0]!, a.shape[a.shape.length - 1]!].filter((e) => {
+    const there = lines.filter((b, j) => j !== i && distToLine(e, b.shape) < MEET.join);
+    return there.length > 1 || there.some((b) => !directionAt(b.shape, e).end);
+  }).map((at) => ({ at, i })));
+  ends.forEach((a, k) => {
+    for (const b of ends.slice(k + 1)) {
+      const d = Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y), ids = [lines[a.i]!.id, lines[b.i]!.id];
+      if (a.i !== b.i && d > LINED_UP && d < (lines[a.i]!.width + lines[b.i]!.width) / 2 && !out.some((m) => m.kind !== 'corner' && ids.every((id) => m.ids.includes(id)))) out.push({ kind: 'jog', ids, at: a.at, length: d });
     }
   });
   return out;
