@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { sheetSize, type Orientation, type SheetSize } from '../../io/pdfWrite.ts';
 import { downloadBytes } from '../download.ts';
-import { exportSourceFrom, layoutDue } from '../exportAction.ts';
+import { exportSourceFrom, layoutDue, layoutFailed } from '../exportAction.ts';
 import { gisFile, lonLatAvailable, type GisKind } from '../exportGis.ts';
 import { EXPORT_SCALES, SHEETS, buildExport, exportFile, type ExportKind, type ExportSource } from '../exportPlan.ts';
 import { sheetFile } from '../sheetViews.ts';
@@ -33,7 +33,7 @@ export function ExportPanel() {
 
   const formal = useFormalSheet();
   const sheet = formal && formal.error === undefined ? formal : null;
-  const ready = !!source && typeof plan === 'object' && plan !== null && !busy && (!formal || !!sheet);
+  const ready = !!source && typeof plan === 'object' && plan !== null && !busy && !layoutFailed({ doc, gen, sub }) && (!formal || !!sheet);
   const go = (kind: ExportKind) => {
     if (!source || !plan || typeof plan === 'string') return;
     try {
@@ -57,10 +57,18 @@ export function ExportPanel() {
   const size = sheetSize(settings.sheet, settings.orientation);
   const t = settings.title;
   const [open, setOpen] = useState(false);
+  // An export asked for while the layout is being redrawn is saved from the new layout, once it is there.
+  const [due, setDue] = useState<string | null>(null), runs = useRef(new Map<string, () => void>());
+  useEffect(() => {
+    if (!due || busy) return;
+    setDue(null);
+    if (ready) runs.current.get(due)?.();
+  }, [due, ready, busy]);
   const gisOk = lonLatAvailable(doc);
-  const item = (testId: string, label: string, run: () => void, disabled = !ready) => (
-    <button key={testId} role="menuitem" disabled={disabled} onClick={() => { setOpen(false); run(); }} data-testid={testId}>{label}</button>
-  );
+  const item = (testId: string, label: string, run: () => void) => {
+    runs.current.set(testId, run);
+    return <button key={testId} role="menuitem" disabled={!ready && !busy} onClick={() => { setOpen(false); if (ready) run(); else setDue(testId); }} data-testid={testId}>{label}</button>;
+  };
 
   return (
     <section className="panel" aria-label="Export" data-testid="export-panel">
@@ -95,7 +103,7 @@ export function ExportPanel() {
           </div>
         )}
       </div>
-      {busy && source && <p className="muted small">Waiting for the layout to finish.</p>}
+      {busy && source && <p className="muted small">{due ? 'Your file will be saved when the layout is ready.' : 'The layout is being redrawn. An export saves the new one.'}</p>}
       {error && <p className="note error">{error}</p>}
 
       {(!sheet || sheet.drawing.plan === undefined) && <More id="sheet-setup" label="Sheet setup">

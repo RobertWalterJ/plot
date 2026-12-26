@@ -11,10 +11,19 @@ describe('exporting right after a change', () => {
     expect(layoutDue({ doc: parking, gen: { status: 'running' }, sub })).toBe(true);
     expect(layoutDue({ doc: streets, gen, sub })).toBe(false);
     expect(layoutDue({ doc: streets, gen, sub: { ...sub, fabricStale: true } })).toBe(true);
+    // One that stopped on an error is not on its way.
+    expect(layoutDue({ doc: streets, gen, sub: { ...sub, fabricStatus: 'error', fabricStale: true } })).toBe(false);
   });
-  it('does not save the old layout from the command palette', async () => {
+  it('waits for the new layout when asked from the command palette', async () => {
     const site = [{ x: 0, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 60 }, { x: 0, y: 60 }];
     useStore.setState({ doc: { ...parking, boundary: site }, gen: { status: 'running', result: { options: [{}] } as never } });
-    expect(await exportNow('dxf')).toMatch(/being redrawn/);
+    let said = '';
+    const asked = exportNow('dxf').then((m) => { said = m; });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(said).toBe('');
+    // The change left nothing to export: that is said only once the redraw ends.
+    useStore.setState({ gen: { status: 'done', result: undefined } });
+    await asked;
+    expect(said).toMatch(/Nothing to export yet/);
   });
 });

@@ -31,16 +31,27 @@ export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric
   return layout ? { mode: 'parking', boundary: polygon(doc.boundary), layout, ...surveyNotes } : null;
 }
 
-/** Whether the layout on screen is older than the last change. */
-export const layoutDue = (s: { doc: Doc; gen: GenState; sub: SubState }): boolean => (s.doc.mode === 'subdivision' ? !!s.sub.fabricStale || s.sub.status === 'running' : s.gen.status === 'running');
+/** Whether the last redraw stopped on an error, so what is on screen is not the current layout. */
+export const layoutFailed = (s: { doc: Doc; gen: GenState; sub: SubState }): boolean => (s.doc.mode === 'subdivision' ? s.sub.status === 'error' || s.sub.fabricStatus === 'error' : s.gen.status === 'error');
 
-/** Build and download one export from the current state (used by the command palette). Returns a short message. */
+/** Whether the layout on screen is older than the last change. */
+export const layoutDue = (s: { doc: Doc; gen: GenState; sub: SubState }): boolean => !layoutFailed(s) && (s.doc.mode === 'subdivision' ? !!s.sub.fabricStale || s.sub.status === 'running' : s.gen.status === 'running');
+
+/** Resolves once the layout on screen is the one for the last change. */
+const layoutCurrent = () => new Promise<void>((done) => {
+  if (!layoutDue(useStore.getState())) { done(); return; }
+  const stop = useStore.subscribe((s) => { if (!layoutDue(s)) { stop(); done(); } });
+});
+
+/** Build and download one export (used by the command palette), after any redraw under way. Returns a short message. */
 export async function exportNow(kind: ExportKind | GisKind): Promise<string> {
+  if (layoutDue(useStore.getState())) useUi.getState().showToast('Your file will be saved when the layout is ready.');
+  await layoutCurrent();
   const s = useStore.getState();
   const layout = s.gen.result?.options[s.optionIndex] ?? null;
   const src = exportSourceFrom(s.doc, s.sub.roads, s.sub.fabric, layout);
+  if (layoutFailed(s)) return 'The layout could not be drawn, so there is no current plan to export.';
   if (!src) return 'Nothing to export yet. Load a site and wait for a layout.';
-  if (layoutDue(s)) return 'The layout is being redrawn. Export again when it is done.';
   if (kind === 'gpkg' || kind === 'shp' || kind === 'geojson-lonlat') {
     try {
       const f = await gisFile(kind, s.doc, src);
