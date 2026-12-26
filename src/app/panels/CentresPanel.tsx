@@ -10,7 +10,7 @@ export function CentresPanel() {
   const doc = useStore((s) => s.doc), fabric = useStore((s) => s.sub.fabric), roads = useStore((s) => s.sub.roads), stale = useStore((s) => !!s.sub.fabricStale);
   const walk = useUi((s) => s.showWalkArea), st = useStore.getState, set = st().setCentres;
   if (!doc.streets.length) return null;
-  const on = plansNeighbourhood(doc), c = stale ? null : planCentres(doc, roads, fabric), auto = doc.brief.some((b) => b.auto);
+  const on = plansNeighbourhood(doc), c = stale ? null : planCentres(doc, roads, fabric), auto = doc.brief.some((b) => b.auto && !b.starred);
   // The blocks and streets follow this setting the next time they are drawn.
   const due = on !== auto && (auto || !doc.brief.length), trips = stale ? 0 : fabric?.traffic?.access.reduce((s, a) => s + a.volume, 0) ?? 0;
   return (
@@ -36,7 +36,7 @@ export function CentresPanel() {
           {trips > 0 && <p className="small" data-testid="centres-traffic">{`The plan makes about ${n0(trips / 100) === '0' ? '100' : n0(Math.round(trips / 100) * 100)} vehicle trips a day at its ways in. Streets expected to carry over ${n0(volumeLimit('local').value)} a day are drawn at the widest class.`}</p>}
           {c.centres.length > 0 && <label className="check"><input type="checkbox" checked={walk} onChange={(e) => useUi.setState({ showWalkArea: e.target.checked })} data-testid="centres-walk" /> Show the {c.walk} m walk</label>}
           {c.centres.length > 0 && (doc.centres.at
-            ? <div className="row"><button onClick={() => st().moveCentre(null)} data-testid="centres-auto">Let Plot place the centre</button></div>
+            ? <div className="row"><button onClick={() => st().freeCentre()} data-testid="centres-auto">Let Plot place the centre</button></div>
             : <p className="muted small">Drag the star on the plan to move the centre. The streets, blocks and lots are drawn again round it.</p>)}
           <details className="quiet">
             <summary>Goal and number of centres</summary>

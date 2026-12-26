@@ -11,6 +11,7 @@ import { defaultPresetIds } from './docmodel.ts';
 import { areaText, metres, newMeasure } from './measure.ts';
 import { className, roadClasses } from './rulesets.ts';
 import { useStore } from './store.ts';
+import { POINT_USES, pointLabel } from './planPoints.ts';
 import { closestOnSegment } from '../geometry/index.ts';
 import { useUi } from './uiStore.ts';
 import { viewsFor, type ViewId } from './views.ts';
@@ -65,6 +66,7 @@ function target(): Target | null {
     if (!b) return { title: 'Land outside the lots', detail: area, ring: r.polygon.outer, items: [] };
     const items: MenuItem[] = [
       { id: 'use', label: 'Change use', sub: BLOCK_USES.map((u) => ({ id: `use-${u}`, label: BLOCK_LABELS[u], on: u === b.use, run: () => st().setPlannedUse(b.id, u) })) },
+      { id: 'keep', label: 'Keep when redrawn', on: !!doc.planned.find((p) => p.id === b.id)?.keep, run: () => st().keepBlock(b.id, !doc.planned.find((p) => p.id === b.id)?.keep) },
       { id: 'move', label: 'Move block', run: () => st().startPlacingBlock({ block: b.id }) },
     ];
     if (b.shops ?? b.flats) {
@@ -81,6 +83,7 @@ function target(): Target | null {
       title: `Street ${i + 1}`, detail: road ? `${metres(road.length)} long, ${metres(road.width)} wide` : '', ring: road?.centreline ?? s.points,
       items: [
         { id: 'class', label: 'Change class', sub: roadClasses(defaultPresetIds(doc)).map((c) => ({ id: `class-${c}`, label: className(c), on: c === s.roadClass, run: () => st().setStreetClass(c) })) },
+        { id: 'keep', label: 'Keep when redrawn', on: !!s.keep, run: () => st().setStreetProps(s.id, { keep: s.keep ? undefined : true }) },
         { id: 'delete', label: 'Delete street', hint: 'Del', run: () => st().deleteSelectedStreet() },
       ],
     };
@@ -103,6 +106,11 @@ export function planMenu(at: Pt): PlanMenu {
   if (hasSite) items.push({ id: 'measure', label: 'Measure from here', hint: 'M', run: () => ui().setMeasure(newMeasure([at])) });
   if (hasSite && doc.mode === 'subdivision' && doc.streets.length > 0) {
     items.push({ id: 'add', label: 'Add a block here', sub: BLOCK_USES.filter((x) => x === 'stormwater' || defaultBlockArea(x) !== null).map((x) => ({ id: `add-${x}`, label: BLOCK_LABELS[x], run: () => st().addBlockAt(x, at) })) });
+  }
+  if (hasSite && doc.mode === 'subdivision') {
+    items.push({ id: 'star', label: 'Put a star here', sub: POINT_USES.map((x) => ({ id: `star-${x}`, label: pointLabel({ use: x }), run: () => st().addPoint(x, at) })) });
+    items.push({ id: 'draw-block', label: 'Draw a block', sub: BLOCK_USES.map((x) => ({ id: `draw-${x}`, label: BLOCK_LABELS[x], run: () => st().startBlock(x) })) });
+    if (doc.streets.some((s) => s.keep)) items.push({ id: 'redo-area', label: 'Redraw the streets in this area', run: () => st().redoArea(at) });
   }
   if (hasSite) {
     const formal = u.step === 6 ? u.view : 'mockup';

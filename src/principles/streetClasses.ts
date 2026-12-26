@@ -11,6 +11,7 @@ import { bounds, closestOnSegment, lineLength, pointInPolygon, pt, type Polygon,
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import { distToLine, type AccessPoint } from './curvilinear.ts';
+import { roadRank } from './mainStreets.ts';
 import { trafficOnNetwork } from './traffic.ts';
 
 export interface StreetLoad {
@@ -32,7 +33,7 @@ const SPREAD = 30, ON_LINE = 0.02, TURN = 80;
 
 interface Run { line: number; edges: number[]; a: number; b: number; len: number; volume: number }
 
-export function classByTraffic<C extends Centreline>(input: { site: Polygon; lines: readonly C[]; access: readonly AccessPoint[]; collector: string; load: StreetLoad }): { lines: C[]; traffic: StreetTraffic } {
+export function classByTraffic<C extends Centreline>(input: { site: Polygon; lines: readonly C[]; access: readonly AccessPoint[]; collector: string; load: StreetLoad; /** Streets that keep their class whatever they carry. */ fixed?: ReadonlySet<string> }): { lines: C[]; traffic: StreetTraffic; /** Fixed local streets carrying more than a local street should. */ heavy: string[] } {
   const { site, access, load } = input, lines = [...input.lines], b = bounds(site.outer), homes: { at: Pt; units: number }[] = [];
   for (let x = b.minX + SPREAD / 2; x < b.maxX; x += SPREAD) for (let y = b.minY + SPREAD / 2; y < b.maxY; y += SPREAD) if (pointInPolygon(pt(x, y), site)) homes.push({ at: pt(x, y), units: (load.homesPerHa * SPREAD * SPREAD) / 10_000 });
   const drawn = lines.map((l) => filletPolyline([...l.points], l.corner ?? 0));
@@ -49,7 +50,8 @@ export function classByTraffic<C extends Centreline>(input: { site: Polygon; lin
     if (last && last.line === line && last.b === e.a && meets[e.a]!.size < 2) { last.edges.push(i); last.b = e.b; last.len += e.len; last.volume = Math.max(last.volume, t.edges[i]!); }
     else runs.push({ line, edges: [i], a: e.a, b: e.b, len: e.len, volume: t.edges[i]! });
   });
-  const open = (r: Run) => !lines[r.line]!.futureConnection && !lines[r.line]!.culDeSac, given = (r: Run) => lines[r.line]!.roadClass === input.collector;
+  const held = (r: Run) => !!input.fixed?.has(lines[r.line]!.id), given = (r: Run) => lines[r.line]!.roadClass === input.collector || (held(r) && roadRank(lines[r.line]!.roadClass) > 0);
+  const open = (r: Run) => !held(r) && !lines[r.line]!.futureConnection && !lines[r.line]!.culDeSac;
   const busy = new Set(runs.filter((r) => given(r) || (open(r) && r.volume > load.localMax)));
   const at = g.nodes.map(() => [] as Run[]);
   for (const r of runs) { at[r.a]!.push(r); at[r.b]!.push(r); }
@@ -98,7 +100,7 @@ export function classByTraffic<C extends Centreline>(input: { site: Polygon; lin
   const localOf = (l: C, part: readonly Run[]) => (load.link && !l.culDeSac && !l.futureConnection && part.some((r) => r.volume > load.link!.from || entries.has(r.a) || entries.has(r.b)) ? load.link.roadClass : l.roadClass);
   lines.forEach((l, i) => {
     const own = runs.filter((r) => r.line === i);
-    if (l.roadClass === input.collector) { out.push(l); return; }
+    if (l.roadClass === input.collector || input.fixed?.has(l.id)) { out.push(l); return; }
     if (!own.some((r) => busy.has(r))) { const roadClass = localOf(l, own); out.push(roadClass === l.roadClass ? l : { ...l, roadClass }); return; }
     // Where the class changes, where the line can be cut without moving it.
     const cuts: Pt[] = [], kinds = [busy.has(own[0]!)], parts: Run[][] = [[]];
@@ -112,7 +114,7 @@ export function classByTraffic<C extends Centreline>(input: { site: Polygon; lin
     if (!kept) { out.push({ ...l, roadClass: input.collector }); return; }
     pieces.forEach((points, k) => out.push({ ...l, id: pieces.length > 1 ? `${l.id}.${k + 1}` : l.id, points, roadClass: kinds[k] ? input.collector : localOf(l, parts[k]!) }));
   });
-  return { lines: out, traffic };
+  return { lines: out, traffic, heavy: [...new Set(runs.filter((r) => held(r) && !given(r) && r.volume > load.localMax).map((r) => lines[r.line]!.id))] };
 }
 
 /** A line cut at places on it, in order along it. */

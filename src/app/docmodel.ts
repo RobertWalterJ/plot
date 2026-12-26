@@ -12,6 +12,7 @@ import { BLOCK_USES, type BlockUse } from '../principles/blocks.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { mainRowType } from '../principles/mainRows.ts';
 import { sanitiseBrief, sanitisePlanned, type BriefItem, type PlannedBlock } from './brief.ts';
+import { sanitisePoints, type PlanPoint } from './planPoints.ts';
 import { intersection, polygon, polygonArea, totalArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { MixBasis, Typology } from '../generators/lots/index.ts';
 import type { ComplianceMode } from '../rules/index.ts';
@@ -45,6 +46,8 @@ export interface Street {
   bend?: boolean;
   /** Give the dead end a turning circle. */
   culDeSac?: boolean;
+  /** Stays as it is when Plot draws the streets again: the person drew it, moved it or asked to keep it. */
+  keep?: boolean;
   /** The end on the site boundary is a future connection to neighbouring land: a temporary turning area and a label (SPEC 4.4). */
   futureConnection?: boolean;
 }
@@ -213,6 +216,8 @@ export interface Doc {
   /** The blocks the person needs (SPEC 24 step 5), and the blocks placed for them. Lots keep off those. */
   brief: BriefItem[];
   planned: PlannedBlock[];
+  /** Starred points: about where the person wants parks, schools, the centre and other uses (planPoints.ts). */
+  points: PlanPoint[];
   /** Homes near the site, outside it, that would use its shops: entered by the person for the shop estimate. */
   nearbyHomes: number;
   /** Everyday shop floor nearby, built or planned (m2). Null: not known, which is not the same as none. */
@@ -311,6 +316,7 @@ export const freshDoc = (): Doc => ({
   openSpace: [],
   brief: [],
   planned: [],
+  points: [],
   nearbyHomes: 0,
   nearbyShops: null,
   centres: { plan: 'auto', skip: [], centres: null, goal: null, at: null },
@@ -337,7 +343,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   const merged: Doc = { ...base, ...r, params: { ...base.params, ...(r.params ?? {}) } };
   merged.mode = r.mode === 'subdivision' ? 'subdivision' : 'parking';
   merged.streets = Array.isArray(r.streets)
-    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points, ...(typeof s.corner === 'number' && s.corner >= 0 ? { corner: s.corner } : {}), ...(s.bend ? { bend: true } : {}), ...(s.culDeSac ? { culDeSac: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }))
+    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points, ...(s.keep === true ? { keep: true } : {}), ...(typeof s.corner === 'number' && s.corner >= 0 ? { corner: s.corner } : {}), ...(s.bend ? { bend: true } : {}), ...(s.culDeSac ? { culDeSac: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }))
     : [];
   merged.lotMix = r.lotMix && Array.isArray(r.lotMix.typologies) && r.lotMix.typologies.every(isTypology)
     ? { typologies: r.lotMix.typologies, mixBasis: r.lotMix.mixBasis ?? 'units', ...(r.lotMix.regular ? { regular: true } : {}) }
@@ -357,6 +363,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.openSpace = sanitiseOpenSpace(r.openSpace);
   merged.brief = sanitiseBrief(r.brief);
   merged.planned = sanitisePlanned(r.planned);
+  merged.points = sanitisePoints(r.points);
   merged.centres = cleanCentres(r.centres);
   merged.nearbyShops = typeof r.nearbyShops === 'number' && r.nearbyShops >= 0 ? r.nearbyShops : null;
   for (const [k, most] of [['shopShare', 100], ['shopTrade', 90]] as const) merged[k] = typeof r[k] === 'number' && r[k] >= 0 && r[k] <= most ? r[k] : null;
@@ -389,7 +396,7 @@ export const defaultPresetIds = (d: Pick<Doc, 'zoningId' | 'accessId' | 'enginee
 
 export const addStreet = (streets: readonly Street[], points: Pt[], roadClass: string): { streets: Street[]; id: string } => {
   const id = newId('s');
-  return { id, streets: [...streets, { id, points, roadClass }] };
+  return { id, streets: [...streets, { id, points, roadClass, keep: true }] };
 };
 
 export const replaceStreet = (streets: readonly Street[], id: string, fn: (s: Street) => Street): Street[] => streets.map((s) => (s.id === id ? fn(s) : s));
@@ -401,12 +408,12 @@ export function removeStreetNode(streets: readonly Street[], id: string, node: n
   return streets.flatMap((s) => {
     if (s.id !== id) return [s];
     const points = s.points.filter((_, i) => i !== node);
-    return points.length >= 2 ? [{ ...s, points }] : [];
+    return points.length >= 2 ? [{ ...s, points, keep: true }] : [];
   });
 }
 
 export const moveStreetNode = (streets: readonly Street[], id: string, node: number, p: Pt): Street[] =>
-  replaceStreet(streets, id, (s) => ({ ...s, points: s.points.map((q, i) => (i === node ? p : q)) }));
+  replaceStreet(streets, id, (s) => ({ ...s, points: s.points.map((q, i) => (i === node ? p : q)), keep: true }));
 
 // ---- zones ----
 

@@ -1,8 +1,9 @@
 import type { StreetGround } from '../principles/streetGrade.ts';
 import { proposeGrid } from '../principles/streets.ts';
 import { solverAccess } from './access.ts';
-import { proposeCrescents, type ClassSpec } from '../principles/curvilinear.ts';
+import { alongLine, proposeCrescents, type ClassSpec } from '../principles/curvilinear.ts';
 import { proposeStreetLayout } from '../principles/hierarchy.ts';
+import { keptAreas, layoutAroundKept, type KeptLayout, type KeptStreet } from '../principles/keptStreets.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, designLotDepth } from '../generators/lots/index.ts';
 import { constraintInputs } from '../survey/checks.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
@@ -10,7 +11,7 @@ import { lineLength } from '../geometry/index.ts';
 import { resolve, resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
 import { HOUSE_STYLES, LAYOUT_DEFAULTS, type HouseStyle, type PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
-import { bufferLine, difference, offset, polygon, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { bufferLine, centroid, difference, offset, pointInPolygon, polygon, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { DEFAULTS } from './defaults.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { LANE_CLASSES } from './rulesets.ts';
@@ -22,7 +23,7 @@ import { BLOCK_LABELS, keepParking, plannedFrom, shopSupport, type BriefItem, ty
 import { PPU_CATEGORY } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
 import { STREET_DEFAULTS } from '../principles/streetSection.ts';
-import { blocksBetween, OPEN_USES, type StreetedSite } from '../principles/hierarchy.ts';
+import { blocksBetween, OPEN_USES, type StreetedSite, type StreetLayoutInput } from '../principles/hierarchy.ts';
 import type { BlockAsk } from '../principles/blocks.ts';
 import type { Doc, LotMix, Principles, ReservedOpenSpace, Street } from './docmodel.ts';
 
@@ -142,7 +143,7 @@ function supportHere(doc: ProposeDoc): number | undefined {
 /** The brief's blocks on the streets as they stand (none is moved): the blocks placed, and notes on what found no room. */
 export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: string): { planned: PlannedBlock[]; notes: string[] } {
   const asks = neighbourhoodAsks(doc, doc.brief ?? [], supportHere(doc)).filter((a) => !only || a.item === only), site = polygon([...doc.boundary]);
-  const kept = only ? (doc.planned ?? []).filter((p) => p.item !== only) : [];
+  const kept = (doc.planned ?? []).filter((p) => p.keep || (only && p.item !== only));
   const widths = doc.streets.map((s) => rowWidth(rules, s.roadClass) ?? 0), wide = Math.max(...widths);
   // Some road standards have no turning circle, and then no street here has one either.
   const bulb = rules.rules.has('road.culdesac.radius.streetline') ? resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: doc.streets[0]?.roadClass ?? '' })?.value ?? 0 : 0;
@@ -193,9 +194,11 @@ export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Par
  * or crescents along an existing street ('crescent'). Widths and the turning circle radius come
  * from the ruleset; lot depth from the lot typology (designLotDepth); the rest are design defaults.
  * Returns streets with fresh ids, the open space the style reserves, and notes saying why none fit.
+ * Streets and blocks the person keeps stay as they are and the rest is laid out round them (keptStreets.ts); `only`
+ * lays out the one area between kept streets that the point is in, and leaves everything outside it alone.
  */
 export function curvedStreets(
-  doc: ProposeDoc, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string,
+  doc: ProposeDoc, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string, only?: Pt,
 ): { streets: Street[]; notes: string[]; openSpace: ReservedOpenSpace[]; planned: PlannedBlock[]; brief: BriefItem[] } {
   const c = p.curve, had = [...(doc.brief ?? [])];
   if (!c || doc.boundary.length < 3) return { streets: [], notes: ['Load a site first.'], openSpace: [], planned: [], brief: had };
@@ -223,14 +226,20 @@ export function curvedStreets(
   // Only confirmed access points reach the solver (SPEC 4.4); suggestions are never stored in the project.
   const accessPoints = solverAccess(doc.accessPoints ?? [], doc.boundary);
   const layout = doc.principles?.layout ?? LAYOUT_DEFAULTS;
-  const kept = (doc.openSpace ?? []).filter((o) => o.source === 'user');
+  const bulbRadius = bulb?.value ?? 0, spec = (s: Street): KeptStreet => ({ ...s, corner: s.corner ?? DEFAULTS.cornerRadius, width: rowWidth(rules, s.roadClass) ?? lw });
+  const stay = doc.streets.filter((s) => s.keep), still = (doc.planned ?? []).filter((b) => b.keep);
+  // Laying out one area: what lies outside it stays, kept by the person or not.
+  const area = only && keptAreas(site, stay.map(spec), [], bulbRadius).find((a) => pointInPolygon(only, a));
+  const outside = (q: Pt) => !!area && !pointInPolygon(q, area), midOf = (s: Street) => { const l = filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius); return alongLine(l, lineLength(l) / 2).at; };
+  const others = doc.streets.filter((s) => !s.keep && outside(midOf(s))), otherBlocks = (doc.planned ?? []).filter((b) => !b.keep && outside(centroid(b.ring)));
+  const kept = (doc.openSpace ?? []).filter((o) => o.source === 'user'), otherLand = (doc.openSpace ?? []).filter((o) => o.source !== 'user' && outside(centroid(o.ring)));
   const reserved = kept.filter((o) => o.use === 'park').map((o) => polygon([...o.ring]));
   // Natural features the cluster style keeps whole: the person's other open space and the survey's respected regions.
   const features = [...kept.filter((o) => o.use !== 'park').map((o) => polygon([...o.ring])), ...constraintInputs(doc.survey).holes];
   const noBuild = noStreetLand(doc);
-  const brief = neighbourhoodBrief(doc, rules, () => newId('b')), asks = neighbourhoodAsks(doc, brief, supportHere(doc)), load = streetLoad(doc, rules);
-  const r = proposeStreetLayout({
-    site, collector, local, lotDepth, ...(lanes ? { lanes } : {}), spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway,
+  const brief = neighbourhoodBrief(doc, rules, () => newId('b')), asks = neighbourhoodAsks({ ...doc, planned: [...still, ...otherBlocks.map((b) => ({ ...b, keep: true }))] }, brief, supportHere(doc)), load = streetLoad(doc, rules);
+  const input: StreetLayoutInput = {
+    site, collector, local, lotDepth, ...(lanes ? { lanes } : {}), spacing: c.spacing, courtLength: c.courtLength, bulbRadius, sway: c.sway,
     ...(accessPoints.length ? { accessPoints } : {}),
     ...(doc.maxLotDepth ? { maxLotDepth: doc.maxLotDepth } : {}),
     bendRadius: bendRadius(rules, local.roadClass),
@@ -244,7 +253,10 @@ export function curvedStreets(
     ...(doc.levels ? { ground: doc.levels } : {}), ...lowGround(doc),
     houses: housesLines(doc),
     conservationAccessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth,
-  });
+  };
+  const around = stay.length || still.length || only;
+  const r: KeptLayout = around ? layoutAroundKept(input, { streets: stay.map(spec), blocks: still.map((b) => polygon([...b.ring])), between: neighbourhoodRule('block.max').value, ...(only ? { only, others: others.map(spec) } : {}) }) : proposeStreetLayout(input);
+  if (around && !r.centrelines.length) return { streets: [], notes: r.notes.length ? r.notes : ['The streets you kept already reach this land, so there is none to add. Plot lays the lots out on them.'], openSpace: [], planned: [], brief: had };
   const made: ReservedOpenSpace[] = r.openSpace.slice(reserved.length).map((o) => ({ id: newId('o'), ring: o.polygon.outer, use: o.use, source: 'style' }));
   const notes = bulb || layout.style === 'grid' ? [...r.notes] : [...r.notes, 'No turning circle size was found for this municipality, so cul-de-sacs end square, with no room for a truck to turn, and short ones are not tried. Ask its engineering department and enter the size above.'];
   const policy = rules.rules.get('road.culdesac.policy')?.rule, courts = r.centrelines.filter((c) => c.culDeSac).length;
@@ -255,5 +267,7 @@ export function curvedStreets(
   if (r.traffic && r.traffic.busiest > volumeLimit('local').value && !/collector/.test(collector.roadClass)) notes.push(`The busiest street would carry about ${Math.round(r.traffic.busiest / 100) * 100} vehicles a day, which makes it a collector. This street standard has none, so it is drawn ${cw} m wide; Toronto's collectors are ${resolve(VOLUMES, 'road.row.collector.min').value} to ${resolve(VOLUMES, 'road.row.collector.max').value} m, and the municipality sets the width.`);
   // More than a collector carries at one way in: the site needs another, or an arterial road, which is the municipality's to plan.
   if (r.traffic && r.traffic.entry > volumeLimit('collector').value) notes.push(`The homes would send about ${Math.round(r.traffic.entry / 100) * 100} vehicles a day through one way in, more than a collector carries (${volumeLimit('collector').value}). Add ways in, or plan an arterial road with the municipality.`);
-  return { streets: toStreets(r.centrelines), notes: [...notes, ...missedNote(r.missed ?? [])], openSpace: [...kept, ...made], planned: keepParking(doc.planned ?? [], plannedFrom(r.blocks ?? [], () => newId('p'))), brief };
+  const held = [stay.length ? `${stay.length} ${stay.length === 1 ? 'street' : 'streets'}` : '', still.length ? `${still.length} ${still.length === 1 ? 'block' : 'blocks'}` : ''].filter(Boolean).join(' and ');
+  if (held) notes.unshift(only ? 'Redrew the streets in this area. The rest of the plan stays as it was.' : `Kept ${held} as they were and drew the rest round them.`.replace(/^(Kept 1 \w+) as they were and drew the rest round them/, '$1 as it was and drew the rest round it'));
+  return { streets: [...stay, ...others, ...toStreets(r.centrelines)], notes: [...notes, ...missedNote(r.missed ?? [])], openSpace: [...kept, ...otherLand, ...made], planned: [...still, ...otherBlocks, ...keepParking((doc.planned ?? []).filter((b) => !still.includes(b) && !otherBlocks.includes(b)), plannedFrom(r.blocks ?? [], () => newId('p')))], brief };
 }

@@ -12,6 +12,8 @@ import { drawCandidates, drawReference } from './drawSurvey.ts';
 import { drawConstraints } from './drawConstraints.ts';
 import { drawAccessPoints, drawLotLineRoles } from './drawAccess.ts';
 import { centreName, planCentres, walkAreas } from './centres.ts';
+import { pointFamily, pointLabel } from './planPoints.ts';
+import { straightRing } from './drawnBlocks.ts';
 import { plansNeighbourhood } from './neighbourhood.ts';
 import { centrePlaces, neighbourhoodRule } from '../principles/centres.ts';
 import { drawHousesBeside, drawWalkArea } from './drawCentres.ts';
@@ -53,6 +55,9 @@ const nice = (n: number) => {
   return 10 * pow;
 };
 
+/** A block with more corners than this is reshaped by drawing it again. */
+const MOST_CORNERS = 24;
+
 export function Canvas() {
   const box = useRef<HTMLDivElement>(null);
   const store = useStore;
@@ -74,6 +79,7 @@ export function Canvas() {
   const placingStation = useStore((s) => s.placingStation);
   const placingAccess = useStore((s) => s.placingAccess);
   const placingBlock = useStore((s) => s.placingBlock);
+  const blockDraft = useStore((s) => s.blockDraft), liveBlock = useStore((s) => s.liveBlock);
   const lidPlaces = useLidPlaces();
   const terrain = useStore((s) => s.terrain);
   const grade = useStore((s) => s.grade);
@@ -243,7 +249,11 @@ export function Canvas() {
   const routeParts = useMemo(() => { const on = parks?.route && sub.roads ? routeStreets(doc, sub.roads, sub.fabric ?? null, parks.ways)?.streets : undefined; return parks?.route?.parts.map((p) => (p.street !== undefined && on?.get(p.street)?.kind === 'path' ? { ...p, kind: 'path' } : p)); }, [parks, doc, sub.roads, sub.fabric]);
   /** A park is labelled with its type in the municipality and its size. */
   const placedNamed = useMemo(() => (sub.fabric?.placed ?? []).map((b) => { const k = parks?.parks.find((x) => x.polygon === b.polygon); const size = k && parkHa(k.area); return k ? { ...b, names: [...(k.type ? [[k.type.label, size!], [...k.type.label.split(' '), size!]] : []), ['Park', size!], ['Park']] } : b; }), [parks, sub.fabric]);
-  const busyTool = !!(drawing || streetDraft || placingStation || placingAccess || placingBlock || placeMap || gis);
+  const busyTool = !!(drawing || streetDraft || placingStation || placingAccess || placingBlock || blockDraft || placeMap || gis);
+  // The placed block that is selected can be reshaped by its corners. One with a curved outline has too many to drag.
+  const chosen = selection.remnant !== undefined ? sub.fabric?.remnants[selection.remnant]?.planned : undefined, own = doc.planned.find((p) => p.id === chosen);
+  const outline = useMemo(() => (own ? straightRing(own.ring) : null), [own]);
+  const editing = own && outline && outline.length <= MOST_CORNERS ? { id: own.id, ring: outline } : null;
   /** Right-click or press and hold: pick what is under the pointer and offer what can be done with it. */
   const openMenu = (clientX: number, clientY: number) => {
     const r = box.current!.getBoundingClientRect(), w = screenToWorld({ x: clientX - r.left, y: clientY - r.top }, view), ui = useUi.getState(), st = store.getState();
@@ -299,6 +309,8 @@ export function Canvas() {
     } else if (streetDraft) {
       const w = screenToWorld(p, view);
       setHover({ pt: snapStreet(w, undefined, streetDraft[streetDraft.length - 1], e.evt.shiftKey), kind: 'none' });
+    } else if (blockDraft) {
+      setHover({ pt: snapStreet(screenToWorld(p, view), undefined, blockDraft.points[blockDraft.points.length - 1], e.evt.shiftKey), kind: 'none' });
     } else if (!sheetDrawing) {
       // Edge lengths and block labels show under the pointer, so the plan stays quiet.
       let edge: number | null = null;
@@ -336,6 +348,10 @@ export function Canvas() {
       st.placeAccess(w);
     } else if (st.placingBlock) {
       st.placeBlockAt(w);
+    } else if (st.blockDraft) {
+      const pts = st.blockDraft.points, first = pts[0];
+      if (pts.length >= 3 && (e.evt.detail >= 2 || Math.hypot(w.x - first!.x, w.y - first!.y) * view.scale <= DEFAULTS.snapTolerancePx)) { setHover(null); st.finishBlock(); return; }
+      st.addBlockPoint(snapStreet(w, undefined, pts[pts.length - 1], e.evt.shiftKey));
     } else if (st.streetDraft) {
       if (e.evt.detail >= 2) { setHover(null); st.finishStreet(); return; }
       const draft = st.streetDraft;
@@ -397,7 +413,7 @@ export function Canvas() {
           onMouseUp={onMouseUp}
           onMouseLeave={() => { pan.current = null; setHover(null); setHoverEdge(null); setHoverBlock(undefined); }}
           onWheel={onWheel}
-          style={{ cursor: measure || drawing || streetDraft || placingStation || placingAccess || placingBlock || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
+          style={{ cursor: measure || drawing || streetDraft || placingStation || placingAccess || placingBlock || blockDraft || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
         >
           <Layer listening={false}>
             <Shape
@@ -486,7 +502,7 @@ export function Canvas() {
               }}
             />
           </Layer>
-          <Layer visible={!sheetDrawing} listening={!measure}>
+          <Layer visible={!sheetDrawing} listening={!measure && !blockDraft && !placingBlock}>
             {!drawing && ring.length >= 3 && ring.map((a, i) => {
               const sa = screenRing[i]!, sb = screenRing[(i + 1) % ring.length]!;
               const sel = selection.edge === i;
@@ -603,13 +619,14 @@ export function Canvas() {
                 />
               );
             }))}
-            {!drawing && !busyTool && marks.map((c, i) => {
-              // The centre moves with its shops and main park; only the first of several can be put somewhere by hand.
-              const p = worldToScreen(c.at, view), moves = i === 0;
+            {!drawing && !busyTool && marks.map((c) => {
+              // Dragging a star Plot placed makes it the person's own preferred location, and the plan is drawn again for it.
+              const p = worldToScreen(c.at, view), use = c.kind === 'park' ? 'park' as const : 'mixed_use' as const;
+              if (doc.points.some((s) => pointFamily(s.use) === pointFamily(use) && Math.hypot(s.at.x - c.at.x, s.at.y - c.at.y) < neighbourhoodRule('walk').value / 2)) return null;
               return (
-                <Group key={`c${c.at.x},${c.at.y}`} x={p.x} y={p.y} draggable={moves} listening={moves}
+                <Group key={`c${c.at.x},${c.at.y}`} x={p.x} y={p.y} draggable
                   onMouseDown={(e) => { e.cancelBubble = true; }}
-                  onDragEnd={(e) => { const at = screenToWorld(e.target.position(), view); e.target.position(p); useStore.getState().moveCentre(at); }}
+                  onDragEnd={(e) => { const at = screenToWorld(e.target.position(), view); e.target.position(p); useStore.getState().addPoint(use, at); }}
                   onMouseEnter={(e) => { e.target.getStage()!.container().style.cursor = 'move'; }}
                   onMouseLeave={(e) => { e.target.getStage()!.container().style.cursor = 'default'; }}
                 >
@@ -619,6 +636,55 @@ export function Canvas() {
                 </Group>
               );
             })}
+            {!drawing && !busyTool && subMode && doc.points.map((s) => {
+              const p = worldToScreen(s.at, view);
+              return (
+                <Group key={s.id} x={p.x} y={p.y} draggable
+                  onMouseDown={(e) => { e.cancelBubble = true; }}
+                  onDragEnd={(e) => { const at = screenToWorld(e.target.position(), view); e.target.position(p); useStore.getState().updatePoint(s.id, { at }); }}
+                  onMouseEnter={(e) => { e.target.getStage()!.container().style.cursor = 'move'; }}
+                  onMouseLeave={(e) => { e.target.getStage()!.container().style.cursor = 'default'; }}
+                >
+                  <Circle radius={12} fill={RED} stroke={BG} strokeWidth={2} />
+                  <Star numPoints={5} innerRadius={3.2} outerRadius={7.5} fill={BG} />
+                  <Text text={pointLabel(s)} x={16} y={-6} fontSize={12} fontStyle="bold" fill={INK} stroke={BG} strokeWidth={4} fillAfterStrokeEnabled />
+                </Group>
+              );
+            })}
+            {!drawing && !busyTool && editing && (() => {
+              // The handles stand on the outline as it was; the line follows the one being dragged.
+              const { id, ring: base } = editing, pts = base.map((q) => worldToScreen(q, view)), cursor = (c: string) => (e: Konva.KonvaEventObject<MouseEvent>) => { e.target.getStage()!.container().style.cursor = c; };
+              const drop = () => { const b = useStore.getState().liveBlock; if (b) useStore.getState().reshapeBlock(b.id, b.ring); };
+              const drag = (e: Konva.KonvaEventObject<DragEvent>, before: Pt, put: (q: Pt) => Pt[]) => {
+                const q = snapStreet(screenToWorld(e.target.position(), view), undefined, before, e.evt.shiftKey);
+                e.target.position(worldToScreen(q, view));
+                useStore.getState().setLiveBlock({ id, ring: put(q) });
+              };
+              const live = (liveBlock?.id === id ? liveBlock.ring : base).map((q) => worldToScreen(q, view)), hold = { onMouseDown: (e: Konva.KonvaEventObject<MouseEvent>) => { e.cancelBubble = true; }, onDragEnd: drop, onMouseLeave: cursor('default'), draggable: true, fill: BG, stroke: RED };
+              return (
+                <>
+                  <Line points={live.flatMap((q) => [q.x, q.y])} closed stroke={RED} strokeWidth={2} dash={[6, 4]} listening={false} />
+                  {pts.map((q, i) => {
+                    const n = pts[(i + 1) % pts.length]!;
+                    // Dragging the middle of a side makes a new corner there.
+                    return Math.hypot(n.x - q.x, n.y - q.y) < 40 ? null : <Circle key={`bm${id}${i}`} {...hold} x={(q.x + n.x) / 2} y={(q.y + n.y) / 2} radius={3.5} strokeWidth={1} hitStrokeWidth={10} onDragMove={(e) => drag(e, base[i]!, (w) => [...base.slice(0, i + 1), w, ...base.slice(i + 1)])} onMouseEnter={cursor('copy')} />;
+                  })}
+                  {pts.map((q, i) => (
+                    <Circle key={`bn${id}${i}`} {...hold} x={q.x} y={q.y} radius={5.5} strokeWidth={2} onDragMove={(e) => drag(e, base[(i - 1 + base.length) % base.length]!, (w) => base.map((b, k) => (k === i ? w : b)))}
+                      onDblClick={(e) => { e.cancelBubble = true; if (base.length > 3) useStore.getState().reshapeBlock(id, base.filter((_, k) => k !== i)); }} onMouseEnter={cursor('move')} />
+                  ))}
+                </>
+              );
+            })()}
+            {blockDraft && (() => {
+              const pts = [...blockDraft.points, ...(hover ? [hover.pt] : [])].map((q) => worldToScreen(q, view));
+              return (
+                <>
+                  <Line points={pts.flatMap((q) => [q.x, q.y])} closed={pts.length > 2} stroke={RED} strokeWidth={2} dash={[6, 4]} listening={false} />
+                  {blockDraft.points.map((q, i) => { const c = worldToScreen(q, view); return <Circle key={i} x={c.x} y={c.y} radius={i === 0 && blockDraft.points.length >= 3 ? 7 : 4.5} fill={BG} stroke={RED} strokeWidth={1.5} listening={false} />; })}
+                </>
+              );
+            })()}
             {streetDraft && (() => {
               const last = streetDraft[streetDraft.length - 1];
               let path = streetDraft;
@@ -670,8 +736,9 @@ export function Canvas() {
         <span>{barLen >= 1000 ? `${barLen / 1000} km` : `${barLen} m`}</span>
       </div>}
       {placingStation && <div className="hint">Click the canvas to place the station. Esc cancels.</div>}
-      {placingBlock && <div className="hint">Click where {'lid' in placingBlock ? 'it' : 'the block'} should go. Esc cancels.</div>}
+      {placingBlock && <div className="hint">Click {'star' in placingBlock ? 'about where' : 'where'} {'lid' in placingBlock ? 'it' : 'star' in placingBlock ? `${pointLabel({ use: placingBlock.star }).toLowerCase()}` : 'the block'} should go. Esc cancels.</div>}
       {placingAccess && <div className="hint">Click on the site boundary to place an access point. Esc cancels.</div>}
+      {blockDraft && <div className="hint">Click each corner. Enter or a double-click finishes. Esc cancels.</div>}
       {streetDraft && <div className="hint">{streetVia ? 'Click the end of the curve.' : streetCurve ? 'Curve on: click a point the curve passes through, then its end.' : 'Click to add street nodes. Hold Alt for a curve.'} Double-click or press Enter to finish. Esc cancels.</div>}
       {drawing && <div className="hint">Click to add nodes. Click the first node or press Enter to close. Esc cancels. Hold Shift for 15{'\u00b0'} steps.</div>}
     </div>

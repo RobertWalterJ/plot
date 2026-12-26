@@ -155,7 +155,7 @@ function placeFor(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] =
   // The busiest way in that a main street reaches.
   const entry = at.entries.find((e) => at.streets.some((s) => s.main && distToLine(e, s.line) < s.width)) ?? at.entries[0];
   const busy = placed.filter((p) => MAIN_ONLY.includes(p.use) && p.use !== 'school').map((p) => middle(p.polygon));
-  if (ask.at) return (m) => 4 * dist(m, ask.at!);
+  if (ask.at && !ask.core) return (m) => 4 * dist(m, ask.at!);
   if (ask.core && !at.centre && ask.use !== 'stormwater') {
     const of = (uses: readonly BlockUse[]) => placed.filter((p) => uses.includes(p.use) && p.item !== ask.item), mains = at.streets.filter((s) => s.main), park = ask.use === 'park';
     const shops = of(SHOPS), own = [...at.parks, ...of(['park']).map((p) => p.polygon)], edge = (p: Polygon) => [...p.outer, p.outer[0]!];
@@ -168,6 +168,8 @@ function placeFor(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] =
     // The other shops of the same centre go across the main street from the first.
     const first = park ? undefined : placed.find((p) => p.item === ask.item);
     if (first) { const f = middle(first.polygon), across = (m: Pt) => mains.some((s) => s.line.some((q, i) => i > 0 && crosses(f, m, s.line[i - 1]!, q))); return (m) => 4 * dist(m, f) + homes(m) + 2 * off(m) + (across(m) ? 0 : 4 * BLOCK_SEARCH.together); }
+    // The person's own place for it comes before the pull of the park or shops, on the main street where one passes.
+    if (ask.at) return (m) => 4 * dist(m, ask.at!) + (ask.core === 'centre' && !park ? off(m) : 0);
     // Beside the park or shops first; of the places there, nearest where the person put the centre, or the most homes.
     if (ask.core === 'centre' && mates.length) return (m) => Math.max(BLOCK_SEARCH.together, Math.min(...mates.map((p) => distToLine(m, edge(p))))) * 4 + (ask.near ? dist(m, ask.near) : homes(m)) + (park ? 0 : 2 * off(m));
     if (ask.near) return (m) => dist(m, ask.near!);
@@ -195,7 +197,7 @@ export function placeBlocks(at: BlockSite, asks: readonly BlockAsk[]): { placed:
   while (list.length) {
     const ask = list.shift()!, away = awayFrom(at, ask, placed);
     // A use that lines the street wants its next block across from it: the place where both fit comes first.
-    const mate = ask.depth && !ask.at && !placed.some((q) => q.use === ask.use && (!ask.core || q.item === ask.item)) ? list.findIndex((o) => o.use === ask.use && (!ask.core || o.item === ask.item) && !!o.depth && !o.at) : -1;
+    const mate = ask.depth && (!ask.at || ask.core) && !placed.some((q) => q.use === ask.use && (!ask.core || q.item === ask.item)) ? list.findIndex((o) => o.use === ask.use && (!ask.core || o.item === ask.item) && !!o.depth && (!o.at || o.core)) : -1;
     if (mate >= 0) {
       const other = list[mate]!;
       let pair: { cost: number; one: Polygon; two: Polygon } | null = null;

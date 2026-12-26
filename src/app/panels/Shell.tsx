@@ -17,6 +17,7 @@ import { More } from './More.tsx';
 import { ParamsPanel } from './ParamsPanel.tsx';
 import type { FabricResult } from '../subdivide.ts';
 import { BlocksPanel } from './BlocksPanel.tsx';
+import { PointsPanel } from './PointsPanel.tsx';
 import { CentresPanel } from './CentresPanel.tsx';
 import { ParksPanel } from './ParksPanel.tsx';
 import { HouseStyles, PatternChips, PatternCurves, PatternGrid } from './PatternPanel.tsx';
@@ -240,6 +241,7 @@ export function LayoutCard() {
               <section className="panel" aria-label="Pattern"><h2>Pattern</h2><PatternChips /><PatternCurves /></section>
               <CentresPanel />
               <ParksPanel />
+              <PointsPanel />
               <BlocksPanel />
               <More id="layout-mix" label="Housing mix">
                 <HouseStyles />

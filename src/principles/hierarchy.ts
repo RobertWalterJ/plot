@@ -30,7 +30,7 @@ import {
   add, alongLine, BOX_SLACK, boxDist, boxOfLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, LINED_UP, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, reseat, SEARCH, spinePlaced, unit,
   type AccessPoint, type CurvilinearInput, type LinedSite, type Placed, type Proposal, type ClassSpec,
 } from './curvilinear.ts';
-import { accessGate, isEntry } from './boundary.ts';
+import { accessGate, isEntry, NETWORK } from './boundary.ts';
 import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, intoDeepLand, roadRank, type Entry } from './mainStreets.ts';
 import { checkNetwork } from '../generators/roads/networkCheck.ts';
 import { settleCorners } from './corners.ts';
@@ -87,6 +87,8 @@ export interface StreetLayoutInput extends CurvilinearInput {
   noBuild?: readonly Polygon[];
   /** The site is what is left beside no-build land, whose mapped edge is ragged: streets along it are eased (set by aroundNoBuild). */
   ragged?: boolean;
+  /** Beside streets the person keeps: grid streets that leave land too thin for lots are left out (set by layoutAroundKept). */
+  trim?: boolean;
   /** Natural features kept whole (the survey's respected regions); the cluster style keeps its nodes off them. */
   features?: readonly Polygon[];
   /** Design default: frontage or walkway width a conservation block needs for access (m; OpenSpaceParams.conservationAccessWidth). */
@@ -985,11 +987,92 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const worth = (r: StreetLayout) => {
     const L = new Layout({ ...input, site });
     for (const c of r.centrelines) L.push(spinePlaced(c, { collector: c.roadClass === input.collector.roadClass ? input.collector : input.local, bulbRadius: input.bulbRadius }));
-    return goodFrontage(L, d * (1 + SEARCH.squeeze)) - HIERARCHY.frontageCost * L.length() - totalArea(L.unserved()) / d;
+    const plain = goodFrontage(L, input.trim ? most : d * (1 + SEARCH.squeeze)) - HIERARCHY.frontageCost * L.length() - totalArea(L.unserved()) / d;
+    if (!input.trim) return plain;
+    // Land between streets too thin for a row of lots costs what it would have held on both sides.
+    const free = difference([site], L.placed.flatMap((p) => bufferLine(p.shape, p.width / 2))), half = (d * (1 - SEARCH.squeeze)) / 2;
+    return plain - (2 * Math.max(0, totalArea(free) - totalArea(intersection(offset(offset(free, -half), half), free)))) / d;
   };
-  let best = { r: own, worth: worth(own) };
-  for (const way of ways) { const r = layGrid(input, way); if (!r.centrelines.length) continue; const v = worth(r); if (v > best.worth + 1e-6) best = { r, worth: v }; }
+  const fit = (r: StreetLayout) => (input.trim ? trimmed(r, input, worth) : { r, worth: worth(r) });
+  let best = fit(own);
+  // No street runs through a park or a block the grid was asked to leave alone.
+  const core = offset(input.reserved ?? [], -w / 4), enters = (r: StreetLayout) => core.length > 0 && r.centrelines.some((c) => totalArea(intersection(bufferLine(filletPolyline(c.points, c.corner ?? 0), 0.5), core)) > 1);
+  for (const way of ways) { const r = layGrid(input, way); if (!r.centrelines.length || enters(r)) continue; const v = fit(r); if (v.worth > best.worth + 1e-6) best = v; }
   return best.r;
+}
+
+/**
+ * The grid without the streets inside it that run too close beside another for two rows of lots between them, where the
+ * lots do better without. A straight one is judged stretch by stretch between its junctions, and what is left is one
+ * street again.
+ */
+function trimmed(given: StreetLayout, input: StreetLayoutInput, worth: (r: StreetLayout) => number): { r: StreetLayout; worth: number } {
+  const whole = given.centrelines, room = 2 * input.lotDepth * (1 - SEARCH.squeeze) + input.local.width;
+  const start = { ...given, centrelines: whole.flatMap((c) => (c.id.startsWith('G') && c.points.length === 2 ? stretches(c, whole) : [c])) };
+  let best = { r: start, worth: worth(start) };
+  for (let again = true; again;) {
+    again = false;
+    for (const c of best.r.centrelines.filter((x) => x.id.startsWith('G'))) {
+      const rest = best.r.centrelines.filter((x) => x !== c), r = { ...best.r, centrelines: rest };
+      if (!crowded(c, rest, room) || hangs(rest, best.r.centrelines) || (input.accessPoints ?? []).some((q) => distToLine(q.at, c.points) < NETWORK.join)) continue;
+      const v = worth(r);
+      if (v > best.worth + 1e-6) { best = { r, worth: v }; again = true; }
+    }
+  }
+  const joined: Centreline[] = [];
+  for (const c of best.r.centrelines) {
+    const last = joined[joined.length - 1];
+    if (last && c.id.includes('/') && last.id.split('/')[0] === c.id.split('/')[0] && len(sub(last.points[last.points.length - 1]!, c.points[0]!)) < 1e-6) joined[joined.length - 1] = { ...last, points: [last.points[0]!, c.points[c.points.length - 1]!] };
+    else joined.push(c);
+  }
+  return { r: { ...best.r, centrelines: joined.map((c) => ({ ...c, id: c.id.replace('/', '.') })) }, worth: best.worth };
+}
+
+/** A straight street cut where others meet it. */
+function stretches(c: Centreline, all: readonly Centreline[]): Centreline[] {
+  const [a, b] = [c.points[0]!, c.points[1]!], total = len(sub(b, a)), u = unit(sub(b, a)), at: number[] = [];
+  for (const o of all) if (o !== c) {
+    const line = filletPolyline([...o.points], o.corner ?? 0), hit = rayToLine(line, a, u, total);
+    if (hit < total) at.push(hit);
+    for (const e of [line[0]!, line[line.length - 1]!]) if (distToLine(e, c.points) < NETWORK.join) { const v = sub(e, a); at.push(v.x * u.x + v.y * u.y); };
+  }
+  const cuts = [0, ...at.sort((x, y) => x - y).filter((s, i, l) => s > NETWORK.join && s < total - NETWORK.join && (!i || s - l[i - 1]! > NETWORK.join)), total];
+  return cuts.slice(1).map((s, i) => ({ ...c, id: `${c.id}/${i + 1}`, points: [i ? add(a, u, cuts[i]!) : a, i === cuts.length - 2 ? b : add(a, u, s)] }));
+}
+
+/** Does a street run closer than `least` beside another for half its length or more? */
+function crowded(c: Centreline, rest: readonly Centreline[], least: number): boolean {
+  const shape = filletPolyline([...c.points], c.corner ?? 0), total = lineLength(shape), others = rest.map((o) => filletPolyline([...o.points], o.corner ?? 0));
+  const count = [0, 0];
+  let n = 0;
+  for (let s = HIERARCHY.station; s < total; s += HIERARCHY.station) {
+    const { at, dir } = alongLine(shape, s);
+    n++;
+    [1, -1].forEach((side, k) => { const v = pt(-dir.y * side, dir.x * side), from = add(at, v, 1); if (others.some((o) => rayToLine(o, from, v, least) < least - 1)) count[k]!++; });
+  }
+  return n > 0 && Math.max(...count) >= n / 2;
+}
+
+/** Does leaving a street out leave another with an end on nothing? */
+function hangs(rest: readonly Centreline[], all: readonly Centreline[]): boolean {
+  const met = (c: Centreline, q: Pt, others: readonly Centreline[]) => others.some((o) => o !== c && distToLine(q, filletPolyline([...o.points], o.corner ?? 0)) < NETWORK.join);
+  return rest.some((c) => [c.points[0]!, c.points[c.points.length - 1]!].some((q) => met(c, q, all) && !met(c, q, rest)));
+}
+
+/**
+ * A street round a block, open where it runs so close to the street round the edge that no row of lots fits between: it
+ * ends on that street each side of the gap, and the lots there run back to the block.
+ */
+function openLoop(loop: readonly Pt[], edge: readonly Pt[], least: number): Pt[] | null {
+  const ring = [...edge, edge[0]!], pts = densify([...loop, loop[0]!], SEARCH.sample).slice(0, -1), n = pts.length;
+  const near = pts.map((q) => distToLine(q, ring) < least);
+  if (!near.includes(true) || !near.includes(false)) return null;
+  // The longest stretch clear of the edge.
+  let best = { from: 0, count: 0 };
+  for (let i = 0; i < n; i++) if (!near[i] && near[(i + n - 1) % n]) { let k = 0; while (!near[(i + k) % n]) k++; if (k > best.count) best = { from: i, count: k }; }
+  const run = Array.from({ length: best.count }, (_, k) => pts[(best.from + k) % n]!);
+  if (run.length < 2) return null;
+  return simplify([nearestOn(ring, run[0]!), ...run, nearestOn(ring, run[run.length - 1]!)], HIERARCHY.simplify);
 }
 
 /**
@@ -1033,6 +1116,7 @@ function layGrid(given: StreetLayoutInput, way: GridWay = {}): StreetLayout {
   if (!ring || polygonArea(ring) < (2 * d + w) * (2 * d + w)) return { centrelines: [], notes: ['No grid fits this site at this lot depth: the site is too small for a perimeter street with lots on both sides.'], openSpace, tiers: { through: 0, crescents: 0, courts: 0 } };
   const loops = [simplify(ring.outer, ease), ...holes.filter((h) => !cutting.includes(h)).map((h) => offset([h], w / 2)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => simplify(h, HIERARCHY.simplify))];
   const insideLoops = difference([polygon(loops[0]!)], loops.slice(1).map((h) => polygon(h)));
+  const opened = loops.map((l, i) => (i && input.trim ? openLoop(l, loops[0]!, w + d * (1 - SEARCH.squeeze)) : null));
   const inner = insideLoops.sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? polygon(loops[0]!);
   const local = inner.outer.map((p) => rotatePt(p, -a));
   const localInner = polygon(local, inner.holes.map((h) => h.map((p) => rotatePt(p, -a))));
@@ -1075,7 +1159,9 @@ function layGrid(given: StreetLayoutInput, way: GridWay = {}): StreetLayout {
   }
   // Each loop in pieces that meet end to end in the middle of a straight edge, so nothing is drawn twice. A right-angle
   // bend takes the bend standard's radius, a slight one a curve; a piece holds corners of one kind.
-  for (const loop of loops) {
+  for (const [at, loop] of loops.entries()) {
+    const open = opened[at];
+    if (open) { out.push({ id: 'P', points: open, roadClass: input.local.roadClass, corner: elbow, ...(elbow ? { bend: true } : {}) }); continue; }
     const n = loop.length;
     const mid = (i: number) => pt((loop[i % n]!.x + loop[(i + 1) % n]!.x) / 2, (loop[i % n]!.y + loop[(i + 1) % n]!.y) / 2);
     const radius = loop.map((q, i) => (Math.abs(turnAt(loop[(i + n - 1) % n]!, q, loop[(i + 1) % n]!)) > HIERARCHY.bendTurn ? elbow : input.ragged ? 0 : family?.bends.find((x) => len(sub(rotatePt(x.at, a), q)) < 1e-6)?.radius ?? input.local.minRadius));

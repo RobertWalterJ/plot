@@ -37,10 +37,12 @@ export interface BriefItem {
   at?: Pt;
   /** Added and sized by Plot for a site planned as a neighbourhood; the person's first change makes it theirs. */
   auto?: true;
+  /** Added for a starred point the list had no block for (planPoints.ts). */
+  starred?: true;
 }
 
 /** A block placed for the brief. */
-export interface PlannedBlock { id: string; item: string; use: BlockUse; ring: Ring; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit; /** The zone and storeys the person set for an apartment building. */ building?: BuildingEdit; /** The person's own building mix; blank, the block is all of its use. */ mix?: BlockMix }
+export interface PlannedBlock { id: string; item: string; use: BlockUse; ring: Ring; /** Stays where it is, in this shape, when Plot draws the streets or places blocks again: the person drew it, reshaped it or asked to keep it. */ keep?: boolean; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit; /** The zone and storeys the person set for an apartment building. */ building?: BuildingEdit; /** The person's own building mix; blank, the block is all of its use. */ mix?: BlockMix }
 
 export const BLOCK_LABELS: Record<BlockUse, string> = {
   commercial: 'Shops', mixed_use: 'Mixed use', apartment: 'Apartments', stacked_townhouse: 'Stacked townhouses', back_to_back_townhouse: 'Back-to-back townhouses',
@@ -171,6 +173,16 @@ export function keepParking(before: readonly PlannedBlock[], after: readonly Pla
   });
 }
 
+/** The asks left once the blocks that stay have answered theirs, one each. */
+export function asksLeft(asks: readonly BlockAsk[], stay: readonly PlannedBlock[]): BlockAsk[] {
+  const n = new Map<string, number>();
+  for (const p of stay) n.set(p.item, (n.get(p.item) ?? 0) + 1);
+  return asks.filter((a) => { const k = n.get(a.item) ?? 0; if (k) n.set(a.item, k - 1); return !k; });
+}
+
+/** A ring's area (m2). */
+export const ringArea = (ring: Ring) => polygonArea(polygon([...ring]));
+
 export const plannedFrom = (placed: readonly PlacedBlock[], id: () => string): PlannedBlock[] => placed.map((p) => ({ id: id(), item: p.item, use: p.use, ring: p.polygon.outer }));
 
 /** What a block holds, as the person gave it. Left blank, mixed use is estimated from its layout, townhouse blocks from the rows drawn in them, and apartments from their size (subdivide.ts). */
@@ -239,7 +251,7 @@ type BriefState = { brief: BriefItem[]; planned: PlannedBlock[] };
 
 /** Change an item: its blocks follow a new use, and blocks past a smaller count are given up. */
 export function editItem(s: BriefState, id: string, patch: Partial<Omit<BriefItem, 'id'>>): BriefState {
-  const brief = s.brief.map((b) => { if (b.id !== id) return b; const { auto: _, ...own } = b; return { ...own, ...patch }; }), item = brief.find((b) => b.id === id);
+  const brief = s.brief.map((b) => { if (b.id !== id) return b; const { auto: _, starred: __, ...own } = b; return { ...own, ...patch }; }), item = brief.find((b) => b.id === id);
   if (!item) return s;
   let n = 0;
   return { brief, planned: s.planned.flatMap((p) => (p.item !== id ? [p] : n++ < item.count ? [used(p, item.use)] : [])) };
@@ -252,7 +264,7 @@ export function splitBlock(s: BriefState, id: string, own: string, patch: Partia
   const block = s.planned.find((p) => p.id === id), item = block && s.brief.find((b) => b.id === block.item);
   if (!block || !item) return s;
   const alone = item.count <= 1, key = alone ? item.id : own;
-  const { homes, floor, students, level, auto: _, ...base } = item;
+  const { homes, floor, students, level, auto: _, starred: __, ...base } = item;
   // Another use holds different things, so what the person gave for the old one does not carry over.
   const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(homes ? { homes } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}), ...(level ? { level } : {}) };
   const next: BriefItem = { ...base, ...holds, ...patch, id: key, count: 1 };
@@ -269,7 +281,7 @@ export function sanitiseBrief(raw: unknown): BriefItem[] {
     const b = x as Partial<BriefItem> | null;
     if (!b || typeof b.id !== 'string' || !isUse(b.use)) return [];
     const num = (k: 'homes' | 'floor' | 'students' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
-    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...(b.auto === true ? { auto: true as const } : {}), ...num('homes'), ...num('floor'), ...num('students'), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
+    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...(b.auto === true ? { auto: true as const, ...(b.starred === true ? { starred: true as const } : {}) } : {}), ...num('homes'), ...num('floor'), ...num('students'), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
   });
 }
 
@@ -278,6 +290,6 @@ export function sanitisePlanned(raw: unknown): PlannedBlock[] {
   return raw.flatMap((x): PlannedBlock[] => {
     const p = x as Partial<PlannedBlock> | null;
     if (!p || typeof p.id !== 'string' || typeof p.item !== 'string' || !isUse(p.use) || !Array.isArray(p.ring) || p.ring.length < 3 || !p.ring.every(isPt)) return [];
-    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}), ...(cleanBuilding(p.building) ? { building: cleanBuilding(p.building)! } : {}), ...(isMixUse(p.use) && cleanMix(p.mix) ? { mix: cleanMix(p.mix)! } : {}) }];
+    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(p.keep === true ? { keep: true } : {}), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}), ...(cleanBuilding(p.building) ? { building: cleanBuilding(p.building)! } : {}), ...(isMixUse(p.use) && cleanMix(p.mix) ? { mix: cleanMix(p.mix)! } : {}) }];
   });
 }

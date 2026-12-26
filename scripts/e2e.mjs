@@ -1447,7 +1447,7 @@ try {
       await done();
       await pg.waitForTimeout(800);
       const to = await star(), second = await saved(), mid = (d) => { const r = d.planned.find((b) => b.use === 'mixed_use').ring; return r.reduce((t, q) => t + q.x, 0) / r.length; };
-      check(!!second.centres.at && to.x < from.x - 20 && mid(second) < mid(first) - 10, `dragging the centre moves the shops with it (${Math.round(mid(first))} to ${Math.round(mid(second))} m)`);
+      check(second.points.length === 1 && to.x < from.x - 20 && mid(second) < mid(first) - 10, `dragging the centre moves the shops with it (${Math.round(mid(first))} to ${Math.round(mid(second))} m)`);
       check(second.brief.length === first.brief.length && second.brief.every((b, i) => b.id === first.brief[i].id), 'and keeps the same list of blocks');
       check(errs.length === 0, `no console errors on the neighbourhood site ${errs.join(' | ')}`);
       await ctx.close();
@@ -1950,6 +1950,62 @@ try {
     check(/Berms use \d+ m3/.test(said), 'the berms of a planted park are in its fill');
     check(errs.length === 0, `no page errors grading a park (${errs.join('; ')})`);
     if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/p17-park-grading.png` });
+    await ctx.close();
+  }
+
+  // SPEC 6.8: a street drawn by hand stays, a block is drawn and reshaped, and a star brings a use near it.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });
+    const pg = await ctx.newPage(); await guardNetwork(pg, {});
+    const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(url); await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const settled = async () => { await pg.waitForTimeout(500); await pg.waitForFunction(() => { const e = document.querySelector('[data-testid="results-strip"]'); return e?.getAttribute('data-stale') === '0' && e?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 60000 }); await pg.waitForTimeout(700); };
+    const saved = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project') ?? '{}').doc);
+    await pg.getByTestId('empty-sample').click(); await settled();
+    // Where a point of the plan is on the screen, read from two corners of the site.
+    const place = async () => {
+      const doc = await saved(), nodes = await pg.evaluate(() => { const s = globalThis.Konva.stages[0], b = s.container().getBoundingClientRect(); return s.find('Circle').filter((c) => c.draggable() && c.radius() === 5).map((c) => ({ x: c.getAbsolutePosition().x + b.x, y: c.getAbsolutePosition().y + b.y })); });
+      const [a, b] = [doc.boundary[0], doc.boundary[2]], k = (nodes[2].x - nodes[0].x) / (b.x - a.x);
+      return (q) => ({ x: nodes[0].x + (q.x - a.x) * k, y: nodes[0].y - (q.y - a.y) * k });
+    };
+    const xs = (await saved()).boundary.map((q) => q.x), ys = (await saved()).boundary.map((q) => q.y), lo = { x: Math.min(...xs), y: Math.min(...ys) }, size = { x: Math.max(...xs) - lo.x, y: Math.max(...ys) - lo.y };
+    const inSite = (u, v) => ({ x: lo.x + u * size.x, y: lo.y + v * size.y });
+    const outline = [inSite(0.42, 0.42), inSite(0.6, 0.4), inSite(0.62, 0.55), inSite(0.5, 0.66)];
+    await pg.getByTestId('block-draw').selectOption('park');
+    let at = await place();
+    for (const q of outline) { const s = at(q); await pg.mouse.click(s.x, s.y); await pg.waitForTimeout(450); }
+    await pg.keyboard.press('Enter'); await settled();
+    const one = await saved(), park = one.planned.find((p) => p.keep);
+    check(park?.ring.length === 4 && park.use === 'park' && one.brief.some((b) => b.id === park.item), 'a park is drawn corner by corner and kept');
+    check(/cross/.test(await pg.getByTestId('brief-message').innerText()), 'Plot says that streets cross it');
+    await pg.getByTestId('brief-propose').click(); await settled();
+    const two = await saved();
+    check(JSON.stringify(two.planned.find((p) => p.id === park.id)?.ring) === JSON.stringify(park.ring), 'the streets are laid round it and it keeps its shape');
+    // On the plan it may lose a strip to a street bend, no more.
+    const drawnArea = Math.abs(park.ring.reduce((t, q, i) => { const r = park.ring[(i + 1) % 4]; return t + (q.x * r.y - r.x * q.y) / 2; }, 0));
+    const shown = Number((/1 placed, ([\d,]+) m/.exec(await pg.getByTestId('blocks-panel').innerText()) ?? [])[1]?.replace(/,/g, ''));
+    check(shown > 0.9 * drawnArea, `and keeps its land (${shown} of ${Math.round(drawnArea)} m2)`);
+    // Select it and drag its left corner, clear of the card.
+    const mid = { x: park.ring.reduce((s, q) => s + q.x, 0) / park.ring.length, y: park.ring.reduce((s, q) => s + q.y, 0) / park.ring.length };
+    at = await place(); let s = at(mid);
+    await pg.mouse.click(s.x, s.y);
+    await pg.getByTestId('card-block-keep').waitFor();
+    check(await pg.getByTestId('card-block-keep').isChecked(), 'its card shows that it is kept');
+    s = at([...park.ring].sort((p, q) => p.x - q.x)[0]); await pg.mouse.move(s.x, s.y); await pg.mouse.down(); await pg.mouse.move(s.x - 8, s.y, { steps: 3 }); await pg.mouse.move(s.x - 24, s.y, { steps: 3 }); await pg.mouse.up(); await settled();
+    const three = await saved();
+    check(JSON.stringify(three.planned.find((p) => p.id === park.id)?.ring) !== JSON.stringify(park.ring), 'dragging a corner reshapes it');
+    // A star for a school.
+    await pg.keyboard.press('Escape');
+    await pg.getByTestId('point-add').selectOption('civic');
+    s = (await place())(inSite(0.2, 0.25)); await pg.mouse.click(s.x, s.y); await settled();
+    await pg.getByTestId('point-name').fill('Library');
+    await pg.waitForTimeout(900);
+    const four = await saved();
+    check(four.points.length === 1 && four.points[0].name === 'Library' && four.planned.some((p) => p.use === 'civic'), 'a star brings a block of its use, and takes its own label');
+    check(/star/.test(await pg.getByTestId('point-status').innerText()), 'and the panel says how near it is');
+    check(four.planned.some((p) => p.id === park.id && p.keep), 'the drawn park stays');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/kept-and-stars.png` });
+    check(errs.length === 0, `no page errors drawing blocks and stars (${errs.join('; ')})`);
     await ctx.close();
   }
 

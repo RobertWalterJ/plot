@@ -42,7 +42,7 @@ export function BlocksPanel() {
             <button className="link" onClick={() => st().removeBrief(item.id)} aria-label={`Remove ${BLOCK_LABELS[item.use]}`}>Remove</button>
           </div>
           <p className="muted small" data-testid="brief-status">
-            {item.auto ? 'Sized by Plot for this site. Change it to make it yours. ' : ''}{placed > 0 ? `${placed} placed, ${areas.map(n0).join(' and ')} m\u00b2.` : ''} {short ?? ''}
+            {item.starred ? 'Added for a preferred location. ' : item.auto ? 'Sized by Plot for this site. Change it to make it yours. ' : ''}{placed > 0 ? `${placed} placed, ${areas.map(n0).join(' and ')} m\u00b2.` : ''} {short ?? ''}
           </p>
           {item.use === 'stormwater' && item.area === null && pond(item) && <PondNote p={pond(item)!} />}
           <details className="quiet">
@@ -66,10 +66,16 @@ export function BlocksPanel() {
           </details>
         </div>
       ))}
+      <div className="grid2">
       <select aria-label="Add a block" value="" onChange={(e) => { if (e.target.value) st().addBrief(e.target.value as BlockUse); }} data-testid="brief-add">
         <option value="">Add a block...</option>
         {BLOCK_USES.map((u) => <option key={u} value={u}>{BLOCK_LABELS[u]}</option>)}
       </select>
+      <select aria-label="Draw a block" value="" onChange={(e) => { if (e.target.value) st().startBlock(e.target.value as BlockUse); }} data-testid="block-draw">
+        <option value="">Draw a block...</option>
+        {BLOCK_USES.map((u) => <option key={u} value={u}>{BLOCK_LABELS[u]}</option>)}
+      </select>
+      </div>
       {doc.brief.length > 0 && (
         <div className="row brief-go">
           <button onClick={() => st().setLayoutStyle(doc.principles.layout.style)} title="Lay the streets out again with room for the blocks" data-testid="brief-propose">Redraw streets and blocks</button>

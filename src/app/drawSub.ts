@@ -7,7 +7,7 @@ import type { StreetPlan } from '../principles/streetPlan.ts';
 import type { ParkPlanting } from '../principles/parkPlanting.ts';
 import { plantParams, type Berm, type Plant } from '../principles/plantGroups.ts';
 import { crossingBars, type Crossing } from '../principles/blockWalks.ts';
-import { difference, pt, union, type Pt, centroid, labelPoint, offset, polygonArea, type Polygon } from '../geometry/index.ts';
+import { difference, pt, union, type Pt, centroid, labelPoint, offset, polygonArea, type Polygon, pointInPolygon } from '../geometry/index.ts';
 import type { AmenityBuilding } from '../principles/amenity.ts';
 import { PENDING } from '../generators/lots/index.ts';
 import type { LandUse } from '../generators/lots/index.ts';
@@ -936,7 +936,8 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     if (v.scale >= DEFAULTS.lotLabelScale && s.lots.some((l) => l.blockId === b.id)) continue;
     const dists = s.gradient?.filter((x) => x.blockId === b.id && Number.isFinite(x.distance)) ?? [];
     const walk = dists.length ? ` ${Math.round(dists.reduce((a, x) => a + x.distance, 0) / dists.length)} M` : '';
-    if (s.massings.some((m) => m.blockId === b.id)) continue;
+    // A block of the block list has its use for a name.
+    if (s.massings.some((m) => m.blockId === b.id) || s.placed?.some((p) => pointInPolygon(labelPoint(b.polygon), p.polygon))) continue;
     labelBox(g, b.name.replace('Block ', 'B') + walk, c.x, c.y, C.ink, C.bg);
   }
   // Blocks of the brief carry their use and what they hold, where the words fit.

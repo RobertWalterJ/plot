@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import type { Polygon } from '../geometry/index.ts';
+import type { Polygon, Pt } from '../geometry/index.ts';
 import { generateParking } from '../generators/parking/index.ts';
 import type { ParkingParams, ParkingResult } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
@@ -36,7 +36,7 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
   | ({ kind: 'fabric'; id: number } & FabricRequest)
   /** One helper's share of the blocks a first layout left to finish, with the blocks done so far. */
   | ({ kind: 'settle'; id: number; stored: StoredBlock[] } & FabricRequest)
-  | { kind: 'streets'; id: number; doc: ProposeDoc; patternId: string; presetIds: string[]; parentId?: string }
+  | { kind: 'streets'; id: number; doc: ProposeDoc; patternId: string; presetIds: string[]; parentId?: string; only?: Pt }
   | { kind: 'scenario'; id: number; doc: Doc }
   | { kind: 'terrain'; id: number; ground: Ground }
   | ({ kind: 'grading'; id: number } & GradingRequest)
@@ -74,7 +74,7 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
     } else if (q.kind === 'roads') {
       send({ id: q.id, ok: true, kind: 'roads', result: computeRoads(q), wallMs: performance.now() - t0 });
     } else if (q.kind === 'streets') {
-      const result = curvedStreets(q.doc, findPattern(q.patternId)!, loadCombined(q.presetIds), roadClasses(q.presetIds), q.parentId);
+      const result = curvedStreets(q.doc, findPattern(q.patternId)!, loadCombined(q.presetIds), roadClasses(q.presetIds), q.parentId, q.only);
       send({ id: q.id, ok: true, kind: 'streets', result, wallMs: performance.now() - t0 });
     } else if (q.kind === 'terrain') {
       send({ id: q.id, ok: true, kind: 'terrain', result: computeTerrain(q), wallMs: performance.now() - t0 });

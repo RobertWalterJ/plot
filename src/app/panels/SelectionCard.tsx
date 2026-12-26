@@ -169,6 +169,8 @@ export function SelectionCard() {
                   </select>
                 </label>
                 <div className="row"><button onClick={() => st().startPlacingBlock({ block: placed.id })} data-testid="card-block-move">Move</button></div>
+                <label className="check"><input type="checkbox" checked={!!st().doc.planned.find((p) => p.id === placed.id)?.keep} onChange={(e) => st().keepBlock(placed.id, e.target.checked)} data-testid="card-block-keep" /> Keep this block when the plan is redrawn</label>
+                <p className="muted small">Drag a corner to reshape it. Drag from the middle of a side to add a corner, and double-click a corner to remove it.</p>
               </>
             )}
             <p className="small" hidden={!!placed} data-testid="remnant-reason">{remnant!.reason}</p>
@@ -260,6 +262,7 @@ function StreetBody({ id }: { id: string }) {
           {classes.map((c) => <option key={c} value={c}>{className(c)}</option>)}
         </select>
       </label>
+      <label className="check"><input type="checkbox" checked={!!street.keep} onChange={(e) => st().setStreetProps(street.id, { keep: e.target.checked || undefined })} data-testid="card-street-keep" /> Keep this street when streets are redrawn</label>
       <div className="row"><button onClick={() => st().deleteSelectedStreet()} data-testid="card-delete-street">Delete street</button></div>
     </>
   );

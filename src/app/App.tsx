@@ -57,6 +57,7 @@ export function handleKey(e: KeyboardEvent): void {
     else if (s.placingStation) useStore.setState({ placingStation: false });
     else if (s.placingAccess) useStore.setState({ placingAccess: false });
     else if (s.placingBlock) useStore.setState({ placingBlock: null });
+    else if (s.blockDraft) s.cancelBlock();
     else if (s.streetDraft) s.cancelStreet();
     else if (s.drawing) s.cancelDrawing();
     return;
@@ -74,13 +75,16 @@ export function handleKey(e: KeyboardEvent): void {
   } else if (e.key === 'Enter' && ui.measure && ui.measure.points.length > 1) {
     e.preventDefault();
     ui.setMeasure({ ...ui.measure, done: true });
+  } else if (e.key === 'Enter' && s.blockDraft) {
+    e.preventDefault();
+    if (s.blockDraft.points.length >= 3) s.finishBlock();
   } else if (e.key === 'Enter' && s.streetDraft) {
     e.preventDefault();
     s.finishStreet();
   } else if (e.key === 'Enter' && s.drawing) {
     e.preventDefault();
     if (s.drawing.length >= 3) s.closeDrawing();
-  } else if ((e.key === 'Delete' || e.key === 'Backspace') && !s.drawing && !s.streetDraft) {
+  } else if ((e.key === 'Delete' || e.key === 'Backspace') && !s.drawing && !s.streetDraft && !s.blockDraft) {
     e.preventDefault();
     s.deleteSelectedNode();
   } else if (!mod && !e.altKey && !s.rulesetEditorOpen && /^[1-6]$/.test(e.key)) {
