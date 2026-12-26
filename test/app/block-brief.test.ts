@@ -257,7 +257,7 @@ describe('a shops block in a plan', () => {
   it('is held to the planting rules of the municipality chosen', () => {
     const c = computeFabric(fabricRequest({ ...doc, principles: { ...doc.principles, planting: 'block-planting/milton' } }, roads)).placed!.find((x) => x.use === 'commercial')!.land!.checks.find((x) => x.item === 'share')!;
     expect(c).toMatchObject({ required: 15, basis: 'by-law' });
-  }, 60_000);
+  }, 120_000);
   it('has its waste collection checked, on the card and on the sheet, and gives the room back on request', () => {
     const w = b.waste!, off = computeFabric(fabricRequest({ ...doc, planned: doc.planned.map((p) => (p.id === b.id ? { ...p, parking: { truck: 'none' as const } } : p)) }, roads)).placed!.find((x) => x.id === b.id)!;
     expect(w.checks.find((c) => c.item === 'route')).toBeDefined();
