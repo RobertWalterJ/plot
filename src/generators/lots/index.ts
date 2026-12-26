@@ -38,9 +38,9 @@ import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
 import { designDefault } from './designDefaults.ts';
 import { narrowestAttached, takesHouse } from '../../principles/houses.ts';
-import { blockZones, LotCache, nearEdges, polyText, rowEdges as rowEdgeTexts, rulesKey } from './pieceCache.ts';
+import { blockZones, LotCache, nearEdges, NotStored, polyText, rowEdges as rowEdgeTexts, rulesKey } from './pieceCache.ts';
 
-export { LotCache };
+export { LotCache, NotStored };
 
 export { DEFAULT_SHAPE_PARAMS, type ShapeParams } from './shape.ts';
 
@@ -3029,6 +3029,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       achieved.clear(); for (const [k, v] of hit.achievedOut) achieved.set(k, v);
       return;
     }
+    if (cache.storedOnly && how === 'resolve') throw new NotStored();
     cache.misses++;
     const r0 = remnants.length, d0 = dropped;
     const { reads } = withRowReads(() => doPiece(pieces[pi]!, pi));

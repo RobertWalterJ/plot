@@ -3,7 +3,7 @@
  * its own blocks, the finished blocks pass between runs as plain data, and the last run takes every one from the store.
  */
 import { describe, expect, it } from 'vitest';
-import { LotCache, PENDING } from '../../src/generators/lots/index.ts';
+import { LotCache, NotStored, PENDING } from '../../src/generators/lots/index.ts';
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE } from '../../src/app/sample.ts';
 import { runLayout, type Layout } from '../fabricChecks.ts';
 
@@ -34,5 +34,16 @@ describe('blocks finished in shares', () => {
     const misses = store.misses, last = lay(streets, { leftovers: 'resolve', cache: store });
     expect(store.misses).toBe(misses);
     expect(plan(last)).toEqual(plan(lay(streets, { leftovers: 'resolve' })));
+  }, 240_000);
+
+  it('one helper finishes a small site for a run held to the store, which stops at a block that is not in it', () => {
+    const lay = (streets: Layout['doc']['streets'] | 'propose', o: Parameters<typeof runLayout>[5]) => runLayout([...SAMPLE_SUBDIVISION_SITE], streets, 'curvilinear', 'hierarchy', SAMPLE_SUBDIVISION_ACCESS, o);
+    const store = new LotCache(), streets = lay('propose', { leftovers: 'defer', cache: store }).doc.streets;
+    expect(() => lay(streets, { leftovers: 'resolve', cache: store.view() })).toThrow(NotStored);
+    const own = new LotCache();
+    for (const b of structuredClone(store.all())) own.put(b.key, b.entry);
+    own.onPut = (key, entry) => store.put(key, structuredClone(entry));
+    lay(streets, { leftovers: 'resolve', cache: own, share: { part: 0, of: 1 } });
+    expect(plan(lay(streets, { leftovers: 'resolve', cache: store.view() }))).toEqual(plan(lay(streets, { leftovers: 'resolve' })));
   }, 240_000);
 });

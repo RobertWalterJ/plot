@@ -28,6 +28,9 @@ export interface PieceEntry<B, R> {
 
 export interface StoredBlock { key: string; entry: PieceEntry<unknown, unknown> }
 
+/** A run held to the store came to a block that is not in it. */
+export class NotStored extends Error {}
+
 /** Bounded store, oldest out first. One per worker, passed to generateLots through LotInput.cache. */
 export class LotCache {
   private map = new Map<string, PieceEntry<unknown, unknown>[]>();
@@ -38,7 +41,11 @@ export class LotCache {
   streetMisses = 0;
   /** Told of each block as it is stored, so a worker can pass it on. */
   onPut?: (key: string, e: PieceEntry<unknown, unknown>) => void;
+  /** Set on a view of the store for a run that may only use what is stored: a block to finish that is not here stops it with NotStored. */
+  storedOnly = false;
   constructor(readonly limit = 1000) {}
+  /** This store, for a run that uses finished blocks and finishes none itself. */
+  view(): LotCache { const v = Object.create(this) as LotCache; v.storedOnly = true; return v; }
   /** Everything held, as plain data for another worker's store. */
   all(): StoredBlock[] { return [...this.map].flatMap(([key, list]) => list.map((entry) => ({ key, entry }))); }
   get<B, R>(key: string): PieceEntry<B, R>[] { return (this.map.get(key) ?? []) as PieceEntry<B, R>[]; }

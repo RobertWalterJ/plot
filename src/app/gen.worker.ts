@@ -14,7 +14,7 @@ import type { Measures } from '../core/scenarios.ts';
 import type { Doc } from './docmodel.ts';
 import { computeGrading, computeTerrain, type GradingRequest, type GradingRun, type TerrainResult } from './gradeRun.ts';
 import type { Ground } from './ground.ts';
-import { LotCache, PENDING, type LotStep } from '../generators/lots/index.ts';
+import { LotCache, NotStored, PENDING, type LotStep } from '../generators/lots/index.ts';
 import type { StoredBlock } from '../generators/lots/pieceCache.ts';
 import { computeRoads, fabricSteps, finishedSideBySide, computeScenario, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
 
@@ -189,6 +189,15 @@ async function runFabric(q: Extract<WorkerRequest, { kind: 'fabric' }>, t0: numb
     const pending = first.remnants.some((r) => r.reason === PENDING);
     send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0, ...(pending ? { partial: true } : {}) });
     if (!pending) { dismiss(); return; }
+    // A small site whose blocks are all in the store is finished at once.
+    if (!finishedSideBySide(q)) {
+      try {
+        const whole = await stepped(fabricSteps({ ...q, leftovers: 'resolve' }, blocksDone.view()), q.id);
+        if (whole) send({ id: q.id, ok: true, kind: 'fabric', result: whole, wallMs: performance.now() - t0 });
+        return;
+      } catch (err) { if (!(err instanceof NotStored)) throw err; }
+    }
+    if (latest !== q.id) return;
     await settleTogether(q, (result) => send({ id: q.id, ok: true, kind: 'fabric', result, wallMs: performance.now() - t0, partial: true }));
     if (latest !== q.id) return;
     const full = await stepped(fabricSteps({ ...q, leftovers: 'resolve' }, blocksDone), q.id);
