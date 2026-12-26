@@ -533,12 +533,12 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   /** Everything on the plan but these two pieces. */
   const othersOf = (a: Polygon, b: Polygon) => [...q.row, ...lots.map((l) => l.polygon), ...walkways.flatMap((w) => w.polygon), ...remnants.map((r) => r.polygon).filter((p) => p !== a && p !== b)];
   const usable = (p: Polygon, land: Polygon) => { const core = offset([p], -OPEN_NECK); return core.length === 1 && totalArea(intersection(offset(core, OPEN_NECK * 1.05), [land])) >= polygonArea(land) * (1 - OPEN_THIN); };
-  const usableLand = (p: Polygon) => usable(p, p);
-  const joinBlock = (land: Polygon, most: number, less = BLOCK_SQUARE): boolean => beside(land).some((x) => {
+  const joinBlock = (land: Polygon, most: number, less = BLOCK_SQUARE, whenUsable = false): boolean => beside(land).some((x) => {
     const u = bridged(x.polygon, land, othersOf(x.polygon, land)), whole = u[0];
     if (!whole || totalArea(u.slice(1)) > RESERVED_LOSS || whole.holes.length > x.polygon.holes.length) return false;
     if (x.use && OPEN_BLOCKS.includes(x.use)) { if (polygonArea(whole) > asked.get(x)! * Math.max(most, 1 + OPEN_TAKES) || !usable(whole, land)) return false; }
     else if (polygonArea(whole) > asked.get(x)! * most || fullness(whole) < fullness(x.polygon) - less) return false;
+    if (whenUsable && !usable(whole, land)) return false;
     x.polygon = whole;
     return true;
   });
@@ -733,7 +733,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   // share, while the block stays one plain shape and near the size asked for: a strip beside the apartments is more of
   // the apartment block, not land left over (SPEC Phase 17).
   for (const r of [...remnants].filter((x) => !x.planned && (!x.use || x.reason === OPEN_SPACE_CANDIDATE)).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon))) {
-    if (joinBlock(r.polygon, 1 + BLOCK_TAKES) || (usableLand(r.polygon) && joinBlock(r.polygon, 1 + BLOCK_ODD, BLOCK_LEG))) remnants.splice(remnants.indexOf(r), 1);
+    if (joinBlock(r.polygon, 1 + BLOCK_TAKES) || joinBlock(r.polygon, 1 + BLOCK_ODD, BLOCK_LEG, true)) remnants.splice(remnants.indexOf(r), 1);
   }
   /** Where the public walkways across the blocks end at a placed block. */
   const walkEnds = (block: Polygon) => walkways.flatMap((w) => intersection(offset(w.polygon, 0.2), [block]).filter((c) => polygonArea(c) > 0.05).map((c) => centroid(c.outer)));
@@ -782,6 +782,11 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   };
   // Joining pieces to a placed block can leave its outline running out along a line and straight back: no land, but no line cuts it cleanly.
   for (const r of remnants) if (r.planned) r.polygon = despike(r.polygon);
+  // A lot line and a block line drawn apart by a millimetre of rounding overlap along their length: the line is the lot's.
+  for (const r of remnants) if (r.planned) {
+    const over = lots.filter((l) => totalArea(intersection([l.polygon], [r.polygon])) > 0).map((l) => l.polygon), own = over.length ? difference([r.polygon], over).filter((p) => !isLine(p, HAIRLINE)) : [];
+    if (own.length === 1 && own[0]!.holes.length === r.polygon.holes.length) r.polygon = own[0]!;
+  }
   // What coordinate rounding leaves between a block and its lots is a line, not land: it can ring a whole block and still have no area.
   for (let i = remnants.length - 1; i >= 0; i--) if (isLine(remnants[i]!.polygon, HAIRLINE)) remnants.splice(i, 1);
   /** Side by side, by their extents: a coarse test for the lots beside a block. */

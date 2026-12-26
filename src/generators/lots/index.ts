@@ -354,6 +354,8 @@ const QUICK_BLOCK = 0.1;
 const MIX_GAP = designDefault('design.quality.mixGap');
 /** A line between two cells too far off square is turned square this many shortest edges past the corner: a geometric setting. */
 const PIVOT_EDGES = 2;
+/** The angle between two lines, whichever way they run (the units of `turnBetween`). */
+const lineAngle = ([a, b]: readonly [Pt, Pt], [c, d]: readonly [Pt, Pt]) => { const t = Math.abs(Math.atan2((b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x), (b.x - a.x) * (d.x - c.x) + (b.y - a.y) * (d.y - c.y))); return (Math.min(t, Math.PI - t) * 180) / Math.PI; };
 const crumb = (q: Polygon) => { const per = q.outer.reduce((s, a, i) => s + len(a, q.outer[(i + 1) % q.outer.length]!), 0); return (2 * polygonArea(q)) / (per || 1) < DEFAULT_VALIDITY_PARAMS.thinWidth; };
 /** A lot that fails the gate takes this much more frontage (m) per try, and a run gets this many tries beyond one per lot: search settings. */
 const WIDEN_STEP = 1;
@@ -1056,6 +1058,17 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         return { at: small, by: Math.max(WIDEN_STEP / 2, (widths[small]! * (r / limitRatio - 1)) / 2) };
       }
     }
+    // A wall moved to meet a corner of the rear line can lean against the rest of its townhouse row.
+    for (let k = 0; k + 1 < N; k++) {
+      if (slots[k]!.t.kind !== 'townhouse' || slots[k]!.openEnd) continue;
+      const first = cut.sides[k]!;
+      for (let j = k + 1; j + 1 < N && !slots[j]!.openEnd; j++) if (lineAngle(first, cut.sides[j]!) > wallTurn) return keepStraight ? { bent: slots[k]!.group } : { at: j, by: WIDEN_STEP };
+    }
+    // Regular rows set their side lines by width alone, so one can land where the street line turns: it moves along to stand square.
+    if (input.regular) {
+      const skew = fabricFaults(out.map((b, i) => ({ ...b.lot, id: `${i}` })), input.row).find((f) => f.kind === 'skewed-side');
+      if (skew) return { at: Number(skew.ref) + (skip[0] ? 1 : 0), by: WIDEN_STEP };
+    }
     // The full gate, envelope and all, last: it costs the most.
     for (let k = 0; k < N; k++) {
       if (left(k)) continue;
@@ -1268,6 +1281,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const total = active.reduce((a, t) => a + count(t.id), 0) || 1;
     return 100 * Math.max(0, ...active.map((t) => Math.abs(count(t.id) / total - (target.get(t.id) ?? 0))));
   };
+  /** An outline that runs out along a line and back almost along itself: a hair of land beside another lot, or two parts joined by one. */
+  const hasSpur = (q: Polygon) => offsetPolys([q], -JOIN_STRIP / 2).length !== 1;
   /** Adding these lots keeps the mix within MIX_GAP, or no further from target than it is. */
   /**
    * A merge is refused if the grown lot fails the gate, or if it makes the lot's sharpest corner worse than the
@@ -1275,6 +1290,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * so without this a merge could leave a spike that breaks the rule with no violation recorded.
    */
   const mergeBad = (x: Built, polygon: Polygon, envelope: Polygon | null | undefined): boolean => {
+    if (hasSpur(polygon)) return true;
     if (lotFailsGate({ ...x.lot, polygon, envelope } as never, input.row, {}, relief)) return true;
     const after = minInteriorAngle(cleanRing(polygon.outer), opts.shape.minEdgeForAngle);
     if (after >= opts.shape.minAngleDeg - 1e-9) return false;
@@ -1402,6 +1418,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     if (!relief && b.lot.violations.length) { DBGW('viol ' + b.lot.violations.map((v) => v.ruleId + ':' + Number(v.provided).toFixed?.(1)).join(',')); return null; }
     if (b.lot.depth > graceDepth + 0.05) { DBGW('deep ' + b.lot.depth.toFixed(1) + '>' + graceDepth.toFixed(1)); return null; }
     { const lf = lotFaults({ ...b.lot, envelope: b.envelope().envelope }, input.row, {}, relief); if (lf.length) { DBGW('faults ' + lf.map((f: any) => f.kind ?? f.ruleId ?? JSON.stringify(f).slice(0, 60)).join(',')); return null; } }
+    if (hasSpur(b.lot.polygon)) { DBGW('spur'); return null; }
     return b;
   };
   const touching = (q: Polygon, list: Built[]) => {
@@ -2601,7 +2618,12 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         if (mergeBad(b, q, env.envelope)) return false;
         // Not so much more land that it stands out from the lots beside it.
         if (polygonArea(q) > b.lot.area * growth) return false;
-        b.lot.polygon = q; b.lot.area = polygonArea(q); if (growth > firstGrowth) b.lot.merged = true; return true;
+        const was = { polygon: b.lot.polygon, area: b.lot.area };
+        b.lot.polygon = q; b.lot.area = polygonArea(q);
+        // Over the neighbour area ratio it is the last choice, and then a pocket lot, as where such land is shared below.
+        if (uneven(built[pi]!, [b])) { if (growth === firstGrowth) { Object.assign(b.lot, was); return false; } b.lot.pocket = true; }
+        if (growth > firstGrowth) b.lot.merged = true;
+        return true;
       } })),
     ];
     // Landlocked land joins a lot that grows by little first; what is still left joins a street-fronting open space

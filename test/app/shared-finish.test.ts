@@ -12,7 +12,7 @@ const pending = (r: Layout) => r.fab.remnants.filter((x) => x.reason === PENDING
 
 describe('blocks finished in shares', () => {
   it('give the plan one run gives, with every block finished once', () => {
-    const lay = (streets: Layout['doc']['streets'] | 'propose', o: Parameters<typeof runLayout>[5]) => runLayout([...SAMPLE_SUBDIVISION_SITE], streets, 'curvilinear', 'hierarchy', SAMPLE_SUBDIVISION_ACCESS, { ...o, sideBySide: true });
+    const lay = (streets: Layout['doc']['streets'] | 'propose', o: Parameters<typeof runLayout>[5]) => runLayout([...SAMPLE_SUBDIVISION_SITE], streets, 'curvilinear', 'hierarchy', SAMPLE_SUBDIVISION_ACCESS, { ...o, regular: false, sideBySide: true });
     const store = new LotCache(), first = lay('propose', { leftovers: 'defer', cache: store }), streets = first.doc.streets;
     expect(pending(first)).toBeGreaterThan(0);
     const of = 3, done = new Map<string, number>(), stored = store.all();

@@ -167,7 +167,7 @@ describe('sight triangles', () => {
     }
   });
   it('take only corners: on curved streets they add little to the right-of-way', () => {
-    const plain = layoutStreets(SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS.map((s) => ({ ...s, roadClass: 'local' })) as never, 'curvilinear', undefined, [], { engineering: 'street-standards/grand-valley' }).roads;
+    const plain = layoutStreets(SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS.map((s) => ({ ...s, roadClass: 'local' })) as never, 'curvilinear', undefined, [], { engineering: 'street-standards/grand-valley', regular: false }).roads; // Square corners, as cut before any are rounded.
     const cut = sightTriangles(polygon(SAMPLE_SUBURB_SITE), plain.row, plain.junctions.map((j) => j.at), 5, 30);
     expect(cut.length).toBeGreaterThan(5);
     for (const p of cut) expect(totalArea([p])).toBeLessThanOrEqual(13);

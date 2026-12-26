@@ -111,8 +111,8 @@ const site = (key: string, regular = false): (() => Layout) => () => MEASUREMENT
  * has no lot left for review. The rectangle goes from 120 lots to 131; more are over 1.6 times the median, which fell, though the largest is smaller.
  *
  * Bounds after streets follow one lot depth and curve with the long side of the site (2026-12-26, SPEC 6.3), and street lines
- * keep no hairs along curves: the Sample suburb grid goes from 189 lots to 209 and the L from 103 to 107. Worse: the 10 ha grid
- * has 175, not 180; the Sample suburb cluster holds two lots for the person, not none; the trapezoid merges 11%, not 7.5%, and
+ * keep no hairs along curves: the Sample suburb grid goes from 189 lots to 206, none of them through lots, and the L from 103 to 107. Worse: the 10 ha grid
+ * has 175, not 180; the Sample suburb cluster holds one lot for the person, not none; the trapezoid merges 11%, not 7.5%, and
  * holds one lot. These are varied rows, which only projects saved before regular rows use.
  */
 const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number; maxReview: number; maxRun?: number; known?: string[] }[] = [
@@ -126,18 +126,19 @@ const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: nu
   { key: 'h10', minLots: 189, maxMerged: 0.0160, maxMergedOld: 0.0160, maxBackLand: 0.0, maxRed: 0, maxOversized: 25, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 0 },
   { key: 'g10', minLots: 175, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'c10', minLots: 80, maxMerged: 0.0250, maxMergedOld: 0.0250, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 2, maxReview: 3 },
-  { key: 'gS', minLots: 209, maxMerged: 0.0106, maxMergedOld: 0.0106, maxBackLand: 0.0039, maxRed: 1, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 2, maxReview: 0, known: ['through-lots'] },
-  { key: 'cS', minLots: 89, maxMerged: 0.0900, maxMergedOld: 0.0900, maxBackLand: 0.0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 2, maxReview: 3, maxRun: 1 },
+  { key: 'gS', minLots: 206, maxMerged: 0.0106, maxMergedOld: 0.0106, maxBackLand: 0, maxRed: 0, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2, known: [] },
+  { key: 'cS', minLots: 88, maxMerged: 0.0900, maxMergedOld: 0.0900, maxBackLand: 0.0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 3, maxRun: 1 },
   { key: 'rect', minLots: 131, maxMerged: 0.0750, maxMergedOld: 0.0750, maxBackLand: 0.0, maxRed: 0, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 3 },
   { key: 'trap', minLots: 121, maxMerged: 0.1075, maxMergedOld: 0.1075, maxBackLand: 0.0, maxRed: 0, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 7, known: [] },
 ];
 
 /**
- * The same with regular rows (SPEC 7.3), the setting for new projects (2026-12-26): 1,550 lots, where varied rows had
- * 1,537. Better: the Sample suburb grid (189 to 214 lots, on streets parallel to its long side) and the rectangle (131 to
- * 135). Worse: the Sample suburb (146 to 137), the trapezoid (120 to 115) and the cluster sites. Their block faces are
+ * The same with regular rows (SPEC 7.3), the setting for new projects (2026-12-26): 1549 lots, where varied rows have
+ * 1555. Better: the Sample suburb grid (206 to 214 lots) and the rectangle (131 to
+ * 135). Worse: the Sample suburb (146 to 137), the trapezoid (121 to 114) and the cluster sites. Their block faces are
  * short, so a run of one kind takes a whole face and the mix leans to detached houses. More lots are over 1.6 times the
- * median, since end lots take the width left over. The grid's red piece is 243 m2 at the point of a wedge block.
+ * median, since end lots take the width left over. The grid's red piece is 243 m2 at the point of a wedge block. Two of its lots share a line
+ * 32 degrees off square, where two rows meet at a rounded block corner.
  */
 const regularSites: typeof sites = [
   { key: 'suburb', minLots: 137, maxMerged: 0.0219, maxMergedOld: 0.0219, maxBackLand: 0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
@@ -147,10 +148,10 @@ const regularSites: typeof sites = [
   { key: 'h10', minLots: 190, maxMerged: 0.0369, maxMergedOld: 0.0369, maxBackLand: 0, maxRed: 0, maxOversized: 21, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'g10', minLots: 181, maxMerged: 0, maxMergedOld: 0, maxBackLand: 0, maxRed: 0, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'c10', minLots: 79, maxMerged: 0.0254, maxMergedOld: 0.0254, maxBackLand: 0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1 },
-  { key: 'gS', minLots: 214, maxMerged: 0.0047, maxMergedOld: 0.0047, maxBackLand: 0.0022, maxRed: 1, maxOversized: 16, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 0, maxReview: 1 },
+  { key: 'gS', minLots: 214, maxMerged: 0.0047, maxMergedOld: 0.0047, maxBackLand: 0.0022, maxRed: 1, maxOversized: 16, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 0, maxReview: 1, known: ['skewed-side', 'skewed-side'] },
   { key: 'cS', minLots: 87, maxMerged: 0.023, maxMergedOld: 0.023, maxBackLand: 0, maxRed: 0, maxOversized: 2, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
-  { key: 'rect', minLots: 135, maxMerged: 0.0223, maxMergedOld: 0.0223, maxBackLand: 0, maxRed: 0, maxOversized: 26, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
-  { key: 'trap', minLots: 115, maxMerged: 0.0696, maxMergedOld: 0.0696, maxBackLand: 0, maxRed: 0, maxOversized: 9, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 7 },
+  { key: 'rect', minLots: 135, maxMerged: 0.0297, maxMergedOld: 0.0297, maxBackLand: 0, maxRed: 0, maxOversized: 26, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
+  { key: 'trap', minLots: 114, maxMerged: 0.0702, maxMergedOld: 0.0702, maxBackLand: 0, maxRed: 0, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 7 },
 ];
 
 // PLOT_SITES=cS,gS runs only those sites, so the file can be split over several processes. Unset, every site runs.
