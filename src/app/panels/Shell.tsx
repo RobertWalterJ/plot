@@ -316,9 +316,9 @@ function DesignReview() {
 }
 
 function DesignReviewList() {
-  const streets = useStore((s) => s.doc.streets), accessPoints = useStore((s) => s.doc.accessPoints);
+  const { streets, accessPoints, principles, zoningId, boundary, besideHouses, surroundings } = useStore((s) => s.doc);
   const fabric = useStore((s) => s.sub.fabric), row = useStore((s) => s.sub.roads?.row);
-  const items = useMemo(() => (fabric && row ? designReview({ streets, accessPoints }, fabric, row) : []), [streets, accessPoints, fabric, row]);
+  const items = useMemo(() => (fabric && row ? designReview({ streets, accessPoints, principles, zoningId, boundary, besideHouses, surroundings }, fabric, row) : []), [streets, accessPoints, principles, zoningId, boundary, besideHouses, surroundings, fabric, row]);
   if (!items.length) return <p className="muted small">Lay out streets and lots first.</p>;
   return (
     <>

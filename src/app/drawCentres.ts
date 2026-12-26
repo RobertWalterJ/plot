@@ -1,7 +1,25 @@
 /** The part of the streets and paths within the walk of a centre, as a soft band under the markers. */
 import type { Polygon, Pt } from '../geometry/index.ts';
-import { worldToScreen } from './draw.ts';
+import { monoFont, worldToScreen } from './draw.ts';
 import type { View } from './store.ts';
+
+/** Sides marked as having existing houses beside them: a dashed line outside the site and its name, where no real buildings are loaded to show it. */
+export function drawHousesBeside(g: CanvasRenderingContext2D, sides: readonly (readonly [Pt, Pt])[], outside: (m: Pt, n: Pt) => boolean, v: View, ink: string, halo: string) {
+  const OFF = 9, TEXT = 'Existing houses';
+  g.save();
+  g.font = monoFont(11); g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [a, b] of sides) {
+    const l = Math.hypot(b.x - a.x, b.y - a.y), left = { x: -(b.y - a.y) / l, y: (b.x - a.x) / l }, m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, k = outside(m, left) ? 1 : -1;
+    const dx = left.x * k * OFF, dy = -left.y * k * OFF, p = worldToScreen(a, v), q = worldToScreen(b, v), at = worldToScreen(m, v);
+    g.strokeStyle = ink; g.lineWidth = 1.5; g.setLineDash([6, 4]);
+    g.beginPath(); g.moveTo(p.x + dx, p.y + dy); g.lineTo(q.x + dx, q.y + dy); g.stroke(); g.setLineDash([]);
+    if (l * v.scale < 90) continue;
+    // Clear of the line whichever way the side runs.
+    const s = OFF + 8 + (g.measureText(TEXT).width / 2) * Math.abs(left.x) + 7 * Math.abs(left.y), x = at.x + left.x * k * s, y = at.y - left.y * k * s;
+    g.lineWidth = 4; g.strokeStyle = halo; g.fillStyle = ink; g.strokeText(TEXT, x, y); g.fillText(TEXT, x, y);
+  }
+  g.restore();
+}
 
 export function drawWalkArea(g: CanvasRenderingContext2D, lines: readonly (readonly [Pt, Pt])[], v: View, colour: string) {
   g.save();

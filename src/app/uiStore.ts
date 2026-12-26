@@ -144,6 +144,8 @@ interface Ui extends Saved {
   toast: string;
   /** Show the imported survey layers under the plan. */
   showReference: boolean;
+  /** The buildings and streets read round the site. */
+  showSurroundings: boolean;
   /** Draw every survey constraint on the plan. Off until a survey is reviewed; the person turns it off when done (SPEC 21.7). */
   surveyShow: boolean;
   /** One constraint to emphasise on the plan (hovered or picked in a list), drawn even when the overlay is off. */
@@ -198,6 +200,7 @@ interface Ui extends Saved {
   setTheme: (t: ThemePref) => void;
   setShow: (patch: Partial<PlanShow>) => void;
   setBasemap: (patch: Partial<BasemapSettings>) => void;
+  setShowSurroundings: (on: boolean) => void;
   setShowReference: (on: boolean) => void;
   setSurveyShow: (on: boolean) => void;
   setSurveyFocus: (id: string | null) => void;
@@ -250,6 +253,7 @@ export const useUi = create<Ui>((set, get) => ({
   menuOpen: false,
   sheetOpen: false,
   showReference: true,
+  showSurroundings: true,
   surveyShow: false,
   surveyFocus: null,
   setStep: (step) => set({ step, cardOpen: true, sheetOpen: true, menuOpen: false, checkTab: 'check' }),
@@ -293,6 +297,7 @@ export const useUi = create<Ui>((set, get) => ({
     set({ basemap });
   },
   setShowReference: (showReference) => set({ showReference }),
+  setShowSurroundings: (showSurroundings) => set({ showSurroundings }),
   setSurveyShow: (surveyShow) => set({ surveyShow, ...(surveyShow ? {} : { surveyFocus: null }) }),
   setSurveyFocus: (surveyFocus) => set({ surveyFocus }),
   setShow: (patch) => {

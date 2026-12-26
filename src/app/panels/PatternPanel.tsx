@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import { findPattern, HOUSE_STYLES, PATTERN_PRESETS, type SlopeChoice } from '../../principles/presets.ts';
 import { defaultPresetIds } from '../docmodel.ts';
 import { houseStyleOf, patchPrinciples } from '../pattern.ts';
-import { roadClasses } from '../rulesets.ts';
+import { loadCombined, roadClasses } from '../rulesets.ts';
+import type { CircleKey } from '../../principles/streetSection.ts';
 import { useStore } from '../store.ts';
 
 const SHORT: Record<string, string> = { conventional: 'Conventional', compact: 'Compact', cluster: 'Cluster', tod: 'TOD', curvilinear: 'Curvilinear', crescent: 'Crescent' };
@@ -76,6 +77,7 @@ export function PatternCurves() {
         </div>
       </div>
     )}
+    {!crescent && style !== 'grid' && <TurningCircle />}
     <div className="row" data-testid="pattern-curves">
       <button disabled={doc.boundary.length < 3} onClick={() => st().proposeCurvedStreets(preset.id, 'replace')} data-testid="curves-propose">{crescent ? 'Add crescents' : 'Propose streets'}</button>
       {!crescent && doc.streets.length > 0 && <button onClick={() => st().proposeCurvedStreets(preset.id, 'add')} data-testid="curves-add">Add to streets</button>}
@@ -91,6 +93,28 @@ const LAYOUT_STYLES: { id: 'hierarchy' | 'grid' | 'cluster'; label: string; titl
   { id: 'grid', label: 'Grid', title: 'Streets two lot depths apart one way and a block length apart the other.' },
   { id: 'cluster', label: 'Cluster', title: 'The hierarchy around central greens and a landscape edge: more common open space, every park on a street.' },
 ];
+
+/** Asks for the size of the turning circle at the end of a cul-de-sac where the municipality's standards give none. Never filled in by Plot. */
+function TurningCircle() {
+  const doc = useStore((s) => s.doc), own = doc.streetDesign.values;
+  if (!doc.engineeringId || loadCombined([doc.engineeringId]).rules.has('road.culdesac.radius.streetline')) return null;
+  const line = own['circle.streetline'], curb = own['circle.curb'];
+  const field = (k: CircleKey, label: string) => (
+    <label className="field"><span>{label} (m)</span>
+      <input type="number" min={0} step="any" value={own[k] ?? ''} placeholder="not found" data-testid={k.replace('.', '-')} onChange={(e) => {
+        const v = Number(e.target.value), { [k]: _, ...rest } = own; void _;
+        useStore.getState().run('Turning circle', { streetDesign: { ...doc.streetDesign, values: v > 0 ? { ...rest, [k]: v } : rest } }, `circle:${k}`);
+      }} />
+    </label>
+  );
+  return (
+    <div data-testid="turning-circle">
+      <p className="muted small">Turning circle at the end of a cul-de-sac. No size was found for this municipality: ask its engineering department.</p>
+      <div className="grid2">{field('circle.streetline', 'Radius to street line')}{field('circle.curb', 'Radius to curb')}</div>
+      {line && curb && curb >= line ? <p className="note error">The curb is inside the street line, so its radius must be smaller.</p> : null}
+    </div>
+  );
+}
 
 /** The trade between lots and grading (SPEC Phase 16). */
 const SLOPE_CHOICES: { id: SlopeChoice; label: string; title: string }[] = [

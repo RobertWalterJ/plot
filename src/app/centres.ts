@@ -78,7 +78,7 @@ export function centresOf(doc: CentresDoc, fabric: CentresFabric, people: number
 }
 
 /** The streets of the highest class drawn, where there is more than one class. */
-function mainLines(doc: Pick<Doc, 'streets'>): Pt[][] {
+export function mainLines(doc: Pick<Doc, 'streets'>): Pt[][] {
   const count = new Map<string, number>(), rank = (c: string) => roadRank(c) * 10 + (/^major/.test(c) ? 1 : 0);
   for (const s of doc.streets) count.set(s.roadClass, rank(s.roadClass));
   const top = Math.max(...count.values());

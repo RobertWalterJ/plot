@@ -1,5 +1,9 @@
+import type { Pt } from '../../geometry/index.ts';
 import { useState } from 'react';
-import { findCrs, georefProblem, isGeoreferenced, LOCAL_CRS_ID } from '../../geo/crs.ts';
+import { findCrs, georefProblem, isGeoreferenced, localToLonLat, lonLatToLocal, LOCAL_CRS_ID } from '../../geo/crs.ts';
+import { addOntario, ONTARIO_CREDIT, ontarioRequests, readSurroundings, SURROUNDINGS_CREDIT, SURROUNDINGS_SERVERS, surroundingsQuery } from '../../geo/surroundings.ts';
+import { housesSides } from '../siteSides.ts';
+import { nearWater } from '../surroundings.ts';
 import { polygon, polygonArea } from '../../geometry/index.ts';
 import { attributionFor, chooseBasemap } from '../basemap.ts';
 import { sanitiseGeoref } from '../docmodel.ts';
@@ -123,6 +127,7 @@ export function CoordinatePanel() {
           </>
         )}
 
+      {geo && !placeMap && doc.boundary.length >= 3 && <SurroundingsPanel />}
       {!placeMap && (
         <>
           <h3>Place on map</h3>
@@ -136,6 +141,50 @@ export function CoordinatePanel() {
           <div className="row"><button disabled={doc.boundary.length < 3} onClick={() => st().startPlace(placeCrs, Number(lon), Number(lat))} data-testid="place-start">Place on map</button></div>
         </>
       )}
+    </div>
+  );
+}
+
+/** How long each map service has to answer (ms). */
+const WAIT = { map: 30000, province: 15000 } as const;
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+/** Real buildings, streets and stops round the site. Nothing is requested until the person asks. */
+function SurroundingsPanel() {
+  const doc = useStore((s) => s.doc), show = useUi((s) => s.showSurroundings), st = useStore.getState;
+  const [state, setState] = useState<'idle' | 'busy' | string>('idle');
+  const s = doc.surroundings, water = nearWater(doc.boundary, s), NAMES = { stream: 'A stream', water: 'A pond or lake', wetland: 'A wetland' }, count = (k: 'stop' | 'school' | 'shop') => s!.places.filter((p) => p.kind === k).length;
+  const load = async () => {
+    const georef = doc.georef, box = doc.boundary.map((p) => localToLonLat(georef, p)).filter((p) => p !== null);
+    if (box.length < 3) { setState('Place the site on the map first.'); return; }
+    setState('busy');
+    // The Province's layers add to the map; one that does not answer in time is left out and said so.
+    const province = Promise.all(ontarioRequests(box).map(async ({ layer, url }) => ({ layer, json: await fetch(url, { signal: AbortSignal.timeout(WAIT.province) }).then((a) => (a.ok ? a.json() : null)).catch(() => null) as unknown })));
+    try {
+      // The first public server that answers; each can be busy.
+      let r: Response | null = null;
+      for (const url of SURROUNDINGS_SERVERS) { const got = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: surroundingsQuery(box) }), signal: AbortSignal.timeout(WAIT.map) }).catch(() => null); r = got ?? r; if (got?.ok) break; }
+      if (!r) throw new Error('The map service could not be reached. Check the connection and try again.');
+      if (!r.ok) throw new Error(r.status === 429 || r.status === 504 ? 'The map service is busy. Try again in a minute.' : `The map service answered ${r.status}. Try again later.`);
+      const toLocal = (p: Pt) => lonLatToLocal(georef, p), base = readSurroundings(await r.json(), toLocal, new Date().toISOString().slice(0, 10));
+      const answers = await province, got = addOntario(base, answers, toLocal), silent = answers.some((a) => !(a.json as { features?: unknown } | null)?.features);
+      // The site may have been moved or replaced while the answer was on its way.
+      if (st().doc.georef !== georef || st().doc.boundary !== doc.boundary) { setState('The site changed while loading. Load again.'); return; }
+      st().setSurroundings(got); setState(silent ? 'Ontario\u2019s map service did not answer in full, so streams or wetlands may be missing. Load again.' : 'idle');
+    } catch (e) { setState(e instanceof Error && /map service/.test(e.message) ? e.message : 'The map service sent an answer Plot cannot read. Try again later.'); }
+  };
+  return (
+    <div data-testid="surroundings">
+      <h3>Surroundings</h3>
+      {s && <p className="small" data-testid="surroundings-found">Mapped: {many(s.buildings.length, 'building')} ({s.buildings.filter((b) => b.use === 'house').length} read as houses), {many(count('stop'), 'transit stop')}, {many(count('school'), 'school')} and {many(count('shop'), 'shop')}. Existing houses line {housesSides(doc).length} of {doc.boundary.length} sides; select a side to change that.</p>}
+      {s && s.buildings.length === 0 && <p className="note" data-testid="surroundings-bare">The map has no buildings here. Mark sides with existing houses by hand, or turn on an air photo to see them.</p>}
+      {s && water.length > 0 && <p className="note" data-testid="surroundings-water">{water.map((w) => `${w.name ?? NAMES[w.what]} ${w.d === 0 ? 'on the site or its edge' : `${Math.round(w.d)} m away`}`).join('; ')}. {s.authority ? `Ask the ${s.authority}` : 'Ask the conservation authority'} for the hazard limits and setbacks before relying on the edge of development. Plot does not know them.</p>}
+      {s && <label className="check"><input type="checkbox" checked={show} onChange={(e) => useUi.getState().setShowSurroundings(e.target.checked)} data-testid="surroundings-show" /> Show buildings and streets round the site</label>}
+      <div className="row">
+        <button onClick={() => void load()} disabled={state === 'busy'} data-testid="surroundings-load">{state === 'busy' ? 'Loading' : s ? 'Load again' : 'Load what is round the site'}</button>
+        {s && <button className="link" onClick={() => st().setSurroundings(null)}>Remove</button>}
+      </div>
+      {state !== 'idle' && state !== 'busy' && <p className="note error" data-testid="surroundings-error">{state}</p>}
+      <p className="muted small">From OpenStreetMap and, in Ontario, the Province's open data{s ? `, read ${s.read}` : ''}. Only the area of the map is sent, never the plan. Volunteers draw this map, so buildings can be missing and road classes may differ from the municipality's. Check them on site.</p>
     </div>
   );
 }
@@ -165,9 +214,12 @@ export function PlaceCard() {
 export function BasemapAttribution() {
   const basemap = useUi((s) => s.basemap);
   const geo = useStore((s) => isGeoreferenced((s.placeMap?.georef) ?? s.doc.georef));
-  const placing = useStore((s) => !!s.placeMap);
-  if (!(basemap.on || placing) || !geo) return null;
-  return <div className="attribution" data-testid="basemap-attribution">{attributionFor(basemap)}</div>;
+  const placing = useStore((s) => !!s.placeMap), shown = useUi((s) => s.showSurroundings);
+  const around = useStore((s) => !!s.doc.surroundings) && shown && !placing, map = basemap.on || placing;
+  const ontario = useStore((s) => !!s.doc.surroundings?.authority) && around;
+  if (!(map || around) || !geo) return null;
+  const credit = map ? attributionFor(basemap) : '';
+  return <div className="attribution" data-testid="basemap-attribution">{credit}{around && !credit.includes('OpenStreetMap') ? `${credit ? '. ' : ''}${SURROUNDINGS_CREDIT}` : ''}{ontario ? `. ${ONTARIO_CREDIT}` : ''}</div>;
 }
 
 /** The project's coordinate system in small mono text in a corner of the canvas. */

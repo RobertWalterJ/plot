@@ -112,7 +112,7 @@ export const BASEMAPS: readonly Basemap[] = [
     name: 'Ontario Imagery Web Map Service (LIO)',
     // Land Information Ontario publishes this service with REST and WMTS endpoints
     // (…/LIO_Imagery/Ontario_Imagery_Web_Map_Service/MapServer, WMTS capabilities under …/MapServer/WMTS).
-    // The tile path below follows ArcGIS REST convention and is unconfirmed.
+    // The tile path below was tested in December 2026 and serves web map tiles without a key.
     url: 'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_Imagery/Ontario_Imagery_Web_Map_Service/MapServer/tile/{z}/{y}/{x}',
     attribution: '\u00a9 King\u2019s Printer for Ontario. Imagery sources vary by area.',
     minZoom: 8,
@@ -120,9 +120,9 @@ export const BASEMAPS: readonly Basemap[] = [
     enabled: false,
     verified: false,
     kind: 'imagery',
-    licence: 'Unconfirmed. Ontario publishes imagery copyright notices that vary by source; some LIO imagery services are for Ontario Public Service use only.',
+    licence: 'Copyright King\u2019s Printer for Ontario, all rights reserved (notice of April 28, 2026). No open licence was found for the service.',
     usageNote:
-      'Confirm the service is open to the public, and read the Ontario imagery copyright notices, before use. Use the WMTS capabilities document to get the exact tile URL and matrix set.',
+      'The photos can be viewed without a key, but the copyright notice gives no open licence. Ask imagery@ontario.ca about your use, then paste the tile address above as a custom source.',
     sources: [
       'https://ws.lioservices.lrc.gov.on.ca/arcgis2/rest/services/LIO_Imagery/Ontario_Imagery_Web_Map_Service/MapServer/WMTS',
       'https://www.publicdocs.mnr.gov.on.ca/mirb/Ontario_Imagery_Copyright_Notices_Revised.pdf',

@@ -390,6 +390,21 @@
       },
       "value": 100,
       "status": "transcribed"
+    },
+    {
+      "id": "road.culdesac.policy",
+      "title": "Cul-de-sacs in new street networks",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "Town of Grand Valley Official Plan, Amendment 8",
+        "clause": "s. 8.8 a) ix, PDF p. 79",
+        "text": "New road systems should be through roads, generally using a grid pattern. The use of cul-de-sacs shall be discouraged",
+        "url": "https://www.townofgrandvalley.ca/media/gdclq1a4/grand-valley-official-plan-opa-8-approved-2026-03-23_apr-2026.pdf"
+      },
+      "value": 0,
+      "status": "transcribed",
+      "notes": "A policy to weigh, not a limit. Plot says so where a layout has cul-de-sacs and never fails one for it."
     }
   ]
 }

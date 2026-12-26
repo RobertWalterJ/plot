@@ -19,7 +19,7 @@ import type { FabricResult } from './subdivide.ts';
 import { externalClassOf } from '../principles/mainStreets.ts';
 
 type StreetDoc = Pick<Doc, 'streetDesign' | 'principles' | 'zoningId' | 'accessId' | 'engineeringId'>;
-const BUSY: readonly LandUse[] = ['commercial', 'mixed_use', 'school', 'park'], QUIET: readonly LandUse[] = ['park', 'landscape', 'conservation', 'stormwater'];
+const BUSY: readonly LandUse[] = ['commercial', 'mixed_use', 'school', 'civic', 'park'], QUIET: readonly LandUse[] = ['park', 'landscape', 'conservation', 'stormwater'];
 
 export function sectionFor(doc: StreetDoc, roadClass: string, width: number): StreetSection {
   const services = serviceRules(loadTown(doc.principles.planting, 'services'), doc.principles.services);

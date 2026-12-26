@@ -58,6 +58,7 @@ export function landFill(C: Colours, use: LandUse | undefined): string {
     case 'back_to_back_townhouse': return mixHex(C.town, C.apartment, 0.3);
     case 'stacked_townhouse': return mixHex(C.town, C.apartment, 0.6);
     case 'school': return C.access;
+    case 'civic': return mixHex(C.access, C.open, 0.4);
     case 'stormwater': return C.swm;
     case 'future': case 'undecided': return C.block;
     default: return C.remnant;
@@ -105,6 +106,10 @@ export interface SubScene {
   selectedRemnant?: number;
   /** The lots are out of date: draw them dimmed. */
   stale?: boolean;
+  /** A photo or map lies under the plan: land with no use yet lets it show. */
+  overMap?: boolean;
+  /** Where the centres' stars stand, which labels keep clear of. */
+  marks?: readonly { x: number; y: number }[];
   /** Lots of blocks the running layout has finished (SPEC Phase 14): drawn at full strength over the dimmed old lots. */
   progress?: { polygon: Polygon; typology: string }[];
   selectedZone?: string;
@@ -637,9 +642,13 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   for (const r of s.remnants) {
     g.beginPath();
     ringPath(g, r.polygon.outer, v);
+    for (const h of r.polygon.holes) ringPath(g, h, v);
     // Parks and landscape blocks read as open space, walkways as walkways; the rest as leftover land.
     g.fillStyle = landFill(C, r.use);
-    g.fill();
+    const solid = g.globalAlpha;
+    if (s.overMap && !r.use) g.globalAlpha = solid * 0.35;
+    g.fill('evenodd');
+    g.globalAlpha = solid;
     // Land still being searched for lots (SPEC Phase 14) is outlined in the working colour until the search ends.
     const pending = r.reason === PENDING;
     // A block with a use has a solid limit, as on a plan of subdivision; natural land and leftover land are dashed.
@@ -937,7 +946,9 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     const fits = (ws: readonly string[]) => Math.max(...ws.map((w) => g.measureText(w).width)) <= room;
     const words = (b.names ?? [[b.label, holds, b.homesAsked ? `${b.homesAsked} homes asked` : ''].filter(Boolean)]).find(fits);
     if (!words) continue;
-    words.forEach((w, i) => labelBox(g, w, c.x, c.y + (i - (words.length - 1) / 2) * 14, C.ink, C.bg));
+    // Clear of the centre's star and name, which stand at the middle of its park or shops.
+    const down = (s.marks ?? []).some((m) => { const q = worldToScreen(m, v); return Math.abs(q.x - c.x) < room / 2 + 12 && Math.abs(q.y - c.y) < 12 + words.length * 7; }) ? 12 + words.length * 7 + 4 : 0;
+    words.forEach((w, i) => labelBox(g, w, c.x, c.y + down + (i - (words.length - 1) / 2) * 14, C.ink, C.bg));
   }
   if (s.station) drawStation(g, s.station, v);
 }

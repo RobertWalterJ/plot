@@ -232,7 +232,7 @@ export interface MixRow {
  * joining two streets (see OpenSpaceParams). A block without one is back land.
  */
 /** What a block of land that is not lots is for. */
-export type LandUse = 'park' | 'walkway' | 'landscape' | 'conservation' | 'commercial' | 'mixed_use' | 'apartment' | 'stacked_townhouse' | 'back_to_back_townhouse' | 'condo_townhouse' | 'school' | 'stormwater' | 'future' | 'undecided';
+export type LandUse = 'park' | 'walkway' | 'landscape' | 'conservation' | 'commercial' | 'mixed_use' | 'apartment' | 'stacked_townhouse' | 'back_to_back_townhouse' | 'condo_townhouse' | 'school' | 'civic' | 'stormwater' | 'future' | 'undecided';
 
 export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** The placed block of the brief this is, by id. */ planned?: string }
 

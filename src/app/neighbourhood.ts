@@ -4,7 +4,7 @@
  * support. Each becomes a line of the block list, so the person sees its size, can change it and can take it off.
  * Pure functions.
  */
-import { polygon, polygonArea } from '../geometry/index.ts';
+import { difference, polygon, polygonArea, totalArea } from '../geometry/index.ts';
 import type { BlockAsk } from '../principles/blocks.ts';
 import { neighbourhoodRule } from '../principles/centres.ts';
 import type { StreetLoad } from '../principles/streetClasses.ts';
@@ -15,6 +15,7 @@ import volumes from '../../rulesets/toronto-road-classification/traffic-volume.j
 import { SHOP_USES, blockAsks, type BriefItem } from './brief.ts';
 import { DEFAULTS } from './defaults.ts';
 import { designLotDepth, type Typology } from '../generators/lots/index.ts';
+import { inZones } from '../generators/lots/zones.ts';
 import type { Doc } from './docmodel.ts';
 import { parkSizes } from '../principles/parkTypes.ts';
 import { projectTown } from './rulesets.ts';
@@ -29,6 +30,11 @@ export const VOLUMES = loadRuleset(volumes);
 export const volumeLimit = (k: 'local' | 'collector' | 'arterial.minor') => resolve(VOLUMES, `road.traffic.volume.${k}.max`);
 
 const areaOf = (doc: Pick<Doc, 'boundary'>) => polygonArea(polygon([...doc.boundary]));
+/** The land there is to plan: the site less the natural land the person keeps (m2). */
+export const planArea = (doc: Pick<NeighbourhoodDoc, 'boundary' | 'openSpace'>) => {
+  const kept = (doc.openSpace ?? []).filter((o) => o.source === 'user' && o.use === 'conservation').map((o) => polygon([...o.ring]));
+  return kept.length ? totalArea(difference([polygon([...doc.boundary])], kept)) : areaOf(doc);
+};
 
 /** Whether Plot plans the site as a neighbourhood: asked for, or left to Plot on a site large enough. */
 export function plansNeighbourhood(doc: NeighbourhoodDoc): boolean {
@@ -41,7 +47,8 @@ export const lotInputs = (t: Typology) => ({ lane: false, position: 'interior', 
 
 /** Homes a hectare of the site may hold, from the lots in the mix and the land lots usually take. */
 export function homesPerHa(doc: NeighbourhoodDoc, rules: LoadedRuleset): number {
-  const types = (doc.lotMix?.typologies ?? []).filter((t) => t.share > 0), depth = designLotDepth(types, DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
+  // Each kind of house in the zone the municipality's by-law puts it in, as the lots are cut.
+  const types = inZones(rules, doc.lotMix?.typologies ?? []).filter((t) => t.share > 0), depth = designLotDepth(types, DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
   let long = 0, homes = 0;
   for (const t of types) {
     const f = t.targetFrontage ?? (rules.rules.has('lot.frontage.min') ? resolveIfApplicable(rules, 'lot.frontage.min', lotInputs(t))?.value : undefined);
@@ -71,7 +78,7 @@ export interface NeighbourhoodNeeds {
 }
 
 export function neighbourhoodNeeds(doc: NeighbourhoodDoc, rules: LoadedRuleset): NeighbourhoodNeeds {
-  const area = areaOf(doc), homes = Math.round((homesPerHa(doc, rules) * area) / 10_000), walk = val('walk');
+  const area = planArea(doc), homes = Math.round((homesPerHa(doc, rules) * area) / 10_000), walk = val('walk');
   const parkland = doc.yield ? computeParkland({ ...parklandFor(doc.yield, (area * val('streets')) / 100), siteAreaM2: area, residentialUnits: homes }).landM2 : 0;
   const drawn = (doc.openSpace ?? []).filter((o) => o.source === 'user' && o.use === 'park').reduce((s, o) => s + polygonArea(polygon([...o.ring])), 0);
   // A walk along a grid of streets covers a square standing on its corner.

@@ -10,9 +10,9 @@ import { computeFabric, computeRoads } from '../src/app/subdivide.ts';
 import { findPattern } from '../src/principles/presets.ts';
 import { fabricRequest, layoutStreets } from './fabricChecks.ts';
 
-export const layBrief = (style: 'hierarchy' | 'grid' | 'cluster', brief: BriefItem[]) => {
+export const layBrief = (style: 'hierarchy' | 'grid' | 'cluster', brief: BriefItem[], more: Partial<Doc> = {}) => {
   const base = layoutStreets([...SAMPLE_SUBURB_SITE], 'propose', 'curvilinear', style, SAMPLE_SUBURB_ACCESS).doc;
-  const ask: Doc = { ...base, brief, openSpace: [], streets: [] }, ids = defaultPresetIds(ask);
+  const ask: Doc = { ...base, ...more, brief, openSpace: [], streets: [] }, ids = defaultPresetIds(ask);
   const r = curvedStreets(ask, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids));
   const doc: Doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned }, roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea });
   return { doc, roads, fab: computeFabric(fabricRequest(doc, roads)) };

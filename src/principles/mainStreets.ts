@@ -11,7 +11,7 @@
  * Several options are returned, best first by how well the land each side suits rows of lots; the caller lays each out
  * in full and compares them. Nothing here is a planning standard: spacing is the caller's design spacing. Pure functions.
  */
-import { closestOnSegment, lineLength, pt, type Pt } from '../geometry/index.ts';
+import { bounds, closestOnSegment, lineLength, polygonArea, pt, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import { slopeCost } from './streetGrade.ts';
 import { isEntry } from './boundary.ts';
@@ -44,6 +44,14 @@ export const MAIN = {
   missed: 40,
   /** Cost of leaving a higher-class outside road off the main street, in square lot depths per step of class. */
   rank: 12,
+  /** Rows of lots, with their streets, that side streets reach from a main street. Land farther off than this takes a street of its own. */
+  reach: 4,
+  /** Spacing of the points the land out of reach is measured at, and of the places tried for the ends of a street into it (m). */
+  deepStep: 20,
+  deepStation: 60,
+  /** Most streets laid into land out of reach, and the least of it (in square blocks) worth one. */
+  deepMost: 3,
+  deepLeast: 2,
 } as const;
 
 const sub = (a: Pt, b: Pt) => pt(a.x - b.x, a.y - b.y);
@@ -366,7 +374,52 @@ export function mainStreets(input: CurvilinearInput, count: number): Placed[][] 
     // A point left for the binding step to connect any way it can is the worst outcome.
     return { cost: costOf(L.placed) + (missed * MAIN.missed + classShort(streets[0]!.shape, all) * MAIN.rank) * d * d, streets: [...L.placed] };
   });
-  return pick(options, count).map((o) => o.streets);
+  return pick(options, count).map((o) => intoDeepLand(input, o.streets));
+}
+
+/**
+ * Through streets for land no entrance faces: where part of a site lies farther from every main street than side streets
+ * reach, a street leaves a main street, runs through that land and returns to one, so its homes have two ways out.
+ */
+export function intoDeepLand(input: CurvilinearInput, streets: Placed[]): Placed[] {
+  const d = input.lotDepth, w = input.local.width, block = (2 * d + w) ** 2, reach = MAIN.reach * d + (MAIN.reach / 2) * w, step = MAIN.deepStep;
+  if (polygonArea(input.site) < reach * reach) return streets;
+  const box = bounds(input.site.outer), land: Pt[] = [];
+  for (let x = box.minX + step / 2; x < box.maxX; x += step) for (let y = box.minY + step / 2; y < box.maxY; y += step) { const p = pt(x, y); if (inside(input.site, p, d / 2)) land.push(p); }
+  const L = new Layout(input), throat = throatOf(input), spacing = Math.max(input.junctionSpacing ?? 0, L.gap), apart = 2 * d * (1 - SEARCH.squeeze) + w;
+  for (const p of streets) L.push(p);
+  for (let k = 0; k < MAIN.deepMost; k++) {
+    const far = land.filter((p) => L.placed.every((s) => distToLine(p, s.shape) > reach));
+    if (far.length * step * step < MAIN.deepLeast * block) break;
+    // Places a street can leave a main street from, square to it on the side the land lies.
+    const ends: (Entry & { pi: number })[] = [], near = (p: Pt) => Math.min(...far.map((q) => len(sub(p, q))));
+    L.placed.forEach((par, pi) => {
+      const total = lineLength(par.shape), had = junctionsOn(L, pi);
+      for (let s = Math.max(throat, d + par.width / 2); s <= total - throat; s += MAIN.deepStation) {
+        const { at, dir } = alongLine(par.shape, s);
+        if (had.some((j) => len(sub(j.at, at)) < spacing)) continue;
+        for (const n of [left(dir), pt(dir.y, -dir.x)]) if (near(add(at, n, reach)) < near(add(at, n, -reach))) ends.push({ at, n, access: input.accessPoints![0]!, pi });
+      }
+    });
+    let best: { net: number; p: Placed } | null = null;
+    for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
+      const a = ends[i]!, b = ends[j]!;
+      if (len(sub(a.at, b.at)) < Math.max(spacing, apart)) continue;
+      for (const points of routesBetween(input, a, b)) {
+        const p = street(input, points, false, 'T', a.pi), total = lineLength(p.shape);
+        const net = far.filter((q) => distToLine(q, p.shape) <= reach).length * step * step - SEARCH.worth * d * total - MAIN.bendCost * d * d * bends(p.shape);
+        if (net <= (best?.net ?? 0) || !routeOk(input, p.shape, p.width, [a.at, b.at], throat)) continue;
+        // Clear of the other streets by two rows of lots, but for where it leaves them.
+        const clear = (at: Pt, s: number) => L.placed.every((o, k) => { const off = distToLine(at, o.shape); return off >= apart - w + (w + o.width) / 2 || (k === a.pi && off >= s * 0.9) || (k === b.pi && off >= (total - s) * 0.9); });
+        let ok = true;
+        for (let s = MAIN.sample; s < total && ok; s += MAIN.sample) ok = clear(alongLine(p.shape, s).at, s);
+        if (ok) best = { net, p };
+      }
+    }
+    if (!best) break;
+    L.push(best.p);
+  }
+  return [...L.placed];
 }
 
 /**

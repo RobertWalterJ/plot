@@ -41,3 +41,12 @@ export function stepMix(types: readonly BandType[], areas: readonly number[], st
   }
   return out;
 }
+
+/**
+ * The same with a last band beside existing houses, which takes the largest homes of the mix first. The other bands step
+ * down as usual with what is left, so the whole site still keeps its shares.
+ */
+export function stepMixBeside(types: readonly BandType[], areas: readonly number[], beside: number, step: number): Record<string, number>[] {
+  const [rest, by] = stepMix(types, [areas.reduce((s, a) => s + a, 0), beside], 1);
+  return [...stepMix(types.map((t) => ({ ...t, share: rest![t.id]! })), areas, step), by!];
+}

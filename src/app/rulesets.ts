@@ -111,12 +111,27 @@ export function presetJson(id: string): unknown[] {
   });
 }
 
+/** Marks a turning circle the person entered, in place of a ruleset id: radius to the street line, then to the curb (m). */
+export const OWN_CIRCLE = 'own-circle:';
+/** A turning circle the person entered, as rules the street generator reads. */
+function ownCircle(id: string): unknown {
+  const [line, curb] = id.slice(OWN_CIRCLE.length).split(':').map(Number) as [number, number], text = `Entered for this project: radius ${line} m to the street line, ${curb} m to the curb`;
+  const row = (key: string, title: string, value: number) => ({ id: `road.culdesac.${key}`, title, unit: 'm', comparator: 'min', citation: { document: 'Entered by the user', clause: 'Turning circle', text }, value, status: 'open-question', notes: 'No turning circle was found in the municipality\u2019s standards. Confirm with its engineering department.' });
+  return {
+    id: 'own/turning-circle', name: 'Turning circle entered for this project', jurisdiction: 'This project', document: 'Entered by the user', sourceVersion: 'This project',
+    rules: [row('radius.streetline', 'Turning circle radius to the street line', line), row('radius.curb', 'Turning circle radius to the curb', curb), row('boulevard.width', 'Boulevard round the turning circle', Math.round((line - curb) * 1000) / 1000)],
+  };
+}
+
 /** Load and combine the chosen presets (cached by ids). */
 export function loadCombined(ids: string[]): LoadedRuleset {
   const key = ids.join('|');
   let r = cache.get(key);
   if (!r) {
-    r = combineRulesets(...ids.filter(Boolean).flatMap((id) => presetJson(id).map((d) => loadRuleset(d))));
+    const own = ids.find((id) => id?.startsWith(OWN_CIRCLE)), sets = ids.filter((id) => id && id !== own).flatMap((id) => presetJson(id).map((d) => loadRuleset(d)));
+    // The municipality's own turning circle always comes before one the person entered.
+    if (own && !sets.some((x) => x.rules.has('road.culdesac.radius.streetline'))) sets.push(loadRuleset(ownCircle(own)));
+    r = combineRulesets(...sets);
     cache.set(key, r);
   }
   return r;

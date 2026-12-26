@@ -43,6 +43,12 @@ describe('design review', () => {
     expect(item(backs, 'lots.onPark')!.text).toMatch(/pond: 12\. /);
   });
 
+  it('asks for a school on two streets, and a main street where there is one', () => {
+    const at = (p: Polygon) => run({ placed: [{ id: 's', use: 'school', polygon: p }] });
+    expect(item(at(box(10, 10, 60, 90)), 'school.streets')!.ok).toBe(true);
+    expect(item(at(box(100, 10, 240, 110)), 'school.streets')!.ok).toBe(false);
+  });
+
   it('names the lots no house plan fits', () => {
     const r = item(run({ lots: [{ ...lot(box(20, -20, 26, -10), 1, [pt(20, -20), pt(26, -20)]), id: 'x', number: 7, kind: 'detached', frontage: 6, status: 'pass' }] }), 'lots.house')!;
     expect(r.ok).toBe(false);

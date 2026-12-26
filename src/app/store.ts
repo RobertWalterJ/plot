@@ -1,4 +1,8 @@
 import { cleanTurning, type TurnSettings } from '../principles/blockTurning.ts';
+import type { Surroundings } from '../geo/surroundings.ts';
+import type { ExternalClass } from '../principles/mainStreets.ts';
+import { markSide } from './siteSides.ts';
+import { classOutside, sidesWithHouses } from './surroundings.ts';
 import type { LidItem } from '../stormwater/lid.ts';
 import { safeRules } from './why.ts';
 import { siteRead, streetGround } from './siteGround.ts';
@@ -348,12 +352,16 @@ interface Store {
   placeStation: (p: Pt | null) => void;
   /** Access points (SPEC 4.4): place one on the boundary, change, remove, or use a suggestion. */
   startPlacingAccess: () => void;
-  placeAccess: (p: Pt | null) => void;
+  placeAccess: (p: Pt | null, outside?: ExternalClass) => void;
+  /** Keep what was read round the site, and mark the sides it shows houses beside. */
+  setSurroundings: (s: Surroundings | null) => void;
   /** The block brief (SPEC 24 step 5): the blocks the person needs, and where they go. */
   addBrief: (use: BlockUse) => void;
   updateBrief: (id: string, patch: Partial<Omit<BriefItem, 'id'>>) => void;
   removeBrief: (id: string) => void;
   setNearbyHomes: (n: number) => void;
+  /** Say whether existing houses stand beside a side of the site. */
+  setBesideHouses: (side: number, on: boolean) => void;
   setCentres: (patch: Partial<Doc['centres']>) => void;
   /** Put the centre somewhere and draw the streets, blocks and lots again round it; null gives it back to Plot. */
   moveCentre: (at: Pt | null) => void;
@@ -560,7 +568,7 @@ export const useStore = create<Store>((set, get) => ({
 
   loadBoundary: (ring, others = []) => {
     set({ drawing: null, selection: {}, live: null });
-    get().run('Load site', { boundary: ring, others, georef: localGeoref(), reference: [], survey: null }, `load:${Date.now()}`);
+    get().run('Load site', { boundary: ring, others, georef: localGeoref(), reference: [], survey: null, besideHouses: [], surroundings: null }, `load:${Date.now()}`);
     get().fit();
   },
   reset: () => {
@@ -654,7 +662,8 @@ export const useStore = create<Store>((set, get) => ({
     get().fit();
   },
   setCompare: (ids) => set({ compareIds: ids }),
-  setGeoref: (g) => get().run('Coordinate system', { georef: g }, 'georef'),
+  // What was read round the site belongs to where it was: a site moved on the map loses it and can read it again.
+  setGeoref: (g) => get().run('Coordinate system', { georef: g, surroundings: null }, 'georef'),
 
   gisStart: (fileName, source, review = null) => {
     const flow = gisCompute({ fileName, source, sourceCrs: '', targetCrs: '', result: null, preview: null, error: '', hover: null, review });
@@ -713,7 +722,7 @@ export const useStore = create<Store>((set, get) => ({
   },
   placeMove: (d) => { const p = get().placeMap; if (p) set({ placeMap: { ...p, georef: moveGeoref(p.georef, d) } }); },
   placeRotate: (deg) => { const p = get().placeMap; if (p) set({ placeMap: { ...p, rotationDeg: deg, georef: rotateGeorefAbout(p.georef, p.pivot, (deg * Math.PI) / 180) } }); },
-  placeDone: () => { const p = get().placeMap; if (p) { get().run('Place on map', { georef: p.georef }, `place:${newId('k')}`); set({ placeMap: null }); } },
+  placeDone: () => { const p = get().placeMap; if (p) { get().run('Place on map', { georef: p.georef, surroundings: null }, `place:${newId('k')}`); set({ placeMap: null }); } },
   placeCancel: () => set({ placeMap: null }),
   setCustoms: (list) => {
     const before = get().customs.map((e) => `${e.id}@${e.rev}`).join('|');
@@ -785,12 +794,13 @@ export const useStore = create<Store>((set, get) => ({
   setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => ({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
   startPlacingStation: () => set({ placingStation: true, placingAccess: false, placingBlock: null, streetDraft: null, drawing: null, selection: {} }),
   startPlacingAccess: () => set({ placingAccess: true, placingStation: false, placingBlock: null, streetDraft: null, drawing: null, selection: {} }),
-  placeAccess: (p) => {
+  setSurroundings: (s) => { const { doc } = get(); get().run(s ? 'Load surroundings' : 'Remove surroundings', { surroundings: s, ...(s ? { besideHouses: sidesWithHouses(doc.boundary, s).reduce((had, i) => markSide({ boundary: doc.boundary, besideHouses: had }, i, true), doc.besideHouses) } : {}) }, `around:${newId('k')}`); },
+  placeAccess: (p, outside) => {
     const { doc } = get();
     set({ placingAccess: false });
     if (!p || doc.boundary.length < 3) return;
     const at = snapToBoundary(p, doc.boundary).at;
-    get().run('Add access point', { accessPoints: [...doc.accessPoints, { id: newId('a'), at, externalClass: 'local', movement: 'full' }] }, `access:${newId('k')}`);
+    get().run('Add access point', { accessPoints: [...doc.accessPoints, { id: newId('a'), at, externalClass: outside ?? classOutside(at, doc.surroundings) ?? 'local', movement: 'full' }] }, `access:${newId('k')}`);
   },
   addBrief: (use) => get().run('Add block', { brief: [...get().doc.brief, { id: newId('b'), use, count: 1, area: null }] }, `brief-add:${newId('k')}`),
   updateBrief: (id, patch) => get().run('Block list', editItem(get().doc, id, patch), `brief:${id}:${Object.keys(patch)[0]}`),
@@ -800,6 +810,7 @@ export const useStore = create<Store>((set, get) => ({
     get().run('Remove block', { ...removeItem(doc, id), ...(gone?.auto ? { centres: { ...doc.centres, skip: [...new Set([...doc.centres.skip, gone.use])] } } : {}) }, `brief-remove:${id}`); set({ selection: {} }); },
   setNearbyHomes: (n) => get().run('Homes nearby', { nearbyHomes: Math.max(0, Math.round(n) || 0) }, 'nearby-homes'),
   setTurning: (patch) => get().run('Vehicle turning settings', { turning: cleanTurning({ ...get().doc.turning, ...patch }) }, 'turning'),
+  setBesideHouses: (side, on) => get().run(on ? 'Houses beside the site' : 'No houses beside the site', { besideHouses: markSide(get().doc, side, on) }, `houses:${newId('k')}`),
   setCentres: (patch) => get().run('Centres', { centres: { ...get().doc.centres, ...patch } }, `centres:${Object.keys(patch).join(',')}`),
   setNearbyShops: (m2) => get().run('Shops nearby', { nearbyShops: m2 !== null && m2 >= 0 ? m2 : null }, 'nearby-shops'),
   setShopRates: (patch) => get().run('Shops by kind', patch, `shop-rates:${Object.keys(patch)[0]}`),

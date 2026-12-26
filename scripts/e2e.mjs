@@ -141,6 +141,13 @@ try {
   await page.mouse.click(ex, ey);
   await page.waitForSelector('[data-testid="selection-card"] [data-testid="edge-editor"]');
   check(true, 'the selection card shows the edge editor on edge click');
+  await page.getByTestId('edge-houses').check();
+  check(await page.getByTestId('edge-houses').isChecked(), 'an edge can be marked as having existing houses beside it');
+  await page.keyboard.press('Control+z');
+  // Undo clears the selection, so the edge is picked again, late enough that the two clicks are not a double click (which adds a node).
+  await page.waitForTimeout(500);
+  await page.mouse.click(ex, ey);
+  check(!(await page.getByTestId('edge-houses').isChecked()), 'undo takes the mark off');
 
   // Undo removes the boundary; redo brings it back.
   await page.keyboard.press('Escape');
@@ -828,6 +835,23 @@ try {
   await toggle.click();
   await page.getByTestId('basemap-provider').selectOption('osm');
 
+  // What stands round the site, from a made-up answer: the request holds a box and nothing of the plan.
+  let asked = '';
+  await page.route('https://overpass-api.de/**', (r) => { asked = decodeURIComponent(r.request().postData() ?? ''); return r.fulfill({ status: 504, body: '' }); });
+  await page.route('https://overpass.private.coffee/**', (r) => {
+    const [sLat, wLon, nLat, eLon] = decodeURIComponent(r.request().postData() ?? '').match(/\(([-\d.,]+)\)/)[1].split(',').map(Number), lat = (sLat + nLat) / 2;
+    return r.fulfill({ json: { elements: [{ type: 'way', id: 1, tags: { highway: 'residential', name: 'Made Up Road' }, geometry: [{ lat, lon: wLon }, { lat, lon: eLon }] }] }, headers: { 'access-control-allow-origin': '*' } });
+  });
+  await page.route('https://ws.lioservices.lrc.gov.on.ca/**', (r) => r.fulfill({ json: { features: [] }, headers: { 'access-control-allow-origin': '*' } }));
+  await page.getByTestId('surroundings-load').click();
+  await page.getByTestId('surroundings-found').waitFor({ timeout: 15000 });
+  // The first map server answered "busy" above, on purpose; the browser logs that one answer as an error.
+  const busy = errors.findIndex((e) => /status of 504/.test(e));
+  if (busy >= 0) errors.splice(busy, 1);
+  check(/^data=\[out:json\]/.test(asked) && asked.length < 1200, 'only a map area is sent to load the surroundings');
+  check(/0 buildings/.test(await page.getByTestId('surroundings-found').innerText()) && (await page.getByTestId('surroundings-bare').count()) === 1, 'where the map has no buildings, the panel says so');
+  check((await page.getByTestId('basemap-attribution').innerText()).includes('OpenStreetMap'), 'surroundings carry the OpenStreetMap credit with the map off');
+
   // A georeferenced survey: ask for the system, rank the boundary candidates, pick PROP.
   await page.getByTestId('file-input').setInputFiles('fixtures/survey-utm17.dxf');
   await page.waitForSelector('[data-testid="import-flow"]');
@@ -1086,6 +1110,9 @@ try {
     await settledBlocks();
     await pg.mouse.move(1200, 860);
     await pg.screenshot({ path: `${SHOTS}/p17-blocks.png` });
+    await pg.getByTestId('brief-use').nth(1).selectOption('civic');
+    await settledBlocks();
+    check(/1 placed/.test(await pg.getByTestId('brief-status').nth(1).innerText()), 'a block can be a civic site');
     await pg.getByTestId('brief-use').nth(1).selectOption('condo_townhouse');
     await settledBlocks();
     check(/1 placed/.test(await pg.getByTestId('brief-status').nth(1).innerText()), 'a placed block takes a new use and stays placed');

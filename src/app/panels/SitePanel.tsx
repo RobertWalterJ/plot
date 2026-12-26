@@ -3,6 +3,7 @@ import { polygon, polygonArea, type Polygon, type Ring } from '../../geometry/in
 import { importDxf } from '../../io/dxf.ts';
 import { importGeoJson } from '../../io/geojson.ts';
 import { bearingDeg, lengthM } from '../edges.ts';
+import { housesSides } from '../siteSides.ts';
 import { SAMPLE_SITE } from '../sample.ts';
 import { localGeoref } from '../../geo/crs.ts';
 import { useStore } from '../store.ts';
@@ -234,6 +235,8 @@ export function EdgeEditor() {
           onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
       </label>
       <p className="muted small">Editing moves the end node of this edge.</p>
+      <label className="check"><input type="checkbox" checked={housesSides(doc).includes(sel)} onChange={(e) => useStore.getState().setBesideHouses(sel, e.target.checked)} data-testid="edge-houses" /> Existing houses beside this edge</label>
+      <p className="muted small">The largest lots of the mix go there, and shops, apartments and stacked townhouses keep a row of lots away.</p>
     </div>
   );
 }

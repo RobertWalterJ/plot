@@ -1,0 +1,281 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "plot-design-defaults/schools",
+  "name": "Plot design defaults: pupils from new homes",
+  "jurisdiction": "None: design defaults of the Plot generator, not a municipal standard",
+  "document": "Plot SPEC.md section 24",
+  "sourceVersion": "Boards' studies of 2022 and 2023. See rulesets/OPEN_QUESTIONS.md item Y64.",
+  "review": "Yields read on 2026-12-25 in the two background studies cited. The middle value is Plot's own summary. For maintainer review.",
+  "rules": [
+    {
+      "id": "design.pupils.elementary.low.least",
+      "title": "Elementary pupils per detached and semi-detached house, lowest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related elementary pupil yields by review area for the York Region and Halton District School Boards: 0.133 to 0.606, middle value 0.378."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.133
+    },
+    {
+      "id": "design.pupils.elementary.low.usual",
+      "title": "Elementary pupils per detached and semi-detached house, middle review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related elementary pupil yields by review area for the York Region and Halton District School Boards: 0.133 to 0.606, middle value 0.378."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.378
+    },
+    {
+      "id": "design.pupils.elementary.low.most",
+      "title": "Elementary pupils per detached and semi-detached house, highest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related elementary pupil yields by review area for the York Region and Halton District School Boards: 0.133 to 0.606, middle value 0.378."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.606
+    },
+    {
+      "id": "design.pupils.elementary.medium.least",
+      "title": "Elementary pupils per townhouse, lowest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related elementary pupil yields by review area for the York Region and Halton District School Boards: 0.121 to 0.527, middle value 0.297."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.121
+    },
+    {
+      "id": "design.pupils.elementary.medium.usual",
+      "title": "Elementary pupils per townhouse, middle review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related elementary pupil yields by review area for the York Region and Halton District School Boards: 0.121 to 0.527, middle value 0.297."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.297
+    },
+    {
+      "id": "design.pupils.elementary.medium.most",
+      "title": "Elementary pupils per townhouse, highest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related elementary pupil yields by review area for the York Region and Halton District School Boards: 0.121 to 0.527, middle value 0.297."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.527
+    },
+    {
+      "id": "design.pupils.elementary.high.least",
+      "title": "Elementary pupils per apartment, lowest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related elementary pupil yields by review area for the York Region and Halton District School Boards: 0.033 to 0.120, middle value 0.075."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.033
+    },
+    {
+      "id": "design.pupils.elementary.high.usual",
+      "title": "Elementary pupils per apartment, middle review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related elementary pupil yields by review area for the York Region and Halton District School Boards: 0.033 to 0.120, middle value 0.075."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.075
+    },
+    {
+      "id": "design.pupils.elementary.high.most",
+      "title": "Elementary pupils per apartment, highest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related elementary pupil yields by review area for the York Region and Halton District School Boards: 0.033 to 0.120, middle value 0.075."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.12
+    },
+    {
+      "id": "design.pupils.secondary.low.least",
+      "title": "Secondary pupils per detached and semi-detached house, lowest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related secondary pupil yields by review area for the York Region and Halton District School Boards: 0.112 to 0.295, middle value 0.139."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.112
+    },
+    {
+      "id": "design.pupils.secondary.low.usual",
+      "title": "Secondary pupils per detached and semi-detached house, middle review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related secondary pupil yields by review area for the York Region and Halton District School Boards: 0.112 to 0.295, middle value 0.139."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.139
+    },
+    {
+      "id": "design.pupils.secondary.low.most",
+      "title": "Secondary pupils per detached and semi-detached house, highest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related secondary pupil yields by review area for the York Region and Halton District School Boards: 0.112 to 0.295, middle value 0.139."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.295
+    },
+    {
+      "id": "design.pupils.secondary.medium.least",
+      "title": "Secondary pupils per townhouse, lowest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related secondary pupil yields by review area for the York Region and Halton District School Boards: 0.055 to 0.165, middle value 0.083."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.055
+    },
+    {
+      "id": "design.pupils.secondary.medium.usual",
+      "title": "Secondary pupils per townhouse, middle review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related secondary pupil yields by review area for the York Region and Halton District School Boards: 0.055 to 0.165, middle value 0.083."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.083
+    },
+    {
+      "id": "design.pupils.secondary.medium.most",
+      "title": "Secondary pupils per townhouse, highest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related secondary pupil yields by review area for the York Region and Halton District School Boards: 0.055 to 0.165, middle value 0.083."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.165
+    },
+    {
+      "id": "design.pupils.secondary.high.least",
+      "title": "Secondary pupils per apartment, lowest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related secondary pupil yields by review area for the York Region and Halton District School Boards: 0.016 to 0.060, middle value 0.026."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.016
+    },
+    {
+      "id": "design.pupils.secondary.high.usual",
+      "title": "Secondary pupils per apartment, middle review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related secondary pupil yields by review area for the York Region and Halton District School Boards: 0.016 to 0.060, middle value 0.026."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.026
+    },
+    {
+      "id": "design.pupils.secondary.high.most",
+      "title": "Secondary pupils per apartment, highest review area",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Watson & Associates Economists Ltd., York Boards Education Development Charges background study (2022), Tables 4-11 to 4-13, and Halton Boards background study (2023), Table 4-11",
+        "url": "https://www.ycdsb.ca/wp-content/uploads/York_Boards_EDC_PublicVersion_March22.pdf",
+        "clause": "Form E, growth-related pupil yields, public boards",
+        "text": "Growth-related secondary pupil yields by review area for the York Region and Halton District School Boards: 0.016 to 0.060, middle value 0.026."
+      },
+      "status": "open-question",
+      "notes": "Read from both studies; the middle value is worked out by Plot over the review areas with homes of this kind. The Halton study is at https://www.hdsb.ca/media/vvvoqtb3/hdsb20202320edc20background20study.pdf. The Catholic boards' own yields add to these. Boards elsewhere differ.",
+      "value": 0.06
+    }
+  ]
+}

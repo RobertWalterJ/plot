@@ -5,6 +5,8 @@ import { PONDS, type PondEstimate } from '../../stormwater/pondSize.ts';
 import { BLOCK_LABELS, HOME_USES, SHOP_FLOOR_USES, SHOP_USES, briefReport, defaultBlockArea, homesFromSize, pondFor, shopDemand, uncounted, type BriefItem } from '../brief.ts';
 import { mixedUseCheck } from '../mixedUse.ts';
 import { useStore } from '../store.ts';
+import { densityOf, pupils, type HomesByDensity } from '../../yield/pupils.ts';
+import { plansNeighbourhood } from '../neighbourhood.ts';
 import { ShopKinds } from './ShopKinds.tsx';
 import { useLayoutYield } from './YieldPanels.tsx';
 
@@ -101,10 +103,17 @@ export function BlocksPanel() {
       {homes > 0 && <ShopKinds people={people * (1 + doc.nearbyHomes / homes)} blocks={blocks} floor={floor} />}
       {tight.length > 0 && <p className="small" data-testid="homes-short">{tight.length === 1 ? 'One block holds' : `${tight.length} blocks hold`} {n0(sum('homes'))} homes, fewer than the {n0(sum('homesAsked'))} asked for. The totals count the homes that fit.</p>}
       {guessed > 0 && <p className="muted small" data-testid="homes-guessed">Apartment and townhouse blocks left blank are counted as about {n0(guessed)} homes, from the rows drawn or the size of each block. Enter your own number under Size, contents and location.</p>}
+      {homes > 0 && fabric && (doc.brief.some((b) => b.use === 'school') || plansNeighbourhood(doc)) && <Pupils homes={byDensity()} asked={doc.brief.some((b) => b.use === 'school')} />}
       {blank.length > 0 && <p className="muted small">Traffic does not count the school until you enter its students.</p>}
     </section>
   );
 
+  function byDensity(): HomesByDensity {
+    const out = { low: 0, medium: 0, high: 0 };
+    for (const l of fabric!.lots) out[densityOf(l.kind)] += l.units;
+    for (const b of blocks) out[densityOf(b.use)] += b.homes;
+    return out;
+  }
   /** What the first block of an item is estimated to hold, shown where the person has given nothing. */
   function pond(item: BriefItem) { return pondFor(item, doc.brief, siteArea); }
   function pondHint(item: BriefItem) { const p = pond(item); return p ? Math.round(p.area) : defaultBlockArea(item.use); }
@@ -112,6 +121,19 @@ export function BlocksPanel() {
     const id = doc.planned.find((p) => p.item === item.id)?.id, b = blocks.find((x) => x.id === id);
     return b?.estimated ? Math.round(b[key]) : undefined;
   }
+}
+
+/** Pupils the plan's homes would send, so the person can ask the board about a site. A school is only placed when asked for. */
+function Pupils({ homes, asked }: { homes: HomesByDensity; asked: boolean }) {
+  const e = pupils(homes, 'elementary'), s = pupils(homes, 'secondary');
+  return (
+    <details className="quiet" data-testid="pupils">
+      <summary>Would these homes need a school? About {n0(e.usual)} elementary pupils</summary>
+      <p className="small">The public board could expect about {n0(e.usual)} elementary pupils ({n0(e.least)} to {n0(e.most)}) and {n0(s.usual)} secondary pupils ({n0(s.least)} to {n0(s.most)}). The Catholic board's pupils are extra.</p>
+      <p className="muted small">From pupils per new home published by the York Region (2022) and Halton (2023) boards, which vary by area. Your board decides whether it needs a site, how large and where, so ask it early.</p>
+      {!asked && <button onClick={() => useStore.getState().addBrief('school')} data-testid="school-add">Reserve a school site</button>}
+    </details>
+  );
 }
 
 /** How a pond's size was worked out, and what it leaves out. */

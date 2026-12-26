@@ -6,7 +6,8 @@
  * main street first and the side streets are laid round it; in a grid it takes whole neighbouring street blocks.
  *
  * Shops go beside the busiest way in, then mixed use, apartments and townhouses in turn, so height and traffic step down
- * toward the houses. A park goes toward the middle of the site, on two streets where it can, and a school beside a park. A rough location from the
+ * toward the houses. A park goes toward the middle of the site, on two streets where it can, a school beside a park, and a civic site beside a park near the shops.
+ * With existing houses beside the site, tall and busy blocks keep a row of lots away from them. A rough location from the
  * person comes first. A place is judged by its distance from where the use wants to be and by the land it would strand:
  * strips too thin for a row of lots. A block that fits nowhere is reported, never dropped in silence. Pure functions;
  * sizes are arguments (rulesets/plot-design-defaults/blocks.json).
@@ -14,7 +15,7 @@
 import { bounds, difference, intersection, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { alongLine, distToLine } from './curvilinear.ts';
 
-export const BLOCK_USES = ['commercial', 'mixed_use', 'apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse', 'park', 'school', 'stormwater', 'future', 'undecided'] as const;
+export const BLOCK_USES = ['commercial', 'mixed_use', 'apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse', 'park', 'school', 'civic', 'stormwater', 'future', 'undecided'] as const;
 export type BlockUse = (typeof BLOCK_USES)[number];
 
 /** One block to place. */
@@ -58,6 +59,8 @@ export interface BlockSite {
   centre?: Pt;
   /** Where water leaves the site, the best place for a pond first (SPEC Phase 16). */
   low?: readonly Pt[];
+  /** Sides of the site with existing houses beside them: taller and busier blocks keep a row of lots away. */
+  houses?: readonly (readonly Pt[])[];
 }
 
 /** Search settings. None is a planning standard. */
@@ -98,6 +101,8 @@ export const BLOCK_SEARCH = {
   skew: 0.03,
   /** How many times more distance from low ground counts for a pond than distance does for other blocks: land uphill of the site's water cannot serve it. */
   lowGround: 8,
+  /** The same for a tall or busy block nearer to existing houses than a row of lots. */
+  houses: 8,
   /** Shops and a park this near each other (m) are one centre, and the places that stand for the homes when looking for its middle. */
   together: 100, homes: 120,
   /** Most a merged block of a grid may be over the asked area, as a share. */
@@ -105,7 +110,7 @@ export const BLOCK_SEARCH = {
 } as const;
 
 /** Placed first to last: the uses that need the busiest places choose first. */
-const ORDER: readonly BlockUse[] = ['commercial', 'mixed_use', 'park', 'school', 'apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse', 'undecided', 'future', 'stormwater'];
+const ORDER: readonly BlockUse[] = ['commercial', 'mixed_use', 'park', 'school', 'civic', 'apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse', 'undecided', 'future', 'stormwater'];
 /** Uses that want the busiest way in; the first two on a main street only. */
 const BUSY: readonly BlockUse[] = ['commercial', 'mixed_use', 'apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse'];
 const MAIN_ONLY: readonly BlockUse[] = ['commercial', 'mixed_use', 'school'];
@@ -134,8 +139,18 @@ function spread(site: Polygon): Pt[] {
   return out.length ? out : [middle(site)];
 }
 
-/** How far a place is from where a use wants to be (m). */
+/** Uses that stand taller or draw more traffic than houses do. */
+export const TALLER: readonly BlockUse[] = ['commercial', 'mixed_use', 'apartment', 'stacked_townhouse'];
+
+/** How far a place is from where a use wants to be (m), counting a tall or busy block's nearness to existing houses against it. */
 function awayFrom(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] = []): (m: Pt) => number {
+  const away = placeFor(at, ask, placed);
+  if (!at.houses?.length || ask.at || !TALLER.includes(ask.use)) return away;
+  const clear = at.lotDepth + (ask.depth ?? Math.sqrt(ask.area)) / 2;
+  return (m) => away(m) + BLOCK_SEARCH.houses * Math.max(0, clear - Math.min(...at.houses!.map((l) => distToLine(m, l))));
+}
+
+function placeFor(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] = []): (m: Pt) => number {
   const parks = [...at.parks, ...placed.filter((p) => p.use === 'park').map((p) => p.polygon)], centre = middle(at.site);
   // The busiest way in that a main street reaches.
   const entry = at.entries.find((e) => at.streets.some((s) => s.main && distToLine(e, s.line) < s.width)) ?? at.entries[0];
@@ -164,7 +179,9 @@ function awayFrom(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] =
   if (BUSY.includes(ask.use) && busy.length) return (m) => Math.min(...busy.map((b) => dist(m, b)));
   if (BUSY.includes(ask.use) && entry) return (m) => dist(m, entry);
   if (ask.use === 'school' && parks.length) return (m) => Math.min(...parks.map((p) => distToLine(m, [...p.outer, p.outer[0]!])));
-  if (ask.use === 'park' || ask.use === 'school') return (m) => dist(m, at.centre ?? centre);
+  // A community centre, library or place of worship faces the square at the centre: beside a park, near the shops.
+  if (ask.use === 'civic' && (parks.length || busy.length)) return (m) => (parks.length ? Math.min(...parks.map((p) => distToLine(m, [...p.outer, p.outer[0]!]))) : 0) + (busy.length ? Math.min(...busy.map((b) => dist(m, b))) : 0);
+  if (ask.use === 'park' || ask.use === 'school' || ask.use === 'civic') return (m) => dist(m, at.centre ?? centre);
   // With no ground levels, a pond keeps clear of the ways in, the shops and the parks alike.
   if (ask.core) { const keep = [...at.entries, ...busy, ...parks.map(middle)]; return (m) => (keep.length ? -Math.min(...keep.map((e) => dist(m, e))) : 0); }
   // Kept back from the ways in, so the busy places stay open for uses that need them.
@@ -197,7 +214,7 @@ export function placeBlocks(at: BlockSite, asks: readonly BlockAsk[]): { placed:
 }
 
 /** Uses meant to be seen from the street, on two sides or along half their edge. */
-const OPEN: readonly BlockUse[] = ['park', 'stormwater'];
+const OPEN: readonly BlockUse[] = ['park', 'school', 'civic', 'stormwater'];
 
 /** How far a block is from being open to two streets, or to a street along half its edge: 0 when it is, 1 when no street touches it. */
 export function hidden(at: Pick<BlockSite, 'streets'>, p: Polygon): number {

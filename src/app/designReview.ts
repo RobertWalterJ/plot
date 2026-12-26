@@ -16,12 +16,17 @@ import { walkNetwork } from './walkNetwork.ts';
 import { projectTown } from './rulesets.ts';
 import { townParks } from './townParks.ts';
 import { neighbourhoodRule } from '../principles/centres.ts';
+import { TALLER } from '../principles/blocks.ts';
+import { SHOP_USES } from './brief.ts';
+import { mainLines } from './centres.ts';
+import { DEFAULTS } from './defaults.ts';
+import { housesLines } from './siteSides.ts';
 import { parkTypeOf } from '../principles/parkTypes.ts';
 
 const RULES = loadRuleset(data);
 export interface ReviewItem { id: string; ok: boolean; text: string; source: Citation }
 
-type ReviewDoc = Pick<Doc, 'streets' | 'accessPoints'> & Partial<Pick<Doc, 'principles' | 'zoningId'>>;
+type ReviewDoc = Pick<Doc, 'streets' | 'accessPoints'> & Partial<Pick<Doc, 'principles' | 'zoningId' | 'boundary' | 'besideHouses' | 'surroundings'>>;
 type ReviewFabric = Pick<FabricResult, 'lots' | 'massings' | 'placed' | 'walkways' | 'network' | 'remnants' | 'openSpace'> & Partial<Pick<FabricResult, 'lanes'>>;
 
 /** Spacing of the points tested along an edge, how near a street line counts as on it, and the least length that counts as a frontage (m). Drawing tolerances, not standards. */
@@ -43,7 +48,7 @@ function edgePoints(p: Polygon): { at: Pt; side: number; length: number }[] {
 }
 
 /** How a block meets the streets: the length on each street, and whether its longest side is on one. */
-export function streetEdges(p: Polygon, streets: readonly { id: string; points: readonly Pt[] }[], row: readonly Polygon[]): { lengths: number[]; longest: boolean } {
+export function streetEdges(p: Polygon, streets: readonly { id: string; points: readonly Pt[] }[], row: readonly Polygon[]): { lengths: number[]; ids: string[]; longest: boolean } {
   const near = offset([...row], ON), pts = edgePoints(p), by = new Map<string, number>(), sides = new Map<number, { all: number; on: number }>();
   for (const q of pts) {
     const s = sides.get(q.side) ?? { all: 0, on: 0 };
@@ -57,7 +62,8 @@ export function streetEdges(p: Polygon, streets: readonly { id: string; points: 
   }
   // Opposite sides of a square block are as long as each other: either will do.
   const most = Math.max(0, ...[...sides.values()].map((s) => s.all)), longest = [...sides.values()].some((s) => s.all >= 0.9 * most && s.on > s.all / 2);
-  return { lengths: [...by.values()].filter((l) => l >= LEAST), longest };
+  const faced = [...by].filter(([, l]) => l >= LEAST);
+  return { lengths: faced.map(([, l]) => l), ids: faced.map(([id]) => id), longest };
 }
 
 const n0 = (v: number) => Math.round(v).toLocaleString('en-CA');
@@ -65,6 +71,36 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n0(n)} ${n === 1
 
 /** Lots by number, the first few and how many more. */
 const numbersOf = (lots: ReviewFabric['lots'], ids: readonly string[], most = 6): string => { const n = lots.filter((l) => ids.includes(l.id)).map((l) => l.number); return `${n.slice(0, most).join(', ')}${n.length > most ? ` and ${n.length - most} more` : ''}`; };
+
+/** The streets of the highest class on the plan, where there is more than one class. */
+const busier = (streets: Doc['streets']): Set<string> => { const lines = new Set(mainLines({ streets })); return new Set(streets.filter((s) => lines.has(s.points)).map((s) => s.id)); };
+
+/** Where shops, a civic site and taller blocks stand, and the lots beside existing houses. */
+function usesReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly Polygon[], parks: readonly Polygon[], say: (id: string, ok: boolean, text: string) => void): void {
+  const placed = fabric.placed ?? [], shops = placed.filter((b) => SHOP_USES.includes(b.use as never)), wide = busier(doc.streets), rule = (id: string) => resolve(RULES, `design.review.${id}`).value;
+  if (shops.length) {
+    const met = shops.map((b) => streetEdges(b.polygon, doc.streets, row)), quiet = met.filter((m) => !m.ids.some((id) => wide.has(id))).length, inside = met.filter((m) => m.ids.length < rule('shops.corner')).length;
+    if (wide.size) say('shops.street', !quiet, quiet ? `${quiet} of ${plural(shops.length, 'shops block')} ${quiet === 1 ? 'is' : 'are'} not on a main street. Shops on quiet inside streets have few people passing.` : shops.length === 1 ? 'The shops are on a main street, where people already pass.' : 'All shops blocks are on a main street, where people already pass.');
+    say('shops.corner', !inside, inside ? `${inside} of ${plural(shops.length, 'shops block')} ${inside === 1 ? 'fronts' : 'front'} only one street. A corner is seen from more sides.` : shops.length === 1 ? 'The shops are at a corner.' : 'All shops blocks are at a corner.');
+    // Each shops block to its nearest stop: the station the person marked, or the stops mapped round the site.
+    const stops = [...(doc.principles?.tod.station ? [doc.principles.tod.station] : []), ...(doc.surroundings?.places ?? []).filter((p) => p.kind === 'stop').map((p) => p.at)];
+    const far = stops.length ? Math.max(...shops.map((b) => Math.min(...stops.map((p) => distToLine(p, [...b.polygon.outer, b.polygon.outer[0]!]))))) : 0;
+    if (stops.length) say('shops.stop', far <= rule('shops.stop'), `The nearest transit stop is ${far <= rule('shops.stop') ? 'within' : 'more than'} ${rule('shops.stop')} m of ${far <= rule('shops.stop') ? 'the shops' : 'some shops'} in a straight line.`);
+  }
+  for (const b of placed.filter((x) => x.use === 'civic')) {
+    const near = parks.some((p) => p.outer.some((q) => distToLine(q, [...b.polygon.outer, b.polygon.outer[0]!]) < ACROSS) || b.polygon.outer.some((q) => distToLine(q, [...p.outer, p.outer[0]!]) < ACROSS));
+    say('civic.park', near, near ? 'The civic site is beside a park or across the street from one.' : 'The civic site is not beside a park. Facing a park or square makes it part of the centre.');
+  }
+  const sides = doc.boundary ? housesLines({ boundary: doc.boundary, ...(doc.besideHouses ? { besideHouses: doc.besideHouses } : {}) }) : [];
+  if (!sides.length) return;
+  const away = (p: Polygon) => Math.min(...p.outer.flatMap((q) => sides.map((l) => distToLine(q, l)))), close = placed.filter((b) => TALLER.includes(b.use as never) && away(b.polygon) < DEFAULTS.lotDepth - 1);
+  say('houses.blocks', !close.length, close.length ? `${plural(close.length, 'shops, apartment or stacked townhouse block')} ${close.length === 1 ? 'stands' : 'stand'} closer to existing houses than a row of lots.` : 'Shops, apartments and stacked townhouses keep a row of lots away from existing houses.');
+  const mid = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length / 2)] ?? 0, held = fabric.lots.filter((l) => l.status !== 'action'), next = held.filter((l) => away(l.polygon) < 1);
+  if (next.length) { const a = mid(next.map((l) => l.frontage)), b = mid(held.map((l) => l.frontage)), ok = a >= (b * rule('houses.lots')) / 100 - 0.05; say('houses.lots', ok, `The usual lot beside existing houses is ${a.toFixed(1)} m wide, against ${b.toFixed(1)} m over the plan.`); }
+}
+
+/** How far across a street a park still faces a block (m): a drawing tolerance. */
+const ACROSS = 30;
 
 export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly Polygon[]): ReviewItem[] {
   const out: ReviewItem[] = [], rule = (id: string) => resolve(RULES, `design.review.${id}`);
@@ -130,7 +166,10 @@ export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly
   for (const b of schools) {
     const m = streetEdges(b.polygon, doc.streets, row), widest = Math.max(0, ...m.lengths), need = rule('school.frontage').value, beside = parks.some((p) => sharedBoundary(b.polygon, [p]) >= LEAST);
     say('school.frontage', widest >= need, `The school fronts a street for about ${n0(widest)} m; the York Region public board asks for ${need} m.`);
+    const wide = busier(doc.streets), on = m.ids.some((id) => wide.has(id)), streets = m.ids.length >= rule('school.streets').value;
+    say('school.streets', streets && (on || !wide.size), streets ? (on ? 'The school fronts two streets, one of them a main street.' : wide.size ? 'The school fronts two streets, neither of them a main street.' : 'The school fronts two streets.') : 'The school fronts only one street. Two let buses and cars arrive apart.');
     say('school.park', beside, beside ? 'The school is beside a park, so the two can share land.' : 'The school is not beside a park. Beside one, the two can share land.');
   }
+  usesReview(doc, fabric, row, parks, say);
   return out;
 }

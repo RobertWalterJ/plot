@@ -137,6 +137,109 @@
       },
       "status": "open-question",
       "value": 0
+    },
+    {
+      "id": "design.review.school.streets",
+      "title": "Streets a school fronts",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Ottawa, Urban Design Guidelines for Neighbourhoods and Streets: New Neighbourhoods",
+        "clause": "Guideline 1.3.1, p. 19",
+        "text": "Locate schools on sites that have at least two road frontages, one of which faces a collector street, and are near a neighbourhood park or greenspace.",
+        "url": "https://documents.ottawa.ca/sites/default/files/urban_design_new_neighbourhood_en.pdf"
+      },
+      "status": "open-question",
+      "notes": "A guideline in Ottawa, advice elsewhere.",
+      "value": 2
+    },
+    {
+      "id": "design.review.houses.blocks",
+      "title": "Taller or busier blocks beside existing houses",
+      "unit": "count",
+      "comparator": "max",
+      "citation": {
+        "document": "City of Ottawa, Urban Design Guidelines for Neighbourhoods and Streets: New Neighbourhoods",
+        "clause": "Guideline 1.2.10, p. 18",
+        "text": "Create a transition in height from taller buildings to adjacent lower buildings, particularly when connecting to an adjacent development or neighbourhood.",
+        "url": "https://documents.ottawa.ca/sites/default/files/urban_design_new_neighbourhood_en.pdf"
+      },
+      "status": "open-question",
+      "notes": "The guideline gives no distance. Plot reads it as a row of house lots between, which is a suggestion.",
+      "value": 0
+    },
+    {
+      "id": "design.review.houses.lots",
+      "title": "Lots beside existing houses against the plan's usual lot",
+      "unit": "percent",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: design review",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y64",
+        "text": "Lots beside existing houses are at least as wide as the plan's usual lot."
+      },
+      "status": "open-question",
+      "notes": "A suggestion. Some municipalities ask that new lots match the ones they face; read the policy for the site.",
+      "value": 100
+    },
+    {
+      "id": "design.review.shops.street",
+      "title": "Shops on a busier street",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Ottawa, Riverside South Secondary Plan",
+        "clause": "Neighbourhood designation, Non-Residential Uses, policy 9",
+        "text": "Standalone non-residential uses are only permitted along an arterial or collector road and should be near an intersection.",
+        "url": "https://documents.ottawa.ca/sites/default/files/riverside_south_op_sec_plan_en.pdf"
+      },
+      "status": "open-question",
+      "notes": "Policy in Riverside South only, advice elsewhere.",
+      "value": 1
+    },
+    {
+      "id": "design.review.shops.corner",
+      "title": "Streets a shops block fronts",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Ottawa, Riverside South Secondary Plan",
+        "clause": "Neighbourhood designation, Non-Residential Uses, policy 9",
+        "text": "Standalone non-residential uses are only permitted along an arterial or collector road and should be near an intersection.",
+        "url": "https://documents.ottawa.ca/sites/default/files/riverside_south_op_sec_plan_en.pdf"
+      },
+      "status": "open-question",
+      "notes": "In Toronto's Neighbourhoods in 2022, 73% of businesses were within 25 m of an intersection (https://www.toronto.ca/legdocs/mmis/2024/ph/bgrd/backgroundfile-245320.pdf, p. 1).",
+      "value": 2
+    },
+    {
+      "id": "design.review.shops.stop",
+      "title": "Walk from shops to a transit stop",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design defaults: design review",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y64",
+        "text": "Shops are within 400 m of a transit stop."
+      },
+      "status": "open-question",
+      "notes": "A suggestion. In Toronto's Neighbourhoods in 2022, 78% of businesses were on a transit route (https://www.toronto.ca/legdocs/mmis/2024/ph/bgrd/backgroundfile-245320.pdf, p. 1).",
+      "value": 400
+    },
+    {
+      "id": "design.review.civic.park",
+      "title": "Civic site beside a park or square",
+      "unit": "count",
+      "comparator": "min",
+      "citation": {
+        "document": "Town of Oakville, North Oakville East Secondary Plan (consolidated March 2023)",
+        "clause": "7.5.12 a)",
+        "text": "A centre about a five minute walk from most of the neighbourhood holds a transit stop and public facilities (summary).",
+        "url": "https://www.oakville.ca/getmedia/582f4912-d644-4bee-80bc-fa8dcf59ec05/planning-north-oakville-east-secondary-plan-consolidation-2023-03.pdf"
+      },
+      "status": "open-question",
+      "notes": "Policy in North Oakville East only. That the building faces a park or square is Plot's suggestion.",
+      "value": 1
     }
   ]
 }

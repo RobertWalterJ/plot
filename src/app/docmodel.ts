@@ -2,9 +2,11 @@
  * The saved project shape and the pure edits made to it. The store wraps
  * these in undoable commands; keeping them here makes them testable.
  */
+import type { Surroundings } from '../geo/surroundings.ts';
+import { sanitiseSurroundings } from './surroundings.ts';
 import { cleanTurning, type TurnSettings } from '../principles/blockTurning.ts';
 import { SERVICE_KEYS, type ServiceValues } from '../principles/siteServices.ts';
-import { STREET_KEYS, TRUCK_KEYS, type StreetValues } from '../principles/streetSection.ts';
+import { STREET_KEYS, TRUCK_KEYS, CIRCLE_KEYS, type StreetValues } from '../principles/streetSection.ts';
 import { cleanMix, type BlockMix } from '../principles/blockParts.ts';
 import { BLOCK_USES, type BlockUse } from '../principles/blocks.ts';
 import { laneLimit } from '../principles/lanes.ts';
@@ -20,7 +22,7 @@ import { findPattern, LAYOUT_DEFAULTS, type LayoutSettings } from '../principles
 import type { Mix } from '../principles/tod.ts';
 import type { Binding } from './subdivide.ts';
 import { DEFAULTS, type ParamsForm } from './defaults.ts';
-import { currentPresetId, defaultPresetId, findPreset } from './rulesets.ts';
+import { currentPresetId, defaultPresetId, findPreset, OWN_CIRCLE } from './rulesets.ts';
 import { sanitiseGround, type Ground } from './ground.ts';
 import { defaultGrading, mergeGrading, type GradingSettings } from './gradingModel.ts';
 import { defaultYield, mergeYield, type YieldSettings } from './yieldModel.ts';
@@ -54,7 +56,7 @@ export interface StreetDesign { values: StreetValues; flip: Record<string, true>
 const streetDesignOf = (d: unknown): StreetDesign => {
   const x = (d && typeof d === 'object' ? d : {}) as { values?: Record<string, unknown>; flip?: Record<string, unknown>; paths?: unknown };
   return {
-    values: Object.fromEntries([...STREET_KEYS, ...TRUCK_KEYS].flatMap((k) => { const v = x.values?.[k]; return typeof v === 'number' && Number.isFinite(v) && v > 0 ? [[k, v]] : []; })),
+    values: Object.fromEntries([...STREET_KEYS, ...TRUCK_KEYS, ...CIRCLE_KEYS].flatMap((k) => { const v = x.values?.[k]; return typeof v === 'number' && Number.isFinite(v) && v > 0 ? [[k, v]] : []; })),
     flip: Object.fromEntries(Object.entries(x.flip ?? {}).filter(([, v]) => v === true)) as Record<string, true>,
     paths: x.paths !== false,
   };
@@ -200,6 +202,10 @@ export interface Doc {
   reference: RefLayer[];
   /** Confirmed access points on the site boundary (SPEC 4.4). Suggestions are not stored. */
   accessPoints: SiteAccess[];
+  /** Marks on the sides of the site with existing houses beside them: larger lots go there and taller blocks keep away (siteSides.ts). */
+  besideHouses: Pt[];
+  /** What stands round the site, read from OpenStreetMap when the person asks for it (surroundings.ts). */
+  surroundings: Surroundings | null;
   /** Open space reserved before streets and lots (SPEC 22.6): parks and greens, and the cluster style's landscape edge. Lots keep off it. */
   openSpace: ReservedOpenSpace[];
   /** The blocks the person needs (SPEC 24 step 5), and the blocks placed for them. Lots keep off those. */
@@ -298,6 +304,8 @@ export const freshDoc = (): Doc => ({
   georef: localGeoref(),
   reference: [],
   accessPoints: [],
+  besideHouses: [],
+  surroundings: null,
   openSpace: [],
   brief: [],
   planned: [],
@@ -342,6 +350,8 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.reference = Array.isArray(r.reference) ? r.reference.filter((l) => l && Array.isArray(l.polygons) && Array.isArray(l.lines) && Array.isArray(l.points)) : [];
   merged.survey = sanitiseSurveyState(r.survey);
   merged.accessPoints = sanitiseAccessPoints(r.accessPoints);
+  merged.surroundings = sanitiseSurroundings(r.surroundings);
+  merged.besideHouses = (Array.isArray(r.besideHouses) ? r.besideHouses : []).flatMap((p: Pt | null) => (p && Number.isFinite(p.x) && Number.isFinite(p.y) ? [{ x: p.x, y: p.y }] : []));
   merged.openSpace = sanitiseOpenSpace(r.openSpace);
   merged.brief = sanitiseBrief(r.brief);
   merged.planned = sanitisePlanned(r.planned);
@@ -368,7 +378,10 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
 }
 
 /** The preset ids a zone runs with unless it sets its own. */
-export const defaultPresetIds = (d: Pick<Doc, 'zoningId' | 'accessId' | 'engineeringId'>) => [d.zoningId, d.accessId, d.engineeringId].filter(Boolean);
+export const defaultPresetIds = (d: Pick<Doc, 'zoningId' | 'accessId' | 'engineeringId'> & { streetDesign?: Pick<StreetDesign, 'values'> }) => {
+  const line = d.streetDesign?.values['circle.streetline'], curb = d.streetDesign?.values['circle.curb'];
+  return [d.zoningId, d.accessId, d.engineeringId, ...(d.engineeringId && line && curb && curb < line ? [`${OWN_CIRCLE}${line}:${curb}`] : [])].filter(Boolean);
+};
 
 // ---- streets ----
 

@@ -3,7 +3,7 @@
  * Runs inside the worker; kept free of browser APIs so tests can call it.
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
-import { bounds, despike, centroid, closestOnSegment, difference, intersection, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { lineLength, bounds, despike, centroid, closestOnSegment, difference, intersection, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
@@ -34,7 +34,9 @@ import { HIERARCHY } from '../principles/hierarchy.ts';
 import { buildGraph, type NetLine } from '../principles/network.ts';
 import type { Mix } from '../principles/tod.ts';
 import { centrePlaces, neighbourhoodRule } from '../principles/centres.ts';
-import { stepMix, walkField } from '../principles/densityStep.ts';
+import { stepMix, stepMixBeside, walkField } from '../principles/densityStep.ts';
+import { distToLine } from '../principles/curvilinear.ts';
+import { housesLines } from './siteSides.ts';
 import { lotInputs, plansNeighbourhood } from './neighbourhood.ts';
 import { pathWidth } from './townParks.ts';
 import { resolve, resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
@@ -149,6 +151,8 @@ export interface PrinciplesRequest {
   tod: { coreDistance: number; edgeDistance: number; apartmentDistance?: number; coreMix: Mix; edgeMix: Mix } | null;
   /** The site is planned as a neighbourhood: the housing mix steps down from its centre, in bands by the walk to it (m). `step`: 0 even, 1 fully sorted. */
   neighbourhood?: { walk: number; step: number; parkMin: number; /** Width of the paths in its parks and round its ponds, and the longest walkway between its streets (m). */ path: number; walkway: number } | null;
+  /** Sides of the site with existing houses: land within a lot's depth of them takes the largest lots of the mix. */
+  houses?: { lines: readonly (readonly Pt[])[]; depth: number } | null;
   /** Placed by the user; used for TOD and for the walkshed and directness metrics. */
   station: Pt | null;
   massing: { design: MassingDesign; context: MassingContext };
@@ -349,6 +353,8 @@ function bridged(a: Polygon, b: Polygon, others: readonly Polygon[] = []): Polyg
   const both = intersection(offset([a], RESERVED_BRIDGE), offset([b], RESERVED_BRIDGE));
   return union([a, b], others.length ? difference(both, others) : both).map(noSpecks).sort((x, y) => polygonArea(y) - polygonArea(x));
 }
+/** Land thinner than this on average (m) is rounding, about a hundred times the resolution of the coordinates. */
+const HAIRLINE = 1e-5;
 /** A strip of street frontage this thin (half its width, m) beside a placed block is the block's, where they share at least the length below (m). Drawing tolerances. */
 const FRONT_HAIR = 0.15, FRONT_LEAST = 1;
 /** Area a join may leave apart as lattice dust (m2): a drawing tolerance, a tenth of the partition tolerance. */
@@ -359,6 +365,13 @@ const PARK_CROSSING = resolve(WALKWAY_DEFAULTS, 'design.walkway.park.crossing').
 const FEW_LOTS = 4;
 /** The most a placed block grows by taking the leftover land beside it, as a share of its size. A design setting. */
 const BLOCK_TAKES = 0.15;
+/** The same for open blocks (park, school, civic site, pond, land held for later): a block takes the shape of the land between the streets and lots round it, so only its size is held. A design setting. */
+const OPEN_TAKES = 0.6;
+/** The same for a built block taking a piece wide enough to build or plant on: a block need not be a rectangle. How much it grows, and how much less of its convex hull it may fill. Design settings. */
+const BLOCK_ODD = 0.25, BLOCK_LEG = 0.3;
+/** Half the narrowest part an open block may have (m), so it never runs out in a strip nobody can use, and the share of the land it takes that may be narrower. Design settings. */
+const OPEN_NECK = 5, OPEN_THIN = 0.12;
+const OPEN_BLOCKS: readonly string[] = ['park', 'school', 'civic', 'stormwater', 'future'];
 /** How much less of its convex hull a block may fill for taking that land. A design setting. */
 const BLOCK_SQUARE = 0.03;
 /** The same where it takes the rest of its street block, whose streets give it its shape. A design setting. */
@@ -511,10 +524,13 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   };
   /** Everything on the plan but these two pieces. */
   const othersOf = (a: Polygon, b: Polygon) => [...q.row, ...lots.map((l) => l.polygon), ...walkways.flatMap((w) => w.polygon), ...remnants.map((r) => r.polygon).filter((p) => p !== a && p !== b)];
+  const usable = (p: Polygon, land: Polygon) => { const core = offset([p], -OPEN_NECK); return core.length === 1 && totalArea(intersection(offset(core, OPEN_NECK * 1.05), [land])) >= polygonArea(land) * (1 - OPEN_THIN); };
+  const usableLand = (p: Polygon) => usable(p, p);
   const joinBlock = (land: Polygon, most: number, less = BLOCK_SQUARE): boolean => beside(land).some((x) => {
     const u = bridged(x.polygon, land, othersOf(x.polygon, land)), whole = u[0];
     if (!whole || totalArea(u.slice(1)) > RESERVED_LOSS || whole.holes.length > x.polygon.holes.length) return false;
-    if (polygonArea(whole) > asked.get(x)! * most || fullness(whole) < fullness(x.polygon) - less) return false;
+    if (x.use && OPEN_BLOCKS.includes(x.use)) { if (polygonArea(whole) > asked.get(x)! * Math.max(most, 1 + OPEN_TAKES) || !usable(whole, land)) return false; }
+    else if (polygonArea(whole) > asked.get(x)! * most || fullness(whole) < fullness(x.polygon) - less) return false;
     x.polygon = whole;
     return true;
   });
@@ -541,7 +557,8 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     return { typologies: q.typologies.map((t) => { const v = ask.get(t.id); return { ...t, share: v === undefined ? 0 : v === null ? Math.max(0, holds - named) : v }; }), mixBasis: (m.basis === 'frontage' ? 'frontage' : 'units') as MixBasis };
   };
   // Around a centre the mix steps down with the walk to it. The bands keep the shares of the whole site between them.
-  const nb = !todOn && pr?.neighbourhood ? pr.neighbourhood : null, stepped = nb ? lotJobs.filter((j) => !j.rows && !ownMix(j) && !q.ownMix) : [];
+  // Land beside existing houses is a band of its own, the last, and takes the largest lots. A row is read at its street front, a lot's depth in.
+  const nb = !todOn && pr?.neighbourhood ? pr.neighbourhood : null, byHouses = !todOn && pr?.houses?.lines.length ? pr.houses : null, stepped = nb || byHouses ? lotJobs.filter((j) => !j.rows && !ownMix(j) && !q.ownMix) : [];
   const middles = nb && stepped.length ? centrePlaces(remnants, nb.parkMin).map((c) => c.at) : [];
   // Each square of land is in the band of the walk from its middle.
   const cellOf = (p: Pt) => ({ i: Math.round(p.x / BAND_CELL), j: Math.round(p.y / BAND_CELL) }), cells = new Map<string, number>();
@@ -549,18 +566,20 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   const bandAt = (p: Pt): number => {
     const { i, j } = cellOf(p), k = `${i},${j}`, had = cells.get(k);
     if (had !== undefined) return had;
-    const d = walkFrom!({ x: i * BAND_CELL, y: j * BAND_CELL }), band = d <= nb!.walk / 2 ? 0 : d <= nb!.walk ? 1 : 2;
+    const at = { x: i * BAND_CELL, y: j * BAND_CELL }, d = walkFrom ? walkFrom(at) : Infinity;
+    const band = byHouses?.lines.some((l) => distToLine(at, l) <= byHouses.depth + BAND_CELL / 2) ? 3 : !nb || !walkFrom ? 0 : d <= nb.walk / 2 ? 0 : d <= nb.walk ? 1 : 2;
     cells.set(k, band);
     return band;
   };
   const bandsFor = (jobs: readonly BlockJob[], rules: LoadedRuleset): Partial<Pick<LotInput, 'bands'>> => {
-    if (!walkFrom || !jobs.every((j) => stepped.includes(j))) return {};
+    if ((!walkFrom && !byHouses) || !jobs.every((j) => stepped.includes(j))) return {};
     const types = inZones(rules, q.typologies).filter((t) => t.share > 0), fronts = types.map((t) => t.targetFrontage ?? resolveIfApplicable(rules, 'lot.frontage.min', lotInputs(t))?.value ?? 0);
     if (types.length < 2 || fronts.some((f) => !(f > 0))) return {};
-    const areas = [0, 0, 0];
+    const areas = byHouses ? [0, 0, 0, 0] : [0, 0, 0];
     for (const j of jobs) { const b = bounds(j.polygon.outer), lo = cellOf(pt(b.minX, b.minY)), hi = cellOf(pt(b.maxX, b.maxY)); for (let x = lo.i; x <= hi.i; x++) for (let y = lo.j; y <= hi.j; y++) { const p = pt(x * BAND_CELL, y * BAND_CELL); if (pointInPolygon(p, j.polygon)) areas[bandAt(p)]!++; } }
     // The step works in homes: a mix by street front is turned into homes and back. Whole percents, so a street moved a little cuts only the blocks it touches again.
-    const byFront = q.mixBasis === 'frontage', steps = stepMix(types.map((t, k) => ({ id: t.id, share: byFront ? t.share / fronts[k]! : t.share, front: fronts[k]! })), areas, nb!.step);
+    const byFront = q.mixBasis === 'frontage', homes = types.map((t, k) => ({ id: t.id, share: byFront ? t.share / fronts[k]! : t.share, front: fronts[k]! })), step = nb?.step ?? 0;
+    const steps = byHouses ? stepMixBeside(homes, areas.slice(0, 3), areas[3]!, step) : stepMix(homes, areas, step);
     const mixes = steps.map((m) => { const v = types.map((t, k) => m[t.id]! * (byFront ? fronts[k]! : 1)), all = v.reduce((a, b) => a + b, 0); return Object.fromEntries(types.map((t, k) => [t.id, Math.round((100 * v[k]!) / all) / 100])); });
     return { bands: { of: bandAt, mixes } };
   };
@@ -706,7 +725,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   // share, while the block stays one plain shape and near the size asked for: a strip beside the apartments is more of
   // the apartment block, not land left over (SPEC Phase 17).
   for (const r of [...remnants].filter((x) => !x.planned && (!x.use || x.reason === OPEN_SPACE_CANDIDATE)).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon))) {
-    if (joinBlock(r.polygon, 1 + BLOCK_TAKES)) remnants.splice(remnants.indexOf(r), 1);
+    if (joinBlock(r.polygon, 1 + BLOCK_TAKES) || (usableLand(r.polygon) && joinBlock(r.polygon, 1 + BLOCK_ODD, BLOCK_LEG))) remnants.splice(remnants.indexOf(r), 1);
   }
   /** Where the public walkways across the blocks end at a placed block. */
   const walkEnds = (block: Polygon) => walkways.flatMap((w) => intersection(offset(w.polygon, 0.2), [block]).filter((c) => polygonArea(c) > 0.05).map((c) => centroid(c.outer)));
@@ -755,6 +774,8 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   };
   // Joining pieces to a placed block can leave its outline running out along a line and straight back: no land, but no line cuts it cleanly.
   for (const r of remnants) if (r.planned) r.polygon = despike(r.polygon);
+  // What coordinate rounding leaves between a block and its lots is a line, not land: it can ring a whole block and still have no area.
+  for (let i = remnants.length - 1; i >= 0; i--) { const { outer, holes } = remnants[i]!.polygon; if (polygonArea(remnants[i]!.polygon) < HAIRLINE * [outer, ...holes].reduce((l, r) => l + lineLength([...r, r[0]!]), 0)) remnants.splice(i, 1); }
   /** Side by side, by their extents: a coarse test for the lots beside a block. */
   const touching = (a: Polygon, b: Polygon) => { const p = bounds(a.outer), q2 = bounds(b.outer); return p.minX < q2.maxX + 1 && p.maxX > q2.minX - 1 && p.minY < q2.maxY + 1 && p.maxY > q2.minY - 1; };
   // What each placed block holds. A mixed use block is laid out here, and its layout gives what the person left blank.
@@ -1063,6 +1084,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
     ],
     tod: p.tod.on ? { coreDistance: p.tod.coreDistance, edgeDistance: p.tod.edgeDistance, apartmentDistance: p.tod.apartmentDistance ?? undefined, coreMix: p.tod.coreMix, edgeMix: p.tod.edgeMix } : null,
     neighbourhood: plansNeighbourhood(doc) ? { walk: neighbourhoodRule('walk').value, step: neighbourhoodRule('step').value / 100, parkMin: neighbourhoodRule('park.min').value, path: pathWidth(projectTown(doc)), walkway: resolve(WALKWAY_DEFAULTS, drawnAsNeighbourhood(doc) ? 'design.walkway.link.maxRun' : 'design.walkway.maxRun').value } : null,
+    houses: doc.besideHouses.length ? { lines: housesLines(doc), depth: designLotDepth(doc.lotMix.typologies, DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity) } : null,
     station: p.tod.station,
     massing: { design: { floorToFloor: p.massing.floorToFloor, efficiency: p.massing.efficiency, averageUnitArea: p.massing.averageUnitArea }, context: ctx },
     maxBlockLength: blockLimit(doc),

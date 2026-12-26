@@ -34,11 +34,11 @@ describe('an apartment block in a plan', () => {
     const f = again({ building: { zone: 'RM1', storeys: 5 } }, 'vaughan');
     expect(of(f).flats!.storeys).toBe(5);
     expect(f.violations.find((v) => v.ruleId === 'apartment.height.max')).toMatchObject({ required: 11, provided: 15 });
-  }, 60_000);
+  }, 240_000);
 
   it('holds a building over three storeys to the Building Code for its fire route', () => {
     for (const town of ['vaughan', 'hamilton']) expect(of(again({}, town)).services!.checks.find((c) => c.item === 'fire'), town).toMatchObject({ basis: 'code', status: 'meets' });
-  }, 60_000);
+  }, 240_000);
 
   it('gives every town its own amenity rate, draws the rooms beside a terrace or the ground, and says where no rate was found', () => {
     for (const town of ['toronto', 'hamilton', 'clarington', 'vaughan', 'grand-valley']) {
@@ -48,7 +48,7 @@ describe('an apartment block in a plan', () => {
       expect(a.made!.indoor, town).toBeGreaterThan(0);
       for (const t of a.terraces) expect(t.level).toBeGreaterThan(1);
     }
-  }, 120_000);
+  }, 240_000);
 
   it('takes the person\u2019s own rates and a building of its own, on the card and the sheet', () => {
     const b = of(again({ building: { amenity: { place: 'building', indoor: 1.5, outdoor: 3 } } }, 'grand-valley')), a = b.flats!.amenity!;

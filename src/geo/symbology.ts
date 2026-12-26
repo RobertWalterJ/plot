@@ -44,7 +44,7 @@ export const LAND_USE_COLOURS: Readonly<Record<string, { label: string; fill: st
   park: { label: 'Park', fill: OPEN_SPACE_COLOUR }, landscape: { label: 'Landscape', fill: OPEN_SPACE_COLOUR }, conservation: { label: 'Natural area', fill: '#3f7d58' }, walkway: { label: 'Walkway', fill: '#e3d3a8' },
   commercial: { label: 'Shops', fill: '#cc5e86' }, mixed_use: { label: 'Mixed use', fill: '#ac4d5b' }, apartment: { label: 'Apartments', fill: '#8c3b30' },
   condo_townhouse: { label: 'Condominium townhouses', fill: '#d9722a' }, back_to_back_townhouse: { label: 'Back-to-back townhouses', fill: '#c2622c' }, stacked_townhouse: { label: 'Stacked townhouses', fill: '#ab512e' },
-  school: { label: 'School', fill: '#5a9bd5' }, stormwater: { label: 'Stormwater pond', fill: '#a4d8d0' }, future: { label: 'Future phase', fill: '#f8f8f6' }, undecided: { label: 'Decide later', fill: '#f8f8f6' },
+  school: { label: 'School', fill: '#5a9bd5' }, civic: { label: 'Civic site', fill: '#62a3b3' }, stormwater: { label: 'Stormwater pond', fill: '#a4d8d0' }, future: { label: 'Future phase', fill: '#f8f8f6' }, undecided: { label: 'Decide later', fill: '#f8f8f6' },
 };
 
 /** Apartment tier colour by tier index from the ground up: the apartment fill mixed toward ink, 12 percent a tier, as in the app. */

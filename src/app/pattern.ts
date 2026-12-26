@@ -15,6 +15,8 @@ import { DEFAULTS } from './defaults.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { LANE_CLASSES } from './rulesets.ts';
 import { neighbourhoodAsks, neighbourhoodBrief, streetLoad, volumeLimit, VOLUMES } from './neighbourhood.ts';
+import { housesLines } from './siteSides.ts';
+import { likelyOutlet } from './surroundings.ts';
 import { neighbourhoodRule } from '../principles/centres.ts';
 import { BLOCK_LABELS, keepParking, plannedFrom, shopSupport, type BriefItem, type PlannedBlock } from './brief.ts';
 import { PPU_CATEGORY } from './yieldRun.ts';
@@ -148,7 +150,7 @@ export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: st
   const street = (taken: readonly Polygon[]): StreetedSite => ({
     site, bulbRadius: bulb, lotDepth: designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity),
     streets: doc.streets.map((s, i) => ({ points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, width: widths[i]!, main: widths[i] === wide, court: !!s.culDeSac })),
-    ...(doc.levels?.low ? { low: doc.levels.low } : {}),
+    ...lowGround(doc), houses: housesLines(doc),
     accessPoints: solverAccess(doc.accessPoints ?? [], doc.boundary), taken: [...reserved.filter((o) => o.use !== 'conservation').map((o) => o.p), ...kept.map((k) => polygon([...k.ring])), ...constraintInputs(doc.survey).holes, ...taken], parks: reserved.filter((o) => o.use === 'park').map((o) => o.p),
   });
   const isOpen = (a: BlockAsk) => OPEN_USES.includes(a.use), gap = style?.cluster.groupGap ?? 0;
@@ -170,7 +172,13 @@ export function blocksOnStreets(doc: ProposeDoc, rules: LoadedRuleset, only?: st
   return { planned: keepParking(doc.planned ?? [], [...kept, ...plannedFrom(r.placed, () => newId('p'))]), notes: missedNote(r.missed) };
 }
 
-export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres'>> & {
+/** Where ponds go: low ground where there is a survey, else toward the stream the site most likely drains to. */
+const lowGround = (doc: ProposeDoc): { low?: readonly Pt[] } => {
+  const outlet = doc.levels ? null : likelyOutlet(doc.boundary, doc.surroundings);
+  return doc.levels?.low ? { low: doc.levels.low } : outlet ? { low: [outlet.at] } : {};
+};
+
+export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres' | 'besideHouses' | 'surroundings'>> & {
   /** The existing ground, where there is a survey (siteGround.ts). */
   levels?: StreetGround;
 };
@@ -228,12 +236,17 @@ export function curvedStreets(
     ...(noBuild.length ? { noBuild } : {}),
     ...(asks.length ? { blocks: asks } : {}),
     ...(load ? { load: { ...load, ...(link ? { link: { roadClass: link.roadClass, from: neighbourhoodRule('street.link').value } } : {}) }, ...(link ? { link } : {}) } : {}),
-    ...(doc.levels ? { ground: doc.levels } : {}),
+    ...(doc.levels ? { ground: doc.levels } : {}), ...lowGround(doc),
+    houses: housesLines(doc),
     conservationAccessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth,
   });
   const made: ReservedOpenSpace[] = r.openSpace.slice(reserved.length).map((o) => ({ id: newId('o'), ring: o.polygon.outer, use: o.use, source: 'style' }));
-  const notes = bulb || layout.style === 'grid' ? [...r.notes] : [...r.notes, 'No turning circle standard is loaded, so court ends stay square.'];
+  const notes = bulb || layout.style === 'grid' ? [...r.notes] : [...r.notes, 'No turning circle size was found for this municipality, so cul-de-sacs end square, with no room for a truck to turn, and short ones are not tried. Ask its engineering department and enter the size above.'];
+  const policy = rules.rules.get('road.culdesac.policy')?.rule, courts = r.centrelines.filter((c) => c.culDeSac).length;
+  if (policy && courts) notes.push(`This layout has ${courts} cul-de-sac${courts === 1 ? '' : 's'}. ${policy.citation.text} (${policy.citation.document}, ${policy.citation.clause}). Try the Grid layout, or be ready to explain the choice.`);
   // Toronto's local street standard stops at 20 m, the least its road classification gives a collector.
+  const outlet = doc.levels ? null : likelyOutlet(doc.boundary, doc.surroundings);
+  if (outlet && (r.blocks ?? []).some((b) => b.use === 'stormwater')) notes.push(`No ground levels are loaded, so the stormwater pond is placed toward ${outlet.name ?? 'the nearest stream on the map'}. Import a topographic survey to confirm which way the land drains.`);
   if (r.traffic && r.traffic.busiest > volumeLimit('local').value && !/collector/.test(collector.roadClass)) notes.push(`The busiest street would carry about ${Math.round(r.traffic.busiest / 100) * 100} vehicles a day, which makes it a collector. This street standard has none, so it is drawn ${cw} m wide; Toronto's collectors are ${resolve(VOLUMES, 'road.row.collector.min').value} to ${resolve(VOLUMES, 'road.row.collector.max').value} m, and the municipality sets the width.`);
   // More than a collector carries at one way in: the site needs another, or an arterial road, which is the municipality's to plan.
   if (r.traffic && r.traffic.entry > volumeLimit('collector').value) notes.push(`The homes would send about ${Math.round(r.traffic.entry / 100) * 100} vehicles a day through one way in, more than a collector carries (${volumeLimit('collector').value}). Add ways in, or plan an arterial road with the municipality.`);

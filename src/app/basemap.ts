@@ -91,8 +91,11 @@ export function drawBasemap(g: CanvasRenderingContext2D, tiles: readonly PlacedT
     const e = entryFor(t.url);
     if (e.state !== 'ready') continue;
     const m = tileMatrix(t.affine, view);
-    g.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+    // On top of the canvas's own scale, which is over 1 on a high-resolution screen.
+    g.save();
+    g.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
     g.drawImage(e.img, 0, 0);
+    g.restore();
   }
   g.restore();
 }

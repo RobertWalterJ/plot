@@ -44,7 +44,7 @@ export interface PlannedBlock { id: string; item: string; use: BlockUse; ring: R
 
 export const BLOCK_LABELS: Record<BlockUse, string> = {
   commercial: 'Shops', mixed_use: 'Mixed use', apartment: 'Apartments', stacked_townhouse: 'Stacked townhouses', back_to_back_townhouse: 'Back-to-back townhouses',
-  condo_townhouse: 'Condominium townhouses', park: 'Park', school: 'School', stormwater: 'Stormwater pond', future: 'Future phase', undecided: 'Decide later',
+  condo_townhouse: 'Condominium townhouses', park: 'Park', school: 'School', civic: 'Civic site', stormwater: 'Stormwater pond', future: 'Future phase', undecided: 'Decide later',
 };
 /** Uses with homes in them. */
 export const HOME_USES: readonly BlockUse[] = ['mixed_use', 'apartment', 'stacked_townhouse', 'back_to_back_townhouse', 'condo_townhouse'];
@@ -53,7 +53,7 @@ export const SHOP_USES: readonly BlockUse[] = ['commercial', 'mixed_use'];
 export const SHOP_FLOOR_USES: readonly BlockUse[] = [...SHOP_USES, 'apartment'];
 
 const RULES = loadRuleset(data);
-const SIZE: Partial<Record<BlockUse, string>> = { commercial: 'commercial', mixed_use: 'mixedUse', apartment: 'apartment', stacked_townhouse: 'townhouse', back_to_back_townhouse: 'townhouse', condo_townhouse: 'townhouse', park: 'park', school: 'school', future: 'other', undecided: 'other' };
+const SIZE: Partial<Record<BlockUse, string>> = { commercial: 'commercial', mixed_use: 'mixedUse', apartment: 'apartment', stacked_townhouse: 'townhouse', back_to_back_townhouse: 'townhouse', condo_townhouse: 'townhouse', park: 'park', school: 'school', civic: 'civic', future: 'other', undecided: 'other' };
 
 /** The site a school is proposed at: area (ha) or frontage (m). */
 const school = (level: SchoolLevel, k: 'area' | 'frontage') => serviceRules().value[`school.${level}.${k}`];

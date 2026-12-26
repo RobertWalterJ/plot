@@ -393,8 +393,12 @@ export interface CurvilinearInput {
   accessPoints?: readonly AccessPoint[];
   /** Design choice: the deepest lot (m). Given, land along the site edge within it of a street counts as served, as the lots run back to the boundary. */
   maxLotDepth?: number;
+  /** Where ponds go for want of ground levels, such as beside a stream on the map. */
+  low?: readonly Pt[];
   /** The existing ground, where there is a topographic survey: streets steeper than their class allows cost a network, and ponds go low (SPEC Phase 16). */
   ground?: StreetGround;
+  /** Sides of the site with existing houses beside them: tall and busy blocks keep away. */
+  houses?: readonly (readonly Pt[])[];
 }
 
 /**

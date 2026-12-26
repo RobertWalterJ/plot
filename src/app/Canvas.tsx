@@ -14,10 +14,10 @@ import { drawAccessPoints, drawLotLineRoles } from './drawAccess.ts';
 import { centreName, planCentres, walkAreas } from './centres.ts';
 import { plansNeighbourhood } from './neighbourhood.ts';
 import { centrePlaces, neighbourhoodRule } from '../principles/centres.ts';
-import { drawWalkArea } from './drawCentres.ts';
+import { drawHousesBeside, drawWalkArea } from './drawCentres.ts';
 import { parkHa, planParks } from './parksPlan.ts';
 import { snapToGraph } from '../principles/network.ts';
-import { suggestAccess } from './access.ts';
+import { suggestAccess, keptLand } from './access.ts';
 import { effectiveChoice } from '../survey/state.ts';
 import { drawDrawing } from './drawDrawing.ts';
 import { useFormalSheet } from './useSheet.ts';
@@ -38,6 +38,9 @@ import { drawingSegments, measureSnap, ringSegments, type MeasureSnap, type Meas
 import { gridStepFor, snapPoint, type SnapResult } from './snap.ts';
 import { boundsFit, fitInsets, resolveLotColour, useStore } from './store.ts';
 import { colours } from './theme.ts';
+import { housesLines } from './siteSides.ts';
+import { drawSurroundings } from './drawSurroundings.ts';
+import { pointInPolygon } from '../geometry/index.ts';
 import { useUi } from './uiStore.ts';
 import { viewById } from './views.ts';
 
@@ -130,6 +133,7 @@ export function Canvas() {
   const gis = useStore((s) => s.gis);
   const placeMap = useStore((s) => s.placeMap);
   const basemap = useUi((s) => s.basemap);
+  const showSurroundings = useUi((s) => s.showSurroundings);
   const showReference = useUi((s) => s.showReference);
   const surveyShow = useUi((s) => s.surveyShow);
   const surveyFocus = useUi((s) => s.surveyFocus);
@@ -142,7 +146,7 @@ export function Canvas() {
   const RED = KC.red, INK = KC.ink, BG = KC.bg;
   // Suggestions are drawn only while the Access points section is open (SPEC 4.4).
   const accessOpen = useUi((s) => !!s.more.access);
-  const accessSuggestions = useMemo(() => (accessOpen ? suggestAccess(doc.boundary, doc.reference, doc.survey, doc.accessPoints) : []), [accessOpen, doc.boundary, doc.reference, doc.survey, doc.accessPoints]);
+  const accessSuggestions = useMemo(() => (accessOpen ? suggestAccess(doc.boundary, doc.reference, doc.survey, doc.accessPoints, doc.surroundings, keptLand(doc.openSpace)) : []), [accessOpen, doc.boundary, doc.reference, doc.survey, doc.accessPoints, doc.surroundings, doc.openSpace]);
   const selectedLot = subMode && selection.lot ? sub.fabric?.lots.find((l) => l.id === selection.lot) : undefined;
   const ring = live ?? doc.boundary;
   const layout = subMode ? null : gen.result?.options[optionIndex] ?? null;
@@ -232,6 +236,7 @@ export function Canvas() {
   const showWalkArea = useUi((s) => s.showWalkArea);
   const centres = useMemo(() => (step >= 3 && !sub.fabricStale ? planCentres(doc, sub.roads, sub.fabric) : null), [step, doc, sub.roads, sub.fabric, sub.fabricStale]);
   const marks = useMemo(() => centres?.centres ?? (step >= 3 && sub.fabricStale && plansNeighbourhood(doc) ? centrePlaces(doc.planned.map((p) => ({ use: p.use, polygon: { outer: p.ring, holes: [] } })), neighbourhoodRule('park.min').value) : []), [centres, step, doc, sub.fabricStale]);
+  const sides = useMemo(() => housesLines({ boundary: ring, besideHouses: doc.besideHouses }), [ring, doc.besideHouses]);
   const walkLines = useMemo(() => (centres && showWalkArea ? walkAreas(centres) : []), [centres, showWalkArea]);
   const showGreenRoute = useUi((s) => s.showGreenRoute), parks = useMemo(() => (step >= 3 && !sub.fabricStale ? planParks(doc, sub.roads, sub.fabric) : null), [step, doc, sub.roads, sub.fabric, sub.fabricStale]);
   // Solid where the route has a path of its own beside the street.
@@ -400,6 +405,7 @@ export function Canvas() {
               sceneFunc={(ctx) => {
                 const g = (ctx as unknown as { _context: CanvasRenderingContext2D })._context;
                 const scene: SubScene | null = subMode ? {
+                  overMap: basemap.on && isGeoreferenced(doc.georef), marks: marks.map((c) => c.at),
                   w: viewport.w, h: viewport.h,
                   blocks: blocks.map((b) => ({ id: b.id, polygon: b.geometry, program: b.program?.kind, name: b.name })),
                   lots: sub.fabric?.lots ?? [],
@@ -441,8 +447,10 @@ export function Canvas() {
                 const chosen = chooseBasemap(basemap);
                 const mapOn = (basemap.on || !!placeMap) && isGeoreferenced(geo) && !!chosen.choice;
                 if (mapOn) drawBasemap(g, visibleTiles(geo, view, viewport.w, viewport.h, chosen.choice!), view, basemap.opacity);
+                const around = placeMap || sheetDrawing || !showSurroundings ? null : doc.surroundings;
+                if (around) { if (!mapOn) { g.fillStyle = KC.bg; g.fillRect(0, 0, viewport.w, viewport.h); } drawSurroundings(g, around, view, mapOn); }
                 drawScene({
-                  g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing || sheetDrawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, underMap: mapOn, showEdgeLabels: !drawing && !sheetDrawing, edgeLabelFilter: showEdgeDims || step === 1 ? undefined : (i) => i === hoverEdge || i === selection.edge, avoid: subMode ? streets.map((x) => x.points) : undefined,
+                  g, w: viewport.w, h: viewport.h, view, gridOn, ring: drawing || sheetDrawing ? [] : ring, layout: drawing ? null : layout, violatedIds: violated, underMap: mapOn || !!around, showEdgeLabels: !drawing && !sheetDrawing, edgeLabelFilter: showEdgeDims || step === 1 ? undefined : (i) => i === hoverEdge || i === selection.edge, avoid: subMode ? streets.map((x) => x.points) : undefined,
                   overlay: scene || activeView.draw || sheetDrawing || terrainOverlay ? (c) => {
                     if (scene && !activeView.replaces) drawSubdivision(c, scene, view);
                     if (terrainOverlay && !activeView.replaces) drawTerrain(c, terrain.result!, view, terrainView);
@@ -461,6 +469,7 @@ export function Canvas() {
                   } : undefined,
                   selectedStall: selection.stall,
                 });
+                if (sides.length && !drawing && !around) drawHousesBeside(g, sides, (m, n) => !pointInPolygon({ x: m.x + n.x, y: m.y + n.y }, { outer: ring, holes: [] }), view, colours().ink, colours().bg);
                 if (walkLines.length && !gis && !drawing && !sheetDrawing) drawWalkArea(g, walkLines, view, '#2f8f5b');
                 if (showReference && !gis) drawReference(g, doc.reference, view);
                 if (!gis && !drawing && !sheetDrawing && (doc.accessPoints.length || accessSuggestions.length)) drawAccessPoints(g, doc.accessPoints, accessSuggestions, view, { ink: INK, accent: RED, bg: BG });

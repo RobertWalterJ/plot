@@ -63,7 +63,7 @@ export function parksOfPlan(doc: ParksDoc, fabric: FabricResult, roads: Pick<Roa
   }
   const placed = fabric.placed ?? [], shops = placed.filter((b) => SHOP_USES.includes(b.use as never)), of = (use: string, name: string): RouteStop[] => { const all = placed.filter((b) => b.use === use); return all.map((b, i) => ({ id: b.id, label: all.length > 1 ? `${name} ${i + 1}` : name, polygon: b.polygon })); };
   const stops: RouteStop[] = [
-    ...parks.map((p, i) => ({ id: `park-${i}`, label: parks.length > 1 ? `Park ${i + 1}` : 'The park', polygon: p.polygon })), ...of('stormwater', 'Stormwater pond'), ...of('school', 'School'),
+    ...parks.map((p, i) => ({ id: `park-${i}`, label: parks.length > 1 ? `Park ${i + 1}` : 'The park', polygon: p.polygon })), ...of('stormwater', 'Stormwater pond'), ...of('school', 'School'), ...of('civic', 'Civic site'),
     ...(shops[0] ? [{ id: 'centre', label: 'The centre', polygon: shops[0].polygon }] : []),
     ...doc.accessPoints.filter((a) => a.movement === 'pedestrian').map((a, i) => ({ id: a.id, label: `Pedestrian access ${i + 1}`, at: a.at })),
   ];

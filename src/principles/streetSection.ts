@@ -35,7 +35,10 @@ export type StreetKey = (typeof STREET_KEYS)[number];
 /** Facts of the trucks no municipality was found to give: blank until the person enters them (m). */
 export const TRUCK_KEYS = ['fire.wheelbase', 'fire.front', 'waste.wheelbase', 'waste.front'] as const;
 export type TruckKey = (typeof TRUCK_KEYS)[number];
-export type StreetValues = Partial<Record<StreetKey | TruckKey, number>>;
+/** The turning circle at the end of a cul-de-sac, where the municipality's standards give none: radius to the street line and to the curb (m). */
+export const CIRCLE_KEYS = ['circle.streetline', 'circle.curb'] as const;
+export type CircleKey = (typeof CIRCLE_KEYS)[number];
+export type StreetValues = Partial<Record<StreetKey | TruckKey | CircleKey, number>>;
 export interface StreetRules { value: Record<StreetKey, number>; source: Record<StreetKey, { text: string; url?: string; basis: 'guideline' | 'set' | 'suggestion' }> }
 
 const suggested = (k: string, inputs: Record<string, number> = {}) => resolveIfApplicable(STREET_DEFAULTS, `design.street.${k}`, inputs)!.value;

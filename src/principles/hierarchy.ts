@@ -22,7 +22,7 @@ import type { SlopeChoice } from './presets.ts';
 import { slopeCost, streetGrade } from './streetGrade.ts';
 import { classByTraffic, type StreetLoad, type StreetTraffic } from './streetClasses.ts';
 import { isLarge, mergeCells, placeBlocks, type BlockAsk, type BlockSite, type PlacedBlock } from './blocks.ts';
-import { bounds, bufferLine, difference, intersection, labelPoint, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { bounds, bufferLine, difference, intersection, labelPoint, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
 import type { Centreline } from '../generators/roads/index.ts';
@@ -31,7 +31,7 @@ import {
   type AccessPoint, type CurvilinearInput, type LinedSite, type Placed, type Proposal, type ClassSpec,
 } from './curvilinear.ts';
 import { accessGate, isEntry } from './boundary.ts';
-import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, roadRank, type Entry } from './mainStreets.ts';
+import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, intoDeepLand, roadRank, type Entry } from './mainStreets.ts';
 import { checkNetwork } from '../generators/roads/networkCheck.ts';
 import { settleCorners } from './corners.ts';
 import { proposeConservation, stationsOf, withoutHoles } from './conservation.ts';
@@ -83,6 +83,8 @@ export interface StreetLayoutInput extends CurvilinearInput {
   cluster?: ClusterStyle;
   /** No-build land (the survey's limit-line areas, the person's own open space): no street enters it, in any style, and lots back onto it. */
   noBuild?: readonly Polygon[];
+  /** The site is what is left beside no-build land, whose mapped edge is ragged: streets along it are eased (set by aroundNoBuild). */
+  ragged?: boolean;
   /** Natural features kept whole (the survey's respected regions); the cluster style keeps its nodes off them. */
   features?: readonly Polygon[];
   /** Design default: frontage or walkway width a conservation block needs for access (m; OpenSpaceParams.conservationAccessWidth). */
@@ -109,6 +111,12 @@ export interface StreetLayout extends Proposal {
 export const HIERARCHY = {
   /** Station step along a parent street when looking for crescent legs (m). */
   station: 4,
+  /** How far a street beside a ragged edge may stray from it to run straight, as a share of a lot depth. */
+  ease: 0.15,
+  /** An edge within this of the site's long axis runs along it (radians): the axis is searched in whole degrees. */
+  alongEdge: Math.PI / 90,
+  /** Share of the lengthwise edges that must agree for the property lines to set the grid's direction. */
+  edgesAgree: 0.5,
   /** An access point within this of a part's edge is on it (m): a drawing tolerance. */
   onEdge: 0.5,
   /** Leg positions tried inward from each end of a run of good band, over one court spacing. */
@@ -305,14 +313,17 @@ export interface StreetedSite {
   taken: readonly Polygon[];
   parks: readonly Polygon[];
   low?: readonly Pt[] | undefined;
+  /** Sides of the site with existing houses beside them. */
+  houses?: readonly (readonly Pt[])[];
 }
 
-const lowOf = (input: Pick<CurvilinearInput, 'ground'>) => (input.ground?.low?.length ? { low: input.ground.low } : {});
+/** What the site's edges and ground say about where blocks go: low ground for ponds, existing houses to keep clear of. */
+const lowOf = (input: Pick<CurvilinearInput, 'ground' | 'houses' | 'low'>) => ({ ...(input.low?.length ? { low: input.low } : input.ground?.low?.length ? { low: input.ground.low } : {}), ...(input.houses?.length ? { houses: input.houses } : {}) });
 
 function landBetween(g: StreetedSite): BlockSite {
   const streets = g.streets.map((s) => ({ ...s, line: filletPolyline([...s.points], s.corner) }));
   const row = union(streets.flatMap((s) => [...bufferLine(s.line, s.width / 2), ...(s.court && g.bulbRadius > 0 ? [circlePolygon(alongLine(s.line, lineLength(s.line) - g.bulbRadius).at, g.bulbRadius, 0.5)] : [])]));
-  return { site: g.site, streets, entries: byClass(g), free: difference([g.site], [...row, ...g.taken]), parks: g.parks, lotDepth: g.lotDepth, ...(g.low?.length ? { low: g.low } : {}) };
+  return { site: g.site, streets, entries: byClass(g), free: difference([g.site], [...row, ...g.taken]), parks: g.parks, lotDepth: g.lotDepth, ...(g.low?.length ? { low: g.low } : {}), ...(g.houses?.length ? { houses: g.houses } : {}) };
 }
 
 /** The ways in, the highest class of outside road first. */
@@ -334,7 +345,7 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
   const spec = (c: Centreline) => (c.roadClass === input.collector.roadClass ? input.collector : c.roadClass === input.link?.roadClass ? input.link : input.local);
   /** The land between the streets of a layout, and the streets. */
   const between = (r: StreetLayout, placed: readonly PlacedBlock[]): BlockSite => landBetween({
-    site, bulbRadius: input.bulbRadius, lotDepth: d, low: input.ground?.low, accessPoints: input.accessPoints,
+    site, bulbRadius: input.bulbRadius, lotDepth: d, ...lowOf(input), accessPoints: input.accessPoints,
     streets: r.centrelines.map((c) => ({ points: c.points, corner: c.corner ?? 0, width: spec(c).width, main: c.roadClass === input.collector.roadClass, court: !!c.culDeSac })),
     taken: [...r.openSpace.map((o) => o.polygon), ...placed.map((b) => b.polygon)], parks: [...reserved, ...placed.filter((b) => b.use === 'park').map((b) => b.polygon)],
   });
@@ -371,7 +382,7 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
       const streets = main.map((m) => ({ line: m.shape, width: m.width, main: true }));
       const big = placeBlocks({ site, streets, entries, free: difference([site], union(main.flatMap((m) => bufferLine(m.shape, m.width / 2)))), parks: reserved, lotDepth: d, ...lowOf(input) }, first);
       placed.push(...big.placed); missed.push(...big.missed);
-      r = proposeStreetLayout({ ...input, ...(placed.length ? { main, placed: placed.map((b) => b.polygon), lined: placed.filter((b) => asks.some((a) => a.item === b.item && a.core) && OPEN_USES.includes(b.use)).map((b) => b.polygon) } : {}) });
+      r = proposeStreetLayout({ ...input, ...(placed.length ? { main, placed: placed.map((b) => b.polygon), lined: placed.filter((b) => (asks.some((a) => a.item === b.item && a.core) && OPEN_USES.includes(b.use)) || b.use === 'school').map((b) => b.polygon) } : {}) });
     }
     const small = placeBlocks(between(r, placed), rest);
     return { r, placed: [...placed, ...small.placed], missed: [...missed, ...small.missed] };
@@ -426,7 +437,7 @@ function centreInGreen({ blocks: asks = [], ...input }: StreetLayoutInput): Stre
     const r = own.length ? proposeStreetLayout({ ...input, main: [spine], placed: own }) : alone;
     // The style's open land runs partway under the streets: what is free is the part between them.
     const land = landBetween({
-      site, bulbRadius: input.bulbRadius, lotDepth: d, low: input.ground?.low, taken: own, parks: reserved,
+      site, bulbRadius: input.bulbRadius, lotDepth: d, ...lowOf(input), taken: own, parks: reserved,
       streets: r.centrelines.map((c) => { const m = c.roadClass === input.collector.roadClass; return { points: c.points, corner: c.corner ?? 0, width: (m ? input.collector : input.local).width, main: m, court: !!c.culDeSac }; }),
     });
     const open = intersection(land.free, r.openSpace.filter((o) => o.use === 'conservation').map((o) => o.polygon));
@@ -459,8 +470,10 @@ function withoutStreetsIn(lines: readonly Centreline[], block: Polygon, half: nu
  * edge. A street across no-build land is a decision for the person (SPEC 21.12), so it is never drawn, only named.
  */
 function aroundNoBuild({ noBuild, blocks: asks = [], ...input }: StreetLayoutInput): StreetLayout {
-  const reserved = input.reserved ?? [], least = input.lotDepth ** 2;
-  const parts = difference([input.site], noBuild ?? []).filter((p) => polygonArea(p) >= least).sort((a, b) => polygonArea(b) - polygonArea(a));
+  const reserved = input.reserved ?? [], least = input.lotDepth ** 2, neck = input.lotDepth / 2;
+  // Land narrower than a row of lots takes no street, such as a sliver between a mapped area and the property line. Lots
+  // still reach into it.
+  const parts = offset(offset(difference([input.site], noBuild ?? []), -neck), neck).flatMap((p) => intersection([p], difference([input.site], noBuild ?? []))).filter((p) => polygonArea(p) >= least).sort((a, b) => polygonArea(b) - polygonArea(a));
   const out: StreetLayout & { blocks: PlacedBlock[]; missed: BlockAsk[] } = { centrelines: [], notes: [], openSpace: reserved.map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 }, blocks: [], missed: [...asks] };
   const points = input.accessPoints ?? [], used = new Set<AccessPoint>();
   for (const site of parts) {
@@ -471,7 +484,13 @@ function aroundNoBuild({ noBuild, blocks: asks = [], ...input }: StreetLayoutInp
       continue;
     }
     // Blocks go on the largest part first; what finds no room there is asked of the next.
-    const r = proposeStreetLayout({ ...input, site, accessPoints, ...(out.missed.length ? { blocks: out.missed } : {}) });
+    const lay = (style: LayoutStyle) => proposeStreetLayout({ ...input, style, site, accessPoints, ragged: true, ...(out.missed.length ? { blocks: out.missed } : {}) });
+    let r = lay(input.style);
+    // A piece too narrow for a grid still takes a street with lots.
+    if (input.style === 'grid' && !r.centrelines.length) {
+      r = lay('hierarchy');
+      if (r.centrelines.length) out.notes.push(`The ${(polygonArea(site) / 10_000).toFixed(1)} ha cut off by no-build land is too narrow for a grid, so its streets follow its shape.`);
+    }
     out.blocks.push(...(r.blocks ?? []));
     if (r.missed) out.missed = r.missed;
     out.centrelines.push(...r.centrelines);
@@ -513,7 +532,7 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
     L.push(spine);
     const missed = joinEntries(L, entries);
     if (missed && options.length) continue;
-    options.push({ streets: [...L.placed], notes: col.notes });
+    options.push({ streets: intoDeepLand(base, [...L.placed]), notes: col.notes });
   }
   // The busier outside roads are joined by the main street wherever any option does it (SPEC 4.4).
   const least = Math.min(...options.map((o) => classShort(o.streets[0]!.shape, entries)));
@@ -857,11 +876,27 @@ function crescentsOff(L: Layout, pi: number, line: readonly Pt[], side: 1 | -1, 
 
 /* ------------------------------------------------------------------ grid style */
 
-/** The grid's bearing (radians) for the orientation setting. */
-export function gridBearing(site: Polygon, g: GridStyle, access?: readonly AccessPoint[]): number {
+/**
+ * The direction of the property lines along the site's long axis: that of the longest edge near the axis. Null where
+ * less than half of the edges that run lengthwise (within 45 degrees of it) agree with it, so no direction is the site's own.
+ */
+function edgeAxis(ring: readonly Pt[]): number | null {
+  const axis = longAxis(ring), turn = (x: number) => { const v = ((x % Math.PI) + Math.PI) % Math.PI; return v > Math.PI / 2 ? v - Math.PI : v; };
+  const edges = ring.map((a, i) => { const b = ring[(i + 1) % ring.length]!; return { l: len(sub(b, a)), off: turn(Math.atan2(b.y - a.y, b.x - a.x) - axis) }; }).filter((e) => Math.abs(e.off) <= Math.PI / 4);
+  const best = edges.filter((e) => Math.abs(e.off) <= HIERARCHY.alongEdge).sort((a, b) => b.l - a.l)[0];
+  if (!best) return null;
+  const sum = (of: typeof edges) => of.reduce((n, e) => n + e.l, 0);
+  return sum(edges.filter((e) => Math.abs(turn(e.off - best.off)) <= HIERARCHY.alongEdge)) >= HIERARCHY.edgesAgree * sum(edges) ? axis + best.off : null;
+}
+
+/**
+ * The grid's bearing (radians) for the orientation setting: parallel to the property lines where they agree on a direction.
+ * Where they do not, along the line between the first two full-movement ways in (or two of any kind), else the long axis.
+ */
+export function gridBearing(site: Polygon, g: GridStyle, access: readonly AccessPoint[] = []): number {
   if (typeof g.orientation === 'number') return (g.orientation * Math.PI) / 180;
-  const all = access ?? [], full = all.some((a) => a.movement === 'full') ? all.filter((a) => a.movement === 'full') : all.filter(isEntry);
-  const axis = full.length >= 2 ? Math.atan2(full[1]!.at.y - full[0]!.at.y, full[1]!.at.x - full[0]!.at.x) : longAxis(site.outer);
+  const full = access.some((a) => a.movement === 'full') ? access.filter((a) => a.movement === 'full') : access.filter(isEntry);
+  const axis = edgeAxis(site.outer) ?? (full.length >= 2 ? Math.atan2(full[1]!.at.y - full[0]!.at.y, full[1]!.at.x - full[0]!.at.x) : longAxis(site.outer));
   if (g.orientation === 'site') return axis;
   // East-west: the long streets run within the tolerance of east-west; take the site's axis if it is already that close.
   const tol = (g.tolerance * Math.PI) / 180;
@@ -943,12 +978,14 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const max = Math.max(d, input.maxLotDepth ?? d);
   // The perimeter: the outer ring of the site, a lot depth and half a street in; each park, half a street out.
   const outerOnly = polygon(site.outer);
-  const inset = offset([outerOnly], -(d + w / 2)), holes = site.holes.map((h) => polygon(h));
+  // A creek or a wood has a ragged edge: a street along it keeps its distance in smooth lines, not round every notch.
+  const ease = input.ragged ? d * HIERARCHY.ease : HIERARCHY.simplify;
+  const inset = input.ragged ? offset(offsetRound([outerOnly], -(1.5 * d + w / 2), 0.5), d / 2) : offset([outerOnly], -(d + w / 2)), holes = site.holes.map((h) => polygon(h));
   // Land cut out near the edge, where the perimeter would run through it: the perimeter turns in along its side instead.
   const cutting = holes.filter((h) => { const wide = offset([h], w / 2); return totalArea(intersection(wide, inset)) > 0 && totalArea(difference(wide, inset)) > 0; });
   const ring = (cutting.length ? difference(inset, offset(cutting, w / 2)) : inset).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
   if (!ring || polygonArea(ring) < (2 * d + w) * (2 * d + w)) return { centrelines: [], notes: ['No grid fits this site at this lot depth: the site is too small for a perimeter street with lots on both sides.'], openSpace, tiers: { through: 0, crescents: 0, courts: 0 } };
-  const loops = [simplify(ring.outer, HIERARCHY.simplify), ...holes.filter((h) => !cutting.includes(h)).map((h) => offset([h], w / 2)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => simplify(h, HIERARCHY.simplify))];
+  const loops = [simplify(ring.outer, ease), ...holes.filter((h) => !cutting.includes(h)).map((h) => offset([h], w / 2)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => simplify(h, HIERARCHY.simplify))];
   const insideLoops = difference([polygon(loops[0]!)], loops.slice(1).map((h) => polygon(h)));
   const inner = insideLoops.sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? polygon(loops[0]!);
   const local = inner.outer.map((p) => rotatePt(p, -a));

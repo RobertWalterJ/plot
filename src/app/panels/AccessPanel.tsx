@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { EXTERNAL_LABEL, MOVEMENT_LABEL, singleAccess, suggestAccess, type AccessMovement } from '../access.ts';
+import { EXTERNAL_LABEL, MOVEMENT_LABEL, singleAccess, suggestAccess, keptLand, type AccessMovement } from '../access.ts';
 import { EXTERNAL_CLASSES, externalClassOf } from '../../principles/mainStreets.ts';
 import { useStore } from '../store.ts';
 import { useUi } from '../uiStore.ts';
@@ -11,7 +11,7 @@ export function AccessPanel() {
   const placing = useStore((s) => s.placingAccess);
   const open = useUi((s) => !!s.more.access);
   const st = useStore.getState;
-  const suggestions = useMemo(() => (open ? suggestAccess(doc.boundary, doc.reference, doc.survey, doc.accessPoints) : []), [open, doc.boundary, doc.reference, doc.survey, doc.accessPoints]);
+  const suggestions = useMemo(() => (open ? suggestAccess(doc.boundary, doc.reference, doc.survey, doc.accessPoints, doc.surroundings, keptLand(doc.openSpace)) : []), [open, doc.boundary, doc.reference, doc.survey, doc.accessPoints, doc.surroundings, doc.openSpace]);
   const n = doc.accessPoints.length;
   const label = n ? `Access points (${n})` : 'Access points';
 
@@ -39,8 +39,8 @@ export function AccessPanel() {
         <ul className="list" data-testid="access-suggestions">
           {suggestions.map((s) => (
             <li key={s.key}>
-              <span className="muted">Suggested, where {s.from} meets the boundary</span>
-              <button onClick={() => st().placeAccess(s.at)} data-testid="access-use">Use</button>
+              <span className="muted">Suggested, {s.from}</span>
+              <button onClick={() => st().placeAccess(s.at, s.externalClass)} data-testid="access-use">Use</button>
             </li>
           ))}
         </ul>

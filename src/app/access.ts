@@ -4,7 +4,7 @@
  * reference streets and kept rights-of-way that abut the boundary, and never reach a
  * generator until the person uses one. Pure: no browser APIs.
  */
-import type { Pt } from '../geometry/index.ts';
+import { polygon, type Polygon, type Pt } from '../geometry/index.ts';
 import type { AccessPoint } from '../principles/curvilinear.ts';
 import { estimateTraffic, type TrafficEstimate } from '../principles/traffic.ts';
 import { externalClassOf, type ExternalClass } from '../principles/mainStreets.ts';
@@ -13,7 +13,9 @@ import type { NetLine } from '../principles/network.ts';
 import { constraintRegion } from '../survey/geom.ts';
 import { effectiveChoice } from '../survey/state.ts';
 import type { SurveyReviewState } from '../survey/types.ts';
-import type { RefLayer } from './docmodel.ts';
+import type { Surroundings } from '../geo/surroundings.ts';
+import { connections } from './surroundings.ts';
+import type { RefLayer, ReservedOpenSpace } from './docmodel.ts';
 import { resolve, resolveIfApplicable, type LoadedRuleset, type Violation } from '../rules/index.ts';
 
 /** How a point is used. A pedestrian point carries no vehicles: streets ignore it and a walkway runs in from it. */
@@ -34,7 +36,7 @@ export interface SiteAccess {
 }
 
 /** A proposed access point: shown to the person, never used until confirmed. */
-export interface AccessSuggestion { key: string; at: Pt; from: string }
+export interface AccessSuggestion { key: string; at: Pt; from: string; /** Class of the street outside, where the surroundings give it. */ externalClass?: ExternalClass }
 
 export const MOVEMENT_LABEL: Record<AccessMovement, string> = { full: 'Full movement', 'right-in-right-out': 'Right-in, right-out', 'future-connection': 'Future connection', pedestrian: 'Pedestrian only' };
 
@@ -45,6 +47,8 @@ export const EXTERNAL_LABEL: Record<ExternalClass, string> = { local: 'Local roa
 const ABUT = 1.0;
 /** Suggestions closer than this to a confirmed point are already covered (m): a drawing tolerance. */
 const COVERED = 5;
+/** The same for a street read from the map, whose line is less exact (m). */
+const SAME_STREET = 20;
 
 /** Nearest point on a closed ring, with the edge index. */
 export function snapToBoundary(p: Pt, ring: readonly Pt[]): { at: Pt; edge: number; dist: number } {
@@ -160,8 +164,11 @@ function abutment(ring: readonly Pt[], lines: readonly Pt[][]): Pt | null {
   return snapToBoundary(mid, ring).at;
 }
 
-/** Proposed access points: one per reference street or kept right-of-way that abuts the boundary, less those already confirmed. */
-export function suggestAccess(ring: readonly Pt[], reference: readonly RefLayer[], survey: SurveyReviewState | null, confirmed: readonly SiteAccess[]): AccessSuggestion[] {
+/** Natural land the person keeps: no way in is proposed on it. */
+export const keptLand = (open: readonly ReservedOpenSpace[] | undefined): Polygon[] => (open ?? []).filter((o) => o.source === 'user' && o.use === 'conservation').map((o) => polygon([...o.ring]));
+
+/** Proposed access points: one per reference street or kept right-of-way that abuts the boundary, and where streets round the site end at it or across from it, less those already confirmed. */
+export function suggestAccess(ring: readonly Pt[], reference: readonly RefLayer[], survey: SurveyReviewState | null, confirmed: readonly SiteAccess[], around: Surroundings | null = null, kept: readonly Polygon[] = []): AccessSuggestion[] {
   if (ring.length < 3) return [];
   const sources: { key: string; from: string; lines: Pt[][] }[] = [];
   reference.filter((l) => l.role === 'road').forEach((l, li) => {
@@ -179,7 +186,11 @@ export function suggestAccess(ring: readonly Pt[], reference: readonly RefLayer[
     if (!at) continue;
     if (confirmed.some((c) => Math.hypot(c.at.x - at.x, c.at.y - at.y) < COVERED)) continue;
     if (out.some((o) => Math.hypot(o.at.x - at.x, o.at.y - at.y) < COVERED)) continue;
-    out.push({ key: s.key, at, from: s.from });
+    out.push({ key: s.key, at, from: `where ${s.from} meets the boundary` });
   }
+  (around ? connections(ring, around, kept) : []).forEach((c, i) => {
+    if ([...confirmed, ...out].some((o) => Math.hypot(o.at.x - c.at.x, o.at.y - c.at.y) < SAME_STREET)) return;
+    out.push({ key: `near-${i}`, at: c.at, from: c.from, externalClass: c.kind });
+  });
   return out;
 }

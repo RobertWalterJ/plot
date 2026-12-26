@@ -138,6 +138,20 @@
       "value": 24000
     },
     {
+      "id": "design.block.area.civic",
+      "title": "Civic site: area proposed",
+      "unit": "m2",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: blocks",
+        "clause": "Plot design default, see OPEN_QUESTIONS Y28",
+        "text": "A community centre, library or place of worship is proposed at 0.5 ha."
+      },
+      "status": "open-question",
+      "notes": "No Ontario standard for the land a neighbourhood civic building takes was found. The municipality or the congregation sets the size.",
+      "value": 5000
+    },
+    {
       "id": "design.block.frontage.school",
       "title": "Elementary school block: street frontage",
       "unit": "m",
