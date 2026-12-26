@@ -1058,11 +1058,12 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         return { at: small, by: Math.max(WIDEN_STEP / 2, (widths[small]! * (r / limitRatio - 1)) / 2) };
       }
     }
-    // A wall moved to meet a corner of the rear line can lean against the rest of its townhouse row.
+    // A wall moved to meet a corner of the rear line can lean against the rest of its townhouse row. Where only
+    // townhouses are asked for, a row round a turning circle turns with the street.
     for (let k = 0; k + 1 < N; k++) {
       if (slots[k]!.t.kind !== 'townhouse' || slots[k]!.openEnd) continue;
       const first = cut.sides[k]!;
-      for (let j = k + 1; j + 1 < N && !slots[j]!.openEnd; j++) if (lineAngle(first, cut.sides[j]!) > wallTurn) return keepStraight ? { bent: slots[k]!.group } : { at: j, by: WIDEN_STEP };
+      for (let j = k + 1; j + 1 < N && !slots[j]!.openEnd; j++) if (lineAngle(first, cut.sides[j]!) > wallTurn && (keepStraight || turnBetween(strip, stations[k]!, stations[j]!) <= wallTurn)) return keepStraight ? { bent: slots[k]!.group } : { at: j, by: WIDEN_STEP };
     }
     // Regular rows set their side lines by width alone, so one can land where the street line turns: it moves along to stand square.
     if (input.regular) {
