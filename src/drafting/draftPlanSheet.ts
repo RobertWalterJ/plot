@@ -34,8 +34,9 @@ import { bounds, bufferLine, pointInPolygon, type Polygon, type Pt } from '../ge
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { LotResult } from '../generators/lots/index.ts';
 import type { MidblockResult } from '../principles/midblock.ts';
-import { coordArea, ringCentroidLocal, type Drawing } from './drawing.ts';
+import { coordArea, ringCentroidLocal, textWidth, type Drawing } from './drawing.ts';
 import { detectArcs, formatDms } from './curves.ts';
+import { ringRuns } from './linework.ts';
 import { placeAlong, azimuthDeg, canonicalAzimuth, formatQuadrant } from './cogo.ts';
 import type { LayerOverrides } from './layers.ts';
 import { drawLotLabels } from './lotKit.ts';
@@ -182,7 +183,7 @@ const KIND_LABEL: Record<string, string> = {
 export const blockPurpose = (use: string): string => ({ conservation: 'NATURAL AREA', stormwater: 'STORMWATER POND', commercial: 'COMMERCIAL', future: 'FUTURE DEVELOPMENT', undecided: 'FUTURE DEVELOPMENT', apartment: 'APARTMENTS',
   condo_townhouse: 'CONDOMINIUM TOWNHOUSES', stacked_townhouse: 'STACKED TOWNHOUSES', back_to_back_townhouse: 'BACK-TO-BACK TOWNHOUSES' })[use] ?? use.replace(/_/g, ' ').toUpperCase();
 
-interface BlockEntry { number: number; purpose: string; poly: Polygon; openIdx?: number; /** Set on a block placed for the block list. */ use?: string; units?: number }
+interface BlockEntry { number: number; purpose: string; poly: Polygon; openIdx?: number; /** Set on a block placed for the block list. */ use?: string; units?: number; /** Width of a walkway (m). */ width?: number }
 
 const sideOutside = (a: Pt, b: Pt): 'above' | 'below' => {
   const p = placeAlong(a, b, { side: 'above', gap: 1, height: 1 });
@@ -260,6 +261,21 @@ function drawFeature(s: Sheet, legend: Legend, f: FeatureInput): void {
   s.text('features', ringCentroidLocal(f.geometry.outer), label, s.mm(1.6), { align: 'center' });
 }
 
+/** The rounded corners of the street line where streets meet: not its curves along a street, nor round a turning circle. */
+export function streetCornerArcs(roads: Pick<RoadResult, 'row' | 'roads' | 'junctions' | 'bulbs'>): { centre: Pt; radius: number; /** From the centre to the middle of the arc. */ out: Pt }[] {
+  const off = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y), widest = Math.max(0, ...roads.roads.map((r) => r.width));
+  return roads.row.flatMap((p) => [p.outer, ...p.holes]).flatMap((ring) => ringRuns(ring)).flatMap((r) => {
+    if (r.kind !== 'curve' || !r.fit) return [];
+    const { centre, radius } = r.fit, mid = { x: (r.a.x + r.b.x) / 2, y: (r.a.y + r.b.y) / 2 }, d = off(mid, centre), j = Math.min(...roads.junctions.map((k) => off(k.at, mid)));
+    // The arc bows toward the junction, so its centre is farther from it than its middle is.
+    if (!(d > 0) || j > widest + radius || roads.bulbs.some((b) => off(b.centre, mid) < b.streetLineRadius + radius) || !roads.junctions.some((k) => off(k.at, mid) === j && off(k.at, centre) > j) || radius > widest) return [];
+    return [{ centre, radius, out: { x: (mid.x - centre.x) / d, y: (mid.y - centre.y) / d } }];
+  });
+}
+
+/** A walkway's width: its land over its length. */
+const walkwayWidth = (p: readonly Polygon[], line: readonly Pt[]) => { const l = line.reduce((t, q, i) => t + (i ? Math.hypot(q.x - line[i - 1]!.x, q.y - line[i - 1]!.y) : 0), 0); return l > 0 ? p.reduce((t, q) => t + coordArea(q), 0) / l : undefined; };
+
 /** How far a curve number may sit from its arc, outside first (paper mm). */
 const CURVE_OFFSET_MM = [5, -5, 3, -3, 7] as const;
 
@@ -326,7 +342,7 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
     const put = (k: number, text: string, h: number) => s.text('lotLabels', { x: at.x + up.x * k, y: at.y + up.y * k }, text, h, { rotation: rot, align: 'center' });
     put(hD * 1.2, `BLOCK ${b.number}`, hN);
     // A block to be built under its own site plan shows its use, homes and area; its buildings are on the site plan.
-    put(-hD * 0.2, b.purpose, hD);
+    put(-hD * 0.2, b.width ? `${b.purpose} ${b.width.toFixed(1)} m WIDE` : b.purpose, hD);
     if (b.units) put(-hD * 1.6, `${b.units} UNITS`, hD);
     put(-hD * (b.units ? 3 : 1.6), `${(coordArea(b.poly) / 10000).toFixed(4)} ha`, hD);
     if (b.purpose === 'OPEN SPACE') legend.add({ id: 'open', label: 'OPEN SPACE BLOCK', swatch: { kind: 'hatch', layer: 'hatchPlanting', outline: 'openSpace', angle: 45 } });
@@ -379,6 +395,13 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
       places.push({ at, box: textBox(at, c.id, h) });
     }
     s.text('roadLabels', room.place(places).at, c.id, h, { align: 'center' });
+  }
+
+  // The radius of each rounded street corner, in the street, where there is room for it.
+  for (const c of streetCornerArcs(input.roads)) {
+    const text = `R ${c.radius.toFixed(1)}`, half = (textWidth(text, hD) * Math.abs(c.out.x) + hD * Math.abs(c.out.y)) / 2;
+    const at = [0.8, 2, 3.5].map((mm) => { const d = c.radius + half + s.mm(mm); return { x: c.centre.x + c.out.x * d, y: c.centre.y + c.out.y * d - hD / 2 }; }).find((p) => room.free(textBox(p, text, hD)));
+    if (at) { room.take(textBox(at, text, hD)); s.text('roadLabels', at, text, hD, { align: 'center' }); legend.add({ id: 'corner', label: 'R: RADIUS OF A STREET CORNER AT THE STREET LINE (m)', swatch: { kind: 'symbol', layer: 'roadLabels', draw: (sh, q, size) => sh.text('roadLabels', { x: q.x, y: q.y - size * 0.25 }, 'R', size * 0.6, { align: 'center' }) } }); }
   }
 
   // Existing uses of adjoining lands (s. 51(17)(e)), one label per side.
@@ -478,7 +501,7 @@ export function buildDraftPlanSheet(input0: DraftPlanSheetInput): { drawing: Dra
   const blocks: BlockEntry[] = [];
   let bn = continueFrom;
   (input.openSpace ?? []).forEach((p, i) => blocks.push({ number: ++bn, purpose: 'OPEN SPACE', poly: p, openIdx: i }));
-  for (const w of input.walkways ?? []) for (const p of w.polygon) blocks.push({ number: ++bn, purpose: 'WALKWAY', poly: p });
+  for (const w of input.walkways ?? []) for (const p of w.polygon) blocks.push({ number: ++bn, purpose: 'WALKWAY', poly: p, ...(w.centreline ? { width: walkwayWidth(w.polygon, w.centreline) } : {}) });
   for (const r of input.lots.remnants) blocks.push(r.use === 'park' && !r.planned ? { number: ++bn, purpose: 'OPEN SPACE', poly: r.polygon } : r.use === 'walkway' ? { number: ++bn, purpose: 'WALKWAY', poly: r.polygon } : r.use ? { number: ++bn, purpose: blockPurpose(r.use), poly: r.polygon, use: r.use, units: (r.planned && input.blockUnits?.[r.planned]) || undefined } : { number: ++bn, purpose: 'REMNANT', poly: r.polygon });
   for (const p of input.roads.remnants) blocks.push({ number: ++bn, purpose: 'REMNANT', poly: p });
 
