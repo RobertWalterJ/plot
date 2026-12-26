@@ -1,3 +1,6 @@
+import { toFix } from '../lotEdits.ts';
+import { editable } from '../../generators/lots/hand.ts';
+import { LotActions } from './LotActions.tsx';
 import { decisionOf } from '../decisionMarks.ts';
 import { DecisionField } from './DecisionField.tsx';
 import { BlockAmenity } from './BlockAmenity.tsx';
@@ -90,7 +93,7 @@ export function SelectionCard() {
   const placed = remnant?.planned ? fabric?.placed?.find((b) => b.id === remnant.planned) : undefined;
   const work = kind === 'lot' ? fabric?.liveWork?.find((x) => x.lot === lot!.id) : undefined;
   const house = kind === 'lot' && fabric ? housesOf(fabric.lots).houses.find((h) => h.lot === lot!.id) : undefined;
-  const title = kind === 'spot' ? 'Spot elevation' : kind === 'lot' ? `Lot ${lot!.number}` : kind === 'massing' ? `Apartments ${massing!.id}` : kind === 'remnant' ? placed?.label ?? 'Remnant' : kind === 'stall' ? 'Stall'
+  const title = kind === 'spot' ? 'Spot elevation' : kind === 'lot' ? `Lot ${lot!.number}` : kind === 'massing' ? `Apartments ${massing!.id}` : kind === 'remnant' ? placed?.label ?? (editable(remnant!) ? 'Land with no lot' : 'Block') : kind === 'stall' ? 'Stall'
     : kind === 'street' ? `Street ${doc.streets.findIndex((x) => x.id === street!.id) + 1}` : kind === 'edge' ? `Edge ${selection.edge! + 1}` : block!.name;
 
   return (
@@ -109,9 +112,9 @@ export function SelectionCard() {
               <dt>Depth</dt><dd>{fmt(lot!.depth)} m</dd>
               {lot!.status !== 'action' && <><dt>House</dt><dd data-testid="card-house">{house ? `${house.width.toFixed(1)} x ${house.depth.toFixed(1)} m` : 'No plan fits'}</dd></>}
               <dt>Units</dt><dd>{lot!.units}</dd>
-              <dt>Status</dt><dd>{lot!.status === 'pass' ? 'Plain (passes)' : 'Cross-hatch (relief)'}</dd>
+              <dt>Status</dt><dd>{lot!.status === 'pass' ? 'Plain (passes)' : lot!.accepted ? 'Accepted as it is' : toFix(lot!) ? 'Red (to fix)' : 'Cross-hatch (relief)'}</dd>
             </dl>
-            {viewId === 'grading' && <><LotGradingFields lotId={lot!.id} /><Preliminary /></>}
+            {viewId === 'grading' ? <><LotGradingFields lotId={lot!.id} /><Preliminary /></> : <LotActions of={{ lot: lot!.id }} lot={lot!} />}
             {lot!.violations[0] && <div className="row"><button onClick={() => useUi.getState().setWhy({ kind: 'violation', violation: lot!.violations[0]! })} data-testid="lot-why">Why</button></div>}
           </>
         )}
@@ -131,6 +134,7 @@ export function SelectionCard() {
               {placed && placed.floor > 0 && <><dt>Shop floor</dt><dd>{Math.round(placed.floor)} m{'\u00b2'}</dd></>}
               {placed && placed.students > 0 && <><dt>Students</dt><dd>{placed.students}</dd></>}
             </dl>
+            {!placed && editable(remnant!) && <><p className="small" data-testid="card-cause">{remnant!.reason}</p><LotActions of={{ piece: selection.remnant! }} /></>}
             {placed?.estimated && <p className="muted small">{placed.plan || placed.town || placed.shops || placed.flats ? 'Worked out from the block layout.' : 'Estimated from the block size.'} Enter your own figures in the block list.</p>}
             {placed?.town && (
               <div data-testid="card-town">

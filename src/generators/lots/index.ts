@@ -204,6 +204,10 @@ export interface Lot {
   /** The rear lane behind the lot. */
   lane?: string;
   units: number;
+  /** Shaped by hand (SPEC Phase 13): the id of the piece in the project's edits. */
+  hand?: string;
+  /** The person took on what this lot does not meet as it is: the day they did (SPEC Phase 13). */
+  accepted?: string;
   /** Merged with a neighbour that fell below a minimum, or took in a leftover piece. */
   merged: boolean;
   /**
@@ -1252,17 +1256,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     return { lots: pick.lots, rest };
   };
 
-  const settingsFor = (poly: Polygon) => {
-    const bb = bounds(poly.outer);
-    const reach = Number.isFinite(graceDepth) ? graceDepth : Math.hypot(bb.maxX - bb.minX, bb.maxY - bb.minY);
-    return {
-      convexTurn: CORNER_TURN, concaveTurn: Infinity, vertexTurn: CORNER_TURN,
-      convexRadius: Number.isFinite(maxDepth) ? maxDepth : Number.isFinite(targetDepth) ? targetDepth : minDepth, concaveRadius: REFLEX_RADIUS,
-      minChain: DEFAULT_VALIDITY_PARAMS.minStreetContact, maxDepth: reach, rearTolerance: REAR_TOLERANCE, straightTolerance: STRAIGHT_REAR,
-      minFrontage, minDepth, cornerReach: reach, minEdge: DEFAULT_VALIDITY_PARAMS.minEdge,
-      sideSkew: DEFAULT_VALIDITY_PARAMS.sideSkewDeg, pivot: PIVOT_EDGES * DEFAULT_VALIDITY_PARAMS.minEdge,
-    };
-  };
+  const settingsFor = (poly: Polygon) => chainRules(poly.outer, { graceDepth, maxDepth, targetDepth, minDepth, minFrontage });
 
   // ---- Leftover frontage to lots, and oversized lots split (SPEC 7.3) --------------------------------------------
   const reqOf = (t: Typology) => {
@@ -3089,7 +3083,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const ctxKey = cache ? JSON.stringify([
     rulesKey(rules), input.typologies, input.mixBasis, mode, input.resolveOptions ?? null, input.maxLotDepth ?? null, input.lotDepth ?? null, !!input.regular,
     input.maxDepthRatio ?? null, input.shape ?? null, input.openSpace ?? null, input.openNeighbours ?? [], !!input.runCutter,
-    input.keepGroups !== false, input.exclusions ?? [], input.buildingKeepClear ?? [], input.pinned ?? [], bands?.mixes ?? [],
+    input.keepGroups !== false, input.exclusions ?? [], input.buildingKeepClear ?? [], bands?.mixes ?? [],
   ]) : '';
   const edges = cache ? rowEdgeTexts(input.row) : [];
   /** Which band each part of a piece is in, for the store's key. */
@@ -3325,7 +3319,7 @@ const SHAPE_CITATION = {
  * units per row; the reading that a lot needs its partner on the abutting lot is open (rulesets/OPEN_QUESTIONS.md, Open
  * items 4 and 16).
  */
-const GROUP_CITATION = {
+export const GROUP_CITATION = {
   document: 'City of Toronto Zoning By-law 569-2013, Chapter 800 (building type definitions)',
   clause: 'Generator check inferred from the definitions (not a stated standard)',
   text: 'A semi-detached house is two dwelling units side by side; each half on its own lot needs its partner on the abutting lot. A townhouse row holds at least the least units per row set for the typology.',
@@ -3481,6 +3475,89 @@ function buildLot(
       status: violations.some((v) => !v.unconfirmed) ? 'relief' : 'pass', requirements: req, violations,
     },
   };
+}
+
+/** How the street lines of a block or a lot are read as chains (frontage.ts): one reading for the cutter and for lots drawn by hand. */
+function chainRules(ring: Pt[], d: { graceDepth: number; maxDepth: number; targetDepth: number; minDepth: number; minFrontage: number }) {
+  const bb = bounds(ring), reach = Number.isFinite(d.graceDepth) ? d.graceDepth : Math.hypot(bb.maxX - bb.minX, bb.maxY - bb.minY);
+  return {
+    convexTurn: CORNER_TURN, concaveTurn: Infinity, vertexTurn: CORNER_TURN,
+    convexRadius: Number.isFinite(d.maxDepth) ? d.maxDepth : Number.isFinite(d.targetDepth) ? d.targetDepth : d.minDepth, concaveRadius: REFLEX_RADIUS,
+    minChain: DEFAULT_VALIDITY_PARAMS.minStreetContact, maxDepth: reach, rearTolerance: REAR_TOLERANCE, straightTolerance: STRAIGHT_REAR,
+    minFrontage: d.minFrontage, minDepth: d.minDepth, cornerReach: reach, minEdge: DEFAULT_VALIDITY_PARAMS.minEdge,
+    sideSkew: DEFAULT_VALIDITY_PARAMS.sideSkewDeg, pivot: PIVOT_EDGES * DEFAULT_VALIDITY_PARAMS.minEdge,
+  };
+}
+
+/** How near a point must lie to a street line to choose it as the front (m): a drafting tolerance. */
+const FRONT_NEAR = 0.5;
+const nearestIn = (ring: readonly Pt[], p: Pt): number => { let k = 0; ring.forEach((q, i) => { if (len(p, q) < len(p, ring[k]!)) k = i; }); return k; };
+/** Every run of a lot's outline on a street, for a front too short to read as a chain. */
+function wholeRuns(ring: readonly Pt[], on: readonly boolean[]): Pt[][] {
+  const n = ring.length, first = on.findIndex((x) => !x), runs: Pt[][] = [];
+  for (let k = 1; k <= n; k++) {
+    const i = (first + k) % n;
+    if (!on[i]) continue;
+    if (!on[(i - 1 + n) % n] || !runs.length) runs.push([ring[i]!]);
+    runs[runs.length - 1]!.push(ring[(i + 1) % n]!);
+  }
+  return runs;
+}
+/** Where a line that turns at least a street corner's worth has done half its turning, or 0. */
+function midTurn(line: readonly Pt[]): number {
+  const turns = line.map((b, i) => { const a = line[i - 1], c = line[i + 1]; if (!a || !c) return 0; const d = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x); return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); });
+  const all = turns.reduce((x, y) => x + y, 0);
+  let sum = 0;
+  return all < CORNER_TURN ? 0 : turns.findIndex((t) => (sum += t) >= all / 2);
+}
+
+/** A lot shape to measure: its type, its block, the walls it shares with the homes beside it, and a point on the street line it fronts where the shape has a choice. */
+export interface LotShape { polygon: Polygon; typology: string; block: number; walls?: readonly (readonly [Pt, Pt])[]; frontAt?: Pt; id?: string }
+
+/**
+ * Lots as drawn by hand, measured as the generator measures its own (SPEC Phase 13): the same frontage, depth, area,
+ * shape and setback rules, envelope and house. A shape is never changed to pass. Null for a shape no street reaches or
+ * whose type is not in the mix. A shape with street on two sides fronts the one at `frontAt`, else the one with the
+ * fewest rules missed, else the longer.
+ */
+export function measureLots(input: Pick<LotInput, 'row' | 'typologies' | 'rules' | 'mode' | 'resolveOptions' | 'shape' | 'lanes' | 'walkways' | 'buildingKeepClear' | 'lotLineOverrides' | 'maxLotDepth' | 'lotDepth'>, shapes: readonly LotShape[]): (Lot | null)[] {
+  const { rules, mode } = input, active = input.typologies.filter((t) => t.share > 0);
+  const keepClear = (input.buildingKeepClear ?? []).filter((p) => p.outer.length >= 3);
+  const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row, ...(input.lanes?.length ? { lanes: input.lanes } : {}), ...(input.walkways?.length ? { walkways: input.walkways } : {}), ...(keepClear.length ? { keepClear: polygonIndex(keepClear) } : {}) };
+  const settings = effectiveSettings(rules, opts.settings);
+  if (settings.frontageMeasurement === 'chord-offset') opts.chordWidth = true;
+  const frontSet = Math.max(0, ...active.map((t) => param(rules, 'lot.setback.front.min', { zone: t.zone, typology: t.kind, neighbourAverage: 0 }, mode, opts, t.id).value));
+  const at = settings.frontageMeasurement === 'front-lot-line' ? 0 : widthLineAt(rules, frontSet, opts);
+  const same = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y) <= PARTY_REACH;
+  const maxDepth = input.maxLotDepth ?? Infinity, targetDepth = designLotDepth(input.typologies, input.lotDepth, maxDepth);
+  const minFrontage = Math.min(...active.map((t) => resolve(rules, 'lot.frontage.min', inputsFor(t), { settings: opts.settings }).value));
+  const rearSet = Math.min(...active.map((t) => resolve(rules, 'lot.setback.rear.min', { zone: t.zone, typology: t.kind, lane: false, lotDepth: Number.isFinite(targetDepth) ? targetDepth : 0 }, { settings: opts.settings }).value));
+  const chainSettings = (ring: Pt[]) => chainRules(ring, { graceDepth: Number.isFinite(maxDepth) ? maxDepth + ORPHAN_DEPTH_GRACE * (Number.isFinite(targetDepth) ? targetDepth : 0) : Infinity, maxDepth, targetDepth, minDepth: frontSet + DEFAULT_VALIDITY_PARAMS.buildDepth + rearSet, minFrontage });
+  return shapes.map((sh): Lot | null => {
+    const t = input.typologies.find((x) => x.id === sh.typology);
+    if (!t) return null;
+    let ring = sh.polygon.outer;
+    if (signedArea(ring) < 0) ring = [...ring].reverse();
+    const n = ring.length, on = ring.map((a, i) => fronts(a, ring[(i + 1) % n]!, input.row));
+    if (n < 3 || !on.some(Boolean) || on.every(Boolean)) return null;
+    const long = (r: readonly Pt[]) => cumulative([...r]).at(-1)!, shared = (a: Pt, b: Pt) => (sh.walls ?? []).some(([p, q]) => (same(a, p) && same(b, q)) || (same(a, q) && same(b, p)));
+    // The street lines it fronts, parted at street corners as the generator parts them, each with the ends of the whole run it is part of.
+    const chains = frontageChains(cleanOutline(ring), input.row, chainSettings(ring)).map((c) => ({ pts: c.pts, start: c.start.kind === 'corner', end: c.end.kind === 'corner' }));
+    const read = chains.length ? chains : wholeRuns(ring, on).map((pts) => ({ pts, start: false, end: false }));
+    // A front read as one line round a street corner is also tried as the two streets.
+    const legs = read.flatMap((c) => { const k = midTurn(c.pts); return k ? [c, { ...c, pts: c.pts.slice(0, k + 1), end: true }, { ...c, pts: c.pts.slice(k), start: true }] : [c]; });
+    const tries = legs.map((c) => {
+      const front = [...c.pts];
+      const i0 = nearestIn(ring, front[0]!), i1 = nearestIn(ring, front[front.length - 1]!), before = ring[(i0 - 1 + n) % n]!, after = ring[(i1 + 1) % n]!;
+      const startSide: [Pt, Pt] | null = c.start ? null : [front[0]!, before], endSide: [Pt, Pt] | null = c.end ? null : [front[front.length - 1]!, after], corner = !startSide || !endSide;
+      const b = buildLot({ outer: ring, holes: sh.polygon.holes }, { t, width: long(front), group: 0, openStart: !startSide || !shared(...startSide), openEnd: !endSide || !shared(...endSide) }, front, startSide, endSide, corner, sh.block, rules, mode, opts, at);
+      const faces = sh.frontAt ? Math.min(...front.slice(1).map((q, i) => closestOnSegment(sh.frontAt!, front[i]!, q).dist)) : 0;
+      return { b, faces: faces <= FRONT_NEAR ? 0 : 1, bad: b.lot.violations.filter((v) => !v.unconfirmed).length, long: long(front) };
+    });
+    const { b } = tries.sort((x, y) => x.faces - y.faces || x.bad - y.bad || y.long - x.long)[0]!;
+    const r = b.envelope((input.lotLineOverrides ?? []).filter((o) => o.lot === sh.id));
+    return { ...b.lot, ...(sh.id ? { id: sh.id } : {}), envelope: r.envelope, lines: r.lines, ...(r.keptClear ? { keptClear: true } : {}), requirements: { ...b.lot.requirements, ...r.extra }, violations: b.lot.violations.map((v) => ({ ...v, geometryRef: sh.id ?? v.geometryRef })) };
+  });
 }
 
 /** How near a lot line lies to a lane to run along it (m). A drawing tolerance. */

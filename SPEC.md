@@ -876,7 +876,11 @@ The order of Phases 7 to 12 is the one approved after the four studies of public
 - **Accept when:** on the measurement sites, every red piece can be resolved by hand edits alone into lots that pass the gate, the partition holds after every edit, and regenerating keeps every pinned line.
 - **Later acceptance, whole pipeline.** A full run from a survey (section 4) and from a parcel or assembly traced over imagery, through access, streets, lots and the gate to the draft plan sheet, on synthetic or open-data inputs. Real inputs bring site edges, easements and constraints the synthetic sites do not, so the measurement sites gain survey-derived and imagery-traced cases at that point.
 - **Time budget (2026-12-21).** A drag of a lot node or side lot line reshapes and re-checks only the lots meeting it; on the measurement sites the redraw with fresh violations stays within one animation frame at the median and 50 ms at worst, measured in the browser (Phase 14 harness).
-- Not started.
+- **Built (December 2026).** `src/generators/lots/edit.ts` (the shapes), `hand.ts` (edited lots laid over the plan and re-measured), `src/app/lotEdits.ts` (the edits, acceptances and what is saved), `lotPreview.ts` (what a drag would give), and the lot card, right-click menu, handles on the plan and "Lots to fix" list. How it differs from the text above, and what is left:
+  - A deleted lot between two neighbours on the same street is divided square to the street from the middle of its front, not along its side lines carried on.
+  - A lot the person's own edit left short of a rule is drawn red and listed, the same as one held for action. Lots that meet every rule but took in leftover street land, or are outside Plot's own shape guides, are listed apart, as worth a look.
+  - Edits stand on the plan they were made on. If streets or blocks move so that an edited lot no longer has its land, the edits that still fit are kept, the rest are dropped, and a note says so.
+  - Not built: pinning in the lots drawn early for the transit-area pattern; the acceptance date in the relief schedule's CSV; choosing several lots at once to combine; the whole-pipeline test from a survey.
 
 ### Phase 14: Speed foundation
 - **Why.** People using the app must not wait for a layout (section 24). Today a full run takes from under a second to about three minutes on the 6 to 11 ha measurement sites, and real plans of subdivision are often several times larger.

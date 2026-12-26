@@ -2,9 +2,13 @@
  * Pure compute for Subdivision mode: roads, then lots and parking per block.
  * Runs inside the worker; kept free of browser APIs so tests can call it.
  */
+import { cellPolygon, layOver, stillFit, type HandLots } from '../generators/lots/hand.ts';
+import type { Cell } from '../generators/lots/edit.ts';
+import { acceptedOn, type AcceptedLot } from './lotEdits.ts';
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
-import { lineLength, bounds, despike, isLine, centroid, closestOnSegment, difference, intersection, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { lineLength, bounds, despike, isLine, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
+import { measureLots, type LotShape } from '../generators/lots/index.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
 import { blockDepthChecks } from '../generators/lots/blockDepth.ts';
@@ -190,6 +194,9 @@ export interface FabricRequest {
   parkingExclusions?: Polygon[];
   /** The person's lot line roles (SPEC 4.5). */
   lotLineOverrides?: LotLineOverride[];
+  /** Lots shaped by hand, and the deficiencies the person has accepted (SPEC Phase 13). */
+  hand?: HandLots;
+  accepted?: AcceptedLot[];
   /** Confirmed access points, for the right-in, right-out only check (SPEC 4.4). */
   access?: SiteAccess[];
   /** 'defer' gives a first layout at once, leaving the leftover search to a second run (LotInput.leftovers, SPEC Phase 14). */
@@ -299,6 +306,8 @@ export interface FabricResult {
   principles: PrincipleMetrics | null;
   /** Vehicles a day on each street and at each access point, estimated from the homes (SPEC 4.4). */
   traffic?: TrafficEstimate;
+  /** Edited lots: those held as fixed land when this plan was laid out, and those whose land is now taken by something else. */
+  hand?: { base: Cell[]; lost: Cell[] };
 }
 
 /** Mix rows over every lot of the site, whatever group generated it (same definition as the generator). */
@@ -393,6 +402,15 @@ export function computeFabric(q: FabricRequest, cache?: LotCache): FabricResult 
  * for a newer request, and keeps finished blocks in `cache` for the next run.
  */
 export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotStep, FabricResult, void> {
+  const { hand, ...plain } = q;
+  if (!hand?.cells.length) return (yield* layoutSteps(plain, cache))!;
+  // The edited lots lie over the plan they were edited on. Where that plan has changed, they are held as fixed land and
+  // the rest is laid out round them.
+  return (yield* layoutSteps(q, cache)) ?? (yield* layoutSteps({ ...q, hand: { cells: hand.cells, base: hand.cells.filter((c) => c.typology) } }, cache, true)) ?? (yield* layoutSteps(plain, cache))!;
+}
+
+/** One layout of the plan. Null where the edited lots do not lie over it; `refit` keeps those that still have their land. */
+function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Generator<LotStep, FabricResult | null, void> {
   const notes: string[] = [];
   const lots: PlacedLot[] = [];
   const remnants: FabricResult['remnants'] = [];
@@ -520,8 +538,28 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
       resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, ...(q.regular ? { regular: true } : {}),
       exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides, cache,
       openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && OPEN_LAND.includes(r.use)).map((r) => r.polygon),
+      ...(held.length ? { pinned: held } : {}),
     };
   };
+  let held: Polygon[] = [];
+  const blockAt = (p: Pt) => { const i = lotJobs.findIndex((j) => pointInPolygon(p, j.polygon)); return i < 0 ? null : { index: i + 1, id: lotJobs[i]!.id }; };
+  /** Lots drawn by hand, measured under the by-law and mix of the block each is in. */
+  const measured = (shapes: readonly LotShape[]) => {
+    const out: (Lot | null)[] = shapes.map(() => null), by = new Map<number, number[]>();
+    shapes.forEach((sh, k) => { const i = blockAt(labelPoint(sh.polygon))?.index; if (i) by.set(i, [...(by.get(i) ?? []), k]); });
+    for (const [i, ks] of by) measureLots(lotInput([lotJobs[i - 1]!]), ks.map((k) => shapes[k]!)).forEach((l, n) => { out[ks[n]!] = l; });
+    return out;
+  };
+  let handCells = q.hand?.cells ?? [], handLost: Cell[] = [];
+  if (q.hand?.base.length) {
+    const { fit, lost } = stillFit(q.hand.base, q.exclusions?.length ? lotJobs.flatMap((j) => difference([j.polygon], q.exclusions!)) : lotJobs.map((j) => j.polygon));
+    if (!refit && lost.length) return null;
+    if (refit) {
+      const onStreet = measured(fit.map((c) => ({ polygon: cellPolygon(c), typology: c.typology!, block: 1 })));
+      handCells = fit.filter((_, i) => onStreet[i]); handLost = q.hand.cells.filter((c) => c.typology && !handCells.includes(c));
+    }
+    held = (refit ? handCells : fit).map(cellPolygon);
+  }
   // Land beside a block placed for the brief joins the block while the block stays one plain shape, up to `most` times
   // its first size. True where it did.
   const asked = new Map(remnants.filter((r) => r.planned).map((r) => [r, polygonArea(r.polygon)]));
@@ -789,6 +827,18 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   }
   // What coordinate rounding leaves between a block and its lots is a line, not land: it can ring a whole block and still have no area.
   for (let i = remnants.length - 1; i >= 0; i--) if (isLine(remnants[i]!.polygon, HAIRLINE)) remnants.splice(i, 1);
+  if (q.hand) {
+    const over = layOver({ lots, remnants, cells: handCells, fixed: held, typologies: [...q.typologies, mainRowType(q.typologies)], measure: measured, blockOf: blockAt });
+    if (!over) return null;
+    const old = new Set(over.changed);
+    lots.splice(0, lots.length, ...over.lots);
+    remnants.splice(0, remnants.length, ...over.remnants);
+    for (let i = violations.length - 1; i >= 0; i--) if (old.has(violations[i]!.geometryRef)) violations.splice(i, 1);
+    violations.push(...lots.filter((l) => old.has(l.id)).flatMap((l) => l.violations.filter((v) => !v.unconfirmed)));
+    if (lanes.length) for (const l of lots) { const lane = l.lines.find((x) => x.lane)?.lane; if (lane) l.lane = lane; }
+    if (handLost.length) notes.push(handLost.length === 1 ? 'The land of one lot shaped by hand is now used by something else, so that edit was dropped.' : `The land of ${handLost.length} lots shaped by hand is now used by something else, so those edits were dropped.`);
+  }
+  for (const l of lots) { const day = acceptedOn(l, q.accepted ?? []); if (day) l.accepted = day; else delete l.accepted; }
   /** Side by side, by their extents: a coarse test for the lots beside a block. */
   const touching = (a: Polygon, b: Polygon) => { const p = bounds(a.outer), q2 = bounds(b.outer); return p.minX < q2.maxX + 1 && p.maxX > q2.minX - 1 && p.minY < q2.maxY + 1 && p.maxY > q2.minY - 1; };
   // What each placed block holds. A mixed use block is laid out here, and its layout gives what the person left blank.
@@ -999,8 +1049,11 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     parking, stalls,
     violations, notes,
     // A lot in relief is a deliberate request (SPEC 7.3): the gate then holds it to the shape rules only.
-    validity: validityFaults({ lots, remnants, row: q.row, relief: lots.some((l) => l.status === 'relief'), futureConnections: (q.access ?? []).filter((a) => a.movement === 'future-connection').map((a) => a.at) }),
+    validity: validityFaults({ lots, remnants, row: q.row, relief: lots.some((l) => l.status === 'relief'), futureConnections: (q.access ?? []).filter((a) => a.movement === 'future-connection').map((a) => a.at) })
+      // A shortfall the person accepted is listed as accepted, not as a fault to fix.
+      .map((f) => { const day = f.kind === 'lot-rule' ? lots.find((l) => l.id === f.ref)?.accepted : undefined; return day ? { ...f, review: true, accepted: day } : f; }),
     massings, walkways, lanes, openSpace, ...(traffic ? { traffic } : {}),
+    ...(q.hand ? { hand: { base: refit ? handCells : q.hand.base, lost: handLost } } : {}),
     gradient: todOn ? gradient : null,
     principles: pr ? principleMetrics(q, pr, { lots, massings, lotJobs, openSpace, network, stalls, units, apartmentUnits }) : null,
   };
@@ -1143,7 +1196,7 @@ export function computeScenario(doc: Doc): Measures {
     maxDepthRatio: DEFAULTS.maxDepthRatio,
     regular: doc.lotMix.regular,
     principles: buildPrinciples(doc, roads),
-    exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions, lotLineOverrides: doc.lotLineRoles,
+    exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions, hand: doc.handLots, accepted: doc.acceptedLots, lotLineOverrides: doc.lotLineRoles,
     access: doc.accessPoints,
   });
   const y = yieldFromLayout(doc, roads, fabric);

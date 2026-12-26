@@ -60,7 +60,7 @@ export function ReliefPanel() {
           return (
             <li key={i}>
               <button className="link" onClick={() => pick(e)} data-testid="relief-entry">{lot ? `Lot ${lot.number}` : ap ? `Apartments ${ap.id}` : e.geometryRef}</button>
-              <span className="small">{e.title}, {e.citation.clause}: needs {fmt(e.required)}, has {fmt(e.provided)} ({fmt(e.delta)}{e.deltaPercent === null ? '' : `, ${e.deltaPercent.toFixed(1)}%`})</span>
+              <span className="small">{e.title}, {e.citation.clause}: needs {fmt(e.required)}, has {fmt(e.provided)} ({fmt(e.delta)}{e.deltaPercent === null ? '' : `, ${e.deltaPercent.toFixed(1)}%`}){lot?.accepted ? `. Accepted ${lot.accepted}` : ''}</span>
             </li>
           );
         })}

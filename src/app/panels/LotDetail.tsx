@@ -48,7 +48,7 @@ export function LotDetail() {
           ? <>{house.name}, front {house.elevation}, {house.width.toFixed(1)} x {house.depth.toFixed(1)} m, {house.storeys} storeys, about {Math.round(house.floorArea / 5) * 5} m² of floor; {house.cars}-car garage on the {house.garageSide}, {house.garageSetback.toFixed(1)} m from the front lot line{plan!.apart.includes(lot.id) ? '. The side lot lines are not parallel, so it cannot share its whole wall' : ''}{plan!.short.includes(lot.id) ? '. The lot is shallow, so this is a short plan, less deep than any measured' : ''}{plan!.few.includes(lot.id) ? '. Only one of the house plans fits' : ''}</>
           : 'None of the house plans fit. Look at the shape of this lot'}</dd></>}
         {lot.merged && <><dt>Merged</dt><dd data-testid="lot-merged">Merged with a short neighbour</dd></>}
-        <dt>Status</dt><dd>{lot.status === 'pass' ? 'Passes' : 'Relief needed'}</dd>
+        <dt>Status</dt><dd>{lot.status === 'pass' ? 'Passes' : lot.accepted ? `Accepted as it is, ${lot.accepted}` : lot.status === 'action' ? 'To fix' : 'Relief needed'}</dd>
       </dl>
       {parkette && (
         <div className="row">

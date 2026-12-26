@@ -2,6 +2,8 @@
  * The saved project shape and the pure edits made to it. The store wraps
  * these in undoable commands; keeping them here makes them testable.
  */
+import { NO_HAND_LOTS, type HandLots } from '../generators/lots/hand.ts';
+import { sanitiseAccepted, sanitiseHandLots, type AcceptedLot } from './lotEdits.ts';
 import { sanitiseHazards, type Hazards } from '../principles/naturalHazards.ts';
 import type { Surroundings } from '../geo/surroundings.ts';
 import { sanitiseSurroundings } from './surroundings.ts';
@@ -238,6 +240,9 @@ export interface Doc {
   turning: TurnSettings;
   /** The person's lot line roles (SPEC 4.5), each replacing the auto role of one lot line. */
   lotLineRoles: LotLineOverride[];
+  /** Lots shaped by hand, and what the person has accepted as it is (SPEC Phase 13). */
+  handLots: HandLots;
+  acceptedLots: AcceptedLot[];
   /** The survey and title constraint review (SPEC section 21), or null when no survey was reviewed. */
   survey: SurveyReviewState | null;
   /** Existing ground from a topographic survey or DEM, or null. */
@@ -335,6 +340,8 @@ export const freshDoc = (): Doc => ({
   shopTrade: null,
   turning: {},
   lotLineRoles: [],
+  handLots: NO_HAND_LOTS,
+  acceptedLots: [],
   survey: null,
   ground: null,
   grading: defaultGrading(),
@@ -383,6 +390,8 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.nearbyHomes = typeof r.nearbyHomes === 'number' && r.nearbyHomes > 0 ? Math.round(r.nearbyHomes) : 0;
   merged.turning = cleanTurning(r.turning);
   merged.lotLineRoles = sanitiseLotLineRoles(r.lotLineRoles);
+  merged.handLots = sanitiseHandLots(r.handLots);
+  merged.acceptedLots = sanitiseAccepted(r.acceptedLots);
   merged.ground = sanitiseGround(r.ground);
   merged.grading = mergeGrading(r.grading);
   merged.yield = mergeYield(r.yield);

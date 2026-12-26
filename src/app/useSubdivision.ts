@@ -75,7 +75,7 @@ export function useSubdivision() {
   }, [on, doc]);
 
   const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding, j.mix])), [jobs]);
-  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.survey, doc.planned.map(({ keep: _k, mark: _m, why: _w, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.survey, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan]);
+  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.planned.map(({ keep: _k, mark: _m, why: _w, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan]);
 
   useEffect(() => {
     const r = fabricRunner.current;
@@ -106,7 +106,7 @@ export function useSubdivision() {
         regular: d.lotMix.regular,
         principles: buildPrinciples(d, roads),
         ...(() => { const sv = surveyGeneratorInputs(d.survey, fixedStreetClass(d)); return { exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions }; })(),
-        lotLineOverrides: d.lotLineRoles,
+        lotLineOverrides: d.lotLineRoles, hand: d.handLots, accepted: d.acceptedLots,
         access: d.accessPoints,
       }, (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined, progress: undefined }),
       (error) => useStore.getState().setSub({ fabricStatus: 'error', error, progress: undefined }),

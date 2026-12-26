@@ -57,6 +57,7 @@ export function handleKey(e: KeyboardEvent): void {
     else if (s.placingStation) useStore.setState({ placingStation: false });
     else if (s.placingAccess) useStore.setState({ placingAccess: false });
     else if (s.placingBlock) useStore.setState({ placingBlock: null });
+    else if (s.lotTool) s.startLotTool(null);
     else if (s.blockDraft) s.cancelBlock();
     else if (s.streetDraft) s.cancelStreet();
     else if (s.drawing) s.cancelDrawing();
@@ -86,7 +87,8 @@ export function handleKey(e: KeyboardEvent): void {
     if (s.drawing.length >= 3) s.closeDrawing();
   } else if ((e.key === 'Delete' || e.key === 'Backspace') && !s.drawing && !s.streetDraft && !s.blockDraft) {
     e.preventDefault();
-    s.deleteSelectedNode();
+    if (s.selection.lot) s.editLot({ kind: 'remove', of: { lot: s.selection.lot } });
+    else s.deleteSelectedNode();
   } else if (!mod && !e.altKey && !s.rulesetEditorOpen && /^[1-6]$/.test(e.key)) {
     ui.setStep(Number(e.key) as Step);
   } else if (!mod && !e.altKey && !s.rulesetEditorOpen && e.key.toLowerCase() === 'f') {

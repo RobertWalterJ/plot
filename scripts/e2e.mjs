@@ -1962,6 +1962,50 @@ try {
   check(stored.every((k) => k.startsWith('plot:')), `storage keys are prefixed (${stored.join(', ')})`);
   check(errors.length === 0, `no console errors ${errors.join(' | ')}`);
 
+  // Phase 13: lots shaped by hand on the sample subdivision.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });
+    const pg = await ctx.newPage(); await guardNetwork(pg, {});
+    const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(url); await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const settled = async () => { await pg.waitForTimeout(500); await pg.waitForFunction(() => { const e = document.querySelector('[data-testid="results-strip"]'); return e?.getAttribute('data-stale') === '0' && e?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 60000 }); };
+    const lots = () => pg.evaluate(() => Number(document.querySelector('[data-testid="strip-lots"]')?.textContent));
+    const saved = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project')).doc);
+    const handles = (name) => pg.evaluate((n) => { const s = globalThis.Konva.stages[0], b = s.container().getBoundingClientRect(); return s.find(`.${n}`).map((c) => { const p = c.getAbsolutePosition(); return { x: p.x + b.x, y: p.y + b.y }; }); }, name);
+    const card = '[data-testid="selection-card"][data-kind="lot"]';
+    await pg.getByTestId('empty-sample').click(); await settled();
+    const first = await lots();
+    // The lot at the middle of the plan's upper row; the click walks along until it is on a lot.
+    const pick = async () => { for (const dx of [0, 14, 28, 42, -14, -28]) { await pg.keyboard.press('Escape'); await pg.waitForTimeout(450); await pg.mouse.click(760 + dx, 380); if (await pg.waitForSelector(card, { timeout: 1500 }).catch(() => null)) return true; } return false; };
+    check(await pick(), 'a lot opens its card'); check((await pg.getByTestId('lot-actions').count()) === 1, 'the lot card offers the hand edits');
+    await pg.getByTestId('lot-split').click(); await settled();
+    check((await lots()) === first + 1, `splitting a lot adds one (${first} to ${await lots()})`);
+    check((await pg.getByTestId('lot-by-hand').count()) === 1, 'the split lot says it was shaped by hand');
+    check((await pg.getByTestId('lot-accept').count()) === 1, 'half a lot falls short and can be accepted');
+    await pg.getByTestId('lot-accept').click(); await settled();
+    check((await pg.getByTestId('lot-accepted').innerText()).startsWith('Accepted 20'), 'the acceptance carries its day');
+    check((await saved()).acceptedLots?.length === 1 && (await saved()).handLots?.cells?.length > 0, 'the edits and the acceptance are saved with the project');
+    await pg.getByTestId('step-4').click(); await pg.waitForSelector('[data-testid="to-fix"]');
+    check((await pg.locator('[data-testid="fix-accepted-list"] [data-testid="fix-item"]').count()) === 1, 'the accepted lot is listed apart from the lots to fix');
+    check((await pg.locator('[data-testid="fix-open-list"] [data-testid="fix-item"]').count()) >= 1, 'its other half is listed as a lot to fix');
+    await pg.locator('[data-testid="fix-open"]').first().click(); await pg.waitForSelector(card);
+    await pg.waitForTimeout(500);
+    const lines = await handles('lot-line-handle'), corners = await handles('lot-corner-handle');
+    check(lines.length >= 1 && corners.length >= 2, `the lot shows its corners and shared lines to drag (${corners.length}, ${lines.length})`);
+    const cells = JSON.stringify((await saved()).handLots.cells), l = lines[0];
+    await pg.mouse.move(l.x, l.y); await pg.mouse.down(); await pg.mouse.move(l.x + 6, l.y + 3, { steps: 4 }); await pg.mouse.move(l.x + 12, l.y + 6, { steps: 4 });
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/hand-drag.png` });
+    await pg.mouse.up(); await settled();
+    check(JSON.stringify((await saved()).handLots.cells) !== cells, 'dragging a lot line moves it');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/hand-lots.png` });
+    await pg.keyboard.press('Control+z'); await settled();
+    check(JSON.stringify((await saved()).handLots.cells) === cells, 'undo puts the line back');
+    await pg.keyboard.press('Control+z'); await settled(); await pg.keyboard.press('Control+z'); await settled();
+    check((await lots()) === first && !(await saved()).handLots.cells.length, 'undoing them all gives the first plan');
+    check(errs.length === 0, `no page errors while lots are edited ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+
   // Phase 17: a park is planted in the first layout and graded with the site.
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });

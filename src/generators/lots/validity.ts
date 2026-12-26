@@ -98,6 +98,8 @@ export const VALIDITY_CITATION = designCitation('design.gate.narrowWidthShare');
 export interface ValidityFault {
   kind: 'orphan' | 'unresolved' | 'lot-rule' | 'jagged' | 'notched' | 'back-land' | 'thin-block' | 'narrow' | 'pinched-frontage' | 'vertices' | 'no-envelope' | 'sharp-angle' | 'hull' | 'topology'
     | 'no-label' | 'skewed-side' | 'uneven' | 'rear-neighbours' | 'through-lots' | 'wedge';
+  /** The day the person accepted the shortfall as it is. */
+  accepted?: string;
   /** Lot id, or `piece-<n>` for a leftover piece. */
   ref: string;
   detail: string;

@@ -34,6 +34,7 @@ import { arcThrough } from './arc.ts';
 import { pickZone, snapNodes, snapSegments, snapToSegments } from './streets.ts';
 import { closestOnSegment } from './edges.ts';
 import { pickStreet } from './contextMenu.ts';
+import { LotHandles } from './LotHandles.tsx';
 import { blockSitePlan } from './blockSitePlan.ts';
 import { drawMeasure } from './drawMeasure.ts';
 import { drawingSegments, measureSnap, ringSegments, type MeasureSnap, type MeasureState, type Segment } from './measure.ts';
@@ -75,6 +76,7 @@ export function Canvas() {
   const gen = useStore((s) => s.gen);
   const sub = useStore((s) => s.sub);
   const streetDraft = useStore((s) => s.streetDraft);
+  const lotTool = useStore((s) => s.lotTool);
   const liveStreets = useStore((s) => s.liveStreets);
   const lotChoice = useStore((s) => s.lotColour);
   const streetVia = useStore((s) => s.streetVia);
@@ -256,7 +258,7 @@ export function Canvas() {
   const routeParts = useMemo(() => { const on = parks?.route && sub.roads ? routeStreets(doc, sub.roads, sub.fabric ?? null, parks.ways)?.streets : undefined; return parks?.route?.parts.map((p) => (p.street !== undefined && on?.get(p.street)?.kind === 'path' ? { ...p, kind: 'path' } : p)); }, [parks, doc, sub.roads, sub.fabric]);
   /** A park is labelled with its type in the municipality and its size. */
   const placedNamed = useMemo(() => (sub.fabric?.placed ?? []).map((b) => { const k = parks?.parks.find((x) => x.polygon === b.polygon); const size = k && parkHa(k.area); return k ? { ...b, names: [...(k.type ? [[k.type.label, size!], [...k.type.label.split(' '), size!]] : []), ['Park', size!], ['Park']] } : b; }), [parks, sub.fabric]);
-  const busyTool = !!(drawing || streetDraft || placingStation || placingAccess || placingBlock || blockDraft || placeMap || gis);
+  const busyTool = !!(drawing || streetDraft || placingStation || placingAccess || placingBlock || blockDraft || lotTool || placeMap || gis);
   // The placed block that is selected can be reshaped by its corners. One with a curved outline has too many to drag.
   const chosen = selection.remnant !== undefined ? sub.fabric?.remnants[selection.remnant]?.planned : undefined, own = doc.planned.find((p) => p.id === chosen);
   const outline = useMemo(() => (own ? straightRing(own.ring) : null), [own]);
@@ -355,6 +357,8 @@ export function Canvas() {
       st.placeAccess(w);
     } else if (st.placingBlock) {
       st.placeBlockAt(w);
+    } else if (st.lotTool) {
+      st.lotToolAt(w);
     } else if (st.blockDraft) {
       const pts = st.blockDraft.points, first = pts[0];
       if (pts.length >= 3 && (e.evt.detail >= 2 || Math.hypot(w.x - first!.x, w.y - first!.y) * view.scale <= DEFAULTS.snapTolerancePx)) { setHover(null); st.finishBlock(); return; }
@@ -420,7 +424,7 @@ export function Canvas() {
           onMouseUp={onMouseUp}
           onMouseLeave={() => { pan.current = null; setHover(null); setHoverEdge(null); setHoverBlock(undefined); }}
           onWheel={onWheel}
-          style={{ cursor: measure || drawing || streetDraft || placingStation || placingAccess || placingBlock || blockDraft || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
+          style={{ cursor: measure || drawing || lotTool || streetDraft || placingStation || placingAccess || placingBlock || blockDraft || doc.boundary.length === 0 ? 'crosshair' : 'default' }}
         >
           <Layer listening={false}>
             <Shape
@@ -510,7 +514,7 @@ export function Canvas() {
               }}
             />
           </Layer>
-          <Layer visible={!sheetDrawing} listening={!measure && !blockDraft && !placingBlock}>
+          <Layer visible={!sheetDrawing} listening={!measure && !blockDraft && !placingBlock && !lotTool}>
             {!drawing && ring.length >= 3 && ring.map((a, i) => {
               const sa = screenRing[i]!, sb = screenRing[(i + 1) % ring.length]!;
               const sel = selection.edge === i;
@@ -671,6 +675,7 @@ export function Canvas() {
                 </Group>
               );
             })}
+            {!drawing && subMode && (!busyTool || lotTool) && viewId !== 'grading' && <LotHandles view={view} ink={INK} bg={BG} red={RED} />}
             {!drawing && !busyTool && editing && (() => {
               // The handles stand on the outline as it was; the line follows the one being dragged.
               const { id, ring: base } = editing, pts = base.map((q) => worldToScreen(q, view)), cursor = (c: string) => (e: Konva.KonvaEventObject<MouseEvent>) => { e.target.getStage()!.container().style.cursor = c; };
@@ -767,6 +772,7 @@ export function Canvas() {
       {placingStation && <div className="hint">Click the canvas to place the station. Esc cancels.</div>}
       {placingBlock && <div className="hint">Click {'star' in placingBlock ? 'about where' : 'where'} {'lid' in placingBlock ? 'it' : 'star' in placingBlock ? `${pointLabel({ use: placingBlock.star }).toLowerCase()}` : 'the block'} should go. Esc cancels.</div>}
       {placingAccess && <div className="hint">Click on the site boundary to place an access point. Esc cancels.</div>}
+      {lotTool && <div className="hint" data-testid="lot-tool-hint">{lotTool.kind === 'cut' ? (lotTool.from ? 'Click the other end of the line.' : 'Click where the line starts.') : lotTool.kind === 'join' ? 'Click the lot or land to combine it with.' : 'Click the lot that takes its land.'} Esc cancels.</div>}
       {blockDraft && <div className="hint">Click each corner. Enter or a double-click finishes. Esc cancels.</div>}
       {streetDraft && <div className="hint">{streetVia ? 'Click the end of the curve.' : streetCurve ? 'Curve on: click a point the curve passes through, then its end.' : 'Click to add street nodes. Hold Alt for a curve.'} Double-click or press Enter to finish. Esc cancels.</div>}
       {drawing && <div className="hint">Click to add nodes. Click the first node or press Enter to close. Esc cancels. Hold Shift for 15{'\u00b0'} steps.</div>}

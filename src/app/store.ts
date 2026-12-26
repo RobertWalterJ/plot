@@ -1,3 +1,5 @@
+import { acceptance, editLots, withoutAcceptance, type LotEdit } from './lotEdits.ts';
+import { LOT_EDIT_LABEL, pieceAt, previewLots, type LivePiece, type LotTool } from './lotPreview.ts';
 import { cleanTurning, type TurnSettings } from '../principles/blockTurning.ts';
 import type { Surroundings } from '../geo/surroundings.ts';
 import type { ExternalClass } from '../principles/mainStreets.ts';
@@ -259,6 +261,10 @@ interface Store {
   setHazardDistance: (kind: HazardKind, m: number | null) => void;
   readHazardBanks: () => void;
   liveBlock: { id: string; ring: Ring } | null;
+  /** Lots as they would be while a corner or a line is dragged, and until the plan is drawn again with them. */
+  liveLots: LivePiece[] | null;
+  /** A lot edit waiting for a click on the plan: a line across the lot, or the piece beside it. */
+  lotTool: LotTool | null;
   /** Custom rulesets, and a counter that changes when one in use changes (so generators rerun). */
   customs: CustomEntry[];
   rulesetRev: number;
@@ -413,6 +419,13 @@ interface Store {
   finishBlock: () => void;
   cancelBlock: () => void;
   setLiveBlock: (b: { id: string; ring: Ring } | null) => void;
+  /** Show an edit without making it; the reason where it cannot be drawn. */
+  tryLotEdit: (e: LotEdit) => string | null;
+  editLot: (e: LotEdit) => void;
+  clearLiveLots: () => void;
+  startLotTool: (t: LotTool | null) => void;
+  lotToolAt: (p: Pt) => void;
+  acceptLot: (id: string, yes: boolean) => void;
   reshapeBlock: (id: string, ring: Ring) => void;
   /** Say how settled something on the plan is, or why. */
   decide: (kind: DecisionKind, id: string, patch: { state?: Decision; why?: string }) => void;
@@ -529,6 +542,8 @@ export const useStore = create<Store>((set, get) => ({
   placingBlock: null,
   blockDraft: null,
   liveBlock: null,
+  liveLots: null,
+  lotTool: null,
   customs: loadCustoms(),
   rulesetRev: 0,
   rulesetEditorOpen: false,
@@ -560,7 +575,7 @@ export const useStore = create<Store>((set, get) => ({
     const { undoStack, redoStack, doc } = get();
     const c = undoStack[undoStack.length - 1];
     if (!c) return;
-    set({ doc: applyPatch(doc, c.before), undoStack: undoStack.slice(0, -1), redoStack: [...redoStack, c], selection: {}, live: null, liveStreets: null });
+    set({ doc: applyPatch(doc, c.before), undoStack: undoStack.slice(0, -1), redoStack: [...redoStack, c], selection: {}, live: null, liveStreets: null, liveLots: null, lotTool: null });
   },
 
   redo: () => {
@@ -882,6 +897,37 @@ export const useStore = create<Store>((set, get) => ({
     set({ message: drawnNote(b) });
   },
   setLiveBlock: (liveBlock) => set({ liveBlock }),
+  tryLotEdit: (e) => {
+    const { doc, sub } = get(), r = previewLots(doc, sub, e);
+    if ('refused' in r) return r.refused;
+    set({ liveLots: r.lots });
+    return null;
+  },
+  clearLiveLots: () => set({ liveLots: null }),
+  editLot: (e) => {
+    const { doc, sub, selection } = get(), say = (m: string) => { set({ liveLots: null }); useUi.getState().showToast(m); };
+    if (!sub.fabric || sub.fabricStale) return say('The lots are being laid out again. Try once they are drawn.');
+    const r = editLots(sub.fabric, doc.handLots, e, () => newId('h'));
+    if ('refused' in r) return say(r.refused);
+    const live = previewLots(doc, sub, e), mine = 'refused' in live ? [] : live.lots, at = selection.lot ?? (e.kind !== 'node' && !('length' in e.of) && 'lot' in e.of ? e.of.lot : undefined);
+    set({ liveLots: mine, lotTool: null, selection: mine.some((l) => l.id === at) ? selection : mine[0]?.lot ? { lot: mine[0].id } : {} });
+    get().run(LOT_EDIT_LABEL[e.kind], { handLots: r.hand }, `lot-edit:${newId('k')}`);
+  },
+  startLotTool: (lotTool) => set({ lotTool, placingBlock: null, blockDraft: null, streetDraft: null, drawing: null, message: '' }),
+  lotToolAt: (p) => {
+    const { lotTool: t, sub } = get();
+    if (!t || !sub.fabric) return;
+    if (t.kind === 'cut') { if (!t.from) set({ lotTool: { ...t, from: p } }); else get().editLot({ kind: 'split', of: t.of, a: t.from, b: p }); return; }
+    const near = pieceAt(sub.fabric, p);
+    if (!near) { useUi.getState().showToast('Click a lot or leftover land that touches it.'); return; }
+    get().editLot(t.kind === 'join' ? { kind: 'combine', of: [t.of, near] } : { kind: 'remove', of: t.of, into: near });
+  },
+  acceptLot: (id, yes) => {
+    const { doc, sub } = get(), lot = sub.fabric?.lots.find((l) => l.id === id);
+    if (!lot) return;
+    const rest = withoutAcceptance(lot, doc.acceptedLots), a = yes ? acceptance(lot, new Date().toISOString().slice(0, 10)) : null;
+    get().run(yes ? 'Accept lot as it is' : 'Undo acceptance', { acceptedLots: a ? [...rest, a] : rest }, `lot-accept:${newId('k')}`);
+  },
   reshapeBlock: (id, ring) => {
     const { doc } = get(), b = drawnBlock(doc, ring, rowOf(doc), id);
     set({ liveBlock: null });
@@ -1073,7 +1119,8 @@ export const useStore = create<Store>((set, get) => ({
     }
     return { doc: zones === s.doc.zones ? s.doc : { ...s.doc, zones }, sub: { ...s.sub, status: 'done', roads: r, roadsDue: false, wallMs, error: undefined } };
   }),
-  setSub: (p) => set((s) => ({ sub: { ...s.sub, ...p } })),
+  // The plan drawn again takes the place of the lots shown while it was worked out.
+  setSub: (p) => set((s) => ({ sub: { ...s.sub, ...p }, ...(p.fabric && s.liveLots ? { liveLots: null } : {}) })),
   setTerrain: (p) => set((s) => ({ terrain: { ...s.terrain, ...p } })),
   setGrade: (p) => set((s) => ({ grade: { ...s.grade, ...p } })),
   importTopo: async (fileName, bytes) => {

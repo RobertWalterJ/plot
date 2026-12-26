@@ -1,3 +1,4 @@
+import { toFix } from './lotEdits.ts';
 import type { TurnResult } from '../principles/vehicleCheck.ts';
 import { drawGreenRoute, ROUTE } from './drawCentres.ts';
 import type { BlockServices } from '../principles/siteServices.ts';
@@ -565,7 +566,8 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     const flexHatch = hatchPattern(g, C.ink, undefined, { alpha: 0.28 });
     const reliefHatch = hatchPattern(g, C.ink, undefined, { cross: true, alpha: 0.4 });
     for (const l of lots) {
-      const relief = l.status === 'relief';
+      // A lot the person accepted as it is reads as relief, not as one to fix.
+      const relief = l.status !== 'pass' && !toFix(l);
       if (!relief && !s.flexLots?.has(l.id)) continue;
       g.beginPath();
       ringPath(g, l.polygon.outer, v);
@@ -593,7 +595,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
 
   const actionHatch = hatchPattern(g, C.red, undefined, { cross: true, alpha: 0.5 });
   for (const l of lots) {
-    if (l.status !== 'action') continue;
+    if (!toFix(l)) continue;
     g.beginPath();
     ringPath(g, l.polygon.outer, v);
     g.fillStyle = actionHatch;

@@ -57,7 +57,14 @@ function target(): Target | null {
   const { selection: sel, sub, doc, gen, optionIndex } = st(), f = sub.fabric;
   const lot = sel.lot ? f?.lots.find((l) => l.id === sel.lot) : undefined;
   if (lot) {
-    const items: MenuItem[] = lot.violations[0] ? [{ id: 'why', label: 'Why it is flagged', run: () => ui().setWhy({ kind: 'violation', violation: lot.violations[0]! }) }] : [];
+    const of = { lot: lot.id }, types = doc.lotMix.typologies;
+    const items: MenuItem[] = [
+      { id: 'lot-type', label: 'Building type', sub: types.map((t) => ({ id: `lot-type-${t.id}`, label: t.label ?? t.id, on: t.id === lot.typology, run: () => st().editLot({ kind: 'retype', of, typology: t.id }) })) },
+      { id: 'lot-split', label: 'Split in two', run: () => st().editLot({ kind: 'split-square', of }) },
+      { id: 'lot-join', label: 'Combine with...', run: () => st().startLotTool({ kind: 'join', of }) },
+      { id: 'lot-delete', label: 'Delete lot', hint: 'Del', run: () => st().editLot({ kind: 'remove', of }) },
+    ];
+    if (lot.violations[0]) items.push({ id: 'why', label: 'Why it is flagged', run: () => ui().setWhy({ kind: 'violation', violation: lot.violations[0]! }) });
     return { title: `Lot ${lot.number}`, detail: `${metres(lot.frontage)} frontage, ${metres(lot.depth)} deep, ${areaText(lot.area)}`, ring: lot.polygon.outer, items };
   }
   const m = sel.massing !== undefined ? f?.massings[sel.massing] : undefined;
