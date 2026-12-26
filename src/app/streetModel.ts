@@ -95,6 +95,12 @@ export function streetChecks(doc: StreetDoc, roads: RoadResult, fabric: FabricRe
     const older = rules.rules.get('street.curve.radius')!.rule.notes;
     out.push({ id: 'curve', label: 'Curve radius', status: road.minRadius >= curve.value - 0.05 ? 'meets' : 'below', text: `${n1(road.minRadius)} m along the centreline at the tightest curve, ${n1(curve.value)} m asked for.${older ? ` ${older}` : ''}`, ...cite(rules, 'street.curve.radius') });
   }
+  if (road.bendRadius !== undefined) {
+    const theirs = rules.rules.has('street.bend.radius.outside') ? resolveIfApplicable(rules, 'street.bend.radius.outside', { roadClass: road.roadClass }) : null;
+    out.push(theirs
+      ? { id: 'bend', label: 'Bend', status: road.bendRadius >= theirs.value - 0.05 ? 'meets' : 'below', text: `${n1(road.bendRadius)} m outside radius at the street line, ${n1(theirs.value)} m asked for.`, ...cite(rules, 'street.bend.radius.outside') }
+      : { id: 'bend', label: 'Bend', status: 'note', text: `${n1(road.bendRadius)} m outside radius at the street line. No standard was found for this municipality.`, ...cite(STREET_DEFAULTS, 'design.street.bend.outside') });
+  }
   const bulb = roads.bulbs.find((b) => b.roadId === id && !b.temporary);
   if (bulb && fabric && rules.rules.has('street.culdesac.homes')) {
     // Homes whose front is nearest this street.

@@ -90,7 +90,7 @@ export function PatternCurves() {
 /** The street layout styles (SPEC 6.1): one segmented control in the Pattern section. */
 const LAYOUT_STYLES: { id: 'hierarchy' | 'grid' | 'cluster'; label: string; title: string }[] = [
   { id: 'hierarchy', label: 'Hierarchy', title: 'Through streets between the access points first, then crescents, then courts for what is left.' },
-  { id: 'grid', label: 'Grid', title: 'Streets two lot depths apart one way and a block length apart the other.' },
+  { id: 'grid', label: 'Grid', title: 'Streets parallel to each other, two lot depths apart, that curve with the long side of the site where it bends.' },
   { id: 'cluster', label: 'Cluster', title: 'The hierarchy around central greens and a landscape edge: more common open space, every park on a street.' },
 ];
 

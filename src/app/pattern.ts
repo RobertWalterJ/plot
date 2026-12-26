@@ -21,6 +21,7 @@ import { neighbourhoodRule } from '../principles/centres.ts';
 import { BLOCK_LABELS, keepParking, plannedFrom, shopSupport, type BriefItem, type PlannedBlock } from './brief.ts';
 import { PPU_CATEGORY } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
+import { STREET_DEFAULTS } from '../principles/streetSection.ts';
 import { blocksBetween, OPEN_USES, type StreetedSite } from '../principles/hierarchy.ts';
 import type { BlockAsk } from '../principles/blocks.ts';
 import type { Doc, LotMix, Principles, ReservedOpenSpace, Street } from './docmodel.ts';
@@ -91,6 +92,9 @@ export function patchPrinciples<K extends Exclude<keyof Principles, 'pattern' | 
 /** Local streets that link others, by the names the standards give them. */
 const LINK_CLASSES = ['intermediate-local', 'major-local'];
 const pickClass = (names: readonly string[], classes: readonly string[]) => names.find((n) => classes.includes(n)) ?? classes[0] ?? '';
+
+/** Outside radius of the street line at a right-angle bend: the town's, or the design default. */
+const bendRadius = (rules: LoadedRuleset, roadClass: string) => (rules.rules.has('street.bend.radius.outside') ? resolveIfApplicable(rules, 'street.bend.radius.outside', { roadClass })?.value : undefined) ?? resolve(STREET_DEFAULTS, 'design.street.bend.outside').value;
 
 /** The ruleset's right-of-way width for a class, or null when the ruleset has none for it. */
 export const rowWidth = (rules: LoadedRuleset, roadClass: string) => resolveIfApplicable(rules, 'road.row.width', { roadClass })?.value ?? null;
@@ -206,8 +210,8 @@ export function curvedStreets(
   // The grid is spaced for its lanes (SPEC 7.5). The other styles keep their depth, and a lane goes where one fits.
   const ln = doc.principles?.lanes, lanes = ln?.on ? { width: rowWidth(rules, classes.find((x) => LANE_CLASSES.includes(x)) ?? '') ?? ln.width, lotDepth: laneLimit('lotDepth.target'), least: laneLimit('lotDepth.min'), most: laneLimit('lotDepth.max') } : undefined;
   const site = polygon([...doc.boundary]);
-  const toStreets = (cs: { points: Pt[]; roadClass: string; corner?: number; culDeSac?: boolean; futureConnection?: boolean }[]): Street[] =>
-    cs.map((x) => ({ id: newId('s'), points: x.points, roadClass: x.roadClass, ...(x.corner !== undefined ? { corner: x.corner } : {}), ...(x.culDeSac ? { culDeSac: true } : {}), ...(x.futureConnection ? { futureConnection: true } : {}) }));
+  const toStreets = (cs: { points: Pt[]; roadClass: string; corner?: number; bend?: boolean; culDeSac?: boolean; futureConnection?: boolean }[]): Street[] =>
+    cs.map((x) => ({ id: newId('s'), points: x.points, roadClass: x.roadClass, ...(x.corner !== undefined ? { corner: x.corner } : {}), ...(x.bend ? { bend: true } : {}), ...(x.culDeSac ? { culDeSac: true } : {}), ...(x.futureConnection ? { futureConnection: true } : {}) }));
   if (p.streets.kind === 'crescent') {
     const parent = doc.streets.find((s) => s.id === parentId) ?? [...doc.streets].sort((a, b) => lineLength(b.points) - lineLength(a.points))[0];
     if (!parent) return { streets: [], notes: ['Draw a street first; crescents loop off an existing street.'], openSpace: [], planned: [], brief: had };
@@ -229,6 +233,7 @@ export function curvedStreets(
     site, collector, local, lotDepth, ...(lanes ? { lanes } : {}), spacing: c.spacing, courtLength: c.courtLength, bulbRadius: bulb?.value ?? 0, sway: c.sway,
     ...(accessPoints.length ? { accessPoints } : {}),
     ...(doc.maxLotDepth ? { maxLotDepth: doc.maxLotDepth } : {}),
+    bendRadius: bendRadius(rules, local.roadClass),
     style: layout.style, junctionSpacing: layout.junctionSpacing, slope: layout.slope, reserved,
     grid: { ...layout.grid, blockLength: gridBlockLength(layout.grid.blockLength, doc.lotMix?.typologies ?? [], local.width) },
     cluster: { ...layout.cluster },

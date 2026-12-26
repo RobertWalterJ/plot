@@ -45,6 +45,9 @@ export function distanceToRing(p: Pt, ring: readonly Pt[]): number {
   return best;
 }
 
+/** A street line is rounded where it turns by at least this much (degrees). */
+const CORNER_ROUND = 15;
+
 /**
  * The extra right-of-way that rounds the block corners where streets meet.
  * Blocks are opened (shrunk, then grown with round corners) by `radius`; what
@@ -60,8 +63,10 @@ export function cornerPieces(site: Polygon, row: readonly Polygon[], at: readonl
   const removed = difference(raw, opened).filter((p) => polygonArea(p) > 1e-4);
   // A corner remnant is at most the square of the radius times a factor that grows as the angle sharpens; anything much bigger is a narrow block, not a corner.
   const cap = 12 * radius * radius;
+  // Nor is the joint of two chords of a curve a corner: rounding those leaves hairs along the street line.
+  const half = (CORNER_ROUND * Math.PI) / 360, least = radius * radius * (Math.tan(half) - half);
   return removed.filter((p) => {
-    if (polygonArea(p) > cap) return false;
+    if (polygonArea(p) > cap || polygonArea(p) < least) return false;
     const nearJunction = p.outer.some((v) => at.some((j) => Math.hypot(v.x - j.x, v.y - j.y) <= reach));
     if (!nearJunction) return false;
     const onSiteCorner = site.outer.some((c) => p.outer.some((v) => Math.hypot(v.x - c.x, v.y - c.y) < 1e-4));

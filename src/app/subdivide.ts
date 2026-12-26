@@ -3,7 +3,7 @@
  * Runs inside the worker; kept free of browser APIs so tests can call it.
  */
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
-import { lineLength, bounds, despike, centroid, closestOnSegment, difference, intersection, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { lineLength, bounds, despike, isLine, centroid, closestOnSegment, difference, intersection, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
@@ -30,6 +30,7 @@ import { blockFaces, insertMidblockConnections, WALKWAY_DEFAULTS, type CourtEnd,
 import { insertLanes, laneLimit, NO_LANE, type Lane } from '../principles/lanes.ts';
 import { clusterOpenSpace } from '../principles/openspace.ts';
 import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
+import { STREET_DEFAULTS } from '../principles/streetSection.ts';
 import { HIERARCHY } from '../principles/hierarchy.ts';
 import { buildGraph, type NetLine } from '../principles/network.ts';
 import type { Mix } from '../principles/tod.ts';
@@ -78,13 +79,15 @@ export interface Binding {
 
 export interface RoadsRequest {
   site: Polygon;
-  streets: { id: string; roadClass: string; points: { x: number; y: number }[]; corner?: number; culDeSac?: boolean; futureConnection?: boolean; existingWidth?: number | null }[];
+  streets: { id: string; roadClass: string; points: { x: number; y: number }[]; corner?: number; bend?: boolean; culDeSac?: boolean; futureConnection?: boolean; existingWidth?: number | null }[];
   binding: Binding;
   minBlockArea: number;
   /** Land that is not block land (SPEC 21.13): conveyed widenings and reserves, limit-line areas, through-ways. */
   exclusions?: Polygon[];
   /** Land no street may enter (noStreetLand). */
   keepOut?: Polygon[];
+  /** Regular rows (LotMix.regular): street corners with no municipal rule take the design radius. */
+  regular?: boolean;
 }
 
 /** What the survey review hands the generators (SPEC 21.13), in the plain form the worker takes. */
@@ -118,6 +121,7 @@ export function computeRoads(q: RoadsRequest): RoadResult {
     minBlockArea: q.minBlockArea,
     exclusions: q.exclusions,
     keepOut: q.keepOut,
+    ...(q.regular ? { streetLineCorner: resolve(STREET_DEFAULTS, 'design.street.corner.streetline').value } : {}),
   });
 }
 
@@ -177,6 +181,8 @@ export interface FabricRequest {
   /** Design choices: lot depth to aim for where a typology gives none (m), and the deepest a lot may be for its frontage. */
   lotDepth?: number;
   maxDepthRatio?: number;
+  /** Regular rows (LotInput.regular). */
+  regular?: boolean;
   principles?: PrinciplesRequest;
   /** From the survey review (SPEC 21.13): land that is not lot land, and regions buildings keep off. */
   exclusions?: Polygon[];
@@ -425,7 +431,9 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
       const core = intersection(offset(offset([p], -RESERVED_HAIRLINE), RESERVED_HAIRLINE), [p]);
       return core.length ? [...core, ...difference([p], core)] : [p];
     };
-    lotJobs = from.flatMap((j) => difference([j.polygon], all).flatMap(opened).filter((p) => {
+    // A block no reserved land reaches keeps its outline to the point: the lots are laid by its street lines, and an
+    // outline drawn again loses them on a curve.
+    lotJobs = from.flatMap((j) => (totalArea(intersection([j.polygon], all)) < 1e-6 ? [j] : difference([j.polygon], all).flatMap(opened).filter((p) => {
       if (polygonArea(p) >= RESERVED_SPECK && offset([p], -RESERVED_HAIRLINE).length) return true;
       const grown = offset([p], RESERVED_HAIRLINE);
       const home = reservedBlocks.map((r) => ({ r, touch: totalArea(intersection(grown, [r.polygon])) })).sort((a, b) => b.touch - a.touch)[0];
@@ -433,7 +441,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
       if (u.length !== 1) return polygonArea(p) > 0;
       home!.r.polygon = u[0]!;
       return false;
-    }).map((poly) => ({ ...j, polygon: poly })));
+    }).map((poly) => ({ ...j, polygon: poly }))));
   }
   // The front of a placed block was cut to the streets before they were drawn exactly, so on a gentle bend it can stop a
   // hand short of the street line. That strip is the block's, not a tail on the lot beside it.
@@ -509,7 +517,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
     const b = jobs[0]!.binding, rules = loadCombined(b.presetIds);
     return {
       blocks: jobs.map((j) => j.polygon), row: q.row, typologies: inZones(rules, jobs[0]!.rows ? [mainRowType(q.typologies)] : own?.typologies ?? q.typologies), mixBasis: own?.mixBasis ?? q.mixBasis, rules, mode: b.mode,
-      resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio,
+      resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, ...(q.regular ? { regular: true } : {}),
       exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides, cache,
       openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && OPEN_LAND.includes(r.use)).map((r) => r.polygon),
     };
@@ -775,7 +783,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   // Joining pieces to a placed block can leave its outline running out along a line and straight back: no land, but no line cuts it cleanly.
   for (const r of remnants) if (r.planned) r.polygon = despike(r.polygon);
   // What coordinate rounding leaves between a block and its lots is a line, not land: it can ring a whole block and still have no area.
-  for (let i = remnants.length - 1; i >= 0; i--) { const { outer, holes } = remnants[i]!.polygon; if (polygonArea(remnants[i]!.polygon) < HAIRLINE * [outer, ...holes].reduce((l, r) => l + lineLength([...r, r[0]!]), 0)) remnants.splice(i, 1); }
+  for (let i = remnants.length - 1; i >= 0; i--) if (isLine(remnants[i]!.polygon, HAIRLINE)) remnants.splice(i, 1);
   /** Side by side, by their extents: a coarse test for the lots beside a block. */
   const touching = (a: Polygon, b: Polygon) => { const p = bounds(a.outer), q2 = bounds(b.outer); return p.minX < q2.maxX + 1 && p.maxX > q2.minX - 1 && p.minY < q2.maxY + 1 && p.maxY > q2.minY - 1; };
   // What each placed block holds. A mixed use block is laid out here, and its layout gives what the person left blank.
@@ -1112,6 +1120,7 @@ export function computeScenario(doc: Doc): Measures {
     minBlockArea: DEFAULTS.minBlockArea,
     exclusions: sv.exclusions,
     keepOut: noStreetLand(doc),
+    regular: doc.lotMix.regular,
   });
   const zones = syncBlocks(doc.zones, doc.boundary, roads.blocks);
   const d = { ...doc, zones };
@@ -1127,6 +1136,7 @@ export function computeScenario(doc: Doc): Measures {
     maxLotDepth: doc.maxLotDepth ?? undefined,
     lotDepth: DEFAULTS.lotDepth,
     maxDepthRatio: DEFAULTS.maxDepthRatio,
+    regular: doc.lotMix.regular,
     principles: buildPrinciples(doc, roads),
     exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions, lotLineOverrides: doc.lotLineRoles,
     access: doc.accessPoints,

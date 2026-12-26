@@ -57,6 +57,11 @@ export function MixPanel() {
           <option value="lots">Share of lots</option>
         </select>
       </label>
+      <label className="check">
+        <input type="checkbox" checked={!!mix.regular} onChange={(e) => { const { regular: _r, ...rest } = mix; setMix('Regular lot rows', e.target.checked ? { ...rest, regular: true } : rest, 'regular'); }} data-testid="regular-rows" />
+        <span>Regular lot rows</span>
+      </label>
+      <p className="muted small">One kind of home along each side of a block, at one standard width. Corner and end lots take the width left over.</p>
       <Num label="Lot depth limit (m), blank for none" value={doc.maxLotDepth ?? undefined} onChange={(v) => setDepth(v ?? null)} testid="max-depth" />
       {mix.typologies.map((t, i) => (
         <fieldset key={t.id} data-testid="typology">

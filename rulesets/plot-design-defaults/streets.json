@@ -146,6 +146,34 @@
       "notes": "Municipal standards for local streets range from 6 to 10 m."
     },
     {
+      "id": "design.street.corner.streetline",
+      "title": "Radius of the street line at a corner where the municipality gives neither a sight triangle nor a corner radius for it",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets; see OPEN_QUESTIONS Y68",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 5,
+      "status": "open-question",
+      "notes": "The corner radius on a draft plan of subdivision reviewed in the Toronto area, for local streets that meet. Ask the municipality."
+    },
+    {
+      "id": "design.street.bend.outside",
+      "title": "Outside radius of the street line at a right-angle bend where the municipality gives none",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets; see OPEN_QUESTIONS Y68",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 16,
+      "status": "open-question",
+      "notes": "The figure in the City of Vaughan standard drawing R-108. Another municipality may ask for more, or for a widened bend."
+    },
+    {
       "id": "design.street.tree.spacing",
       "title": "Spacing of street trees",
       "unit": "m",

@@ -372,6 +372,32 @@
       "value": 2
     },
     {
+      "id": "design.lot.runLength",
+      "title": "Shortest run of one kind of home along a block face",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default; see OPEN_QUESTIONS Y67",
+        "text": "In regular rows a block face keeps to one kind of home for at least this length, so a short face holds one kind and a long one changes along its length."
+      },
+      "status": "open-question",
+      "value": 60
+    },
+    {
+      "id": "design.lot.widthStep",
+      "title": "Step between standard lot widths",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "Plot design defaults: lot layout",
+        "clause": "Plot design default; see OPEN_QUESTIONS Y67",
+        "text": "In regular rows the lots of a face are all one width: the kind's own width plus a whole number of these steps (about 2 ft, the step between builders' usual lot widths). What is left over goes to the lots at the two ends."
+      },
+      "status": "open-question",
+      "value": 0.6
+    },
+    {
       "id": "design.lot.cornerFrontAngle",
       "title": "Least angle between a corner lot's two street frontages",
       "unit": "degrees",

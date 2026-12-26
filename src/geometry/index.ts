@@ -69,6 +69,13 @@ export function despike(p: Polygon): Polygon {
   return { outer: despikeRing(p.outer), holes: p.holes.map(despikeRing).filter((h) => h.length >= 3) };
 }
 
+/** No land: an outline with no ring left, or one whose area is under `width` metres along its whole length. */
+export function isLine(p: Polygon, width: number): boolean {
+  if (p.outer.length < 3) return true;
+  const long = [p.outer, ...p.holes].reduce((s, r) => s + r.reduce((l, a, i) => { const b = r[(i + 1) % r.length]!; return l + Math.hypot(b.x - a.x, b.y - a.y); }, 0), 0);
+  return polygonArea(p) < width * long;
+}
+
 export function rect(x0: number, y0: number, x1: number, y1: number): Polygon {
   return polygon([pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)]);
 }

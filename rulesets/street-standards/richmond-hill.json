@@ -795,6 +795,21 @@
       "status": "transcribed"
     },
     {
+      "id": "street.bend.radius.outside",
+      "title": "Outside radius of the street line at a right-angle bend",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "C-20, PDF p. 63",
+        "text": "90 degree crescent, 20 m right-of-way: outer property radius 18.3 m",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "value": 18.3,
+      "status": "transcribed",
+      "notes": "Read by eye from the drawing, for a 20 m right-of-way (16.75 m and 17.3 m for 15.5 m and 18 m). The drawing also flares the street line into the bend with a 30 m radius, which Plot does not draw."
+    },
+    {
       "id": "road.culdesac.radius.streetline",
       "title": "Turning circle radius to the street line",
       "unit": "m",

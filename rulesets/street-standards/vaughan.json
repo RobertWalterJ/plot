@@ -1708,6 +1708,21 @@
       "notes": "The City accepts smaller radii in denser areas, with a study."
     },
     {
+      "id": "street.bend.radius.outside",
+      "title": "Outside radius of the street line at a right-angle bend",
+      "unit": "m",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Vaughan, Engineering Design Criteria, Appendix A Standard Drawings (August 2026)",
+        "clause": "R-108, PDF p. 23",
+        "text": "90 degree bend: outside street line radius 16 m",
+        "url": "https://www.vaughan.ca/sites/default/files/2026-08/Appendix%20A%20-%20Standard%20Drawings.August%202026.pdf"
+      },
+      "value": 16,
+      "status": "transcribed",
+      "notes": "Read by eye from the drawing. For streets below a major collector. The drawing also widens the pavement 1.5 m at the bend, which Plot does not draw."
+    },
+    {
       "id": "road.culdesac.radius.streetline",
       "title": "Turning circle radius to the street line",
       "unit": "m",

@@ -108,6 +108,12 @@ export interface LotInput {
    */
   runCutter?: boolean;
   /**
+   * Regular rows (SPEC 7.3): a block face keeps to one kind of home as far as the design run length, its lots all take
+   * one standard width, and the width left over goes to the lots at its ends. Where a row cut so does not pass the gate
+   * it is divided evenly, as without this.
+   */
+  regular?: boolean;
+  /**
    * Keep semi-detached lots in pairs and townhouse rows at their least length: a lot left out of its group is rebuilt
    * as a detached lot or joined to a lot beside it; a lot neither fixes stays a lot with status 'action' for the person
    * (docs/proposals/decision.md, Step 1 progress). On by default; false turns it off.
@@ -192,7 +198,7 @@ export interface Lot {
   review?: string;
   /**
    * Has the frontage and area of two lots, but no cut tried gave two lots that both pass the gate, so it stays one lot
-   * (set by the oversized-lot split). A lot changed later by a merge loses the mark.
+   * (set by the oversized-lot split). It keeps the mark where land left beside it is joined to it.
    */
   splitRefused?: boolean;
   /** The rear lane behind the lot. */
@@ -310,6 +316,8 @@ const LATTICE_CRUMB = 1e-4;
 const RECUT_ROUNDS = 4;
 /** Step (m) between band depths tried when leftover street land is cut afresh: a search setting. */
 const BAND_STEP = 2;
+/** Lots built with nothing found after which the search for street land left in a block stops. The test sites give the same lots at 1,500 and 4,000; at 500 one loses three. A search setting. */
+const SEARCH_TRIALS = 1500;
 /** Lots beside a hemmed-in piece tried in a fresh cut with it, nearest first: a search setting. */
 const RESHARE_NEIGHBOURS = 3;
 /** Most lots taken in with a piece when its side lines are drawn afresh to the back (`relineate`): a search setting. */
@@ -350,6 +358,8 @@ const crumb = (q: Polygon) => { const per = q.outer.reduce((s, a, i) => s + len(
 /** A lot that fails the gate takes this much more frontage (m) per try, and a run gets this many tries beyond one per lot: search settings. */
 const WIDEN_STEP = 1;
 const WIDEN_TRIES = 8;
+/** How many fewer lots than would fit are tried when a wide lot is cut into a row of another kind: a search setting. */
+const OTHER_ROWS = 6;
 /** Divisions tried per strip before it is split, and how many times a strip may be halved (a part shorter than two lots is not): search settings. */
 const ATTEMPT_BUDGET = 240;
 const SPLIT_LEVELS = 6;
@@ -669,6 +679,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const widest = designDefault('design.lot.maxWidthFactor');
   const limitRatio = DEFAULT_VALIDITY_PARAMS.neighbourArea;
   const wallTurn = designDefault('design.lot.sharedWallTurn');
+  const runLength = input.regular ? designDefault('design.lot.runLength') : 0, widthStep = designDefault('design.lot.widthStep');
 
   // Blocks, less any pinned lots and land that is not lot land.
   const pieces: { block: number; poly: Polygon }[] = [];
@@ -736,7 +747,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (!pick) break;
       // A run of RUN_MIN lots or more, in whole modules; a run shorter than that only where the rest of the strip is.
       let n = 0, long = 0;
-      while (n < RUN_MIN) {
+      // In regular rows a run also goes on to its design length, and past it where what is left would be a short run.
+      while (n < RUN_MIN || long < runLength || (runLength > 0 && avail - s - long < runLength / 2)) {
         const m = room(pick, s + long);
         if (m <= 0) break;
         for (let k = 0; k < m; k++) {
@@ -796,6 +808,16 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
           // a neck usually needs it), as long as every lot keeps its typology width. Then one lot fewer.
           const extra = slots.map(() => 0);
           let got: { lots: Built[]; rest: Pt[][] } | { at: number; by: number } | { bent: number } | 'too-wide' | null = null;
+          // Regular rows first, a lot that fails taking more there too; what they cannot fit is divided evenly.
+          if (input.regular) {
+            const more = slots.map(() => 0);
+            for (let tries = 0; tries <= WIDEN_TRIES; tries++) {
+              got = attempt(strip, slots, meas, areas, eS, eE, more, skip, cumF, block, holes, !!straight, true);
+              if (got && got !== 'too-wide' && 'lots' in got) return got;
+              if (!got || got === 'too-wide' || !('at' in got)) break;
+              more[got.at]! += got.by;
+            }
+          }
           for (let tries = 0; tries <= N + WIDEN_TRIES && budget-- > 0; tries++) {
             got = attempt(strip, slots, meas, areas, eS, eE, extra, skip, cumF, block, holes, !!straight);
             if (!got || got === 'too-wide' || !('at' in got)) break;
@@ -918,6 +940,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    */
   type Checked = { built: Built; env?: EnvelopeResult; faults: Map<boolean, number> };
   const checked = new Map<string, Checked>();
+  /** Lots built so far, and the count when the last search began or found something: after SEARCH_TRIALS more with nothing found, the search for the rest of a block stops. */
+  let trials = 0, foundAt = 0;
+  const tired = () => trials - foundAt > SEARCH_TRIALS;
   const pts = (r: readonly Pt[]) => r.map((v) => `${v.x},${v.y}`).join(';');
   /** A stored lot's envelope, its lot built again the first time it is asked for. */
   const envelopeOf = (make: Make): Built['envelope'] => { let made: Built | null = null; return (o) => (made ??= buildLot(...make, rules, mode, opts, measureSetback)).envelope(o); };
@@ -925,7 +950,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const buildChecked = (poly: Polygon, sl: Slot, front: Pt[], startSide: [Pt, Pt] | null, endSide: [Pt, Pt] | null, corner: boolean, block: number): { b: Built; c: Checked } => {
     const key = [pts(poly.outer), ...poly.holes.map(pts), sl.t.id, sl.openStart, sl.openEnd, pts(front), startSide ? pts(startSide) : '-', endSide ? pts(endSide) : '-', corner, block].join('|');
     let c = checked.get(key);
-    if (!c) { if (checked.size >= LOT_STORE.limit) checked.clear(); c = { built: buildLot(poly, sl, front, startSide, endSide, corner, block, rules, mode, opts, measureSetback), faults: new Map() }; checked.set(key, c); }
+    if (!c) { trials++; if (checked.size >= LOT_STORE.limit) checked.clear(); c = { built: buildLot(poly, sl, front, startSide, endSide, corner, block, rules, mode, opts, measureSetback), faults: new Map() }; checked.set(key, c); }
     return { b: lotCopy(c.built), c };
   };
   /** The first townhouse row (its group) whose shared walls are not parallel, with the lots divided at these stations; null if none. */
@@ -946,7 +971,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const ids = new Map<number, number>();
     return out.map((x) => { if (!ids.has(x.group)) ids.set(x.group, ids.size); return { ...x, group: ids.get(x.group)! }; });
   };
-  const attempt = (strip: Strip, slots: Slot[], meas: ReturnType<typeof setbackMeasure>, areas: AreaTable, eS: number, eE: number, extra: number[], skip: readonly [boolean, boolean], cumF: number[], block: number, holes: Pt[][], keepStraight: boolean): { lots: Built[]; rest: Pt[][] } | { at: number; by: number } | { bent: number } | null | 'too-wide' => {
+  const attempt = (strip: Strip, slots: Slot[], meas: ReturnType<typeof setbackMeasure>, areas: AreaTable, eS: number, eE: number, extra: number[], skip: readonly [boolean, boolean], cumF: number[], block: number, holes: Pt[][], keepStraight: boolean, steps = false): { lots: Built[]; rest: Pt[][] } | { at: number; by: number } | { bent: number } | null | 'too-wide' => {
     const N = slots.length;
     const spare = meas.length - eS - eE - slots.reduce((s, x) => s + x.width, 0);
     if (spare < -1e-9) { RCD('   null: spare'); return null; }
@@ -954,7 +979,22 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     if (slots.some((x) => x.width + spare / N > widest * x.width + 1e-9)) return 'too-wide';
     const share = (spare - extra.reduce((s, x) => s + x, 0)) / N;
     if (share < -1e-9 || slots.some((x, k) => x.width + share + extra[k]! > widest * x.width + 1e-9)) { RCD('   null: share'); return null; }
-    const widths = slots.map((x, k) => x.width + share + extra[k]! + (k === 0 ? eS : 0) + (k === N - 1 ? eE : 0));
+    // Regular rows: every lot is its kind's width and a whole number of standard steps, the same along a run of one kind.
+    // A run goes up a step while there is width over for all of it, the longest first, and the two end lots take the rest.
+    const step = steps ? Math.floor(share / widthStep + 1e-9) * widthStep : share, up = slots.map(() => 0);
+    let over = steps ? (share - step) * N : 0;
+    if (over) {
+      const runs: number[][] = [];
+      slots.forEach((x, k) => { if (k && x.t.id === slots[k - 1]!.t.id) runs[runs.length - 1]!.push(k); else runs.push([k]); });
+      for (const r of runs.sort((a, b) => b.length - a.length || a[0]! - b[0]!)) {
+        if (over < r.length * widthStep - 1e-9 || r.some((k) => slots[k]!.width + step + widthStep + extra[k]! > widest * slots[k]!.width + 1e-9)) continue;
+        for (const k of r) up[k] = widthStep;
+        over = Math.max(0, over - r.length * widthStep);
+      }
+    }
+    const endOver = (k: number) => (!over ? 0 : N === 1 ? over : (k === 0 || k === N - 1) ? (eS > 0) === (eE > 0) ? over / 2 : (k === 0) === (eS > 0) ? over : 0 : 0);
+    if (over && slots.some((x, k) => x.width + step + up[k]! + endOver(k) + extra[k]! > widest * x.width + 1e-9)) return 'too-wide';
+    const widths = slots.map((x, k) => x.width + step + up[k]! + endOver(k) + extra[k]! + (k === 0 ? eS : 0) + (k === N - 1 ? eE : 0));
     // Stations by area: each lot's share of the strip's area is its share of the frontage, so lots along a strip of
     // changing depth stay alike in area; then held to each lot's least frontage (its typology width, corner widening
     // and any widening it asked for included), forward and back.
@@ -962,7 +1002,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const least = slots.map((x, k) => x.width + extra[k]! + (k === 0 ? eS : 0) + (k === N - 1 ? eE : 0));
     const us: number[] = [];
     let w = 0;
-    for (let k = 0; k + 1 < N; k++) { w += widths[k]!; us.push(meas.toU(areas.at((areas.total * w) / total))); }
+    for (let k = 0; k + 1 < N; k++) { w += widths[k]!; us.push(steps ? w : meas.toU(areas.at((areas.total * w) / total))); }
     // Each lot also keeps the driveway length of street outside the curb returns: measured along the street, which a
     // reflex corner of the frontage makes much shorter than the setback line round it.
     const drive = relief ? 0 : driveway, L0 = cumF[cumF.length - 1]!;
@@ -1851,6 +1891,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // One lot more first; then as many lots, the piece taken in among them.
     const gap0 = gapWith([]);
     for (const extra of [1, 0]) for (const set of sets) {
+      if (tired()) return false;
       const u = union([q, ...set.map((b) => b.lot.polygon)]);
       if (u.length !== 1 || u[0]!.holes.length) continue;
       // Everything the fresh cut may change, so a cut with fewer lots than before leaves no trace.
@@ -2246,6 +2287,23 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         }
         if (done) break;
       }
+      // Where its own kind does not fit (land too shallow for a detached house's yards, say), a whole row of another may. The mix is a target, so it does not hold back land no other way of dividing uses.
+      if (!done) for (const u of active) {
+        const ru = reqs.get(u.id), least = u.kind === 'townhouse' ? u.unitsPerRow?.min ?? 1 : u.kind === 'semi-detached' ? 2 : 1;
+        if (u.id === t.id || !ru) continue;
+        const top = Math.floor(Math.min(b.lot.frontage / Math.max(ru.frontage, u.targetFrontage ?? 0), b.lot.area / ru.area) + 1e-9);
+        for (let n = top; n >= Math.max(2, least, top - OTHER_ROWS); n--) {
+          if (u.kind === 'semi-detached' && n % 2) continue;
+          const made = shareOut(b, n, u, block);
+          if (!made) continue;
+          const after = [...list.slice(0, k), ...made, ...list.slice(k + 1)];
+          if (uneven(after, made) || fabricBad(after, made)) continue;
+          list.splice(k, 1, ...made);
+          tally(b, -1); for (const x of made) tally(x, 1);
+          k--; done = true; break;
+        }
+        if (done) break;
+      }
       if (!done) b.lot.splitRefused = true;
     }
   };
@@ -2314,7 +2372,23 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
             nb.lot.polygon = was.polygon; nb.lot.area = was.area; nb.lot.merged = was.merged;
             return false;
           });
-          if (!into) keep.push(x);
+          if (into) continue;
+          // Else it and a detached lot beside it are divided again, into two detached lots or one semi-detached pair.
+          const other = !detached || t.kind !== 'semi-detached' ? null : touching(x.lot.polygon, rest.filter((y) => y.lot.typology === detached.id && !held.has(y))).flatMap((nb) => {
+            const u = union([nb.lot.polygon], [x.lot.polygon]);
+            if (u.length !== 1 || u[0]!.holes.length) return [];
+            const both = { ...nb, lot: { ...nb.lot, polygon: u[0]! } }, others = rest.filter((y) => y !== nb);
+            return [detached, t].flatMap((z) => cuts(both, SHARES).flatMap((c) => {
+              const h = halves(u[0]!, c.p, c.d), wall = z === t ? c : undefined, one = h && freeLot(h[0], z, block, false, wall), two = one && freeLot(h[1], z, block, false, wall);
+              return one && two && !uneven([...others, one, two], [one, two]) && !fabricBad([...others, one, two], [one, two]) ? [{ nb, made: [one, two] }] : [];
+            }).slice(0, 1)).slice(0, 1);
+          })[0];
+          if (other) {
+            list.splice(list.indexOf(other.nb), 1); tally(other.nb, -1);
+            for (const m of other.made) { list.push(m); tally(m, 1); }
+            continue;
+          }
+          keep.push(x);
         }
         // What none of these fixes is a lot again, held for the person's action with the group it stands in.
         const provided = change.length === group.length ? group.length : 1;
@@ -2557,7 +2631,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // it, and each lot takes what lies between its own side lines, if it still passes the whole gate with it.
     for (const r of [...rest]) {
       const landlocked = !crumb(r.q) && !openSpaceUse(r.q, rowUnion, openSpace) && frontageOf(r.q, rowUnion) < openSpace.accessWidth;
-      if (!landlocked) continue;
+      // So is a hairline strip along several lots, which none of them can take whole.
+      if (!landlocked && !crumb(r.q)) continue;
       const shares = corridorShares(r.q, built[pi]!);
       if (!shares) continue;
       const before = shares.map(({ b }) => ({ b, polygon: b.lot.polygon, area: b.lot.area, merged: b.lot.merged, pocket: b.lot.pocket }));
@@ -2592,7 +2667,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // shape fault it may gain is reported by the gate rather than an orphan left.
     for (const r of [...rest]) {
       const landlocked = !crumb(r.q) && !openSpaceUse(r.q, rowUnion, openSpace) && frontageOf(r.q, rowUnion) < openSpace.accessWidth;
-      if (!landlocked) continue;
+      if (!landlocked && !crumb(r.q)) continue;
       const grown = offsetPolys([r.q], CRUMB_REACH);
       // Open land on a street it touches takes it first: the block stays public land with frontage, and no lot grows
       // round the backs of its neighbours.
@@ -2641,19 +2716,21 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // Deferred, the loop runs once to fill lattice holes and searches nothing: a piece it would search is PENDING below.
     const tried = (q: Polygon) => !crumb(q) && frontageOf(q, rowUnion) >= leastFrontage - 1e-9 && polygonArea(q) >= leastArea - 1e-9;
     const recutAll = (aside: boolean) => {
-    mixAside = aside;
+    mixAside = aside; foundAt = trials;
     for (let round = 0, more = true; more && round < RECUT_ROUNDS; round++) { more = false;
     for (const r of [...rest]) {
       // A hole of the boolean lattice inside a piece (a millionth of a square metre) is filled: it is part of the piece,
       // and a piece with a hole is never cut.
       if (r.q.holes.some((h) => Math.abs(signedArea(h)) < LATTICE_HOLE)) r.q = { outer: r.q.outer, holes: r.q.holes.filter((h) => Math.abs(signedArea(h)) >= LATTICE_HOLE) };
       if (!tried(r.q) || defer) continue;
+      if (tired()) break;
       const key = ringKey(r.q), state = blockState();
       if (failedAt.get(key) === state && !(aside && overMix.delete(key))) continue;
       mixRefused = false;
       backOpen.length = 0;
       (globalThis as any).__rc?.push(`LOOP ${Math.round(polygonArea(r.q))} holes=${r.q.holes.map((h) => Math.abs(signedArea(h)).toExponential(1)).join(",")} n=${r.q.outer.length} front=${frontageOf(r.q, rowUnion).toFixed(1)}`);
       if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || rearShare(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest) || swing(r.q, built[pi]!, block, rest) || peel(r.q, built[pi]!, block, rest)) {
+        foundAt = trials;
         const i = rest.indexOf(r); rest.splice(i, 1); homes.splice(i, 1);
         for (const q of backOpen) { const e = { q }; rest.push(e); homes.push({ poly: () => e.q, set: (x: Polygon) => { e.q = x; return true; } }); }
         more = true;
@@ -2686,7 +2763,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       const group = b.lot.violations.filter((v) => v.ruleId === 'lot.group.units');
       tally(b, -1);
       b.lot = { ...b.lot, polygon: m.lot.polygon, area: m.lot.area, frontage: m.lot.frontage, depth: m.lot.depth, corner: m.lot.corner, requirements: m.lot.requirements,
-        violations: [...m.lot.violations, ...group], status: b.lot.status === 'action' ? 'action' : m.lot.status, pocket: true, splitRefused: undefined, review: JOINED_REVIEW };
+        violations: [...m.lot.violations, ...group], status: b.lot.status === 'action' ? 'action' : m.lot.status, pocket: true, splitRefused: b.lot.splitRefused, review: JOINED_REVIEW };
       b.envelope = m.envelope;
       b.make = m.make;
       tally(b, 1);
@@ -2896,7 +2973,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   // Each block in turn, from the store where it holds the block as it now stands (pieceCache.ts).
   const cache = input.cache;
   const ctxKey = cache ? JSON.stringify([
-    rulesKey(rules), input.typologies, input.mixBasis, mode, input.resolveOptions ?? null, input.maxLotDepth ?? null, input.lotDepth ?? null,
+    rulesKey(rules), input.typologies, input.mixBasis, mode, input.resolveOptions ?? null, input.maxLotDepth ?? null, input.lotDepth ?? null, !!input.regular,
     input.maxDepthRatio ?? null, input.shape ?? null, input.openSpace ?? null, input.openNeighbours ?? [], !!input.runCutter,
     input.keepGroups !== false, input.exclusions ?? [], input.buildingKeepClear ?? [], input.pinned ?? [], bands?.mixes ?? [],
   ]) : '';

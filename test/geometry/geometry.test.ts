@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import {
-  centroid, convexInside, despikeRing, difference, edgeDirections, intersection, signedArea, offset, polygon, polygonArea, pt, rect, rotatePolygon, totalArea, union,
+  centroid, convexInside, despike, despikeRing, difference, edgeDirections, intersection, isLine, signedArea, offset, polygon, polygonArea, pt, rect, rotatePolygon, totalArea, union,
 } from '../../src/geometry/index.ts';
 
 describe('geometry', () => {
@@ -53,6 +53,18 @@ describe('geometry', () => {
     expect(dirs).toHaveLength(2);
     expect(dirs[0]).toBeCloseTo(0, 9);
     expect(dirs[1]).toBeCloseTo(Math.PI / 2, 9);
+  });
+});
+
+describe('isLine', () => {
+  it('takes an outline trimmed to nothing as no land, so nothing is planted or drawn on it', () => {
+    const p = despike(polygon([pt(0, 0), pt(40, 0), pt(20, 1e-7)]));
+    expect(p.outer).toEqual([]);
+    expect(isLine(p, 1e-5)).toBe(true);
+  });
+  it('takes a line-thin piece as no land and keeps a small real one', () => {
+    expect(isLine(rect(0, 0, 40, 1e-6), 1e-5)).toBe(true);
+    expect(isLine(rect(0, 0, 40, 0.01), 1e-5)).toBe(false);
   });
 });
 

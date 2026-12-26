@@ -50,12 +50,13 @@ export function useSubdivision() {
         minBlockArea: DEFAULTS.minBlockArea,
         exclusions: sv.exclusions,
         keepOut: noStreetLand(cur),
+        regular: cur.lotMix.regular,
       }, (res) => useStore.getState().applyRoads(res.result, res.wallMs),
       (error) => useStore.getState().setSub({ status: 'error', error }));
     }, DEFAULTS.regenerateDelayMs);
     return () => clearTimeout(timer);
     // The site binding is read inside the timer; its inputs are listed here.
-  }, [on, ring, streets, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, doc.survey, doc.openSpace]);
+  }, [on, ring, streets, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, doc.survey, doc.openSpace, doc.lotMix.regular]);
 
   // Lots and parking for the blocks that have those programs.
   const jobs = useMemo<BlockJob[]>(() => {
@@ -99,6 +100,7 @@ export function useSubdivision() {
         maxLotDepth: d.maxLotDepth ?? undefined,
         lotDepth: DEFAULTS.lotDepth,
         maxDepthRatio: DEFAULTS.maxDepthRatio,
+        regular: d.lotMix.regular,
         principles: buildPrinciples(d, roads),
         ...(() => { const sv = surveyGeneratorInputs(d.survey, fixedStreetClass(d)); return { exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions }; })(),
         lotLineOverrides: d.lotLineRoles,

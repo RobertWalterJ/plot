@@ -12,7 +12,7 @@ import {
 } from '../../geometry/index.ts';
 import { subtractNear } from '../../geometry/spatial.ts';
 import { check, resolve, resolveIfApplicable, type LoadedRuleset, type Requirement, type ResolveOptions, type Violation } from '../../rules/index.ts';
-import { fillet, minCurveRadius, reverseCurveTangents, sampleAlignment, type Alignment } from '../../geometry/alignment.ts';
+import { fillet, minCurveRadius, reverseCurveTangents, sampleAlignment, type Alignment, type ArcElement } from '../../geometry/alignment.ts';
 import { backFromEnd, circlePolygon, cornerPieces, sightTriangles, distanceToRing } from './ends.ts';
 
 /** Drawing settings, not standards (OPEN_QUESTIONS Y61): metres along the street for each metre a side narrows, and the most the street may turn there (degrees). */
@@ -26,6 +26,8 @@ export interface Centreline {
   roadClass: string;
   /** Round the corners of `points` with circular curves of this radius (m). Absent or 0 keeps the polyline as drawn. */
   corner?: number;
+  /** Its corners are right-angle street bends, held to the bend standard and not to the least curve radius. */
+  bend?: boolean;
   /** Give each free (unjoined, off-boundary) end a turning circle sized by the ruleset. */
   culDeSac?: boolean;
   /** The end on the site boundary is a future connection to neighbouring land (SPEC 4.4): it takes a temporary turning area inside the site and a label on the plan. */
@@ -33,6 +35,9 @@ export interface Centreline {
   /** An existing right-of-way kept as a street (SPEC 21.12): its width as surveyed, a survey fact, used in place of the ruleset width. The ruleset requirement is still reported. */
   existingWidth?: number | null;
 }
+
+/** The middle of an arc. */
+const alongArc = (e: ArcElement): Pt => { const a = e.start + e.sweep / 2; return pt(e.centre.x + e.radius * Math.cos(a), e.centre.y + e.radius * Math.sin(a)); };
 
 /** A turning circle at a dead end. */
 export interface Bulb {
@@ -80,6 +85,8 @@ export interface RoadInput {
   sliverWidth?: number;
   /** Design choice for the right-of-way corner radius at junctions (m); defaults to the ruleset's curb return minimum. */
   curbReturnRadius?: number;
+  /** Radius of the street line at corners where the ruleset has neither a sight triangle nor a corner radius (m). Absent leaves them square. */
+  streetLineCorner?: number;
   /**
    * Land that leaves the blocks (SPEC 21.13): conveyed widenings, reserves and daylight triangles, limit-line areas
    * and rights-of-way kept as through-ways. Survey facts, not standards. Reported back as `excluded`.
@@ -100,6 +107,8 @@ export interface RoadSegment {
   alignment?: Alignment;
   /** Smallest curve radius, or null for a straight or unrounded street. */
   minRadius: number | null;
+  /** The tightest right-angle bend: its outside street line radius. */
+  bendRadius?: number;
   length: number;
   row: Polygon[];
 }
@@ -282,7 +291,7 @@ export function generateRoads(input: RoadInput): RoadResult {
     const row = intersection(union(body, extra), [site]);
     if (extra.length) bulbRow.set(line.id, extra);
     const al = alignments.get(line.id);
-    return { id: line.id, roadClass: line.roadClass, width, requirement, centreline: line.points, alignment: al, minRadius: al ? minCurveRadius(al) : null, length: lineLength(line.points), row };
+    return { id: line.id, roadClass: line.roadClass, width, requirement, centreline: line.points, alignment: al, minRadius: al && !line.bend ? minCurveRadius(al) : null, ...(al && line.bend && minCurveRadius(al) !== null ? { bendRadius: minCurveRadius(al)! + width / 2 } : {}), length: lineLength(line.points), row };
   });
 
   // The corner where two ends meet, as one street of the narrower width running a street's width each way.
@@ -301,16 +310,29 @@ export function generateRoads(input: RoadInput): RoadResult {
     // It ends before the street turns, so a corner keeps its own shape.
     let ahead = 0;
     for (let i = 0; i + 1 < path.length && angleBetween(pt(v.x - b.at.x, v.y - b.at.y), pt(path[i + 1]!.x - path[i]!.x, path[i + 1]!.y - path[i]!.y)) <= TAPER.straight; i++) ahead += Math.hypot(path[i + 1]!.x - path[i]!.x, path[i + 1]!.y - path[i]!.y);
-    const long = Math.min(more * TAPER.run, ahead / 2), out: Polygon[] = [];
-    // Along a curve the taper follows the street, one straight piece at a time.
-    for (let i = 0, gone = 0; i + 1 < path.length && gone < long; i++) {
-      const p = path[i]!, q = path[i + 1]!, l = Math.hypot(q.x - p.x, q.y - p.y);
+    const long = Math.min(more * TAPER.run, ahead / 2);
+    // Along a curve the taper follows the street: its edges turn where the street does, so the street line has no step.
+    // It keeps the full width past the square end of the wider street, on the inside of the turn, before it narrows.
+    const hold = Math.min(long / 2, roads[wide]!.width * Math.tan((turn * Math.PI) / 360));
+    const at: { p: Pt; s: number }[] = [{ p: path[0]!, s: 0 }];
+    for (let i = 0; i + 1 < path.length && at[at.length - 1]!.s < long - SAME_JUNCTION; i++) {
+      const p = path[i]!, q = path[i + 1]!, l = Math.hypot(q.x - p.x, q.y - p.y), gone = at[at.length - 1]!.s;
       if (l < SAME_JUNCTION) continue;
-      const d = pt((q.x - p.x) / l, (q.y - p.y) / l), run = Math.min(l, long - gone), half = (s: number) => roads[thin]!.width / 2 + more * (1 - s / long), h0 = half(gone), h1 = half(gone + run);
-      const e = pt(p.x + d.x * run, p.y + d.y * run);
-      out.push(polygon([pt(p.x + d.y * h0, p.y - d.x * h0), pt(e.x + d.y * h1, e.y - d.x * h1), pt(e.x - d.y * h1, e.y + d.x * h1), pt(p.x - d.y * h0, p.y + d.x * h0)]));
-      gone += run;
+      const run = Math.min(l, long - gone);
+      if (hold > gone + SAME_JUNCTION && hold < gone + run - SAME_JUNCTION) at.push({ p: pt(p.x + ((q.x - p.x) / l) * (hold - gone), p.y + ((q.y - p.y) / l) * (hold - gone)), s: hold });
+      at.push({ p: pt(p.x + ((q.x - p.x) / l) * run, p.y + ((q.y - p.y) / l) * run), s: gone + run });
     }
+    if (at.length < 2 || long <= 0) return [];
+    const dirs = at.slice(1).map((q, i) => { const o = at[i]!, l = q.s - o.s; return pt((q.p.x - o.p.x) / l, (q.p.y - o.p.y) / l); });
+    // It starts a little way back along the wider street, so nothing is left open where the two meet at a slight angle.
+    const l0 = Math.hypot(b.at.x - u.x, b.at.y - u.y), into = pt((b.at.x - u.x) / l0, (b.at.y - u.y) / l0), h0 = roads[wide]!.width / 2, back = Math.min(h0, l0);
+    const start = (side: 1 | -1) => pt(b.at.x - into.x * back + into.y * h0 * side, b.at.y - into.y * back - into.x * h0 * side);
+    dirs.unshift(into);
+    const edge = (side: 1 | -1) => at.map(({ p, s }, i) => {
+      const a = dirs[i]!, b = dirs[Math.min(dirs.length - 1, i + 1)]!, mitre = (1 + a.x * b.x + a.y * b.y) / 2, h = ((roads[thin]!.width / 2 + more * Math.min(1, (long - s) / (long - hold))) * side) / mitre;
+      return pt(p.x + ((a.y + b.y) / 2) * h, p.y - ((a.x + b.x) / 2) * h);
+    });
+    const out = [polygon([start(1), ...edge(1), ...edge(-1).reverse(), start(-1)])];
     return intersection(out, [site]);
   });
   let rowUnion = union(roads.flatMap((r) => r.row), [...corners, ...tapers]);
@@ -319,12 +341,15 @@ export function generateRoads(input: RoadInput): RoadResult {
   const keepOut = (input.keepOut ?? []).filter((p) => p.outer.length >= 3);
   const rounded = (pieces: Polygon[]) => { const own = keepOut.length ? difference(pieces, keepOut) : pieces; if (own.length) rowUnion = union(rowUnion, own); };
   let cornerRadius: number | null = null;
+  // The inside of a right-angle bend is a corner too.
+  const elbows = lines.filter((l) => l.bend).flatMap((l) => (alignments.get(l.id)?.elements ?? []).flatMap((e) => (e.kind === 'arc' ? [alongArc(e)] : [])));
   if (has('road.sightTriangle.leg')) {
     // A sight triangle at each corner, by the classes of the two streets. At the edge of the site the street met is taken as one of the same class.
     const classOf = new Map(roads.map((r) => [r.id, r.roadClass])), widest = Math.max(0, ...roads.map((r) => r.width)), legs = new Map<number, Pt[]>();
     const want = (at: Pt, a: string, b: string) => { const leg = resolveIfApplicable(rules, 'road.sightTriangle.leg', { roadClass: a, other: b }, opts)?.value; if (leg) legs.set(leg, [...(legs.get(leg) ?? []), at]); };
     for (const j of junctions) want(j.at, classOf.get(j.ids[0]!) ?? '', classOf.get(j.ids[1] ?? j.ids[0]!) ?? '');
     for (const at of entries) if (!junctions.some((j) => Math.hypot(j.at.x - at.x, j.at.y - at.y) < 1e-6)) { const r = roads.find((x) => [x.centreline[0]!, x.centreline[x.centreline.length - 1]!].some((q) => Math.hypot(q.x - at.x, q.y - at.y) < snap)); if (r) want(at, r.roadClass, r.roadClass); }
+    for (const at of elbows) if (input.streetLineCorner) { const reach = widest + 2 * input.streetLineCorner; rounded(cornerPieces(site, rowUnion, [at], input.streetLineCorner, reach).filter((q) => !junctions.some((j) => q.outer.some((v) => Math.hypot(v.x - j.at.x, v.y - j.at.y) < widest)))); }
     for (const [leg, at] of legs) rounded(sightTriangles(site, rowUnion, at, leg, widest + 2 * leg));
     cornerRadius = legs.size ? Math.max(...legs.keys()) : null;
   } else if (has('road.curbReturn.radius.min')) {
@@ -334,7 +359,10 @@ export function generateRoads(input: RoadInput): RoadResult {
     const vMin = check(minReq, cornerRadius, 'junctions'); if (vMin) violations.push(vMin);
     const vMax = maxReq ? check(maxReq, cornerRadius, 'junctions') : null; if (vMax) violations.push(vMax);
     const widest = Math.max(0, ...roads.map((r) => r.width));
-    rounded(cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries], cornerRadius, widest + 2 * cornerRadius));
+    rounded(cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries, ...elbows], cornerRadius, widest + 2 * cornerRadius));
+  } else if (input.streetLineCorner) {
+    cornerRadius = input.streetLineCorner;
+    rounded(cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries, ...elbows], cornerRadius, Math.max(0, ...roads.map((r) => r.width)) + 2 * cornerRadius));
   }
   // Where the street line widens into a turning circle: an arc touching both (so a corner that does not reach the circle is not one of these), of the ruleset's radius (Toronto DIPS-5), or the corner radius where it gives none.
   const shoulder = has('road.culdesac.transition.radius.streetline') ? resolve(rules, 'road.culdesac.transition.radius.streetline', {}, opts).value : cornerRadius;

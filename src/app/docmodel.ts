@@ -41,6 +41,8 @@ export interface Street {
   roadClass: string;
   /** Corner radius in metres; absent means the default, 0 keeps sharp corners. */
   corner?: number;
+  /** Its corners are right-angle street bends, not curves. */
+  bend?: boolean;
   /** Give the dead end a turning circle. */
   culDeSac?: boolean;
   /** The end on the site boundary is a future connection to neighbouring land: a temporary turning area and a label (SPEC 4.4). */
@@ -49,7 +51,7 @@ export interface Street {
 
 /** The streets as the road generator takes them: absent corner radii take the design default. */
 export const centrelinesOf = (streets: readonly Street[]) =>
-  streets.map((s) => ({ id: s.id, roadClass: s.roadClass, points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, culDeSac: s.culDeSac ?? false, ...(s.futureConnection ? { futureConnection: true } : {}) }));
+  streets.map((s) => ({ id: s.id, roadClass: s.roadClass, points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, culDeSac: s.culDeSac ?? false, ...(s.bend ? { bend: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }));
 
 /** Street parts the person has set: spacing and clearances, truck sizes no municipality gives, streets whose sidewalk or path goes on the other side from the one Plot picks, and whether the green route has a path beside the street. */
 export interface StreetDesign { values: StreetValues; flip: Record<string, true>; paths: boolean }
@@ -173,7 +175,7 @@ function cleanCentres(r: Partial<CentreSettings> | undefined): CentreSettings {
   return { plan: r?.plan === 'auto' || r?.plan === 'on' ? r.plan : 'off', skip: Array.isArray(r?.skip) ? BLOCK_USES.filter((u) => r!.skip!.includes(u)) : [], centres: centres === null ? null : Math.round(centres), goal: number(r?.goal, 1, 100), at: r?.at && Number.isFinite(r.at.x) && Number.isFinite(r.at.y) ? { x: r.at.x, y: r.at.y } : null };
 }
 
-export interface LotMix { typologies: Typology[]; mixBasis: MixBasis }
+export interface LotMix { typologies: Typology[]; mixBasis: MixBasis; /** Regular rows (LotInput.regular). A project saved before they existed keeps its lots as they were. */ regular?: boolean }
 
 /** The saved, undoable part of a project. */
 export interface Doc {
@@ -283,7 +285,7 @@ export const defaultTypologies = (): Typology[] => [
   { id: 'town', kind: 'townhouse', label: 'Townhouse', zone: 'RT', share: 30, unitsPerRow: { min: 3, max: 6 }, individualDriveway: true },
 ];
 
-export const defaultMix = (): LotMix => ({ typologies: defaultTypologies(), mixBasis: 'units' });
+export const defaultMix = (): LotMix => ({ typologies: defaultTypologies(), mixBasis: 'units', regular: true });
 
 export const freshDoc = (): Doc => ({
   boundary: [],
@@ -335,10 +337,10 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   const merged: Doc = { ...base, ...r, params: { ...base.params, ...(r.params ?? {}) } };
   merged.mode = r.mode === 'subdivision' ? 'subdivision' : 'parking';
   merged.streets = Array.isArray(r.streets)
-    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points, ...(typeof s.corner === 'number' && s.corner >= 0 ? { corner: s.corner } : {}), ...(s.culDeSac ? { culDeSac: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }))
+    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points, ...(typeof s.corner === 'number' && s.corner >= 0 ? { corner: s.corner } : {}), ...(s.bend ? { bend: true } : {}), ...(s.culDeSac ? { culDeSac: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }))
     : [];
   merged.lotMix = r.lotMix && Array.isArray(r.lotMix.typologies) && r.lotMix.typologies.every(isTypology)
-    ? { typologies: r.lotMix.typologies, mixBasis: r.lotMix.mixBasis ?? 'units' }
+    ? { typologies: r.lotMix.typologies, mixBasis: r.lotMix.mixBasis ?? 'units', ...(r.lotMix.regular ? { regular: true } : {}) }
     : defaultMix();
   merged.zones = r.zones && typeof r.zones === 'object' && r.zones.id && Array.isArray(r.zones.children)
     ? { ...r.zones, geometry: siteGeometry(merged.boundary) }

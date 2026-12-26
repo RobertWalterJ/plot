@@ -23,7 +23,7 @@ import { slopeCost, streetGrade } from './streetGrade.ts';
 import { classByTraffic, type StreetLoad, type StreetTraffic } from './streetClasses.ts';
 import { isLarge, mergeCells, placeBlocks, type BlockAsk, type BlockSite, type PlacedBlock } from './blocks.ts';
 import { bounds, bufferLine, difference, intersection, labelPoint, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
-import { filletPolyline } from '../geometry/alignment.ts';
+import { fillet, filletPolyline, sampleAlignment } from '../geometry/alignment.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import {
@@ -78,6 +78,8 @@ export interface StreetLayoutInput extends CurvilinearInput {
   grid?: GridStyle;
   /** On sloping ground, how much frontage the streets give up to run less steeply. 'balanced' where not given. */
   slope?: SlopeChoice;
+  /** Outside radius of the street line at a right-angle bend (m), from the town's standard or the design default. */
+  bendRadius?: number;
   /** Rear lanes on: the lane and the lots beside it (m), for the grid to space its blocks by. */
   lanes?: { width: number; lotDepth: number; least: number; most: number };
   cluster?: ClusterStyle;
@@ -119,6 +121,17 @@ export const HIERARCHY = {
   edgesAgree: 0.5,
   /** An access point within this of a part's edge is on it (m): a drawing tolerance. */
   onEdge: 0.5,
+  /** A corner that turns more than this is a street bend, not a curve (radians). */
+  bendTurn: Math.PI / 4,
+  /** The side of a site the grid may run parallel to turns no more than this at one corner (radians). */
+  sideTurn: Math.PI / 4,
+  /** Cross streets that draw together keep this share of a block length between them, and a block takes another between two where it would leave each part this share. */
+  shortBlock: 0.6,
+  splitBlock: 0.75,
+  /** Of a straight part cut in two at its middle, the share a curve may take: a little straight is left where the pieces meet. */
+  endTangent: 0.42,
+  /** Places across the site its depth is read at. */
+  spans: 9,
   /** Leg positions tried inward from each end of a run of good band, over one court spacing. */
   legTries: 4,
   /** A crescent is kept when it serves at least this share of a lot depth per metre of street (the hierarchy prefers crescents to courts, so less than SEARCH.worth). */
@@ -251,11 +264,11 @@ function meets(s: Sight, o: Placed) {
  * street, each side, the land straight out to the site edge should hold one row of lots, and the
  * land out to another street two rows back to back, each between a squeezed lot depth and the
  * deepest lot. Frontage inside another street's right-of-way (at a junction) does not count.
- * Lot fabric follows this more closely than the share of land a street reaches.
+ * Lot fabric follows this more closely than the share of land a street reaches. `most` holds it to a shallower lot.
  */
-export function goodFrontage(L: Layout): number {
+export function goodFrontage(L: Layout, most?: number): number {
   const { lotDepth: d, site } = L.input;
-  const deep = Math.max(d, L.input.maxLotDepth ?? d);
+  const deep = Math.max(d, most ?? L.input.maxLotDepth ?? d);
   const lo = d * (1 - SEARCH.squeeze);
   const cap = 4 * deep;
   let total = 0;
@@ -356,7 +369,7 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
     if (input.style === 'grid' || !first.length) {
       r = proposeStreetLayout(input);
       // The perimeter and the park loops are the grid's own frame, and the through street its way in.
-      const fixed = r.centrelines.filter((c) => c.roadClass === input.collector.roadClass || c.corner === 0 || c.futureConnection).map((c) => c.points);
+      const fixed = r.centrelines.filter((c) => c.roadClass === input.collector.roadClass || c.id.startsWith('P') || c.futureConnection).map((c) => c.points);
       const take = (ask: BlockAsk) => {
         const at = between(r, placed), polygon = mergeCells(at, ask, input.local.width, fixed, placed);
         if (!polygon) { missed.push(ask); return; }
@@ -946,16 +959,49 @@ function onGround(input: StreetLayoutInput, lay: (input: StreetLayoutInput) => S
   return { ...best.r, notes: [...best.r.notes, `The streets are laid out to suit the slope: ${m(best.steep)} of street is over the grade limit on the ground as it is, instead of ${m(was.steep)}, for about ${m(Math.max(0, was.worth - best.worth))} less good lot frontage.`] };
 }
 
+/** How the grid is laid: one lot depth for the whole site, and the site's edge its long streets run parallel to (else straight at the bearing). */
+interface GridWay { depth?: number; along?: 'low' | 'high' }
+
 /**
- * The grid style at one bearing: a perimeter street one lot depth (plus half its right-of-way) in from the site boundary, so the edge
+ * The grid style (SPEC 6.1): the street pattern is worked out from the lot. One lot depth is found that divides the site
+ * into whole blocks from edge to edge, near the depth asked for, so every block is two of it deep and the rows round the
+ * edge one. The long streets run straight at the grid's bearing, or, where a long side of the site bends, parallel to
+ * that side, each curve sharing its centre with the next and every cross street square to them all. The way with the
+ * most frontage on land of an even lot depth is kept.
+ */
+export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
+  const own = layGrid(input);
+  // Lanes set the depth of the rows themselves.
+  if (!own.centrelines.length || input.lanes) return own;
+  const g = input.grid!, d = input.lotDepth, w = input.local.width, site = developable(input.site, input.reserved ?? []), a = gridBearing(site, g, input.accessPoints);
+  const most = Math.max(d, input.maxLotDepth ?? d), ring = site.outer.map((q) => rotatePt(q, -a)), b = bounds(ring);
+  // Clear across the site at a few places, less the ragged ends.
+  const spans = Array.from({ length: HIERARCHY.spans }, (_, k) => { const x = b.minX + ((k + 1) * (b.maxX - b.minX)) / (HIERARCHY.spans + 1), hit = clipToPolygon(polygon(ring), pt(x, b.minY - 1), pt(x, b.maxY + 1)); return hit.length ? Math.max(...hit.map(([u, v]) => len(sub(v, u)))) : 0; }).sort((x, y) => x - y);
+  const depths = [...new Set([b.maxY - b.minY, spans[spans.length >> 1]!].flatMap((span) => {
+    const n = Math.round((span - w) / (2 * d + w));
+    return [n - 1, n, n + 1].filter((k) => k >= 1).map((k) => (span - (k + 1) * w) / (2 * k + 2));
+  }).filter((x) => x >= d * (1 - SEARCH.squeeze) && x <= Math.min(most, d * (1 + SEARCH.squeeze))).map((x) => Math.round(x * 100) / 100))];
+  const ways: GridWay[] = [...depths, d].flatMap((depth) => [{ depth }, ...(typeof g.orientation === 'number' ? [] : [{ depth, along: 'low' as const }, { depth, along: 'high' as const }])]);
+  const worth = (r: StreetLayout) => {
+    const L = new Layout({ ...input, site });
+    for (const c of r.centrelines) L.push(spinePlaced(c, { collector: c.roadClass === input.collector.roadClass ? input.collector : input.local, bulbRadius: input.bulbRadius }));
+    return goodFrontage(L, d * (1 + SEARCH.squeeze)) - HIERARCHY.frontageCost * L.length() - totalArea(L.unserved()) / d;
+  };
+  let best = { r: own, worth: worth(own) };
+  for (const way of ways) { const r = layGrid(input, way); if (!r.centrelines.length) continue; const v = worth(r); if (v > best.worth + 1e-6) best = { r, worth: v }; }
+  return best.r;
+}
+
+/**
+ * The grid at one bearing: a perimeter street one lot depth (plus half its right-of-way) in from the site boundary, so the edge
  * land is one row of lots backing onto the boundary; inside it, long streets two lot depths (plus the right-of-way)
  * apart and cross streets a block length apart, each spacing stretched or shrunk to a whole number of blocks between
  * the perimeter's sides, every grid street ending on the perimeter. A reserved park takes a loop street half a
  * right-of-way out from its edge, so it keeps its frontage, and the grid ends on that loop. The network stays inside
  * the site (SPEC 4.4): the binding step joins each access point to the nearest street.
  */
-export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
-  const g = input.grid;
+function layGrid(given: StreetLayoutInput, way: GridWay = {}): StreetLayout {
+  const input = way.depth ? { ...given, lotDepth: way.depth } : given, g = input.grid;
   const reserved = [...(input.reserved ?? [])];
   const site = developable(input.site, reserved);
   const openSpace = reserved.map((p) => ({ polygon: p, use: 'park' as const }));
@@ -1002,8 +1048,11 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const along = fit(bb.maxX - bb.minX, g.blockLength, g.blockLength * (1 - SEARCH.squeeze), g.blockLength * (1 + SEARCH.squeeze));
   const out: Centreline[] = [];
   const lines: { kind: 'long' | 'cross'; at: number; u: Pt; v: Pt }[] = [];
-  for (let y = bb.minY + across; y < bb.maxY - across / 2; y += across) for (const [u, v] of clipToPolygon(localInner, pt(bb.minX - 1, y), pt(bb.maxX + 1, y))) if (len(sub(v, u)) >= d + w) lines.push({ kind: 'long', at: y, u, v });
-  for (let x = bb.minX + along; x < bb.maxX - along / 2; x += along) for (const [u, v] of clipToPolygon(localInner, pt(x, bb.minY - 1), pt(x, bb.maxY + 1))) if (len(sub(v, u)) >= d + w) lines.push({ kind: 'cross', at: x, u, v });
+  const elbow = Math.max(0, (input.bendRadius ?? 0) - w / 2);
+  const family = way.along ? alongSide(localInner, way.along, { d, w, blockLength: g.blockLength, curve: input.ragged ? 0 : input.local.minRadius, elbow }) : null;
+  if (way.along && !family) return { centrelines: [], notes: [], openSpace, tiers: { through: 0, crescents: 0, courts: 0 } };
+  if (!family) for (let y = bb.minY + across; y < bb.maxY - across / 2; y += across) for (const [u, v] of clipToPolygon(localInner, pt(bb.minX - 1, y), pt(bb.maxX + 1, y))) if (len(sub(v, u)) >= d + w) lines.push({ kind: 'long', at: y, u, v });
+  if (!family) for (let x = bb.minX + along; x < bb.maxX - along / 2; x += along) for (const [u, v] of clipToPolygon(localInner, pt(x, bb.minY - 1), pt(x, bb.maxY + 1))) if (len(sub(v, u)) >= d + w) lines.push({ kind: 'cross', at: x, u, v });
   // The long line nearest the first entry point is the grid's through street (the collector class).
   const entry = (input.accessPoints ?? []).filter(isEntry).sort((p, q) => Number(q.movement === 'full') - Number(p.movement === 'full'))[0];
   const ey = entry ? rotatePt(entry.at, -a).y : (bb.minY + bb.maxY) / 2;
@@ -1019,16 +1068,27 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
     const room = lineLength(pts) - (start ? len(sub(start[0], pts[0]!)) : 0) - (end ? len(sub(end[0], pts[1]!)) : 0);
     out.push({ id: 'G', points: room > 2 * minRadius ? bent : pts, roadClass, ...((start || end) && room > 2 * minRadius ? { corner: minRadius } : {}) });
   }
-  // Each loop as two pieces that meet end to end in the middle of a straight edge, so nothing is drawn twice.
-  // Corners take the curb return.
+  if (family) {
+    const middle = family.long.length ? family.long.reduce((x, y) => { const off = (l: Pt[]) => Math.abs(l[l.length >> 1]!.y - ey); return off(y.points) < off(x.points) ? y : x; }) : null;
+    for (const l of family.long) out.push({ id: 'G', points: l.points.map((q) => rotatePt(q, a)), roadClass: l.offset === middle?.offset ? input.collector.roadClass : input.local.roadClass, corner: l.points.length > 2 ? l.radius : 0 });
+    for (const l of family.cross) out.push({ id: 'G', points: l.map((q) => rotatePt(q, a)), roadClass: input.local.roadClass });
+  }
+  // Each loop in pieces that meet end to end in the middle of a straight edge, so nothing is drawn twice. A right-angle
+  // bend takes the bend standard's radius, a slight one a curve; a piece holds corners of one kind.
   for (const loop of loops) {
-    const n = loop.length, half = Math.floor(n / 2);
+    const n = loop.length;
     const mid = (i: number) => pt((loop[i % n]!.x + loop[(i + 1) % n]!.x) / 2, (loop[i % n]!.y + loop[(i + 1) % n]!.y) / 2);
-    out.push({ id: 'G', points: [mid(0), ...loop.slice(1, half + 1), mid(half)], roadClass: input.local.roadClass, corner: 0 });
-    out.push({ id: 'G', points: [mid(half), ...loop.slice(half + 1), loop[0]!, mid(0)], roadClass: input.local.roadClass, corner: 0 });
+    const radius = loop.map((q, i) => (Math.abs(turnAt(loop[(i + n - 1) % n]!, q, loop[(i + 1) % n]!)) > HIERARCHY.bendTurn ? elbow : input.ragged ? 0 : family?.bends.find((x) => len(sub(rotatePt(x.at, a), q)) < 1e-6)?.radius ?? input.local.minRadius));
+    // Pieces start at a change of kind; a loop of one kind is cut in two.
+    const cuts = radius.flatMap((r, i) => (r !== radius[(i + n - 1) % n] ? [i] : []));
+    if (cuts.length < 2) cuts.splice(0, cuts.length, 1, Math.floor(n / 2) + 1);
+    cuts.forEach((from, k) => {
+      const to = cuts[(k + 1) % cuts.length]!, count = (to - from + n) % n || n;
+      out.push({ id: 'P', points: [mid(from + n - 1), ...Array.from({ length: count }, (_, j) => loop[(from + j) % n]!), mid(from + count - 1)], roadClass: input.local.roadClass, corner: radius[from]!, ...(radius[from] === elbow && elbow ? { bend: true } : {}) });
+    });
   }
   const bound = bindAll(out, input);
-  const centrelines = bound.centrelines.map((c, i) => ({ ...c, id: c.futureConnection ? `F${i + 1}` : `G${i + 1}` }));
+  const centrelines = bound.centrelines.map((c, i) => ({ ...c, id: `${c.futureConnection ? 'F' : c.id.startsWith('P') ? 'P' : 'G'}${i + 1}` }));
   return {
     centrelines,
     notes: band && !rows ? [...bound.notes, 'This site does not divide into rows deep enough for lots on both sides of a lane, so the grid is laid out without room for lanes.'] : bound.notes,
@@ -1063,6 +1123,102 @@ function longThroughAt(pieces: readonly { kind: 'long' | 'cross'; at: number }[]
   if (!ys.length) return null;
   const target = accY ?? (Math.min(...ys) + Math.max(...ys)) / 2;
   return ys.sort((x, y) => Math.abs(x - target) - Math.abs(y - target))[0]!;
+}
+
+/** The turn at b on the way from a to c (radians, left positive). */
+function turnAt(a: Pt, b: Pt, c: Pt): number {
+  const u = sub(b, a), v = sub(c, b);
+  return Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y);
+}
+
+/** A line moved sideways (left positive), its straight parts still meeting at corners, and its ends run on by `more`. */
+function beside(line: readonly Pt[], off: number, more: number): Pt[] {
+  const dirs = line.slice(1).map((q, i) => unit(sub(q, line[i]!)));
+  return line.map((q, i) => {
+    const u = dirs[Math.max(0, i - 1)]!, v = dirs[Math.min(dirs.length - 1, i)]!, half = Math.max(0.2, (1 + u.x * v.x + u.y * v.y) / 2);
+    const n = pt(-(u.y + v.y) / 2 / half, (u.x + v.x) / 2 / half), at = add(q, n, off);
+    return i === 0 ? add(at, v, -more) : i === line.length - 1 ? add(at, u, more) : at;
+  });
+}
+
+/** The parts of a line inside a polygon, corners kept. */
+function clipLineTo(poly: Polygon, line: readonly Pt[]): Pt[][] {
+  const out: Pt[][] = [];
+  for (let i = 0; i + 1 < line.length; i++) for (const [u, v] of clipToPolygon(poly, line[i]!, line[i + 1]!)) {
+    const last = out[out.length - 1], end = last?.[last.length - 1];
+    if (end && len(sub(end, u)) < 1e-6 && len(sub(u, line[i]!)) < 1e-6) last.push(v);
+    else out.push([u, v]);
+  }
+  return out;
+}
+
+/**
+ * Long streets parallel to one side of the street round the edge, a whole block apart, and cross streets square to them
+ * (in the grid's own frame). The curves of neighbouring streets share a centre, so a block keeps its depth round a bend,
+ * and a cross street stands at a bend where one is near. Null where that side is one straight line, or turns too much.
+ */
+function alongSide(inner: Polygon, side: 'low' | 'high', p: { d: number; w: number; blockLength: number; curve: number; elbow: number }): { long: { points: Pt[]; radius: number; offset: number }[]; cross: [Pt, Pt][]; bends: { at: Pt; radius: number }[] } | null {
+  const ring = inner.outer, n = ring.length, step = 2 * p.d + p.w, b = bounds(ring);
+  // The side: the longest run of edges that go lengthwise, on the low or the high part of the ring.
+  const mid = (b.minY + b.maxY) / 2, level = (i: number) => { const u = ring[i % n]!, v = ring[(i + 1) % n]!; return Math.abs(v.y - u.y) < Math.abs(v.x - u.x) * Math.tan(HIERARCHY.sideTurn) && ((u.y + v.y) / 2 < mid) === (side === 'low'); };
+  let best: Pt[] = [];
+  for (let i = 0; i < n; i++) {
+    if (!level(i) || level(i + n - 1)) continue;
+    const run = [ring[i]!];
+    for (let k = i; level(k) && run.length <= n; k++) run.push(ring[(k + 1) % n]!);
+    if (lineLength(run) > lineLength(best)) best = run;
+  }
+  if (best.length < 3) return null;
+  const guide = best[0]!.x < best[best.length - 1]!.x ? best : [...best].reverse(), into = side === 'low' ? 1 : -1;
+  const turns = guide.slice(1, -1).map((q, i) => turnAt(guide[i]!, q, guide[i + 2]!) * into);
+  if (Math.max(...turns.map(Math.abs)) > HIERARCHY.sideTurn) return null;
+  const steep = (u: Pt, v: Pt) => Math.abs(v.y - u.y) > Math.abs(v.x - u.x);
+  const far = b.maxX - b.minX + b.maxY - b.minY, count = Math.floor((b.maxY - b.minY) / step), long: { points: Pt[]; radius: number; offset: number }[] = [];
+  const all = turns.every((t) => t >= 0) ? 1 : turns.every((t) => t <= 0) ? -1 : 0;
+  // The curves share a centre. Where the side turns toward the others it is the outermost, as wide as its straight parts
+  // leave room for: its end parts are shared with the street round the edge past them.
+  const share = guide.map((_, i) => (i > 0 && i + 1 < guide.length ? Math.tan(Math.abs(turns[i - 1]!) / 2) : 0));
+  const room = Math.min(...guide.slice(1).map((q, i) => { const l = len(sub(q, guide[i]!)), t = share[i]! + share[i + 1]!; return t > 1e-9 ? ((i === 0 || i + 2 === guide.length ? HIERARCHY.endTangent : 1) * l) / t : Infinity; }));
+  const guideRadius = all > 0 ? Math.max(Math.min(p.curve, room), Math.min(p.curve + count * step, room)) : p.curve;
+  const radiusAt = (k: number) => Math.max(p.curve, guideRadius - all * k * step);
+  const bends = all ? guide.slice(1, -1).map((q) => ({ at: q, radius: guideRadius })) : [];
+  // The street round the edge as it is drawn, its corners rounded, which the others end on.
+  const start = pt((ring[0]!.x + ring[n - 1]!.x) / 2, (ring[0]!.y + ring[n - 1]!.y) / 2), round = [start, ...ring, start];
+  const edge = polygon(sampleAlignment(fillet(round, (i) => { const q = round[i]!, turn = turnAt(round[Math.max(0, i - 1)]!, q, round[Math.min(n + 1, i + 1)]!); return Math.abs(turn) > HIERARCHY.bendTurn ? p.elbow : bends.find((x) => len(sub(x.at, q)) < 1e-6)?.radius ?? p.curve; }).alignment).slice(0, -1));
+  for (let k = 1; k <= count; k++) for (const piece of clipLineTo(edge, beside(guide, into * k * step, far))) {
+    if (lineLength(piece) < p.d + p.w) continue;
+    // Room for the rows between it and the street round the edge on the far side.
+    const ends = densify(piece, p.d / 2), near = ends.filter((q) => Math.min(...ring.map((r, i) => ([r, ring[(i + 1) % n]!].every((v) => distToLine(v, guide) < 1e-6) ? Infinity : distToLine(q, [r, ring[(i + 1) % n]!])))) < step * 0.6).length;
+    if (near > ends.length / 2) continue;
+    long.push({ points: piece, radius: radiusAt(k), offset: k });
+  }
+  // Cross streets at even steps along the line through the middle, each moved to a bend that is near, and spare ones half
+  // way between, for where the curve opens out.
+  const middle = beside(guide, (into * (b.maxY - b.minY)) / 2, 0), total = lineLength(middle), parts = Math.max(1, Math.round(total / p.blockLength));
+  const at = middle.map((_, i) => lineLength(middle.slice(0, i + 1))), used = new Set<number>(), smooth = long.map((l) => filletPolyline(l.points, l.radius));
+  const across = (s0: number, bends: boolean): [Pt, Pt][] => {
+    let s = s0, bend = -1;
+    if (bends) for (let i = 1; i + 1 < at.length; i++) if (!used.has(i) && Math.abs(at[i]! - s0) < total / parts / 3 && (bend < 0 || Math.abs(at[i]! - s0) < Math.abs(at[bend]! - s0))) bend = i;
+    if (bend > 0) { s = at[bend]!; used.add(bend); }
+    const i = bend > 0 ? bend : Math.max(0, at.findIndex((x) => x > s) - 1), dirs = [bend > 0 ? i - 1 : i, i].map((j) => unit(sub(middle[j + 1]!, middle[j]!)));
+    const o = bend > 0 ? middle[i]! : add(middle[i]!, dirs[1]!, s - at[i]!), t = unit(pt(dirs[0]!.x + dirs[1]!.x, dirs[0]!.y + dirs[1]!.y)), nrm = pt(-t.y, t.x);
+    // In parts from one long street to the next.
+    return clipToPolygon(edge, add(o, nrm, -far), add(o, nrm, far)).filter(([u, v]) => len(sub(v, u)) >= p.d + p.w).flatMap(([u, v]) => {
+      const dir = unit(sub(v, u)), on = [0, ...smooth.map((l) => rayToLine(l, u, dir, Infinity)).filter((x) => x < len(sub(v, u))), len(sub(v, u))].sort((x, y) => x - y);
+      return on.slice(1).flatMap((x, k): [Pt, Pt][] => (x - on[k]! > 1e-6 ? [[add(u, dir, on[k]!), add(u, dir, x)]] : []));
+    });
+  };
+  // Where they draw together some stop at a long street, every other one first, so no block is left short.
+  const cross: [Pt, Pt][] = [], tries = [...Array.from({ length: parts - 1 }, (_, k) => k + 1).sort((x, y) => (x % 2) - (y % 2) || x - y).map((k) => ({ s: (total * k) / parts, main: true })), ...Array.from({ length: parts }, (_, k) => ({ s: (total * (k + 0.5)) / parts, main: false }))];
+  for (const t of tries) {
+    const least = p.blockLength * (t.main ? HIERARCHY.shortBlock : HIERARCHY.splitBlock);
+    const fits = across(t.s, t.main).map((q) => ({ q, ok: cross.every((o) => distToLine(q[0], o) >= least && distToLine(q[1], o) >= least) && (t.main || q.every((e) => ring.every((r, i) => !steep(r, ring[(i + 1) % n]!) || distToLine(e, [r, ring[(i + 1) % n]!]) >= least))) }));
+    // One run of parts that touch, the longest.
+    let run: [Pt, Pt][] = [], best: [Pt, Pt][] = [];
+    for (const f of fits) { run = f.ok ? (run.length && len(sub(run[run.length - 1]![1], f.q[0])) < 1e-6 ? [...run, f.q] : [f.q]) : []; if (run.length > best.length) best = run; }
+    if (best.length) cross.push([best[0]![0], best[best.length - 1]![1]]);
+  }
+  return long.length || cross.length ? { long, cross, bends } : null;
 }
 
 /** The pieces of segment p0-p1 inside a polygon (outside its holes). */

@@ -15,7 +15,7 @@ import { intersection, offset, polygonArea, totalArea } from '../../src/geometry
 import { readJson } from '../helpers.ts';
 
 const CENSUS = readJson('fixtures/failure-census.json') as { sites: Record<string, { counts: Record<string, number> }> };
-const site = (key: string): (() => Layout) => MEASUREMENT_SITES.find((x) => x.key === key)!.make;
+const site = (key: string, regular = false): (() => Layout) => () => MEASUREMENT_SITES.find((x) => x.key === key)!.make({ regular });
 
 
 /*
@@ -109,31 +109,57 @@ const site = (key: string): (() => Layout) => MEASUREMENT_SITES.find((x) => x.ke
  * Bounds after street classes follow traffic (2026-12-25, SPEC 6.1): the main street keeps its width to the way in, where it
  * used to narrow just before it. The 10 ha grid gives two lots to that, 180 and not 182. The Sample suburb grid keeps 189 and
  * has no lot left for review. The rectangle goes from 120 lots to 131; more are over 1.6 times the median, which fell, though the largest is smaller.
+ *
+ * Bounds after streets follow one lot depth and curve with the long side of the site (2026-12-26, SPEC 6.3), and street lines
+ * keep no hairs along curves: the Sample suburb grid goes from 189 lots to 209 and the L from 103 to 107. Worse: the 10 ha grid
+ * has 175, not 180; the Sample suburb cluster holds two lots for the person, not none; the trapezoid merges 11%, not 7.5%, and
+ * holds one lot. These are varied rows, which only projects saved before regular rows use.
  */
-const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number; maxReview: number; known?: string[] }[] = [
+const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number; maxReview: number; maxRun?: number; known?: string[] }[] = [
   { key: 'suburb', minLots: 146, maxMerged: 0.0206, maxMergedOld: 0.0206, maxBackLand: 0.0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 1 },
   // Loop legs run to corners one lot deep from the edge (principles/corners.ts): no land is left red and there are 11 more lots,
   // for three more large ones and two joined lots marked for review.
-  { key: 'curv', minLots: 196, maxMerged: 0.0052, maxMergedOld: 0.0052, maxBackLand: 0.0, maxRed: 0, maxOversized: 13, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
+  { key: 'curv', minLots: 197, maxMerged: 0.0052, maxMergedOld: 0.0052, maxBackLand: 0.0, maxRed: 0, maxOversized: 13, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
   // The same: six more lots and none merged. To fix: a 1,273 m2 wedge at the bend stays a park, though lots could share it, and a lone semi is held.
-  { key: 'L', minLots: 103, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 2, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 0 },
+  { key: 'L', minLots: 107, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 2, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 6 },
   { key: 'narrow', minLots: 115, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
-  { key: 'h10', minLots: 188, maxMerged: 0.0160, maxMergedOld: 0.0160, maxBackLand: 0.0, maxRed: 0, maxOversized: 25, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 0 },
-  { key: 'g10', minLots: 180, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
+  { key: 'h10', minLots: 189, maxMerged: 0.0160, maxMergedOld: 0.0160, maxBackLand: 0.0, maxRed: 0, maxOversized: 25, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 0 },
+  { key: 'g10', minLots: 175, maxMerged: 0.0, maxMergedOld: 0.0, maxBackLand: 0.0, maxRed: 0, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'c10', minLots: 80, maxMerged: 0.0250, maxMergedOld: 0.0250, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 2, maxReview: 3 },
-  { key: 'gS', minLots: 189, maxMerged: 0.0106, maxMergedOld: 0.0106, maxBackLand: 0.0, maxRed: 0, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0, known: ['through-lots'] },
-  { key: 'cS', minLots: 89, maxMerged: 0.0900, maxMergedOld: 0.0900, maxBackLand: 0.0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1 },
+  { key: 'gS', minLots: 209, maxMerged: 0.0106, maxMergedOld: 0.0106, maxBackLand: 0.0039, maxRed: 1, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 2, maxReview: 0, known: ['through-lots'] },
+  { key: 'cS', minLots: 89, maxMerged: 0.0900, maxMergedOld: 0.0900, maxBackLand: 0.0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 2, maxReview: 3, maxRun: 1 },
   { key: 'rect', minLots: 131, maxMerged: 0.0750, maxMergedOld: 0.0750, maxBackLand: 0.0, maxRed: 0, maxOversized: 12, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 3 },
-  { key: 'trap', minLots: 120, maxMerged: 0.075, maxMergedOld: 0.075, maxBackLand: 0.0, maxRed: 0, maxOversized: 8, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 7, known: [] },
+  { key: 'trap', minLots: 121, maxMerged: 0.1075, maxMergedOld: 0.1075, maxBackLand: 0.0, maxRed: 0, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 7, known: [] },
+];
+
+/**
+ * The same with regular rows (SPEC 7.3), the setting for new projects (2026-12-26): 1,550 lots, where varied rows had
+ * 1,537. Better: the Sample suburb grid (189 to 214 lots, on streets parallel to its long side) and the rectangle (131 to
+ * 135). Worse: the Sample suburb (146 to 137), the trapezoid (120 to 115) and the cluster sites. Their block faces are
+ * short, so a run of one kind takes a whole face and the mix leans to detached houses. More lots are over 1.6 times the
+ * median, since end lots take the width left over. The grid's red piece is 243 m2 at the point of a wedge block.
+ */
+const regularSites: typeof sites = [
+  { key: 'suburb', minLots: 137, maxMerged: 0.0219, maxMergedOld: 0.0219, maxBackLand: 0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
+  { key: 'curv', minLots: 195, maxMerged: 0.0206, maxMergedOld: 0.0206, maxBackLand: 0, maxRed: 0, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
+  { key: 'L', minLots: 102, maxMerged: 0.0099, maxMergedOld: 0.0099, maxBackLand: 0, maxRed: 0, maxOversized: 5, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 8 },
+  { key: 'narrow', minLots: 115, maxMerged: 0, maxMergedOld: 0, maxBackLand: 0, maxRed: 0, maxOversized: 0, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
+  { key: 'h10', minLots: 190, maxMerged: 0.0369, maxMergedOld: 0.0369, maxBackLand: 0, maxRed: 0, maxOversized: 21, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
+  { key: 'g10', minLots: 181, maxMerged: 0, maxMergedOld: 0, maxBackLand: 0, maxRed: 0, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
+  { key: 'c10', minLots: 79, maxMerged: 0.0254, maxMergedOld: 0.0254, maxBackLand: 0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1 },
+  { key: 'gS', minLots: 214, maxMerged: 0.0047, maxMergedOld: 0.0047, maxBackLand: 0.0022, maxRed: 1, maxOversized: 16, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 1, maxHeld: 0, maxReview: 1 },
+  { key: 'cS', minLots: 87, maxMerged: 0.023, maxMergedOld: 0.023, maxBackLand: 0, maxRed: 0, maxOversized: 2, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
+  { key: 'rect', minLots: 135, maxMerged: 0.0223, maxMergedOld: 0.0223, maxBackLand: 0, maxRed: 0, maxOversized: 26, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
+  { key: 'trap', minLots: 115, maxMerged: 0.0696, maxMergedOld: 0.0696, maxBackLand: 0, maxRed: 0, maxOversized: 9, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 7 },
 ];
 
 // PLOT_SITES=cS,gS runs only those sites, so the file can be split over several processes. Unset, every site runs.
 const only = process.env.PLOT_SITES?.split(',');
 
 describe('plan metrics on the curvilinear test sites', () => {
-  for (const s of sites.filter((x) => !only || only.includes(x.key))) {
-    describe(MEASUREMENT_SITES.find((x) => x.key === s.key)!.name, () => {
-      const r = site(s.key)();
+  for (const [s, regular] of [...sites.map((x) => [x, false] as const), ...regularSites.map((x) => [x, true] as const)].filter(([x]) => !only || only.includes(x.key))) {
+    describe(`${MEASUREMENT_SITES.find((x) => x.key === s.key)!.name}, ${regular ? 'regular' : 'varied'} rows`, () => {
+      const r = site(s.key, regular)();
       const m = planMetrics(r);
       it('keeps its lot count', () => expect(m.lots).toBeGreaterThanOrEqual(s.minLots));
       // A strip under a metre wide holding two parts together has almost no area, so no measure by area finds it.
@@ -182,7 +208,7 @@ describe('plan metrics on the curvilinear test sites', () => {
         const pinned = CENSUS.sites[s.key]?.counts ?? {};
         const now: Record<string, number> = {};
         for (const e of failureCensus(r)) now[e.cause] = (now[e.cause] ?? 0) + 1;
-        for (const [cause, n] of Object.entries(now)) expect(n, `${cause}: ${JSON.stringify(failureCensus(r).filter((e) => e.cause === cause))}`).toBeLessThanOrEqual(pinned[cause] ?? 0);
+        for (const [cause, n] of Object.entries(now)) expect(n, `${cause}: ${JSON.stringify(failureCensus(r).filter((e) => e.cause === cause))}`).toBeLessThanOrEqual(Math.max(pinned[cause] ?? 0, cause === 'run' ? s.maxRun ?? 0 : 0));
       });
     });
   }
