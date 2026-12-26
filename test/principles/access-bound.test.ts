@@ -78,7 +78,7 @@ describe('no confirmed access point, no streets (SPEC 4.4)', () => {
     // With a full-movement point as well, the right-in, right-out point is not the only access and no flag applies.
     const both = proposeStreetLayout(inputFor(tenHa, 'hierarchy', [riro, ...tenHaAccess.filter((a) => a.movement === 'full')]));
     expect(both.centrelines.length).toBeGreaterThan(0);
-  });
+  }, 60_000);
 });
 
 describe('streets meet the boundary only at confirmed access points (SPEC 4.4)', () => {

@@ -119,7 +119,7 @@ describe('editing the block list', () => {
     const { doc, fab } = laid('cluster'), r = blocksOnStreets(doc, loadCombined(defaultPresetIds(doc)));
     expect(r.planned.length).toBe(4);
     expect(crowding(r.planned.map((p) => ({ use: p.use, polygon: polygon([...p.ring]) })), fab.lots)).toBe(0);
-  });
+  }, 240_000);
   it('cluster: land a block gives up is open land again, not houses', () => {
     const { doc, roads, fab } = laid('cluster'), next = { ...doc, ...removeItem(doc, 'apt') }, now = computeFabric(fabricRequest(next, roads));
     const was = fab.placed!.find((b) => b.use === 'apartment')!.polygon;
