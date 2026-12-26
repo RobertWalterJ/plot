@@ -146,6 +146,20 @@
       "notes": "Municipal standards for local streets range from 6 to 10 m."
     },
     {
+      "id": "design.street.curb.height",
+      "title": "Curb height at a curb ramp",
+      "unit": "m",
+      "comparator": "max",
+      "citation": {
+        "document": "Plot design default",
+        "clause": "streets",
+        "text": "A suggestion, not a standard."
+      },
+      "value": 0.15,
+      "status": "open-question",
+      "notes": "Sets how long a curb ramp is drawn. The municipality's curb drawing sets the real height."
+    },
+    {
       "id": "design.street.corner.streetline",
       "title": "Radius of the street line at a corner where the municipality gives neither a sight triangle nor a corner radius for it",
       "unit": "m",

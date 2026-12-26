@@ -67,6 +67,8 @@ export function landFill(C: Colours, use: LandUse | undefined): string {
 
 /** Pavement of streets, between the tone of a right-of-way and that of a driveway. */
 export const pavementFill = (C: Colours) => mixHex(C.road, C.parking, 0.4);
+/** Tactile strips at curb ramps contrast with the sidewalk in every theme. */
+const TACTILE = '#e0a21b';
 /** A walking and cycling path beside a street, told apart from the sidewalk by the green of the route it carries. */
 export const pathFill = (C: Colours) => mixHex(ROUTE, C.walkway, 0.5);
 
@@ -812,9 +814,11 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
     fillPolys(g, parts.walks, v, C.walkway);
     fillPolys(g, parts.paths, v, pathFill(C));
     fillPolys(g, parts.crossings, v, mixHex(pathFill(C), pavementFill(C), 0.45));
+    fillPolys(g, parts.crosswalks, v, mixHex(C.walkway, pavementFill(C), 0.45));
+    if (v.scale >= DEFAULTS.doorScale) { fillPolys(g, parts.ramps, v, mixHex(C.walkway, C.parking, 0.5)); fillPolys(g, parts.tactile, v, TACTILE); }
     g.lineWidth = 0.6;
     g.strokeStyle = C.faint;
-    for (const p of [...parts.pavement, ...parts.walks, ...parts.paths, ...parts.crossings]) { g.beginPath(); ringPath(g, p.outer, v); for (const h of p.holes) ringPath(g, h, v); g.stroke(); }
+    for (const p of [...parts.pavement, ...parts.walks, ...parts.paths, ...parts.crossings, ...parts.crosswalks]) { g.beginPath(); ringPath(g, p.outer, v); for (const h of p.holes) ringPath(g, h, v); g.stroke(); }
     drawGreenery(g, { trees: parts.items.filter((i) => i.kind === 'tree').map((i) => ({ x: i.at.x, y: i.at.y, kind: 'medium' as const })), beds: [], shrubs: [], berms: [] }, v, C);
     // A lay-by on the street is drawn over the street.
     if (v.scale >= DEFAULTS.doorScale) for (const b of inside) if (b.flats?.pickup?.street) drawPickup(g, b.flats.pickup, v, C);

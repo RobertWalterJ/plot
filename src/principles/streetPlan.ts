@@ -8,6 +8,7 @@
 import { bufferLine, difference, intersection, offset, offsetRound, polygon, polygonArea, pt, signedArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { backFromEnd, circlePolygon } from '../generators/roads/ends.ts';
 import { CHECK_RULES, limitRow } from './apartmentFloor.ts';
+import { besideLine, streetCorners, type Arm, type ArmWalk } from './streetCorners.ts';
 import type { StreetKey, StreetSection, StreetSide } from './streetSection.ts';
 
 export interface PlanStreet { id: string; roadClass: string; centreline: readonly Pt[]; section: StreetSection; /** The person has put the sidewalk on the other side. */ flip?: boolean }
@@ -42,6 +43,10 @@ export interface StreetPlan {
   /** Shared walking and cycling paths beside streets, and where they cross pavement. */
   paths: Polygon[];
   crossings: Polygon[];
+  /** Where a sidewalk crosses a street at a corner, and the curb ramps and tactile strips at its ends. */
+  crosswalks: Polygon[];
+  ramps: Polygon[];
+  tactile: Polygon[];
   aprons: Polygon[];
   items: { kind: StreetItem; at: Pt; street: string }[];
   /** The side of each street its sidewalk is on, looking along it as drawn, where only one side has one. */
@@ -59,15 +64,6 @@ const SKEW = Math.SQRT1_2;
 const LAYBY_CLEAR = limitRow(CHECK_RULES, 'layby.hydrant').value;
 
 const gone = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
-
-/** The line `d` metres to the left of a polyline (to the right where negative), its corners mitred. */
-export function besideLine(points: readonly Pt[], d: number): Pt[] {
-  const p = points.filter((q, i) => !i || gone(q, points[i - 1]!) > 1e-6), dir = p.slice(1).map((q, i) => { const l = gone(p[i]!, q); return pt((q.x - p[i]!.x) / l, (q.y - p[i]!.y) / l); });
-  return p.map((q, i) => {
-    const a = dir[Math.max(0, i - 1)]!, b = dir[Math.min(dir.length - 1, i)]!, n = pt(-(a.y + b.y), a.x + b.x), l = Math.hypot(n.x, n.y) || 1, half = Math.max(0.3, l / 2);
-    return pt(q.x + (n.x / l) * (d / half), q.y + (n.y / l) * (d / half));
-  });
-}
 
 interface Chain { ids: string[]; line: Pt[]; at: number[]; length: number; section: StreetSection; roadClass: string; bulbs: { at: number; radius: number }[]; walkLeft: boolean; /** Where a path runs along it. */ paths: [number, number][]; box: [number, number, number, number] }
 const measure = (line: Pt[]) => { const at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1]! + gone(line[i - 1]!, line[i]!)); return at; };
@@ -252,8 +248,19 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
     // Not where a cycle track or the curb leaves no room.
     if (q.busy.length && s.walk < wideAt && s.gap + wideAt <= (s.cycle ? s.cycle.at - s.cycle.width / 2 : s.boulevard)) { wide.push(...band(c, left, s.gap, wideAt)); reach = Math.max(reach, s.gap + wideAt); }
   }
+  // At each corner a sidewalk crosses to the one opposite, or stops at the one it meets.
+  const corners = q.junctions.filter((j, i) => !q.junctions.slice(0, i).some((k) => gone(k.at, j.at) < SAME)).map((j) => {
+    const here = all.filter((c) => within(c, j.at) && near(c, j.at).d < SAME && !c.bulbs.some((b) => gone(place(c, b.at, 0), j.at) < b.radius));
+    const curb = Math.max(0, ...here.flatMap((c, i) => here.slice(i + 1).map((o) => q.curb(c.roadClass, o.roadClass)))), far = 2 * (Math.max(0, ...here.map((c) => c.section.row)) + curb);
+    const arms = here.flatMap((c): Arm[] => {
+      const t = near(c, j.at).t, walk = (left: boolean): ArmWalk | null => { const s = sideOf(c, left); return s.walk && !(left === c.walkLeft && c.paths.some(([x, y]) => t > x - far && t < y + far)) ? { off: c.section.row / 2 - s.gap - s.walk / 2, width: s.walk } : null; };
+      const [l, r] = [walk(true), walk(false)], base = { street: c.ids[0]!, pavement: c.section.pavement };
+      return [...(t < c.length - STEP ? [{ ...base, out: slice(c, t, Math.min(c.length, t + far)), left: l, right: r }] : []), ...(t > STEP ? [{ ...base, out: slice(c, Math.max(0, t - far), t).reverse(), left: r, right: l }] : [])];
+    });
+    return streetCorners({ at: j.at, arms, pavement, curb });
+  }), cutAway = corners.flatMap((c) => c.cut);
   const beside = wide.length ? offset(q.busy, reach + ON) : [];
-  const walked = union(plain, beside.length ? intersection(union(wide), beside) : []);
+  const walked = union(cutAway.length ? difference(union(plain), cutAway) : plain, [...(beside.length ? intersection(union(wide), beside) : []), ...corners.flatMap((c) => c.add)]);
   const clean = (ps: Polygon[]) => ps.filter((p) => polygonArea(p) > 0.05), walks = clean(intersection(difference(laybys.length ? union(walked, laybys.flatMap((l) => l.walk)) : walked, [...pavement, ...circles, ...laybys.map((l) => l.aisle)]), row)), cycle = tracks.length ? clean(intersection(difference(union(tracks), [...pavement, ...circles, ...walks, ...laybys.map((l) => l.aisle)]), row)) : [];
 
   const bands = union(pathBands(all, q)), paths = bands.length ? clean(intersection(difference(bands, [...pavement, ...circles, ...laybys.map((l) => l.aisle)]), row)) : [];
@@ -331,5 +338,5 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
     }
   }
   // Rounding at a bend can put a place outside the street or on a sidewalk of another.
-  return { pavement, walks: besidePaths, cycle, paths, crossings, aprons, items: items.filter((i) => inside(i.at, row) && !inside(i.at, pavement) && !inside(i.at, walks) && !inside(i.at, paths)), side };
+  return { pavement, walks: besidePaths, cycle, paths, crossings, crosswalks: clean(corners.flatMap((c) => c.crossings)), ramps: clean(corners.flatMap((c) => c.ramps)), tactile: clean(corners.flatMap((c) => c.tactile)), aprons, items: items.filter((i) => inside(i.at, row) && !inside(i.at, pavement) && !inside(i.at, walks) && !inside(i.at, paths)), side };
 }

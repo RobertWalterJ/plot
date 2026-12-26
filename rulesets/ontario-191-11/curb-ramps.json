@@ -1,0 +1,77 @@
+{
+  "$schema": "../../schema/ruleset.schema.json",
+  "id": "ontario-191-11/curb-ramps",
+  "name": "Ontario O. Reg. 191/11: curb ramps",
+  "jurisdiction": "Province of Ontario",
+  "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+  "sourceVersion": "e-Laws consolidation read on December 26, 2026",
+  "sourceUrl": "https://www.ontario.ca/laws/regulation/110191",
+  "review": "Transcribed 2026-12-26 from the e-Laws text, section 80.26. Applies where a curb ramp is provided on an exterior path of travel that an obligated organization constructs or redevelops. A municipality's own accessibility standard can ask for more. The maximum cross slope of 1:50 and the slope of flared sides of 1:10 are not modelled, since Plot does not grade the sidewalk.",
+  "rules": [
+    {
+      "id": "street.ramp.width",
+      "title": "Curb ramp, clear width",
+      "unit": "m",
+      "comparator": "min",
+      "status": "verified",
+      "value": 1.2,
+      "citation": {
+        "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+        "clause": "80.26 (1), para. 1",
+        "text": "The curb ramp must have a minimum clear width of 1,200 mm, exclusive of any flared sides.",
+        "amendedBy": [
+          "413/12, s. 6"
+        ]
+      }
+    },
+    {
+      "id": "street.ramp.slope",
+      "title": "Curb ramp, running slope",
+      "unit": "percent",
+      "comparator": "max",
+      "status": "verified",
+      "value": 10,
+      "citation": {
+        "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+        "clause": "80.26 (1), para. 2 ii",
+        "text": "The running slope of the curb ramp must be a maximum of 1:10, where elevation is 75 mm or greater and 200 mm or less.",
+        "amendedBy": [
+          "413/12, s. 6"
+        ]
+      },
+      "notes": "1:10 is 10%. A curb lower than 75 mm may have 1:8."
+    },
+    {
+      "id": "street.tactile.setback",
+      "title": "Tactile walking surface indicators, distance from the curb edge",
+      "unit": "m",
+      "comparator": "min",
+      "status": "verified",
+      "value": 0.15,
+      "citation": {
+        "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+        "clause": "80.26 (1), para. 5 iv",
+        "text": "are set back between 150 mm and 200 mm from the curb edge",
+        "amendedBy": [
+          "413/12, s. 6"
+        ]
+      }
+    },
+    {
+      "id": "street.tactile.depth",
+      "title": "Tactile walking surface indicators, depth",
+      "unit": "m",
+      "comparator": "min",
+      "status": "verified",
+      "value": 0.61,
+      "citation": {
+        "document": "Ontario Regulation 191/11 (Integrated Accessibility Standards), Part IV.1 Design of Public Spaces",
+        "clause": "80.26 (1), para. 5 vi",
+        "text": "are a minimum of 610 mm in depth",
+        "amendedBy": [
+          "413/12, s. 6"
+        ]
+      }
+    }
+  ]
+}
