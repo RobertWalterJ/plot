@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { sheetSize, type Orientation, type SheetSize } from '../../io/pdfWrite.ts';
 import { downloadBytes } from '../download.ts';
-import { exportSourceFrom } from '../exportAction.ts';
+import { exportSourceFrom, layoutDue } from '../exportAction.ts';
 import { gisFile, lonLatAvailable, type GisKind } from '../exportGis.ts';
 import { EXPORT_SCALES, SHEETS, buildExport, exportFile, type ExportKind, type ExportSource } from '../exportPlan.ts';
 import { sheetFile } from '../sheetViews.ts';
@@ -22,7 +22,7 @@ export function ExportPanel() {
 
   const subdivision = doc.mode === 'subdivision';
   const layout = gen.result?.options[optionIndex] ?? null;
-  const busy = subdivision ? !!sub.fabricStale || sub.status === 'running' : gen.status === 'running';
+  const busy = layoutDue({ doc, gen, sub });
 
   const source = useMemo<ExportSource | null>(() => exportSourceFrom(doc, sub.roads, sub.fabric, layout), [doc, sub.roads, sub.fabric, layout]);
 

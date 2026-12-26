@@ -8,7 +8,7 @@ import { downloadBytes } from './download.ts';
 import { gisFile, type GisKind } from './exportGis.ts';
 import { buildExport, exportFile, type ExportKind, type ExportSource } from './exportPlan.ts';
 import { formalSheet, sheetFile } from './sheetViews.ts';
-import { useStore } from './store.ts';
+import { useStore, type GenState, type SubState } from './store.ts';
 import { ignoredSheetNotes } from '../survey/checks.ts';
 import { useUi } from './uiStore.ts';
 import { RIRO_ONLY_SHEET_NOTE, riroOnly, SINGLE_ACCESS_SHEET_NOTE, singleAccess } from './access.ts';
@@ -31,12 +31,16 @@ export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric
   return layout ? { mode: 'parking', boundary: polygon(doc.boundary), layout, ...surveyNotes } : null;
 }
 
+/** Whether the layout on screen is older than the last change. */
+export const layoutDue = (s: { doc: Doc; gen: GenState; sub: SubState }): boolean => (s.doc.mode === 'subdivision' ? !!s.sub.fabricStale || s.sub.status === 'running' : s.gen.status === 'running');
+
 /** Build and download one export from the current state (used by the command palette). Returns a short message. */
 export async function exportNow(kind: ExportKind | GisKind): Promise<string> {
   const s = useStore.getState();
   const layout = s.gen.result?.options[s.optionIndex] ?? null;
   const src = exportSourceFrom(s.doc, s.sub.roads, s.sub.fabric, layout);
   if (!src) return 'Nothing to export yet. Load a site and wait for a layout.';
+  if (layoutDue(s)) return 'The layout is being redrawn. Export again when it is done.';
   if (kind === 'gpkg' || kind === 'shp' || kind === 'geojson-lonlat') {
     try {
       const f = await gisFile(kind, s.doc, src);

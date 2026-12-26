@@ -1782,6 +1782,7 @@ try {
     await pg.getByTestId('export-menu').click();
     const [dxfDownload] = await Promise.all([pg.waitForEvent('download'), pg.getByTestId('export-dxf').click()]);
     const dxfText = readFileSync(await dxfDownload.path(), 'utf8');
+    check((await pg.getByTestId('results-strip').getAttribute('data-stale')) === '0', 'a file exported right after a change waits for the new layout');
     check(/IGNORED IN THIS LAYOUT/.test(dxfText) && /TEST-0001/.test(dxfText), 'the exported DXF lists the ignored easement with its instrument number');
 
     // Palette and storage.
