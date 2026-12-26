@@ -149,7 +149,7 @@ describe('drawing and reshaping a block', () => {
     expect(area(st().doc.planned[0]!.ring)).toBeGreaterThan(area(b.ring));
     st().undo(); st().undo();
     expect([st().doc.planned.length, st().doc.brief.length]).toEqual([0, 0]);
-    st().keepBlock('none', true);
+    st().decide('block', 'none', { state: 'fixed' });
     expect(st().doc.planned).toHaveLength(0);
   });
   it('a star is stored, renamed and removed without streets', () => {

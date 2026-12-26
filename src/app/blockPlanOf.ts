@@ -5,6 +5,7 @@ import { PENDING } from '../generators/lots/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { resolveIfApplicable } from '../rules/index.ts';
 import { defaultPresetIds, type Doc } from './docmodel.ts';
+import { decisionNotes, decisionsOf } from './decisions.ts';
 import type { Phasing } from './exportPlan.ts';
 import { loadCombined } from './rulesets.ts';
 import type { FabricResult } from './subdivide.ts';
@@ -16,7 +17,8 @@ export function phasingOf(doc: Doc): Phasing {
     try { const r = loadCombined(ids); return r.rules.has(rule) ? resolveIfApplicable(r, rule, { roadClass })?.value ?? null : null; } catch { return null; }
   };
   const future = doc.accessPoints.filter((a) => a.movement === 'future-connection').map((a) => a.at);
-  return { phases: doc.phases, future, circle, key: JSON.stringify([doc.phases, future, ids]) };
+  const unsettled = decisionNotes(decisionsOf(doc));
+  return { phases: doc.phases, future, circle, unsettled, key: JSON.stringify([doc.phases, future, ids, unsettled]) };
 }
 
 /** Uses whose homes are for the person to decide. */

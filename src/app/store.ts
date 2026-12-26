@@ -11,7 +11,7 @@ import type { StreetGround } from '../principles/streetGrade.ts';
 import { gradingRules } from './gradeRun.ts';
 import { create } from 'zustand';
 import type { Polygon, Pt, Ring } from '../geometry/index.ts';
-import { difference, intersection, polygon, polygonArea, totalArea } from '../geometry/index.ts';
+import { centroid, difference, intersection, polygon, polygonArea, totalArea } from '../geometry/index.ts';
 import { simplify } from '../principles/hierarchy.ts';
 import type { ParkingResult } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
@@ -47,6 +47,8 @@ import {
   setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Principles, type Street,
 } from './docmodel.ts';
 import { insertNode, removeNode, setEdge } from './edges.ts';
+import { heldAfterEdit, withDecision, type Decision, type Marked } from './decisionMarks.ts';
+import type { DecisionKind } from './decisions.ts';
 import { useUi } from './uiStore.ts';
 import { loadCustoms, persistCustoms, type CustomEntry } from './customRulesets.ts';
 import { loadCombined, roadClasses, setCustomEntries } from './rulesets.ts';
@@ -367,7 +369,7 @@ interface Store {
   /** Propose curved streets for a pattern preset ('curvilinear' or 'crescent'). */
   proposeCurvedStreets: (presetId: string, how: 'replace' | 'add') => void;
   /** Change the corner radius or cul-de-sac end of a street. */
-  setStreetProps: (id: string, patch: { corner?: number; culDeSac?: boolean; keep?: boolean }) => void;
+  setStreetProps: (id: string, patch: { corner?: number; culDeSac?: boolean }) => void;
   startPlacingStation: () => void;
   placeStation: (p: Pt | null) => void;
   /** Access points (SPEC 4.4): place one on the boundary, change, remove, or use a suggestion. */
@@ -401,8 +403,8 @@ interface Store {
   cancelBlock: () => void;
   setLiveBlock: (b: { id: string; ring: Ring } | null) => void;
   reshapeBlock: (id: string, ring: Ring) => void;
-  /** Keep a block where it is, in its shape, when streets and blocks are drawn again. */
-  keepBlock: (id: string, on: boolean) => void;
+  /** Say how settled something on the plan is, or why. */
+  decide: (kind: DecisionKind, id: string, patch: { state?: Decision; why?: string }) => void;
   /** Draw the streets again in the one area between kept streets that a point is in. */
   redoArea: (at: Pt) => void;
   setNearbyShops: (m2: number | null) => void;
@@ -796,7 +798,7 @@ export const useStore = create<Store>((set, get) => ({
     const fresh = gridStreets(doc.boundary, doc.principles.grid, roadClass);
     if (!fresh.length) { set({ message: 'No grid fits this site at that spacing.' }); return; }
     set({ message: '', selection: {}, streetDraft: null, liveStreets: null });
-    get().run(how === 'replace' ? 'Propose street grid' : 'Add street grid', { streets: [...(how === 'replace' ? doc.streets.filter((s) => s.keep) : doc.streets), ...fresh] }, `grid:${newId('k')}`);
+    get().run(how === 'replace' ? 'Propose street grid' : 'Add street grid', { streets: [...(how === 'replace' ? doc.streets.filter((s) => s.keep || s.mark) : doc.streets), ...fresh] }, `grid:${newId('k')}`);
   },
   keepSteepLand: () => {
     const { doc, terrain } = get(), read = siteRead(terrain.result, doc.boundary);
@@ -848,12 +850,28 @@ export const useStore = create<Store>((set, get) => ({
     set({ liveBlock: null });
     if (typeof b === 'string') { useUi.getState().showToast(b); return; }
     const own = splitBlock(doc, id, newId('b'), { area: Math.round(polygonArea(polygon([...b.ring]))) });
-    get().run('Reshape block', { brief: own.brief, planned: own.planned.filter((p) => !b.over.includes(p.id)).map((p) => (p.id === id ? { ...p, ring: b.ring, keep: true } : p)) }, `block-shape:${newId('k')}`);
+    get().run('Reshape block', { brief: own.brief, planned: own.planned.filter((p) => !b.over.includes(p.id)).map((p) => (p.id === id ? heldAfterEdit({ ...p, ring: b.ring }) : p)) }, `block-shape:${newId('k')}`);
     set({ message: drawnNote(b) });
   },
-  keepBlock: (id, on) => {
-    const { doc } = get(), own = on ? splitBlock(doc, id, newId('b'), {}) : doc;
-    get().run(on ? 'Keep block' : 'Stop keeping block', { brief: own.brief, planned: own.planned.map((p) => { if (p.id !== id) return p; const { keep: _, ...rest } = p; return on ? { ...rest, keep: true } : rest; }) }, `block-keep:${id}`);
+  decide: (kind, id, { state, why }) => {
+    const { doc } = get(), label = state ? 'Decision' : 'Decision note', key = `decide:${state ? 'state' : 'why'}:${id}`;
+    const put = <T extends Marked & { id: string; keep?: boolean }>(list: readonly T[]): T[] => list.map((x) => {
+      if (x.id !== id) return x;
+      const { why: was, ...rest } = state ? withDecision(x, state) : x, note = why ?? was;
+      return { ...rest, ...(note ? { why: note } : {}) } as T;
+    });
+    // A star, reserved land and an access point hold their place whatever is said of them; only unknown is marked.
+    const mark = <T extends Marked & { id: string }>(list: readonly T[]): T[] => put(list).map((x) => {
+      const { keep: _, mark: said, ...rest } = x as Marked & { keep?: boolean };
+      return { ...rest, ...(said === 'unknown' ? { mark: said } : {}) } as T;
+    });
+    if (kind === 'street') { get().run(label, { streets: put(doc.streets) }, key); return; }
+    if (kind === 'point') { get().run(label, { points: mark(doc.points) }, key); return; }
+    if (kind === 'land') { get().run(label, { openSpace: mark(doc.openSpace) }, key); return; }
+    if (kind === 'access') { get().run(label, { accessPoints: mark(doc.accessPoints) }, key); return; }
+    // A block the person has decided on is a line of its own in the block list, so the rest of its line can still move.
+    const own = state && state !== 'open' ? splitBlock(doc, id, newId('b'), {}) : doc;
+    get().run(label, { brief: own.brief, planned: put(own.planned) }, key);
   },
   redoArea: (at) => {
     const { doc } = get(), found = findPattern(doc.principles.pattern ?? 'curvilinear'), preset = found?.curve && found.streets.kind !== 'crescent' ? found : findPattern('curvilinear')!;
@@ -961,6 +979,9 @@ export const useStore = create<Store>((set, get) => ({
     if (!what) return;
     if ('star' in what) { get().addPoint(what.star, at); return; }
     if ('lid' in what) { get().updateLid(what.lid, { at }); return; }
+    // A block that holds its place moves with its shape, to stand round the point.
+    const held = 'block' in what ? doc.planned.find((p) => p.id === what.block && (p.keep || p.mark)) : undefined;
+    if (held) { const c = centroid(held.ring); get().reshapeBlock(held.id, held.ring.map((q) => ({ x: q.x + at.x - c.x, y: q.y + at.y - c.y }))); return; }
     const next = 'block' in what ? splitBlock(doc, what.block, newId('b'), { at }) : editItem(doc, what.item, { at });
     const item = 'block' in what ? next.planned.find((p) => p.id === what.block)?.item : what.item, had = next.planned.filter((p) => p.item === item).length;
     // With no blocks laid out yet the place is only remembered; otherwise the item's blocks move there now.

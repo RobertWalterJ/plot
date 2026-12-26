@@ -14,6 +14,7 @@ import { computeParkland, personsPerUnit, resolveRetail, retailCapacity, toronto
 import volumes from '../../rulesets/toronto-road-classification/traffic-volume.json' with { type: 'json' };
 import { openPoints, pointsWithoutBlocks, toPoints } from './planPoints.ts';
 import { SHOP_USES, asksLeft, blockAsks, type BriefItem, ringArea } from './brief.ts';
+import { toPreferred } from './decisions.ts';
 import { DEFAULTS } from './defaults.ts';
 import { designLotDepth, type Typology } from '../generators/lots/index.ts';
 import { inZones } from '../generators/lots/zones.ts';
@@ -120,15 +121,15 @@ export function neighbourhoodBrief(doc: NeighbourhoodDoc, rules: LoadedRuleset, 
 export function neighbourhoodAsks(doc: NeighbourhoodDoc, brief: readonly BriefItem[], support: number | undefined): BlockAsk[] {
   // Blocks that stay where they are have taken their place already.
   const still = (doc.planned ?? []).filter((p) => p.keep), asks = asksLeft(blockAsks(brief, support, areaOf(doc)), still), stars = doc.points ?? [];
-  if (!plansNeighbourhood(doc)) return toPoints(asks, stars, still);
+  if (!plansNeighbourhood(doc)) return toPreferred(toPoints(asks, stars, still), doc.planned ?? []);
   const parks = brief.filter((b) => b.use === 'park' && asks.some((a) => a.item === b.id)), main = parks[0]?.id, auto = new Set(brief.filter((b) => b.auto).map((b) => b.id));
   const seen = new Set<string>(), shops = asks.find((a) => SHOP_USES.includes(a.use) && !a.at)?.item;
-  return toPoints(asks.map((a) => {
+  return toPreferred(toPoints(asks.map((a) => {
     if (a.at || (a.use !== 'park' && a.use !== 'stormwater' && !SHOP_USES.includes(a.use))) return a;
     if (a.use === 'stormwater') return auto.has(a.item) ? { ...a, core: 'spread' as const } : a;
     const first = a.item === main && !seen.has(a.item);
     seen.add(a.item);
     const core = a.use === 'park' && !first ? 'spread' as const : 'centre' as const;
     return { ...a, core, ...(core === 'centre' && doc.centres?.at && (a.use === 'park' || a.item === shops) ? { near: doc.centres.at } : {}) };
-  }), stars, still);
+  }), stars, still), doc.planned ?? []);
 }

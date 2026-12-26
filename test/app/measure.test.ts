@@ -41,7 +41,7 @@ describe('the plan menu', () => {
     expect(ids()).toEqual(['measure', 'add', 'star', 'draw-phase', 'draw-block', 'view', 'fit']);
     useStore.getState().select({ street: street.id });
     expect(planMenu(pt(10, 10)).title).toBe('Street 1');
-    expect(ids()).toEqual(['class', 'keep', 'delete', 'zoom', 'copy', 'measure', 'add', 'star', 'draw-phase', 'draw-block', 'view', 'fit']);
+    expect(ids()).toEqual(['class', 'decision', 'delete', 'zoom', 'copy', 'measure', 'add', 'star', 'draw-phase', 'draw-block', 'view', 'fit']);
     planMenu(pt(10, 10)).items.find((i) => i.id === 'measure')!.run!();
     expect(useUi.getState().measure).toEqual(newMeasure([pt(10, 10)]));
     planMenu(pt(10, 10)).items.find((i) => i.id === 'view')!.sub!.find((v) => v.id === 'view-draft-plan')!.run!();

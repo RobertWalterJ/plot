@@ -23,6 +23,7 @@ import { findCrs, localGeoref, type ProjectGeoref } from '../geo/crs.ts';
 import { findPattern, LAYOUT_DEFAULTS, type LayoutSettings } from '../principles/presets.ts';
 import type { Mix } from '../principles/tod.ts';
 import type { Binding } from './subdivide.ts';
+import { cleanMark, heldAfterEdit, type Marked } from './decisionMarks.ts';
 import { DEFAULTS, type ParamsForm } from './defaults.ts';
 import { currentPresetId, defaultPresetId, findPreset, OWN_CIRCLE } from './rulesets.ts';
 import { sanitiseGround, type Ground } from './ground.ts';
@@ -36,7 +37,7 @@ import type { SurveyReviewState } from '../survey/types.ts';
 export type EditorMode = 'parking' | 'subdivision';
 
 /** A street centreline as the user sketched it. */
-export interface Street {
+export interface Street extends Marked {
   id: string;
   /** The sketch: vertices the street passes through before its corners are rounded. */
   points: Pt[];
@@ -247,7 +248,7 @@ export interface Doc {
 export const SITE_ID = 'site';
 
 /** A reserved open space parcel: a park or green (public access required, SPEC 22.1), a landscape block, or a conservation block (cluster style; public access required, SPEC 22.1). */
-export interface ReservedOpenSpace {
+export interface ReservedOpenSpace extends Marked {
   id: string;
   ring: Ring;
   use: 'park' | 'landscape' | 'conservation';
@@ -261,7 +262,7 @@ export function sanitiseOpenSpace(raw: unknown): ReservedOpenSpace[] {
   return raw.flatMap((x): ReservedOpenSpace[] => {
     const o = x as Partial<ReservedOpenSpace> | null;
     if (!o || typeof o.id !== 'string' || !Array.isArray(o.ring) || o.ring.length < 3 || !o.ring.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))) return [];
-    return [{ id: o.id, ring: o.ring.map((p) => ({ x: p.x, y: p.y })), use: o.use === 'landscape' || o.use === 'conservation' ? o.use : 'park', source: o.source === 'style' ? 'style' : 'user' }];
+    return [{ id: o.id, ring: o.ring.map((p) => ({ x: p.x, y: p.y })), use: o.use === 'landscape' || o.use === 'conservation' ? o.use : 'park', source: o.source === 'style' ? 'style' : 'user', ...cleanMark(o) }];
   });
 }
 
@@ -347,7 +348,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   const merged: Doc = { ...base, ...r, params: { ...base.params, ...(r.params ?? {}) } };
   merged.mode = r.mode === 'subdivision' ? 'subdivision' : 'parking';
   merged.streets = Array.isArray(r.streets)
-    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points, ...(s.keep === true ? { keep: true } : {}), ...(typeof s.corner === 'number' && s.corner >= 0 ? { corner: s.corner } : {}), ...(s.bend ? { bend: true } : {}), ...(s.culDeSac ? { culDeSac: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }))
+    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points, ...(s.keep === true ? { keep: true } : {}), ...cleanMark(s), ...(typeof s.corner === 'number' && s.corner >= 0 ? { corner: s.corner } : {}), ...(s.bend ? { bend: true } : {}), ...(s.culDeSac ? { culDeSac: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }))
     : [];
   merged.lotMix = r.lotMix && Array.isArray(r.lotMix.typologies) && r.lotMix.typologies.every(isTypology)
     ? { typologies: r.lotMix.typologies, mixBasis: r.lotMix.mixBasis ?? 'units', ...(r.lotMix.regular ? { regular: true } : {}) }
@@ -413,12 +414,12 @@ export function removeStreetNode(streets: readonly Street[], id: string, node: n
   return streets.flatMap((s) => {
     if (s.id !== id) return [s];
     const points = s.points.filter((_, i) => i !== node);
-    return points.length >= 2 ? [{ ...s, points, keep: true }] : [];
+    return points.length >= 2 ? [heldAfterEdit({ ...s, points })] : [];
   });
 }
 
 export const moveStreetNode = (streets: readonly Street[], id: string, node: number, p: Pt): Street[] =>
-  replaceStreet(streets, id, (s) => ({ ...s, points: s.points.map((q, i) => (i === node ? p : q)), keep: true }));
+  replaceStreet(streets, id, (s) => heldAfterEdit({ ...s, points: s.points.map((q, i) => (i === node ? p : q)) }));
 
 // ---- zones ----
 

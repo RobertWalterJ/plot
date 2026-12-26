@@ -110,7 +110,7 @@ export function pickScale(
 }
 
 /** What the block plan needs besides the layout. */
-export interface Phasing { phases: readonly PhaseArea[]; future: readonly Pt[]; circle: (roadClass: string) => number | null; key: string }
+export interface Phasing { phases: readonly PhaseArea[]; future: readonly Pt[]; circle: (roadClass: string) => number | null; /** What the sheet says is preferred or still to be settled. */ unsettled?: readonly string[]; key: string }
 
 export type ExportSource =
   | { mode: 'subdivision'; site: Polygon; roads: RoadResult; fabric: FabricResult; typologyLabels: Record<string, string>; surveyNotes?: string[]; phasing?: Phasing }

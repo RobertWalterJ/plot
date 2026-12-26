@@ -301,7 +301,7 @@ Stall count by type, required versus provided table, landscape area and percenta
 
 Three ways to say what stays or what goes where, from firm to general. Each works on its own, in every layout style.
 
-- **Kept streets** (`Street.keep`). A street the person draws or moves is kept; the street card and the right-click menu turn it on or off for any street. Kept streets divide the site into areas. Each area is laid out as a site of its own (`src/principles/keptStreets.ts`), one row of lots back from the kept street, with ways in at least the junction spacing apart or lined up across the street. "Add to streets" treats every street and block there is as kept and fills only the land between them. One area can be redrawn on its own; everything outside it stays exactly as it was.
+- **Kept streets** (`Street.keep`). A street the person draws or moves is kept; the street card and the right-click menu set this for any street (6.10). Kept streets divide the site into areas. Each area is laid out as a site of its own (`src/principles/keptStreets.ts`), one row of lots back from the kept street, with ways in at least the junction spacing apart or lined up across the street. "Add to streets" treats every street and block there is as kept and fills only the land between them. One area can be redrawn on its own; everything outside it stays exactly as it was.
 - **Kept and drawn blocks** (`PlannedBlock.keep`). The person draws a block of any use and shape, or reshapes a placed one by its corners. The outline is cut back to the site and to kept streets and blocks (`src/app/drawnBlocks.ts`), and Plot says so. Streets already on the plan that cross it are named, and are laid round it the next time the streets are drawn. A drawn park, pond or centre counts toward what the site needs. The lots may still square off its edge by a small strip, as they do for any block; its shape and position hold.
 - **Preferred locations** (`Doc.points`, `src/app/planPoints.ts`). A star with a use and the person's own label says about where a use should go. It is not a shape: the block of that use goes on the best land near it. The first park star takes the main park; a centre's blocks go to its star together; a use the block list has no block for gets one, which goes again when the star does. A star inside a kept block of its use is answered by it. Dragging the star of a centre Plot placed makes it the person's. The panel gives the distance from each star to its block, or says that none fits.
 
@@ -320,6 +320,26 @@ The layout at the scale of blocks, for deciding structure and order before lots.
 - **Sheet.** "Block plan" in Export: phases in colour (or land uses, always when there are no phases), parks and ponds in their own colour, phase limits dashed, accesses as arrows, turning circles dashed, held lots hatched. The full sheet adds the phase and block tables, notes and title block. DXF carries the outlines, not the colours.
 
 **Not built:** road widenings, 0.3 m reserves and daylight triangles are not numbered, since the layout does not make them yet. Phases are not proposed, and servicing order is not checked.
+
+### 6.10 Fixed, preferred, open and unknown (December 2026)
+
+Every street and block on the plan says how settled it is (`src/app/decisionMarks.ts`, `decisions.ts`). Set it on the card, in the right-click menu, or in the Decisions list on the Layout step.
+
+| Decision | When Plot redraws the plan |
+|---|---|
+| Fixed | Keeps its place and shape. What the person draws, moves or reshapes is fixed. |
+| Preferred | Stays, unless something fixed is in its way: a fixed street or block, reserved land, or land streets stay off. A street then comes off the plan. A block goes as near as it can. Plot says which, and how far. |
+| Open | Plot may move, reshape or remove it. What Plot proposed is open. |
+| Unknown | Holds its place and is listed until it is settled, with what is needed to settle it. |
+
+- A preferred street that only crosses a fixed street stays. A preferred block also gives way to a preferred street that stays.
+- Starred locations are preferred or unknown. Reserved land and access points are fixed or unknown.
+- Each can carry a reason. Calling something open again removes it.
+- While the Decisions list is open, the plan marks each one: a solid line is fixed, dashed is preferred, dotted with a question mark is unknown.
+- Unknowns are listed on the Check step, and unknown and preferred ones in the notes of the block plan sheet.
+- A decision moves nothing, so setting one does not redraw the plan. Calling a block that shares its line of the block list anything but open gives it a line of its own, which lays the lots out again.
+
+**Not built:** a decision on a use the block list asks for before a block of it is placed (a star does this), and on the lots themselves.
 
 ## 7. Lot fabric generator (`lot_fabric`)
 

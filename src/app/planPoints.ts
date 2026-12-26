@@ -5,9 +5,10 @@
  */
 import { centroid, pointInPolygon, polygon, type Pt } from '../geometry/index.ts';
 import { BLOCK_USES, type BlockAsk, type BlockUse } from '../principles/blocks.ts';
+import { cleanMark, type Marked } from './decisionMarks.ts';
 import { BLOCK_LABELS, SHOP_USES, type BriefItem, type PlannedBlock } from './brief.ts';
 
-export interface PlanPoint { id: string; use: BlockUse; at: Pt; /** The person's own name for it. */ name?: string }
+export interface PlanPoint extends Marked { id: string; use: BlockUse; at: Pt; /** The person's own name for it. */ name?: string }
 
 /** Uses that can be starred: all but land set aside for later. */
 export const POINT_USES: readonly BlockUse[] = BLOCK_USES.filter((u) => u !== 'future' && u !== 'undecided');
@@ -18,7 +19,7 @@ export const pointFamily = (u: BlockUse): string => (SHOP_USES.includes(u) ? 'sh
 
 export function sanitisePoints(v: unknown): PlanPoint[] {
   return (Array.isArray(v) ? v : []).filter((p) => p && POINT_USES.includes(p.use) && Number.isFinite(p.at?.x) && Number.isFinite(p.at?.y))
-    .map((p) => ({ id: String(p.id), use: p.use, at: { x: p.at.x, y: p.at.y }, ...(typeof p.name === 'string' && p.name.trim() ? { name: p.name.trim().slice(0, 60) } : {}) }));
+    .map((p) => ({ id: String(p.id), use: p.use, at: { x: p.at.x, y: p.at.y }, ...(typeof p.name === 'string' && p.name.trim() ? { name: p.name.trim().slice(0, 60) } : {}), ...cleanMark(p) }));
 }
 
 type Kept = Pick<PlannedBlock, 'use' | 'ring' | 'item' | 'keep'>;

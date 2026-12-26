@@ -14,6 +14,7 @@ import { constraintRegion } from '../survey/geom.ts';
 import { effectiveChoice } from '../survey/state.ts';
 import type { SurveyReviewState } from '../survey/types.ts';
 import type { Surroundings } from '../geo/surroundings.ts';
+import { cleanMark, type Marked } from './decisionMarks.ts';
 import { connections } from './surroundings.ts';
 import type { RefLayer, ReservedOpenSpace } from './docmodel.ts';
 import { resolve, resolveIfApplicable, type LoadedRuleset, type Violation } from '../rules/index.ts';
@@ -25,7 +26,7 @@ export type AccessMovement = AccessPoint['movement'] | 'pedestrian';
 export const vehicular = <T extends { movement: AccessMovement }>(points: readonly T[]) => points.filter((p): p is T & { movement: AccessPoint['movement'] } => p.movement !== 'pedestrian');
 
 /** A confirmed access point in the project. */
-export interface SiteAccess {
+export interface SiteAccess extends Marked {
   id: string;
   at: Pt;
   /** Road class of the external street it meets: local, collector or arterial (`externalClassOf` reads older names). */
@@ -75,6 +76,7 @@ export function sanitiseAccessPoints(raw: unknown): SiteAccess[] {
       externalClass: externalClassOf(typeof a.externalClass === 'string' ? a.externalClass : ''),
       movement: a.movement === 'right-in-right-out' || a.movement === 'future-connection' || a.movement === 'pedestrian' ? a.movement : 'full',
       ...(typeof a.minSpacing === 'number' && a.minSpacing > 0 ? { minSpacing: a.minSpacing } : {}),
+      ...cleanMark(a),
     }];
   });
 }

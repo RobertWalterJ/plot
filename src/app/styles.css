@@ -457,3 +457,5 @@ details.quiet.group > summary { cursor: pointer; font-family: var(--font-mono); 
 @media (pointer: coarse) { .plan-menu > button { padding: 11px 10px; } }
 
 .unconfirmed { font-weight: 600; }
+
+.decision-note { width: 100%; box-sizing: border-box; margin-bottom: 8px; }

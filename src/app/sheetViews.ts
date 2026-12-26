@@ -59,13 +59,13 @@ function make(viewId: ViewId, src: ExportSource, s: ExportSettings, o: SheetOpti
     const lots = lotResultOf(src.fabric);
     if (viewId === 'block-plan') {
       const ph = src.phasing, plan = blockPlanOf(src.site, src.roads, src.fabric, ph?.phases ?? [], ph?.future ?? [], ph?.circle ?? (() => null));
-      const notes = phaseNotes(plan, (id) => placeholderStreetName(src.roads.roads.findIndex((r) => r.id === id)).replace('STREET', 'Street'));
+      const notes = [...phaseNotes(plan, (id) => placeholderStreetName(src.roads.roads.findIndex((r) => r.id === id)).replace('STREET', 'Street')), ...(ph?.unsettled ?? [])];
       const r = buildBlockPlanSheet({ plain, site: src.site, plan, roads: src.roads, lots: src.fabric.lots, notes, colourByUse: o.colourByUse, surveyNotes: src.surveyNotes, title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet } });
       return {
         drawing: r.drawing, screen: planOnly(r.drawing), key: legendDrawing(r.info.key, STYLE_BLOCK), viewId, summary: at(o, r.info),
         facts: [
           { id: 'phases', title: 'Phases', head: r.info.phaseRows[0], rows: r.info.phaseRows.slice(1) },
-          ...(notes.length ? [{ id: 'phase-notes', title: 'Phase notes', rows: notes.map((n) => [n]) }] : []),
+          ...(notes.length ? [{ id: 'phase-notes', title: 'Notes', rows: notes.map((n) => [n]) }] : []),
           { id: 'blocks', title: 'Blocks', head: ['Block', 'Use', 'Area', 'Homes'], rows: plan.blocks.map((b) => [String(b.number), blockUse(b), m2(b.area), b.homes === null ? 'Not set' : b.homes ? `${b.homes}${b.range ? ` (${b.range[0]} to ${b.range[1]})` : ''}` : '']) },
         ],
       };

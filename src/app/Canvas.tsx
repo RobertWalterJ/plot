@@ -43,6 +43,7 @@ import { colours } from './theme.ts';
 import { housesLines } from './siteSides.ts';
 import { drawSurroundings } from './drawSurroundings.ts';
 import { pointInPolygon } from '../geometry/index.ts';
+import { decisionsOf } from './decisions.ts';
 import { useUi } from './uiStore.ts';
 import { viewById } from './views.ts';
 
@@ -153,6 +154,9 @@ export function Canvas() {
   // Suggestions are drawn only while the Access points section is open (SPEC 4.4).
   const accessOpen = useUi((s) => !!s.more.access);
   const accessSuggestions = useMemo(() => (accessOpen ? suggestAccess(doc.boundary, doc.reference, doc.survey, doc.accessPoints, doc.surroundings, keptLand(doc.openSpace)) : []), [accessOpen, doc.boundary, doc.reference, doc.survey, doc.accessPoints, doc.surroundings, doc.openSpace]);
+  // How settled things are is marked only while the Decisions section is open: solid is fixed, dashed preferred, dotted with a question mark unknown.
+  const decisionsOpen = useUi((s) => !!s.more.decisions && s.step === 3) && subMode && !sheetDrawing;
+  const decisions = useMemo(() => (decisionsOpen ? decisionsOf(doc).filter((r) => r.state !== 'open' && r.kind !== 'point') : []), [decisionsOpen, doc.streets, doc.planned, doc.openSpace, doc.accessPoints]);
   const selectedLot = subMode && selection.lot ? sub.fabric?.lots.find((l) => l.id === selection.lot) : undefined;
   const ring = live ?? doc.boundary;
   const layout = subMode ? null : gen.result?.options[optionIndex] ?? null;
@@ -633,6 +637,18 @@ export function Canvas() {
                   <Circle radius={12} fill={INK} stroke={BG} strokeWidth={2} />
                   <Star numPoints={5} innerRadius={3.2} outerRadius={7.5} fill={BG} />
                   <Text text={centreName(c)} x={16} y={-6} fontSize={12} fontStyle="bold" fill={INK} stroke={BG} strokeWidth={4} fillAfterStrokeEnabled />
+                </Group>
+              );
+            })}
+            {!drawing && decisions.map((r) => {
+              const p = worldToScreen(r.at, view), flat = (r.ring ?? r.line)?.flatMap((q) => { const c = worldToScreen(q, view); return [c.x, c.y]; });
+              const dash = r.state === 'preferred' ? [12, 6] : r.state === 'unknown' ? [2, 6] : [];
+              return (
+                <Group key={`${r.kind}-${r.id}`} listening={false}>
+                  {flat && <Line points={flat} closed={!!r.ring} stroke={BG} strokeWidth={7} />}
+                  {flat && <Line points={flat} closed={!!r.ring} stroke={INK} strokeWidth={3} dash={dash} lineCap={r.state === 'unknown' ? 'round' : 'butt'} />}
+                  {r.state === 'unknown' && <Circle x={p.x} y={p.y + 24} radius={11} fill={BG} stroke={INK} strokeWidth={2} />}
+                  {r.state === 'unknown' && <Text x={p.x - 11} y={p.y + 17} width={22} align="center" text="?" fontSize={15} fontStyle="bold" fill={INK} />}
                 </Group>
               );
             })}

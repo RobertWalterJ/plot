@@ -17,6 +17,7 @@ import { More } from './More.tsx';
 import { ParamsPanel } from './ParamsPanel.tsx';
 import type { FabricResult } from '../subdivide.ts';
 import { BlocksPanel } from './BlocksPanel.tsx';
+import { DecisionsPanel, UnsettledNote } from './DecisionsPanel.tsx';
 import { PhasesPanel } from './PhasesPanel.tsx';
 import { PointsPanel } from './PointsPanel.tsx';
 import { CentresPanel } from './CentresPanel.tsx';
@@ -245,6 +246,7 @@ export function LayoutCard() {
               <PointsPanel />
               <BlocksPanel />
               <PhasesPanel />
+              <DecisionsPanel />
               <More id="layout-mix" label="Housing mix">
                 <HouseStyles />
                 <MixBar />
@@ -380,6 +382,7 @@ function CheckBody() {
   return (
     <>
       <LedgerPanel />
+      <UnsettledNote />
       <SingleAccessNote />
       <SurveyCheckPanel />
       <MixGap />

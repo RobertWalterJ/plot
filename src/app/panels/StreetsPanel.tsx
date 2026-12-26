@@ -16,7 +16,7 @@ export function StreetsPanel() {
   const roads = useStore((s) => s.sub.roads);
   const st = useStore.getState;
   const widthOf = (id: string) => roads?.roads.find((r) => r.id === id)?.width;
-  const n = doc.streets.length, kept = doc.streets.filter((s) => s.keep).length;
+  const n = doc.streets.length, kept = doc.streets.filter((s) => s.keep || s.mark).length;
   // Widest first: what each class adds up to.
   const classes = [...new Map(doc.streets.map((s) => [s.roadClass, s])).values()].map((s) => ({ name: className(s.roadClass), width: widthOf(s.id), length: doc.streets.reduce((t, x) => t + (x.roadClass === s.roadClass ? lineLength(x.points) : 0), 0) })).sort((a, b) => (b.width ?? 0) - (a.width ?? 0));
 

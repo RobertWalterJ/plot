@@ -1990,8 +1990,8 @@ try {
     const mid = { x: park.ring.reduce((s, q) => s + q.x, 0) / park.ring.length, y: park.ring.reduce((s, q) => s + q.y, 0) / park.ring.length };
     at = await place(); let s = at(mid);
     await pg.mouse.click(s.x, s.y);
-    await pg.getByTestId('card-block-keep').waitFor();
-    check(await pg.getByTestId('card-block-keep').isChecked(), 'its card shows that it is kept');
+    await pg.getByTestId('selection-card').getByTestId('decision').waitFor();
+    check((await pg.getByTestId('selection-card').getByTestId('decision').inputValue()) === 'fixed', 'its card shows that it is fixed');
     s = at([...park.ring].sort((p, q) => p.x - q.x)[0]); await pg.mouse.move(s.x, s.y); await pg.mouse.down(); await pg.mouse.move(s.x - 8, s.y, { steps: 3 }); await pg.mouse.move(s.x - 24, s.y, { steps: 3 }); await pg.mouse.up(); await settled();
     const three = await saved();
     check(JSON.stringify(three.planned.find((p) => p.id === park.id)?.ring) !== JSON.stringify(park.ring), 'dragging a corner reshapes it');
@@ -2005,6 +2005,21 @@ try {
     check(four.points.length === 1 && four.points[0].name === 'Library' && four.planned.some((p) => p.use === 'civic'), 'a star brings a block of its use, and takes its own label');
     check(/star/.test(await pg.getByTestId('point-status').innerText()), 'and the panel says how near it is');
     check(four.planned.some((p) => p.id === park.id && p.keep), 'the drawn park stays');
+    // How settled things are: the list, a reason, the plan's marks and the Check step.
+    await pg.getByTestId('more-decisions').click();
+    const row = pg.locator('[data-testid="decision-row"]', { hasText: /^Park/ }).first();
+    check((await row.getByTestId('decision').inputValue()) === 'fixed', 'the drawn park is listed as fixed');
+    await row.getByTestId('decision').selectOption('unknown');
+    await pg.waitForTimeout(300);
+    check((await pg.getByTestId('results-strip').getAttribute('data-stale')) === '0', 'calling it unknown does not redraw the plan');
+    const top = pg.getByTestId('decision-row').first();
+    check((await top.getAttribute('data-state')) === 'unknown', 'what is unknown comes first');
+    await top.getByTestId('decision-why').fill('Park size to be agreed'); await top.getByTestId('decision-why').press('Enter');
+    await pg.waitForTimeout(900);
+    const marked = (await saved()).planned.find((p) => p.id === park.id);
+    check(marked?.mark === 'unknown' && marked.keep && marked.why === 'Park size to be agreed', 'and it is saved with what is needed, holding its place');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/decisions.png` });
+    await pg.getByTestId('more-decisions').click();
     if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/kept-and-stars.png` });
     // SPEC 6.9: a phase drawn over part of the site, its totals, and the block plan.
     await pg.getByTestId('phase-draw').click(); at = await place();
