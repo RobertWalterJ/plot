@@ -52,7 +52,7 @@ import { coordArea, ringAreaLocal, ringCentroidLocal, textWidth, type Drawing } 
 import { azimuthDeg, formatDistance, formatQuadrant, placeAlong, distance, readableRotation, DEFAULT_SECONDS_STEP } from './cogo.ts';
 import type { LayerOverrides } from './layers.ts';
 import { drawLotLabels } from './lotKit.ts';
-import { LabelRoom, streetLabels, textBox } from './labelRoom.ts';
+import { LabelRoom, boxesMeet, streetLabels, textBox } from './labelRoom.ts';
 import { groupStraight, ringRuns, runKey, type Run } from './linework.ts';
 import { detectArcs } from './curves.ts';
 import {
@@ -215,7 +215,7 @@ function collectLimits(rings: RingSrc[], origin: Pt, step: number, arcs: readonl
       const id = `C${++n}`;
       const fit = snapToStreets(run.fit!, run.pts, arcs);
       curves.push({ id, fit });
-      return { key: runKey(run), kind: 'curve' as const, a: run.a, b: run.b, distance: fmt2(fit.chordLength), bearing: formatQuadrant(fit.chordAzimuth, step), bearingHere: false, curveId: id, source, run, rightOut, hostLen: len };
+      return { key: runKey(run), kind: 'curve' as const, a: run.a, b: run.b, distance: fmt2(fit.chordLength), bearing: formatQuadrant(fit.chordAzimuth, step), bearingHere: false, curveId: id, source, run: { ...run, fit }, rightOut, hostLen: len };
     }
     const h = host.get(run)!;
     return { key: runKey(run), kind: 'straight' as const, a: run.a, b: run.b, distance: formatDistance(len), bearing: formatQuadrant(h.az, step), bearingHere: h.isHost, source, run, rightOut, hostLen: len };
@@ -465,6 +465,35 @@ function registeredNotes(input: RegisteredPlanSheetInput): string[] {
 /** Other places along a limit for its label, as shares of its length. */
 const ALONG = [0.5, 0.35, 0.65, 0.22, 0.78, 0.12, 0.88] as const;
 
+/** Drafting settings, not standards: the sizes a curve's measurements are tried at (share of the bearing text), line spacing, the steps out from the arc and along it (text heights), and the smallest text (mm). */
+const CURVE_LABEL = { sizes: [1, 0.8, 0.65], line: 1.45, out: [0, 1, 2, 4], along: [0, 2, -2, 4, -4], least: 1.2 } as const;
+
+/**
+ * A curve's number, radius, arc length and chord length, stacked on the street side of the arc (`up`), square to its
+ * chord. False where the stack does not fit clear of other labels and lines: the curve then has its number alone, and
+ * its measurements are in the curve table.
+ */
+function curveLabel(s: Sheet, room: LabelRoom, e: LimitEntry & { run: Run }, out: Pt, rotation: number, lines: readonly [Pt, Pt][], height: number, near: number): boolean {
+  const f = e.run.fit!, m = { x: (e.a.x + e.b.x) / 2, y: (e.a.y + e.b.y) / 2 }, pts = e.run.pts;
+  // How far the arc itself reaches out past its chord.
+  const bulge = Math.max(0, ...pts.map((p) => (p.x - m.x) * out.x + (p.y - m.y) * out.y));
+  const text = [e.curveId!, `R=${fmt2(f.radius)}`, `A=${fmt2(f.arcLength)}`, `C=${fmt2(f.chordLength)}`], reach = height * 40;
+  const close = lines.filter(([a, b]) => Math.min(a.x, b.x) < m.x + reach && Math.max(a.x, b.x) > m.x - reach && Math.min(a.y, b.y) < m.y + reach && Math.max(a.y, b.y) > m.y - reach);
+  const r = (rotation * Math.PI) / 180, u = { x: Math.cos(r), y: Math.sin(r) }, v = { x: -u.y, y: u.x }, over = v.x * out.x + v.y * out.y > 0;
+  for (const size of CURVE_LABEL.sizes) {
+    const h = Math.max(height * size, s.mm(CURVE_LABEL.least)), gap = h * CURVE_LABEL.line, deep = gap * (text.length - 1) + h;
+    for (const o of CURVE_LABEL.out) for (const k of CURVE_LABEL.along) {
+      // The baseline of the last line, whichever way up the text reads.
+      const d = bulge + near + o * h + (over ? 0 : deep), base = { x: m.x + out.x * d + u.x * k * h, y: m.y + out.y * d + u.y * k * h };
+      const rows = text.map((t, i) => { const at = { x: base.x + v.x * gap * (text.length - 1 - i), y: base.y + v.y * gap * (text.length - 1 - i) }; return { t, at, box: textBox(at, t, h, rotation, 'center', 0.1) }; });
+      if (!rows.every((x) => room.free(x.box) && !close.some((l) => boxesMeet(l, x.box)))) continue;
+      for (const x of rows) { room.take(x.box); s.text('bearings', x.at, x.t, h, { rotation, align: 'center' }); }
+      return true;
+    }
+  }
+  return false;
+}
+
 function drawBody(
   s: Sheet, legend: Legend, input: RegisteredPlanSheetInput, style: SheetStyle,
   entries: (LimitEntry & { run: Run; rightOut: boolean; hostLen: number })[], blocks: { number: number; poly: Polygon; purpose?: string }[],
@@ -512,7 +541,10 @@ function drawBody(
   // Bearings, distances and curve numbers on every limit, each where no other label is.
   const room = new LabelRoom(s);
   const rough = (a: Pt, b: Pt) => distance(a, b);
-  for (const e of entries) {
+  /** What a curve's measurements keep off: street limits and centrelines. */
+  const lines: [Pt, Pt][] = [...rowSegs.map((g): [Pt, Pt] => [g.a, g.b]), ...input.roads.roads.flatMap((r) => r.centreline.slice(1).map((b, i): [Pt, Pt] => [r.centreline[i]!, b]))];
+  // Straight limits first, so that a curve's measurements go where they leave room.
+  for (const e of [...entries.filter((x) => x.kind === 'straight'), ...entries.filter((x) => x.kind === 'curve')]) {
     const boundary = e.source === 'boundary';
     const len = rough(e.a, e.b);
     const probe = placeAlong(e.a, e.b, { side: 'above', gap: 1, height: 1 });
@@ -533,6 +565,8 @@ function drawBody(
     };
     const clear = (text: string, h: number, stack: 0 | 1, t: number) => room.place([t, ...ALONG].map((k) => { const p = place(stack, h, k); return { ...p, box: textBox(p.at, text, h, p.rotation, 'center', 0) }; }));
     if (e.kind === 'curve') {
+      const sign = rightDot > 0 === e.rightOut ? 1 : -1;
+      if (curveLabel(s, room, e, { x: probe.up.x * sign, y: probe.up.y * sign }, probe.rotation, lines, hB, near)) continue;
       const h = fit(e.curveId!, hB * 1.1);
       const p = clear(e.curveId!, h, 0, 0.5);
       s.text('bearings', p.at, e.curveId!, h, { rotation: p.rotation, align: 'center' });

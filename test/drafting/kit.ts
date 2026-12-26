@@ -27,9 +27,9 @@ export function load(file: string) {
   };
 }
 
-export function layout(file: string, centrelines?: Centreline[], maxLotDepth?: number) {
+export function layout(file: string, centrelines?: Centreline[], maxLotDepth?: number, streetLineCorner?: number) {
   const c = load(file);
-  const roads = generateRoads({ site: c.site, centrelines: centrelines ?? c.centrelines, rules, snapDistance: c.snap });
+  const roads = generateRoads({ site: c.site, centrelines: centrelines ?? c.centrelines, rules, snapDistance: c.snap, ...(streetLineCorner ? { streetLineCorner } : {}) });
   const lots = generateLots({ blocks: roads.blocks, row: roads.row, typologies: mix, mixBasis: 'units', rules, mode: 'as-of-right', maxLotDepth });
   return { site: c.site, roads, lots, centrelines: c.centrelines };
 }

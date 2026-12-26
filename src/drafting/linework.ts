@@ -55,7 +55,9 @@ function onCircle(chain: readonly Pt[], centre: Pt, radius: number): CurveFit | 
 /** A curve through the whole chain: on a known circle, or on one fitted to its inner points. */
 function curveThrough(chain: Pt[], arcs: readonly KnownArc[]): CurveFit | null {
   for (const c of arcs) for (const r of c.radii) { const f = onCircle(chain, c.centre, r); if (f) return f; }
-  const inner = chain.length > 4 ? fitCurve(chain.slice(1, -1)) : null, whole = !inner && chain.length > 3 ? fitCurve(chain) : null, f = inner ?? whole;
+  // A point left partway along an edge by a neighbour's line is not on the circle, so only the bends are fitted.
+  const bends = chain.filter((p, i) => i === 0 || i === chain.length - 1 || Math.abs(turnDeg(chain[i - 1]!, p, chain[i + 1]!)) > COLLINEAR_TOL_DEG);
+  const inner = bends.length > 4 ? fitCurve(bends.slice(1, -1)) : null, whole = !inner && bends.length > 3 ? fitCurve(bends) : null, f = inner ?? whole;
   // A nearly straight line cut by its neighbours' corners is a line, not a flat curve.
   const c = f ? onCircle(chain, f.centre, f.radius) : null;
   return c && c.delta >= MIN_CURVE_DEG ? c : null;
