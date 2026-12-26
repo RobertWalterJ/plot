@@ -43,7 +43,7 @@ export interface BriefItem {
 }
 
 /** A block placed for the brief. */
-export interface PlannedBlock extends Marked { id: string; item: string; use: BlockUse; ring: Ring; /** Stays where it is, in this shape, when Plot draws the streets or places blocks again: the person drew it, reshaped it or asked to keep it. */ keep?: boolean; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit; /** The zone and storeys the person set for an apartment building. */ building?: BuildingEdit; /** The person's own building mix; blank, the block is all of its use. */ mix?: BlockMix }
+export interface PlannedBlock extends Marked { id: string; item: string; use: BlockUse; ring: Ring; /** Stays where it is, its shape adjusted only so the streets round it meet properly, when Plot draws the streets or places blocks again: the person drew it, reshaped it or asked to keep it. */ keep?: boolean; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit; /** The zone and storeys the person set for an apartment building. */ building?: BuildingEdit; /** The person's own building mix; blank, the block is all of its use. */ mix?: BlockMix }
 
 export const BLOCK_LABELS: Record<BlockUse, string> = {
   commercial: 'Shops', mixed_use: 'Mixed use', apartment: 'Apartments', stacked_townhouse: 'Stacked townhouses', back_to_back_townhouse: 'Back-to-back townhouses',

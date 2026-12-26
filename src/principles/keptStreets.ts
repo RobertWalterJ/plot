@@ -1,5 +1,6 @@
 /**
- * Streets round the ones the person keeps (SPEC 6.8). Kept streets and blocks stay exactly as they are. The land between
+ * Streets round the ones the person keeps (SPEC 6.8). Kept streets and blocks stay exactly as they are given
+ * (fitBlocks.ts adjusts the blocks first where that lets the streets meet properly). The land between
  * them falls into areas; each takes one row of lots facing the kept streets, and the land behind that row is laid out in
  * the chosen style as a site of its own, its ways in standing on the kept streets. Ways in on opposite sides of a kept
  * street line up or keep the junction spacing. One area can be laid out again with the others left alone.

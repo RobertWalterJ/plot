@@ -1,0 +1,99 @@
+/**
+ * Kept blocks and the streets round them, fitted to each other (SPEC 6.8). The streets are laid round the blocks as they
+ * are. Where that makes streets meet badly, or leaves land beside a block too thin for a lot, the block gives a little:
+ * it is squared to the grid, its middle and its size kept, and takes in the thin land up to the streets.
+ *
+ * Pure functions. The values in FIT are search settings.
+ */
+import { bounds, bufferLine, centroid, difference, intersection, offset, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { filletPolyline } from '../geometry/alignment.ts';
+import { SEARCH } from './curvilinear.ts';
+import { gridBearing, type StreetLayoutInput } from './hierarchy.ts';
+import { layoutAroundKept, type KeptInput, type KeptLayout } from './keptStreets.ts';
+import { badMeetings } from './streetMeetings.ts';
+
+export const FIT = {
+  /** Thin land beside a block, as a share of its size, before a squared one is tried instead. */
+  thin: 0.05,
+  /** A block that would lose more than this share of its size by moving clear of the site edge stays as it is. */
+  keep: 0.75,
+  /** Smaller changes to a block than this are left out (m2). */
+  least: 5,
+} as const;
+
+export interface FittedLayout extends KeptLayout {
+  /** The kept blocks as laid out, in the order given. */
+  kept: Polygon[];
+  /** Which of them changed shape. */
+  changed: boolean[];
+}
+
+const largest = (p: readonly Polygon[]) => [...p].sort((a, b) => polygonArea(b) - polygonArea(a))[0];
+
+/** The streets of a layout with their widths, for the meetings test. */
+function linesOf(r: KeptLayout, input: StreetLayoutInput, kept: KeptInput) {
+  const width = (k: string) => [input.collector, input.local, ...(input.link ? [input.link] : [])].find((c) => c.roadClass === k)?.width ?? input.local.width;
+  return [
+    ...[...kept.streets, ...(kept.others ?? [])].map((s, i) => ({ id: `K${i}`, points: s.points, shape: filletPolyline([...s.points], s.corner ?? 0), width: s.width })),
+    ...r.centrelines.map((c) => ({ id: c.id, points: c.points, shape: filletPolyline([...c.points], c.corner ?? 0), width: width(c.roadClass) })),
+  ];
+}
+
+/** The block squared to the grid at one bearing: a rectangle of its size and proportions about its middle, clear of the row of lots and the street round the edge. */
+export function squared(block: Polygon, site: Polygon, bearing: number, room: number): Polygon {
+  const turn = (p: Polygon, a: number) => polygon(p.outer.map((q) => rotatePt(q, a)));
+  const own = turn(block, -bearing), b = bounds(own.outer), c = centroid(own.outer), area = polygonArea(block);
+  const k = Math.sqrt(area / ((b.maxX - b.minX) * (b.maxY - b.minY))), w = (b.maxX - b.minX) * k, h = (b.maxY - b.minY) * k;
+  const clear = largest(offset([turn(site, -bearing)], -room));
+  if (!clear) return block;
+  const e = bounds(clear.outer), into = (x: number, half: number, lo: number, hi: number) => (hi - lo < 2 * half ? (lo + hi) / 2 : Math.min(hi - half, Math.max(lo + half, x)));
+  const x = into(c.x, w / 2, e.minX, e.maxX), y = into(c.y, h / 2, e.minY, e.maxY);
+  const box = polygon([pt(x - w / 2, y - h / 2), pt(x + w / 2, y - h / 2), pt(x + w / 2, y + h / 2), pt(x - w / 2, y + h / 2)]);
+  const fits = largest(intersection([box], [clear]));
+  return fits && polygonArea(fits) >= FIT.keep * area ? turn(fits, bearing) : block;
+}
+
+interface Beside { cell: Polygon; near: Polygon[] }
+
+/** The land beside a block that is too thin for a row of lots, and the area between streets it lies in. */
+function thinBeside(block: Polygon, open: readonly Polygon[], half: number): Beside | null {
+  const cell = largest(open.filter((p) => totalArea(intersection([p], [block])) > 0.5 * polygonArea(block)));
+  if (!cell) return null;
+  const rest = difference([cell], [block]);
+  return { cell, near: difference(rest, offset(offset(rest, -half), half)).filter((p) => polygonArea(p) > FIT.least && totalArea(intersection(offset([p], 0.1), [block])) > 0.1) };
+}
+
+/** The block with that land, where it makes a clean shape. */
+function filled(block: Polygon, { cell, near }: Beside): Polygon {
+  const all = largest(offset(offset(union([...offset([block], 0.01), ...offset(near, 0.01)]), -2), 2));
+  const inCell = all && largest(intersection([all], [cell]));
+  return inCell && !inCell.holes.length && polygonArea(inCell) > polygonArea(block) + FIT.least && !notched(inCell.outer) ? inCell : block;
+}
+
+/** Does a ring turn inward anywhere? */
+function notched(ring: readonly Pt[]): boolean {
+  const n = ring.length, turns = ring.map((q, i) => { const p = ring[(i + n - 1) % n]!, r = ring[(i + 1) % n]!, u = { x: q.x - p.x, y: q.y - p.y }, v = { x: r.x - q.x, y: r.y - q.y }; return Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y); });
+  return turns.some((t) => t > 0.05) && turns.some((t) => t < -0.05);
+}
+
+export function layoutFittingBlocks(input: StreetLayoutInput, kept: KeptInput, minAngle: number): FittedLayout {
+  const half = (input.lotDepth * (1 - SEARCH.squeeze)) / 2, blocks = [...kept.blocks];
+  const inArea = (r: KeptLayout, b: Polygon) => !r.area || totalArea(intersection([r.area], [b])) > 0;
+  const lay = (now: Polygon[]) => {
+    const r = layoutAroundKept(input, { ...kept, blocks: now }), lines = linesOf(r, input, kept), rows = union(lines.flatMap((l) => bufferLine(l.shape, l.width / 2)));
+    const open = difference([input.site], [...rows, ...(input.noBuild ?? []), ...(input.reserved ?? []), ...(r.blocks ?? []).map((b) => b.polygon)]);
+    const beside = now.map((b, i) => (inArea(r, b) ? thinBeside(b, difference(open, now.filter((_, j) => j !== i)), half) : null));
+    const thin = beside.reduce((s, x, i) => Math.max(s, x ? totalArea(x.near) / polygonArea(blocks[i]!) : 0), 0);
+    return { r, bad: badMeetings(lines, minAngle).length, thin, now, beside };
+  };
+  const first = lay(blocks);
+  let best = first;
+  if (blocks.length && first.r.centrelines.length && (first.bad || first.thin > FIT.thin)) {
+    const a = gridBearing(input.site, input.grid!, input.accessPoints), room = input.lotDepth + input.local.width;
+    const next = lay(blocks.map((b) => (inArea(first.r, b) ? squared(b, input.site, a, room) : b)));
+    if (next.r.centrelines.length && (next.bad < first.bad || (next.bad === first.bad && next.thin < first.thin))) best = next;
+  }
+  // A squared block takes in what thin land is left beside it. One that keeps its own shape keeps it exactly.
+  const done = best === first ? blocks : best.now.map((b, i) => (best.beside[i] ? filled(b, best.beside[i]!) : b));
+  return { ...best.r, kept: done, changed: done.map((b, i) => totalArea(difference([b], [blocks[i]!])) + totalArea(difference([blocks[i]!], [b])) > FIT.least) };
+}

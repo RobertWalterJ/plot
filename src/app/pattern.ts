@@ -20,6 +20,7 @@ import { neighbourhoodAsks, neighbourhoodBrief, streetLoad, volumeLimit, VOLUMES
 import { housesLines } from './siteSides.ts';
 import { likelyOutlet } from './surroundings.ts';
 import { neighbourhoodRule } from '../principles/centres.ts';
+import { layoutFittingBlocks, type FittedLayout } from '../principles/fitBlocks.ts';
 import { BLOCK_LABELS, keepParking, plannedFrom, shopSupport, type BriefItem, type PlannedBlock } from './brief.ts';
 import { PPU_CATEGORY } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
@@ -99,6 +100,9 @@ const pickClass = (names: readonly string[], classes: readonly string[]) => name
 const bendRadius = (rules: LoadedRuleset, roadClass: string) => (rules.rules.has('street.bend.radius.outside') ? resolveIfApplicable(rules, 'street.bend.radius.outside', { roadClass })?.value : undefined) ?? resolve(STREET_DEFAULTS, 'design.street.bend.outside').value;
 
 /** The ruleset's right-of-way width for a class, or null when the ruleset has none for it. */
+/** The sharpest angle streets may meet at: the municipality's, or the default where none is loaded. */
+export const junctionAngle = (rules: LoadedRuleset) => (rules.rules.has('road.intersection.angle.min') ? resolveIfApplicable(rules, 'road.intersection.angle.min', {})?.value : undefined) ?? resolve(STREET_DEFAULTS, 'design.street.intersection.angle').value;
+
 export const rowWidth = (rules: LoadedRuleset, roadClass: string) => resolveIfApplicable(rules, 'road.row.width', { roadClass })?.value ?? null;
 
 /**
@@ -252,6 +256,7 @@ export function curvedStreets(
     ...(accessPoints.length ? { accessPoints } : {}),
     ...(doc.maxLotDepth ? { maxLotDepth: doc.maxLotDepth } : {}),
     bendRadius: bendRadius(rules, local.roadClass),
+    minAngle: junctionAngle(rules),
     style: layout.style, junctionSpacing: layout.junctionSpacing, slope: layout.slope, reserved,
     grid: { ...layout.grid, blockLength: gridBlockLength(layout.grid.blockLength, doc.lotMix?.typologies ?? [], local.width) },
     cluster: { ...layout.cluster },
@@ -264,7 +269,9 @@ export function curvedStreets(
     conservationAccessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth,
   };
   const around = stay.length || still.length || only;
-  const r: KeptLayout = around ? layoutAroundKept(input, { streets: stay.map(spec), blocks: still.map((b) => polygon([...b.ring])), between: neighbourhoodRule('block.max').value, ...(only ? { only, others: others.map(spec) } : {}) }) : proposeStreetLayout(input);
+  const r: KeptLayout & Partial<FittedLayout> = around ? layoutFittingBlocks(input, { streets: stay.map(spec), blocks: still.map((b) => polygon([...b.ring])), between: neighbourhoodRule('block.max').value, ...(only ? { only, others: others.map(spec) } : {}) }, input.minAngle!) : proposeStreetLayout(input);
+  // A kept block gives a little where the streets could not meet properly round it.
+  const fitted = new Map(still.flatMap((b, i) => (r.changed?.[i] ? [[b.id, r.kept![i]!.outer] as const] : [])));
   if (around && !r.centrelines.length) return { streets: [], notes: r.notes.length ? r.notes : ['The streets you kept already reach this land, so there is none to add. Plot lays the lots out on them.'], openSpace: [], planned: [], brief: had };
   const made: ReservedOpenSpace[] = r.openSpace.slice(reserved.length).map((o) => ({ id: newId('o'), ring: o.polygon.outer, use: o.use, source: 'style' }));
   const notes = bulb || layout.style === 'grid' ? [...r.notes] : [...r.notes, 'No turning circle size was found for this municipality, so cul-de-sacs end square, with no room for a truck to turn, and short ones are not tried. Ask its engineering department and enter the size above.'];
@@ -277,9 +284,13 @@ export function curvedStreets(
   // More than a collector carries at one way in: the site needs another, or an arterial road, which is the municipality's to plan.
   if (r.traffic && r.traffic.entry > volumeLimit('collector').value) notes.push(`The homes would send about ${Math.round(r.traffic.entry / 100) * 100} vehicles a day through one way in, more than a collector carries (${volumeLimit('collector').value}). Add ways in, or plan an arterial road with the municipality.`);
   const held = [stay.length ? `${stay.length} ${stay.length === 1 ? 'street' : 'streets'}` : '', still.length ? `${still.length} ${still.length === 1 ? 'block' : 'blocks'}` : ''].filter(Boolean).join(' and ');
-  if (held) notes.unshift(only ? 'Redrew the streets in this area. The rest of the plan stays as it was.' : `Kept ${held} as they were and drew the rest round them.`.replace(/^(Kept 1 \w+) as they were and drew the rest round them/, '$1 as it was and drew the rest round it'));
+  if (held) notes.unshift(only ? 'Redrew the streets in this area. The rest of the plan stays as it was.' : fitted.size ? `Kept ${held} and drew the rest round ${stay.length + still.length === 1 ? 'it' : 'them'}.` : `Kept ${held} as they were and drew the rest round them.`.replace(/^(Kept 1 \w+) as they were and drew the rest round them/, '$1 as it was and drew the rest round it'));
+  for (const b of still) {
+    const ring = fitted.get(b.id), size = (q: readonly Pt[]) => `${(Math.round(polygonArea(polygon([...q])) / 10) * 10).toLocaleString('en-CA')} m²`;
+    if (ring) notes.push(`${BLOCK_LABELS[b.use]}: the shape was adjusted so the streets round it meet properly. It covers ${size(ring)}; it covered ${size(b.ring)}. Undo brings back the shape you had.`);
+  }
   const back = carryPreferred(again, keepParking(again, plannedFrom(r.blocks ?? [], () => newId('p'))));
   const off = doc.streets.flatMap((s, i) => (gone.includes(s.id) && !others.includes(s) ? [`Street ${i + 1}`] : []));
   if (off.length) notes.push(`${off.join(', ')} ${off.length === 1 ? 'was preferred and is' : 'were preferred and are'} off the plan: something fixed is in the way.`);
-  return { streets: [...asMarked([...stay, ...others], own.streets), ...toStreets(r.centrelines)], notes: [...notes, ...back.notes, ...missedNote(r.missed ?? [])], openSpace: [...kept, ...otherLand, ...made], planned: [...asMarked([...still, ...otherBlocks], own.planned ?? []), ...back.planned], brief };
+  return { streets: [...asMarked([...stay, ...others], own.streets), ...toStreets(r.centrelines)], notes: [...notes, ...back.notes, ...missedNote(r.missed ?? [])], openSpace: [...kept, ...otherLand, ...made], planned: [...asMarked([...still, ...otherBlocks], own.planned ?? []).map((b) => (fitted.has(b.id) ? { ...b, ring: fitted.get(b.id)! } : b)), ...back.planned], brief };
 }

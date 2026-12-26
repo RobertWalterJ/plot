@@ -752,6 +752,20 @@
       "status": "transcribed"
     },
     {
+      "id": "road.intersection.angle.min",
+      "title": "Sharpest angle between street centre lines at an intersection",
+      "unit": "degrees",
+      "comparator": "min",
+      "citation": {
+        "document": "City of Richmond Hill, Standards and Specifications Manual, Division C Transportation and Roadworks (November 2022)",
+        "clause": "Section C1.3.3, PDF p. 12",
+        "text": "The minimum horizontal angle between street centre lines shall be 80° - 100°.",
+        "url": "https://www.richmondhill.ca/media/kwapayiq/division-c-transportation-and-roadworks.pdf"
+      },
+      "status": "transcribed",
+      "value": 80
+    },
+    {
       "id": "street.corner.radius",
       "title": "Curb radius at a corner",
       "unit": "m",

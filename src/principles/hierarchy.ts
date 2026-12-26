@@ -19,6 +19,7 @@
  * here is a search setting (named in HIERARCHY below), not a planning standard.
  */
 import type { SlopeChoice } from './presets.ts';
+import { badMeetings } from './streetMeetings.ts';
 import { slopeCost, streetGrade } from './streetGrade.ts';
 import { classByTraffic, type StreetLoad, type StreetTraffic } from './streetClasses.ts';
 import { isLarge, mergeCells, placeBlocks, type BlockAsk, type BlockSite, type PlacedBlock } from './blocks.ts';
@@ -73,6 +74,8 @@ export interface StreetLayoutInput extends CurvilinearInput {
   lined?: readonly Polygon[];
   main?: readonly Placed[];
   reserved?: readonly Polygon[];
+  /** The sharpest angle two streets may meet at (degrees), where a standard sets one. */
+  minAngle?: number;
   /** Least distance along a street between two junctions on opposite sides that do not line up (m): a design spacing (rulesets/OPEN_QUESTIONS.md). */
   junctionSpacing: number;
   grid?: GridStyle;
@@ -113,6 +116,12 @@ export interface StreetLayout extends Proposal {
 
 /** Search settings for the hierarchy. None is a planning standard. */
 export const HIERARCHY = {
+  /** What a bad meeting of two streets costs, in metres of lot frontage: more than any gain in lots, so a layout without one is kept where there is one. */
+  meeting: 2000,
+  /** The most blocks a grid is set by. */
+  frames: 4,
+  /** A corner of a street round a block sharper than this is cut off (radians off straight). */
+  sharp: (95 * Math.PI) / 180,
   /** Station step along a parent street when looking for crescent legs (m). */
   station: 4,
   /** How far a street beside a ragged edge may stray from it to run straight, as a share of a lot depth. */
@@ -962,7 +971,7 @@ function onGround(input: StreetLayoutInput, lay: (input: StreetLayoutInput) => S
 }
 
 /** How the grid is laid: one lot depth for the whole site, and the site's edge its long streets run parallel to (else straight at the bearing). */
-interface GridWay { depth?: number; along?: 'low' | 'high' }
+interface GridWay { depth?: number; along?: 'low' | 'high'; /** Set the streets by the blocks inside the site: a street along each side, square to the grid. */ frame?: boolean }
 
 /**
  * The grid style (SPEC 6.1): the street pattern is worked out from the lot. One lot depth is found that divides the site
@@ -983,11 +992,14 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
     const n = Math.round((span - w) / (2 * d + w));
     return [n - 1, n, n + 1].filter((k) => k >= 1).map((k) => (span - (k + 1) * w) / (2 * k + 2));
   }).filter((x) => x >= d * (1 - SEARCH.squeeze) && x <= Math.min(most, d * (1 + SEARCH.squeeze))).map((x) => Math.round(x * 100) / 100))];
-  const ways: GridWay[] = [...depths, d].flatMap((depth) => [{ depth }, ...(typeof g.orientation === 'number' ? [] : [{ depth, along: 'low' as const }, { depth, along: 'high' as const }])]);
+  const framed = !input.ragged && site.holes.length > 0 && site.holes.length <= HIERARCHY.frames;
+  const ways: GridWay[] = [...depths, d].flatMap((depth) => [{ depth }, ...(framed ? [{ depth, frame: true }] : []), ...(typeof g.orientation === 'number' ? [] : [{ depth, along: 'low' as const }, { depth, along: 'high' as const }])]);
   const worth = (r: StreetLayout) => {
     const L = new Layout({ ...input, site });
     for (const c of r.centrelines) L.push(spinePlaced(c, { collector: c.roadClass === input.collector.roadClass ? input.collector : input.local, bulbRadius: input.bulbRadius }));
-    const plain = goodFrontage(L, input.trim ? most : d * (1 + SEARCH.squeeze)) - HIERARCHY.frontageCost * L.length() - totalArea(L.unserved()) / d;
+    // Streets that run into each other away from an intersection, or turn back on themselves, cost more than the lots they bring.
+    const bad = badMeetings(L.placed.map((p, i) => ({ id: String(i), shape: p.shape, points: r.centrelines[i]!.points, width: p.width })), input.minAngle).reduce((sum, m) => sum + HIERARCHY.meeting + m.length, 0);
+    const plain = goodFrontage(L, input.trim ? most : d * (1 + SEARCH.squeeze)) - HIERARCHY.frontageCost * L.length() - totalArea(L.unserved()) / d - bad;
     if (!input.trim) return plain;
     // Land between streets too thin for a row of lots costs what it would have held on both sides.
     const free = difference([site], L.placed.flatMap((p) => bufferLine(p.shape, p.width / 2))), half = (d * (1 - SEARCH.squeeze)) / 2;
@@ -1114,7 +1126,8 @@ function layGrid(given: StreetLayoutInput, way: GridWay = {}): StreetLayout {
   const cutting = holes.filter((h) => { const wide = offset([h], w / 2); return totalArea(intersection(wide, inset)) > 0 && totalArea(difference(wide, inset)) > 0; });
   const ring = (cutting.length ? difference(inset, offset(cutting, w / 2)) : inset).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
   if (!ring || polygonArea(ring) < (2 * d + w) * (2 * d + w)) return { centrelines: [], notes: ['No grid fits this site at this lot depth: the site is too small for a perimeter street with lots on both sides.'], openSpace, tiers: { through: 0, crescents: 0, courts: 0 } };
-  const loops = [simplify(ring.outer, ease), ...holes.filter((h) => !cutting.includes(h)).map((h) => offset([h], w / 2)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => simplify(h, HIERARCHY.simplify))];
+  const whole = holes.filter((h) => !cutting.includes(h));
+  const loops = [simplify(ring.outer, ease), ...(way.frame ? [] : whole).map((h) => offset([h], w / 2)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => blunt(simplify(h, HIERARCHY.simplify), w / 2))];
   const insideLoops = difference([polygon(loops[0]!)], loops.slice(1).map((h) => polygon(h)));
   const opened = loops.map((l, i) => (i && input.trim ? openLoop(l, loops[0]!, w + d * (1 - SEARCH.squeeze)) : null));
   const inner = insideLoops.sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? polygon(loops[0]!);
@@ -1128,6 +1141,11 @@ function layGrid(given: StreetLayoutInput, way: GridWay = {}): StreetLayout {
     for (const k of [n, n + 1, n - 1, n + 2]) if (k >= 1 && span / k >= lo && span / k <= hi) return span / k;
     return span / n;
   };
+  // A street along each side of a block, unless the street round the edge is too close for lots between: that street serves it then.
+  const near = d * (1 - SEARCH.squeeze) + w, frames = (way.frame ? whole : []).map((h) => {
+    const b = bounds(h.outer.map((p) => rotatePt(p, -a))), x0 = b.minX - w / 2, x1 = b.maxX + w / 2, y0 = b.minY - w / 2, y1 = b.maxY + w / 2;
+    return { x0: x0 - bb.minX < near ? bb.minX - 1 : x0, x1: bb.maxX - x1 < near ? bb.maxX + 1 : x1, y0: y0 - bb.minY < near ? bb.minY - 1 : y0, y1: bb.maxY - y1 < near ? bb.maxY + 1 : y1 };
+  });
   const across = band ? fit(bb.maxY - bb.minY, ...band) : fit(bb.maxY - bb.minY, 2 * d + w, 2 * d * (1 - SEARCH.squeeze) + w, 2 * max + w);
   const along = fit(bb.maxX - bb.minX, g.blockLength, g.blockLength * (1 - SEARCH.squeeze), g.blockLength * (1 + SEARCH.squeeze));
   const out: Centreline[] = [];
@@ -1135,8 +1153,19 @@ function layGrid(given: StreetLayoutInput, way: GridWay = {}): StreetLayout {
   const elbow = Math.max(0, (input.bendRadius ?? 0) - w / 2);
   const family = way.along ? alongSide(localInner, way.along, { d, w, blockLength: g.blockLength, curve: input.ragged ? 0 : input.local.minRadius, elbow }) : null;
   if (way.along && !family) return { centrelines: [], notes: [], openSpace, tiers: { through: 0, crescents: 0, courts: 0 } };
-  if (!family) for (let y = bb.minY + across; y < bb.maxY - across / 2; y += across) for (const [u, v] of clipToPolygon(localInner, pt(bb.minX - 1, y), pt(bb.maxX + 1, y))) if (len(sub(v, u)) >= d + w) lines.push({ kind: 'long', at: y, u, v });
-  if (!family) for (let x = bb.minX + along; x < bb.maxX - along / 2; x += along) for (const [u, v] of clipToPolygon(localInner, pt(x, bb.minY - 1), pt(x, bb.maxY + 1))) if (len(sub(v, u)) >= d + w) lines.push({ kind: 'cross', at: x, u, v });
+  // Where the streets go between two edges: at the blocks' sides, the land between shared out evenly. One close to an entry point lines up with it.
+  const doors = (input.accessPoints ?? []).filter(isEntry).map((p) => rotatePt(p.at, -a)), EPS = 1e-6;
+  const places = (lo: number, hi: number, step: number, sides: number[], entries: number[]) => {
+    const fixed = [...new Set(sides.filter((s) => s > lo + EPS && s < hi - EPS))].sort((x, y) => x - y).filter((s, i, l) => !i || s - l[i - 1]! > w), stops = [lo, ...fixed, hi], own = new Set(fixed);
+    const at = stops.slice(1).flatMap((to, i) => { const from = stops[i]!, n = fixed.length ? Math.max(1, Math.round((to - from) / step)) : Math.round((to - from) / step); return Array.from({ length: Math.max(0, n - 1) }, (_, k) => from + ((k + 1) * (to - from)) / n).concat(i + 2 < stops.length ? [to] : []); });
+    return at.map((s) => { const e = own.has(s) ? undefined : entries.filter((q) => Math.abs(q - s) < 2 * w).sort((x, y) => Math.abs(x - s) - Math.abs(y - s))[0]; return e ?? s; });
+  };
+  const ys = places(bb.minY, bb.maxY, across, frames.flatMap((f) => [f.y0, f.y1]), doors.filter((q) => q.x < bb.minX || q.x > bb.maxX).map((q) => q.y));
+  const xs = places(bb.minX, bb.maxX, along, frames.flatMap((f) => [f.x0, f.x1]), doors.filter((q) => q.y < bb.minY || q.y > bb.maxY).map((q) => q.x));
+  /** The land a grid street at one place can cross: not a block it would run through. */
+  const land = (key: 'x' | 'y', at: number) => { const cut = frames.filter((f) => at > f[`${key}0`] + EPS && at < f[`${key}1`] - EPS); return cut.length ? difference([localInner], cut.map((f) => polygon([pt(f.x0, f.y0), pt(f.x1, f.y0), pt(f.x1, f.y1), pt(f.x0, f.y1)]))) : [localInner]; };
+  if (!family) for (const y of ys) for (const [u, v] of land('y', y).flatMap((q) => clipToPolygon(q, pt(bb.minX - 1, y), pt(bb.maxX + 1, y)))) if (len(sub(v, u)) >= d + w) lines.push({ kind: 'long', at: y, u, v });
+  if (!family) for (const x of xs) for (const [u, v] of land('x', x).flatMap((q) => clipToPolygon(q, pt(x, bb.minY - 1), pt(x, bb.maxY + 1)))) if (len(sub(v, u)) >= d + w) lines.push({ kind: 'cross', at: x, u, v });
   // The long line nearest the first entry point is the grid's through street (the collector class).
   const entry = (input.accessPoints ?? []).filter(isEntry).sort((p, q) => Number(q.movement === 'full') - Number(p.movement === 'full'))[0];
   const ey = entry ? rotatePt(entry.at, -a).y : (bb.minY + bb.maxY) / 2;
@@ -1209,6 +1238,17 @@ function longThroughAt(pieces: readonly { kind: 'long' | 'cross'; at: number }[]
   if (!ys.length) return null;
   const target = accY ?? (Math.min(...ys) + Math.max(...ys)) / 2;
   return ys.sort((x, y) => Math.abs(x - target) - Math.abs(y - target))[0]!;
+}
+
+/** A street round a block with its sharp corners cut off, no further from the block there than along its sides, so no corner turns back on itself. */
+function blunt(ring: readonly Pt[], off: number): Pt[] {
+  const n = ring.length;
+  return ring.flatMap((q, i) => {
+    const p = ring[(i + n - 1) % n]!, r = ring[(i + 1) % n]!, turn = Math.abs(turnAt(p, q, r));
+    if (turn <= HIERARCHY.sharp) return [q];
+    const back = Math.min((off / Math.cos(turn / 2) - off) / Math.sin(turn / 2), len(sub(p, q)) / 2, len(sub(r, q)) / 2);
+    return [add(q, unit(sub(p, q)), back), add(q, unit(sub(r, q)), back)];
+  });
 }
 
 /** The turn at b on the way from a to c (radians, left positive). */

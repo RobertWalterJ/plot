@@ -32,14 +32,25 @@ for (const style of ['grid', 'hierarchy'] as const) {
     beforeAll(() => { doc = { ...base(style), streets: [MAIN], ...drawn }; r = propose(doc); }, 60_000);
     const fresh = () => r.streets.filter((s) => s.id !== MAIN.id);
 
-    it('leaves both exactly as they were', () => {
+    it('leaves the street exactly as it was, and the park in its place at about its size', () => {
       expect(r.streets.find((s) => s.id === MAIN.id)).toEqual(MAIN);
-      expect(r.planned.find((p) => p.id === 'p')).toEqual(drawn.planned[0]);
+      const { ring, ...rest } = r.planned.find((p) => p.id === 'p')!, { ring: _was, ...own } = drawn.planned[0]!;
+      expect(rest).toEqual(own);
+      expect(Math.abs(area(ring) / area(PARK) - 1)).toBeLessThan(0.35);
+      expect(Math.hypot(centroid(ring).x - centroid(PARK).x, centroid(ring).y - centroid(PARK).y)).toBeLessThan(25);
       expect(r.planned.filter((p) => p.use === 'park')).toHaveLength(1);
-      expect(r.notes.join(' ')).toContain('Kept 1 street and 1 block as they were');
+      // Where its shape gave a little so the streets meet properly, the notes say so.
+      const said = r.notes.join(' '), same = JSON.stringify(ring) === JSON.stringify(PARK);
+      expect(said).toContain('Kept 1 street and 1 block');
+      expect(/shape was adjusted/.test(said)).toBe(!same);
     });
+    it('does not go on changing the park each time the streets are drawn', () => {
+      const at = r.planned.find((p) => p.id === 'p')!.ring, again = propose({ ...doc, planned: r.planned.filter((p) => p.id === 'p') } as Doc).planned.find((p) => p.id === 'p')!.ring;
+      expect(Math.abs(area(again) / area(at) - 1)).toBeLessThan(0.02);
+      expect(totalArea(difference([polygon([...again])], [polygon([...at])]))).toBeLessThan(0.02 * area(at));
+    }, 60_000);
     it('puts no street through the park, and one beside it', () => {
-      const park = polygon(PARK);
+      const park = polygon([...r.planned.find((p) => p.id === 'p')!.ring]);
       for (const s of r.streets) expect(totalArea(intersection(bufferLine(shape(s), 0.5), [park]))).toBeLessThan(1);
       expect(Math.min(...r.streets.map((s) => distToLine(centroid(PARK), shape(s))))).toBeLessThan(110);
     });

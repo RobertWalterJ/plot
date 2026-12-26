@@ -1981,9 +1981,14 @@ try {
     check(/cross/.test(await pg.getByTestId('brief-message').innerText()), 'Plot says that streets cross it');
     await pg.getByTestId('brief-propose').click(); await settled();
     const two = await saved();
-    check(JSON.stringify(two.planned.find((p) => p.id === park.id)?.ring) === JSON.stringify(park.ring), 'the streets are laid round it and it keeps its shape');
+    // The block gives a little so the streets meet properly: its place and about its size hold, and the message says so.
+    const areaOf = (ring) => Math.abs(ring.reduce((t, q, i) => { const r = ring[(i + 1) % ring.length]; return t + (q.x * r.y - r.x * q.y) / 2; }, 0)), middle = (ring) => ({ x: ring.reduce((t, q) => t + q.x, 0) / ring.length, y: ring.reduce((t, q) => t + q.y, 0) / ring.length });
+    const fitted = two.planned.find((p) => p.id === park.id)?.ring ?? [], [m0, m1] = [middle(park.ring), middle(fitted)];
+    check(fitted.length >= 4 && Math.abs(areaOf(fitted) / areaOf(park.ring) - 1) < 0.35 && Math.hypot(m0.x - m1.x, m0.y - m1.y) < 25, 'the streets are laid round it and it keeps its place and about its size');
+    check(/shape was adjusted/.test(await pg.locator('body').innerText()), 'and Plot says its shape was adjusted');
+    park.ring = fitted;
     // On the plan it may lose a strip to a street bend, no more.
-    const drawnArea = Math.abs(park.ring.reduce((t, q, i) => { const r = park.ring[(i + 1) % 4]; return t + (q.x * r.y - r.x * q.y) / 2; }, 0));
+    const drawnArea = areaOf(park.ring);
     const shown = Number((/1 placed, ([\d,]+) m/.exec(await pg.getByTestId('blocks-panel').innerText()) ?? [])[1]?.replace(/,/g, ''));
     check(shown > 0.9 * drawnArea, `and keeps its land (${shown} of ${Math.round(drawnArea)} m2)`);
     // Select it and drag its left corner, clear of the card.
