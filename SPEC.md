@@ -443,6 +443,7 @@ A street's land and the movement allowed on it are two things. A closure (`Stree
 - **The list is on the Check step, under Movement.** Homes with no route to an access point, for cars and, where something is closed, for trucks; whether a route through local streets is shorter than the main streets, for each two access points; the mean route from a home to its nearest access point; and for a closed street, how far it runs back to a junction on each side, to ask about turning.
 - **The same trips before and after.** Both use the same homes, the same place on the street and the same access points, and the mean is over homes with a route both times. Access points main streets do not join are left out and counted.
 - **What it does not say.** Distances and routes only: not less traffic, more walking or more safety. Turn restrictions, routes on roads outside the site, and whether cycling is allowed on walkways are not counted. No standard is loaded for how often streets should be closed, or for the turning place a closed end needs.
+- **Allowed is not the same as suitable.** For emergency, waste and service trucks a route here means no closure stops them. Width, turning, grade, overhead clearance and pavement strength are engineering questions, checked elsewhere or not at all, and the Movement list says so.
 - A closure is on the list of what the plan takes for granted (6.14), for the municipality to settle.
 
 **Not built:** movement at a crossing or junction, one-way streets, and Plot suggesting closures.
@@ -458,7 +459,34 @@ Natural land can be kept in every layout style, not only the cluster style. The 
 - **Streets keep off it by their full right-of-way,** close to an access point as well, and where traffic makes a street wider than it was placed for: the streets round the land are then placed again up to 6 m farther out (`HIERARCHY.edgeOff`). Where a street the person drew takes some of it, the Site and Check steps name the street and the area.
 - A sheet lists the land kept by standing.
 
-**Not built:** the choice, edge by edge, of a street, a path or back yards beside kept land, with the street length and lots of each. Changing the outline of kept land by dragging: release it and draw it again.
+What runs beside it is chosen edge by edge (6.17).
+
+**Not built:** changing the outline of kept land by dragging: release it and draw it again.
+
+### 6.17 What runs beside kept land and parks (December 2026)
+
+The person can ask for a street or a public path beside one edge of kept land, or of a park they fixed (`Doc.landEdges`, `src/principles/landEdges.ts`). With no choice the street style decides, as before. No edge has to have either, and Plot suggests neither: sensitive land may be better left with no public access.
+
+- **An edge** runs corner to corner, is 30 m or longer, and has room beside it inside the site. Smaller steps in the outline belong to the edge they are on.
+- **A street** is proposed by the same street style, tried a few ways: as it would be, with one street added along the edge and joined at both ends, and with the land read slightly larger. The one with the most street beside the edge is taken, then the one that leaves the most lot land. Streets stay in one piece, off kept land and fixed blocks, and no junction is made worse. Where there is no room, or only for part of the edge, a note says so and the rest of the plan does not change.
+- **A path** is a public strip as wide as a walkway, cut from the lots beside it. It counts in the walking network. A path that ends at no street is noted.
+- **Compare the choices** tries all three on the plan as it stands, each in its own worker, and shows what is beside the edge, the length and share of streets, the land for a path and the lots. No preference and a path leave the streets alone. A street is joined to the streets already there, and nothing else moves; only where none can be joined are the streets the person has not fixed laid out again, and the comparison says so. Lots are counted on the first layout, before the search that finishes leftover corners, so the three are alike and quick; the finished plan usually has more. Nothing changes until one is used, and undo brings the plan back.
+- Fixed streets and blocks stay in every choice.
+
+### 6.18 Places for a stormwater pond (December 2026)
+
+A pond is sized for its land (`src/stormwater/pondSize.ts`) and placed near low ground (section 6 and Phase 16). This section is about how much is known of the place. Plot does not design ponds.
+
+- **Four things kept apart.** *Water already there* is listed by itself and never counted as a pond. *Land set aside, preliminary* is a pond Plot placed. *Proposed facility* is a place a person chose or fixed. *Supported by a drainage study* needs the person to record the study; Plot never puts a pond there itself, has not checked the study, and drops it when the pond moves or changes size.
+- **Compare places** (`src/app/pondStudy.ts`) sets the ponds on the plan beside up to three other places, each the nearest land with room to somewhere water leaves the site. Land kept open, fixed blocks and fixed streets are left out. No place is scored or called the best.
+- **For each:** the land, and the lots, streets and blocks there now; how much of the site drains there on the ground as it is; the rise across it; the distance and drop to where water leaves; the run from the lots along the streets, on average and at most, as a stand-in for the length of storm sewer; the distance to kept land; the share in a regulated or study area; the street beside it, for maintenance; and the phase.
+- **What the reason rests on is stated:** ground levels loaded, or a mapped stream, which does not show which way land falls. With neither, Plot suggests nothing. Levels over less than 90% of the site, or centred on it for want of a map position, are not used.
+- **One pond, several ways out.** Where the size assumes the whole site drains to one pond and the ground sends water out at more than one main place, a note says so.
+- **Not known is never zero.** Before the lots are laid out, or without levels, the line reads "Not known".
+- **Land still to find.** The size cleans the water only. Flood storage, and storage to limit erosion downstream, are not sized and are listed as land with no place yet. No allowance is guessed.
+- A pond with no study recorded is on the list of what the plan takes for granted (6.14) and in the notes of the sheets.
+
+**Not checked:** soils, groundwater, the outlet's capacity, land off the site that drains through it, whether pipes can fall to the pond, and whether a maintenance truck can reach it and turn.
 
 ## 7. Lot fabric generator (`lot_fabric`)
 

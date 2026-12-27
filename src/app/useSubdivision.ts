@@ -76,7 +76,7 @@ export function useSubdivision() {
   }, [on, doc]);
 
   const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding, j.mix])), [jobs]);
-  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.planned.map(({ keep: _k, mark: _m, why: _w, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan]);
+  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned.map(({ keep: _k, mark: _m, why: _w, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan]);
 
   useEffect(() => {
     const r = fabricRunner.current;

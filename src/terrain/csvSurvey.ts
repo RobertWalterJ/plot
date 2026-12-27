@@ -32,8 +32,19 @@ const STRUCTURE_CODES = new Set(['CB', 'MH', 'HYD', 'UP', 'TREE', 'INV', 'FFE', 
 
 const COLS: Record<CsvColumns, string> = { PNEZD: 'pnezd', PENZD: 'penzd', PXYZD: 'pxyzd', XYZ: 'xyz', XYZD: 'xyzd', NEZD: 'nezd', ENZD: 'enzd' };
 
+/** The column a header names. Only plain names: anything else leaves the usual order to stand. */
+const NAMED: Record<string, string> = {
+  p: 'p', pt: 'p', pnt: 'p', point: 'p', id: 'p', no: 'p', number: 'p', pointnumber: 'p', pointno: 'p', pointid: 'p', x: 'x', e: 'x', east: 'x', easting: 'x', y: 'y', n: 'y', north: 'y', northing: 'y',
+  z: 'z', el: 'z', elev: 'z', elevation: 'z', height: 'z', level: 'z', d: 'd', desc: 'd', description: 'd', code: 'd',
+};
+/** The order a header row gives, where it names an x, a y and a height once each. */
+function orderOf(cells: readonly string[]): string[] | null {
+  const got = cells.map((c) => NAMED[c.toLowerCase().replace(/\(.*\)|[^a-z]/g, '')] ?? '');
+  return ['x', 'y', 'z'].every((k) => got.filter((g) => g === k).length === 1) ? got : null;
+}
+
 export function readPnezdCsv(text: string, opts: CsvSurveyOptions = {}): Survey {
-  const order = COLS[opts.columns ?? 'PNEZD'];
+  let order: readonly string[] = [...COLS[opts.columns ?? 'PNEZD']];
   const k = opts.unitsFactor ?? 1;
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   const warnings: TerrainWarning[] = [];
@@ -54,7 +65,8 @@ export function readPnezdCsv(text: string, opts: CsvSurveyOptions = {}): Survey 
   for (const line of lines) {
     const cells = line.split(delim as string | RegExp).map((c) => c.trim().replace(/^"|"$/g, ''));
     if (rowNo === 0 && cells.slice(0, 4).some((c) => /[A-Za-z]/.test(c) && !/^[-+\d.]+$/.test(c)) && order.length >= 3) {
-      // A header row: skip it.
+      // A header row. The columns it names are the columns, unless the person gave the order.
+      if (!opts.columns) order = orderOf(cells) ?? order;
       rowNo++;
       continue;
     }
@@ -67,7 +79,7 @@ export function readPnezdCsv(text: string, opts: CsvSurveyOptions = {}): Survey 
       else if (f === 'x' || f === 'e') x = Number(v) * k;
       else if (f === 'y' || f === 'n') y = Number(v) * k;
       else if (f === 'z') z = Number(v) * k;
-      else if (f === 'd') code = cells.slice(ci - 1).join(' ').trim();
+      else if (f === 'd') code = (ci >= order.length ? cells.slice(ci - 1).join(' ') : v).trim();
     }
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
       bad++;

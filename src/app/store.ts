@@ -4,7 +4,11 @@ import { cleanTurning, type TurnSettings } from '../principles/blockTurning.ts';
 import type { Surroundings } from '../geo/surroundings.ts';
 import type { ExternalClass } from '../principles/mainStreets.ts';
 import { chooseEdge, type EdgeUse } from '../principles/siteEdges.ts';
+import { distToLine } from '../principles/curvilinear.ts';
+import { chooseLandEdge, landEdges, type LandEdgeUse } from '../principles/landEdges.ts';
+import type { EdgeParts } from './edgeTrial.ts';
 import { markSide } from './siteSides.ts';
+import { studyFor } from './pondStanding.ts';
 import { classOutside, sidesWithHouses } from './surroundings.ts';
 import type { LidItem } from '../stormwater/lid.ts';
 import { safeRules } from './why.ts';
@@ -34,7 +38,7 @@ import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referen
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
 import { cleanWidth, streetWidth } from './streetWidths.ts';
 import { cleanClosures, type Closure } from '../principles/movement.ts';
-import { applyHouseStyle, applyPattern, blocksOnStreets, gridStreets, type curvedStreets } from './pattern.ts';
+import { applyHouseStyle, applyPattern, blocksOnStreets, gridStreets, type curvedStreets, edgedLand } from './pattern.ts';
 import { drawStreets } from './streetRun.ts';
 import { cleanMix, isMixUse, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
@@ -49,7 +53,7 @@ import { DEFAULTS } from './defaults.ts';
 import { defaultPresetIds, setBlockMix } from './docmodel.ts';
 import {
   addStreet, freshDoc, type Standing, migrateDoc, moveStreetNode, programForMode, removeStreet, removeStreetNode, replaceStreet, setAllBlocks, setOverride,
-  setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Principles, type Street,
+  setProgram, setZoneMode, siteGeometry, blocksWithProgram, makeRoot, type Doc, type EditorMode, type LotMix, type Principles, type Street,
 } from './docmodel.ts';
 import { insertNode, removeNode, setEdge } from './edges.ts';
 import { groundBanks, withHazardLand } from './hazards.ts';
@@ -143,7 +147,7 @@ export const saveDoc = (doc: Doc) => {
 };
 
 /** The existing ground for a street or block proposal, once it has been read. */
-const levelsOf = ({ doc, terrain }: Pick<Store, 'doc' | 'terrain'>): { levels?: StreetGround } => {
+export const levelsOf = ({ doc, terrain }: Pick<Store, 'doc' | 'terrain'>): { levels?: StreetGround } => {
   const levels = streetGround(terrain.result, doc.boundary, safeRules(() => gradingRules(doc.grading.standardIds)), roadClasses(defaultPresetIds(doc)));
   return levels ? { levels } : {};
 };
@@ -165,7 +169,7 @@ function putPoints(get: () => Store, set: (s: Partial<Store>) => void, label: st
 /** What a street proposal reads of the project: a change to any of it while the streets are drawn makes the answer out of date. */
 /** A map layer belongs to the place it was read at: it goes when the site is moved. What was drawn or read from the ground stays. */
 const unmapped = (doc: Doc): Partial<Doc> => (doc.hazards.features.some((f) => f.by === 'map') ? { hazards: { ...doc.hazards, features: doc.hazards.features.filter((f) => f.by !== 'map') } } : {});
-const READ_FOR_STREETS = ['boundary', 'streets', 'accessPoints', 'principles', 'lotMix', 'openSpace', 'brief', 'planned', 'points', 'centres', 'maxLotDepth', 'frames', 'edges'] as const;
+const READ_FOR_STREETS = ['boundary', 'streets', 'accessPoints', 'principles', 'lotMix', 'openSpace', 'brief', 'planned', 'points', 'centres', 'maxLotDepth', 'frames', 'edges', 'landEdges'] as const;
 
 /** Draw streets, in the background on a large site. If the project changes meanwhile the request is made again; on another site it is dropped. */
 function layStreets(get: () => Store, set: (s: Partial<Store>) => void, doc: Doc, preset: PatternPreset, parentId: string | undefined, again: () => void, done: (r: ReturnType<typeof curvedStreets>) => void, only?: Pt) {
@@ -259,6 +263,10 @@ interface Store {
   blockDraft: { use: BlockUse; points: Pt[]; phase?: true; hazard?: HazardKind; kept?: true } | null;
   /** Draw land to keep open, say why it is kept, and release it (SPEC 6.16). */
   startKept(): void;
+  /** What runs beside one edge of kept land, the edge nearest the point: null leaves it to the street style (SPEC 6.17). */
+  setLandEdge(at: Pt, use: LandEdgeUse | null): void;
+  /** Take the plan a comparison of those choices measured. */
+  takeEdgeTrial(parts: EdgeParts): void;
   setKept(id: string, patch: { standing?: Standing; why?: string }): void;
   removeKept(id: string): void;
   /** Draw the area of a natural hazard or heritage feature. */
@@ -410,6 +418,8 @@ interface Store {
   setSurroundings: (s: Surroundings | null) => void;
   /** The block brief (SPEC 24 step 5): the blocks the person needs, and where they go. */
   addBrief: (use: BlockUse) => void;
+  /** Record the drainage study that supports a pond where it stands, and hold it there; blank takes the record off. */
+  setPondStudy: (id: string, by: string) => void;
   updateBrief: (id: string, patch: Partial<Omit<BriefItem, 'id'>>) => void;
   removeBrief: (id: string) => void;
   setNearbyHomes: (n: number) => void;
@@ -663,7 +673,7 @@ export const useStore = create<Store>((set, get) => ({
 
   loadBoundary: (ring, others = []) => {
     set({ drawing: null, selection: {}, live: null });
-    get().run('Load site', { boundary: ring, others, georef: localGeoref(), reference: [], survey: null, besideHouses: [], edges: [], surroundings: null, hazards: { features: [], distances: {} } }, `load:${Date.now()}`);
+    get().run('Load site', { boundary: ring, others, georef: localGeoref(), reference: [], survey: null, besideHouses: [], edges: [], landEdges: [], surroundings: null, hazards: { features: [], distances: {} } }, `load:${Date.now()}`);
     get().fit();
   },
   reset: () => {
@@ -868,6 +878,11 @@ export const useStore = create<Store>((set, get) => ({
   startPhase: () => { get().startBlock('undecided'); set({ blockDraft: { use: 'undecided', points: [], phase: true } }); },
   startHazard: (hazard) => { get().startBlock('undecided'); set({ blockDraft: { use: 'undecided', points: [], hazard } }); },
   startKept: () => { get().startBlock('undecided'); set({ blockDraft: { use: 'undecided', points: [], kept: true } }); },
+  setLandEdge: (at, use) => {
+    const { doc } = get(), edges = landEdges(doc.boundary, edgedLand(doc)), i = edges.findIndex((e) => distToLine(at, e.line) < 0.01);
+    if (i >= 0) get().run('Beside kept land', { landEdges: chooseLandEdge(edges, doc.landEdges, i, use) }, `land-edge:${i}`);
+  },
+  takeEdgeTrial: (parts) => { set({ selection: {}, streetDraft: null, liveStreets: null }); get().run('Beside kept land', { ...parts }, `land-edge-plan:${newId('k')}`); },
   setKept: (id, { standing, why }) => {
     const { doc } = get(), openSpace = doc.openSpace.map((o) => { if (o.id !== id) return o; const { why: was, ...rest } = o, note = why ?? was; return { ...rest, ...(standing ? { standing } : {}), ...(note ? { why: note } : {}) }; });
     get().run('Land kept open', { openSpace: sameLayout(openSpace, doc.openSpace) }, `kept:${standing ? 'standing' : 'why'}:${id}`);
@@ -1071,6 +1086,10 @@ export const useStore = create<Store>((set, get) => ({
     get().run('Add access point', { accessPoints: [...doc.accessPoints, { id: newId('a'), at, externalClass: outside ?? classOutside(at, doc.surroundings) ?? 'local', movement: 'full' }] }, `access:${newId('k')}`);
   },
   addBrief: (use) => get().run('Add block', { brief: [...get().doc.brief, { id: newId('b'), use, count: 1, area: null }] }, `brief-add:${newId('k')}`),
+  setPondStudy: (id, by) => {
+    const { doc } = get();
+    get().run('Drainage study', { planned: sameLayout(doc.planned.map((b) => { if (b.id !== id) return b; const { study: _, ...rest } = b; return by.trim() ? { ...withDecision(rest, 'fixed'), study: studyFor(b.ring, by) } : rest; }), doc.planned) }, `pond-study:${id}`);
+  },
   updateBrief: (id, patch) => get().run('Block list', editItem(get().doc, id, patch), `brief:${id}:${Object.keys(patch)[0]}`),
   removeBrief: (id) => {
     // A line Plot added stays off once the person removes it.
@@ -1174,19 +1193,7 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   applyRoads: (r, wallMs) => set((s) => {
-    const hadBlocks = s.doc.zones.children.some((c) => c.kind === 'block');
-    let zones = syncBlocks(s.doc.zones, s.doc.boundary, r.blocks);
-    // The first blocks of a site take the lot fabric, so a new user sees lots straight away.
-    if (!hadBlocks && zones !== s.doc.zones) zones = setAllBlocks(zones, 'lot_fabric');
-    // A block that matches no earlier block (the streets were proposed again) takes the program most earlier blocks had.
-    else if (zones !== s.doc.zones) {
-      const before = s.doc.zones.children.filter((c) => c.kind === 'block');
-      const ids = new Set(before.map((c) => c.id));
-      const counts = new Map<string, number>();
-      for (const c of before) if (c.program) counts.set(c.program.kind, (counts.get(c.program.kind) ?? 0) + 1);
-      const common = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] as ProgramKind | undefined;
-      if (common) zones = { ...zones, children: zones.children.map((c) => (c.kind === 'block' && !ids.has(c.id) && !c.program ? { ...c, program: { kind: common } } : c)) };
-    }
+    const zones = blocksWithProgram(s.doc.zones, s.doc.boundary, r.blocks);
     return { doc: zones === s.doc.zones ? s.doc : { ...s.doc, zones }, sub: { ...s.sub, status: 'done', roads: r, roadsDue: false, wallMs, error: undefined } };
   }),
   // The plan drawn again takes the place of the lots shown while it was worked out.

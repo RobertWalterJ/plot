@@ -217,3 +217,17 @@ describe('GeoTIFF DEM window', () => {
     await expect(readGeoTiffDem(buf(), { bounds: { minX: 0, maxX: 10, minY: 0, maxY: 10 } })).rejects.toThrow(/overlap/);
   });
 });
+
+describe('the columns a point file names', () => {
+  const at = (text: string) => { const p = readPnezdCsv(text).points[0]!; return [p.x, p.y, p.z, p.code]; };
+  it('reads them in the order of the header', () => {
+    expect(at('P,X,Y,Z\n1,10,20,3')).toEqual([10, 20, 3, undefined]);
+    expect(at('Point,Easting (m),Northing (m),Elevation,Description\n1,10,20,3,EP one')).toEqual([10, 20, 3, 'EP one']);
+    expect(at('Z,Y,X\n3,20,10')).toEqual([10, 20, 3, undefined]);
+  });
+  it('keeps northing before easting with no header, or one it cannot read', () => {
+    expect(at('1,20,10,3')).toEqual([10, 20, 3, undefined]);
+    expect(at('Survey of the site,,,\n1,20,10,3')).toEqual([10, 20, 3, undefined]);
+    expect(readPnezdCsv('P,X,Y,Z\n1,20,10,3', { columns: 'PNEZD' }).points[0]).toMatchObject({ x: 10, y: 20 });
+  });
+});

@@ -4,6 +4,7 @@
  */
 import { sanitiseFrames, type NeighbourhoodFrame } from '../principles/sharedGrid.ts';
 import { sanitiseEdges, type EdgeChoice } from '../principles/siteEdges.ts';
+import { sanitiseLandEdges, type LandEdgeChoice } from '../principles/landEdges.ts';
 import { NO_HAND_LOTS, type HandLots } from '../generators/lots/hand.ts';
 import { sanitiseAccepted, sanitiseHandLots, type AcceptedLot } from './lotEdits.ts';
 import { sanitiseHazards, type Hazards } from '../principles/naturalHazards.ts';
@@ -225,6 +226,8 @@ export interface Doc {
   besideHouses: Pt[];
   /** What homes do along the sides of the site, for the sides where the person chose (siteEdges.ts). */
   edges: EdgeChoice[];
+  /** What runs beside the edges of land kept open, where the person chose (landEdges.ts). */
+  landEdges: LandEdgeChoice[];
   /** What stands round the site, read from OpenStreetMap when the person asks for it (surroundings.ts). */
   surroundings: Surroundings | null;
   /** Natural hazards and natural heritage features, and the distances the person set (hazards.ts). The land they keep clear is in `openSpace`. */
@@ -345,6 +348,7 @@ export const freshDoc = (): Doc => ({
   accessPoints: [],
   besideHouses: [],
   edges: [],
+  landEdges: [],
   surroundings: null,
   hazards: { features: [], distances: {} },
   openSpace: [],
@@ -404,6 +408,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.planned = sanitisePlanned(r.planned);
   merged.frames = sanitiseFrames(r.frames);
   merged.edges = sanitiseEdges(r.edges);
+  merged.landEdges = sanitiseLandEdges(r.landEdges);
   merged.points = sanitisePoints(r.points);
   merged.phases = sanitisePhases(r.phases);
   merged.centres = cleanCentres(r.centres);
@@ -496,6 +501,19 @@ export function syncBlocks(root: ZoneNode, boundary: Ring, blocks: readonly Poly
 
 export const setProgram = (root: ZoneNode, id: string, kind: ProgramKind | null): ZoneNode =>
   updateNode(root, id, (n) => ({ ...n, program: kind ? { kind, params: n.program?.params } : undefined }));
+
+/** The blocks between a new set of streets, each with a program: its own where it matches a block there before. */
+export function blocksWithProgram(was: ZoneNode, boundary: Ring, blocks: readonly Polygon[]): ZoneNode {
+  const before = was.children.filter((c) => c.kind === 'block'), zones = syncBlocks(was, boundary, blocks);
+  if (zones === was) return zones;
+  // The first blocks of a site take the lot fabric, so a new user sees lots straight away.
+  if (!before.length) return setAllBlocks(zones, 'lot_fabric');
+  // A block that matches no earlier block (the streets were proposed again) takes the program most earlier blocks had.
+  const ids = new Set(before.map((c) => c.id)), counts = new Map<ProgramKind, number>();
+  for (const c of before) if (c.program) counts.set(c.program.kind, (counts.get(c.program.kind) ?? 0) + 1);
+  const common = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return common ? { ...zones, children: zones.children.map((c) => (c.kind === 'block' && !ids.has(c.id) && !c.program ? { ...c, program: { kind: common } } : c)) } : zones;
+}
 
 /** A lot block's own lot mix, where the person set one. */
 export const blockMixOf = (n: Pick<ZoneNode, 'program'>): BlockMix | undefined => (n.program?.kind === 'lot_fabric' ? cleanMix(n.program.params?.mix) : undefined);

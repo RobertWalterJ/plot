@@ -3,6 +3,7 @@
  * names uses and counts; size, amount and rough location are optional. Plot proposes places, and says what did not fit.
  */
 import { cleanHold, type Holding, cleanMark, type Marked } from './decisionMarks.ts';
+import { cleanStudy, type PondStudyRecord } from './pondStanding.ts';
 import { AMENITY_PLACES, type AmenityEdit, type AmenityPlace } from '../principles/amenity.ts';
 import { serviceRules, type SchoolLevel } from '../principles/siteServices.ts';
 import data from '../../rulesets/plot-design-defaults/blocks.json' with { type: 'json' };
@@ -49,7 +50,7 @@ export interface BriefItem {
 }
 
 /** A block placed for the brief. */
-export interface PlannedBlock extends Marked, Holding { id: string; item: string; use: BlockUse; ring: Ring; /** A change to its outline that Plot suggests and has not made (SPEC 6.8). */ offer?: { ring: Ring; why: string; /** What the plan has now and would lose by it. */ cost?: string }; /** Stays exactly as it is, or as `hold` says, when Plot draws the streets or places blocks again: the person drew it, reshaped it or asked to keep it. */ keep?: boolean; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit; /** The zone and storeys the person set for an apartment building. */ building?: BuildingEdit; /** The person's own building mix; blank, the block is all of its use. */ mix?: BlockMix }
+export interface PlannedBlock extends Marked, Holding { id: string; item: string; use: BlockUse; ring: Ring; /** The drainage study that supports a pond here (pondStudy.ts). */ study?: PondStudyRecord; /** A change to its outline that Plot suggests and has not made (SPEC 6.8). */ offer?: { ring: Ring; why: string; /** What the plan has now and would lose by it. */ cost?: string }; /** Stays exactly as it is, or as `hold` says, when Plot draws the streets or places blocks again: the person drew it, reshaped it or asked to keep it. */ keep?: boolean; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit; /** The zone and storeys the person set for an apartment building. */ building?: BuildingEdit; /** The person's own building mix; blank, the block is all of its use. */ mix?: BlockMix }
 
 export const BLOCK_LABELS: Record<BlockUse, string> = {
   commercial: 'Shops', mixed_use: 'Mixed use', apartment: 'Apartments', stacked_townhouse: 'Stacked townhouses', back_to_back_townhouse: 'Back-to-back townhouses',
@@ -309,6 +310,6 @@ export function sanitisePlanned(raw: unknown): PlannedBlock[] {
   return raw.flatMap((x): PlannedBlock[] => {
     const p = x as Partial<PlannedBlock> | null;
     if (!p || typeof p.id !== 'string' || typeof p.item !== 'string' || !isUse(p.use) || !Array.isArray(p.ring) || p.ring.length < 3 || !p.ring.every(isPt)) return [];
-    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(p.keep === true ? { keep: true, ...cleanHold(p) } : {}), ...cleanMark(p), ...(p.keep === true && Array.isArray(p.offer?.ring) && p.offer.ring.length > 2 && p.offer.ring.every(isPt) ? { offer: { ring: p.offer.ring.map((q) => ({ x: q.x, y: q.y })), why: String(p.offer.why ?? '').slice(0, 300), ...(typeof p.offer.cost === 'string' && p.offer.cost ? { cost: p.offer.cost.slice(0, 300) } : {}) } } : {}), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}), ...(cleanBuilding(p.building) ? { building: cleanBuilding(p.building)! } : {}), ...(isMixUse(p.use) && cleanMix(p.mix) ? { mix: cleanMix(p.mix)! } : {}) }];
+    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(p.keep === true ? { keep: true, ...cleanHold(p) } : {}), ...cleanMark(p), ...(p.keep === true && p.use === 'stormwater' && cleanStudy(p.study) ? { study: cleanStudy(p.study)! } : {}), ...(p.keep === true && Array.isArray(p.offer?.ring) && p.offer.ring.length > 2 && p.offer.ring.every(isPt) ? { offer: { ring: p.offer.ring.map((q) => ({ x: q.x, y: q.y })), why: String(p.offer.why ?? '').slice(0, 300), ...(typeof p.offer.cost === 'string' && p.offer.cost ? { cost: p.offer.cost.slice(0, 300) } : {}) } } : {}), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}), ...(cleanBuilding(p.building) ? { building: cleanBuilding(p.building)! } : {}), ...(isMixUse(p.use) && cleanMix(p.mix) ? { mix: cleanMix(p.mix)! } : {}) }];
   });
 }

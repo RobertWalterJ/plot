@@ -24,6 +24,7 @@ export function planSettings(doc: Doc): PlanSetting[] {
     { label: 'Rear lanes', value: on(doc.principles.lanes.on) },
     { label: 'Regular lot rows', value: on(!!doc.lotMix.regular) },
     { label: 'Sides of the site', value: edges.length ? edges.map((e) => EDGE_LABEL[e.use]).join('; ') : 'homes back onto every side' },
+    ...(doc.landEdges?.length ? [{ label: 'Beside kept land and parks', value: `${doc.landEdges.filter((e) => e.use === 'street').length} edges with a street, ${doc.landEdges.filter((e) => e.use === 'path').length} with a public path` }] : []),
     { label: 'Fixed by you', value: `${doc.streets.filter((s) => s.keep).length} streets, ${doc.planned.filter((b) => b.keep).length} blocks` },
     { label: 'Ground levels', value: doc.ground ? 'loaded' : 'none' },
   ];

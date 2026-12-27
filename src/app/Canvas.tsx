@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTurnShown } from './turnRun.ts';
 import { Circle, Group, Layer, Line, Shape, Stage, Star, Text } from 'react-konva';
 import type Konva from 'konva';
-import { pointInRing, type Pt } from '../geometry/index.ts';
+import { labelPoint, pointInRing, polygon, type Pt } from '../geometry/index.ts';
 import { bindingFor, moveStreetNode, planTypes } from './docmodel.ts';
 import { DEFAULTS } from './defaults.ts';
 import { drawScene, screenToWorld, worldToScreen } from './draw.ts';
@@ -119,6 +119,7 @@ export function Canvas() {
   const [hoverBlock, setHoverBlock] = useState<string | undefined>(undefined);
   const viewId = useUi((s) => s.view);
   const highlight = useUi((s) => s.highlight);
+  const places = useUi((s) => s.places);
   const [fontTick, setFontTick] = useState(0);
   const activeView = viewById(viewId);
   const formal = useFormalSheet();
@@ -709,6 +710,16 @@ export function Canvas() {
                 <Group key={ph.id} listening={false}>
                   <Line points={pts.flatMap((q) => [q.x, q.y])} closed stroke={INK} strokeWidth={2} dash={[14, 7]} />
                   <Text x={top.x + 6} y={top.y + 6} text={ph.name} fontSize={14} fontStyle="bold" fontFamily='"Space Grotesk", sans-serif' fill={INK} />
+                </Group>
+              );
+            })}
+            {places.map((pl) => {
+              const pts = pl.ring.map((q) => worldToScreen(q, view)), c = worldToScreen(labelPoint(polygon(pl.ring)), view);
+              return (
+                <Group key={pl.label} listening={false}>
+                  <Line points={pts.flatMap((q) => [q.x, q.y])} closed stroke={BG} strokeWidth={5} />
+                  <Line points={pts.flatMap((q) => [q.x, q.y])} closed stroke={INK} strokeWidth={2} dash={[8, 5]} />
+                  <Text x={c.x - 80} y={c.y - 7} width={160} align="center" text={pl.label} fontSize={13} fontStyle="bold" fontFamily='"Space Grotesk", sans-serif' fill={INK} stroke={BG} strokeWidth={3} fillAfterStrokeEnabled />
                 </Group>
               );
             })}

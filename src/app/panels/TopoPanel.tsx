@@ -170,7 +170,7 @@ export function TopoPanel() {
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.arrayBuffer().then((b) => importTopo(f.name, new Uint8Array(b))); e.target.value = ''; }} />
         {ground && <button onClick={remove} data-testid="remove-topo">Remove</button>}
       </div>
-      {!ground && <p className="muted small">DXF, CSV (PNEZD) or a GeoTIFF DEM.</p>}
+      {!ground && <p className="muted small">DXF, CSV or a GeoTIFF DEM. A CSV is read in the order its header names, or as point, northing, easting, elevation, description.</p>}
       {flow.error && <p className="note error" data-testid="topo-error">{flow.error}</p>}
       {ground && (
         <>

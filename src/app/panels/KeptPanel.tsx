@@ -3,6 +3,7 @@ import { polygon, polygonArea } from '../../geometry/index.ts';
 import { keptPieces, keptReport, shareText, STANDING_LABEL, STANDING_NOTE, STANDINGS, standingOf, type KeptReport } from '../kept.ts';
 import type { Standing } from '../docmodel.ts';
 import { useStore } from '../store.ts';
+import { LandEdges } from './LandEdges.tsx';
 
 function useKept(): KeptReport | null {
   const doc = useStore((s) => s.doc), roads = useStore((s) => s.sub.roads), walkways = useStore((s) => s.sub.fabric?.walkways), stale = useStore((s) => !!s.sub.fabricStale);
@@ -52,6 +53,7 @@ export function KeptPanel() {
       })}
       <div className="row"><button aria-pressed={drawing} onClick={() => st().startKept()} data-testid="kept-draw">{drawing ? 'Click each corner...' : 'Draw land to keep'}</button></div>
       {r && <Notes r={r} />}
+      <LandEdges />
     </section>
   );
 }

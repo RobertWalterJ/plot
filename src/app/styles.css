@@ -141,6 +141,7 @@ legend { color: var(--faint); padding: 0 4px; }
 .req th { text-align: left; font-weight: 400; color: var(--faint); border-bottom: 1px solid var(--ink); padding: 2px 4px 2px 0; }
 .req td { padding: 4px 4px 4px 0; border-bottom: 1px solid var(--rule); vertical-align: top; font-size: 12px; }
 .req .ok, .req .bad { font-family: var(--font-mono); font-weight: 700; }
+.scroll-x { overflow-x: auto; }
 .compare th, .compare td { font-size: 11px; }
 .delta { font-family: var(--font-mono); font-size: 11px; }
 .delta.up::before { content: '\25B2 '; font-size: 8px; }

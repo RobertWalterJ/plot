@@ -2213,6 +2213,52 @@ try {
     if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/town-bylaw.png` });
     await ctx.close();
   }
+
+  // What runs beside kept land (SPEC 6.17), and places for a pond (SPEC 6.18).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, colorScheme: 'light', deviceScaleFactor: 1 }), pg = await ctx.newPage(), errs = [];
+    await guardNetwork(pg, {});
+    pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(url);
+    await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const settled = async () => { await pg.waitForTimeout(900); await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 60000 }); };
+    const saved = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project')).doc);
+    await pg.getByTestId('empty-sample').click(); await settled();
+    await pg.getByTestId('step-1').click(); await pg.getByTestId('kept-draw').click();
+    const box = await pg.getByTestId('canvas').boundingBox();
+    for (const [x, y] of [[0.5, 0.3], [0.72, 0.3], [0.72, 0.42], [0.5, 0.42]]) { await pg.mouse.click(box.x + box.width * x, box.y + box.height * y); await pg.waitForTimeout(450); }
+    await pg.keyboard.press('Enter'); await settled();
+    check((await pg.getByTestId('land-edge').count()) === 4 && (await pg.getByTestId('land-edge-use').first().inputValue()) === '', 'each side of kept land is listed, with nothing asked for beside it');
+    // The south side: a street already runs along the north one.
+    const south = pg.getByTestId('land-edge').filter({ hasText: /south side/ });
+    const before = (await saved()).streets;
+    await south.getByTestId('land-edge-compare').click();
+    await pg.waitForSelector('[data-testid="edge-compare"][data-ready="true"]', { timeout: 120000 });
+    const table = await pg.getByTestId('edge-compare').innerText();
+    check(/a street \d+%/.test(table) && /a path \d+%/.test(table) && !/Not known/.test(table), 'the three choices are laid out side by side');
+    check((await saved()).landEdges.length === 0, 'and nothing changes until one is used');
+    await pg.getByTestId('edge-use-path').click(); await settled(); await pg.waitForTimeout(600);
+    check(/a path \d+%/.test(await south.getByTestId('land-edge-now').innerText()) && (await saved()).landEdges[0]?.use === 'path', 'a path used runs beside the land');
+    check(JSON.stringify((await saved()).streets) === JSON.stringify(before), 'and the streets stay where they were');
+
+    // Levels in the site's own coordinates, falling to the south.
+    const rows = ['P,X,Y,Z']; let n = 1;
+    const b = (await saved()).boundary, xs = b.map((q) => q.x), ys = b.map((q) => q.y), x0 = Math.min(...xs) - 10, x1 = Math.max(...xs) + 10, y0 = Math.min(...ys) - 10, y1 = Math.max(...ys) + 10;
+    for (let i = 0; i <= 20; i++) for (let j = 0; j <= 14; j++) { const x = x0 + ((x1 - x0) * i) / 20, y = y0 + ((y1 - y0) * j) / 14; rows.push(`${n++},${x.toFixed(2)},${y.toFixed(2)},${(100 + 0.015 * (y - y0) + 0.005 * Math.abs(x - (x0 + x1) / 2)).toFixed(3)}`); }
+    await pg.getByTestId('topo-input').setInputFiles({ name: 'levels.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) });
+    await pg.waitForSelector('[data-testid="read-pond"]', { timeout: 30000 });
+    await pg.getByTestId('step-3').click();
+    await pg.getByTestId('brief-add').selectOption('stormwater'); await pg.waitForTimeout(500);
+    await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 60000 });
+    await pg.getByTestId('pond-compare').click();
+    await pg.waitForSelector('[data-testid="pond-table"]', { timeout: 30000 });
+    const ponds = await pg.getByTestId('pond-table').innerText();
+    check(/Place A/i.test(ponds) && /Site draining there now/.test(ponds) && /have no place on the plan yet/.test(ponds), 'places for a pond are set side by side, with the land still to find');
+    check(/That does not mean there is none/.test(await pg.getByTestId('pond-water').innerText()), 'and no water entered is not read as no water');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/pond-places.png` });
+    check(errs.length === 0, `no page errors choosing edges and ponds (${errs.join('; ')})`);
+    await ctx.close();
+  }
 } catch (err) {
   fail(String(err?.stack ?? err));
   if (process.env.E2E_FAIL_SHOT) { try { await page.screenshot({ path: process.env.E2E_FAIL_SHOT }); } catch { /* page gone */ } }

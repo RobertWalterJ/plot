@@ -26,7 +26,7 @@ Every stage keeps the existing street styles, lot generation, checks and enginee
 | Neighbourhood heart as a set | A park, the denser block across from it and the street between them, placed and moved together | Placed one at a time |
 | Block with a program | A large mixed block that holds a list of uses and sizes, with an internal street, and reports which uses found room | One mixed-use block with homes and shop floor |
 | Movement apart from streets | Permissions at crossings and junctions, one-way streets, and closures Plot suggests | A closure on any street, for each kind of movement, with the routes it leaves (SPEC 6.15) |
-| Land kept open in every style | A street, a path or back yards beside kept land, chosen edge by edge with the street length and lots of each; dragging its outline | Drawn before the streets, with who says so, counted apart (SPEC 6.16) |
+| Land kept open in every style | Dragging its outline. The hierarchy style can leave the strip between kept land and the site edge with no street, where moving the land a few metres gives it one. | Drawn before the streets, with who says so, counted apart (SPEC 6.16); a street or path beside it chosen edge by edge, with the lots and streets of each (SPEC 6.17) |
 | Links between parks | Landscaped links that join each park to the next and to the trails. Lanes line up across a street and carry on as walkways through the outer rows, crossing each main street at one marked place. | The green route joins parks by streets and paths. Lanes are not lined up for it. |
 | Rows sized to a fixed block | Lot rows beside a fixed block take a depth that fits it, so less land is left | The leftover land is reported as a fault of the rows |
 | Each side of the site in more detail | Front, cars and walking links chosen apart for a side, or for part of one | One choice for a whole side: back onto it, face it with cars from a rear lane, or a street beside it |
@@ -58,7 +58,7 @@ From an independent review of the methods. The methods stay; what they are calle
 |---|---|
 | Traffic | The first street classes use the rate for a detached house for every home. Use the rate for each type, and show local survey rates beside it. |
 | Traffic, two cases | The larger of two cases is an upper limit, not a forecast. Say so. |
-| Stormwater pond | The size covers water quality only, and now says so. Flood and erosion storage are not sized. Still to come: an allowance for that land with no place yet, and a comparison of candidate places. |
+| Stormwater pond | The size covers water quality only, and now says so. Flood and erosion storage are not sized. They are listed as land with no place yet, and candidate places are compared side by side (SPEC 6.18). Still to come: a size for that storage once a municipal standard or a study gives one, and drainage from land off the site. |
 | Parkland | Keep three things apart: what the law requires, what is drawn, and whether people can reach it. Check whether street land may be taken off first. |
 | Residents and jobs | Give the place and date of the household sizes used, and show the total as incomplete while jobs are unknown. |
 | Walking | Measure to real park entrances, and weigh new links by the homes they serve. |

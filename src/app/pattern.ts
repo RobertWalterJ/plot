@@ -1,8 +1,9 @@
 import { streetGrade, type StreetGround } from '../principles/streetGrade.ts';
 import { edgeOpenings, type EdgeChoice } from '../principles/siteEdges.ts';
+import { LAND_EDGE, landEdges, landEdgeUses, layBeside, pathBeside, streetBeside, type LandEdge, type LaidStreet } from '../principles/landEdges.ts';
 import { proposeGrid } from '../principles/streets.ts';
 import { solverAccess, openingsOf, refusedInUse } from './access.ts';
-import { alongLine, distToLine, proposeCrescents, type ClassSpec } from '../principles/curvilinear.ts';
+import { alongLine, distToLine, proposeCrescents, servedShare, type ClassSpec } from '../principles/curvilinear.ts';
 import { proposeStreetLayout } from '../principles/hierarchy.ts';
 import { KEPT, keptAreas, layoutAroundKept, shortEnds, type KeptLayout, type KeptStreet } from '../principles/keptStreets.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, designLotDepth } from '../generators/lots/index.ts';
@@ -12,7 +13,7 @@ import { lineLength } from '../geometry/index.ts';
 import { resolve, resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
 import { HOUSE_STYLES, LAYOUT_DEFAULTS, type HouseStyle, type PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
-import { bufferLine, centroid, difference, offset, pointInPolygon, polygon, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { bufferLine, centroid, difference, offset, pointInPolygon, polygon, polygonArea, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { rowWidth, streetWidth } from './streetWidths.ts';
 import { asMarked, carryPreferred, holdConflicts, holdPreferred, plotAdded } from './decisions.ts';
 import { exactly, movable } from './decisionMarks.ts';
@@ -128,6 +129,18 @@ export const noStreetLand = (doc: Partial<Pick<Doc, 'openSpace' | 'survey'>>): P
   ...constraintInputs(doc.survey).noStreets,
 ];
 
+/** Land whose edges can have a street or a path beside them (SPEC 6.17): natural land kept open, parks the person drew, and parks fixed in place. */
+export const edgedLand = (doc: { openSpace?: readonly ReservedOpenSpace[]; planned?: readonly PlannedBlock[] }): Polygon[] => [
+  ...(doc.openSpace ?? []).filter((o) => o.source === 'user' && o.use !== 'landscape').map((o) => polygon([...o.ring])),
+  ...(doc.planned ?? []).filter((b) => b.use === 'park' && b.keep && !movable(b)).map((b) => polygon([...b.ring])),
+];
+type EdgeDoc = Partial<Pick<Doc, 'openSpace' | 'planned' | 'landEdges' | 'principles'>> & Pick<Doc, 'boundary'>;
+/** The paths chosen beside it, as wide as the walkways between blocks. */
+export function edgePaths(doc: EdgeDoc): { id: string; line: Pt[]; polygon: Polygon[] }[] {
+  const land = doc.landEdges?.length ? edgedLand(doc) : [], edges = landEdges(doc.boundary, land), uses = landEdgeUses(edges, doc.landEdges);
+  return edges.flatMap((e, i) => { const p = uses[i] === 'path' ? pathBeside(doc.boundary, land, e, doc.principles?.midblock?.walkwayWidth ?? DEFAULTS.principles.midblock.walkwayWidth) : null; return p?.line.length ? [{ id: `edge-path-${i + 1}`, ...p }] : []; });
+}
+
 const missedNote = (missed: readonly BlockAsk[]) => {
   if (!missed.length) return [];
   const by = new Map<string, number>();
@@ -209,10 +222,33 @@ const lowGround = (doc: ProposeDoc): { low?: readonly Pt[] } => {
   return doc.levels?.low ? { low: doc.levels.low } : outlet ? { low: [outlet.at] } : {};
 };
 
-export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres' | 'besideHouses' | 'surroundings' | 'points' | 'frames' | 'edges'>> & {
+export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres' | 'besideHouses' | 'surroundings' | 'points' | 'frames' | 'edges' | 'landEdges'>> & {
   /** The existing ground, where there is a survey (siteGround.ts). */
   levels?: StreetGround;
 };
+
+/**
+ * The streets on the plan with one more beside an edge, joined to them at both ends (SPEC 6.17). Everything else stays:
+ * fixed streets exactly, and the others but for one that ran short and now ends on it. Null where none can be joined.
+ */
+export function joinBeside(doc: ProposeDoc, edge: LandEdge, rules: LoadedRuleset, classes: readonly string[], p: PatternPreset): Street[] | null {
+  const roadClass = p.curve ? pickClass(p.curve.roadClasses.local, classes) : '', width = rowWidth(rules, roadClass);
+  if (width === null || !doc.streets.length) return null;
+  const laid = (s: Street): LaidStreet => ({ points: s.points, roadClass: s.roadClass, corner: s.corner ?? DEFAULTS.cornerRadius, width: streetWidth(rules, s) ?? width, ...(s.culDeSac ? { culDeSac: true } : {}) });
+  const free = doc.streets.filter((s) => !s.keep), bulb = rules.rules.has('road.culdesac.radius.streetline') ? resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass })?.value ?? 0 : 0;
+  const own = noStreetLand(doc), parks = edgedLand(doc);
+  const got = streetBeside(edge, free.map(laid), {
+    site: doc.boundary, shut: [...own, ...parks, ...edgePaths(doc).flatMap((x) => x.polygon)], blocks: (doc.planned ?? []).map((b) => polygon([...b.ring])), fixed: doc.streets.filter((s) => s.keep).map(laid),
+    local: { roadClass, width }, widthOf: (cl) => rowWidth(rules, cl) ?? width, lotDepth: designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity), bulb,
+    bend: bendRadius(rules, roadClass), junctionSpacing: (doc.principles?.layout ?? LAYOUT_DEFAULTS).junctionSpacing, minAngle: junctionAngle(rules),
+  });
+  if (!got) return null;
+  const added = got[got.length - 1]!, moved = new Map(free.map((s, i) => [s.id, got[i]!]));
+  return [
+    ...doc.streets.map((s) => { const g = moved.get(s.id); if (!g || g.points === s.points) return s; const { culDeSac: _, ...rest } = s; return { ...rest, points: g.points, ...(g.culDeSac ? { culDeSac: true } : {}) }; }),
+    { id: newId('s'), points: added.points, roadClass, ...(added.corner !== undefined ? { corner: added.corner } : {}), ...(added.bend ? { bend: true } : {}) },
+  ];
+}
 
 /**
  * Street proposals for a pattern preset: the layout style setting's network (through streets,
@@ -288,7 +324,14 @@ export function curvedStreets(
   const around = stay.length || still.length || only;
   // Homes can face a road outside only where a rear lane brings their cars in.
   const edges = (own.edges ?? []).filter((e) => e.use !== 'face' || lanes);
-  const r: KeptLayout & Partial<FittedLayout> = around ? layoutFittingBlocks(input, { streets: stay.map(spec), blocks: still.map((b) => polygon([...b.ring])), between: neighbourhoodRule('block.max').value, slide: still.map(exactly), ...(edges.length ? { edges } : {}), parks: still.map((b) => b.use === 'park'), shops: still.map((b) => b.use === 'commercial' || b.use === 'mixed_use'), ...(own.frames?.length ? { frames: own.frames } : {}), ...(only ? { only, others: others.map(spec) } : {}) }, input.minAngle!, still.map(exactly), still.map((b) => !!b.hold?.includes('size'))) : proposeStreetLayout(input);
+  const layAll = (given: StreetLayoutInput): KeptLayout & Partial<FittedLayout> => (around ? layoutFittingBlocks(given, { streets: stay.map(spec), blocks: still.map((b) => polygon([...b.ring])), between: neighbourhoodRule('block.max').value, slide: still.map(exactly), ...(edges.length ? { edges } : {}), parks: still.map((b) => b.use === 'park'), shops: still.map((b) => b.use === 'commercial' || b.use === 'mixed_use'), ...(own.frames?.length ? { frames: own.frames } : {}), ...(only ? { only, others: others.map(spec) } : {}) }, input.minAngle!, still.map(exactly), still.map((b) => !!b.hold?.includes('size'))) : proposeStreetLayout(given));
+  // A street or a path beside land kept open, where the person asked for one (SPEC 6.17).
+  const paths = edgePaths(own).flatMap((x) => x.polygon), shut = [...noBuild, ...paths], land = own.landEdges?.length ? edgedLand(own) : [], sides = landEdges(own.boundary, land), uses = landEdgeUses(sides, own.landEdges), streetSides = sides.filter((e, i) => uses[i] === 'street' && !outside(e.at));
+  const widthOf = (cl: string) => (cl === collector.roadClass ? cw : cl === link?.roadClass ? link.width : lw);
+  const parks = difference(land, noBuild), there = [...stay, ...(area ? others : [])].map((s): LaidStreet => ({ points: s.points, roadClass: s.roadClass, corner: s.corner ?? DEFAULTS.cornerRadius, width: streetWidth(rules, s) ?? lw }));
+  const lotLand = (own: readonly LaidStreet[]) => { const lines = [...there, ...own], open = difference([site], [...shut, ...parks]); return totalArea(open) - open.reduce((s, p) => s + totalArea(servedShare({ site: p, lotDepth, bulbRadius, local, collector }, lines.map((l, i) => ({ ...l, points: [...l.points], id: String(i) }))).unserved), 0) - lines.reduce((s, l) => s + lineLength(l.points) * (l.width ?? widthOf(l.roadClass)), 0); };
+  const beside = !streetSides.length ? null : layBeside(streetSides, { site: own.boundary, shut: [...shut, ...parks], blocks: [...still, ...otherBlocks].filter((b) => b.use !== 'park' || !b.keep).map((b) => polygon([...b.ring])), fixed: there, local, widthOf, lotDepth, bulb: bulbRadius, bend: bendRadius(rules, local.roadClass), junctionSpacing: layout.junctionSpacing, minAngle: input.minAngle ?? 0 }, (off) => layAll({ ...input, noBuild: difference(off, parks), clear: shut, ...(features.length ? { features: off } : {}) }), lotLand);
+  const r = beside?.got ?? layAll(paths.length ? { ...input, noBuild: shut } : input);
   // A kept block gives a little where the streets could not meet properly round it.
   const fitted = new Map(still.flatMap((b, i) => (r.changed?.[i] ? [[b.id, r.kept![i]!.outer] as const] : [])));
   if (around && !r.centrelines.length) return { streets: [], notes: r.notes.length ? r.notes : ['The streets you kept already reach this land, so there is none to add. Plot lays the lots out on them.'], openSpace: [], planned: [], brief: had };
@@ -318,6 +361,8 @@ export function curvedStreets(
   const planned = [...asMarked([...still, ...otherBlocks], own.planned ?? []).map((b): PlannedBlock => { const { offer: _, ...rest } = b, offer = offered.get(b.id); return fitted.has(b.id) ? { ...rest, ring: fitted.get(b.id)! } : offer ? { ...rest, offer } : only && b.offer ? b : rest; }), ...back.planned];
   const streets = [...asMarked([...stay, ...others], own.streets), ...toStreets(r.centrelines)], wide = (s: Pick<Street, 'roadClass' | 'width'>) => streetWidth(rules, s) ?? lw;
   notes.push(...holdConflicts({ streets, planned, points: own.points ?? [], openSpace: own.openSpace ?? [] }, own.planned ?? [], wide, lw));
+  if (beside && beside.beside < 0.95) notes.push(`${beside.beside < 0.05 ? 'No street could be laid beside the land you asked for one along' : `A street runs beside about ${Math.round(beside.beside * 100)}% of the land you asked for one along`}: the rest has no room for it, or no way to join it to the other streets. Draw the street yourself, or choose a path or no preference for that edge.`);
+  if (own.landEdges?.length) { const lost = own.landEdges.filter((c) => !sides.some((e) => distToLine(c.at, e.line) <= LAND_EDGE.near)).length; if (lost) notes.push(`${lost} ${lost === 1 ? 'choice' : 'choices'} for what runs beside kept land no longer ${lost === 1 ? 'matches' : 'match'} an edge, because the land changed. Choose again on the Site step.`); }
   notes.push(...edgeNotes(own, edges, streets, (r.frames ?? []).length > 0));
   const barred = refusedInUse(openingsOf(own.boundary, streets, own.accessPoints ?? []));
   if (barred.length) notes.push(`Needs a decision: ${barred.map((o) => o.label).join(', ')} ${barred.length === 1 ? 'opens' : 'open'} onto a road outside where the road authority has refused permission. Move ${barred.length === 1 ? 'it' : 'them'}, or choose another way in.`);

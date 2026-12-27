@@ -26,7 +26,7 @@ import { generateRoads, type RoadResult } from '../generators/roads/index.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import type { ComplianceMode, OverrideLayer, Violation } from '../rules/index.ts';
 import { DEFAULTS } from './defaults.ts';
-import { bindingFor, blockMixOf, centrelinesOf, siteGeometry, syncBlocks, type Doc } from './docmodel.ts';
+import { bindingFor, blockMixOf, centrelinesOf, siteGeometry, blocksWithProgram, syncBlocks, type Doc } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { patternLayout } from '../principles/layout.ts';
 import { joinLinks, walkReport, type Crossing, type WalkReport } from '../principles/blockWalks.ts';
@@ -65,7 +65,7 @@ import { sharedBoundary } from '../generators/parks/access.ts';
 import { checkWaste, joinWaste, loadingNeeds, loadsToDraw, wasteViolations, type BlockWaste, type LoadQuery } from '../principles/wasteChecks.ts';
 import { joinLand, joinTown, plantedFlats, plantedMain, plantedShops, plantedTown, type PlantingCost, type PlantingRules, townAmenity } from '../principles/plantedBlocks.ts';
 import { BLOCK_LABELS, HOME_USES, SHOP_FLOOR_USES, blockHomes, blockLoad, openFronts, shopSupport, shopsBlockFloor, type PlannedBlock } from './brief.ts';
-import { noStreetLand } from './pattern.ts';
+import { edgePaths, noStreetLand } from './pattern.ts';
 import { isKept } from './kept.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { roadRank } from '../principles/mainStreets.ts';
@@ -156,6 +156,8 @@ export interface PrinciplesRequest {
   /** Street centrelines, for the pedestrian network. */
   streets: MoveLine[];
   midblock: { maxBlockLength: number; walkwayWidth: number } | null;
+  /** Public paths the person chose beside kept land (SPEC 6.17). */
+  edgePaths?: { id: string; line: Pt[]; polygon: Polygon[] }[];
   /** Roads outside the site that homes face (SPEC 6.13). A lot faces one only where a rear lane serves it. */
   outside?: Polygon[];
   /** Rear lanes (SPEC 7.5): the lane's right-of-way and whether every block that can takes one. A block's own choice comes first. */
@@ -482,6 +484,20 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
       return false;
     }).map((poly) => ({ ...j, polygon: poly }))));
   }
+  // Paths beside kept land come out of the lots before the lanes are planned, like any walkway, clear of the streets.
+  const edgeLines: NetLine[] = [];
+  if (pr?.edgePaths?.length && lotJobs.length) for (const x of pr.edgePaths) {
+    const strip = difference(intersection(x.polygon, lotJobs.map((j) => j.polygon)), walkways.flatMap((w) => w.polygon));
+    if (!strip.length) continue;
+    walkways.push({ id: x.id, centreline: x.line, polygon: strip, reason: 'land-edge' });
+    lotJobs = lotJobs.flatMap((j) => difference([j.polygon], strip).filter((p) => polygonArea(p) > 1e-6).map((polygon) => ({ ...j, polygon })));
+    // It is joined to a street whose right-of-way its end stands at.
+    const wide = Math.sqrt(2) * (totalArea(strip) / Math.max(1, lineLength(x.line)));
+    const onto = (e: Pt) => pr.streets.flatMap((s) => { const c = s.points.slice(1).map((p, i) => closestOnSegment(e, s.points[i]!, p)).sort((m, n) => m.dist - n.dist)[0]; return c && c.dist <= (s.width ?? 0) / 2 + wide ? [{ at: c.pt, d: c.dist }] : []; }).sort((a, b) => a.d - b.d)[0]?.at;
+    const a = onto(x.line[0]!), b = onto(x.line[x.line.length - 1]!);
+    edgeLines.push({ id: x.id, points: [...(a ? [a] : []), ...x.line, ...(b ? [b] : [])], kind: 'walkway' });
+    if (!a && !b) notes.push('A path beside kept land ends at no street. Extend it with a walkway, or choose a street for that edge.');
+  }
   // The front of a placed block was cut to the streets before they were drawn exactly, so on a gentle bend it can stop a
   // hand short of the street line. That strip is the block's, not a tail on the lot beside it.
   const heldNow = new Map((pr?.reserved ?? []).flatMap((r) => (r.planned?.held ? [[r.planned.id, r.planned.held] as const] : []))), grows = (r: { planned?: string }) => !r.planned || !heldNow.has(r.planned);
@@ -627,7 +643,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     if ((!t.lots.length || (poor && t.lots.length < FEW_LOTS)) && joinBlock(j.polygon, 1 + BLOCK_SEARCH.over, BLOCK_WHOLE)) lotJobs = lotJobs.filter((x) => x !== j);
   }
 
-  const trails = [...inParks, ...byPonds], parkPaving = trails.flatMap((x) => x.paving), network: NetLine[] = pr ? [...linesFor(pr.streets, 'walk').map(({ closures: _, ...l }) => l), ...walkLines, ...trails.flatMap((x) => x.lines)] : [];
+  const trails = [...inParks, ...byPonds], parkPaving = trails.flatMap((x) => x.paving), network: NetLine[] = pr ? [...linesFor(pr.streets, 'walk').map(({ closures: _, ...l }) => l), ...edgeLines, ...walkLines, ...trails.flatMap((x) => x.lines)] : [];
   const todOn = !!(pr?.tod && pr.station);
   if (pr?.tod && !pr.station) notes.push('Transit-oriented development is on, but no station is placed yet: every block takes the base mix.');
 
@@ -1209,6 +1225,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
     ...(doc.nearbyHomes ? { nearbyHomes: doc.nearbyHomes } : {}),
     streets: roads.roads.map((r) => ({ id: r.id, points: r.centreline, kind: 'street' as const, width: r.width, curb: curbOf(doc, r, kept.has(r.id)), ...(shut.get(r.id) ? { closures: shut.get(r.id)! } : {}) })),
     midblock: p.midblock.on ? { maxBlockLength: blockLimit(doc), walkwayWidth: p.midblock.walkwayWidth } : null,
+    ...(doc.landEdges?.length ? { edgePaths: edgePaths(doc) } : {}),
     ...(p.lanes.on || Object.values(p.lanes.blocks).some(Boolean) ? { lanes: { width: laneStandard(bindingFor(doc, doc.zones.id).presetIds)?.width ?? p.lanes.width, all: p.lanes.on, ...(p.lanes.streetsOnly ? { streetsOnly: true } : {}), blocks: p.lanes.blocks, ...(p.lanes.rows ? { rows: { streets: mainStreetsOf(roads), blocks: p.lanes.rowBlocks, liveWork: p.lanes.liveWork } } : {}) } } : {}),
     courtEnds: roads.bulbs.map((b) => ({ at: b.centre, radius: b.fittedStreetLineRadius })),
     cluster: p.cluster.on ? { share: p.cluster.share } : null,
@@ -1242,9 +1259,8 @@ export function fixedStreetClass(doc: Pick<Doc, 'streets'>): string {
 }
 
 
-/** Run a whole saved project (roads, then lots and parking) and return its measures for comparison. */
-export function computeScenario(doc: Doc): Measures {
-  if (doc.boundary.length < 3) return {};
+/** The streets and lots of a project, laid out from the start. `redrawn`: its streets are new, so its blocks take their programs as they do on the plan. `leftovers`: 'defer' stops at the first layout. */
+export function layoutOf(doc: Doc, redrawn = false, leftovers?: FabricRequest['leftovers']): { roads: RoadResult; fabric: FabricResult } {
   const sv = surveyGeneratorInputs(doc.survey, fixedStreetClass(doc));
   const roads = computeRoads({
     site: siteGeometry(doc.boundary),
@@ -1255,7 +1271,7 @@ export function computeScenario(doc: Doc): Measures {
     keepOut: noCornerLand(doc), stopAt: noStreetLand(doc),
     regular: doc.lotMix.regular,
   });
-  const zones = syncBlocks(doc.zones, doc.boundary, roads.blocks);
+  const zones = (redrawn ? blocksWithProgram : syncBlocks)(doc.zones, doc.boundary, roads.blocks);
   const d = { ...doc, zones };
   const blocks: BlockJob[] = zones.children.filter((c) => c.kind === 'block').map((n) => ({
     id: n.id, name: n.name, polygon: n.geometry, program: n.program?.kind, binding: bindingFor(d, n.id), ...(blockMixOf(n) ? { mix: blockMixOf(n)! } : {}),
@@ -1272,8 +1288,15 @@ export function computeScenario(doc: Doc): Measures {
     regular: doc.lotMix.regular,
     principles: buildPrinciples(doc, roads),
     exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions, hand: doc.handLots, accepted: doc.acceptedLots, lotLineOverrides: doc.lotLineRoles,
-    access: usable(doc.accessPoints),
+    access: usable(doc.accessPoints), ...(leftovers ? { leftovers } : {}),
   });
+  return { roads, fabric };
+}
+
+/** Run a whole saved project (roads, then lots and parking) and return its measures for comparison. */
+export function computeScenario(doc: Doc): Measures {
+  if (doc.boundary.length < 3) return {};
+  const { roads, fabric } = layoutOf(doc);
   const y = yieldFromLayout(doc, roads, fabric);
   const yv = (key: string, label: string): Measures => { const v = y?.byKey[key]?.value; return v === null || v === undefined || !Number.isFinite(v) ? {} : { [label]: v }; };
   return {

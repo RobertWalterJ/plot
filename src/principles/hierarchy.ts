@@ -530,7 +530,7 @@ function aroundNoBuild({ noBuild, blocks: asks = [], ...input }: StreetLayoutInp
       continue;
     }
     // Blocks go on the largest part first; what finds no room there is asked of the next.
-    const lay = (style: LayoutStyle) => proposeStreetLayout({ ...input, clear: noBuild!, style, site, accessPoints, ragged: true, ...(out.missed.length ? { blocks: out.missed } : {}) });
+    const lay = (style: LayoutStyle) => proposeStreetLayout({ ...input, clear: input.clear ?? noBuild!, style, site, accessPoints, ragged: true, ...(out.missed.length ? { blocks: out.missed } : {}) });
     let r = lay(input.style);
     // A piece too narrow for a grid still takes a street with lots.
     if (input.style === 'grid' && !r.centrelines.length) {

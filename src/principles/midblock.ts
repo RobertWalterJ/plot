@@ -51,7 +51,7 @@ export interface MidblockInput {
 }
 
 /** Why a walkway is there. */
-export type WalkwayReason = 'entry' | 'block-length' | 'court-link' | 'place-link';
+export type WalkwayReason = 'entry' | 'block-length' | 'court-link' | 'place-link' | 'land-edge';
 
 export interface MidblockResult {
   blocks: Polygon[];

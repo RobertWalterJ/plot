@@ -7,6 +7,7 @@ import { mixedUseCheck } from '../mixedUse.ts';
 import { useStore } from '../store.ts';
 import { densityOf, pupils, type HomesByDensity } from '../../yield/pupils.ts';
 import { plansNeighbourhood } from '../neighbourhood.ts';
+import { PondPlaces } from './PondPlaces.tsx';
 import { ShopKinds } from './ShopKinds.tsx';
 import { useLayoutYield } from './YieldPanels.tsx';
 
@@ -45,6 +46,7 @@ export function BlocksPanel() {
             {item.starred ? 'Added for a preferred location. ' : item.auto ? 'Sized by Plot for this site. Change it to make it yours. ' : ''}{placed > 0 ? `${placed} placed, ${areas.map(n0).join(' and ')} m\u00b2.` : ''} {short ?? ''}
           </p>
           {item.use === 'stormwater' && item.area === null && pond(item) && <PondNote p={pond(item)!} />}
+          {item.use === 'stormwater' && item === doc.brief.find((b) => b.use === 'stormwater') && <PondPlaces />}
           <details className="quiet">
             <summary>Size, contents and location</summary>
             <div className="grid2">

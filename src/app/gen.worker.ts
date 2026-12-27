@@ -11,6 +11,8 @@ import { customEntries, loadCombined, loadTown, roadClasses, setCustomEntries } 
 import { blockTurning, type BlockTurning, type BlockTurningQuery } from '../principles/blockTurning.ts';
 import { turnRules } from '../principles/vehicles.ts';
 import type { Measures } from '../core/scenarios.ts';
+import type { LandEdgeUse } from '../principles/landEdges.ts';
+import { tryEdge, type EdgeTrial } from './edgeTrial.ts';
 import type { Doc } from './docmodel.ts';
 import { computeGrading, computeTerrain, type GradingRequest, type GradingRun, type TerrainResult } from './gradeRun.ts';
 import type { Ground } from './ground.ts';
@@ -38,6 +40,7 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
   | ({ kind: 'settle'; id: number; stored: StoredBlock[] } & FabricRequest)
   | { kind: 'streets'; id: number; doc: ProposeDoc; patternId: string; presetIds: string[]; parentId?: string; only?: Pt }
   | { kind: 'scenario'; id: number; doc: Doc }
+  | { kind: 'edge'; id: number; doc: Doc; at: Pt; use: LandEdgeUse | null; levels: Partial<ProposeDoc> }
   | { kind: 'terrain'; id: number; ground: Ground }
   | ({ kind: 'grading'; id: number } & GradingRequest)
   | { kind: 'turning'; id: number; query: BlockTurningQuery; townId: string | null }
@@ -49,6 +52,7 @@ export type WorkerResponse =
   | { id: number; ok: true; kind: 'fabric'; result: FabricResult; wallMs: number; partial?: boolean }
   | { id: number; ok: true; kind: 'streets'; result: ReturnType<typeof curvedStreets>; wallMs: number }
   | { id: number; ok: true; kind: 'scenario'; result: Measures; wallMs: number }
+  | { id: number; ok: true; kind: 'edge'; result: EdgeTrial; wallMs: number }
   | { id: number; ok: true; kind: 'terrain'; result: TerrainResult | null; wallMs: number }
   | { id: number; ok: true; kind: 'grading'; result: GradingRun; wallMs: number }
   | { id: number; ok: true; kind: 'turning'; result: BlockTurning; wallMs: number }
@@ -84,6 +88,8 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       send({ id: q.id, ok: true, kind: 'turning', result: blockTurning(q.query, turnRules(loadTown(q.townId, 'turning'))), wallMs: performance.now() - t0 });
     } else if (q.kind === 'scenario') {
       send({ id: q.id, ok: true, kind: 'scenario', result: computeScenario(q.doc), wallMs: performance.now() - t0 });
+    } else if (q.kind === 'edge') {
+      send({ id: q.id, ok: true, kind: 'edge', result: tryEdge(q.doc, q.at, q.use, q.levels), wallMs: performance.now() - t0 });
     } else if (q.kind === 'settle') {
       settleShare(q);
     } else {

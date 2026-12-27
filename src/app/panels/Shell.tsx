@@ -394,7 +394,7 @@ function MovementList() {
   if (!rows.length) return <p className="muted small">Lay out streets and lots first.</p>;
   return (
     <>
-      <p className="muted small">Routes and distances along streets and rear lanes. Turn restrictions are not counted, and this is not a traffic forecast.</p>
+      <p className="muted small">Routes and distances along streets and rear lanes. Turn restrictions are not counted, and this is not a traffic forecast. For emergency, waste and service trucks it says where they are allowed, not whether the street suits them: width, turning, grade and pavement strength are separate checks for the municipality and the fire service.</p>
       <ul className="review" data-testid="movement-list">
         {rows.map((r) => <li key={r.id} data-id={r.id} data-ok={r.ok === false ? '0' : '1'}>{r.ok === false && <strong>Look at </strong>}{r.text}{r.street && <> <button className="link small" onClick={() => select({ street: r.street! })}>Show</button></>}</li>)}
       </ul>

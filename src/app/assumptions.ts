@@ -8,6 +8,7 @@ import type { RoadResult } from '../generators/roads/index.ts';
 import type { LoadedRuleset } from '../rules/index.ts';
 import { APPROVAL_LABEL, MOVEMENT_LABEL, openingsOf } from './access.ts';
 import { BLOCK_LABELS, HOME_USES } from './brief.ts';
+import { POND_STANDING, pondStanding } from './pondStanding.ts';
 import { partialText } from '../yield/yield.ts';
 import type { Doc } from './docmodel.ts';
 import { closureAt } from '../principles/movement.ts';
@@ -60,7 +61,14 @@ export function assumptionsOf(doc: Doc6, rules: LoadedRuleset | null): Assumptio
     id: `homes:${b.id}`, kind: 'homes', label: `${BLOCK_LABELS[b.use]}: homes not decided`, text: 'Left out of every total.', by: 'client', affects: 'homes, density, traffic, parking and parkland', at: b.ring[0]!, block: b.id,
   }] : []));
   // A pond Plot sized holds what cleans the water. The room a large storm needs is land still to be found, not none.
-  const ponds = doc.planned.flatMap((b): Assumption[] => { const i = b.use === 'stormwater' ? doc.brief.find((x) => x.id === b.item) : undefined; return i && i.area === null && !i.flood ? [{ id: `pond:${b.id}`, kind: 'pond', label: 'Stormwater pond: sized for water quality only', text: 'Flood storage is not sized, so more land may be needed.', by: 'engineer', affects: 'the size and place of the pond, and the lots beside it', at: b.ring[0]!, block: b.id }] : []; });
+  const ponds = doc.planned.flatMap((b): Assumption[] => {
+    if (b.use !== 'stormwater') return [];
+    const i = doc.brief.find((x) => x.id === b.item), sized = i?.area === null && !i.flood, how = pondStanding(b, i), base = { kind: 'pond' as const, by: 'engineer' as const, affects: 'the size and place of the pond, and the lots beside it', at: b.ring[0]!, block: b.id };
+    return [
+      ...(sized ? [{ ...base, id: `pond:${b.id}`, label: 'Stormwater pond: sized for water quality only', text: 'Flood storage is not sized, so more land may be needed.' }] : []),
+      ...(how !== 'supported' ? [{ ...base, id: `pond-place:${b.id}`, label: `Stormwater pond, location: ${POND_STANDING[how].label.toLowerCase()}`, text: POND_STANDING[how].text }] : []),
+    ];
+  });
   return [...widths, ...closures, ...points, ...bare, ...homes, ...ponds];
 }
 
@@ -73,7 +81,8 @@ export function assumptionNotes(list: readonly Assumption[], more?: { roads: Pic
     ...(widths.length ? [`Assumed right-of-way widths, to be confirmed by the municipality: ${widths.map((a) => `${a.label}. ${a.text}${a.from ? ` Source: ${a.from}.` : ' No source given.'}`).join(' ')}${extra ? ` Together they take ${Math.abs(extra).toLocaleString('en-CA')} m² ${extra > 0 ? 'more' : 'less'} than the class widths.` : ''}`] : []),
     ...(of('closure').length ? [`Street closures to be confirmed by the municipality: ${of('closure').map((a) => `${a.label}. ${a.text}`).join(' ')}`] : []),
     ...(openings.length ? [`Openings to be confirmed with the road authority: ${openings.map((a) => (a.id === 'open' ? a.text.replace(/\.$/, '') : a.label.replace(': permission not confirmed', ''))).join('; ')}.`] : []),
-    ...(of('pond').length ? ['The stormwater pond is sized for water quality only. Land for flood storage is still to be found.'] : []),
+    ...(of('pond').some((a) => a.id.startsWith('pond-place:')) ? ['The stormwater pond is a preliminary location. No drainage study is recorded for it.'] : []),
+    ...(of('pond').some((a) => a.id.startsWith('pond:')) ? ['The stormwater pond is sized for water quality only. Land for flood storage is still to be found.'] : []),
     ...(partial ? [partial] : []),
   ];
 }
