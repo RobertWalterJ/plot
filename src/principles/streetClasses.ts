@@ -33,9 +33,9 @@ const SPREAD = 30, ON_LINE = 0.02, TURN = 80;
 
 interface Run { line: number; edges: number[]; a: number; b: number; len: number; volume: number }
 
-export function classByTraffic<C extends Centreline>(input: { site: Polygon; lines: readonly C[]; access: readonly AccessPoint[]; collector: string; load: StreetLoad; /** Streets that keep their class whatever they carry. */ fixed?: ReadonlySet<string> }): { lines: C[]; traffic: StreetTraffic; /** Fixed local streets carrying more than a local street should. */ heavy: string[] } {
+export function classByTraffic<C extends Centreline>(input: { site: Polygon; /** Land with no homes on it, such as land kept open. */ empty?: readonly Polygon[]; lines: readonly C[]; access: readonly AccessPoint[]; collector: string; load: StreetLoad; /** Streets that keep their class whatever they carry. */ fixed?: ReadonlySet<string> }): { lines: C[]; traffic: StreetTraffic; /** Fixed local streets carrying more than a local street should. */ heavy: string[] } {
   const { site, access, load } = input, lines = [...input.lines], b = bounds(site.outer), homes: { at: Pt; units: number }[] = [];
-  for (let x = b.minX + SPREAD / 2; x < b.maxX; x += SPREAD) for (let y = b.minY + SPREAD / 2; y < b.maxY; y += SPREAD) if (pointInPolygon(pt(x, y), site)) homes.push({ at: pt(x, y), units: (load.homesPerHa * SPREAD * SPREAD) / 10_000 });
+  for (let x = b.minX + SPREAD / 2; x < b.maxX; x += SPREAD) for (let y = b.minY + SPREAD / 2; y < b.maxY; y += SPREAD) if (pointInPolygon(pt(x, y), site) && !input.empty?.some((p) => pointInPolygon(pt(x, y), p))) homes.push({ at: pt(x, y), units: (load.homesPerHa * SPREAD * SPREAD) / 10_000 });
   const drawn = lines.map((l) => filletPolyline([...l.points], l.corner ?? 0));
   const t = trafficOnNetwork({ streets: drawn.map((points, i) => ({ id: String(i), points, kind: 'street' as const })), homes, access, tripsPerHome: load.tripsPerHome }), g = t.graph;
   const trips = homes.reduce((s, h) => s + h.units, 0) * load.tripsPerHome;

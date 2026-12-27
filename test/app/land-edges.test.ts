@@ -99,12 +99,24 @@ describe('trying one edge on the plan as it stands', () => {
     expect(t.notes.join()).toMatch(/One street is added/);
     expect(tryEdge(next, top(doc).at, 'street').parts.streets).toBe(next.streets);
   }, 60_000);
-  it('does not run it across a block on the plan: the streets are laid out again, and a fixed one stays', () => {
+  it('does not run it across a block on the plan, and leaves the plan alone where there is no other way', () => {
     const block = { id: 's', item: 'i', use: 'school' as const, ring: rect(150, 62, 290, 112).outer, keep: true as const }, d = drawn({ planned: [block] }), doc = { ...d, streets: d.streets.map((s) => (s.id === 'a' ? { ...s, keep: true as const } : s)) };
     const t = tryEdge(doc, top(doc).at, 'street');
-    expect(t.notes[0]).toMatch(/laid out again/);
-    expect(t.parts.streets.find((s) => s.id === 'a')!.points).toEqual(doc.streets[0]!.points);
+    expect(t.notes.join()).toMatch(/plan is left as it is/);
+    expect(t.parts.streets).toBe(doc.streets);
     expect(totalArea(intersection(rowOf({ ...doc, ...t.parts }), [polygon(block.ring)]))).toBeLessThan(0.5);
+  }, 60_000);
+  it('lays the streets out again where none can be joined, and a fixed one stays', () => {
+    const d = drawn(), doc = { ...d, streets: [{ ...d.streets[0]!, points: [pt(0, 215), pt(400, 215)], keep: true as const }] }, t = tryEdge(doc, top(doc).at, 'street');
+    expect(t.notes[0]).toMatch(/laid out again/);
+    expect(t.mix!.street).toBeGreaterThan(0.5);
+    expect(t.parts.streets.find((s) => s.id === 'a')!.points).toEqual(doc.streets[0]!.points);
+    expect(totalArea(intersection(rowOf({ ...doc, ...t.parts }), [land]))).toBeLessThan(0.5);
+  }, 60_000);
+  it('leaves the plan alone where a fixed block stands along the edge', () => {
+    const doc = drawn({ planned: [{ id: 's', item: 'i', use: 'school', ring: rect(130, 60, 310, 112).outer, keep: true }] }), t = tryEdge(doc, top(doc).at, 'street');
+    expect(t.parts.streets).toBe(doc.streets);
+    expect(t.notes.join()).toMatch(/a fixed block stands along it/);
   }, 60_000);
   it('works beside a park', () => {
     const doc = drawn({ openSpace: [{ id: 'p', ring: land.outer, use: 'park', source: 'user' }] }), e = top(doc);

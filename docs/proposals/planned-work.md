@@ -19,6 +19,18 @@ Set in December 2026 after reading every request, review and source document aga
 
 Every stage keeps the existing street styles, lot generation, checks and engineering tools.
 
+## Capabilities to restore and hold
+
+Measured in December 2026 by running the same public test sites through earlier versions and today's. The lots cut on a given set of streets are the same as at the best earlier version. The street layouts are not.
+
+| Item | What was found | Next |
+|---|---|---|
+| Grid on a large irregular site (`large-site`, Grid) | 1,040 lots at `a8eccdc`, 854 today. The layout that runs with the long side of the site is still drawn, but the step that squares its street ends (`metSquare`) stops after six repairs, and each poor intersection left counts for more than any gain in lots, so a plainer grid wins. | Let the repair finish, and have it keep the rows at one depth as it moves street ends. A trial of the first part alone gives 938 lots with no poor intersection. |
+| Curvilinear on the same site | 757 lots and 0.93 ha unused at `55a0c84`; 746 lots and 1.56 ha unused since `769a40b`. | Find which of that version's street changes leaves the land along the edge. |
+| Even row depth with rear lanes on | The search for one lot depth across the site is skipped in Grid when lanes are on, as it always was. | Search at lane depths too. |
+| Even row depth in the curvilinear style | Never had it. | Try rows of one depth between the loops, as one more candidate. |
+| Regression checks | None of the site checks held the large grid result. | Hold a few public sites to ranges for lots, unused land, even depth, poor intersections and street length per lot, not to exact shapes. |
+
 ## Neighbourhood structure
 
 | Item | What it means | Today |

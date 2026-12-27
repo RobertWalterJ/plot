@@ -538,7 +538,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
   const out: KeptLayout = { centrelines: fresh, notes: [...new Set(notes)], openSpace: openLand, tiers, blocks: placed, missed, ...(area ? { area } : {}), ...(frames.length ? { frames } : {}), ...(slides.some(Boolean) ? { slides } : {}) };
   if (!load || !(fresh.length || lines.length)) return out;
   // The classes come from the traffic of the whole network. A street the person keeps keeps its class.
-  const own = all.filter((l) => !runOn.some((o) => o.id === l.id)), stay = new Set(own.map((l) => l.id)), c = classByTraffic({ site, lines: [...own, ...fresh] as Centreline[], access: points, collector: input.collector.roadClass, load, fixed: stay });
+  const own = all.filter((l) => !runOn.some((o) => o.id === l.id)), stay = new Set(own.map((l) => l.id)), c = classByTraffic({ site, empty: given.clear ?? noBuild, lines: [...own, ...fresh] as Centreline[], access: points, collector: input.collector.roadClass, load, fixed: stay });
   return { ...out, centrelines: c.lines.filter((l) => !stay.has(l.id)), traffic: c.traffic, notes: [...out.notes, ...(c.heavy.length && !bare ? [`${c.heavy.length === 1 ? 'One street you kept' : `${c.heavy.length} streets you kept`} would carry more traffic than a local street should. Change ${c.heavy.length === 1 ? 'its' : 'their'} class to a collector, or add a way in.`] : [])] };
 }
 

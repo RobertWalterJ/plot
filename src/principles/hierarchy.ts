@@ -330,7 +330,7 @@ export function proposeStreetLayout(input: StreetLayoutInput): StreetLayout {
   if (input.blocks?.length) return input.style === 'cluster' && input.cluster ? centreInGreen(input) : aroundBlocks(input);
   const r = onGround(input, input.style === 'grid' ? proposeGridStyle : input.style === 'cluster' && input.cluster ? proposeConservation : (x) => proposeHierarchy(x));
   if (!input.load || !r.centrelines.length || !input.accessPoints?.length) return r;
-  const c = classByTraffic({ site: input.site, lines: r.centrelines, access: input.accessPoints, collector: input.collector.roadClass, load: input.load });
+  const c = classByTraffic({ site: input.site, empty: input.clear ?? input.noBuild, lines: r.centrelines, access: input.accessPoints, collector: input.collector.roadClass, load: input.load });
   const own: StreetLayout = { ...r, centrelines: c.lines, traffic: c.traffic, plain: r.centrelines };
   // A street that traffic made wider than it was placed for, or that rounds a sharp corner, reaches onto the land it
   // runs beside. The streets round that land are placed again a little farther out, as far as it takes.

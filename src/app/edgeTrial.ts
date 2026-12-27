@@ -49,6 +49,8 @@ export interface EdgeTrial {
 
 /** A street beside this much of an edge is beside it (share), and a path with room along less than this is noted. */
 const BESIDE_IT = 0.9;
+/** More street beside an edge than this share is worth laying the streets out again. */
+const GAIN = 0.1;
 
 /**
  * One choice for an edge, on the plan as it stands. No preference and a path leave the streets alone. A street is joined
@@ -73,11 +75,15 @@ export function tryEdge(doc: Doc, at: { x: number; y: number }, use: LandEdgeUse
   if (use !== 'street') return lay(asIs, []);
   const ids = defaultPresetIds(own), rules = loadCombined(ids), classes = roadClasses(ids), pattern = findPattern(doc.principles.pattern ?? 'curvilinear'), preset = pattern?.curve && pattern.streets.kind !== 'crescent' ? pattern : findPattern('curvilinear')!;
   const { roads, fabric } = layoutOf(own, true, 'defer');
-  if (besideNow(own, edge, roads, fabric).street >= BESIDE_IT) return lay(asIs, ['A street is there already.']);
+  const now = besideNow(own, edge, roads, fabric).street, left = (why: string) => lay(asIs, [`No street could be laid beside it: ${why} The plan is left as it is.`]);
+  if (now >= BESIDE_IT) return lay(asIs, ['A street is there already.']);
+  // Where fixed blocks stand along it, no layout can bring a street there.
+  if (edgeMix(edge, [], [], doc.planned.filter((b) => b.keep).map((b) => polygon([...b.ring]))).lots >= BESIDE_IT) return left('a fixed block stands along it.');
   const joined = joinBeside({ ...own, ...levels }, edge, rules, classes, preset);
   if (joined) { const t = lay({ ...asIs, streets: joined }, ['One street is added. The rest stay where they are.']); if (t.mix && t.mix.street >= BESIDE_IT) return t; }
   const r = curvedStreets({ ...own, ...levels }, preset, rules, classes);
-  return lay({ landEdges: own.landEdges, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] }, ['No street could be joined to the ones on the plan, so all the streets you have not fixed are laid out again.', ...r.notes.filter((n) => /beside/.test(n))]);
+  const again = lay({ landEdges: own.landEdges, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] }, ['No street could be joined to the ones on the plan, so all the streets you have not fixed are laid out again.', ...r.notes.filter((n) => /beside/.test(n))]);
+  return again.mix && again.mix.street > now + GAIN ? again : left('there is no room, or no way to join it to the other streets. Draw the street yourself, or choose a path or no preference.');
 }
 /** What is beside an edge in words, most first. */
 export const mixText = (m: EdgeMix): string => ([['a street', m.street], ['a path', m.path], ['lots', m.lots], ['other land', m.other]] as const).filter(([, v]) => v >= 0.05).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join(', ');

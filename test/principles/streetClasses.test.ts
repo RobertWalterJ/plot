@@ -18,6 +18,10 @@ describe('street classes from traffic', () => {
     expect(traffic.entry).toBeCloseTo(traffic.trips, 6);
     expect(traffic.entries).toBe(1);
   });
+  it('puts no homes on land kept open', () => {
+    const { traffic } = classByTraffic({ site, empty: [rect(300, 0, 600, 400)], lines: lines as never, access: [{ id: 'w', at: pt(0, 200), externalClass: 'collector', movement: 'full' }] as never, collector: 'main', load: { homesPerHa: 10, tripsPerHome: 10, localMax: 5000, collectorMax: 8000 } });
+    expect(Math.abs(traffic.trips - 1200)).toBeLessThan(60);
+  });
   it('leaves a quiet network local', () => {
     expect(run(10, 5000).lines.map((l) => l.roadClass)).toEqual(['minor', 'minor', 'minor', 'minor']);
   });
