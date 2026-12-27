@@ -148,14 +148,14 @@ export function buildCommands(): Command[] {
 
   for (const v of VIEWS) add('View', `View: ${v.label}${v.ready ? '' : ' (coming later)'}`, () => {
     if (!v.ready) { ui().showToast(`${v.label} is coming later`); return; }
-    if (v.requiresGround && !st().doc.ground) { ui().showToast('Import a topo file first (Site step)'); return; }
+    if (v.requiresGround && !st().doc.ground) { ui().showToast('Import elevation data first (Site step)'); return; }
     if (!v.modes.includes(st().doc.mode)) { ui().showToast(`${v.label} needs ${v.modes.join(' or ')} mode`); return; }
     ui().setView(v.id);
     ui().setStep(v.id === 'grading' ? 5 : 6);
   });
 
   // Terrain, grading and yield.
-  const needGround = (fn: () => void) => () => { if (!st().doc.ground) { ui().showToast('Import a topo file first (Site step)'); return; } fn(); };
+  const needGround = (fn: () => void) => () => { if (!st().doc.ground) { ui().showToast('Import elevation data first (Site step)'); return; } fn(); };
   add('Terrain', 'Import topo (DXF, CSV or GeoTIFF)', () => { reveal({ step: 1 }); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="import-topo"], [data-testid="topo-input"]')?.click(), 80); }, { keywords: 'existing ground survey elevation contours dem' });
   add('Terrain', 'Remove the topo', needGround(() => st().removeGround()));
   add('Terrain', 'Terrain view: show or hide', needGround(() => ui().setTerrainView({ on: !ui().terrainView.on })), { keywords: 'contours slope hillshade flow ponding', shortcut: 'T' });
@@ -165,7 +165,7 @@ export function buildCommands(): Command[] {
   for (const [key, label] of [['contours', 'Contours'], ['flow', 'Flow paths'], ['ponds', 'Ponding spots']] as const) {
     add('Terrain', `Terrain: ${label} show or hide`, needGround(() => ui().setTerrainView({ on: true, [key]: !ui().terrainView[key] })));
   }
-  add('Grading', 'Grading: show on the plan', () => { if (!st().doc.ground) { ui().showToast('Import a topo file first (Site step)'); return; } st().setMode('subdivision'); ui().setView('grading'); ui().setStep(5); }, { keywords: 'drainage first floor swales cut fill lot grading' });
+  add('Grading', 'Grading: show on the plan', () => { if (!st().doc.ground) { ui().showToast('Import elevation data first (Site step)'); return; } st().setMode('subdivision'); ui().setView('grading'); ui().setStep(5); }, { keywords: 'drainage first floor swales cut fill lot grading' });
   add('Grading', 'Grading: results and violations', () => { ui().setStep(5); }, { keywords: 'earthwork stormwater water balance rules citations' });
   for (const [key, label] of [['ffe', 'First-floor levels'], ['types', 'Lot drainage types'], ['swales', 'Swales'], ['spots', 'Spot elevations']] as const) {
     add('Grading', `Grading: ${label} show or hide`, () => ui().setGradingShow({ [key]: !ui().gradingShow[key] }));

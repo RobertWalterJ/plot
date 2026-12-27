@@ -410,6 +410,9 @@ export function generateRoads(input: RoadInput): RoadResult {
   const blocks = kept.filter((p) => polygonArea(p) >= minBlock);
   const remnants = [...kept.filter((p) => polygonArea(p) < minBlock), ...slivers];
 
+  const strips = remnants.filter((p) => polygonArea(p) > 1);
+  if (strips.length) notes.push(`${strips.length} narrow piece${strips.length === 1 ? '' : 's'} of land beside the streets, ${Math.round(totalArea(strips))} m\u00b2 together, ${strips.length === 1 ? 'is' : 'are'} too small for a block and in no lot. Add the land to the street or to a neighbouring lot, or move the street.`);
+
   // Optional checks, only where the ruleset has them.
   for (const j of rules.rules.has('road.intersection.angle.min') ? junctions : []) {
     const req = resolveIfApplicable(rules, 'road.intersection.angle.min', {}, opts);

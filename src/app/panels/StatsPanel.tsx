@@ -16,9 +16,9 @@ export function StatsPanel() {
     <section className="panel stats" aria-label="Statistics">
       <h2>Parking layout</h2>
       {!hasSite && <p className="muted">Draw or load a site to see a layout.</p>}
-      {gen.status === 'running' && <p className="muted" data-testid="gen-status">Working...</p>}
+      {gen.status === 'running' && <p className="muted" data-testid="gen-status">Laying out parking...</p>}
       {gen.status === 'error' && <p className="note error">{gen.error}</p>}
-      {hasSite && gen.status === 'done' && options.length === 0 && <p className="muted" data-testid="no-layout">No layout fits this site with these settings.</p>}
+      {hasSite && gen.status === 'done' && options.length === 0 && <p className="muted" data-testid="no-layout">Plot found no layout for this site with these settings.</p>}
 
       {options.length > 1 && (
         <div className="row switch">

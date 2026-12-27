@@ -1,10 +1,12 @@
 import { planTypes } from '../docmodel.ts';
-import { Fragment, useMemo } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { PENDING } from '../../generators/lots/index.ts';
 import { polygonArea } from '../../geometry/index.ts';
 import { areaByProgram } from '../../core/zones.ts';
 import { typologyFill } from '../theme.ts';
+import { BUILD_INFO } from '../buildInfo.ts';
 import { DEFAULTS } from '../defaults.ts';
+import { planSettings } from '../planSettings.ts';
 import { useStore } from '../store.ts';
 import { LimitBar } from './LimitBar.tsx';
 import { PROGRAM_LABELS } from './ZonePanel.tsx';
@@ -19,7 +21,7 @@ export function MixGap() {
   return (
     <section className="panel" aria-label="Housing mix gap">
       <div data-testid="mix-gap" data-value={fabric.maxMixGap.toFixed(2)}>
-        <LimitBar label="Largest gap from the mix target" value={Math.round(fabric.maxMixGap * 10) / 10} limit={DEFAULTS.mixTolerance} unit="points" comparator="max" />
+        <LimitBar label="Largest difference from the housing mix target" value={Math.round(fabric.maxMixGap * 10) / 10} limit={DEFAULTS.mixTolerance} unit="points" comparator="max" />
       </div>
     </section>
   );
@@ -28,7 +30,7 @@ export function MixGap() {
 export function SubStatsPanel() {
   const doc = useStore((s) => s.doc);
   const sub = useStore((s) => s.sub);
-  const { roads, fabric } = sub;
+  const { roads, fabric } = sub, [all, setAll] = useState(false);
   const byProgram = useMemo(() => areaByProgram(doc.zones), [doc.zones]);
   const label = (id: string) => planTypes(doc).find((t) => t.id === id)?.label ?? id;
   const notes = [...(roads?.notes ?? []), ...(fabric?.notes ?? []), ...(fabric?.parking.flatMap((p) => p.notes.map((n) => `${p.name}: ${n}`)) ?? [])];
@@ -37,7 +39,7 @@ export function SubStatsPanel() {
   return (
     <section className="panel stats" aria-label="Statistics">
       <h2>Results</h2>
-      {sub.status === 'running' && <p className="muted" data-testid="gen-status">Working...</p>}
+      {sub.status === 'running' && <p className="muted" data-testid="gen-status">Laying out streets...</p>}
       {sub.error && <p className="note error">{sub.error}</p>}
       {!roads && sub.status !== 'running' && <p className="muted">Load a site to see statistics.</p>}
 
@@ -52,7 +54,7 @@ export function SubStatsPanel() {
       )}
 
       {sub.fabricStatus === 'running' && <p className="muted">Laying out lots...</p>}
-      {sub.fabricStatus === 'resolving' && <p className="muted" data-testid="lots-resolving">Still working on {fabric?.remnants.filter((r) => r.reason === PENDING).length ?? 0} piece(s) of leftover street land (outlined in blue). The lots shown are final unless they touch one.</p>}
+      {sub.fabricStatus === 'resolving' && <p className="muted" data-testid="lots-resolving">Finishing {fabric?.remnants.filter((r) => r.reason === PENDING).length ?? 0} piece(s) of leftover street land (outlined in blue). The lots shown are final unless they touch one.</p>}
       {fabric && fabric.lots.length > 0 && (
         <>
           <dl className="facts">
@@ -82,7 +84,7 @@ export function SubStatsPanel() {
       )}
       {fabric && fabric.remnants.length > 0 && (
         <>
-          <h3>Remnants ({fabric.remnants.length})</h3>
+          <h3>Land not in lots ({fabric.remnants.length})</h3>
           <ul className="list" data-testid="remnants">
             {fabric.remnants.map((r, i) => <li key={i}>{Math.round(polygonArea(r.polygon))} m{'\u00b2'}: {r.reason}</li>)}
           </ul>
@@ -100,15 +102,16 @@ export function SubStatsPanel() {
 
       {violations.length > 0 && (
         <>
-          <h3>Violations ({violations.length})</h3>
+          <h3>Rules not met ({violations.length})</h3>
           <ul className="list bad-list">
-            {violations.slice(0, 20).map((v, i) => (
+            {violations.slice(0, all ? undefined : 20).map((v, i) => (
               <li key={i}>
                 <div>{v.title}</div>
                 <div className="muted small">{v.citation.document} {v.citation.clause}: needs {v.required}, has {Math.round(v.provided * 100) / 100} ({Math.round(v.delta * 100) / 100})</div>
               </li>
             ))}
           </ul>
+          {!all && violations.length > 20 && <button onClick={() => setAll(true)} data-testid="violations-all">Show the other {violations.length - 20}</button>}
         </>
       )}
       {notes.length > 0 && (
@@ -116,6 +119,15 @@ export function SubStatsPanel() {
           <h3>Notes</h3>
           <ul className="list notes">{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
         </>
+      )}
+      {roads && (
+        <details className="quiet" data-testid="plan-settings">
+          <summary>Settings behind these numbers</summary>
+          <dl className="facts">
+            <dt>Plot version</dt><dd>{BUILD_INFO.version}, build {BUILD_INFO.commit}</dd>
+            {planSettings(doc).map((s) => <Fragment key={s.label}><dt>{s.label}</dt><dd>{s.value}</dd></Fragment>)}
+          </dl>
+        </details>
       )}
     </section>
   );

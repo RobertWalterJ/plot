@@ -144,7 +144,7 @@ describe('scenario comparison (Phase 3 acceptance on the sample site)', () => {
     expect(rows.find((r) => r.measure === 'deviations')!.deltas[1]).toBeGreaterThan(0);
     expect(rows.find((r) => r.measure === 'road area (m2)')!.deltas[1]).toBeCloseTo(0, 6);
     expect(rows.find((r) => r.measure === 'parking stalls')).toBeDefined();
-  });
+  }, 20_000); // two whole layouts: about 3 to 5 s on a slow machine
 });
 
 describe('store: placing street points', () => {

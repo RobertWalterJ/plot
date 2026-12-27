@@ -88,7 +88,8 @@ export function StepRail() {
       <nav className="rail" aria-label="Steps">
         <span className="brand" role="img" aria-label="Plot" dangerouslySetInnerHTML={{ __html: wordmark }} />
         {STEPS.map((s) => {
-          const done = hasSite && (s.n === 1 || s.n < step);
+          // A tick means the work of the step is there, not that the person has passed it.
+          const done = hasSite && (s.n === 1 || (s.n === 3 && (doc.mode === 'subdivision' ? !!fabric?.lots.length : !!layout)));
           return (
             <button key={s.n} className={`step${done ? ' done' : ''}`} aria-current={step === s.n ? 'step' : undefined} onClick={() => setStep(s.n)} data-testid={`step-${s.n}`} title={`${s.n}. ${s.title}: ${sums[s.n - 1]}${done ? ' (done)' : ''}`}>
               <span className="top"><span className="n" aria-hidden={done ? 'true' : undefined}>{done ? '\u2713' : s.n}</span><span className="t">{s.label}</span>{done && <span className="sr-only"> done</span>}</span>
@@ -251,7 +252,7 @@ export function LayoutCard() {
               <More id="layout-mix" label="Housing mix">
                 <HouseStyles />
                 <MixBar />
-                <section className="panel"><h2>Mix details</h2><MixPanel /></section>
+                <section className="panel"><h2>Housing mix</h2><MixPanel /></section>
               </More>
               <More id="layout-blocks" label="Blocks"><ZonePanel /></More>
               <More id="layout-advanced" label="Advanced layout">
@@ -392,7 +393,7 @@ function CheckBody() {
       <DesignReview />
       <ReliefPanel />
       <details className="quiet" data-testid="all-figures-details">
-        <summary data-testid="all-figures">All figures and Why</summary>
+        <summary data-testid="all-figures">Statistics and how they are calculated</summary>
         <FigureRows />
         <SubStatsPanel />
         <MetricsPanel />
@@ -436,8 +437,8 @@ export function AnalyseCard() {
     <Card n={5} footer={hasGround ? 'default' : 'quiet'}>
       {!hasGround ? (
         <section className="panel" aria-label="No ground" data-testid="need-ground">
-          <h2>Add existing ground first</h2>
-          <p className="muted small">Terrain views, grading and drainage start from a topo file (DXF, CSV or GeoTIFF).</p>
+          <h2>Import elevation data first</h2>
+          <p className="muted small">Terrain views, grading and drainage start from existing ground levels: a survey, points or an elevation model (DXF, CSV or GeoTIFF).</p>
           <div className="row"><button className="primary" onClick={() => { setStep(1); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="import-topo"], [data-testid="topo-input"]')?.click(), 80); }} data-testid="need-ground-go">Import a topo file</button></div>
         </section>
       ) : (
@@ -589,22 +590,22 @@ export function Legend() {
     <aside className="legend machine" aria-label="Legend" data-testid="legend" data-open={open ? '1' : '0'}>
       <button className="legend-chip" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Hide the legend' : 'Show the legend'} data-testid="legend-chip">
         <span className="chip-sw" aria-hidden="true">{items.slice(0, 3).map(([l, bg]) => <span key={l} className="swatch" style={{ background: bg }} />)}</span>
-        <span>{colour === 'status' ? 'Compliance' : 'Program'}{colour === 'status' && relief > 0 ? `, ${relief} relief` : ''}</span>
+        <span>{colour === 'status' ? 'Rule checks' : mode === 'subdivision' ? 'Land use' : 'Parking'}{colour === 'status' && relief > 0 ? `, ${relief} relief` : ''}</span>
         <span aria-hidden="true">{open ? '\u2212' : '+'}</span>
       </button>
       {open && (
         <div className="body">
           <ul className="list">{items.map(([label, bg]) => (<li key={label}>{sw(bg)}<span>{label}</span></li>))}</ul>
           <div className="seg" role="group" aria-label="Colour by">
-            <button className={colour === 'typology' ? 'on' : ''} aria-pressed={colour === 'typology'} onClick={() => setLotColour('typology')} data-testid="colour-typology">Program</button>
-            <button className={colour === 'status' ? 'on' : ''} aria-pressed={colour === 'status'} onClick={() => setLotColour('status')} data-testid="colour-status">Compliance</button>
+            <button className={colour === 'typology' ? 'on' : ''} aria-pressed={colour === 'typology'} onClick={() => setLotColour('typology')} data-testid="colour-typology">{mode === 'subdivision' ? 'Land use' : 'Parking'}</button>
+            <button className={colour === 'status' ? 'on' : ''} aria-pressed={colour === 'status'} onClick={() => setLotColour('status')} data-testid="colour-status">Rule checks</button>
           </div>
           {mode === 'subdivision' && show.showHouses && doc.streets.length > 0 && <p className="muted small" data-testid="legend-streets">Closer in, streets show {sw(pavementFill(C))} pavement and {sw('var(--fill-walk)')} sidewalk. Ring with a dot: street light. Circle (H): fire hydrant. Square (T): transformer.</p>}
           {fabric?.placed?.some((b) => b.town || b.flats || b.shops || b.plan) && <p className="muted small" data-testid="legend-doors">Solid triangle: principal entrance.{fabric.placed.some((b) => b.flats) && ' Outlined triangle: secondary entrance. Arrow pointing out: exit only. Pair of small triangles: service double doors.'}</p>}
           {(fabric?.parkPlanting || fabric?.placed?.some((b) => b.land)) && <p className="muted small" data-testid="legend-trees">Trees: circle for shade, star for evergreen, rose for flowering. Dashed rings: berm.</p>}
           {show.showGreenRoute && planParks(doc, useStore.getState().sub.roads, fabric)?.route && <p className="muted small" data-testid="legend-route">Green line: green route, solid on paths and through parks, dashed along streets with no path.{show.showHouses && doc.streetDesign.paths && <> Closer in, {sw(pathFill(C))} is the walking and cycling path beside a street, with outlines where it crosses.</>}</p>}
           {fabric?.lots.some((l) => l.review) && <p className="muted small">Blue dashes: lot to review.</p>}
-          {colour === 'status' && <p className="muted small">Plain: passes. One hatch: flex. Cross-hatch: relief.</p>}
+          {colour === 'status' && <p className="muted small">Plain: passes the loaded checks. One hatch: inside the flexible limits. Cross-hatch: needs zoning relief.</p>}
           <h3>On the plan</h3>
           {mode === 'subdivision' && toggle('Lot numbers', 'showNumbers', 'opt-numbers')}
           {mode === 'subdivision' && toggle('Buildings and landscape', 'showHouses', 'opt-houses')}

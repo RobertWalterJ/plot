@@ -80,7 +80,7 @@ export function PatternCurves() {
     {!crescent && style !== 'grid' && <TurningCircle />}
     <div className="row" data-testid="pattern-curves">
       <button disabled={doc.boundary.length < 3} onClick={() => st().proposeCurvedStreets(preset.id, 'replace')} data-testid="curves-propose">{crescent ? 'Add crescents' : 'Propose streets'}</button>
-      {!crescent && doc.streets.length > 0 && <button onClick={() => st().proposeCurvedStreets(preset.id, 'add')} data-testid="curves-add">Add to streets</button>}
+      {!crescent && doc.streets.length > 0 && <button onClick={() => st().proposeCurvedStreets(preset.id, 'add')} data-testid="curves-add">Add around existing streets</button>}
       {message && <span className="muted small">{message}</span>}
     </div>
     </>
@@ -89,9 +89,9 @@ export function PatternCurves() {
 
 /** The street layout styles (SPEC 6.1): one segmented control in the Pattern section. */
 const LAYOUT_STYLES: { id: 'hierarchy' | 'grid' | 'cluster'; label: string; title: string }[] = [
-  { id: 'hierarchy', label: 'Hierarchy', title: 'Through streets between the access points first, then crescents, then courts for what is left.' },
+  { id: 'hierarchy', label: 'Loops and courts', title: 'Through streets between the access points first, then crescents, then courts for what is left.' },
   { id: 'grid', label: 'Grid', title: 'Streets parallel to each other, two lot depths apart, that curve with the long side of the site where it bends.' },
-  { id: 'cluster', label: 'Cluster', title: 'The hierarchy around central greens and a landscape edge: more common open space, every park on a street.' },
+  { id: 'cluster', label: 'Cluster', title: 'Loops and courts around central greens and a landscape edge: more common open space, every park on a street.' },
 ];
 
 /** Asks for the size of the turning circle at the end of a cul-de-sac where the municipality's standards give none. Never filled in by Plot. */
@@ -147,7 +147,7 @@ export function PatternGrid() {
       </div>
       <p className="muted small">0 means no streets that way.</p>
       <div className="row">
-        <button disabled={doc.boundary.length < 3 || !cls} onClick={() => st().proposeStreetGrid('replace', cls)} data-testid="grid-replace">Propose grid (replace)</button>
+        <button disabled={doc.boundary.length < 3 || !cls} onClick={() => st().proposeStreetGrid('replace', cls)} data-testid="grid-replace">Replace streets with a grid</button>
         <button disabled={doc.boundary.length < 3 || !cls} onClick={() => st().proposeStreetGrid('add', cls)} data-testid="grid-add">Add grid</button>
       </div>
     </div>

@@ -116,6 +116,7 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
   if (bankRatio === null) rb.skip('grading.swale.sideSlope.min', 'No swale side slope rule is loaded, so swale banks are not modelled and swale depth is not checked.');
   // Banks stand where the top edge of a swale of the design depth is, at the side slope limit.
   const bankOffset = bankRatio === null ? 0 : bankRatio * depth;
+  if (pct('grading.driveway.slope.min') === null) rb.skip('grading.driveway.slope.min', 'No minimum driveway slope rule is loaded, so driveways are set with no minimum and not checked for one.');
   const sdMin = pct('grading.driveway.slope.min') ?? 0;
   const sdRec = pct('grading.driveway.slope.recommendedMax') ?? pct('grading.driveway.slope.max') ?? Infinity;
   const rearMax = pct('grading.rearYard.slope.max');
@@ -198,9 +199,11 @@ export function designLots(frames: readonly LotFrame[], ctx: DesignContext): Des
     const hglVal = typeof params.hgl === 'number' ? params.hgl : cl && params.hgl ? params.hgl[cl.roadId] : undefined;
     if (hglVal !== undefined) {
       const fb = rb.value(params.hglFreeboard === 'desirable' ? 'grading.basement.floor.freeboardToHgl.desirable' : 'grading.basement.floor.freeboardToHgl.min');
+      if (fb === null) rb.skip('grading.basement.floor.freeboardToHgl.min', 'No rule for the height of basement floors over the sewer water level is loaded, so basement floors have no lower limit here.');
       if (fb !== null) { minBasement = hglVal + fb; g.basementBasis = 'hgl'; }
     } else if (cl) {
       const below = rb.value('grading.basement.floor.belowRoadCentreline.max');
+      if (below === null) rb.skip('grading.basement.floor.belowRoadCentreline.max', 'No rule for basement floor depth below the road is loaded, so basement floors have no lower limit here.');
       if (below !== null) { minBasement = cl.z - below; g.basementBasis = 'road-centreline'; }
     }
     g.minBasementFloor = minBasement;

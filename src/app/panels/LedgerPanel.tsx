@@ -27,7 +27,7 @@ export function LedgerPanel() {
     : (layout ? `${layout.metrics.stalls - violations.length} PASS \u00B7 0 FLEX \u00B7 ${violations.length} RELIEF` : 'NO RESULT YET');
 
   return (
-    <section className="panel ledger" aria-label="Compliance" data-testid="ledger">
+    <section className="panel ledger" aria-label="Rule checks" data-testid="ledger">
       <h2>Check</h2>
       <p className="verdict" data-testid="verdict">{verdict}</p>
       <p className="muted small">A preliminary check against the rules as transcribed. Plain fill passes, one hatch is inside a flex band, a cross-hatch needs relief.</p>

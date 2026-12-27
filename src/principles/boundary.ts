@@ -237,7 +237,7 @@ export function bindToAccess(input: readonly Centreline[], inp: BindInput): { ce
     // No street to join: a court straight in from the point.
     const stem = courtIn(a.at, inp);
     if (stem) cs.push({ id, points: stem, roadClass: inp.local.roadClass, culDeSac: true });
-    else notes.push(`Access point ${label(a, accessPoints)} could not be connected: no street fits inside the site from there.`);
+    else notes.push(`Access point ${label(a, accessPoints)} could not be connected: Plot found no street from there that fits inside the site.`);
   };
   for (const a of entries) connect(a);
 

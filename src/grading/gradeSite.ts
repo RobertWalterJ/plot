@@ -161,7 +161,7 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
   let profiles = profilesFor(profiled.map(() => 0));
   const lanes = layout.lanes ?? [];
   const boulevard = (rb.value('grading.boulevard.slope.min') ?? 0) / 100;
-  if (rb.value('grading.boulevard.slope.min') === null) notes.push('No boulevard slope rule: the street line is set at the road centreline level.');
+  if (rb.value('grading.boulevard.slope.min') === null) notes.push('No boulevard slope rule: the street line is set at the road centreline level. That is not a minimum of zero: ask the municipality.');
   const halfPave = (roadId: string): number => {
     const road = layout.roads.find((r) => r.id === roadId);
     const w = road ? rb.value('road.pavement.width', { roadClass: road.roadClass }) : null;

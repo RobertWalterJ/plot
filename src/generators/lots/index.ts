@@ -403,17 +403,17 @@ const BYLAW_AGREE = 0.005;
 /** Ring points this close to the line farthest from the front are the rear (m): a drawing tolerance. */
 const FARTHEST = 1e-3;
 
-const BACK_LAND = 'Back land: no usable street frontage and no legal lot fits. Use as a park, walkway or future development block.';
+const BACK_LAND = 'Back land: no usable street frontage, and Plot found no lot here that passes the loaded rules. Use as a park, walkway or future development block.';
 export { UNREACHED };
 /** A leftover block that fronts a street but holds no legal lot: shown to the person as an open space candidate. */
-export const OPEN_SPACE_CANDIDATE = 'Open space candidate: fronts a street but no legal lot fits here. Use as park, landscape or walkway, or change the street layout.';
+export const OPEN_SPACE_CANDIDATE = 'Open space candidate: fronts a street, but Plot found no lot here that passes the loaded rules. Use as park, landscape or walkway, or change the street layout.';
 export const BEHIND_LOTS = 'Land behind the lots, along the edge of the lot block: it joins the open space block beside it.';
 export const PENDING = 'Still working: street land with room for a lot, not yet searched for one.';
 export const DEEP_REVIEW = 'Runs past the maximum depth to take land behind the lots beside it: check its shape and size.';
 export const NO_HOUSE_REVIEW = 'No house plan fits inside its yards: change its lines, its type, or join it to a lot beside it.';
 export const JOINED_REVIEW = 'Took in street land beside it that no lot could be cut from, so no land is left over: check its shape and size.';
 export const PARKETTE = 'Parkette: the tip of a block where two streets converge, too narrow for a lot. Its streets meet at a point, so the lots beside it are through lots fenced along one street.';
-export const UNRESOLVED = 'Unresolved: fronts a street with room for a lot, but no legal lot could be cut here. Change the street layout or cut it by hand.';
+export const UNRESOLVED = 'Unresolved: fronts a street with room for a lot, but Plot found none that passes the loaded rules. One may still exist. Change the street layout or cut it by hand.';
 export const NO_PUBLIC_ACCESS = 'Block: wide enough for a park, but no public access (no frontage on a public street and no public walkway block to one).';
 export const FUTURE_BLOCK = 'Block held for future development: fronts a public street but is too short or irregular for a lot.';
 /** A lot may run past the maximum lot depth by this share of the target depth (design default, OPEN_QUESTIONS Y15). */
@@ -3209,7 +3209,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const backLand = remnants.filter((r) => !r.use && r.reason !== UNRESOLVED && r.reason !== UNREACHED && r.reason !== BEHIND_LOTS).length;
   const open = remnants.filter((r) => r.use === 'park' || r.use === 'walkway').length;
   if (open) notes.push(`${open} park or walkway block(s) laid out on leftover land.`);
-  if (candidates) notes.push(`${candidates} block(s) front a street but hold no legal lot: open space candidates. Use them as park or landscape, or change the street layout.`);
+  if (candidates) notes.push(`${candidates} block(s) front a street but Plot found no lot in them that passes the loaded rules: open space candidates. Use them as park or landscape, or change the street layout.`);
   if (backLand) notes.push(`${backLand} block(s) without street frontage or a legal lot: assign them as park, walkway or a future development block.`);
   if (dropped) notes.push(`${dropped} lot(s) left out where a run could not hold one more legal lot; the lots along those runs are wider instead.`);
 

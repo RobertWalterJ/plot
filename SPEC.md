@@ -277,6 +277,8 @@ Stall count by type, required versus provided table, landscape area and percenta
 - A street that ends at a boundary or at land held for a later phase finishes with a **0.3 m reserve block across the end and a temporary lane or turning area** (seen on 3 plans; section 11.5), not a bare dead end. A permanent court takes the turning circle already described. Built (Phase 7c): the temporary turning area at a future connection; not built: the 0.3 m reserve block.
 - The curvilinear and crescent rules keep the bulb range above as a search bound, not a standard.
 
+**Strips beside streets.** Land a street leaves that is too small for a block goes in no lot. A note gives its area and says what can be done with it.
+
 ### 6.4 Street cross-sections (December 2026)
 
 - **Road standards by municipality.** Toronto (DIPS), Vaughan, Kitchener, Richmond Hill and Grand Valley each have an engineering ruleset (`rulesets/toronto-dips`, `rulesets/street-standards`). Choosing a zoning by-law brings its municipality's road standards, unless others were chosen. Each street keeps its class where the new standards have it and otherwise takes the class nearest in width, a rear lane only for a rear lane. A class with no turning circle in the standards ends square, with a note.
@@ -738,6 +740,8 @@ From the sample of 30 public draft plans (`research/plan-conventions.md`). The n
 ---
 
 ## 14. Build plan (phases for Claude Code)
+
+Work asked for and not built that has no phase of its own is listed in `docs/proposals/planned-work.md`.
 
 Each phase ends with something usable. Do not start a phase until the previous one's acceptance criteria pass.
 
@@ -1824,3 +1828,9 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 8. **Lots.** Lots are cut within the residential blocks (section 7). A lot the generator cannot make whole is held red for the person (section 7.3).
 9. **Editing by dragging.** The person drags block edges, streets and lot lines. Estimates update while dragging, exact lots follow on release, and every change can be undone (Phases 13 and 15).
 10. **Output.** Drafted sheets, schedules and exports (sections 11 and 21.12).
+
+**Settings behind the numbers** (`src/app/planSettings.ts`). The statistics list the settings a plan was made with: version, rules by document, housing mix, street layout, lot depth, lanes, sides of the site, what the person fixed and whether ground is loaded. Two people with the same project and settings get the same plan.
+
+**Search results are not findings of law.** Where Plot finds no lot, street or layout, it says that it found none, not that none is possible. A lot that passes is said to pass the loaded checks.
+
+**Ticks on the steps** mean the work of that step is there (a site, a layout), not that the person has moved past it.
