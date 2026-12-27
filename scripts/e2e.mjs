@@ -148,6 +148,11 @@ try {
   await page.waitForTimeout(500);
   await page.mouse.click(ex, ey);
   check(!(await page.getByTestId('edge-houses').isChecked()), 'undo takes the mark off');
+  await page.getByTestId('edge-use').selectOption('face');
+  check((await page.getByTestId('edge-use').inputValue()) === 'face' && /rear lane/i.test(await page.getByTestId('edge-why').textContent()), 'a side of the site can have homes facing the road outside, with the reason beside the choice');
+  await page.keyboard.press('Control+z');
+  await page.waitForSelector('[data-testid="edge-use"]').catch(() => null);
+  check(!(await page.getByTestId('edge-use').count()) || (await page.getByTestId('edge-use').inputValue()) === 'back', 'undo puts the side back to homes backing onto it');
 
   // Undo removes the boundary; redo brings it back.
   await page.keyboard.press('Escape');

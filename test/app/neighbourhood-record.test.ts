@@ -94,6 +94,13 @@ describe('a fixed block out of step with what is across the main street', () => 
     expect(r.planned[0]!.ring).toEqual(park.offer!.ring);
     expect(r.planned[0]!.offer).toBeUndefined();
   }, 60_000);
+  it('says what the move would cost where a rear lane would go', () => {
+    const d = base({ ring: quad(75, 215, 130, 285) }), laned: Doc = { ...d, principles: { ...d.principles, lanes: { ...d.principles.lanes, on: true } } }, offer = propose(laned).planned[0]!.offer!;
+    expect(offer.cost).toMatch(/no rear lane would run beside it/);
+    // It is saved with the project, and a plan with no lanes has nothing to lose.
+    expect(migrateDoc(JSON.parse(JSON.stringify({ ...laned, planned: [{ ...laned.planned[0]!, offer }] }))).planned[0]!.offer!.cost).toBe(offer.cost);
+    expect(park.offer!.cost).toBeUndefined();
+  }, 60_000);
   it('is not offered one where the person has not fixed its shape', () => {
     expect(propose(base({ hold: [] })).planned.every((b) => !b.offer)).toBe(true);
   }, 60_000);

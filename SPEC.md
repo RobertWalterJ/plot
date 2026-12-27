@@ -310,6 +310,10 @@ Three ways to say what stays or what goes where, from firm to general. Each work
 
 **Grid streets beside kept ones.** Every way of laying the grid is tidied before one is chosen: a stretch of street too close beside another for two rows of lots goes where the lots do better without it, and land too thin for a row counts against a layout. **Curved styles:** where curved streets would reach under 95% of an area and a grid reaches clearly more, that area takes the grid, and a note says so. The 95% is a search setting, not a standard.
 
+**Where the blocks Plot adds go (December 2026).** A stormwater pond Plot adds is placed for the whole site, near the low ground, with distance from parks, shops, fixed blocks and main streets counted in its favour. Low ground weighs more, because land uphill cannot serve it. A note says how far it is from the point where most of the water leaves the site and from the nearest park, shops or fixed block. Shops Plot adds keep about a five minute walk (400 m) from shops the person fixed where the land allows. Both are Plot's own settings.
+
+**Care beds.** An apartment or civic block can hold a number of care beds. They are counted apart from homes. Plot holds no rates for them, so traffic, parking and parkland leave them out and the panel says so. Left blank, the number is not known.
+
 **Not built:** kept streets are not moved to improve the lots beside them, and nothing suggests that they should be.
 
 ### 6.9 Block plan and phases (December 2026)
@@ -377,11 +381,31 @@ A fixed street through a neighbourhood is its main street. In the Grid style the
 - **The record** (`Doc.frames`): the main street, the direction of the streets across it and where they cross. When the streets are drawn again, crossings on record stay where they are unless something fixed is now in the way. The direction of its streets holds too. Redrawing one area lays it to the record and leaves every street and placed block outside it as it was. Lot lines outside it can still move, because the housing mix is balanced over the whole site.
 - **Problems go back to the level that can fix them.** A fixed street over the grade limit in use (the municipality's where one is held, else Plot's own figure for comparing layouts) is named for the person to move or regrade. One Plot drew is named separately. A block that cannot keep what was fixed, or that leaves land with no lot, says so on its card.
 
-- **A better place for a fixed block is offered, not taken.** Where a fixed block keeps the streets on the two sides of the main street from lining up, Plot tries it up to 36 m either way along that street, in the same shape. If that would save about 1,000 m² or more of land without lots, the block's card says so, and the person accepts the move or keeps the block where it is.
+- **A better place for a fixed block is offered, not taken.** Where a fixed block keeps the streets on the two sides of the main street from lining up, Plot tries it up to 36 m either way along that street, in the same shape. If that would save about 1,000 m² or more of land without lots, the block's card says so, and the person accepts the move or keeps the block where it is. Where the move would take the block away from a rear lane, the card gives that cost first, and keeping the block where it is becomes the first choice.
+- **A fixed block over a fixed street.** Both were fixed by the person, so neither moves. The street keeps its width, and the note gives the area of the block inside the right-of-way.
+- **Land left beside a fixed block is a failure of the rows round it.** The streets note says so, with each area, largest first.
 
 The spacing, weights and limits above are Plot's own search settings, not standards.
 
 **Not built:** the curved, cluster and hierarchy styles do not use the record; grading results do not move streets by themselves; an accepted phase is not locked.
+
+### 6.13 Sides of the site (December 2026)
+
+What homes face, where their cars come in, and where streets open to the road outside are three separate things. Plot does not know which sides of a site are roads, or what their authority allows, so the person chooses for each side (`Doc.edges`, `src/principles/siteEdges.ts`, on the card of the side):
+
+| Choice | Homes | Cars | Streets |
+|---|---|---|---|
+| Homes back onto it (default, as before) | Front an inner street | From that street | Meet the side at access points only |
+| Homes face it | Front the road outside | From a rear lane; no driveway onto that road | Run to the side at the spacing of the grid; each opening is listed for the authority to approve |
+| A street runs beside it | Front that street, across from the road outside | From that street or a rear lane | A street of the site runs along the side |
+
+- A lot may face the road outside only directly behind a lane. With rear lanes off, "homes face it" has no effect and the card says so. The reason is beside each choice.
+- It works in the Grid style round fixed main streets. The other styles do not use it yet.
+- **Why the default draws a street along the edge.** The shared grid lays one row of lots inside the site edge, backing onto it, and that row needs a street in front. "Homes face it" lets the cross streets run through to the edge instead.
+- **Streets and access points that do not meet.** A fixed street that stops 2 m to one lot depth short of the site edge is listed with the distance, as an extension to accept. It is never extended by Plot. An access point on the right-of-way of a fixed street counts as joined. One that opens onto land to keep clear is sent back for a decision, because a street there needs the approval of the authority for that land.
+- **A street that ends in land to keep clear.** The right-of-way of a local street drawn to its end inside that land stops at the edge of it, and the note gives the area. The centreline stays as drawn. A street that crosses the land, or is of a higher class, stays and is listed.
+
+**Not checked:** sight lines, spacing of openings and driveways on the road outside, and noise. No standard is held for how a street corner is rounded where it meets a road outside.
 
 ## 7. Lot fabric generator (`lot_fabric`)
 
@@ -510,7 +534,9 @@ An option for blocks served by a public rear lane, as several of the sampled dra
 
 - **Setting.** Off by default. On per block, or for the whole layout, and offered first on the grid style (section 6.1), where lanes fit naturally; a curvilinear or crescent block takes a lane only where it is long and straight enough for one. The lane's right-of-way and pavement come from the road class `rear-lane` in the engineering ruleset (Toronto DIPS: 6.0 m right-of-way, 6.0 m pavement, no sidewalk); with no such class loaded the option is offered with a user-entered width labelled "User input".
 - **Geometry.** The lane runs along the block's medial line, so block depth becomes two lot depths plus the lane right-of-way (the existing 6.2 assisted-generation rule). Both ends connect to a street; a lane that cannot reach a street at both ends is not placed unless the ruleset allows a dead-end lane and supplies its turning or length limit. Lane intersections take the curb return and sight treatment for the lane and street class pair from the ruleset (section 6.1), where it has one.
-- **Lots on both sides, always (user, December 2026).** A lane runs between two rows of lots that both back onto it. A lane behind a single row, along the edge of the site, was tried and taken out: it is a road with homes on one side only and it leaves odd pieces where it meets the entrance. The single row round the edge of a site keeps its garages at the street. The one exception is a lane beside a block or park the person placed: it has lots on one side and that block on the other.
+- **Lots on both sides, always (user, December 2026).** A lane runs between two rows of lots that both back onto it. A lane behind a single row, along the edge of the site, was tried and taken out: it is a road with homes on one side only and it leaves odd pieces where it meets the entrance. The single row round the edge of a site keeps its garages at the street. The one exception is a lane beside a block or park the person placed: it has lots on one side and that block on the other. A lane one lot back from a road outside that homes face (6.13) has lots on both sides, and stops short of that road.
+- **A lot off the lane costs something.** When ways of dividing a block are compared, a lot beside a rear lane that does not reach it counts as half a lot lost.
+- **Thin points.** A thin point of land, under 30 m², left where a lot line meets the rounded corner of a fixed block becomes landscape.
 - **Round a fixed block (December 2026, `src/principles/laneNetwork.ts`).** A lane down the middle of a street block would run into a block fixed inside it. There, lanes are laid beside the fixed block, or one lot depth behind a street, from a street to a street or into another lane. Up to four are tried together. The set kept gives the most land in lots, those on a lane counting for more, less the land the lanes take, with a little more for a lane that reaches a park. No lane may leave a strip that no lot can use, unless the strip is beside the fixed block, which can then take it in.
 - **Streets and lanes together (December 2026).** In the Grid style, where a neighbourhood has one main street (6.12), streets are tried both at the spacing two lots and a lane want and at a plain two-lot spacing. Each layout is read with the best lanes its blocks can take, and with how its streets meet and climb. The better one is used.
 - **Street layout and lot cutter.** The grid spaces its streets for lanes: two lots about 33 m deep (never under 31) and the lane, the edge row giving up to 15% of its depth so the rows come out whole. Where the lane or street widths leave no whole number of rows one way, the rows run the other way, unless the person set the grid's bearing; where neither works the layout says so. The lot cutter is given the lanes: a line along one is marked from the first cut, a lot there is judged by whether a lane home stands on it, and it needs no room for a driveway at the street. The other layout styles are not yet spaced for lanes, so their blocks are mostly too shallow and say so.

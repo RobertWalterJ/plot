@@ -89,14 +89,18 @@ export function nearestOf(doc: Pick<Doc, 'streets' | 'planned' | 'points' | 'ope
 
 /** Where a block fixed in part has not been able to keep to what was fixed. `street`: the width of a local street, which may lie between two things that are beside each other. */
 export function holdConflicts(doc: Pick<Doc, 'streets' | 'planned' | 'points' | 'openSpace'>, before: readonly PlannedBlock[], width: (roadClass: string) => number, street: number): string[] {
-  return doc.planned.flatMap((b) => {
+  // Both were fixed by the person, so neither gives way unasked: the street keeps its width and the block's land there is lost to it.
+  const rows = doc.streets.flatMap((s, i) => (s.keep ? [{ label: `Street ${i + 1}`, row: bufferLine(filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius), width(s.roadClass) / 2) }] : []));
+  const lost = doc.planned.flatMap((b) => (b.keep ? rows.flatMap((r) => { const m = totalArea(intersection([polygon([...b.ring])], r.row)); return m > MEETS ? [`${BLOCK_LABELS[b.use]}: ${Math.round(m)} m² of it is in the right-of-way of ${r.label}`] : []; }) : []));
+  const over = lost.length ? [`Needs a decision: fixed blocks and fixed streets overlap. ${lost.join('; ')}. The street keeps its width there. Move the street, or change the block.`] : [];
+  return [...over, ...doc.planned.flatMap((b) => {
     const was = before.find((x) => x.id === b.id), out: string[] = [], area = (r: PlannedBlock['ring']) => polygonArea(polygon([...r]));
     if (!b.hold && !b.beside) return [];
     if (was && b.hold?.includes('size') && Math.abs(area(b.ring) - area(was.ring)) > AREA_SLACK * area(was.ring)) out.push(`its area is fixed at ${Math.round(area(was.ring))} m² and only ${Math.round(area(b.ring))} m² fits`);
     const near = b.beside ? nearestOf(doc, b.beside, b.ring, width) : null, label = b.beside && besideChoices({ ...doc, accessPoints: [] }, b.id).find((c) => c.id === b.beside)?.label;
     if (near && label && near.dist > street + 1) out.push(`it is ${Math.round(near.dist)} m from ${label}, which it should be beside`);
     return out.length ? [`Needs a decision, ${BLOCK_LABELS[b.use]}: ${out.join('; ')}. Move the block, or change what is fixed.`] : [];
-  });
+  })];
 }
 
 /** Blocks Plot added to the list that the person has not taken up or taken off. */

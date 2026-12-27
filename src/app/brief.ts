@@ -28,6 +28,8 @@ export interface BriefItem {
   homes?: number;
   floor?: number;
   students?: number;
+  /** Beds in a care home, counted apart from homes. Left out means not known. */
+  beds?: number;
   /** A secondary school; elementary where left out. */
   level?: SchoolLevel;
   /** What a pond left without a size is estimated from: land draining to each (ha; the site if blank), its hard surface (percent) and flood storage in each (m3). */
@@ -43,7 +45,7 @@ export interface BriefItem {
 }
 
 /** A block placed for the brief. */
-export interface PlannedBlock extends Marked, Holding { id: string; item: string; use: BlockUse; ring: Ring; /** A change to its outline that Plot suggests and has not made (SPEC 6.8). */ offer?: { ring: Ring; why: string }; /** Stays exactly as it is, or as `hold` says, when Plot draws the streets or places blocks again: the person drew it, reshaped it or asked to keep it. */ keep?: boolean; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit; /** The zone and storeys the person set for an apartment building. */ building?: BuildingEdit; /** The person's own building mix; blank, the block is all of its use. */ mix?: BlockMix }
+export interface PlannedBlock extends Marked, Holding { id: string; item: string; use: BlockUse; ring: Ring; /** A change to its outline that Plot suggests and has not made (SPEC 6.8). */ offer?: { ring: Ring; why: string; /** What the plan has now and would lose by it. */ cost?: string }; /** Stays exactly as it is, or as `hold` says, when Plot draws the streets or places blocks again: the person drew it, reshaped it or asked to keep it. */ keep?: boolean; /** The person's own parking for a shops or apartment block. */ parking?: ParkingEdit; /** The zone and storeys the person set for an apartment building. */ building?: BuildingEdit; /** The person's own building mix; blank, the block is all of its use. */ mix?: BlockMix }
 
 export const BLOCK_LABELS: Record<BlockUse, string> = {
   commercial: 'Shops', mixed_use: 'Mixed use', apartment: 'Apartments', stacked_townhouse: 'Stacked townhouses', back_to_back_townhouse: 'Back-to-back townhouses',
@@ -209,6 +211,11 @@ export function briefReport(brief: readonly BriefItem[], planned: readonly Plann
   });
 }
 
+/** Uses that may hold a care home. */
+export const CARE_USES: readonly string[] = ['apartment', 'civic'];
+/** Care beds the person gave, over every block. They are not homes, so no count of homes takes them in. */
+export const careBeds = (brief: readonly BriefItem[]): number => brief.reduce((n, b) => n + (CARE_USES.includes(b.use) ? b.count * (b.beds ?? 0) : 0), 0);
+
 /** Homes left blank are estimated; students are not: the schools with no number of students. */
 export const uncounted = (brief: readonly BriefItem[]): BriefItem[] => brief.filter((b) => b.count > 0 && b.use === 'school' && !b.students);
 
@@ -265,9 +272,9 @@ export function splitBlock(s: BriefState, id: string, own: string, patch: Partia
   const block = s.planned.find((p) => p.id === id), item = block && s.brief.find((b) => b.id === block.item);
   if (!block || !item) return s;
   const alone = item.count <= 1, key = alone ? item.id : own;
-  const { homes, floor, students, level, auto: _, starred: __, ...base } = item;
+  const { homes, floor, students, beds, level, auto: _, starred: __, ...base } = item;
   // Another use holds different things, so what the person gave for the old one does not carry over.
-  const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(homes ? { homes } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}), ...(level ? { level } : {}) };
+  const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(homes ? { homes } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}), ...(beds ? { beds } : {}), ...(level ? { level } : {}) };
   const next: BriefItem = { ...base, ...holds, ...patch, id: key, count: 1 };
   const brief = alone ? s.brief.map((b) => (b.id === item.id ? next : b)) : [...s.brief.map((b) => (b.id === item.id ? { ...b, count: b.count - 1 } : b)), next];
   return { brief, planned: s.planned.map((p) => (p.id === id ? { ...used(p, next.use), item: key } : p)) };
@@ -281,8 +288,8 @@ export function sanitiseBrief(raw: unknown): BriefItem[] {
   return raw.flatMap((x): BriefItem[] => {
     const b = x as Partial<BriefItem> | null;
     if (!b || typeof b.id !== 'string' || !isUse(b.use)) return [];
-    const num = (k: 'homes' | 'floor' | 'students' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
-    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...(b.auto === true ? { auto: true as const, ...(b.starred === true ? { starred: true as const } : {}) } : {}), ...num('homes'), ...num('floor'), ...num('students'), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
+    const num = (k: 'homes' | 'floor' | 'students' | 'beds' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
+    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...(b.auto === true ? { auto: true as const, ...(b.starred === true ? { starred: true as const } : {}) } : {}), ...num('homes'), ...num('floor'), ...num('students'), ...num('beds'), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
   });
 }
 
@@ -291,6 +298,6 @@ export function sanitisePlanned(raw: unknown): PlannedBlock[] {
   return raw.flatMap((x): PlannedBlock[] => {
     const p = x as Partial<PlannedBlock> | null;
     if (!p || typeof p.id !== 'string' || typeof p.item !== 'string' || !isUse(p.use) || !Array.isArray(p.ring) || p.ring.length < 3 || !p.ring.every(isPt)) return [];
-    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(p.keep === true ? { keep: true, ...cleanHold(p) } : {}), ...cleanMark(p), ...(p.keep === true && Array.isArray(p.offer?.ring) && p.offer.ring.length > 2 && p.offer.ring.every(isPt) ? { offer: { ring: p.offer.ring.map((q) => ({ x: q.x, y: q.y })), why: String(p.offer.why ?? '').slice(0, 300) } } : {}), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}), ...(cleanBuilding(p.building) ? { building: cleanBuilding(p.building)! } : {}), ...(isMixUse(p.use) && cleanMix(p.mix) ? { mix: cleanMix(p.mix)! } : {}) }];
+    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(p.keep === true ? { keep: true, ...cleanHold(p) } : {}), ...cleanMark(p), ...(p.keep === true && Array.isArray(p.offer?.ring) && p.offer.ring.length > 2 && p.offer.ring.every(isPt) ? { offer: { ring: p.offer.ring.map((q) => ({ x: q.x, y: q.y })), why: String(p.offer.why ?? '').slice(0, 300), ...(typeof p.offer.cost === 'string' && p.offer.cost ? { cost: p.offer.cost.slice(0, 300) } : {}) } } : {}), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}), ...(cleanBuilding(p.building) ? { building: cleanBuilding(p.building)! } : {}), ...(isMixUse(p.use) && cleanMix(p.mix) ? { mix: cleanMix(p.mix)! } : {}) }];
   });
 }

@@ -68,7 +68,8 @@ export function sanitiseFrames(raw: unknown): NeighbourhoodFrame[] {
     ? [{ spine: f.spine, across: f.across, crossings: f.crossings.filter((c) => isPt(c?.at) && ['both', 'left', 'right'].includes(c.sides)).map((c) => ({ at: { x: c.at.x, y: c.at.y }, sides: c.sides })) }] : []));
 }
 
-export interface SharedLine { id: string; shape: readonly Pt[]; width: number }
+/** `outside`: a road outside the site that homes face. Streets stop at the site edge there. */
+export interface SharedLine { id: string; shape: readonly Pt[]; width: number; outside?: boolean }
 
 export interface SharedGridInput {
   /** The neighbourhood's land, between the streets round it and the site edge, main street included. */
@@ -87,6 +88,8 @@ export interface SharedGridInput {
   junctionSpacing: number;
   /** Ways in on the site edge. */
   doors: readonly Pt[];
+  /** Sides of the site with a street right along them. */
+  along?: readonly (readonly Pt[])[];
   local: { roadClass: string; width: number; minRadius: number };
   /** Outside radius of the street line at a right-angle bend (m). */
   bendRadius: number;
@@ -267,7 +270,7 @@ export function sharedGrids(input: SharedGridInput): SharedGrid[] {
 }
 
 function laidAcross(input: SharedGridInput, along: number, across: number): SharedGrid | null {
-  const { land, spine, blocks, local, row, edgeDepth: d } = input, w = local.width, k = d + w / 2;
+  const { land, spine, blocks, local, row, edgeDepth: d } = input, w = local.width, k = d + w / 2, roads = input.round.filter((l) => !l.outside);
   // Depths are measured square to the cross streets; columns follow the main street.
   let c = pt(Math.cos(across), Math.sin(across));
   const u = pt(Math.cos(along), Math.sin(along));
@@ -276,7 +279,9 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
   // The street along the site edge, one row in. Beside a street round the neighbourhood the grid runs on to that street.
   // The band runs past its ends, so the street along the edge stays straight up to it.
   const band = input.round.flatMap((l) => bufferLine(runPast(l.shape, 2 * k + l.width), l.width / 2 + k + 1));
-  const open = difference(union([...difference([input.site], input.noBuild), ...band]), input.noBuild);
+  // Along a side with a street right beside it, the land is read a row deeper than it is, so the street comes out at the edge.
+  const beyond = (input.along ?? []).flatMap((l) => bufferLine(l, d));
+  const open = difference(union([...difference([input.site], input.noBuild), ...band, ...beyond]), input.noBuild);
   let core = intersection(offset(open, -k), [land]);
   const cut = blocks.filter((b) => { const wide = offset([b], w / 2); return totalArea(intersection(wide, core)) > 0 && totalArea(difference(wide, core)) > SHARED.touch; });
   // A fixed block near the site edge has the street round its inner side.
@@ -331,7 +336,7 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
     const stop = side ? part[1] : part[0], q = go(at, c, stop), way = side ? c : pt(-c.x, -c.y);
     if ((side ? stop - on : on - stop) < spine.width / 2 + w) return null;
     // On to the middle of the street round the neighbourhood.
-    const far = input.round.flatMap((l) => (distToLine(q, l.shape) < l.width / 2 + 0.2 ? crossesAt(l.shape, q, way).filter((v) => v > -1e-6 && v < l.width * 2) : []));
+    const far = roads.flatMap((l) => (distToLine(q, l.shape) < l.width / 2 + 0.2 ? crossesAt(l.shape, q, way).filter((v) => v > -1e-6 && v < l.width * 2) : []));
     return [go(at, c, on), far.length ? go(q, way, Math.min(...far)) : q];
   };
   const place = (t: number, fixed: boolean): Place => {
@@ -406,14 +411,14 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
   const elbow = Math.max(0, input.bendRadius - w / 2);
   for (const l of edges.flatMap((e) => splitBy(e, spine.shape))) {
     const pts = [...l], join = (e: Pt, from: Pt): Pt => {
-      const v = sub(e, from), way = pt(v.x / len(v), v.y / len(v)), far = input.round.flatMap((r) => (distToLine(e, r.shape) < r.width / 2 + w ? crossesAt(r.shape, e, way).filter((q) => q > -1e-6 && q < 2 * r.width) : []));
+      const v = sub(e, from), way = pt(v.x / len(v), v.y / len(v)), far = roads.flatMap((r) => (distToLine(e, r.shape) < r.width / 2 + w ? crossesAt(r.shape, e, way).filter((q) => q > -1e-6 && q < 2 * r.width) : []));
       return far.length ? go(e, way, Math.min(...far)) : e;
     };
     const closed = len(sub(pts[0]!, pts[pts.length - 1]!)) < 1e-6;
     if (!closed) { pts[0] = join(pts[0]!, pts[1]!); pts[pts.length - 1] = join(pts[pts.length - 1]!, pts[pts.length - 2]!); }
     // An end left short of a kept street is carried on to it.
     if (!closed) for (const first of [true, false]) {
-      const e = first ? pts[0]! : pts[pts.length - 1]!, near = [...input.round, ...input.inside, spine].map((x) => ({ x, at: nearestTo(x.shape, e) })).sort((p, q) => len(sub(p.at, e)) - len(sub(q.at, e)))[0];
+      const e = first ? pts[0]! : pts[pts.length - 1]!, near = [...roads, ...input.inside, spine].map((x) => ({ x, at: nearestTo(x.shape, e) })).sort((p, q) => len(sub(p.at, e)) - len(sub(q.at, e)))[0];
       if (near && len(sub(near.at, e)) > 0.05 && len(sub(near.at, e)) <= near.x.width / 2 + 2 * w) { if (first) pts.unshift(near.at); else pts.push(near.at); }
     }
     const sharp = pts.slice(1, -1).some((q, i) => between(Math.atan2(q.y - pts[i]!.y, q.x - pts[i]!.x), Math.atan2(pts[i + 2]!.y - q.y, pts[i + 2]!.x - q.x)) > Math.PI / 4);
@@ -446,7 +451,7 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
   // Pieces that stop on the row of a street round the neighbourhood run on to its middle.
   for (const x of out) if (x.id === 'L') for (const e of [0, 1]) {
     const q = x.points[e]!, v = sub(q, x.points[1 - e]!), way = pt(v.x / len(v), v.y / len(v));
-    const far = input.round.flatMap((r) => (distToLine(q, r.shape) < r.width / 2 + 0.2 ? crossesAt(r.shape, q, way).filter((z) => z > -1e-6 && z < 2 * r.width) : []));
+    const far = roads.flatMap((r) => (distToLine(q, r.shape) < r.width / 2 + 0.2 ? crossesAt(r.shape, q, way).filter((z) => z > -1e-6 && z < 2 * r.width) : []));
     if (far.length) x.points[e] = go(q, way, Math.min(...far));
   }
   // Each way in on the site edge comes straight in to the nearest street.
@@ -460,7 +465,7 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
 }
 
 /** A line carried straight on at both ends. */
-function runPast(l: readonly Pt[], by: number): Pt[] {
+export function runPast(l: readonly Pt[], by: number): Pt[] {
   const out = [...l], on = (e: Pt, from: Pt) => { const v = sub(e, from); return go(e, v, by / len(v)); };
   out[0] = on(l[0]!, l[1]!); out[out.length - 1] = on(l[l.length - 1]!, l[l.length - 2]!);
   return out;
@@ -488,7 +493,7 @@ function splitBy(l: readonly Pt[], by: readonly Pt[]): Pt[][] {
 
 /** How far a fixed block is tried along the main street (m), in what steps, and the least land it must save to be worth asking about (m2). Search settings. */
 const SLIDE = { most: 36, step: 6, saves: 1000 };
-export interface Slide { ring: Polygon; /** Metres along the main street, and the land without lots it saves (m2, roughly). */ by: number; saves: number }
+export interface Slide { ring: Polygon; /** Metres along the main street, and the land without lots it saves (m2, roughly). */ by: number; saves: number; /** Where it now has a rear lane beside it and would have none there. */ losesLane?: true }
 /**
  * What would help most: one fixed block moved a little along the main street, so that streets on both sides of it line up
  * and rows fit whole. It is only worked out here. The person decides, and the block stays where it is until then.

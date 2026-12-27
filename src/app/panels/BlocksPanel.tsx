@@ -2,7 +2,7 @@ import { BLOCK_USES, type BlockUse } from '../../principles/blocks.ts';
 import { useMemo } from 'react';
 import { polygon, polygonArea } from '../../geometry/index.ts';
 import { PONDS, type PondEstimate } from '../../stormwater/pondSize.ts';
-import { BLOCK_LABELS, HOME_USES, SHOP_FLOOR_USES, SHOP_USES, briefReport, defaultBlockArea, homesFromSize, pondFor, shopDemand, uncounted, type BriefItem } from '../brief.ts';
+import { BLOCK_LABELS, CARE_USES, HOME_USES, SHOP_FLOOR_USES, SHOP_USES, briefReport, careBeds, defaultBlockArea, homesFromSize, pondFor, shopDemand, uncounted, type BriefItem } from '../brief.ts';
 import { mixedUseCheck } from '../mixedUse.ts';
 import { useStore } from '../store.ts';
 import { densityOf, pupils, type HomesByDensity } from '../../yield/pupils.ts';
@@ -50,6 +50,7 @@ export function BlocksPanel() {
             <div className="grid2">
               <Num label={'Size of each (m\u00b2)'} value={item.area} hint={item.use === 'commercial' ? areas[0] && Math.round(areas[0]) : pondHint(item)} onChange={(v) => st().updateBrief(item.id, { area: v ?? null })} testid="brief-area" />
               {HOME_USES.includes(item.use) && <Num label="Homes in each" value={item.homes} hint={blockHint(item, 'homes')} onChange={(v) => st().updateBrief(item.id, { homes: v })} testid="brief-homes" />}
+              {CARE_USES.includes(item.use) && <Num label="Care beds in each, if any" value={item.beds} onChange={(v) => st().updateBrief(item.id, { beds: v })} testid="brief-beds" />}
               {SHOP_FLOOR_USES.includes(item.use) && <Num label={'Shop floor in each (m\u00b2)'} value={item.floor} hint={blockHint(item, 'floor')} onChange={(v) => st().updateBrief(item.id, { floor: v })} testid="brief-floor" />}
               {item.use === 'stormwater' && item.area === null && <>
                 <Num label="Land draining to each (ha)" value={item.drainage} hint={pond(item) && Number(pond(item)!.drainage.toFixed(1))} onChange={(v) => st().updateBrief(item.id, { drainage: v })} testid="brief-drainage" />
@@ -109,6 +110,7 @@ export function BlocksPanel() {
       {homes > 0 && <ShopKinds people={people * (1 + doc.nearbyHomes / homes)} blocks={blocks} floor={floor} />}
       {tight.length > 0 && <p className="small" data-testid="homes-short">{tight.length === 1 ? 'One block holds' : `${tight.length} blocks hold`} {n0(sum('homes'))} homes, fewer than the {n0(sum('homesAsked'))} asked for. The totals count the homes that fit.</p>}
       {guessed > 0 && <p className="muted small" data-testid="homes-guessed">Apartment and townhouse blocks left blank are counted as about {n0(guessed)} homes, from the rows drawn or the size of each block. Enter your own number under Size, contents and location.</p>}
+      {careBeds(doc.brief) > 0 && <p className="small" data-testid="care-beds">{n0(careBeds(doc.brief))} care beds, counted apart from homes. Plot holds no rates for care beds, so traffic, parking and parkland do not include them.</p>}
       {homes > 0 && fabric && (doc.brief.some((b) => b.use === 'school') || plansNeighbourhood(doc)) && <Pupils homes={byDensity()} asked={doc.brief.some((b) => b.use === 'school')} />}
       {blank.length > 0 && <p className="muted small">Traffic does not count the school until you enter its students.</p>}
     </section>

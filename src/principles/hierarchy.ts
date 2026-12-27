@@ -343,6 +343,8 @@ export interface StreetedSite {
   low?: readonly Pt[] | undefined;
   /** Sides of the site with existing houses beside them. */
   houses?: readonly (readonly Pt[])[];
+  /** Shops, and blocks of any use, that the person fixed. */
+  shops?: readonly Polygon[]; fixed?: readonly Polygon[];
 }
 
 /** What the site's edges and ground say about where blocks go: low ground for ponds, existing houses to keep clear of. */
@@ -351,7 +353,7 @@ const lowOf = (input: Pick<CurvilinearInput, 'ground' | 'houses' | 'low'>) => ({
 function landBetween(g: StreetedSite): BlockSite {
   const streets = g.streets.map((s) => ({ ...s, line: filletPolyline([...s.points], s.corner) }));
   const row = union(streets.flatMap((s) => [...bufferLine(s.line, s.width / 2), ...(s.court && g.bulbRadius > 0 ? [circlePolygon(alongLine(s.line, lineLength(s.line) - g.bulbRadius).at, g.bulbRadius, 0.5)] : [])]));
-  return { site: g.site, streets, entries: byClass(g), free: difference([g.site], [...row, ...g.taken]), parks: g.parks, lotDepth: g.lotDepth, ...(g.low?.length ? { low: g.low } : {}), ...(g.houses?.length ? { houses: g.houses } : {}) };
+  return { site: g.site, streets, entries: byClass(g), free: difference([g.site], [...row, ...g.taken]), parks: g.parks, lotDepth: g.lotDepth, ...(g.low?.length ? { low: g.low } : {}), ...(g.houses?.length ? { houses: g.houses } : {}), ...(g.shops?.length ? { shops: g.shops } : {}), ...(g.fixed?.length ? { fixed: g.fixed } : {}) };
 }
 
 /** The ways in, the highest class of outside road first. */

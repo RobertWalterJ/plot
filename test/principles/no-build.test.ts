@@ -64,6 +64,20 @@ describe('no-build land', () => {
     expect(over([])).toBeGreaterThan(1);
     expect(over([area])).toBeLessThan(0.01);
   }, 60_000);
+  it('stops a drawn local street at its end, says so, and leaves one that crosses, runs beside it or is of a higher class', () => {
+    const rules = loadRuleset(readJson('rulesets/toronto-dips/local-streets.json')), land = [rect(0, 0, 3, Y)], box = polygon([pt(0, 0), pt(X, 0), pt(X, Y), pt(0, Y)]);
+    const run = (points: ReturnType<typeof pt>[], area: Polygon[], classes = ['minor-local']) => { const r = generateRoads({ site: box, centrelines: [{ id: 's', points, roadClass: 'minor-local' }], rules, keepOut: area, stopAt: { land: area, classes } }); return { r, over: totalArea(intersection(r.row, area)) }; };
+    const ends = run([pt(0, Y / 2), pt(X, Y / 2)], land);
+    expect(ends.over).toBeLessThan(1e-4);
+    expect(ends.r.stopped).toEqual([{ roadId: 's', at: pt(0, Y / 2), area: expect.closeTo(3 * ends.r.roads[0]!.width, 3) }]);
+    expect(ends.r.notes.join(' ')).toMatch(/Needs a decision: Street 1 is drawn to its end across land to keep clear/);
+    // Every square metre is still street, block or left over.
+    expect(Math.abs(totalArea([...ends.r.row, ...ends.r.blocks, ...ends.r.remnants]) - totalArea([box]))).toBeLessThan(1e-3);
+    for (const x of [run([pt(0, Y / 2), pt(X, Y / 2)], [rect(X * 0.4, 0, X * 0.4 + 3, Y)]), run([pt(0, Y / 2), pt(X, Y / 2)], [rect(0, Y / 2 + 6, X, Y)]), run([pt(0, Y / 2), pt(X, Y / 2)], land, ['major-local'])]) {
+      expect(x.over).toBeGreaterThan(1);
+      expect(x.r.stopped).toBeUndefined();
+    }
+  });
   it('reaches the street proposal from the project, for a survey area and for open space the person drew', () => {
     const area = rect(X * 0.4, Y * 0.4, X * 0.6, Y * 0.6), rules = loadRuleset(readJson('rulesets/toronto-dips/local-streets.json'));
     const limit = { id: 'l', kind: 'limit-line', label: 'Top of bank', confidence: 'high', defaultStatus: 'respect', source: { texts: [] }, geometry: { type: 'polygon', polygon: area } } as unknown as SurveyConstraint;

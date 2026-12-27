@@ -3,6 +3,7 @@ import { polygon, polygonArea, type Polygon, type Ring } from '../../geometry/in
 import { importDxf } from '../../io/dxf.ts';
 import { importGeoJson } from '../../io/geojson.ts';
 import { bearingDeg, lengthM } from '../edges.ts';
+import { EDGE_LABEL, EDGE_WHY, edgeUses, sideOfEdge, type EdgeUse } from '../../principles/siteEdges.ts';
 import { housesSides } from '../siteSides.ts';
 import { SAMPLE_SITE } from '../sample.ts';
 import { localGeoref } from '../../geo/crs.ts';
@@ -239,7 +240,26 @@ export function EdgeEditor() {
       <p className="muted small">Editing moves the end node of this edge.</p>
       <label className="check"><input type="checkbox" checked={housesSides(doc).includes(sel)} onChange={(e) => useStore.getState().setBesideHouses(sel, e.target.checked)} data-testid="edge-houses" /> Existing houses beside this edge</label>
       <p className="muted small">The largest lots of the mix go there, and shops, apartments and stacked townhouses keep a row of lots away.</p>
+      <EdgeUseField edge={sel} />
     </div>
+  );
+}
+
+/** What homes do along a side of the site (SPEC 6.13), with the reason beside the choice. */
+function EdgeUseField({ edge }: { edge: number }) {
+  const boundary = useStore((s) => s.doc.boundary), edges = useStore((s) => s.doc.edges), lanes = useStore((s) => s.doc.principles.lanes.on);
+  const side = sideOfEdge(boundary, edge), use = edgeUses(boundary, edges)[side]?.use ?? 'back';
+  return (
+    <>
+      <label className="field">
+        <span>Homes along this side</span>
+        <select value={use} data-testid="edge-use" onChange={(e) => useStore.getState().setEdge(side, e.target.value as EdgeUse)}>
+          {(Object.keys(EDGE_LABEL) as EdgeUse[]).map((u) => <option key={u} value={u}>{EDGE_LABEL[u]}</option>)}
+        </select>
+      </label>
+      <p className="muted small" data-testid="edge-why">{EDGE_WHY[use]} {use === 'face' && !lanes ? 'Rear lanes are off: turn them on for this choice to work.' : ''}</p>
+      {use !== 'back' && <p className="muted small">It shapes the Grid layout round main streets you have fixed, the next time streets are drawn.</p>}
+    </>
   );
 }
 

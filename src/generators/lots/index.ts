@@ -494,6 +494,8 @@ const WASTE_WEIGHT = 2;
 const STRAIGHT_SAVES: readonly ['straight' | 'chord', number][] = [['straight', 1], ['chord', 3]];
 /** What a fault between lots (a side line off square, say) counts for in choosing a division, in lots: more than any gain a division brings by it. A search setting. */
 const FAULT_WEIGHT = 5;
+/** What a lot beside a rear lane that does not reach it counts for, in lots, when ways of dividing the land are compared. A search setting. */
+const OFF_LANE = 0.5;
 /** A quick division is finished only when it already scores this share of the usual one: a search setting. */
 const NEAR_USUAL = 0.75;
 /** A street is tried without lots of its own only on a block with this many street faces or fewer: a search setting. */
@@ -2630,7 +2632,10 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const faults = fabricFaults(built[pi]!.map((b, i) => ({ ...b.lot, id: `k${i}` })), input.row).filter((f) => f.kind !== 'through-lots' && !f.review).length;
     // A lot no house fits is as bad as one left for the person: it is one.
     const bare = built[pi]!.filter(isBare).length;
-    return (WASTE_WEIGHT * waste) / typical + FAULT_WEIGHT * faults + bare + built[pi]!.filter((b) => b.lot.review || b.lot.status === 'action').length;
+    // Beside a rear lane, a lot that does not reach it has its cars at the street after all.
+    const strips = input.lanes?.length ? beside(pieces[pi]!.poly, input.lanes).flatMap((l) => [...l.polygon]) : [];
+    const off = strips.length ? built[pi]!.filter((b) => !totalArea(intersection(offsetPolys([b.lot.polygon], ON_LANE), strips))).length : 0;
+    return (WASTE_WEIGHT * waste) / typical + FAULT_WEIGHT * faults + OFF_LANE * off + bare + built[pi]!.filter((b) => b.lot.review || b.lot.status === 'action').length;
   };
   /**
    * A block divided the usual way and, where that leaves bad land or lots for the person to settle, the other ways

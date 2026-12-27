@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { intersection, offset, polygon, polygonArea, totalArea, union, type Polygon } from '../../src/geometry/index.ts';
-import { blockAsks, blockHomes, cleanParking, keepParking, sanitisePlanned, uncounted, briefReport, editItem, openFronts, shopSupport, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
+import { blockAsks, blockHomes, blockLoad, careBeds, cleanParking, keepParking, sanitisePlanned, uncounted, briefReport, editItem, openFronts, shopSupport, removeItem, sanitiseBrief, shopDemand, splitBlock, type BriefItem } from '../../src/app/brief.ts';
 import { blockSitePlan, siteBlocks } from '../../src/app/blockSitePlan.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import { hardSurface } from '../../src/app/gradeRun.ts';
@@ -301,4 +301,18 @@ describe('editing the parking of a placed block', () => {
     expect(b.flats!.stalls).toHaveLength(20);
     expect(fab.notes.join(' ')).toMatch(/Apartments?[^:]*: 20 parking spaces, fewer than the \d+ the homes and shops need/);
   }, 240_000);
+});
+
+describe('care beds', () => {
+  const item = { id: 'c', use: 'apartment', count: 2, area: 7000, beds: 60 } as BriefItem;
+  it('are counted apart from homes and traffic, and saved', () => {
+    expect(careBeds([item])).toBe(120);
+    expect(blockLoad(item)).toEqual({ homes: 0, trips: 0 });
+    expect(sanitiseBrief(JSON.parse(JSON.stringify([item])))[0]!.beds).toBe(60);
+  });
+  it('stay unknown where the person gave none', () => {
+    const { beds: _, ...blank } = item;
+    expect(sanitiseBrief([blank])[0]).not.toHaveProperty('beds');
+    expect(careBeds([blank as BriefItem])).toBe(0);
+  });
 });

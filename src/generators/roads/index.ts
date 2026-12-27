@@ -94,6 +94,8 @@ export interface RoadInput {
   exclusions?: Polygon[];
   /** Land no street may enter (no-build areas): corner rounding stops at its edge. A street drawn across it is still drawn: that is the person's choice. */
   keepOut?: Polygon[];
+  /** Land to keep clear (natural hazards, protected land), and the classes of street whose right-of-way stops at its edge where the street only ends in it. A street that crosses it, or runs beside it, stays as drawn. */
+  stopAt?: { land: Polygon[]; classes: string[] };
 }
 
 export interface RoadSegment {
@@ -130,6 +132,8 @@ export interface RoadResult {
   excluded: Polygon[];
   junctions: Junction[];
   bulbs: Bulb[];
+  /** Streets whose right-of-way stops at land to keep clear, short of where the street is drawn to (m2 not taken). */
+  stopped?: { roadId: string; at: Pt; area: number }[];
   /** Radius used to round the right-of-way at junctions, or null when none was (no standard loaded). */
   cornerRadius: number | null;
   /** Standards no loaded ruleset has: "not checked", never "passed". */
@@ -138,6 +142,9 @@ export interface RoadResult {
   violations: Violation[];
   notes: string[];
 }
+
+/** How far from its end, in street widths, the right-of-way of a street may be cut back at land to keep clear. A drawing tolerance. */
+const STOP_REACH = 1.5;
 
 export function generateRoads(input: RoadInput): RoadResult {
   const { site, rules } = input;
@@ -234,6 +241,7 @@ export function generateRoads(input: RoadInput): RoadResult {
   const bulbRules = has('road.culdesac.radius.streetline') && has('road.culdesac.radius.curb') && has('road.culdesac.boulevard.width');
   if (wantsBulb && !bulbRules) notes.push('Cul-de-sac ends need a turning circle standard (street line radius, curb radius, boulevard); none is loaded, so those ends are left square. Pick road standards that include one, such as Toronto DIPS.');
 
+  const stopped: NonNullable<RoadResult['stopped']> = [];
   /** Room round a point: to the site edge, or to land cut out of the site. */
   const clearOf = (p: Pt) => Math.min(...[site.outer, ...site.holes].map((r) => distanceToRing(p, r)));
   const roads: RoadSegment[] = lines.map((line) => {
@@ -288,7 +296,16 @@ export function generateRoads(input: RoadInput): RoadResult {
       const beyond = intersection([left ? halfPlane(far, at) : halfPlane(at, far)], [circlePolygon(at, 2 * width)]);
       body = difference(body, beyond);
     });
-    const row = intersection(union(body, extra), [site]);
+    let row = intersection(union(body, extra), [site]);
+    if (input.stopAt?.land.length && input.stopAt.classes.includes(line.roadClass)) for (const over of intersection(row, input.stopAt.land)) {
+      const end = [line.points[0]!, line.points[line.points.length - 1]!].find((e) => over.outer.every((q) => Math.hypot(q.x - e.x, q.y - e.y) <= STOP_REACH * width));
+      if (!end || polygonArea(over) < 0.01) continue;
+      const left = difference(row, [over]).filter((q) => polygonArea(q) > 0.01);
+      // Taken off only where the street still runs in one piece: otherwise it crosses the land.
+      if (left.length !== 1) continue;
+      row = left;
+      stopped.push({ roadId: line.id, at: end, area: polygonArea(over) });
+    }
     if (extra.length) bulbRow.set(line.id, extra);
     const al = alignments.get(line.id);
     return { id: line.id, roadClass: line.roadClass, width, requirement, centreline: line.points, alignment: al, minRadius: al && !line.bend ? minCurveRadius(al) : null, ...(al && line.bend && minCurveRadius(al) !== null ? { bendRadius: minCurveRadius(al)! + width / 2 } : {}), length: lineLength(line.points), row };
@@ -427,11 +444,12 @@ export function generateRoads(input: RoadInput): RoadResult {
     }
   }
   if (unchecked.length) notes.push(`Not checked, no standard loaded: ${unchecked.map((u) => u.title.toLowerCase()).join('; ')}.`);
+  for (const x of stopped) notes.push(`Needs a decision: Street ${lines.findIndex((l) => l.id === x.roadId) + 1} is drawn to its end across land to keep clear. Its right-of-way stops at the edge of that land, ${Math.max(1, Math.round(x.area))} m\u00b2 short, so it is not joined there. Joining it needs the approval of the authority for that land, or move the end of the street.`);
   if (roads.some((r) => r.requirement.status !== 'verified')) notes.push('Right-of-way widths come from rules not yet verified against their source.');
 
   const siteArea = polygonArea(site), roadArea = totalArea(rowUnion), blockArea = totalArea(blocks);
   return {
-    roads, row: rowUnion, blocks, remnants, excluded, junctions, bulbs, cornerRadius, unchecked,
+    roads, row: rowUnion, blocks, remnants, excluded, junctions, bulbs, ...(stopped.length ? { stopped } : {}), cornerRadius, unchecked,
     metrics: { siteArea, roadArea, roadPercent: (roadArea / siteArea) * 100, blockArea, blocks: blocks.length, roadLength: roads.reduce((s, r) => s + r.length, 0) },
     violations, notes,
   };

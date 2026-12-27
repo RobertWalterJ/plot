@@ -1,3 +1,4 @@
+import { noStreetLand } from './pattern.ts';
 import { asDrawn } from './decisionMarks.ts';
 import { useEffect, useMemo, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
@@ -51,7 +52,7 @@ export function useSubdivision() {
         binding,
         minBlockArea: DEFAULTS.minBlockArea,
         exclusions: sv.exclusions,
-        keepOut: noCornerLand(cur),
+        keepOut: noCornerLand(cur), stopAt: noStreetLand(cur),
         regular: cur.lotMix.regular,
       }, (res) => useStore.getState().applyRoads(res.result, res.wallMs),
       (error) => useStore.getState().setSub({ status: 'error', error }));
@@ -74,7 +75,7 @@ export function useSubdivision() {
   }, [on, doc]);
 
   const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding, j.mix])), [jobs]);
-  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.planned.map(({ keep: _k, mark: _m, why: _w, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan]);
+  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.planned.map(({ keep: _k, mark: _m, why: _w, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan]);
 
   useEffect(() => {
     const r = fabricRunner.current;

@@ -66,10 +66,12 @@ function OfferField({ id }: { id: string }) {
   const b = useStore((s) => s.doc.planned.find((p) => p.id === id)), answer = useStore.getState().answerOffer;
   if (!b?.offer) return null;
   const area = (r: typeof b.ring) => `${Math.round(polygonArea(polygon([...r]))).toLocaleString('en-CA')} m\u00b2`;
+  // A change that costs something the plan has now is not put first.
+  const accept = <button key="accept" onClick={() => answer(id, true)} data-testid="offer-accept">Accept and redraw</button>, keep = <button key="keep" onClick={() => answer(id, false)} data-testid="offer-keep">Keep it as it is</button>;
   return (
     <div className="brief-item" data-testid="offer">
-      <p className="small"><strong>Plot suggests a change to this block.</strong> {b.offer.why} {area(b.ring) === area(b.offer.ring) ? 'Its area stays the same.' : `The area would go from ${area(b.ring)} to ${area(b.offer.ring)}.`}</p>
-      <div className="row"><button onClick={() => answer(id, true)} data-testid="offer-accept">Accept and redraw</button><button onClick={() => answer(id, false)} data-testid="offer-keep">Keep it as it is</button></div>
+      <p className="small"><strong>Plot suggests a change to this block.</strong> {b.offer.cost && <strong data-testid="offer-cost">It has a cost: {b.offer.cost} </strong>}{b.offer.why} {area(b.ring) === area(b.offer.ring) ? 'Its area stays the same.' : `The area would go from ${area(b.ring)} to ${area(b.offer.ring)}.`}</p>
+      <div className="row">{b.offer.cost ? [keep, accept] : [accept, keep]}</div>
     </div>
   );
 }

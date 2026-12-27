@@ -34,7 +34,8 @@ for (const style of ['grid', 'hierarchy'] as const) {
 
     it('leaves the street exactly as it was, and the park in its place at about its size', () => {
       expect(r.streets.find((s) => s.id === MAIN.id)).toEqual(MAIN);
-      const { ring, ...rest } = r.planned.find((p) => p.id === 'p')!, { ring: _was, ...own } = drawn.planned[0]!;
+      // A suggestion kept beside it changes nothing until it is accepted.
+      const { ring, offer: _, ...rest } = r.planned.find((p) => p.id === 'p')!, { ring: _was, ...own } = drawn.planned[0]!;
       expect(rest).toEqual(own);
       expect(Math.abs(area(ring) / area(PARK) - 1)).toBeLessThan(0.35);
       expect(Math.hypot(centroid(ring).x - centroid(PARK).x, centroid(ring).y - centroid(PARK).y)).toBeLessThan(25);

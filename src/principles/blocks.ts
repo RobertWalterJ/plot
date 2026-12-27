@@ -61,6 +61,10 @@ export interface BlockSite {
   low?: readonly Pt[];
   /** Sides of the site with existing houses beside them: taller and busier blocks keep a row of lots away. */
   houses?: readonly (readonly Pt[])[];
+  /** Shops there already, which the person fixed. */
+  shops?: readonly Polygon[];
+  /** Blocks the person fixed, of any use: a pond keeps clear of them. */
+  fixed?: readonly Polygon[];
 }
 
 /** Search settings. None is a planning standard. */
@@ -101,10 +105,16 @@ export const BLOCK_SEARCH = {
   skew: 0.03,
   /** How many times more distance from low ground counts for a pond than distance does for other blocks: land uphill of the site's water cannot serve it. */
   lowGround: 8,
+  /** The same for a pond nearer than this (m) to a park, shops or a block the person fixed: those are the places to walk to. */
+  heart: 8, clear: 100,
+  /** The same for a pond nearer than that to a main street, whose front is worth more to homes and shops. */
+  mainFront: 4,
   /** The same for a tall or busy block nearer to existing houses than a row of lots. */
   houses: 8,
   /** Shops and a park this near each other (m) are one centre, and the places that stand for the homes when looking for its middle. */
   together: 100, homes: 120,
+  /** Added shops keep this far (m) from shops the person fixed, about a five minute walk: nearer, they would share the same customers. */
+  centres: 400,
   /** Most a merged block of a grid may be over the asked area, as a share. */
   over: 0.6,
 } as const;
@@ -158,9 +168,10 @@ function placeFor(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] =
   if (ask.at && !ask.core) return (m) => 4 * dist(m, ask.at!);
   if (ask.core && !at.centre && ask.use !== 'stormwater') {
     const of = (uses: readonly BlockUse[]) => placed.filter((p) => uses.includes(p.use) && p.item !== ask.item), mains = at.streets.filter((s) => s.main), park = ask.use === 'park';
-    const shops = of(SHOPS), own = [...at.parks, ...of(['park']).map((p) => p.polygon)], edge = (p: Polygon) => [...p.outer, p.outer[0]!];
+    const shops = [...of(SHOPS), ...(at.shops ?? []).map((polygon) => ({ polygon }))], own = [...at.parks, ...of(['park']).map((p) => p.polygon)], edge = (p: Polygon) => [...p.outer, p.outer[0]!];
     // Shops and the main park go together, whichever is placed first.
-    const mates = park ? shops.filter((s) => !own.some((p) => distToLine(middle(s.polygon), edge(p)) < BLOCK_SEARCH.together)).map((s) => s.polygon) : own.filter((p) => !shops.some((s) => distToLine(middle(s.polygon), edge(p)) < BLOCK_SEARCH.together)).sort((a, b) => polygonArea(b) - polygonArea(a)).slice(0, 1);
+    const theirs = (at.shops ?? []).map(edge), alone = (m: Pt) => (theirs.length ? BLOCK_SEARCH.centres - Math.min(BLOCK_SEARCH.centres, ...theirs.map((e) => distToLine(m, e))) : 0);
+    const mates = park ? shops.filter((s) => !own.some((p) => distToLine(middle(s.polygon), edge(p)) < BLOCK_SEARCH.together)).map((s) => s.polygon) : own.filter((p) => !alone(middle(p)) && !shops.some((s) => distToLine(middle(s.polygon), edge(p)) < BLOCK_SEARCH.together)).sort((a, b) => polygonArea(b) - polygonArea(a)).slice(0, 1);
     // Otherwise where the walk from the homes is least, given the ones there already; the centre on a main street.
     const land = spread(at.site), now = (park ? own.map((p) => middle(p)) : shops.map((s) => middle(s.polygon))), had = land.map((q) => Math.min(...now.map((n) => dist(q, n))));
     const homes = (m: Pt) => (2 * land.reduce((s, q, i) => s + Math.min(had[i]!, dist(q, m)), 0)) / land.length;
@@ -173,9 +184,14 @@ function placeFor(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] =
     // Beside the park or shops first; of the places there, nearest where the person put the centre, or the most homes.
     if (ask.core === 'centre' && mates.length) return (m) => Math.max(BLOCK_SEARCH.together, Math.min(...mates.map((p) => distToLine(m, edge(p))))) * 4 + (ask.near ? dist(m, ask.near) : homes(m)) + (park ? 0 : 2 * off(m));
     if (ask.near) return (m) => dist(m, ask.near!);
-    return (m) => homes(m) + (ask.core === 'centre' ? off(m) : 0);
+    return (m) => homes(m) + (ask.core === 'centre' ? off(m) : 0) + (park ? 0 : BLOCK_SEARCH.heart * alone(m));
   }
-  if (ask.use === 'stormwater' && at.low?.length) { const to = at.low[placed.filter((p) => p.use === 'stormwater').length % at.low.length]!; return (m) => BLOCK_SEARCH.lowGround * dist(m, to); }
+  if (ask.use === 'stormwater' && at.low?.length) {
+    const to = at.low[placed.filter((p) => p.use === 'stormwater').length % at.low.length]!, edges = (at.fixed ? [...parks, ...(at.shops ?? []), ...at.fixed, ...placed.filter((p) => SHOPS.includes(p.use)).map((p) => p.polygon)] : []).map((p) => [...p.outer, p.outer[0]!]);
+    const near = BLOCK_SEARCH.clear + Math.sqrt(ask.area) / 2, mains = at.fixed ? at.streets.filter((s) => s.main) : [];
+    return (m) => BLOCK_SEARCH.lowGround * dist(m, to) + (edges.length ? BLOCK_SEARCH.heart * Math.max(0, near - Math.min(...edges.map((e) => distToLine(m, e)))) : 0)
+      + (mains.length ? BLOCK_SEARCH.mainFront * Math.max(0, near - Math.min(...mains.map((s) => distToLine(m, s.line)))) : 0);
+  }
   if (at.centre && !busy.length) return (m) => dist(m, at.centre!);
   // Beside the shops where there are any, so the step down starts from one place.
   if (BUSY.includes(ask.use) && busy.length) return (m) => Math.min(...busy.map((b) => dist(m, b)));

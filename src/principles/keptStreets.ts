@@ -7,7 +7,7 @@
  *
  * Pure functions. Sizes come from the caller; the values in KEPT are search settings and drawing tolerances.
  */
-import { bufferLine, closestOnSegment, difference, intersection, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { centroid, bufferLine, closestOnSegment, difference, intersection, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
 import type { Centreline } from '../generators/roads/index.ts';
@@ -17,7 +17,8 @@ import { alongLine, distToLine, Layout, SEARCH, servedShare, type AccessPoint } 
 import { blocksBetween, goodFrontage, HIERARCHY, proposeStreetLayout, shapeOf, withRadius, type StreetLayout, type StreetLayoutInput } from './hierarchy.ts';
 import { entriesOf, roadRank } from './mainStreets.ts';
 import { classByTraffic } from './streetClasses.ts';
-import { STREET_LOT, laneLand } from './lanes.ts';
+import { STREET_LOT, laneBeside, laneLand } from './lanes.ts';
+import { EDGE, joinedSides, outsideLine, sidesFor, type EdgeChoice } from './siteEdges.ts';
 import { rowDepths, sharedGrids, slideThatHelps, type NeighbourhoodFrame, type SharedGrid, type SharedGridInput, type Slide } from './sharedGrid.ts';
 import { streetGrade } from './streetGrade.ts';
 import { badMeetings, type BadMeeting, type MeetingLine } from './streetMeetings.ts';
@@ -65,6 +66,10 @@ export interface KeptInput {
   slide?: readonly boolean[];
   /** Which kept blocks are parks: a rear lane that reaches one is worth more. */
   parks?: readonly boolean[];
+  /** Which kept blocks hold shops: others are placed for the homes these do not serve. */
+  shops?: readonly boolean[];
+  /** What homes do along the sides of the site (siteEdges.ts). */
+  edges?: readonly EdgeChoice[];
 }
 
 export interface KeptLayout extends StreetLayout {
@@ -83,6 +88,8 @@ const sub = (a: Pt, b: Pt) => pt(a.x - b.x, a.y - b.y);
 const len = (v: Pt) => Math.hypot(v.x, v.y);
 const go = (p: Pt, v: Pt, d: number) => pt(p.x + v.x * d, p.y + v.y * d);
 const shaped = (s: KeptStreet): Line => ({ ...s, shape: filletPolyline([...s.points], s.corner ?? 0) });
+
+const shapedOutside = (points: Pt[], i: number, roadClass: string) => ({ ...shaped({ id: `outside${i}`, points, roadClass, width: EDGE.outside }), outside: true as const });
 
 /** The right-of-way of a street, `more` metres wider each side, with its turning circle. */
 const rowOf = (l: Line, bulb: number, more = 0): Polygon[] => [
@@ -145,17 +152,22 @@ export function keptAreas(site: Polygon, streets: readonly KeptStreet[], out: re
   return difference([site], [...row, ...out, ...shortOf(site, lines, out, reach)]).sort((a, b) => polygonArea(b) - polygonArea(a));
 }
 
-/** Lines on from the ends of streets that stop short of the site edge, or of land kept clear, by less than `reach`: with no room there for a row of lots, the two sides are apart all the same. */
-function shortOf(site: Polygon, lines: readonly Line[], out: readonly Polygon[], reach: number): Polygon[] {
+/** The ends of streets that stop inside the site less than `reach` short of its edge, or of land kept clear, and how far short each is. */
+export function shortEnds(site: Polygon, lines: readonly { shape: readonly Pt[]; culDeSac?: boolean | undefined }[], out: readonly Polygon[], reach: number): { line: number; end: Pt; dir: Pt; short: number; edge: boolean }[] {
   if (reach <= 0) return [];
-  const bars = [site, ...out].flatMap((g) => [g.outer, ...g.holes]);
-  return lines.filter((l) => !l.culDeSac).flatMap((l) => [[l.shape[0]!, l.shape[1]!], [l.shape[l.shape.length - 1]!, l.shape[l.shape.length - 2]!]].flatMap(([e, back]) => {
+  const bars = [site, ...out].flatMap((g, k) => [g.outer, ...g.holes].map((ring) => ({ ring, edge: k === 0 })));
+  return lines.flatMap((l, line) => (l.culDeSac ? [] : [[l.shape[0]!, l.shape[1]!], [l.shape[l.shape.length - 1]!, l.shape[l.shape.length - 2]!]].flatMap(([e, back]) => {
     if (!pointInPolygon(e!, site) || out.some((g) => pointInPolygon(e!, g))) return [];
     const v0 = sub(e!, back!), d = pt(v0.x / len(v0), v0.y / len(v0));
-    const at = Math.min(...bars.flatMap((r) => r.map((a, i) => { const b = r[(i + 1) % r.length]!, v = sub(b, a), w = sub(a, e!), den = d.x * v.y - d.y * v.x, t = (w.x * v.y - w.y * v.x) / den, k = (w.x * d.y - w.y * d.x) / den; return Math.abs(den) > 1e-9 && t > 0 && k >= 0 && k <= 1 ? t : Infinity; })));
-    return at <= reach ? bufferLine([go(e!, d, -0.1), go(e!, d, at + 0.1)], KEPT.cut) : [];
-  }));
+    let short = Infinity, edge = false;
+    for (const { ring, edge: own } of bars) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]!, v = sub(b, a), w = sub(a, e!), den = d.x * v.y - d.y * v.x, t = (w.x * v.y - w.y * v.x) / den, k = (w.x * d.y - w.y * d.x) / den; if (Math.abs(den) > 1e-9 && t > 0 && k >= 0 && k <= 1 && t < short) { short = t; edge = own; } });
+    return short <= reach ? [{ line, end: e!, dir: d, short, edge }] : [];
+  })));
 }
+
+/** Lines on from those ends: with no room there for a row of lots, the two sides are apart all the same. */
+const shortOf = (site: Polygon, lines: readonly Line[], out: readonly Polygon[], reach: number): Polygon[] =>
+  shortEnds(site, lines, out, reach).flatMap((x) => bufferLine([go(x.end, x.dir, -0.1), go(x.end, x.dir, x.short + 0.1)], KEPT.cut));
 
 /** A neighbourhood: the land between the streets of the highest class kept and the site edge, with the longest other street kept in it. */
 export interface Neighbourhood { land: Polygon; spine: number; inside: number[]; round: number[] }
@@ -234,12 +246,16 @@ function carriedOn(given: StreetLayoutInput, kept: KeptInput): KeptStreet[] {
 
 function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
   const { noBuild = [], blocks: asks = [], load, ...input } = given, { site, lotDepth: d, bulbRadius: bulb } = input;
-  const reserved = input.reserved ?? [], points = input.accessPoints ?? [], local = input.local.width;
+  const reserved = input.reserved ?? [], access = input.accessPoints ?? [], local = input.local.width;
   const none: KeptLayout = { centrelines: [], notes: [], openSpace: reserved.map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 }, blocks: [], missed: [...asks] };
-  const gate = accessGate(points);
+  // An access point on the right-of-way of a street that stays is joined by it already.
+  const points = access.filter((p) => !kept.streets.some((s) => distToLine(p.at, shaped(s).shape) <= s.width / 2));
+  const gate = accessGate(access);
   if (gate) return { ...none, notes: [gate] };
   const runOn = kept.runOn ?? [], lines = [...kept.streets, ...runOn].map(shaped), others = (kept.others ?? []).map(shaped), all = [...lines, ...others];
   const row = union(lines.flatMap((l) => rowOf(l, bulb)));
+  // Roads outside that homes face, as lines just outside the site, and sides with a street of the site along them.
+  const outside = sidesFor(site.outer, kept.edges, 'face').map((side, i): Line & { outside: true } => shapedOutside(outsideLine(site.outer, side), i, input.local.roadClass)), sideStreets = joinedSides(sidesFor(site.outer, kept.edges, 'street'));
   const facing = kept.blocks.filter((b) => fronts(b, row)), inner = kept.blocks.filter((b) => !facing.includes(b));
   const area = kept.only && keptAreas(site, kept.streets, [], bulb, input.lotDepth).find((p) => pointInPolygon(kept.only!, p));
   if (kept.only && !area) return { ...none, notes: ['Point to land between the streets you kept.'] };
@@ -248,13 +264,18 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
 
   // Shops, and blocks too large for the land between two side streets, go on the kept streets first.
   let free = difference(ground, [...row, ...noBuild, ...kept.blocks, ...reserved]);
-  const main = lines.some((l) => roadRank(l.roadClass) > 0), first = asks.filter((a) => isLarge(a, d) || a.core === 'centre');
+  const theirs = { parks: kept.blocks.filter((_, i) => kept.parks?.[i]), shops: kept.blocks.filter((_, i) => kept.shops?.[i]) };
+  const main = lines.some((l) => roadRank(l.roadClass) > 0), low = input.low?.length ? input.low : input.ground?.low;
+  // A pond Plot adds is placed for the whole site: taken one area at a time, it would go in the first with room, not on the lowest ground.
+  const ponds = !area && low?.length ? asks.filter((a) => a.use === 'stormwater' && a.core && !a.at && !a.near) : [], first = asks.filter((a) => isLarge(a, d) || a.core === 'centre' || ponds.includes(a));
   const front = lines.length && first.length ? placeBlocks({
-    site, streets: lines.map((l) => ({ line: l.shape, width: l.width, main: !main || roadRank(l.roadClass) > 0 })), entries: entriesOf(input).map((e) => e.at), free, parks: reserved, lotDepth: d,
+    site, streets: lines.map((l) => ({ line: l.shape, width: l.width, main: !main || roadRank(l.roadClass) > 0 })), entries: entriesOf(input).map((e) => e.at), free, parks: [...reserved, ...theirs.parks], shops: theirs.shops, fixed: kept.blocks, lotDepth: d,
     ...(input.low?.length ? { low: input.low } : input.ground?.low?.length ? { low: input.ground.low } : {}), ...(input.houses?.length ? { houses: input.houses } : {}),
   }, first) : { placed: [], missed: first };
   const placed: PlacedBlock[] = [...front.placed];
-  let missed: BlockAsk[] = [...front.missed, ...asks.filter((a) => !first.includes(a))];
+  // What finds no room on them waits for the rest of the streets, then has the whole site to choose from.
+  const waits = front.missed.filter((a) => ponds.includes(a));
+  let missed: BlockAsk[] = [...front.missed.filter((a) => !waits.includes(a)), ...asks.filter((a) => !first.includes(a))];
   const taken = [...facing, ...placed.map((b) => b.polygon)];
   free = difference(ground, [...row, ...noBuild, ...taken]);
 
@@ -394,7 +415,8 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
       }
       r = pared(best.x, best.n);
     }
-    if (!r.centrelines.length) { notes.push(...r.notes); continue; }
+    // An area numbers its own ways in: the person knows access points by their number on the site.
+    if (!r.centrelines.length) { notes.push(...r.notes.flatMap((n) => { const m = /^Access point (\d+)/.exec(n), p = m && accessPoints[Number(m[1]) - 1]; return !m ? [n] : p && access.includes(p) ? [n.replace(m[0], `Access point ${access.indexOf(p) + 1}`)] : []; })); continue; }
     if (r.missed) missed = [...missed.filter((a) => !offer.includes(a)), ...r.missed];
     placed.push(...(r.blocks ?? []));
     openSpace.push(...r.openSpace.slice(inside.length));
@@ -410,7 +432,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
     const rest = taken.concat(inner), open = difference([land], [...rest, ...noBuild, ...reserved]).sort((a, b) => polygonArea(b) - polygonArea(a))[0] ?? land;
     const L = new Layout({ site: open, lotDepth: input.lanes?.lotDepth ?? d, bulbRadius: bulb, local: input.local, collector: input.collector, spacing: 0, courtLength: 0, sway: 0 });
     const put = (c: Centreline, width: number) => { const shape = shapeOf(c); L.push({ line: c, shape, width, bulb: c.culDeSac && bulb > 0 ? alongLine(shape, Math.max(0, lineLength(shape) - bulb)).at : null, parent: -1, side: 0 }); };
-    for (const l of all) put({ ...l, points: l.shape, corner: 0 }, l.width);
+    for (const l of [...all, ...outside]) put({ ...l, points: l.shape, corner: 0 }, l.width);
     for (const c of mine) put(c, c.roadClass === input.collector.roadClass ? input.collector.width : input.local.width);
     const bad = weightOf(badMeetings([...there(), ...mine.map((c, i) => meetingLine({ ...c, id: `+${i}` }, input))], input.minAngle));
     const half = (d * (1 - SEARCH.squeeze)) / 2, free = difference([open], L.placed.flatMap((p) => L.rowOf(p))), thin = totalArea(free) - totalArea(intersection(offset(offset(free, -half), half), free));
@@ -436,32 +458,40 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
     const doors = points.filter((p) => onRing(g.land, p.at) <= HIERARCHY.onEdge && !lines.some((l) => distToLine(p.at, l.shape) < l.width / 2));
     const shared: SharedGridInput = {
       land: g.land, site, noBuild, blocks: [...kept.blocks, ...placed.map((b) => b.polygon), ...reserved].filter((b) => totalArea(intersection([b], [g.land])) > 1),
-      spine, inside: g.inside.map((i) => lines[i]!), round: g.round.map((i) => lines[i]!),
+      spine, inside: g.inside.map((i) => lines[i]!), round: [...g.round.map((i) => lines[i]!), ...outside.filter((l) => totalArea(intersection(bufferLine(l.shape, l.width / 2 + KEPT.touch), [g.land])) > KEPT.touch)],
       junctions: g.round.flatMap((i) => stations[i]!.map((j) => { const { at, dir } = alongLine(lines[i]!.shape, j.s); return { at, line: lines[i]!.id, from: go(at, pt(-dir.y * j.side, dir.x * j.side), 10) }; })),
       junctionSpacing: input.junctionSpacing, doors: doors.map((p) => p.at), local: input.local, bendRadius: input.bendRadius ?? 0, edgeDepth: d, row: rowDepths(d, input.maxLotDepth ?? d, input.lanes), blockLength: input.grid!.blockLength,
       minAngle: ((input.minAngle ?? 60) * Math.PI) / 180, ...(held ? { held } : {}),
+      ...(sideStreets.length ? { along: sideStreets } : {}),
       ...(kept.only && area ? { only: { area, others: all.slice(lines.length) } } : {}),
     };
     // With rear lanes, streets are also tried a plain row apart, and every way is read with the best lanes its blocks can take:
     // the lanes and the streets are chosen together (SPEC 7.5). How the streets do without lanes still counts for half: it
     // holds how they meet, and their slope.
-    const known = new Map<string, number>(), withLanes = (x: SharedGrid, blocks: readonly Polygon[]) => {
+    const known = new Map<string, number>(), laneInput = (x: SharedGrid, blocks: readonly Polygon[]) => {
       const row = lines.concat(x.centrelines.map((c) => ({ ...lines[0]!, shape: shapeOf(c), width: input.local.width }))).flatMap((l) => bufferLine(l.shape, l.width / 2));
-      return laneLand({ blocks: difference([g.land], [...row, ...blocks, ...noBuild]), row, width: input.lanes!.width, fixed: { land: blocks.map((polygon) => ({ polygon, park: !!kept.parks?.[kept.blocks.indexOf(polygon)] })), streetDepth: STREET_LOT * d } }, known) + (worth(g.land, x.centrelines) * d) / 2;
-    };
+      return { blocks: difference([g.land], [...row, ...blocks, ...noBuild]), row, width: input.lanes!.width, fixed: { land: blocks.map((polygon) => ({ polygon, park: !!kept.parks?.[kept.blocks.indexOf(polygon)] })), streetDepth: STREET_LOT * d }, ...(outside.length ? { outside: outside.flatMap((l) => bufferLine(l.shape, l.width / 2)) } : {}) };
+    }, withLanes = (x: SharedGrid, blocks: readonly Polygon[]) => laneLand(laneInput(x, blocks), known) + (worth(g.land, x.centrelines) * d) / 2;
     const ways = input.lanes ? [shared, { ...shared, row: rowDepths(d, input.maxLotDepth ?? d) }] : [shared];
     const tries = ways.flatMap((s) => sharedGrids(s).map((x) => ({ s, x, v: worth(g.land, x.centrelines), by: input.lanes ? withLanes(x, s.blocks) : 0 })));
     const best = tries.reduce<(typeof tries)[number] | null>((a, b) => (!a || (input.lanes ? b.by > a.by + 1e-6 : b.v > a.v + 1e-6) ? b : a), null);
-    if (best && (held || best.v > pieces + 1e-6)) {
+    // The other layouts cannot follow a choice for the sides of the site, so the grid is used wherever it can be laid.
+    const chosen = shared.round.some((l) => l.outside) || sideStreets.some((l) => totalArea(intersection(bufferLine(l, KEPT.touch), [g.land])) > KEPT.touch);
+    if (best && (held || chosen || best.v > pieces + 1e-6)) {
       const lots = blocksBetween({
-        site: g.land, bulbRadius: bulb, lotDepth: d, accessPoints: points, parks: [...reserved, ...kept.blocks], taken: [...kept.blocks, ...placed.map((b) => b.polygon), ...reserved, ...noBuild], ...(input.low?.length ? { low: input.low } : {}), ...(input.houses?.length ? { houses: input.houses } : {}),
+        site: g.land, bulbRadius: bulb, lotDepth: d, accessPoints: points, parks: [...reserved, ...theirs.parks], shops: theirs.shops, fixed: kept.blocks, taken: [...kept.blocks, ...placed.map((b) => b.polygon), ...reserved, ...noBuild], ...(input.low?.length ? { low: input.low } : {}), ...(input.houses?.length ? { houses: input.houses } : {}),
         streets: [...lines.map((l) => ({ points: l.shape, corner: 0, width: l.width, main: roadRank(l.roadClass) > 0, court: !!l.culDeSac })), ...best.x.centrelines.map((c) => ({ points: c.points, corner: c.corner ?? 0, width: input.local.width, main: false, court: false }))],
       }, missed.filter((a) => { const at = a.at ?? a.near; return !at || pointInPolygon(at, g.land); }));
       // A fixed block that throws the two sides out of step could move a little. That is the person's to say.
       if (kept.slide?.some(Boolean) && !kept.only) {
         const own = shared.blocks.map((b) => kept.blocks.indexOf(b)), help = slideThatHelps(best.s, best.x, own.map((i) => i >= 0 && !!kept.slide![i]), difference([g.land], [...row, ...noBuild, ...reserved]));
         // With lanes, the new place must still be better once the lanes are laid.
-        if (help && (!input.lanes || withLanes(help.grid, best.s.blocks.map((b, i) => (i === help.index ? help.slide.ring : b))) > best.by)) slides[own[help.index]!] = help.slide;
+        const there = help ? best.s.blocks.map((b, i) => (i === help.index ? help.slide.ring : b)) : [];
+        if (help && (!input.lanes || withLanes(help.grid, there) > best.by)) {
+          // What accepting it would cost is said with it, before the person decides.
+          const loses = !!input.lanes && laneBeside(laneInput(best.x, best.s.blocks), best.s.blocks[help.index]!) && !laneBeside(laneInput(help.grid, there), help.slide.ring);
+          slides[own[help.index]!] = { ...help.slide, ...(loses ? { losesLane: true as const } : {}) };
+        }
       }
       placed.push(...lots.placed);
       missed = [...missed.filter((a) => { const at = a.at ?? a.near; return at && !pointInPolygon(at, g.land); }), ...lots.missed];
@@ -481,13 +511,28 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
   const alone = cells.filter((c) => left.has(c));
   order.push(...alone);
   byCell(alone);
+  if (waits.length) {
+    const spare = [...kept.blocks, ...placed.map((b) => b.polygon), ...reserved, ...noBuild];
+    const got = blocksBetween({ site, bulbRadius: bulb, lotDepth: d, accessPoints: points, parks: [...reserved, ...theirs.parks, ...placed.filter((b) => b.use === 'park').map((b) => b.polygon)], shops: [...theirs.shops, ...placed.filter((b) => b.use === 'commercial' || b.use === 'mixed_use').map((b) => b.polygon)], fixed: kept.blocks, taken: spare, low, ...(input.houses?.length ? { houses: input.houses } : {}),
+      streets: [...all.map((l) => ({ points: l.shape, corner: 0, width: l.width, main: roadRank(l.roadClass) > 0, court: !!l.culDeSac })), ...made.slice(runOn.length).map((c) => ({ points: c.points, corner: c.corner ?? 0, width: input.local.width, main: false, court: !!c.culDeSac }))] }, waits);
+    placed.push(...got.placed);
+    missed.push(...got.missed);
+  }
+  // Why it is there, so the person can judge it (SPEC 6.8).
+  for (const b of placed.filter((x) => ponds.some((a) => a.item === x.item))) {
+    const m = centroid(b.polygon.outer), q = low![placed.filter((x) => x.use === 'stormwater').indexOf(b) % low!.length]!, to = Math.hypot(q.x - m.x, q.y - m.y), off = Math.min(...[...kept.blocks, ...reserved, ...placed.filter((x) => x !== b).map((x) => x.polygon)].map((p) => distToLine(m, [...p.outer, p.outer[0]!])));
+    notes.push(`Why the stormwater pond is there: of the places with room, it balances being near the low ground with being clear of the parks, shops and fixed blocks. It is about ${Math.round(to / 10) * 10} m from where most of the water leaves the site${Number.isFinite(off) ? `, and about ${Math.round(off / 10) * 10} m from the nearest park, shops or fixed block` : ''}. Move it, or remove it from the block list.`);
+  }
   // An access point beside a kept street, with no street of its own yet, is joined to it.
   for (const p of points) {
     if (used.has(p) || all.some((l) => distToLine(p.at, l.shape) < KEPT.join) || (area && onRing(area, p.at) > KEPT.join)) continue;
     const near = lines.map((l) => ({ l, ...stationOf(l.shape, p.at) })).sort((a, b) => a.d - b.d)[0];
     const at = near && alongLine(near.l.shape, near.s).at;
     if (at && near.d <= near.l.width / 2 + 2 * d && totalArea(difference(corridor(p.at, at, local / 2), [...free, ...row])) < local) made.push({ id: 'A', points: [p.at, at], roadClass: input.local.roadClass, ...(p.movement === 'future-connection' ? { futureConnection: true } : {}) });
-    else notes.push(`Access point ${points.indexOf(p) + 1} is not joined to a street: draw one from it.`);
+    else {
+      const wet = noBuild.some((g) => onRing(g, p.at) <= KEPT.join || pointInPolygon(p.at, g));
+      notes.push(wet ? `Needs a decision: Access point ${access.indexOf(p) + 1} opens onto land to keep clear, so no street joins it. A street there needs the approval of the authority for that land. Or remove the access point.` : `Access point ${access.indexOf(p) + 1} is not joined to a street: draw one from it.`);
+    }
   }
   const fresh = made.map((c, i) => ({ ...c, id: `N${i + 1}` })), openLand = [...openSpace];
   const out: KeptLayout = { centrelines: fresh, notes: [...new Set(notes)], openSpace: openLand, tiers, blocks: placed, missed, ...(area ? { area } : {}), ...(frames.length ? { frames } : {}), ...(slides.some(Boolean) ? { slides } : {}) };

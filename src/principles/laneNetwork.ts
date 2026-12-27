@@ -24,12 +24,14 @@ export const NET = {
   lane: 0.4,
   /** What reaching a park is worth, once for each park (m2 of lot land), and how much of the lane runs beside it (m). */
   park: 200, beside: 20,
-  /** Most lanes in one block, and how many part-made sets are followed. */
+  /** Most lanes in one block (a corner counts as two), and how many part-made sets are followed. */
   lanes: 4, beam: 5,
   /** Two lanes side by side are at least this far apart (m): nearer, one of them serves nothing. */
   apart: 30,
   /** A piece smaller than this (m2) is left out when asking whether a lane leaves land no lot can use. */
   scrap: 50,
+  /** Past a corner between two roads outside, a lane carries on behind the last homes and stops this far short of the road (m). */
+  short: 3,
   /** Two lines this alike are one (radians, m). */
   alike: 0.02, near: 0.5,
   /** How near an edge lies to a street or lane to be on it (m). */
@@ -40,6 +42,8 @@ export interface LaneNetInput {
   /** The land of the block left for lots. */
   block: Polygon;
   row: readonly Polygon[];
+  /** Roads outside the site that homes face: a lot there needs a lane behind it, and no lane opens onto the road. */
+  outside?: readonly Polygon[];
   width: number;
   /** Blocks in it or beside it that lanes may run along. */
   fixed: readonly { polygon: Polygon; park: boolean }[];
@@ -80,7 +84,8 @@ function linesOf(input: LaneNetInput, street: readonly Edge[]): { p: Pt; d: Pt }
   };
   // A ring runs counter-clockwise, so its own land is on the left and the land beside it on the right.
   for (const f of input.fixed) for (const e of edgesOf([{ outer: f.polygon.outer, holes: [] }])) add(e, -w / 2);
-  for (const e of edgesOf([input.block])) if (on(pt((e[0].x + e[1].x) / 2, (e[0].y + e[1].y) / 2), street)) for (const depth of [input.depth.target, input.depth.least, input.depth.most]) add(e, depth + w / 2);
+  const all = [...street, ...edgesOf(input.outside ?? [])];
+  for (const e of edgesOf([input.block])) if (on(pt((e[0].x + e[1].x) / 2, (e[0].y + e[1].y) / 2), all)) for (const depth of [input.depth.target, input.depth.least, input.depth.most]) add(e, depth + w / 2);
   return out;
 }
 
@@ -111,19 +116,19 @@ function lanesOn(piece: Polygon, { p, d }: { p: Pt; d: Pt }, open: readonly Edge
 
 /** Lot land in one piece (m2): each reading runs in from the street to what is behind, and land counts once, at its best use. */
 function served(piece: Polygon, lane: readonly Edge[], street: readonly Edge[], input: LaneNetInput, atStreet: number = NET.street, upTo = input.depth.most): { value: number; land: number } {
-  const { least, most, street: own } = input.depth;
+  const { least, most, street: own } = input.depth, away = edgesOf(input.outside ?? []);
   let sum = 0, land = 0;
   const es = edgesOf([piece]), got = new Map<string, { v: number; at: Pt }>();
   for (const [a, b] of es) {
-    const l = len(pt(b.x - a.x, b.y - a.y));
-    if (l < NET.cell || !on(pt((a.x + b.x) / 2, (a.y + b.y) / 2), street)) continue;
+    const l = len(pt(b.x - a.x, b.y - a.y)), mid = pt((a.x + b.x) / 2, (a.y + b.y) / 2), out = on(mid, away);
+    if (l < NET.cell || !(out || on(mid, street))) continue;
     const d = pt((b.x - a.x) / l, (b.y - a.y) / l), n = pt(-d.y, d.x);
     const read: { p: Pt; room: number; value: number }[] = [];
     for (let t = NET.step / 2; t < l; t += NET.step) {
       const p = pt(a.x + d.x * t, a.y + d.y * t), hit = hits(es, pt(p.x + n.x * 1e-3, p.y + n.y * 1e-3), n);
       if (!hit) continue;
       const end = pt(p.x + n.x * hit.t, p.y + n.y * hit.t), back = on(end, lane) ? 'lane' : on(end, street) ? 'street' : 'other';
-      const room = back === 'street' && hit.t >= 2 * own ? hit.t / 2 : hit.t, value = back === 'lane' && room >= least && room <= most + NET.touch ? 1 : room >= own ? atStreet : 0;
+      const room = back === 'street' && hit.t >= 2 * own ? hit.t / 2 : hit.t, value = back === 'lane' && room >= least && room <= most + NET.touch ? 1 : room >= own && !out ? atStreet : 0;
       read.push({ p, room, value });
     }
     const few = read.filter((r) => r.value === atStreet).length * NET.step < NET.run;
@@ -166,10 +171,48 @@ export function laneValue(input: LaneNetInput): number {
   return worth(s.pieces, s.lanes, street, input, NET.either, input.depth.target) - NET.unused * unused;
 }
 
-/** The street edges round a block. */
+/** Two lanes that meet at a corner inside a piece, each open at its other end. */
+function cornersIn(s: State, lines: readonly { p: Pt; d: Pt }[], open: readonly Edge[], input: LaneNetInput): Omit<State, 'score'>[] {
+  const w = input.width, out: Omit<State, 'score'>[] = [], square = Math.cos((input.skew * Math.PI) / 180);
+  if (s.lanes.length + 2 > NET.lanes) return out;
+  const away = edgesOf(input.outside ?? []);
+  s.pieces.forEach((piece, i) => {
+    const own = edgesOf([piece]);
+    lines.forEach((one, m) => { for (const two of lines.slice(m + 1)) {
+      const den = one.d.x * two.d.y - one.d.y * two.d.x;
+      if (Math.abs(den) < square) continue;
+      const v = pt(two.p.x - one.p.x, two.p.y - one.p.y), t = (v.x * two.d.y - v.y * two.d.x) / den, x = pt(one.p.x + one.d.x * t, one.p.y + one.d.y * t);
+      if (!pointInPolygon(x, piece)) continue;
+      // From the corner out to a street or a lane, square enough to it and open over the whole width.
+      const arms = (d: Pt) => [d, pt(-d.x, -d.y)].flatMap((u) => {
+        const h = hits(own, x, u);
+        if (!h || h.t < input.length) return [];
+        const e = pt(h.e[1].x - h.e[0].x, h.e[1].y - h.e[0].y), l = len(e), c = Math.abs(u.x * e.y - u.y * e.x) / l, at = pt(x.x + u.x * h.t, x.y + u.y * h.t), along = pt((e.x / l) * (w / 2 / c), (e.y / l) * (w / 2 / c));
+        return c >= square && [at, pt(at.x + along.x, at.y + along.y), pt(at.x - along.x, at.y - along.y)].every((q) => on(q, open)) ? [{ u, at }] : [];
+      });
+      for (const [l, o] of [[one, two], [two, one]] as const) for (const a of arms(l.d)) for (const b of arms(o.d)) for (const runsOn of [false, true]) {
+        // The first lane fills the corner, or carries on past it behind the last homes; the second starts at its side.
+        const sin = Math.abs(a.u.x * b.u.y - a.u.y * b.u.x), past = (w / 2) * ((1 + Math.abs(a.u.x * b.u.x + a.u.y * b.u.y)) / sin), wall = runsOn ? hits(own, x, pt(-a.u.x, -a.u.y)) : null, beyond = wall ? wall.t - NET.short : past;
+        if (runsOn && !(wall && on(pt(x.x - a.u.x * wall.t, x.y - a.u.y * wall.t), away))) continue;
+        if (runsOn && (beyond < past + NET.cell || beyond > input.depth.most + w)) continue;
+        const end = pt(x.x - a.u.x * beyond, x.y - a.u.y * beyond), start = pt(x.x + b.u.x * (w / 2 / sin), x.y + b.u.y * (w / 2 / sin));
+        const first = bufferLine([end, pt(a.at.x + a.u.x * w, a.at.y + a.u.y * w)], w / 2), second = bufferLine([x, pt(b.at.x + b.u.x * w, b.at.y + b.u.y * w)], w / 2);
+        const strip = intersection([piece], first), other = difference(intersection([piece], second), first).filter((p) => polygonArea(p) > NET.touch);
+        if (strip.length !== 1 || other.length !== 1 || strip[0]!.holes.length || other[0]!.holes.length) continue;
+        const cut = difference([piece], [...first, ...second]).filter((p) => polygonArea(p) > 1e-6);
+        if (cut.length !== 2) continue;
+        const lanes: NetLane[] = [...s.lanes, { centreline: [end, a.at], strip: strip[0]!, band: first }, { centreline: [start, b.at], strip: other[0]!, band: second }];
+        out.push({ pieces: [...s.pieces.slice(0, i), ...cut, ...s.pieces.slice(i + 1)], lanes });
+      }
+    } });
+  });
+  return out;
+}
+
+/** The street edges round a block. Street land drawn as a hair along a road outside is not a street there. */
 function near(input: LaneNetInput): Edge[] {
-  const box = bounds(input.block.outer);
-  return edgesOf(input.row).filter(([a, b]) => Math.min(a.x, b.x) < box.maxX + 1 && Math.max(a.x, b.x) > box.minX - 1 && Math.min(a.y, b.y) < box.maxY + 1 && Math.max(a.y, b.y) > box.minY - 1);
+  const box = bounds(input.block.outer), away = edgesOf(input.outside ?? []);
+  return edgesOf(input.row).filter(([a, b]) => Math.min(a.x, b.x) < box.maxX + 1 && Math.max(a.x, b.x) > box.minX - 1 && Math.min(a.y, b.y) < box.maxY + 1 && Math.max(a.y, b.y) > box.minY - 1 && !(away.length && on(pt((a.x + b.x) / 2, (a.y + b.y) / 2), away)));
 }
 
 function search(input: LaneNetInput): State {
@@ -180,6 +223,8 @@ function search(input: LaneNetInput): State {
     const next: State[] = [];
     for (const s of beam) {
       const open = [...row, ...edgesOf(s.lanes.map((l) => l.strip))];
+      // A lane that turns a corner, as two lanes: behind homes that face two roads outside, neither end can run on.
+      if (input.outside?.length) for (const turn of cornersIn(s, lines, open, input)) next.push({ ...turn, score: worth(turn.pieces, turn.lanes, row, input) });
       for (const line of lines) s.pieces.forEach((piece, i) => {
         for (const { a, b } of lanesOn(piece, line, open, input)) {
           if (s.lanes.some(({ centreline: [p, q] }) => { const l = len(pt(q.x - p.x, q.y - p.y)), across = Math.abs(((q.x - p.x) * line.d.y - (q.y - p.y) * line.d.x) / l); return across < 0.2 && closestOnSegment(pt((a.x + b.x) / 2, (a.y + b.y) / 2), p, q).dist < NET.apart; })) continue;

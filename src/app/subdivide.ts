@@ -7,7 +7,7 @@ import { cellPolygon, layOver, stillFit, type HandLots } from '../generators/lot
 import type { Cell } from '../generators/lots/edit.ts';
 import { acceptedOn, type AcceptedLot } from './lotEdits.ts';
 import { lotMeasures, type Measures } from '../core/scenarios.ts';
-import { lineLength, bounds, despike, isLine, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { bufferLine, lineLength, bounds, despike, isLine, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { measureLots, type LotShape } from '../generators/lots/index.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE } from '../generators/lots/index.ts';
@@ -32,6 +32,9 @@ import { patternLayout } from '../principles/layout.ts';
 import { joinLinks, walkReport, type Crossing, type WalkReport } from '../principles/blockWalks.ts';
 import { parkPaths } from '../principles/parkPaths.ts';
 import { blockFaces, insertMidblockConnections, WALKWAY_DEFAULTS, type CourtEnd, type WalkwayReason } from '../principles/midblock.ts';
+import { EDGE, outsideLand, sidesFor } from '../principles/siteEdges.ts';
+import { NET } from '../principles/laneNetwork.ts';
+import { runPast } from '../principles/sharedGrid.ts';
 import { insertLanes, laneLimit, NO_LANE, type Lane, STREET_LOT } from '../principles/lanes.ts';
 import { clusterOpenSpace } from '../principles/openspace.ts';
 import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
@@ -91,6 +94,8 @@ export interface RoadsRequest {
   exclusions?: Polygon[];
   /** Land no street may enter (noStreetLand). */
   keepOut?: Polygon[];
+  /** Land to keep clear, where a local street that only ends in it stops at its edge. */
+  stopAt?: Polygon[];
   /** Regular rows (LotMix.regular): street corners with no municipal rule take the design radius. */
   regular?: boolean;
 }
@@ -126,6 +131,7 @@ export function computeRoads(q: RoadsRequest): RoadResult {
     minBlockArea: q.minBlockArea,
     exclusions: q.exclusions,
     keepOut: q.keepOut,
+    ...(q.stopAt?.length ? { stopAt: { land: q.stopAt, classes: [...new Set(q.streets.map((s) => s.roadClass))].filter((c) => roadRank(c) === roadRank('local')) } } : {}),
     ...(q.regular ? { streetLineCorner: resolve(STREET_DEFAULTS, 'design.street.corner.streetline').value } : {}),
   });
 }
@@ -148,6 +154,8 @@ export interface PrinciplesRequest {
   /** Street centrelines, for the pedestrian network. */
   streets: NetLine[];
   midblock: { maxBlockLength: number; walkwayWidth: number } | null;
+  /** Roads outside the site that homes face (SPEC 6.13). A lot faces one only where a rear lane serves it. */
+  outside?: Polygon[];
   /** Rear lanes (SPEC 7.5): the lane's right-of-way and whether every block that can takes one. A block's own choice comes first. */
   lanes?: { width: number; all: boolean; blocks: Record<string, boolean>; /** Main street rows on: the streets they line. */ rows?: { streets: { points: readonly Pt[]; width: number }[]; /** Blocks set by hand. */ blocks: Record<string, boolean>; /** Live-work units asked for. */ liveWork: number } };
   /** The turning circles, which walkways may link onward. */
@@ -302,7 +310,7 @@ export interface FabricResult {
   /** Every way on foot, joined where they meet: streets, walkways and paths in parks. */
   network?: NetLine[];
   /** Land no lot could be cut from beside a block whose shape is fixed, with the outline the block would have if it took it in: for the person to accept (SPEC 6.8). */
-  takeIn?: { planned: string; ring: Pt[]; area: number }[];
+  takeIn?: { planned: string; label: string; ring: Pt[]; area: number }[];
   /** The paved paths in the parks of a site planned as a neighbourhood. */
   parkPaving?: Polygon[];
   gradient: BlockGradientOut[] | null;
@@ -360,8 +368,12 @@ const LANE_BLOCK = 1000;
 /** How far a placed block may fall short of the street line (m): a drawing tolerance. */
 const PLANNED_HAIR = 0.005;
 const RESERVED_HAIRLINE = 0.05;
+/** Half the width under which land in the corner between a fixed block and a street is a point, not part of a lot (m), and the most such a point holds (m2). Drawing settings. */
+const CUSP = 1.5, CUSP_MOST = 30;
 /** The widest lattice gap bridged when such a piece joins its block (m): a drawing tolerance. */
 const RESERVED_BRIDGE = 1e-3;
+/** A sliver up to this wide between a lot and a rear lane is a drawing gap, not land (m). */
+const LANE_GAP = 0.25;
 /** A hole this small where two pieces join is rounding, not land (m2): well under the partition tolerance of a finished plan. */
 const SPECK = 1e-5;
 const noSpecks = (p: Polygon): Polygon => (p.holes.some((h) => Math.abs(signedArea(h)) < SPECK) ? { outer: p.outer, holes: p.holes.filter((h) => Math.abs(signedArea(h)) >= SPECK) } : p);
@@ -485,10 +497,21 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     }
     return taken.length ? difference([j.polygon], taken).map((polygon) => ({ ...j, polygon })) : [j];
   });
+  // Between the rounded corner of a block fixed in its shape and the street line is a point of land nothing can stand on.
+  // On a lot it would be a tail, and the lot would be refused. It is set apart as landscape.
+  const exact = remnants.filter((r) => r.planned && heldNow.get(r.planned) === 'shape');
+  if (exact.length) lotJobs = lotJobs.flatMap((j) => {
+    const core = offset(offset([j.polygon], -CUSP), CUSP);
+    if (!core.length) return [j];
+    const near = offset(exact.map((r) => r.polygon), RESERVED_HAIRLINE);
+    const points = difference([j.polygon], core).filter((p) => polygonArea(p) > RESERVED_SPECK / 10 && polygonArea(p) < CUSP_MOST && totalArea(intersection([p], near)) > 0 && totalArea(intersection(offset([p], RESERVED_HAIRLINE), q.row)) > 0);
+    for (const polygon of points) remnants.push({ polygon, kind: 'block', use: 'landscape', reason: 'Corner of land between a fixed block and the street line, too narrow to stand on: landscape.' });
+    return points.length ? difference([j.polygon], points).map((polygon) => ({ ...j, polygon })) : [j];
+  });
   // Rear lanes (SPEC 7.5) are laid through whole blocks. Walkways then cross the blocks, and the lanes come out of both.
   if (pr?.lanes && lotJobs.length) {
     const want = lotJobs.filter((j) => pr.lanes!.blocks[j.id] ?? pr.lanes!.all);
-    const r = insertLanes({ blocks: want.map((j) => j.polygon), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) } });
+    const r = insertLanes({ blocks: want.map((j) => j.polygon), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}) });
     lanes = r.lanes.map((l) => ({ ...l, zone: want[l.block]!.id }));
     const why = new Map<string, number>();
     // Scraps of land beside a fixed block are not blocks a lane could serve.
@@ -528,6 +551,8 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
       const by = offset(strips, 1);
       lotJobs = lotJobs.map((j) => ((rows.blocks[j.id] ?? true) && takesRows(j.polygon, rows.streets) && totalArea(intersection([j.polygon], by)) > 0 ? { ...j, rows: true } : j));
     }
+    // A lot may face a road outside where a lane runs behind it, and nowhere else: no driveway opens onto that road.
+    if (pr?.outside) q = { ...q, row: [...q.row, ...intersection(pr.outside, lanes.flatMap((l) => bufferLine(runPast(l.centreline, NET.short + 1), l.width / 2 + laneLimit('lotDepth.max') + EDGE.outside)))] };
     // Where a walkway crosses a lane, the crossing is lane.
     for (const w of walkways) w.polygon = difference(w.polygon, strips);
   }
@@ -757,6 +782,17 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     }
   }
 
+  /** A lot that takes in the hairline between it and a rear lane backs onto the lane. */
+  const reachLane = (l: (typeof lots)[number]) => {
+    if (l.lane) return;
+    const at = lanes.find((s) => totalArea(intersection(offset([l.polygon], RESERVED_HAIRLINE), s.polygon)) > RESERVED_HAIRLINE);
+    if (!at) return;
+    const near = (p: Pt) => Math.min(...at.polygon.flatMap((g) => g.outer.map((a, i) => closestOnSegment(p, a, g.outer[(i + 1) % g.outer.length]!).dist))) <= LANE_GAP;
+    const lines = l.lines.map((x) => (x.role !== 'front' && near(x.a) && near(x.b) ? { ...x, lane: at.id } : x));
+    if (lines.some((x) => x.lane)) { l.lines = lines; l.lane = at.id; }
+  };
+  if (lanes.length) lots.forEach(reachLane);
+
   // Leftover land beside a conservation block (the cluster style's open space) joins it: no block is held out of the
   // lots without a public use (SPEC 7.3 item 5), and next to conservation land the piece is more of it.
   for (const r of [...remnants]) {
@@ -838,9 +874,11 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
       whole = next;
     }
     const area = polygonArea(whole) - first;
-    return area > RESERVED_SPECK ? [{ planned: x.planned!, ring: despike(whole).outer.map((p) => pt(p.x, p.y)), area }] : [];
+    return area > RESERVED_SPECK ? [{ planned: x.planned!, label: q.principles?.reserved?.find((r) => r.planned?.id === x.planned)?.planned?.label || (x.use && x.use in BLOCK_LABELS ? BLOCK_LABELS[x.use as BlockUse] : 'Placed block'), ring: despike(whole).outer.map((p) => pt(p.x, p.y)), area }] : [];
   });
-  if (takeIn.length) notes.push(`Needs a decision: ${takeIn.map((t) => `${Math.round(t.area)} m² beside the fixed block "${q.principles?.reserved?.find((r) => r.planned?.id === t.planned)?.planned?.label ?? ''}"`).join(' and ')} holds no lot. Its shape is fixed, so the land was left out. The block's card shows how it could take it in.`);
+  // A strip too small to matter stays on the block's card only.
+  const unfit = takeIn.filter((t) => t.area >= CUSP_MOST).sort((a, b) => b.area - a.area);
+  if (unfit.length) notes.push(`Needs a decision: the rows of lots do not fit round ${unfit.length === 1 ? 'a fixed block' : 'fixed blocks'}. Left with no lot: ${unfit.map((t) => `${Math.round(t.area).toLocaleString('en-CA')} m\u00b2 beside ${t.label}`).join(', ')}. The shapes are fixed, so the land was left out. Each block's card shows how it could take the land in.`);
   // Joining pieces to a placed block can leave its outline running out along a line and straight back: no land, but no line cuts it cleanly.
   for (const r of remnants) if (r.planned && grows(r)) r.polygon = despike(r.polygon);
   // A lot line and a block line drawn apart by a millimetre of rounding overlap along their length: the line is the lot's.
@@ -1165,6 +1203,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
     ...(p.lanes.on || Object.values(p.lanes.blocks).some(Boolean) ? { lanes: { width: laneStandard(bindingFor(doc, doc.zones.id).presetIds)?.width ?? p.lanes.width, all: p.lanes.on, blocks: p.lanes.blocks, ...(p.lanes.rows ? { rows: { streets: mainStreetsOf(roads), blocks: p.lanes.rowBlocks, liveWork: p.lanes.liveWork } } : {}) } } : {}),
     courtEnds: roads.bulbs.map((b) => ({ at: b.centre, radius: b.fittedStreetLineRadius })),
     cluster: p.cluster.on ? { share: p.cluster.share } : null,
+    ...(sidesFor(doc.boundary, doc.edges, 'face').length ? { outside: outsideLand(doc.boundary, doc.edges) } : {}),
     reserved: [
       // Blocks come out of the cluster style's open land; a hair of it left beside one is no block.
       ...(doc.openSpace ?? []).flatMap((o) => (o.use === 'conservation' && doc.planned?.length
@@ -1204,7 +1243,7 @@ export function computeScenario(doc: Doc): Measures {
     binding: bindingFor(doc, doc.zones.id),
     minBlockArea: DEFAULTS.minBlockArea,
     exclusions: sv.exclusions,
-    keepOut: noCornerLand(doc),
+    keepOut: noCornerLand(doc), stopAt: noStreetLand(doc),
     regular: doc.lotMix.regular,
   });
   const zones = syncBlocks(doc.zones, doc.boundary, roads.blocks);

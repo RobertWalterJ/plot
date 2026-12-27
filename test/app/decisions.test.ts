@@ -17,11 +17,14 @@ const block = (ring: Pt[], more: object) => ({ planned: [{ id: 'p', item: 'b', u
 const base = () => ({ ...layoutStreets(SITE, [], 'curvilinear', 'grid').doc, accessPoints: [{ id: 'a', at: pt(250, 0), externalClass: 'collector', movement: 'full' }], streets: [] }) as Doc;
 const propose = (doc: Doc) => { const ids = defaultPresetIds(doc); return curvedStreets(doc, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids)); };
 
+/** A block less any suggestion kept beside it: a suggestion changes nothing until it is accepted (SPEC 6.12). */
+const asSet = <T extends { offer?: unknown }>({ offer: _, ...b }: T) => b;
+
 describe('drawing the plan again', () => {
   it('leaves a preferred street and block as they are, with their reasons', () => {
     const r = propose({ ...base(), streets: [MAIN], ...block(PARK, { mark: 'preferred', why: 'Beside the woods' }) });
     expect(r.streets.find((s) => s.id === 'k1')).toEqual(MAIN);
-    expect(r.planned.filter((b) => b.item === 'b')).toEqual([{ id: 'p', item: 'b', use: 'park', ring: PARK, mark: 'preferred', why: 'Beside the woods' }]);
+    expect(r.planned.filter((b) => b.item === 'b').map(asSet)).toEqual([{ id: 'p', item: 'b', use: 'park', ring: PARK, mark: 'preferred', why: 'Beside the woods' }]);
   }, 60_000);
   it('moves a preferred block that a fixed street runs through, keeps its mark and says how far it went', () => {
     const r = propose({ ...base(), streets: [{ id: 'f', points: MAIN.points, roadClass: 'major-local', keep: true }], ...block(ACROSS, { mark: 'preferred', why: 'Flat land' }) }), all = r.planned.filter((b) => b.item === 'b'), p = all[0]!;
@@ -40,7 +43,7 @@ describe('drawing the plan again', () => {
   it('holds an unknown block and street exactly, still unknown', () => {
     const street = { ...MAIN, mark: 'unknown' as const, keep: true }, doc = { ...base(), streets: [street], ...block(PARK, { mark: 'unknown', keep: true, why: 'Pond study' }) }, r = propose(doc);
     expect(r.streets.find((s) => s.id === 'k1')).toEqual(street);
-    expect(r.planned.find((b) => b.id === 'p')).toEqual(doc.planned[0]);
+    expect(asSet(r.planned.find((b) => b.id === 'p')!)).toEqual(doc.planned[0]);
   }, 60_000);
   it('a preferred street gives way to a fixed one along the same line, not to one it crosses', () => {
     const other = (points: Pt[]) => ({ id: 'f', points, roadClass: 'major-local', keep: true });

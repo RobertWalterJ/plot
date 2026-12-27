@@ -3,6 +3,7 @@ import { LOT_EDIT_LABEL, pieceAt, previewLots, type LivePiece, type LotTool } fr
 import { cleanTurning, type TurnSettings } from '../principles/blockTurning.ts';
 import type { Surroundings } from '../geo/surroundings.ts';
 import type { ExternalClass } from '../principles/mainStreets.ts';
+import { chooseEdge, type EdgeUse } from '../principles/siteEdges.ts';
 import { markSide } from './siteSides.ts';
 import { classOutside, sidesWithHouses } from './surroundings.ts';
 import type { LidItem } from '../stormwater/lid.ts';
@@ -161,7 +162,7 @@ function putPoints(get: () => Store, set: (s: Partial<Store>) => void, label: st
 /** What a street proposal reads of the project: a change to any of it while the streets are drawn makes the answer out of date. */
 /** A map layer belongs to the place it was read at: it goes when the site is moved. What was drawn or read from the ground stays. */
 const unmapped = (doc: Doc): Partial<Doc> => (doc.hazards.features.some((f) => f.by === 'map') ? { hazards: { ...doc.hazards, features: doc.hazards.features.filter((f) => f.by !== 'map') } } : {});
-const READ_FOR_STREETS = ['boundary', 'streets', 'accessPoints', 'principles', 'lotMix', 'openSpace', 'brief', 'planned', 'points', 'centres', 'maxLotDepth', 'frames'] as const;
+const READ_FOR_STREETS = ['boundary', 'streets', 'accessPoints', 'principles', 'lotMix', 'openSpace', 'brief', 'planned', 'points', 'centres', 'maxLotDepth', 'frames', 'edges'] as const;
 
 /** Draw streets, in the background on a large site. If the project changes meanwhile the request is made again; on another site it is dropped. */
 function layStreets(get: () => Store, set: (s: Partial<Store>) => void, doc: Doc, preset: PatternPreset, parentId: string | undefined, again: () => void, done: (r: ReturnType<typeof curvedStreets>) => void, only?: Pt) {
@@ -400,6 +401,8 @@ interface Store {
   removeBrief: (id: string) => void;
   setNearbyHomes: (n: number) => void;
   /** Say whether existing houses stand beside a side of the site. */
+  /** What homes do along one side of the site, counted corner to corner (siteEdges.ts). */
+  setEdge: (side: number, use: EdgeUse) => void;
   setBesideHouses: (side: number, on: boolean) => void;
   setCentres: (patch: Partial<Doc['centres']>) => void;
   /** Put the centre somewhere and draw the streets, blocks and lots again round it; null gives it back to Plot. */
@@ -647,7 +650,7 @@ export const useStore = create<Store>((set, get) => ({
 
   loadBoundary: (ring, others = []) => {
     set({ drawing: null, selection: {}, live: null });
-    get().run('Load site', { boundary: ring, others, georef: localGeoref(), reference: [], survey: null, besideHouses: [], surroundings: null, hazards: { features: [], distances: {} } }, `load:${Date.now()}`);
+    get().run('Load site', { boundary: ring, others, georef: localGeoref(), reference: [], survey: null, besideHouses: [], edges: [], surroundings: null, hazards: { features: [], distances: {} } }, `load:${Date.now()}`);
     get().fit();
   },
   reset: () => {
@@ -1041,6 +1044,7 @@ export const useStore = create<Store>((set, get) => ({
     get().run('Remove block', { ...removeItem(doc, id), points, ...(gone?.auto && !gone.starred ? { centres: { ...doc.centres, skip: [...new Set([...doc.centres.skip, gone.use])] } } : {}) }, `brief-remove:${id}`); set({ selection: {} }); },
   setNearbyHomes: (n) => get().run('Homes nearby', { nearbyHomes: Math.max(0, Math.round(n) || 0) }, 'nearby-homes'),
   setTurning: (patch) => get().run('Vehicle turning settings', { turning: cleanTurning({ ...get().doc.turning, ...patch }) }, 'turning'),
+  setEdge: (side, use) => get().run('Side of the site', { edges: chooseEdge(get().doc.boundary, get().doc.edges, side, use) }, `edge:${side}`),
   setBesideHouses: (side, on) => get().run(on ? 'Houses beside the site' : 'No houses beside the site', { besideHouses: markSide(get().doc, side, on) }, `houses:${newId('k')}`),
   setCentres: (patch) => get().run('Centres', { centres: { ...get().doc.centres, ...patch } }, `centres:${Object.keys(patch).join(',')}`),
   setNearbyShops: (m2) => get().run('Shops nearby', { nearbyShops: m2 !== null && m2 >= 0 ? m2 : null }, 'nearby-shops'),

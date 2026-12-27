@@ -3,6 +3,7 @@
  * these in undoable commands; keeping them here makes them testable.
  */
 import { sanitiseFrames, type NeighbourhoodFrame } from '../principles/sharedGrid.ts';
+import { sanitiseEdges, type EdgeChoice } from '../principles/siteEdges.ts';
 import { NO_HAND_LOTS, type HandLots } from '../generators/lots/hand.ts';
 import { sanitiseAccepted, sanitiseHandLots, type AcceptedLot } from './lotEdits.ts';
 import { sanitiseHazards, type Hazards } from '../principles/naturalHazards.ts';
@@ -215,6 +216,8 @@ export interface Doc {
   accessPoints: SiteAccess[];
   /** Marks on the sides of the site with existing houses beside them: larger lots go there and taller blocks keep away (siteSides.ts). */
   besideHouses: Pt[];
+  /** What homes do along the sides of the site, for the sides where the person chose (siteEdges.ts). */
+  edges: EdgeChoice[];
   /** What stands round the site, read from OpenStreetMap when the person asks for it (surroundings.ts). */
   surroundings: Surroundings | null;
   /** Natural hazards and natural heritage features, and the distances the person set (hazards.ts). The land they keep clear is in `openSpace`. */
@@ -329,6 +332,7 @@ export const freshDoc = (): Doc => ({
   reference: [],
   accessPoints: [],
   besideHouses: [],
+  edges: [],
   surroundings: null,
   hazards: { features: [], distances: {} },
   openSpace: [],
@@ -387,6 +391,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.brief = sanitiseBrief(r.brief);
   merged.planned = sanitisePlanned(r.planned);
   merged.frames = sanitiseFrames(r.frames);
+  merged.edges = sanitiseEdges(r.edges);
   merged.points = sanitisePoints(r.points);
   merged.phases = sanitisePhases(r.phases);
   merged.centres = cleanCentres(r.centres);
