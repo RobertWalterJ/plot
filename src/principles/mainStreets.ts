@@ -389,7 +389,7 @@ export function mainStreets(input: CurvilinearInput, count: number): Placed[][] 
     // A point left for the binding step to connect any way it can is the worst outcome.
     return { cost: costOf(L.placed) + (missed * MAIN.missed + classShort(streets[0]!.shape, all) * MAIN.rank) * d * d, streets: [...L.placed] };
   });
-  return pick(options, count).map((o) => intoDeepLand(input, o.streets));
+  return pick(options, count).map((o) => o.streets);
 }
 
 /**

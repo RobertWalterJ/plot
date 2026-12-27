@@ -71,16 +71,25 @@ describe('kept blocks and the streets round them (SPEC 6.8)', () => {
   });
 
   it('suggests another shape where a fixed one makes streets meet badly, and leaves the block as it is', () => {
-    const ring = [at(0.766, 0.513), at(0.779, 0.741), at(0.53, 0.73), at(0.517, 0.563)], lay = (r: Pt[]) => curvedStreets({ ...base, planned: [{ id: 'p', item: 'b', use: 'park' as const, ring: r, keep: true }], brief: [{ id: 'b', use: 'park' as const, count: 1, area: 3000 }] } as ProposeDoc, findPattern('curvilinear')!, rules, roadClasses(ids));
+    // The shape first used here stopped needing a suggestion once street ends bent to meet square without moving the rest of the street: it is held below.
+    const ring = [at(0.12, 0.30), at(0.40, 0.18), at(0.46, 0.44), at(0.16, 0.56)], lay = (r: Pt[]) => curvedStreets({ ...base, planned: [{ id: 'p', item: 'b', use: 'park' as const, ring: r, keep: true }], brief: [{ id: 'b', use: 'park' as const, count: 1, area: 3000 }] } as ProposeDoc, findPattern('curvilinear')!, rules, roadClasses(ids));
     const r = lay(ring), p = r.planned.find((b) => b.id === 'p')!;
     expect(p.ring).toEqual(ring);
-    expect(p.offer!.why).toMatch(/2 places; with this shape, none/);
+    expect(p.offer!.why).toMatch(/1 place; with this shape, none/);
     expect(r.notes.join(' ')).toMatch(/Needs a decision: Plot suggests a change to one fixed block \(Park\). It has not been made/);
     // Taken up, it does what it says, and there is nothing left to suggest.
     const next = lay([...p.offer!.ring]);
     expect(next.planned.find((b) => b.id === 'p')).not.toHaveProperty('offer');
     expect(badMeetings(next.streets.map((s, i) => ({ id: String(i), points: s.points, shape: filletPolyline([...s.points], s.corner ?? 0), width: rowWidth(rules, s.roadClass)! })), junctionAngle(rules))).toEqual([]);
   });
+  it('needs no suggestion where the streets can be made to meet well round the block as it is', () => {
+    const ring = [at(0.766, 0.513), at(0.779, 0.741), at(0.53, 0.73), at(0.517, 0.563)];
+    const r = curvedStreets({ ...base, planned: [{ id: 'p', item: 'b', use: 'park' as const, ring, keep: true }], brief: [{ id: 'b', use: 'park' as const, count: 1, area: 3000 }] } as ProposeDoc, findPattern('curvilinear')!, rules, roadClasses(ids)), p = r.planned.find((b) => b.id === 'p')!;
+    expect(p.ring).toEqual(ring);
+    expect(p).not.toHaveProperty('offer');
+    expect(badMeetings(r.streets.map((s, i) => ({ id: String(i), points: s.points, shape: filletPolyline([...s.points], s.corner ?? 0), width: rowWidth(rules, s.roadClass)! })), junctionAngle(rules))).toEqual([]);
+  });
+
 
   it('squares a block to the grid with its middle and size kept', () => {
     const site = polygon([pt(0, 0), pt(400, 0), pt(400, 300), pt(0, 300)]), block = polygon([pt(150, 120), pt(230, 110), pt(240, 180), pt(170, 200)]);

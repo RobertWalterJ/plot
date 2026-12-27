@@ -21,15 +21,24 @@ Every stage keeps the existing street styles, lot generation, checks and enginee
 
 ## Capabilities to restore and hold
 
-Measured in December 2026 by running the same public test sites through earlier versions and today's. The lots cut on a given set of streets are the same as at the best earlier version. The street layouts are not.
+Measured in December 2026 by running the same public test sites through earlier versions and today's. The lots cut on a given set of streets are the same as at the best earlier version. The street layouts were not, and two causes were found and put right on 2026-12-27. A few layouts are now held to ranges (`test/app/reference-cases.test.ts`).
 
-| Item | What was found | Next |
+| Item | What was found | State |
 |---|---|---|
-| Grid on a large irregular site (`large-site`, Grid) | 1,040 lots at `a8eccdc`, 854 today. The layout that runs with the long side of the site is still drawn, but the step that squares its street ends (`metSquare`) stops after six repairs, and each poor intersection left counts for more than any gain in lots, so a plainer grid wins. | Let the repair finish, and have it keep the rows at one depth as it moves street ends. A trial of the first part alone gives 938 lots with no poor intersection. |
-| Curvilinear on the same site | 757 lots and 0.93 ha unused at `55a0c84`; 746 lots and 1.56 ha unused since `769a40b`. | Find which of that version's street changes leaves the land along the edge. |
-| Even row depth with rear lanes on | The search for one lot depth across the site is skipped in Grid when lanes are on, as it always was. | Search at lane depths too. |
-| Even row depth in the curvilinear style | Never had it. | Try rows of one depth between the loops, as one more candidate. |
-| Regression checks | None of the site checks held the large grid result. | Hold a few public sites to ranges for lots, unused land, even depth, poor intersections and street length per lot, not to exact shapes. |
+| Grid on a large irregular site (`large-site`, Grid) | 1,040 lots at `a8eccdc` with 16 bad meetings by today's rule; 854 with none after street ends were put right by aiming the whole street, which reshaped the rows. | Ends now bend on their last stretch only: 996 lots in about a quarter of the time. The earlier way still runs beside it, and its layout stays unless the other is clearly better, so smaller sites keep the layouts they had. |
+| Curvilinear on the same site | A through street into far land, added at `769a40b`, left more land unused. | It now has to score better than the layout without it. The streets of `55a0c84` come back, with less land unused than then. |
+| Deep lots in the curvilinear style on large sites | Lots there average about 43 m deep against a 32 m target. Holding side streets to blocks near the target depth was tried and gained nothing: 739 lots against 737, with more land unused. The depth comes from the shapes of the blocks, not from the spacing alone. | Open. Needs its own study before anything is changed. |
+| Curvilinear streets round land kept open | On invented sites of 10 and 22 ha with a piece kept open, the curvilinear style lays 2 to 8 streets and leaves a third to a half of the land more than a row and a half from any street. The grid reaches nearly all of it. | Open: the side streets of this style are not found on a site with a hole in it. Next in this work. |
+| Even row depth with rear lanes on | The search for one lot depth across the site is skipped in Grid when lanes are on, as it always was. | Open. To be judged block by block, not as one depth for a whole site. |
+| Sample suburb grid | The layout with rows at one depth scores only a little better there and is not taken. It was tried: 206 lots against 201 and tidier rows, but 0.3 km more street, two single-row blocks with through lots, a wedge of about 470 m2, and the civic site no longer beside the park. | Open. The score does not see through lots, wedges or where blocks will go. |
+| Streets widened after they are placed | Classes set by traffic can widen a street so that it crowds the next one: one 2 m overlap on the large grid, two on the Sample suburb as before. Putting ends right again after classing was tried and broke settled layouts, so it was taken out. | Open, with the same order problem noted for kept land (SPEC 6.16). |
+| Rear-lane grids | Street ends were not put right at all with lanes on. They are now: bad meetings on four invented sites went from 2, 0, 2 and 4 to 0, 0, 0 and 2. | Done. |
+| Time for the large curvilinear layout | Laying the site out with and without the street into far land takes about 73 s for its streets, against 18 s before. The layout kept is the slower one to find, as it was on 2026-12-25. | Open: judge the two more cheaply before laying both out in full. |
+| Curve table | Streets whose ends were bent are stored point by point, so the registered plan does not name their radii. | Open. |
+
+### Estimates that feed the layout
+
+The first count of homes, made before any street exists, sets the street classes and the size of the parks, and both change how many lots fit. On the large test site that count is about 1,100 homes against 850 to 1,000 lots built. Recorded for later: a better first estimate, or one bounded pass back from the lots to the classes and parks. Not part of the street work above.
 
 ## Neighbourhood structure
 

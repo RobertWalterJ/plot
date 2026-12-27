@@ -19,11 +19,11 @@
  * here is a search setting (named in HIERARCHY below), not a planning standard.
  */
 import type { SlopeChoice } from './presets.ts';
-import { badMeetings } from './streetMeetings.ts';
+import { badMeetings, MEET } from './streetMeetings.ts';
 import { slopeCost, streetGrade } from './streetGrade.ts';
 import { classByTraffic, type StreetLoad, type StreetTraffic } from './streetClasses.ts';
 import { isLarge, mergeCells, placeBlocks, type BlockAsk, type BlockSite, type PlacedBlock } from './blocks.ts';
-import { bounds, bufferLine, difference, intersection, labelPoint, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { bounds, bufferLine, closestOnSegment, difference, intersection, labelPoint, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { fillet, filletPolyline, sampleAlignment } from '../geometry/alignment.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
 import type { Centreline } from '../generators/roads/index.ts';
@@ -104,6 +104,8 @@ export interface StreetLayout extends Proposal {
   /** The traffic the classes were set from, and the streets before any was changed by it. */
   traffic?: StreetTraffic;
   plain?: Centreline[];
+  /** What the search made of this network (networkWorth, less its bad meetings), where it compared several. */
+  worth?: number;
   /** Blocks placed for the brief, cut out before the streets. */
   blocks?: PlacedBlock[];
   /** Blocks asked for that found no room. */
@@ -120,10 +122,16 @@ export interface StreetLayout extends Proposal {
 export const HIERARCHY = {
   /** What a bad meeting of two streets costs, in metres of lot frontage: more than any gain in lots, so a layout without one is kept where there is one. */
   meeting: 2000,
-  /** How far the end of a grid street may move along the street round the edge to meet it well (street widths), how many are put right, and the most it bends there (radians). */
+  /** How far the end of a grid street may move along the street round the edge to meet it well (street widths), and the most it bends there (radians). */
   endReach: 3,
-  endRounds: 6,
   endTurn: (60 * Math.PI) / 180,
+  /** Moves the earlier way of putting street ends right may make, and how many of the best layouts of a large site it is tried on. */
+  reaimRounds: 6,
+  reaimBest: 2,
+  /** The layout from the earlier way stays unless the other is worth more by this share of its street length (m of frontage per m of street). */
+  steady: 0.05,
+  /** A drawn curve is kept to within this of its line where its points are thinned (m). */
+  thin: 0.05,
   /** The most blocks a grid is set by. */
   frames: 4,
   /** A corner of a street round a block sharper than this is cut off (radians off straight). */
@@ -423,12 +431,23 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
       }
     } else {
       const line = (got?.r.plain ?? got?.r.centrelines)?.find((c) => c.roadClass === input.collector.roadClass);
-      const main = mainStreets(base, 1)[0] ?? (line ? [spinePlaced(line, input)] : null);
-      if (!main) return { r: proposeStreetLayout(input), placed, missed: [...first, ...rest] };
-      const streets = main.map((m) => ({ line: m.shape, width: m.width, main: true }));
-      const big = placeBlocks({ site, streets, entries, free: difference([site], union(main.flatMap((m) => bufferLine(m.shape, m.width / 2)))), parks: reserved, lotDepth: d, ...lowOf(input) }, first);
-      placed.push(...big.placed); missed.push(...big.missed);
-      r = proposeStreetLayout({ ...input, ...(placed.length ? { main, placed: placed.map((b) => b.polygon), lined: placed.filter((b) => (asks.some((a) => a.item === b.item && a.core) && OPEN_USES.includes(b.use)) || b.use === 'school').map((b) => b.polygon) } : {}) });
+      const lone = mainStreets(base, 1)[0], deep = lone ? intoDeepLand(base, lone) : null;
+      if (!lone && !line) return { r: proposeStreetLayout(input), placed, missed: [...first, ...rest] };
+      const withMain = (main: Placed[]) => {
+        const streets = main.map((m) => ({ line: m.shape, width: m.width, main: true }));
+        const big = placeBlocks({ site, streets, entries, free: difference([site], union(main.flatMap((m) => bufferLine(m.shape, m.width / 2)))), parks: reserved, lotDepth: d, ...lowOf(input) }, first);
+        const laid = proposeStreetLayout({ ...input, ...(big.placed.length ? { main, placed: big.placed.map((b) => b.polygon), lined: big.placed.filter((b) => (asks.some((a) => a.item === b.item && a.core) && OPEN_USES.includes(b.use)) || b.use === 'school').map((b) => b.polygon) } : {}) });
+        return { big, laid };
+      };
+      // A street into land far from the main streets (intoDeepLand) has to earn its place: the site is laid out with it
+      // and without it, and it stays only where no more blocks are left without room and the network is worth more.
+      let pick = withMain(deep ?? lone ?? [spinePlaced(line!, input)]);
+      if (deep && lone && deep.length > lone.length) {
+        const bare = withMain(lone);
+        if (bare.big.missed.length < pick.big.missed.length || (bare.big.missed.length === pick.big.missed.length && (bare.laid.worth ?? -Infinity) > (pick.laid.worth ?? -Infinity))) pick = bare;
+      }
+      placed.push(...pick.big.placed); missed.push(...pick.big.missed);
+      r = pick.laid;
     }
     const small = placeBlocks(between(r, placed), rest);
     return { r, placed: [...placed, ...small.placed], missed: [...missed, ...small.missed] };
@@ -569,7 +588,10 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   };
   // The main streets come first, from the access points (mainStreets.ts). Swaying through streets that suit the depth of
   // the land compete with them where they too enter square and every other point joins them square.
-  const options: { streets: Placed[]; notes: string[] }[] = (input.main ? [[...input.main]] : mainStreets(base, half(HIERARCHY.mainOptions))).map((streets) => ({ streets, notes: [] }));
+  // Land farther from every main street than side streets reach takes a through street of its own (intoDeepLand). The
+  // option keeps its streets without it as well, so that the addition has to earn its place below.
+  const withDeep = (streets: Placed[], notes: string[]) => { const deep = intoDeepLand(base, streets); return { streets: deep, notes, ...(deep.length > streets.length ? { plain: streets } : {}) }; };
+  const options: { streets: Placed[]; notes: string[]; plain?: Placed[] }[] = input.main ? [{ streets: [...input.main], notes: [] }] : mainStreets(base, half(HIERARCHY.mainOptions)).map((streets) => withDeep(streets, []));
   if (!input.main) for (const offsets of collectorOffsets({ ...base, bendSpacing: bendSpacing(base), bands: { maxLotDepth: Math.max(input.lotDepth, input.maxLotDepth ?? input.lotDepth) } }, half(HIERARCHY.collectorOptions))) {
     const col = proposeCollector({ site, collector: input.collector, bendSpacing: bendSpacing(base), sway: input.sway, offsets, accessPoints: input.accessPoints, court: courtEndOf(input) });
     if (!col.centrelines[0]) continue;
@@ -579,7 +601,7 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
     L.push(spine);
     const missed = joinEntries(L, entries);
     if (missed && options.length) continue;
-    options.push({ streets: intoDeepLand(base, [...L.placed]), notes: col.notes });
+    options.push(withDeep([...L.placed], col.notes));
   }
   // The busier outside roads are joined by the main street wherever any option does it (SPEC 4.4).
   const taken = options.map((o) => (input.clear?.length ? Math.round(totalArea(intersection(o.streets.flatMap((p) => bufferLine(p.shape, p.width / 2)), input.clear))) : 0)), off = Math.min(...taken);
@@ -616,6 +638,14 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   const spare = input.lotDepth ** 2 * SEARCH.minPiece, landLeft = () => laid.every((x) => x.unserved > spare);
   for (const o of usable) layOut(o, true);
   if (large) finishBest(0, HIERARCHY.finished);
+  // The best option is laid out again without its street into the far land, and the better of the two is kept.
+  const lead = laid.reduce<Laid | null>((b, x) => (!b || x.worth > b.worth ? x : b), null), led = usable.find((o) => o.streets === lead?.streets);
+  if (led?.plain) {
+    const from = laid.length, bare = { streets: led.plain, notes: led.notes };
+    usable.push(bare);
+    layOut(bare, true);
+    if (large) finishBest(from, 1);
+  }
   if (landLeft()) {
     const from = laid.length, best = laid.reduce<Laid | null>((b, x) => (!b || x.worth > b.worth ? x : b), null);
     for (const o of large ? usable.filter((o) => o.streets === best?.streets) : usable) if (landLeft()) {
@@ -653,7 +683,7 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   const centrelines = renumber(bound.centrelines);
   const notes = [...best.notes, ...bound.notes];
   if (centrelines.length === 1) notes.push('Only the through street fit: the site is too narrow for crescents or courts at this lot depth.');
-  return { centrelines, notes, openSpace: [...openSpace, ...best.open.map((p) => ({ polygon: p, use: 'park' as const }))], tiers: best.tiers };
+  return { centrelines, notes, openSpace: [...openSpace, ...best.open.map((p) => ({ polygon: p, use: 'park' as const }))], tiers: best.tiers, worth: best.worth };
 }
 
 /** What the bad meetings of a network cost (SPEC 6.4). */
@@ -1010,8 +1040,9 @@ interface GridWay { depth?: number; along?: 'low' | 'high'; /** Set the streets 
  */
 export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const own = layGrid(input);
-  // Lanes set the depth of the rows themselves.
-  if (!own.centrelines.length || input.lanes) return own;
+  if (!own.centrelines.length) return own;
+  // Lanes set the depth of the rows themselves. Street ends are still put right, which is never worse than leaving them.
+  if (input.lanes) return metSquare(own, input);
   const g = input.grid!, d = input.lotDepth, w = input.local.width, site = developable(input.site, input.reserved ?? []), a = gridBearing(site, g, input.accessPoints);
   const most = Math.max(d, input.maxLotDepth ?? d), ring = site.outer.map((q) => rotatePt(q, -a)), b = bounds(ring);
   // Clear across the site at a few places, less the ragged ends.
@@ -1033,12 +1064,25 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
     const free = difference([site], L.placed.flatMap((p) => bufferLine(p.shape, p.width / 2))), half = (d * (1 - SEARCH.squeeze)) / 2;
     return plain - (2 * Math.max(0, totalArea(free) - totalArea(intersection(offset(offset(free, -half), half), free)))) / d;
   };
-  const fit = (given: StreetLayout) => { const r = metSquare(given, input); return input.trim ? trimmed(r, input, worth) : { r, worth: worth(r) }; };
-  let best = fit(own);
+  const scored = (r: StreetLayout) => (input.trim ? trimmed(r, input, worth) : { r, worth: worth(r) });
+  type Scored = ReturnType<typeof scored>;
+  // Street ends are put right two ways (metSquare, and the earlier reaimed). Each way keeps its own best layout, and the
+  // earlier way's stays unless the other is clearly better: by more than a share of the street length, in lot frontage.
+  // On a large site the earlier way is slow, so it is tried on the best few layouts only.
+  const large = totalArea([site]) > HIERARCHY.largeSite, given = new Map<StreetLayout, StreetLayout>();
+  const better = (a: Scored | null, b: Scored) => (!a || b.worth > a.worth + 1e-6 ? b : a);
+  let bent: Scored | null = null, aimed: Scored | null = null;
+  const tried: Scored[] = [];
+  const take = (r: StreetLayout) => { const v = scored(metSquare(r, input)); given.set(v.r, r); tried.push(v); bent = better(bent, v); if (!large) aimed = better(aimed, scored(reaimed(r, input))); };
+  take(own);
   // No street runs through a park or a block the grid was asked to leave alone.
   const core = offset(input.reserved ?? [], -w / 4), enters = (r: StreetLayout) => core.length > 0 && r.centrelines.some((c) => totalArea(intersection(bufferLine(filletPolyline(c.points, c.corner ?? 0), 0.5), core)) > 1);
-  for (const way of ways) { const r = layGrid(input, way); if (!r.centrelines.length || enters(r)) continue; const v = fit(r); if (v.worth > best.worth + 1e-6) best = v; }
-  return best.r;
+  for (const way of ways) { const r = layGrid(input, way); if (r.centrelines.length && !enters(r)) take(r); }
+  if (large) for (const v of [...tried].sort((x, y) => y.worth - x.worth).slice(0, HIERARCHY.reaimBest)) aimed = better(aimed, scored(reaimed(given.get(v.r)!, input)));
+  const first = bent as Scored | null, second = aimed as Scored | null;
+  if (!second) return first!.r;
+  const margin = HIERARCHY.steady * second.r.centrelines.reduce((n, c) => n + lineLength(shapeOf(c)), 0);
+  return first && first.worth > second.worth + margin ? first.r : second.r;
 }
 
 const shapes = new WeakMap<Centreline, Pt[]>();
@@ -1058,20 +1102,83 @@ export function withRadius<T extends Centreline>(c: T, input: Pick<StreetLayoutI
 }
 
 /** The bad meetings of a layout's streets. */
-function meetingsOf(centrelines: readonly Centreline[], input: StreetLayoutInput) {
-  return badMeetings(centrelines.map((c) => ({ id: c.id, shape: shapeOf(c), points: c.points, width: (c.roadClass === input.collector.roadClass ? input.collector : input.local).width })), input.minAngle);
+function meetingsOf(centrelines: readonly Centreline[], input: StreetLayoutInput, widthOf: (c: Centreline) => number = (c) => (c.roadClass === input.collector.roadClass ? input.collector : input.local).width) {
+  return badMeetings(centrelines.map((c) => ({ id: c.id, shape: shapeOf(c), points: c.points, width: widthOf(c) })), input.minAngle);
 }
 
 /**
  * The grid with the ends of its streets put right where they meet the street round the edge badly. Such an end moves
- * along that street, to line up with a way in where one is near, and the street bends to meet it square. A move is kept
- * only where it leaves fewer bad meetings and every street that joined still joins.
+ * along that street and bends to meet it square. Only the last stretch of the street changes: the rest keeps its line,
+ * so the rows of lots beside it keep their depth. One curve is used where one can do it, and two where it cannot. A move is kept only where it leaves fewer bad meetings and every
+ * street that joined still joins, so the work ends, and what is kept is never worse than what it started from. Of the
+ * places an end may go, the nearest is taken, less what the move would cost in lots where it leaves less than two rows
+ * between street ends.
  */
 function metSquare(r: StreetLayout, input: StreetLayoutInput): StreetLayout {
+  const w = input.local.width, reach = HIERARCHY.endReach * w, radius = input.local.minRadius, rows = 2 * input.lotDepth * (1 - SEARCH.squeeze) + w, wide = Math.max(w, input.collector.width, input.link?.width ?? 0);
+  let all = r.centrelines, bad = meetingsOf(all, input);
+  const inner = (c: Centreline) => c.id.startsWith('G') && !(input.accessPoints ?? []).some((q) => distToLine(q.at, c.points) < NETWORK.join);
+  for (let moved = true; moved && bad.length;) {
+    moved = false;
+    for (const id of [...new Set(bad.flatMap((b) => b.ids))]) for (const last of [true, false]) {
+      const c = all.find((x) => x.id === id);
+      if (!c || !inner(c) || !bad.length) continue;
+      const drawn = shapeOf(c), shape = last ? drawn : [...drawn].reverse(), tip = shape[shape.length - 1]!;
+      if (!bad.some((b) => b.ids.includes(c.id) && len(sub(b.at, tip)) < reach)) continue;
+      const others = all.filter((x) => x !== c), edges = others.filter((x) => x.id.startsWith('P'));
+      // The ends of the other streets, each with a point a little way back along its street.
+      const tips = others.flatMap((x) => { const l = shapeOf(x), n = lineLength(l); return [{ at: l[0]!, back: alongLine(l, Math.min(w, n / 2)).at }, { at: l[l.length - 1]!, back: alongLine(l, Math.max(n - w, n / 2)).at }]; });
+      const held = tips.map((e) => e.at).filter((q) => len(sub(q, tip)) > NETWORK.join && distToLine(q, drawn) < NETWORK.join);
+      // Other street ends on the street round the edge: the blocks between them and this one.
+      const stands = tips.filter((e) => edges.some((x) => distToLine(e.at, shapeOf(x)) < NETWORK.join)), gap = (q: Pt) => Math.min(rows, ...stands.map((e) => len(sub(e.at, q))));
+      const own = alongLine(shape, Math.max(lineLength(shape) - w, 0)).at, sideOf = (q: Pt, at: Pt, u: Pt) => Math.sign(u.x * (q.y - at.y) - u.y * (q.x - at.x));
+      const feet = edges.flatMap((e) => e.points.slice(1).flatMap((q, i) => {
+        const p = e.points[i]!, long = len(sub(q, p)), u = unit(sub(q, p));
+        // Across from a street that comes in from the other side, the two line up. One on this side would share its end.
+        return [...stands.filter((j) => distToLine(j.at, [p, q]) < NETWORK.join && sideOf(j.back, j.at, u) * sideOf(own, j.at, u) < 0).map((j) => ({ at: j.at, u })), ...Array.from({ length: Math.floor(long / HIERARCHY.station) + 1 }, (_, k) => ({ at: add(p, u, k * HIERARCHY.station), u }))];
+      })).filter((f) => len(sub(f.at, tip)) < reach)
+        // Not a street's width out of line with another street end, whatever class the streets are given later.
+        .filter((f) => !stands.some((e) => { const g = len(sub(e.at, f.at)); return (g > 1e-6 || sideOf(e.back, e.at, f.u) * sideOf(own, e.at, f.u) >= 0) && g < wide + MEET.slack; }));
+      let best: { all: Centreline[]; bad: typeof bad; cost: number } | null = null;
+      const tryLine = (f: (typeof feet)[number], line: { points: Pt[]; corner: number; turn: number }) => {
+        const { bend: _b, ...plain } = c, movedTo: Centreline = { ...plain, points: last ? line.points : [...line.points].reverse(), corner: line.corner };
+        const now = shapeOf(movedTo);
+        if (held.some((q) => distToLine(q, now) >= NETWORK.join)) return;
+        const next = all.map((x) => (x === c ? movedTo : x)), left = meetingsOf(next, input);
+        const cost = left.length * 1000 + len(sub(f.at, tip)) + radius * line.turn + 2 * Math.max(0, gap(tip) - gap(f.at));
+        if (left.length < bad.length && (!best || cost < best.cost)) best = { all: next, bad: left, cost };
+      };
+      const bent = (twice: boolean) => { for (const f of feet) { const line = endBent(c.points.length === 2 ? shape : null, shape, f.at, f.u, w, radius, reach, twice); if (line) tryLine(f, line); } };
+      bent(false);
+      // Where the end cannot be put right on its own, the street is aimed at the new place from farther back, as a last resort.
+      if (!best) {
+        const pts = last ? [...c.points] : [...c.points].reverse(), kept = [pts[0]!, ...pts.slice(1, -1).filter((q) => len(sub(q, tip)) > reach)], from = kept[kept.length - 1]!;
+        for (const f of feet) {
+          const side = f.u.x * (from.y - f.at.y) - f.u.y * (from.x - f.at.x) > 0 ? 1 : -1, n = pt(-f.u.y * side, f.u.x * side), d = unit(sub(f.at, from)), off = Math.acos(Math.min(1, Math.max(-1, -(d.x * n.x + d.y * n.y))));
+          if (off > HIERARCHY.endTurn) continue;
+          const straight = off <= SEARCH.maxTurn, bend = add(f.at, n, w + radius * Math.tan(off / 2));
+          if (!straight && len(sub(bend, from)) < w + radius * Math.tan(off / 2)) continue;
+          tryLine(f, { points: straight ? [...kept, f.at] : [...kept, bend, f.at], corner: straight ? c.corner ?? 0 : Math.max(c.corner ?? 0, radius), turn: off });
+        }
+      }
+      // Two curves, an S, only where nothing simpler does it.
+      if (!best) bent(true);
+      if (best) { ({ all, bad } = best); moved = true; }
+    }
+  }
+  return all === r.centrelines ? r : { ...r, centrelines: all };
+}
+
+/**
+ * The same repair, the earlier way: the end moves along the street round the edge and the whole street is aimed at the
+ * new place. It can change the rows beside the street along its length, so it is kept as a second way that has to score
+ * better than the first (proposeGridStyle), and stops after a set number of moves.
+ */
+function reaimed(r: StreetLayout, input: StreetLayoutInput): StreetLayout {
   const w = input.local.width, reach = HIERARCHY.endReach * w, radius = input.local.minRadius;
   let all = r.centrelines, bad = meetingsOf(all, input);
   const inner = (c: Centreline) => c.id.startsWith('G') && !(input.accessPoints ?? []).some((q) => distToLine(q.at, c.points) < NETWORK.join);
-  for (let round = 0; bad.length && round < HIERARCHY.endRounds; round++) {
+  for (let round = 0; bad.length && round < HIERARCHY.reaimRounds; round++) {
     const edges = all.filter((c) => c.id.startsWith('P')), joints = all.filter((c) => !c.id.startsWith('P') && !inner(c)).flatMap((c) => [c.points[0]!, c.points[c.points.length - 1]!]).filter((q) => edges.some((e) => distToLine(q, shapeOf(e)) < NETWORK.join));
     let best: { all: Centreline[]; bad: typeof bad; cost: number } | null = null;
     for (const c of all) if (inner(c) && bad.some((b) => b.ids.includes(c.id))) for (const last of [true, false]) {
@@ -1099,6 +1206,58 @@ function metSquare(r: StreetLayout, input: StreetLayoutInput): StreetLayout {
     ({ all, bad } = best);
   }
   return all === r.centrelines ? r : { ...r, centrelines: all };
+}
+
+/**
+ * A street's line with its end taken to `foot` on another street, meeting it square. The street keeps its own line up
+ * to where the bend begins. A straight street stays two straights and a curve of the given radius; one that curves
+ * already is kept as drawn, point by point.
+ */
+function endBent(straight: readonly Pt[] | null, shape: readonly Pt[], foot: Pt, u: Pt, w: number, radius: number, reach: number, twiceOnly: boolean): { points: Pt[]; corner: number; turn: number } | null {
+  const total = lineLength(shape), angle = (p: Pt, q: Pt) => Math.acos(Math.min(1, Math.max(-1, p.x * q.x + p.y * q.y)));
+  const head = (upTo: number) => { const out: Pt[] = []; let run = 0; for (let i = 0; i < shape.length && run < upTo - 1e-6; i++) { out.push(shape[i]!); if (i + 1 < shape.length) run += len(sub(shape[i + 1]!, shape[i]!)); } return thin(out, HIERARCHY.thin); };
+  let twice: { points: Pt[]; corner: number; turn: number } | null = null;
+  for (let back = w; back <= 2 * reach && back < total - w; back += HIERARCHY.station) {
+    const { at, dir } = alongLine(shape, total - back), side = u.x * (at.y - foot.y) - u.y * (at.x - foot.x) > 0 ? 1 : -1, n = pt(-u.y * side, u.x * side), square = pt(-n.x, -n.y);
+    const off = angle(dir, square), to = sub(foot, at), aim = unit(to);
+    if (off <= SEARCH.maxTurn) {
+      // Near enough square already: the last stretch runs straight to the foot.
+      if (angle(aim, dir) > SEARCH.maxTurn) continue;
+      if (twiceOnly) return null;
+      return straight ? { points: [straight[0]!, at, foot], corner: radius, turn: 0 } : { points: [...head(total - back), at, foot], corner: 0, turn: 0 };
+    }
+    // One curve: where the street's own line meets the square line from the foot is the corner it rounds.
+    const den = dir.x * n.y - dir.y * n.x, t = Math.abs(den) < 1e-9 ? -1 : (to.x * n.y - to.y * n.x) / den, m = Math.abs(den) < 1e-9 ? -1 : (to.x * dir.y - to.y * dir.x) / den, tangent = radius * Math.tan(off / 2);
+    if (off <= HIERARCHY.endTurn && t >= tangent && m >= tangent + w) {
+      if (twiceOnly) return null;
+      const corner = add(at, dir, t);
+      return straight ? { points: [straight[0]!, corner, foot], corner: radius, turn: 0 } : { points: [...head(total - back), ...filletPolyline([at, corner, foot], radius)], corner: 0, turn: 0 };
+    }
+    if (twice || !twiceOnly) continue;
+    // Two curves, where one cannot do it: the street turns aside first, then bends to meet the other square.
+    let last = angle(aim, square), bend = add(foot, n, w + radius * Math.tan(last / 2));
+    last = angle(unit(sub(bend, at)), square); bend = add(foot, n, w + radius * Math.tan(last / 2));
+    const leg = sub(bend, at), first = angle(dir, unit(leg)), lead = radius * Math.tan(first / 2);
+    if (last > HIERARCHY.endTurn || first > HIERARCHY.endTurn || len(leg) < lead + radius * Math.tan(last / 2) || total - back - lead < w) continue;
+    const from = alongLine(shape, total - back - lead).at;
+    twice = straight ? { points: [straight[0]!, at, bend, foot], corner: radius, turn: first } : { points: [...head(total - back - lead), ...filletPolyline([from, at, bend, foot], radius)], corner: 0, turn: first };
+  }
+  return twice;
+}
+
+/** A line with the points left out that lie within `tol` of the line through their neighbours. */
+function thin(line: readonly Pt[], tol: number): Pt[] {
+  if (line.length < 3) return [...line];
+  const keep = line.map(() => false);
+  keep[0] = keep[line.length - 1] = true;
+  const stack: [number, number][] = [[0, line.length - 1]];
+  while (stack.length) {
+    const [i, j] = stack.pop()!;
+    let worst = 0, k = -1;
+    for (let q = i + 1; q < j; q++) { const d = closestOnSegment(line[q]!, line[i]!, line[j]!).dist; if (d > worst) { worst = d; k = q; } }
+    if (k >= 0 && worst > tol) { keep[k] = true; stack.push([i, k], [k, j]); }
+  }
+  return line.filter((_, i) => keep[i]);
 }
 
 /**
