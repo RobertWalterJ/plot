@@ -3,13 +3,13 @@
  * street near it, beyond land kept open say, streets are added from the streets that face it. Every site is invented.
  */
 import { describe, expect, it } from 'vitest';
-import { difference, offset, polygon, polygonArea, pt, rect, totalArea, type Polygon } from '../../src/geometry/index.ts';
+import { bufferLine, difference, intersection, offset, polygon, polygonArea, pt, rect, totalArea, type Polygon } from '../../src/geometry/index.ts';
 import { filletPolyline } from '../../src/geometry/alignment.ts';
 import { defaultPresetIds, type Doc } from '../../src/app/docmodel.ts';
 import { curvedStreets, REACH } from '../../src/app/pattern.ts';
 import { loadCombined, roadClasses } from '../../src/app/rulesets.ts';
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE } from '../../src/app/sample.ts';
-import { servedShare } from '../../src/principles/curvilinear.ts';
+import { distToLine, servedShare } from '../../src/principles/curvilinear.ts';
 import { findPattern } from '../../src/principles/presets.ts';
 import { layoutStreets } from '../fabricChecks.ts';
 
@@ -61,4 +61,28 @@ describe('land the first streets leave out of reach', () => {
     expect(g.r.notes.some((n) => /out of reach/.test(n))).toBe(false);
     expect(totalArea(g.far) / 10_000).toBeLessThan(0.5);
   }, 120_000);
+});
+
+describe('no street runs over land kept open, whatever its shape', () => {
+  // Until 2026-12-27 a grid could cross land kept in the middle of a site, and a street drawn round a park could cross land kept beside it.
+  const shapes: Record<string, Polygon> = {
+    'a block in the middle': rect(224, 150.5, 336, 279.5), 'a block near one side': rect(168, 309.6, 392, 387), 'a long strip': rect(120, 180, 420, 230),
+    'a small piece': rect(100, 200, 160, 250), 'a piece by a corner': rect(400, 60, 500, 150), 'a wood': polygon([pt(150, 150), pt(260, 120), pt(330, 190), pt(280, 280), pt(170, 260)]),
+  };
+  const taken = (r: ReturnType<typeof lay>['r'], kept: Polygon) => totalArea(intersection(r.streets.flatMap((s) => bufferLine(filletPolyline([...s.points], s.corner ?? 0), 8.25)), [kept]));
+  for (const style of ['grid', 'hierarchy'] as const) for (const [name, kept] of Object.entries(shapes)) it(`${name}, ${style}`, () => {
+    const { r } = lay(SITE, WAYS, kept, style);
+    expect(r.streets.length).toBeGreaterThan(3);
+    expect(taken(r, kept)).toBeLessThan(0.5);
+  }, 60_000);
+  it('backs a row of lots onto the land where that lays out better, with no two streets side by side', () => {
+    const kept = shapes['a block in the middle']!, { r, far } = lay(SITE, WAYS, kept, 'grid'), lines = r.streets.map((s) => filletPolyline([...s.points], s.corner ?? 0));
+    // The nearest street stands a row of lots off, on every side.
+    const ring = [...kept.outer, kept.outer[0]!];
+    expect(Math.min(...lines.flat().map((q) => distToLine(q, ring)))).toBeGreaterThan(25);
+    expect(totalArea(far)).toBeLessThan(5000);
+    // Land between streets has room for lots: none of it is a strip under half a lot depth.
+    const free = difference([polygon(SITE)], [kept, ...lines.flatMap((l) => bufferLine(l, 8.25))]);
+    for (const p of free) if (polygonArea(p) > 200) expect(offset([p], -8).length).toBeGreaterThan(0);
+  }, 60_000);
 });

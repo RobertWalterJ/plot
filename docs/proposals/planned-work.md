@@ -53,6 +53,31 @@ Read from the code, to explain plans that pass their checks and still look unres
 | Land within reach of a street is not the same as land that takes lots. The two measures agree on the kept-land sites (4.7 ha out of reach, 3.8 ha unresolved) but differ on the large curvilinear site (4.1 ha against 0.8 ha). | Confirmed |
 | Unresolved land given another use. The review first said this never happens. It was wrong: a leftover piece of any size that had a street and enough width was made a park, 1.4 ha on one site. | Fixed: only small pieces are (SPEC 6.21), and the Results panel shows developable land with no lots or use. |
 
+### Can the engines carry a coherent plan? (controlled test, 2026-12-27)
+
+Two invented 22 ha sites with land kept open, same rules, ways in, housing mix targets and block programme. Streets and blocks were drawn by hand the way ordinary draft plans do it, and Plot cut the lots.
+
+| Site | Layout | Lots | Land in lots | No lots or use | Street |
+|---|---|---|---|---|---|
+| Land near one side | Drawn by hand | 406 | 14.1 ha | 0.10 ha | 3,663 m |
+| | Generated, grid | 320 | 12.8 ha | 1.12 ha | 3,732 m |
+| | Generated, curvilinear | 197 | 12.4 ha | 2.42 ha | see SPEC 6.20 |
+| Land in the middle | Drawn by hand | 373 | 14.2 ha | 0.07 ha | 3,966 m |
+| | Generated, grid | 354 | 13.3 ha | 0 | 4,104 m |
+
+Lot counts depend on how near each plan comes to the housing mix, so land in lots is the fairer figure.
+
+- **The lot engine carries a coherent plan.** No lot needed action on either hand-drawn plan.
+- **Candidates were missing.** No generated layout stood a row of lots off the kept land. Added for the grid.
+- **The score turned good layouts down.** Frontage counted for nothing just outside an even lot depth: blocks 53.5 m deep scored zero against a limit of 54.4 m. A hand-drawn plan of 373 lots scored below a generated one of 348. Graded on sites with kept land. Tried on every grid it gave 349 lots against 302 on one site and 189 against 201 on another, so it is not used there yet.
+- **What draft plans do** (four plans of 24 to 39 ha studied, three of them with a park, pond or natural land): streets stand one lot depth from an edge and two lot depths from each other; curves are corners, or follow a natural edge one lot depth off; loops are rounded rectangles; there is one cul-de-sac in the four; parks and ponds take the odd-shaped land beside natural land; larger blocks take a corner on the outside road.
+
+| Open | Next |
+|---|---|
+| The curvilinear style starts from a bending main street and hangs loops off it. The draft plans start from the edges. | Offer edge-led loops as another candidate of that style. To be agreed first. |
+| A strip 43 m deep between kept land and the site edge gets no street. A street against the kept land with one row of lots serves it. | One more candidate for the grid. |
+| The graded score on every grid. | Find why it fails on the Sample suburb: it passes over junctions made worse when streets are widened. |
+
 ### Estimates that feed the layout
 
 The first count of homes, made before any street exists, sets the street classes and the size of the parks, and both change how many lots fit. On the large test site that count is about 1,100 homes against 850 to 1,000 lots built. Recorded for later: a better first estimate, or one bounded pass back from the lots to the classes and parks. Not part of the street work above.

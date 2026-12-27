@@ -309,7 +309,7 @@ function meets(s: Sight, o: Placed) {
  * deepest lot. Frontage inside another street's right-of-way (at a junction) does not count.
  * Lot fabric follows this more closely than the share of land a street reaches. `most` holds it to a shallower lot.
  */
-export function goodFrontage(L: Layout, most?: number): number {
+export function goodFrontage(L: Layout, most?: number, graded = false): number {
   const { lotDepth: d, site } = L.input;
   const deep = Math.max(d, most ?? L.input.maxLotDepth ?? d);
   const lo = d * (1 - SEARCH.squeeze);
@@ -326,7 +326,12 @@ export function goodFrontage(L: Layout, most?: number): number {
         let street = cap, width = 0;
         for (const o of others) if (o.ray[q]! < street) { street = o.ray[q]!; width = o.width; }
         const ok = street < edge ? street - width / 2 >= 2 * lo && street - width / 2 <= 2 * deep : edge >= lo && edge <= deep;
-        if (ok) total += s.at[k]!.step;
+        if (!graded || ok) { if (ok) total += s.at[k]!.step; continue; }
+        // Graded: lots are cut at depths a little past these too, so frontage there counts for less, not for nothing. A row
+        // between two streets too close for two rows stands on one of them only.
+        const row = street < edge ? (street - width / 2) / 2 : edge, top = Math.max(deep, L.input.maxLotDepth ?? deep), low = d * (1 - 2 * SEARCH.squeeze);
+        const part = row < lo ? (row - low) / (lo - low) : row <= top ? 1 - (0.5 * (row - deep)) / Math.max(1e-6, top - deep) : 0;
+        total += s.at[k]!.step * Math.max(0, part, street < edge && 2 * row >= lo && 2 * row <= top ? 0.5 : 0);
       }
     }
   });
@@ -802,7 +807,7 @@ function parkFrontage(L: Layout, park: Polygon) {
     for (let j = 0; j < k; j++) dense.push(pt(a.x + ((b.x - a.x) * j) / k, a.y + ((b.y - a.y) * j) / k));
   }
   // Measured from the site edge, not from the park itself (a hole in the developable site).
-  const ok = dense.map((q) => inside(input.site.outer, q, w / 2 + input.lotDepth * (1 - SEARCH.squeeze)) && !rows.some((r) => pointInPolygon(q, r)));
+  const ok = dense.map((q) => inside(input.site.outer, q, w / 2 + input.lotDepth * (1 - SEARCH.squeeze)) && !(input.clear ?? []).some((c) => pointInPolygon(q, c) || distToLine(q, [...c.outer, c.outer[0]!]) < w / 2) && !rows.some((r) => pointInPolygon(q, r)));
   if (ok.every(Boolean)) {
     // A park on its own: open the ring where it is nearest a street and join it there.
     let k0 = 0, bestD = Infinity, pi0 = 0;
@@ -1108,7 +1113,7 @@ function onGround(input: StreetLayoutInput, lay: (input: StreetLayoutInput) => S
 }
 
 /** How the grid is laid: one lot depth for the whole site, and the site's edge its long streets run parallel to (else straight at the bearing). */
-interface GridWay { depth?: number; along?: 'low' | 'high'; /** Set the streets by the blocks inside the site: a street along each side, square to the grid. */ frame?: boolean }
+interface GridWay { depth?: number; along?: 'low' | 'high'; /** Set the streets by the blocks inside the site: a street along each side, square to the grid. */ frame?: boolean; /** Keep a row of lots between the streets and land kept open, as lots back onto it, instead of a street along its edge. */ back?: boolean }
 
 /**
  * The grid style (SPEC 6.1): the street pattern is worked out from the lot. One lot depth is found that divides the site
@@ -1131,13 +1136,15 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
     return [n - 1, n, n + 1].filter((k) => k >= 1).map((k) => (span - (k + 1) * w) / (2 * k + 2));
   }).filter((x) => x >= d * (1 - SEARCH.squeeze) && x <= Math.min(most, d * (1 + SEARCH.squeeze))).map((x) => Math.round(x * 100) / 100))];
   const framed = !input.ragged && site.holes.length > 0 && site.holes.length <= HIERARCHY.frames;
-  const ways: GridWay[] = [...depths, d].flatMap((depth) => [{ depth }, ...(framed ? [{ depth, frame: true }] : []), ...(typeof g.orientation === 'number' ? [] : [{ depth, along: 'low' as const }, { depth, along: 'high' as const }])]);
+  const backs = !!input.clear?.length && site.holes.length > 0 && site.holes.length <= HIERARCHY.frames;
+  const ways: GridWay[] = [...depths, d].flatMap((depth) => [{ depth }, ...(framed ? [{ depth, frame: true }] : []), ...(backs ? [{ depth, back: true }, { depth, back: true, frame: true }] : []), ...(typeof g.orientation === 'number' ? [] : [{ depth, along: 'low' as const }, { depth, along: 'high' as const }])]);
+  // Beside land kept open the rows seldom divide evenly, so frontage just past the even depths is graded (SPEC 6.16).
   const worth = (r: StreetLayout) => {
     const L = new Layout({ ...input, site });
     for (const c of r.centrelines) L.push(spinePlaced(c, { collector: c.roadClass === input.collector.roadClass ? input.collector : input.local, bulbRadius: input.bulbRadius }));
     // Streets that run into each other away from an intersection, or turn back on themselves, cost more than the lots they bring.
     const bad = meetingCost(L, input.minAngle);
-    const plain = goodFrontage(L, input.trim ? most : d * (1 + SEARCH.squeeze)) - HIERARCHY.frontageCost * L.length() - totalArea(L.unserved()) / d - bad;
+    const plain = goodFrontage(L, input.trim ? most : d * (1 + SEARCH.squeeze), !!input.clear?.length) - HIERARCHY.frontageCost * L.length() - totalArea(L.unserved()) / d - bad;
     if (!input.trim) return plain;
     // Land between streets too thin for a row of lots costs what it would have held on both sides.
     const free = difference([site], L.placed.flatMap((p) => bufferLine(p.shape, p.width / 2))), half = (d * (1 - SEARCH.squeeze)) / 2;
@@ -1153,10 +1160,12 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   let bent: Scored | null = null, aimed: Scored | null = null;
   const tried: Scored[] = [];
   const take = (r: StreetLayout) => { const v = scored(metSquare(r, input)); given.set(v.r, r); tried.push(v); bent = better(bent, v); if (!large) aimed = better(aimed, scored(reaimed(r, input))); };
-  take(own);
-  // No street runs through a park or a block the grid was asked to leave alone.
-  const core = offset(input.reserved ?? [], -w / 4), enters = (r: StreetLayout) => core.length > 0 && r.centrelines.some((c) => totalArea(intersection(bufferLine(filletPolyline(c.points, c.corner ?? 0), 0.5), core)) > 1);
+  // No street runs through a park, a block or land kept open.
+  const core = [...offset(input.reserved ?? [], -w / 4), ...(input.clear ?? [])], enters = (r: StreetLayout) => core.length > 0 && r.centrelines.some((c) => totalArea(intersection(bufferLine(filletPolyline(c.points, c.corner ?? 0), 0.5), core)) > 1);
+  if (!enters(own)) take(own);
   for (const way of ways) { const r = layGrid(input, way); if (r.centrelines.length && !enters(r)) take(r); }
+  // Where every grid does, the plain one stands, and the plan says what its streets take.
+  if (!tried.length) take(own);
   if (large) for (const v of [...tried].sort((x, y) => y.worth - x.worth).slice(0, HIERARCHY.reaimBest)) aimed = better(aimed, scored(reaimed(given.get(v.r)!, input)));
   const first = bent as Scored | null, second = aimed as Scored | null;
   if (!second) return first!.r;
@@ -1448,7 +1457,7 @@ function layGrid(given: StreetLayoutInput, way: GridWay = {}): StreetLayout {
   const outerOnly = polygon(site.outer);
   // A creek or a wood has a ragged edge: a street along it keeps its distance in smooth lines, not round every notch.
   const ease = input.ragged ? d * HIERARCHY.ease : HIERARCHY.simplify;
-  const inset = input.ragged ? offset(offsetRound([outerOnly], -(1.5 * d + w / 2), 0.5), d / 2) : offset([outerOnly], -(d + w / 2)), holes = site.holes.map((h) => polygon(h)), edge = w / 2 + (input.edgeOff ?? 0);
+  const inset = input.ragged ? offset(offsetRound([outerOnly], -(1.5 * d + w / 2), 0.5), d / 2) : offset([outerOnly], -(d + w / 2)), holes = site.holes.map((h) => polygon(h)), edge = w / 2 + (input.edgeOff ?? 0) + (way.back ? d : 0);
   // Land cut out near the edge, where the perimeter would run through it: the perimeter turns in along its side instead.
   const cutting = holes.filter((h) => { const wide = offset([h], edge); return totalArea(intersection(wide, inset)) > 0 && totalArea(difference(wide, inset)) > 0; });
   const ring = (cutting.length ? difference(inset, offset(cutting, edge)) : inset).sort((x, y) => polygonArea(y) - polygonArea(x))[0];

@@ -59,8 +59,10 @@ describe('no-build land', () => {
     expect(g.holes.length).toBe(2);
   });
   it('takes no rounded street corner either', () => {
-    const area = rect(X * 0.4, Y * 0.4, X * 0.6, Y * 0.62), r = lay('grid', [area]), rules = loadRuleset(readJson('rulesets/toronto-dips/local-streets.json'));
-    const over = (keepOut: Polygon[]) => totalArea(intersection(generateRoads({ site, centrelines: r.centrelines, rules, exclusions: [area], keepOut }).row, [area]));
+    // Two streets drawn right along the land, meeting at its corner. (The grid laid out here did that until 2026-12-27; it now stays a row of lots off.)
+    const area = rect(X * 0.4, Y * 0.4, X * 0.6, Y * 0.62), rules = loadRuleset(readJson('rulesets/toronto-dips/local-streets.json')), half = 16.5 / 2;
+    const centrelines = [{ id: 'a', points: [pt(0, Y * 0.4 - half), pt(X, Y * 0.4 - half)], roadClass: 'minor-local' }, { id: 'b', points: [pt(X * 0.4 - half, 0), pt(X * 0.4 - half, Y)], roadClass: 'minor-local' }];
+    const over = (keepOut: Polygon[]) => totalArea(intersection(generateRoads({ site, centrelines, rules, exclusions: [area], keepOut }).row, [area]));
     expect(over([])).toBeGreaterThan(1);
     expect(over([area])).toBeLessThan(0.01);
   }, 60_000);
