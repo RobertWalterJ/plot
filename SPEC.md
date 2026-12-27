@@ -741,7 +741,7 @@ From the sample of 30 public draft plans (`research/plan-conventions.md`). The n
 
 ## 14. Build plan (phases for Claude Code)
 
-Work asked for and not built that has no phase of its own is listed in `docs/proposals/planned-work.md`.
+Work asked for and not built that has no phase of its own is listed in `docs/proposals/planned-work.md`, with the current order of work. That order fits the neighbourhood work, the estimates and the interface between the phases below. It does not remove any of them.
 
 Each phase ends with something usable. Do not start a phase until the previous one's acceptance criteria pass.
 

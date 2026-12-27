@@ -2,17 +2,39 @@
 
 Kept so that nothing asked for is lost between working sessions. SPEC section 14 gives the order of the main phases; this list holds the rest. An item leaves the list when SPEC describes it as built. Nothing here is a promise of a date.
 
+## Order of work
+
+Set in December 2026 after reading every request, review and source document again. Each stage ends with something to look at. Work marked "go-ahead" is shown as a short proposal first.
+
+| Stage | What | Why here |
+|---|---|---|
+| 1. Finish the neighbourhood layout | Links between parks; rows sized to a fixed block; project checks inside the app; changing one part only | The largest gaps between a planner's concept and what Plot draws. They use the lanes, walkways and blocks already built. |
+| 2. Correct the estimates | The items under "Estimates" below | Small, and they affect numbers people already read |
+| 3. Carry the whole brief (go-ahead for each) | Heart as a set; block with a program; main street character; coach houses and garden suites; more house forms; accepted phases held and each phase tested on its own | Each adds something new to the record of a project |
+| 4. A clearer interface | Brief before layout, selection trail, issue groups, map views, then the wording and clutter pass | After stage 3, so new controls are placed once. Issue groups may come earlier, with the project checks. |
+| 5. Dragging and speed | Phase 15, with live results and undo; a large site in less time | The aim is a tool worked by dragging. Changing one part only (stage 1) is its base. |
+| 6. Rules by municipality | Setbacks in layers; the missing apartment and mixed-use zones; block zoning and a zoning amendment plan (Phase 7d) | Needs source checks and answers from the person |
+| 7. The rest of the plan | Parks program and sports fields, walking and cycling detail, starting points from other movements, building types and offices, costs, then Phases 8 to 12 and 18 | Order as in SPEC section 14 |
+| 8. Last pass | Wording, clarity and accessibility before release | |
+
+Every stage keeps the existing street styles, lot generation, checks and engineering tools.
+
 ## Neighbourhood structure
 
 | Item | What it means | Today |
 |---|---|---|
 | Neighbourhood heart as a set | A park, the denser block across from it and the street between them, placed and moved together | Placed one at a time |
 | Block with a program | A large mixed block that holds a list of uses and sizes, with an internal street, and reports which uses found room | One mixed-use block with homes and shop floor |
-| Links between parks | Lanes that line up across a street and carry on as walkways, so parks and trails join without using local streets | The green route joins parks by streets and paths. Lanes are not lined up for it. |
+| Links between parks | Landscaped links that join each park to the next and to the trails. Lanes line up across a street and carry on as walkways through the outer rows, crossing each main street at one marked place. | The green route joins parks by streets and paths. Lanes are not lined up for it. |
 | Rows sized to a fixed block | Lot rows beside a fixed block take a depth that fits it, so less land is left | The leftover land is reported as a fault of the rows |
-| Coach houses | A small home over a lane garage, counted apart, where the municipality allows it | Lane garages only |
+| Each side of the site in more detail | Front, cars and walking links chosen apart for a side, or for part of one | One choice for a whole side: back onto it, face it with cars from a rear lane, or a street beside it |
+| Coach houses and garden suites | A small second home on a lot, over a lane garage or in a rear yard without a lane, counted apart, where the municipality allows it | Lane garages only |
+| House forms | Bungalows, including barrier-free ones, and a ground floor work space in a street townhouse, each with its own share of the mix | Detached, semi-detached and townhouse forms. Live-work homes in main street buildings. |
+| Main street character | A main street, or a stretch of it, set to attached homes and low-rise buildings with shops at one end | Shops and mixed-use blocks take main street land. House lots are not steered by type. |
+| Uneven street edges | A boulevard with a wide green side and a narrow one | One cross-section, the same on both sides |
+| Features to keep | A hedgerow or row of trees kept as a strip that streets run beside and cross only where shown | Drawn as no-build land |
 | Care homes | Rates for beds: traffic, parking, parkland | Beds are counted apart from homes, with no rates |
-| Locking an accepted phase | A phase the person has accepted stays to the point when the rest is drawn again | Fix its streets and blocks one by one |
+| Locking an accepted phase | A phase the person has accepted stays exactly as it is when the rest is drawn again. Each phase is also tested alone: access, parks, walks and a pond before the next is built. | Fix its streets and blocks one by one. The phases panel lists accesses, dead ends and turning circles for each phase. |
 | Change one part only | Redraw round one park, street or block without changing lots elsewhere | Streets outside the area stay. Lots can still move, because the mix is balanced over the whole site. |
 | Other street styles | The neighbourhood record and the choice for each side of the site, in the curved and cluster styles | Grid only |
 | Grading that moves the plan | Grading results suggest a change to a street or block | Steep streets are named, and nothing moves |
@@ -25,6 +47,21 @@ Kept so that nothing asked for is lost between working sessions. SPEC section 14
 | Walking network | Distance between homes, parks and trails over sidewalks, lanes and paths together, and the major streets crossed | Walk to centres and parks by streets |
 | Setbacks in layers | One table for each municipality that keeps the permit area, the conservation authority's policy, and the regional and local plans apart, with what each is measured from | Ontario and one municipality |
 | Search limits stated | Every place that says something does not fit also says it is Plot's search that did not find it | Lots, access points and layouts say so |
+
+## Estimates
+
+From an independent review of the methods. The methods stay; what they are called and what they count needs correcting.
+
+| Item | Correction |
+|---|---|
+| Traffic | The first street classes use the rate for a detached house for every home. Use the rate for each type, and show local survey rates beside it. |
+| Traffic, two cases | The larger of two cases is an upper limit, not a forecast. Say so. |
+| Stormwater pond | The size covers water quality only. Flood and erosion storage are not included, so the land needed is not settled. |
+| Parkland | Keep three things apart: what the law requires, what is drawn, and whether people can reach it. Check whether street land may be taken off first. |
+| Residents and jobs | Give the place and date of the household sizes used, and show the total as incomplete while jobs are unknown. |
+| Walking | Measure to real park entrances, and weigh new links by the homes they serve. |
+| Shops | Keep local demand, outside customers and existing shops apart. |
+| Truck turning | Show a close result as uncertain, not as a pass. |
 
 ## Interface
 
