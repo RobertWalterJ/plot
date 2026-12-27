@@ -246,7 +246,7 @@ export function curvedStreets(
   const still = (doc.planned ?? []).filter((b) => b.keep);
   const stay = doc.streets.filter((s) => s.keep);
   // Laying out one area: what lies outside it stays, kept by the person or not.
-  const area = only && keptAreas(site, stay.map(spec), [], bulbRadius).find((a) => pointInPolygon(only, a));
+  const area = only && keptAreas(site, stay.map(spec), [], bulbRadius, lotDepth).find((a) => pointInPolygon(only, a));
   const outside = (q: Pt) => !!area && !pointInPolygon(q, area), midOf = (s: Street) => { const l = filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius); return alongLine(l, lineLength(l) / 2).at; };
   const others = doc.streets.filter((s) => !s.keep && outside(midOf(s))), otherBlocks = (doc.planned ?? []).filter((b) => !b.keep && outside(centroid(b.ring)));
   const kept = (doc.openSpace ?? []).filter((o) => o.source === 'user'), otherLand = (doc.openSpace ?? []).filter((o) => o.source !== 'user' && outside(centroid(o.ring)));
@@ -273,7 +273,7 @@ export function curvedStreets(
     conservationAccessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth,
   };
   const around = stay.length || still.length || only;
-  const r: KeptLayout & Partial<FittedLayout> = around ? layoutFittingBlocks(input, { streets: stay.map(spec), blocks: still.map((b) => polygon([...b.ring])), between: neighbourhoodRule('block.max').value, ...(own.frames?.length ? { frames: own.frames } : {}), ...(only ? { only, others: others.map(spec) } : {}) }, input.minAngle!, still.map(exactly), still.map((b) => !!b.hold?.includes('size'))) : proposeStreetLayout(input);
+  const r: KeptLayout & Partial<FittedLayout> = around ? layoutFittingBlocks(input, { streets: stay.map(spec), blocks: still.map((b) => polygon([...b.ring])), between: neighbourhoodRule('block.max').value, slide: still.map(exactly), parks: still.map((b) => b.use === 'park'), ...(own.frames?.length ? { frames: own.frames } : {}), ...(only ? { only, others: others.map(spec) } : {}) }, input.minAngle!, still.map(exactly), still.map((b) => !!b.hold?.includes('size'))) : proposeStreetLayout(input);
   // A kept block gives a little where the streets could not meet properly round it.
   const fitted = new Map(still.flatMap((b, i) => (r.changed?.[i] ? [[b.id, r.kept![i]!.outer] as const] : [])));
   if (around && !r.centrelines.length) return { streets: [], notes: r.notes.length ? r.notes : ['The streets you kept already reach this land, so there is none to add. Plot lays the lots out on them.'], openSpace: [], planned: [], brief: had };
@@ -293,8 +293,10 @@ export function curvedStreets(
     const ring = fitted.get(b.id), size = (q: readonly Pt[]) => `${(Math.round(polygonArea(polygon([...q])) / 10) * 10).toLocaleString('en-CA')} m²`;
     if (ring) notes.push(`${BLOCK_LABELS[b.use]}: the shape was adjusted so the streets round it meet properly. It covers ${size(ring)}; it covered ${size(b.ring)}. Undo brings back the shape you had.`);
   }
-  const offered = new Map(still.flatMap((b, i) => { const x = r.offers?.[i]; return x ? [[b.id, { ring: x.ring.outer, why: `Streets meet at too sharp an angle or too close together in ${x.bad[0]} ${x.bad[0] === 1 ? 'place' : 'places'}; with this shape, ${x.bad[1] || 'none'}.` }] as const] : []; }));
-  if (offered.size) notes.push(`Needs a decision: Plot suggests a change of shape for ${offered.size === 1 ? 'one fixed block' : `${offered.size} fixed blocks`} (${still.filter((b) => offered.has(b.id)).map((b) => BLOCK_LABELS[b.use]).join(', ')}). It has not been made. See it on the block's card.`);
+  const offered = new Map<string, NonNullable<PlannedBlock['offer']>>(still.flatMap((b, i) => { const x = r.offers?.[i]; return x ? [[b.id, { ring: x.ring.outer, why: `Streets meet at too sharp an angle or too close together in ${x.bad[0]} ${x.bad[0] === 1 ? 'place' : 'places'}; with this shape, ${x.bad[1] || 'none'}.` }] as const] : []; }));
+  // The same shape a little along the main street, where streets on both sides of it would then line up.
+  still.forEach((b, i) => { const x = r.slides?.[i]; if (x && !offered.has(b.id) && !fitted.has(b.id)) offered.set(b.id, { ring: x.ring.outer, why: `Streets on the two sides of the main street cannot line up past it here. Moved ${Math.abs(x.by)} m along that street, in the same shape, they could, and more of the land would suit rows of whole lots. This is an estimate: the lots are laid out once you accept.` }); });
+  if (offered.size) notes.push(`Needs a decision: Plot suggests a change to ${offered.size === 1 ? 'one fixed block' : `${offered.size} fixed blocks`} (${still.filter((b) => offered.has(b.id)).map((b) => BLOCK_LABELS[b.use]).join(', ')}). It has not been made. See it on the block's card.`);
   const back = carryPreferred(again, keepParking(again, plannedFrom(r.blocks ?? [], () => newId('p'))));
   const off = doc.streets.flatMap((s, i) => (gone.includes(s.id) && !others.includes(s) ? [`Street ${i + 1}`] : []));
   if (off.length) notes.push(`${off.join(', ')} ${off.length === 1 ? 'was preferred and is' : 'were preferred and are'} off the plan: something fixed is in the way.`);

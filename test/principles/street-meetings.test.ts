@@ -75,7 +75,7 @@ describe('kept blocks and the streets round them (SPEC 6.8)', () => {
     const r = lay(ring), p = r.planned.find((b) => b.id === 'p')!;
     expect(p.ring).toEqual(ring);
     expect(p.offer!.why).toMatch(/2 places; with this shape, none/);
-    expect(r.notes.join(' ')).toMatch(/Needs a decision: Plot suggests a change of shape for one fixed block \(Park\). It has not been made/);
+    expect(r.notes.join(' ')).toMatch(/Needs a decision: Plot suggests a change to one fixed block \(Park\). It has not been made/);
     // Taken up, it does what it says, and there is nothing left to suggest.
     const next = lay([...p.offer!.ring]);
     expect(next.planned.find((b) => b.id === 'p')).not.toHaveProperty('offer');

@@ -68,8 +68,8 @@ function OfferField({ id }: { id: string }) {
   const area = (r: typeof b.ring) => `${Math.round(polygonArea(polygon([...r]))).toLocaleString('en-CA')} m\u00b2`;
   return (
     <div className="brief-item" data-testid="offer">
-      <p className="small"><strong>Plot suggests another shape.</strong> {b.offer.why} The area would go from {area(b.ring)} to {area(b.offer.ring)}.</p>
-      <div className="row"><button onClick={() => answer(id, true)} data-testid="offer-accept">Accept and redraw</button><button onClick={() => answer(id, false)} data-testid="offer-keep">Keep my shape</button></div>
+      <p className="small"><strong>Plot suggests a change to this block.</strong> {b.offer.why} {area(b.ring) === area(b.offer.ring) ? 'Its area stays the same.' : `The area would go from ${area(b.ring)} to ${area(b.offer.ring)}.`}</p>
+      <div className="row"><button onClick={() => answer(id, true)} data-testid="offer-accept">Accept and redraw</button><button onClick={() => answer(id, false)} data-testid="offer-keep">Keep it as it is</button></div>
     </div>
   );
 }

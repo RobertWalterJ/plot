@@ -1,11 +1,11 @@
 /** Decisions carried from the neighbourhood down to its streets, blocks and lots, and back (SPEC 6.8, 6.10, 6.12). Every site is invented. */
 import { describe, expect, it } from 'vitest';
-import { centroid, difference, intersection, polygon, polygonArea, pointInPolygon, pt, totalArea, type Polygon, type Pt } from '../../src/geometry/index.ts';
+import { centroid, closestOnSegment, difference, intersection, polygon, polygonArea, pointInPolygon, pt, rect, totalArea, type Polygon, type Pt } from '../../src/geometry/index.ts';
 import { curvedStreets } from '../../src/app/pattern.ts';
 import { bindingFor, centrelinesOf, defaultPresetIds, migrateDoc, type Doc } from '../../src/app/docmodel.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import { loadCombined, roadClasses } from '../../src/app/rulesets.ts';
-import { computeFabric, computeRoads } from '../../src/app/subdivide.ts';
+import { computeFabric, computeRoads, noCornerLand } from '../../src/app/subdivide.ts';
 import { findPattern } from '../../src/principles/presets.ts';
 import type { Hold } from '../../src/app/decisionMarks.ts';
 import { useStore } from '../../src/app/store.ts';
@@ -24,6 +24,17 @@ const propose = (doc: Doc, only?: Pt) => { const ids = defaultPresetIds(doc); re
 const drawn = (doc: Doc, r = propose(doc)): Doc => ({ ...doc, streets: r.streets, planned: r.planned, openSpace: r.openSpace, brief: r.brief, frames: r.frames ?? [] });
 const apart = (a: Polygon, b: Polygon) => totalArea(difference([a], [b])) + totalArea(difference([b], [a]));
 const lotsOf = (doc: Doc) => { const roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea, regular: doc.lotMix.regular }); return { roads, fab: computeFabric(fabricRequest(doc, roads)) }; };
+
+it('a street corner is not rounded into a block fixed in its exact shape', () => {
+  // Two streets cross. The block stands on both street lines, with a corner sharper than the street's.
+  const site = rect(0, 0, 200, 200).outer, street = (id: string, a: Pt, b: Pt) => ({ id, points: [a, b], roadClass: 'minor-local', keep: true });
+  const bare = { ...layoutStreets(site, [], 'curvilinear', 'grid').doc, streets: [street('a', pt(0, 100), pt(200, 100)), street('b', pt(100, 0), pt(100, 200))], planned: [] } as unknown as Doc;
+  const row = (d: Doc) => computeRoads({ site: polygon([...d.boundary]), streets: centrelinesOf(d.streets), binding: bindingFor(d, d.zones.id), minBlockArea: DEFAULTS.minBlockArea, regular: d.lotMix.regular, keepOut: noCornerLand(d) });
+  const w = 100 + row(bare).roads[0]!.width / 2, ring = [pt(w, w), pt(w + 60, w), pt(w + 60, w + 60), pt(w, w + 60)];
+  const into = (hold?: Hold[]) => totalArea(intersection(row({ ...bare, planned: [{ id: 'k', item: 'i', use: 'park', ring, keep: true, ...(hold ? { hold } : {}) }] } as unknown as Doc).row, [polygon(ring)]));
+  expect(into()).toBeLessThan(1e-6);
+  expect(into(['place'])).toBeGreaterThan(1);
+});
 
 describe('a neighbourhood keeps what was decided for it', () => {
   const first = propose(base()), doc = drawn(base(), first);
@@ -62,6 +73,42 @@ describe('a neighbourhood keeps what was decided for it', () => {
     }
     for (const t of fab.takeIn ?? []) { const was = polygon([...doc.planned.find((b) => b.id === t.planned)!.ring]); expect(totalArea(difference([was], [polygon(t.ring)]))).toBeLessThan(0.05); expect(polygonArea(polygon(t.ring)) - polygonArea(was)).toBeCloseTo(t.area, 0); }
     const all = [...fab.lots.map((l) => l.polygon), ...fab.remnants.map((x) => x.polygon), ...fab.walkways.flatMap((w) => w.polygon)];
+    expect(Math.abs(totalArea(all) - totalArea(roads.blocks))).toBeLessThan(0.05);
+  }, 120_000);
+});
+
+describe('a fixed block out of step with what is across the main street', () => {
+  const first = propose(base()), park = first.planned[0]!;
+  it('is left where it is, and a better place is offered in the same shape', () => {
+    expect(park.ring).toEqual(PARK);
+    expect(first.notes.join(' ')).toMatch(/Needs a decision: Plot suggests a change to one fixed block \(Park\)/);
+    const to = park.offer!.ring, by = pt(to[0]!.x - PARK[0]!.x, to[0]!.y - PARK[0]!.y);
+    to.forEach((q, i) => { expect(q.x - PARK[i]!.x).toBeCloseTo(by.x, 6); expect(q.y - PARK[i]!.y).toBeCloseTo(by.y, 6); });
+    expect(Math.hypot(by.x, by.y)).toBeLessThanOrEqual(36);
+    // Along the main street, and clear of the other fixed block and the streets.
+    expect(Math.abs(by.x * (STREETS[2]!.points[1]!.y - STREETS[2]!.points[0]!.y) - by.y * (STREETS[2]!.points[1]!.x - STREETS[2]!.points[0]!.x)) / 400).toBeLessThan(0.05);
+    expect(totalArea(intersection([polygon(to)], [polygon(HOMES)]))).toBe(0);
+  });
+  it('is not offered the move again once it is there', () => {
+    const r = propose(base({ ring: park.offer!.ring }));
+    expect(r.planned[0]!.ring).toEqual(park.offer!.ring);
+    expect(r.planned[0]!.offer).toBeUndefined();
+  }, 60_000);
+  it('is not offered one where the person has not fixed its shape', () => {
+    expect(propose(base({ hold: [] })).planned.every((b) => !b.offer)).toBe(true);
+  }, 60_000);
+});
+
+describe('rear lanes planned with the streets', () => {
+  it('reach the fixed park, open at both ends, and leave the plan whole', () => {
+    const on = base(), laned: Doc = { ...on, principles: { ...on.principles, lanes: { ...on.principles.lanes, on: true } } }, doc = drawn(laned), { fab, roads } = lotsOf(doc);
+    expect(fab.lanes.length).toBeGreaterThan(2);
+    const strips = fab.lanes.flatMap((l) => l.polygon), park = polygon([...PARK]), kept = [park, polygon([...HOMES])];
+    expect(Math.min(...strips.flatMap((l) => l.outer).map((q) => Math.min(...park.outer.map((a, i) => closestOnSegment(q, a, park.outer[(i + 1) % park.outer.length]!).dist))))).toBeLessThan(0.1);
+    expect(totalArea(intersection(strips, kept))).toBeLessThan(0.05);
+    for (const l of fab.lanes) for (const q of [l.centreline[0]!, l.centreline[l.centreline.length - 1]!]) expect(totalArea(intersection([rect(q.x - 0.2, q.y - 0.2, q.x + 0.2, q.y + 0.2)], [...roads.row, ...fab.lanes.filter((m) => m !== l).flatMap((m) => m.polygon)]))).toBeGreaterThan(0);
+    for (const b of doc.planned) expect(apart(fab.remnants.find((x) => x.planned === b.id)!.polygon, polygon([...b.ring]))).toBeLessThan(0.05);
+    const all = [...fab.lots.map((l) => l.polygon), ...fab.remnants.map((x) => x.polygon), ...fab.walkways.flatMap((w) => w.polygon), ...strips];
     expect(Math.abs(totalArea(all) - totalArea(roads.blocks))).toBeLessThan(0.05);
   }, 120_000);
 });

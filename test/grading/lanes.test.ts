@@ -81,3 +81,29 @@ describe('grading a rear lane', () => {
     expect(gradeSite({ existing: tin, layout: { ...bare, lanes: [] }, rules: gradingRules() }).earthwork).toEqual(plain.earthwork);
   });
 });
+
+describe('lanes that meet, and streets drawn a hair apart', () => {
+  // The lane is cut short by a cross lane that runs from street to street.
+  const base = laneBlock(), mid = X0 + 8 * W, y1 = Y + D, cross = { id: 'cross', roadClass: 'laneway', width: LANE, centreline: [pt(mid, Y), pt(mid, Y + 2 * D + LANE)], polygon: [rect(mid - LANE / 2, Y, mid + LANE / 2, Y + 2 * D + LANE)] };
+  const tee = { id: 'tee', roadClass: 'laneway', width: LANE, centreline: [pt(X0, y1 + LANE / 2), pt(mid - LANE / 2, y1 + LANE / 2)], polygon: [rect(X0, y1, mid - LANE / 2, y1 + LANE)] };
+  it('ends one lane at the level of the lane it meets, whichever comes first', () => {
+    for (const lanes of [[tee, cross], [cross, tee]]) {
+      const g = gradeSite({ existing: tin, layout: { ...base, lots: base.lots.filter((l) => l.polygon.outer.every((q) => q.x <= mid - LANE / 2 || q.x >= mid + LANE / 2)), lanes }, rules: gradingRules() });
+      const t = g.roads.find((p) => p.roadId === 'tee')!, c = g.roads.find((p) => p.roadId === 'cross')!, at = y1 + LANE / 2 - Y;
+      const k = c.stations.findIndex((q) => q.s >= at), a = c.stations[k - 1]!, b = c.stations[k]!;
+      expect(t.stations.at(-1)!.z).toBeCloseTo(a.z + ((b.z - a.z) * (at - a.s)) / (b.s - a.s), 6);
+    }
+  });
+  it('gives a street whose end stands a hair off a junction one level there, not two', () => {
+    const roads = base.roads.map((x) => (x.id === 'A' ? { ...x, centreline: [pt(x.centreline[0]!.x - 2e-6, x.centreline[0]!.y), x.centreline[1]!] } : x));
+    const g = gradeSite({ existing: tin, layout: { ...base, roads }, rules: gradingRules() });
+    for (const p of g.roads) { p.stations.slice(1).forEach((q, i) => expect(q.s - p.stations[i]!.s).toBeGreaterThan(0.01)); expect(Math.max(...p.grades.map(Math.abs))).toBeLessThan(0.5); }
+  });
+  it('gives streets that meet at one place one level there, however many meet and however slightly they miss each other', () => {
+    const x = X0 + 5 * W, up = { id: 'up', roadClass: 'minor-local', width: S, centreline: [pt(x, Y - S / 2), pt(x, Y - 60)] }, down = { id: 'down', roadClass: 'minor-local', width: S, centreline: [pt(x + 0.024, Y - S / 2), pt(x + 0.024, Y + 60)] };
+    const g = gradeSite({ existing: tin, layout: { lots: [], row: base.row, roads: [...base.roads, up, down] }, rules: gradingRules() }), of = (id: string) => g.roads.find((p) => p.roadId === id)!;
+    const A = of('A').stations.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a));
+    for (const id of ['up', 'down']) expect(of(id).stations[0]!.z).toBeCloseTo(A.z, 9);
+    for (const p of g.roads) expect(Math.max(...p.grades.map(Math.abs))).toBeLessThan(0.15);
+  });
+});

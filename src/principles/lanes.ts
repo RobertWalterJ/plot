@@ -7,8 +7,9 @@
  * defaults (rulesets/plot-design-defaults/lanes.json). Pure functions.
  */
 import laneDefaults from '../../rulesets/plot-design-defaults/lanes.json' with { type: 'json' };
-import { bufferLine, closestOnSegment, difference, intersection, lineLength, polygonArea, pt, type Polygon, type Pt } from '../geometry/index.ts';
+import { bufferLine, closestOnSegment, difference, intersection, lineLength, offset, polygonArea, pt, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
+import { laneNetwork, laneValue, type LaneNetInput } from './laneNetwork.ts';
 import { blockFaces, rayExit } from './midblock.ts';
 
 export const LANE_DEFAULTS: LoadedRuleset = loadRuleset(laneDefaults);
@@ -38,10 +39,18 @@ export const NO_LANE: Record<NoLane, string> = {
   split: 'a lane would leave odd pieces',
 };
 
-export interface LaneInput { blocks: readonly Polygon[]; row: readonly Polygon[]; width: number; }
+export interface LaneInput {
+  blocks: readonly Polygon[]; row: readonly Polygon[]; width: number;
+  /** Placed blocks and parks lanes may run beside, and the least depth of a lot with its garage at the street. */
+  fixed?: { land: readonly { polygon: Polygon; park: boolean }[]; streetDepth: number };
+}
 
 /** Drawing and search settings (m), not standards: how near an edge lies to a street to count as on it, the step along a face, how far the lane's line may stand off the true middle, and the end of a face left out because the block's corner is rounded there. */
 const TOUCH = 0.05, STEP = 4, STRAIGHTEN = 0.3, CORNER = 10;
+/** A placed block this near is beside the land (m). A drawing tolerance. */
+const BESIDE = 0.2;
+/** The least depth of a lot with its garage at the street, against the depth asked for. A search setting. */
+export const STREET_LOT = 0.85;
 /** How nearly opposite two faces must run (cosine, about 25 degrees). A search setting. */
 const OPPOSITE = 0.9;
 /** The streets run side by side where the depth between them is within this share of its middle value, the evenest stretch tried first. Search settings. */
@@ -134,12 +143,29 @@ export function laneThrough(block: Polygon, row: readonly Polygon[], width: numb
   return (['end', 'split', 'bent', 'shallow', 'deep', 'short'] as const).find((r) => reasons.includes(r)) ?? 'one-street';
 }
 
+const netInput = (block: Polygon, row: readonly Polygon[], width: number, fixed: LaneNetInput['fixed'], streetDepth: number): LaneNetInput => ({ block, row, width, fixed, depth: { least: laneLimit('lotDepth.min'), target: laneLimit('lotDepth.target'), most: laneLimit('lotDepth.max'), street: streetDepth }, length: laneLimit('length.min'), skew: laneLimit('maxSkew') });
+/** How well streets and rear lanes work together (m2 of lot land, lots on a lane counting for more): each street block with the best lanes it can take. Street layouts are compared by it; `known` keeps what was read for the next one. */
+export function laneLand({ blocks, row, width, fixed }: LaneInput, known = new Map<string, number>()): number {
+  return blocks.reduce((sum, b) => {
+    // Layouts share many blocks, so each is read once.
+    const key = b.outer.map((q) => `${q.x.toFixed(3)},${q.y.toFixed(3)}`).sort().join(' ');
+    if (!known.has(key)) known.set(key, laneValue(netInput(b, row, width, fixed?.land.filter((f) => totalArea(intersection(offset([f.polygon], BESIDE), [b])) > BESIDE * width) ?? [], fixed?.streetDepth ?? laneLimit('lotDepth.min'))));
+    return sum + known.get(key)!;
+  }, 0);
+}
+
 /**
- * A lane in every block that can take one, always between two rows of lots that both back onto it: a lane along the edge of
+ * A lane in every block that can take one, between two rows of lots that both back onto it, or beside a placed block (laneNetwork.ts): a lane along the edge of
  * the site would be a road with homes on one side only, so a single row there keeps its garages at the street. Blocks without one come with the reason. */
-export function insertLanes({ blocks, row, width }: LaneInput): { lanes: Lane[]; none: { block: number; reason: NoLane }[] } {
+export function insertLanes({ blocks, row, width, fixed }: LaneInput): { lanes: Lane[]; none: { block: number; reason: NoLane }[] } {
   const lanes: Lane[] = [], none: { block: number; reason: NoLane }[] = [];
   blocks.forEach((b, block) => {
+    const by = fixed?.land.filter((f) => totalArea(intersection(offset([f.polygon], BESIDE), [b])) > BESIDE * width) ?? [];
+    if (by.length) {
+      const net = laneNetwork(netInput(b, row, width, by, fixed!.streetDepth));
+      for (const l of net) lanes.push({ id: `LN${lanes.length + 1}`, centreline: l.centreline, polygon: [l.strip], block, width, band: l.band });
+      if (net.length) return;
+    }
     const r = laneThrough(b, row, width);
     if (typeof r === 'string') none.push({ block, reason: r });
     else lanes.push({ id: `LN${lanes.length + 1}`, centreline: r.centreline, polygon: [r.strip], block, width, band: r.band });

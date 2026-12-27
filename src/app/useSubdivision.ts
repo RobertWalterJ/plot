@@ -7,8 +7,7 @@ import { bindingFor, blockMixOf, centrelinesOf } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
-import { buildPrinciples, fixedStreetClass, surveyGeneratorInputs, type BlockJob } from './subdivide.ts';
-import { noStreetLand } from './pattern.ts';
+import { buildPrinciples, fixedStreetClass, noCornerLand, surveyGeneratorInputs, type BlockJob } from './subdivide.ts';
 
 /** In Subdivision mode: regenerate roads, then lots and parking per block, in workers. */
 export function useSubdivision() {
@@ -52,7 +51,7 @@ export function useSubdivision() {
         binding,
         minBlockArea: DEFAULTS.minBlockArea,
         exclusions: sv.exclusions,
-        keepOut: noStreetLand(cur),
+        keepOut: noCornerLand(cur),
         regular: cur.lotMix.regular,
       }, (res) => useStore.getState().applyRoads(res.result, res.wallMs),
       (error) => useStore.getState().setSub({ status: 'error', error }));

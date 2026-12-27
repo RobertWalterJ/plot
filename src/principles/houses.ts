@@ -382,6 +382,8 @@ function apart(a: readonly Pt[], b: readonly Pt[]): number {
 /** The garage of a lane home: a building of its own that opens straight onto the lane, past the back yard. Null where it does not fit. */
 function rearGarage(site: Site, spot: Spot, side: Side, p: HouseParams): Rear | null {
   const { lot } = site, { shape } = spot, f = site.frames[spot.frame]!, all = lot.lines.filter((l) => l.lane), back = all.filter((l) => l.role === 'rear'), lane = back.length ? back : all;
+  // One half of a pair can stand on a lane where the other does not.
+  if (!lane.length) return null;
   const at = (q: Pt) => toWorld(f, pt(spot.x + (spot.flip ? shape.width - q.x : q.x), spot.y + q.y)), rect = (to: (q: Pt) => Pt, x0: number, y0: number, x1: number, y1: number) => polygon([pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)].map(to));
   // Square to the lane, looking into the lot.
   const long = lane.reduce((m, l) => (Math.hypot(l.b.x - l.a.x, l.b.y - l.a.y) > Math.hypot(m.b.x - m.a.x, m.b.y - m.a.y) ? l : m)), t = unit(long.a, long.b), n = pt(-t.y, t.x), k: Frame = { o: long.a, t, n };

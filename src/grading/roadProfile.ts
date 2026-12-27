@@ -11,6 +11,12 @@ import type { GradingRoad, GradingViolation, Pin, RoadProfile, RoadStation } fro
 export const ROAD_GRADE_MAX_RULE = 'road.grade.max';
 export const ROAD_GRADE_MIN_RULE = 'road.grade.min';
 
+/** Two stations this near are one (m): a junction drawn a hair from a street's end is at its end. A drawing tolerance. */
+const SAME = 0.01;
+
+/** Streets that meet a road this near each other (m) meet it at one place: the same pavement, so one level. A drawing tolerance. */
+const MEET = 3;
+
 export interface ProfileOptions {
   stationInterval: number;
   smoothHalfWindow: number;
@@ -150,10 +156,12 @@ export function profileRoad(road: GradingRoad, ground: (x: number, y: number) =>
   // A station at every junction, replacing any ordinary station within a quarter interval of it.
   const jIdx: { s: number; other: string; p: Pt }[] = [];
   for (const j of opts.junctions ?? []) jIdx.push({ s: arcLengthOf(road.centreline, j.p), other: j.other, p: j.p });
+  jIdx.sort((a, b) => a.s - b.s);
+  for (let i = 1, first = jIdx[0]; i < jIdx.length; i++) { if (jIdx[i]!.s - first!.s < MEET) jIdx[i] = { ...jIdx[i]!, s: first!.s, p: first!.p }; else first = jIdx[i]; }
   const near = opts.stationInterval / 4;
   const kept = st.filter((q, i) => i === 0 || i === st.length - 1 || !jIdx.some((j) => Math.abs(j.s - q.s) < near));
   for (const j of jIdx) {
-    const at = kept.findIndex((q) => Math.abs(q.s - j.s) < 1e-6);
+    const at = kept.findIndex((q) => Math.abs(q.s - j.s) < SAME);
     if (at >= 0) { kept[at] = { s: kept[at]!.s, p: j.p }; continue; }
     kept.push({ s: j.s, p: j.p });
   }
@@ -179,7 +187,12 @@ export function profileRoad(road: GradingRoad, ground: (x: number, y: number) =>
     return sum / (hi - lo + 1);
   });
   const locked = new Array<boolean>(n).fill(false);
-  if (opts.ends) { p[0] = opts.ends[0]; p[n - 1] = opts.ends[1]; locked[0] = locked[n - 1] = true; }
+  if (opts.ends) {
+    // Held at both ends, it follows the ground in between, raised or lowered evenly from one end's change to the other's: no step beside a street that was cut or filled.
+    const [a, b] = [opts.ends[0] - p[0]!, opts.ends[1] - p[n - 1]!], long = st[n - 1]!.s || 1;
+    for (let i = 0; i < n; i++) p[i] = p[i]! + a + ((b - a) * st[i]!.s) / long;
+    p[0] = opts.ends[0]; p[n - 1] = opts.ends[1]; locked[0] = locked[n - 1] = true;
+  }
   let pinned = false;
   for (const pin of opts.pins.filter((q) => q.roadId === road.id)) {
     let best = 0, bd = Infinity;
@@ -188,7 +201,7 @@ export function profileRoad(road: GradingRoad, ground: (x: number, y: number) =>
   }
   conformGrades(p, st.map((q) => q.s), locked, minG, maxG);
 
-  const junctions = jIdx.map((j) => ({ index: st.findIndex((q) => Math.abs(q.s - j.s) < 1e-6), other: j.other })).filter((j) => j.index >= 0);
+  const junctions = jIdx.map((j) => ({ index: st.findIndex((q) => Math.abs(q.s - j.s) < SAME), other: j.other })).filter((j) => j.index >= 0);
   const stations: RoadStation[] = st.map((q, i) => ({ s: q.s, x: q.p.x, y: q.p.y, existing: ex[i]!, z: p[i]! }));
   const profile: RoadProfile = { roadId: road.id, stations, grades: [], limits: { min: minG, max: maxG }, lowPoints: [], shift: 0 };
   refreshProfile(profile);
@@ -234,18 +247,25 @@ export function reconcileJunctions(
   const out = new Map<string, number[]>();
   for (const r of roads) out.set(r.profile.roadId, [...levels.get(r.profile.roadId)!]);
   const byId = new Map(roads.map((r) => [r.profile.roadId, r]));
-  // Target level at each junction: mean of the roads meeting there (each pair once).
+  // The roads that meet at one place, however many, share one level: the mean of theirs, or of the pinned ones where any is.
+  const key = (id: string, i: number) => `${id}@${i}`, up = new Map<string, string>(), top = (k: string): string => { let t = k; while (up.has(t)) t = up.get(t)!; return t; };
+  const at = new Map<string, { z: number; pinned: boolean }>();
+  for (const r of roads) for (const j of r.junctions) {
+    const o = byId.get(j.other), S = r.profile.stations[j.index]!;
+    const oj = o?.junctions.find((q) => { const T = o.profile.stations[q.index]!; return q.other === r.profile.roadId && Math.hypot(T.x - S.x, T.y - S.y) < 2 * MEET; });
+    if (!o || !oj) continue;
+    const a = key(r.profile.roadId, j.index), b = key(o.profile.roadId, oj.index);
+    at.set(a, { z: levels.get(r.profile.roadId)![j.index]!, pinned: r.locked[j.index]! });
+    at.set(b, { z: levels.get(o.profile.roadId)![oj.index]!, pinned: o.locked[oj.index]! });
+    if (top(a) !== top(b)) up.set(top(a), top(b));
+  }
+  const groups = new Map<string, { z: number; pinned: boolean }[]>();
+  for (const [k, v] of at) (groups.get(top(k)) ?? groups.set(top(k), []).get(top(k))!).push(v);
+  const shared = (k: string): number => { const g = groups.get(top(k))!, own = g.some((v) => v.pinned) ? g.filter((v) => v.pinned) : g; return own.reduce((sum, v) => sum + v.z, 0) / own.length; };
   const delta = new Map<string, { index: number; dz: number }[]>();
   for (const r of roads) {
-    for (const j of r.junctions) {
-      const o = byId.get(j.other);
-      if (!o) continue;
-      const here = levels.get(r.profile.roadId)![j.index]!;
-      const oj = o.junctions.find((q) => q.other === r.profile.roadId && Math.hypot(o.profile.stations[q.index]!.x - r.profile.stations[j.index]!.x, o.profile.stations[q.index]!.y - r.profile.stations[j.index]!.y) < 0.01);
-      if (!oj) continue;
-      const there = levels.get(o.profile.roadId)![oj.index]!;
-      (delta.get(r.profile.roadId) ?? delta.set(r.profile.roadId, []).get(r.profile.roadId)!).push({ index: j.index, dz: (there - here) / 2 });
-    }
+    const id = r.profile.roadId, own = [...new Set(r.junctions.map((j) => j.index))].filter((i) => at.has(key(id, i)));
+    if (own.length) delta.set(id, own.map((index) => ({ index, dz: shared(key(id, index)) - levels.get(id)![index]! })));
   }
   for (const r of roads) {
     const z = out.get(r.profile.roadId)!;
@@ -253,7 +273,9 @@ export function reconcileJunctions(
     const dl = delta.get(r.profile.roadId) ?? [];
     if (!dl.length) continue;
     for (let i = 0; i < z.length; i++) {
-      if (r.locked[i] && !r.junctions.some((j) => j.index === i)) continue;
+      const own = dl.find((q) => q.index === i);
+      if (own) { z[i]! += own.dz; continue; }
+      if (r.locked[i]) continue;
       let add = 0;
       for (const q of dl) add += q.dz * Math.max(0, 1 - Math.abs(S[i]!.s - S[q.index]!.s) / blend);
       z[i]! += add;

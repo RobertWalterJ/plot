@@ -175,16 +175,21 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
     if (!r) return ground(x, y);
     return r.z + boulevard * Math.max(0, r.dist - halfPave(r.roadId));
   };
-  /** Rear lanes run between the street lines they meet and follow the ground in between, so they move with the streets. */
+  /** The other lane each end of a lane stands on, where it ends at one and not at a street. */
+  const meets = lanes.map((l) => [l.centreline[0]!, l.centreline[l.centreline.length - 1]!].map((q) => lanes.findIndex((m) => m !== l && m.polygon.some((g) => g.outer.some((a, i) => closestOnSegment(q, a, g.outer[(i + 1) % g.outer.length]!).dist <= STREET_EDGE_TOLERANCE))
+    && !layout.row.some((g) => [g.outer, ...g.holes].some((r) => r.some((a, i) => closestOnSegment(q, a, r[(i + 1) % r.length]!).dist <= STREET_EDGE_TOLERANCE))))));
+  /** Rear lanes run between the street lines they meet and follow the ground in between, so they move with the streets. One that ends at another lane takes its level there, so that lane is graded first. */
   const laneProfiles = (profs: RoadProfile[]): RoadProfile[] => {
-    const at = streetLevel(profs);
-    return lanes.map((l) => {
+    const street = streetLevel(profs), done: (RoadProfile | undefined)[] = lanes.map(() => undefined);
+    const grade = (i: number, open: readonly number[]): RoadProfile => {
+      const l = lanes[i]!, level = (q: Pt, on: number): number => (on < 0 || open.includes(on) ? street(q.x, q.y) : nearestRoadElevation([done[on] ??= grade(on, [...open, i])], [lanes[on]!], q.x, q.y)?.z ?? street(q.x, q.y));
       const a = l.centreline[0]!, b = l.centreline[l.centreline.length - 1]!;
-      const p = profileRoad(l, ground, rb, { stationInterval: interval, smoothHalfWindow: params.smoothHalfWindow ?? 2, pins: rollPins, ends: [at(a.x, a.y), at(b.x, b.y)] }).profile;
+      const p = profileRoad(l, ground, rb, { stationInterval: interval, smoothHalfWindow: params.smoothHalfWindow ?? 2, pins: rollPins, ends: [level(a, meets[i]![0]!), level(b, meets[i]![1]!)] }).profile;
       // An end that is low runs out to the street: only a sag along the lane needs a catch basin.
       p.lowPoints = p.lowPoints.filter((q) => [a, b].every((e) => Math.hypot(q.x - e.x, q.y - e.y) > 1e-6));
       return p;
-    });
+    };
+    return lanes.map((_, i) => done[i] ??= grade(i, [i]));
   };
   const laneHalf = new Map(lanes.map((l) => [l.id, rb.value('road.pavement.width', { roadClass: l.roadClass })]));
 

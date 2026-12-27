@@ -33,8 +33,8 @@ export const SHARED = {
   alike: Math.PI / 18,
   /** A street end this near another street meets it (m). */
   join: 2,
-  /** A street may stand this far into a fixed block's edge, as a drawing tolerance (m). */
-  touch: 0.05,
+  /** Overlap with a fixed block that is only rounding (m2), and how far a street flush with one is drawn in before it is read (m). */
+  touch: 0.05, flush: 0.0005,
   /** What one metre of depth no lot can use counts for, set against a metre of row that is only deeper or shallower than asked. */
   waste: 1, off: 0.15,
   /** A row with a street at front and back, as a share of its depth. */
@@ -98,6 +98,8 @@ export interface SharedGridInput {
   minAngle: number;
   /** The record from last time. */
   held?: NeighbourhoodFrame;
+  /** The one direction to try for the cross streets, where it is settled already. */
+  way?: number;
   /** Only this part is laid out again: the streets there now on the other side of the main street stay, and meet it here. */
   only?: { area: Polygon; others: readonly SharedLine[] };
 }
@@ -258,6 +260,7 @@ export function sharedGrids(input: SharedGridInput): SharedGrid[] {
   const turns = s.slice(1).map((q, i) => between(Math.atan2(q.y - s[i]!.y, q.x - s[i]!.x), along));
   if (!turns.length || Math.max(...turns) > SHARED.bend) return [];
   const lay = (ways: readonly number[]) => ways.flatMap((a) => { const r = laidAcross(input, along, a); return r ? [r] : []; });
+  if (input.way !== undefined) return lay([input.way]);
   // On record, the direction stays; others are tried only where nothing can be laid to it.
   const held = input.held && input.held.spine === input.spine.id && between(input.held.across, along) >= input.minAngle ? lay([input.held.across]) : [];
   return held.length ? held : lay(acrossWays(input, along));
@@ -336,7 +339,7 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
     for (const side of [0, 1] as const) {
       const legs = shut[side] ? null : reach(t, side);
       if (!legs) { ok[side] = false; continue; }
-      const lane = bufferLine([legs[0], legs[1]], w / 2 - SHARED.touch);
+      const lane = bufferLine([legs[0], legs[1]], w / 2 - SHARED.flush);
       if (blocks.some((b) => totalArea(intersection(lane, [b])) > SHARED.touch)) { ok[side] = false; continue; }
       const line = input.round.find((l) => distToLine(legs[1], l.shape) < 0.05);
       const near = line ? input.junctions.filter((j) => j.line === line.id && len(sub(j.at, legs[1])) < input.junctionSpacing) : [];
@@ -351,7 +354,9 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
     ...(input.held?.spine === spine.id ? input.held.crossings.map((x) => T(x.at)) : []),
   ].filter((t) => t > lo && t < hi);
   const near = (t: number, l: readonly number[]) => l.some((v) => Math.abs(v - t) < 0.5);
-  const at = [...new Set([...exact, ...Array.from({ length: Math.floor((hi - lo) / SHARED.step) }, (_, i) => lo + (i + 1) * SHARED.step).filter((t) => !near(t, exact))])].sort((a, b) => a - b);
+  // Hard against each fixed block too, so a row beside one is not made shallow by where a step happens to fall.
+  const flush = blocks.flatMap((b) => { const ts = b.outer.map(T); return [Math.min(...ts) - w / 2 - SHARED.flush, Math.max(...ts) + w / 2 + SHARED.flush]; }).filter((t) => t > lo && t < hi && !near(t, exact));
+  const at = [...new Set([...exact, ...flush, ...Array.from({ length: Math.floor((hi - lo) / SHARED.step) }, (_, i) => lo + (i + 1) * SHARED.step).filter((t) => !near(t, exact) && !near(t, flush))])].sort((a, b) => a - b);
   const held = input.held?.spine === spine.id ? input.held.crossings.map((x) => T(x.at)) : [], size = [cols[0].length, cols[1].length];
   let places = at.map((t) => place(t, near(t, exact)));
   if (held.length) places = places.map((p) => (near(p.t, held) ? p : { ...p, fee: [p.fee[0] + SHARED.moved * size[0]!, p.fee[1] + SHARED.moved * size[1]!] }));
@@ -431,7 +436,7 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
         const marks = [a, ...mine.flatMap((l) => crossesAt(l, from, u)).filter((q) => q > a + 1 && q < b - 1).sort((p, q) => p - q), b];
         for (let j = 0; j + 1 < marks.length; j++) {
           const p = go(from, u, marks[j]!), q = go(from, u, marks[j + 1]!);
-          if (blocks.some((z) => totalArea(intersection(bufferLine([p, q], w / 2 - SHARED.touch), [z])) > SHARED.touch)) continue;
+          if (blocks.some((z) => totalArea(intersection(bufferLine([p, q], w / 2 - SHARED.flush), [z])) > SHARED.touch)) continue;
           const last = out[out.length - 1];
           if (last?.id === 'L' && len(sub(last.points[1]!, p)) < 1e-6) last.points[1] = q; else out.push({ id: 'L', points: [p, q], roadClass: local.roadClass });
         }
@@ -479,6 +484,37 @@ function splitBy(l: readonly Pt[], by: readonly Pt[]): Pt[][] {
     out[out.length - 1]!.push(l[i + 1]!);
   }
   return out;
+}
+
+/** How far a fixed block is tried along the main street (m), in what steps, and the least land it must save to be worth asking about (m2). Search settings. */
+const SLIDE = { most: 36, step: 6, saves: 1000 };
+export interface Slide { ring: Polygon; /** Metres along the main street, and the land without lots it saves (m2, roughly). */ by: number; saves: number }
+/**
+ * What would help most: one fixed block moved a little along the main street, so that streets on both sides of it line up
+ * and rows fit whole. It is only worked out here. The person decides, and the block stays where it is until then.
+ */
+export function slideThatHelps(input: SharedGridInput, now: SharedGrid, mayMove: readonly boolean[], room: readonly Polygon[]): { index: number; slide: Slide; grid: SharedGrid } | null {
+  const s = input.spine.shape, along = bearingOf(s), u = pt(Math.cos(along), Math.sin(along)), way = now.frame.across;
+  const moved = (b: Polygon, by: number): Polygon => ({ outer: b.outer.map((q) => go(q, u, by)), holes: b.holes.map((h) => h.map((q) => go(q, u, by))) });
+  const at = (i: number, by: number): number => {
+    const b = moved(input.blocks[i]!, by), others = input.blocks.filter((_, j) => j !== i);
+    if (totalArea(difference([b], [...room])) > totalArea(difference([input.blocks[i]!], [...room])) + 1 || totalArea(intersection([b], others)) > 1) return Infinity;
+    return sharedGrids({ ...input, blocks: input.blocks.map((x, j) => (j === i ? b : x)), way })[0]?.waste ?? Infinity;
+  };
+  const { held: _h, only: _o, ...free } = input;
+  const base = sharedGrids({ ...free, way })[0]?.waste;
+  if (base === undefined) return null;
+  let best: { index: number; by: number; waste: number } | null = null;
+  input.blocks.forEach((_, i) => {
+    if (!mayMove[i]) return;
+    let own = { by: 0, waste: base };
+    for (let d = SLIDE.step; d <= SLIDE.most; d += SLIDE.step) for (const by of [d, -d]) { const waste = at(i, by); if (waste < own.waste - 1) own = { by, waste }; }
+    if (!own.by) return;
+    for (const f of [3, 2, 1]) for (const by of [own.by + f, own.by - f]) { const waste = at(i, by); if (waste < own.waste - 1) own = { by, waste }; }
+    if (base - own.waste >= SLIDE.saves && (!best || own.waste < best.waste)) best = { index: i, ...own };
+  });
+  const b = best as { index: number; by: number; waste: number } | null, grid = b && sharedGrids({ ...free, blocks: input.blocks.map((x, j) => (j === b.index ? moved(x, b.by) : x)), way })[0];
+  return b && grid ? { grid, index: b.index, slide: { ring: moved(input.blocks[b.index]!, b.by), by: b.by, saves: base - b.waste } } : null;
 }
 
 const s0 = (l: readonly Pt[]) => l[0]!, s1 = (l: readonly Pt[]) => l[l.length - 1]!;

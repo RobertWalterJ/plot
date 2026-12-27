@@ -32,7 +32,7 @@ import { patternLayout } from '../principles/layout.ts';
 import { joinLinks, walkReport, type Crossing, type WalkReport } from '../principles/blockWalks.ts';
 import { parkPaths } from '../principles/parkPaths.ts';
 import { blockFaces, insertMidblockConnections, WALKWAY_DEFAULTS, type CourtEnd, type WalkwayReason } from '../principles/midblock.ts';
-import { insertLanes, laneLimit, NO_LANE, type Lane } from '../principles/lanes.ts';
+import { insertLanes, laneLimit, NO_LANE, type Lane, STREET_LOT } from '../principles/lanes.ts';
 import { clusterOpenSpace } from '../principles/openspace.ts';
 import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
 import { STREET_DEFAULTS } from '../principles/streetSection.ts';
@@ -355,6 +355,8 @@ function parentOf(p: Polygon, jobs: readonly BlockJob[]): BlockJob {
 /** Reach (m) within which land behind the lots touches an open space block: a lattice tolerance. */
 const BEHIND_REACH = 1e-3;
 const RESERVED_SPECK = 1;
+/** The least land counted as a block when saying which took no rear lane (m2). A reporting setting. */
+const LANE_BLOCK = 1000;
 /** How far a placed block may fall short of the street line (m): a drawing tolerance. */
 const PLANNED_HAIR = 0.005;
 const RESERVED_HAIRLINE = 0.05;
@@ -486,11 +488,14 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // Rear lanes (SPEC 7.5) are laid through whole blocks. Walkways then cross the blocks, and the lanes come out of both.
   if (pr?.lanes && lotJobs.length) {
     const want = lotJobs.filter((j) => pr.lanes!.blocks[j.id] ?? pr.lanes!.all);
-    const r = insertLanes({ blocks: want.map((j) => j.polygon), row: q.row, width: pr.lanes.width });
+    const r = insertLanes({ blocks: want.map((j) => j.polygon), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) } });
     lanes = r.lanes.map((l) => ({ ...l, zone: want[l.block]!.id }));
     const why = new Map<string, number>();
-    for (const x of r.none) why.set(NO_LANE[x.reason], (why.get(NO_LANE[x.reason]) ?? 0) + 1);
-    if (r.none.length) notes.push(`${r.none.length} of ${want.length} block${want.length === 1 ? '' : 's'} took no rear lane: ${[...why].map(([k, n]) => (why.size > 1 ? `${k} (${n})` : k)).join('; ')}.`);
+    // Scraps of land beside a fixed block are not blocks a lane could serve.
+    const none = r.none.filter((x) => polygonArea(want[x.block]!.polygon) >= LANE_BLOCK);
+    for (const x of none) why.set(NO_LANE[x.reason], (why.get(NO_LANE[x.reason]) ?? 0) + 1);
+    const whole = want.filter((j) => polygonArea(j.polygon) >= LANE_BLOCK).length;
+    if (none.length) notes.push(`${none.length} of ${whole} block${whole === 1 ? '' : 's'} took no rear lane: ${[...why].map(([k, n]) => (why.size > 1 ? `${k} (${n})` : k)).join('; ')}.`);
   }
   // Walkways across the blocks (SPEC section 9), once the parks they may lead to are cut out.
   let walkLines: NetLine[] = [];
@@ -1132,6 +1137,8 @@ export const mainStreetsOf = (roads: Pick<RoadResult, 'roads'>): { points: Pt[];
 /** Whether the streets on the plan were drawn round a neighbourhood's parks, pond and centre. Turned on over older streets, it changes nothing until they are drawn again. */
 /** A fixed block that takes in no land: its outline is fixed, or its area. */
 const heldAs = (b: PlannedBlock): 'shape' | 'size' | null => (exactly(b) ? 'shape' : b.keep && b.hold?.includes('size') ? 'size' : null);
+/** Land the rounding of a street corner stays out of: land no street may enter, and blocks fixed in their exact shape. */
+export const noCornerLand = (doc: Doc): Polygon[] => [...noStreetLand(doc), ...(doc.planned ?? []).filter((b) => heldAs(b) === 'shape').map((b) => polygon([...b.ring]))];
 const drawnAsNeighbourhood = (doc: Doc): boolean => plansNeighbourhood(doc) && !!doc.planned?.length;
 /** The longest block before a walkway crosses it (m): the person's figure, and on a site drawn as a neighbourhood no more than its guideline. */
 export const blockLimit = (doc: Doc): number => (drawnAsNeighbourhood(doc) ? Math.min(doc.principles.midblock.maxBlockLength, neighbourhoodRule('block.max').value) : doc.principles.midblock.maxBlockLength);
@@ -1197,7 +1204,7 @@ export function computeScenario(doc: Doc): Measures {
     binding: bindingFor(doc, doc.zones.id),
     minBlockArea: DEFAULTS.minBlockArea,
     exclusions: sv.exclusions,
-    keepOut: noStreetLand(doc),
+    keepOut: noCornerLand(doc),
     regular: doc.lotMix.regular,
   });
   const zones = syncBlocks(doc.zones, doc.boundary, roads.blocks);
