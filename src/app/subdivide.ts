@@ -10,7 +10,7 @@ import { lotMeasures, UNDECIDED, type Measures } from '../core/scenarios.ts';
 import { bufferLine, lineLength, bounds, despike, isLine, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { measureLots, type LotShape } from '../generators/lots/index.ts';
-import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE } from '../generators/lots/index.ts';
+import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE, UNREACHED_LAND } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
 import { blockDepthChecks } from '../generators/lots/blockDepth.ts';
 import { DEFAULT_VALIDITY_PARAMS, lotFailsGate, validityFaults, type ValidityFault } from '../generators/lots/validity.ts';
@@ -349,8 +349,6 @@ export function siteMix(lots: readonly Pick<Lot, 'typology' | 'units' | 'frontag
 
 /** Open land lots may back onto, and that takes land left behind them. */
 const OPEN_LAND: readonly LandUse[] = ['park', 'landscape', 'conservation'];
-/** Developable land left with no lots because no street is near it. It is not land kept open, whatever it lies beside. */
-export const UNREACHED_LAND = 'Developable land with no lots: no street reaches it. Add a street, or keep it open on the Site step.';
 
 const bindingKey = (b: Binding) => JSON.stringify(b);
 
@@ -755,10 +753,11 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const r = remnants[i]!;
     if (r.reason !== BEHIND_LOTS) continue;
     const grown = offset([r.polygon], BEHIND_REACH);
-    // Land a person or a hazard keeps open takes a strip behind the lots, so their rear lines stay straight along its
-    // edge, and no more: land deep enough for lots of its own is developable land without a street, and is shown as that.
+    // A park, and land a person or a hazard keeps open, takes a strip behind the lots, so their rear lines stay straight
+    // along its edge, and no more: land deep enough for lots of its own is developable land without a street, and is
+    // shown as that. The cluster style's own open space is meant to take in what lies behind its homes.
     const strip = !offset([r.polygon], -(q.lotDepth ?? 0) / 2).length;
-    const home = remnants.map((o) => ({ o, touch: o !== r && grows(o) && (strip || !o.kept) && o.kind === 'block' && o.use && OPEN_LAND.includes(o.use) ? totalArea(intersection(grown, [o.polygon])) : 0 }))
+    const home = remnants.map((o) => ({ o, touch: o !== r && grows(o) && (strip || (o.use === 'conservation' && !o.kept)) && o.kind === 'block' && o.use && OPEN_LAND.includes(o.use) ? totalArea(intersection(grown, [o.polygon])) : 0 }))
       .filter((x) => x.touch > 0).sort((a, b) => b.touch - a.touch)
       .find(({ o }) => { const u = bridged(o.polygon, r.polygon, othersOf(o.polygon, r.polygon)); if (!u.length || totalArea(u.slice(1)) > RESERVED_LOSS) return false; o.polygon = u[0]!; return true; });
     if (home) remnants.splice(i, 1);

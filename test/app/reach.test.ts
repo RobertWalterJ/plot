@@ -36,10 +36,13 @@ describe('land the first streets leave out of reach', () => {
     expect(note).toMatch(/The first streets left \d+\.\d ha of developable land out of reach\. Streets were added from the streets that face it, and \d+\.\d ha is still out of reach\./);
     const [before, after] = [...note.matchAll(/(\d+\.\d) ha/g)].map((m) => Number(m[1]));
     expect(before!).toBeGreaterThan(8);
-    expect(after!).toBeLessThan(1.5);
+    // 0.7 ha until routes for the main street were compared (2026-12-27, SPEC 6.20). The route used then folds back past the turning
+    // limit and parts the shops from the park. The one used now does neither, leaves more land, and the notes say so.
+    expect(after!).toBeLessThan(2.5);
+    expect(r.notes.join(' ')).toMatch(/It was chosen all the same because the direct one turns or meets other streets too sharply, and it keeps a planning relationship/);
     // By the measure of this test too: what is left in one piece is small beside what the first streets left.
-    expect(totalArea(far) / 10_000).toBeLessThan(2);
-    expect(Math.max(0, ...far.map(polygonArea))).toBeLessThan(10_000);
+    expect(totalArea(far) / 10_000).toBeLessThan(3);
+    expect(Math.max(0, ...far.map(polygonArea))).toBeLessThan(15_000);
     expect(r.streets.length).toBeGreaterThan(8);
     // No street enters the land kept open, and none was asked to run round it.
     expect(onKept).toBe(0);

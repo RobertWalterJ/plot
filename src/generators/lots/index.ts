@@ -32,7 +32,7 @@ import {
 import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/spatial.ts';
 import { lotFrontageBy, type WidthLine } from './frontage.ts';
 import { cleanRing, DEFAULT_SHAPE_PARAMS, measureShape, minInteriorAngle, type ShapeParams } from './shape.ts';
-import { DEFAULT_VALIDITY_PARAMS, UNREACHED, distToRow, fabricFaults, lotFailsGate, lotFaults, withRowReads } from './validity.ts';
+import { DEFAULT_VALIDITY_PARAMS, HONEST, LARGE_LEFTOVER, UNREACHED, UNREACHED_LAND, distToRow, fabricFaults, lotFailsGate, lotFaults, withRowReads } from './validity.ts';
 import { blockStrips, cutStrip, setbackMeasure, sideAt, type Division, type Strip } from './cutter.ts';
 import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
@@ -404,8 +404,11 @@ const BYLAW_AGREE = 0.005;
 const FARTHEST = 1e-3;
 
 const BACK_LAND = 'Back land: no usable street frontage, and Plot found no lot here that passes the loaded rules. Use as a park, walkway or future development block.';
-export { UNREACHED };
+export { LARGE_LEFTOVER, UNREACHED, UNREACHED_LAND };
 /** A leftover block that fronts a street but holds no legal lot: shown to the person as an open space candidate. */
+/** The largest leftover piece Plot makes a park of by itself, in square lot depths: two rows of lots deep and as wide. */
+const LEFTOVER_PARK = 4;
+export const LEFTOVER_PARK_BLOCK = 'Park block: open to a street and wide enough to use.', LEFTOVER_WALKWAY = 'Walkway block joining two streets.';
 export const OPEN_SPACE_CANDIDATE = 'Open space candidate: fronts a street, but Plot found no lot here that passes the loaded rules. Use as park, landscape or walkway, or change the street layout.';
 export const BEHIND_LOTS = 'Land behind the lots, along the edge of the lot block: it joins the open space block beside it.';
 export const PENDING = 'Still working: street land with room for a lot, not yet searched for one.';
@@ -3070,7 +3073,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         const c = q.outer.reduce((a, v) => ({ x: a.x + v.x / q.outer.length, y: a.y + v.y / q.outer.length }), { x: 0, y: 0 });
         (globalThis as any).__lotDbg.push({ at: c, area: Math.round(polygonArea(q)), front: Math.round(frontageOf(q, rowUnion)), nv: q.outer.length, use, why, sq, mix: lone().map((t) => t.id + ":" + mixOk([t.id])).join(" "), ring: q.outer.map((p) => p.x.toFixed(3) + "," + p.y.toFixed(3)).join(" ") });
       }
-      if (use) { remnants.push({ polygon: q, kind: 'block', use, reason: use === 'park' ? 'Park block: open to a street and wide enough to use.' : 'Walkway block joining two streets.' }); continue; }
+      if (use) { remnants.push({ polygon: q, kind: 'block', use, reason: use === 'park' ? LEFTOVER_PARK_BLOCK : LEFTOVER_WALKWAY }); continue; }
       const f = frontageOf(q, rowUnion);
       if (f < openSpace.accessWidth && backsOntoEdge(q)) { remnants.push({ polygon: q, kind: 'block', reason: BEHIND_LOTS }); continue; }
       // Land the size of two typical lots with no way in is a failure of the streets, shown red: it is neither one lot
@@ -3204,9 +3207,13 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const maxMixGap = Math.max(0, ...mix.map((r) => Math.abs(r.achieved - r.target)));
   if (maxMixGap > MIX_GAP) notes.push(`The mix is ${maxMixGap.toFixed(1)} points from target: frontage runs are too short to balance typologies with these module sizes.`);
   const candidates = remnants.filter((r) => r.reason === OPEN_SPACE_CANDIDATE).length;
-  const unresolved = remnants.filter((r) => r.reason === UNRESOLVED || r.reason === UNREACHED).length;
+  // A leftover piece makes a park only while it is small. Land with room for two rows of lots both ways is developable land
+  // without lots, and a park of that size is the person's decision, not a way to finish the plan. Said once the lots are
+  // cut, so it changes no lot.
+  remnants.forEach((r, i) => { if (r.reason === LEFTOVER_PARK_BLOCK && polygonArea(r.polygon) > LEFTOVER_PARK * targetDepth ** 2) remnants[i] = { polygon: r.polygon, kind: 'remnant', reason: LARGE_LEFTOVER }; });
+  const unresolved = remnants.filter((r) => r.reason === UNRESOLVED || HONEST.includes(r.reason)).length;
   if (unresolved) notes.push(`${unresolved} piece(s) of land with room for a lot have no lot cut from them (shown as unresolved): change the street layout there, or cut them by hand.`);
-  const backLand = remnants.filter((r) => !r.use && r.reason !== UNRESOLVED && r.reason !== UNREACHED && r.reason !== BEHIND_LOTS).length;
+  const backLand = remnants.filter((r) => !r.use && r.reason !== UNRESOLVED && !HONEST.includes(r.reason) && r.reason !== BEHIND_LOTS).length;
   const open = remnants.filter((r) => r.use === 'park' || r.use === 'walkway').length;
   if (open) notes.push(`${open} park or walkway block(s) laid out on leftover land.`);
   if (candidates) notes.push(`${candidates} block(s) front a street but Plot found no lot in them that passes the loaded rules: open space candidates. Use them as park or landscape, or change the street layout.`);

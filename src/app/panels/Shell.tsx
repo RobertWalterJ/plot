@@ -29,7 +29,7 @@ import { ReliefPanel } from './ReliefPanel.tsx';
 import { SitePanel } from './SitePanel.tsx';
 import { StatsPanel } from './StatsPanel.tsx';
 import { NewStreetClass, StreetsPanel } from './StreetsPanel.tsx';
-import { MixGap, SubStatsPanel } from './SubStatsPanel.tsx';
+import { LandGap, MixGap, SubStatsPanel } from './SubStatsPanel.tsx';
 import { ZonePanel } from './ZonePanel.tsx';
 import type { StatId } from '../why.ts';
 import { stepSummaries } from '../steps.ts';
@@ -424,6 +424,7 @@ function CheckBody() {
       <SingleAccessNote />
       <SurveyCheckPanel />
       <MixGap />
+      <LandGap />
       <WalkScore />
       <Movement />
       <DesignReview />

@@ -45,8 +45,9 @@ const turning = (p: Placed) => p.line.points.reduce((s, q, i, ps) => (i > 0 && i
 interface End { i: number; last: boolean }
 const footOf = (L: Layout, e: End) => { const ps = L.placed[e.i]!.line.points; return e.last ? ps[ps.length - 1]! : ps[0]!; };
 
-export function settleCorners(L: Layout, worth: (L: Layout) => number, junctionSpacing: number): void {
-  const value = (x: Layout) => worth(x) - CORNERS.bend * x.placed.reduce((s, p) => s + turning(p), 0);
+export function settleCorners(L: Layout, worth: (L: Layout, floor?: number) => number, junctionSpacing: number): void {
+  // `floor`: a layout worth no more than this is of no use, so its worth need not be worked out in full.
+  const value = (x: Layout, floor = -Infinity) => { const bent = CORNERS.bend * x.placed.reduce((s, p) => s + turning(p), 0); return worth(x, floor + bent) - bent; };
   const loop = (e: End) => { const c = L.placed[e.i]!, par = L.placed[c.parent]; return !c.bulb && !!par && c.line.id === 'X' && c.line.points.length >= 4 && distToLine(footOf(L, e), par.shape) <= LINED_UP; };
   const ends = L.placed.flatMap((_, i) => [{ i, last: false }, { i, last: true }]).filter(loop), done = new Set<End>();
   // How far each point along the edge of the site lies past the back of the deepest lot: a move never adds to it anywhere.
@@ -74,10 +75,10 @@ export function settleCorners(L: Layout, worth: (L: Layout) => number, junctionS
       pair.forEach((x, k) => L.swap(x.i, moved[k]!));
       pair.forEach((x, k) => {
         let top = -Infinity;
-        for (const c of choices[k]!) { L.swap(x.i, c); const v = value(L); if (v > top + 1e-6) { top = v; moved[k] = c; } }
+        for (const c of choices[k]!) { L.swap(x.i, c); const v = value(L, top); if (v > top + 1e-6) { top = v; moved[k] = c; } }
         L.swap(x.i, moved[k]!);
       });
-      const v = value(L);
+      const v = value(L, Math.max(now + CORNERS.gain * pair.length, best?.value ?? -Infinity));
       const left = v > now + CORNERS.gain * pair.length && (!best || v > best.value + 1e-6) ? away() : null;
       if (left && left.every((x, i) => x <= far[i]! + CORNERS.away) && left.reduce((a, b) => a + b, 0) <= most - CORNERS.mend) best = { value: v, moved };
       pair.forEach((x, k) => L.swap(x.i, was[k]!));

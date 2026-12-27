@@ -653,6 +653,12 @@ export function fabricFaults(lots: readonly GateLot[], row: readonly Polygon[], 
 
 /** Reason on land large enough for two lots that no street reaches: a failure of the street layout, shown red. */
 export const UNREACHED = 'Unresolved: land behind the lots that no street reaches, large enough for two lots. Change the street layout there.';
+/** A leftover piece too large for Plot to make a park of by itself (SPEC 6.21). */
+export const LARGE_LEFTOVER = 'Developable land with no lots, too large for Plot to make a park of by itself. Change the streets, or reserve it as a park, a development block or a future phase.';
+/** Developable land left with no lots because no street is near it. It is not land kept open, whatever it lies beside. */
+export const UNREACHED_LAND = 'Developable land with no lots: no street reaches it. Add a street, or keep it open on the Site step.';
+/** Reasons that say plainly that developable land has no lots: failures of the layout shown as such, not pieces lost from it. */
+export const HONEST: readonly string[] = [UNREACHED, LARGE_LEFTOVER, UNREACHED_LAND];
 
 /** Every fault in a layout; an empty list means it passes the gate. */
 export function validityFaults(input: { lots: readonly GateLot[]; remnants: readonly GatePiece[]; row: readonly Polygon[]; futureConnections?: readonly Pt[]; params?: Partial<ValidityParams>; relief?: boolean }): ValidityFault[] {
@@ -668,6 +674,7 @@ export function validityFaults(input: { lots: readonly GateLot[]; remnants: read
       // Street land left uncut where a lot would fit is its own fault: the cutter failed there, the land is not orphaned.
       if (frontageLength(r.polygon, input.row) >= p.accessWidth) out.push({ kind: 'unresolved', ref, detail: `${polygonArea(r.polygon).toFixed(0)} m² on a street with no lot cut from it` });
       else if (r.reason === UNREACHED) out.push({ kind: 'unresolved', ref, detail: `${polygonArea(r.polygon).toFixed(0)} m² behind the lots that no street reaches` });
+      else if (r.reason && HONEST.includes(r.reason)) out.push({ kind: 'unresolved', ref, detail: `${polygonArea(r.polygon).toFixed(0)} m² of developable land with no lots` });
       else out.push({ kind: 'orphan', ref, detail: 'a remnant with no frontage or public purpose' });
       return;
     }

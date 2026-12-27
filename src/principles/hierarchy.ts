@@ -22,7 +22,7 @@ import type { SlopeChoice } from './presets.ts';
 import { badMeetings, MEET } from './streetMeetings.ts';
 import { slopeCost, streetGrade } from './streetGrade.ts';
 import { classByTraffic, type StreetLoad, type StreetTraffic } from './streetClasses.ts';
-import { isLarge, mergeCells, placeBlocks, type BlockAsk, type BlockSite, type PlacedBlock } from './blocks.ts';
+import { isLarge, mergeCells, placeBlocks, relationsOf, type BlockAsk, type BlockSite, type PlacedBlock, type Relation } from './blocks.ts';
 import { bounds, bufferLine, closestOnSegment, difference, intersection, labelPoint, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { fillet, filletPolyline, leastSampledRadius, sampleAlignment } from '../geometry/alignment.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
@@ -32,7 +32,7 @@ import {
   type AccessPoint, type CurvilinearInput, type LinedSite, type Placed, type Proposal, type ClassSpec,
 } from './curvilinear.ts';
 import { accessGate, isEntry, NETWORK } from './boundary.ts';
-import { classShort, entersSquare, entriesOf, joinEntries, mainStreets, intoDeepLand, roadRank, type Entry } from './mainStreets.ts';
+import { classShort, entersSquare, entriesOf, joinEntries, MAIN, mainStreets, intoDeepLand, roadRank, squareMains, type Entry } from './mainStreets.ts';
 import { checkNetwork } from '../generators/roads/networkCheck.ts';
 import { settleCorners } from './corners.ts';
 import { proposeConservation, stationsOf, withoutHoles } from './conservation.ts';
@@ -60,6 +60,10 @@ export interface ClusterStyle {
 }
 
 export interface StreetLayoutInput extends CurvilinearInput {
+  /** What the later stage makes of a finished layout and its blocks, so routes are compared as they end up (reachTheRest in the app). */
+  complete?: (r: StreetLayout, site: Polygon) => StreetLayout;
+  /** Stop before the finishing steps where the layout is one of several to compare (StreetLayout.finish). */
+  rough?: boolean;
   style: LayoutStyle;
   /** The traffic the homes would make: streets that collect more than a local street should are drawn as collectors. */
   load?: StreetLoad;
@@ -106,6 +110,11 @@ export interface StreetLayout extends Proposal {
   plain?: Centreline[];
   /** What the search made of this network (networkWorth, less its bad meetings), where it compared several. */
   worth?: number;
+  /** Land no street reaches (m2), where the search measured it, and the pieces it lies in once finished. */
+  far?: number;
+  farLand?: Polygon[];
+  /** On a rough layout: does the finishing. */
+  finish?: () => StreetLayout;
   /** Blocks placed for the brief, cut out before the streets. */
   blocks?: PlacedBlock[];
   /** Blocks asked for that found no room. */
@@ -130,6 +139,13 @@ export const HIERARCHY = {
   reaimBest: 2,
   /** The layout from the earlier way stays unless the other is worth more by this share of its street length (m of frontage per m of street). */
   steady: 0.05,
+  /** Other routes tried for the main street, of each kind, and the land out of reach in one piece that asks for them (blocks of two rows and a street). */
+  routes: 3,
+  /** How many of them are finished and compared as they end up. */
+  routeFinal: 2,
+  routeLand: 1,
+  /** What a planning relationship is worth beside street frontage (m): about one face of a block. A preference, so a much better layout can still outweigh it. */
+  relation: 120,
   /** A drawn curve is kept to within this of its line where its points are thinned (m). */
   thin: 0.05,
   /** The most blocks a grid is set by. */
@@ -336,7 +352,13 @@ export function proposeStreetLayout(input: StreetLayoutInput): StreetLayout {
   if (gate) return { centrelines: [], notes: [gate], openSpace: (input.reserved ?? []).map((p) => ({ polygon: p, use: 'park' as const })), tiers: { through: 0, crescents: 0, courts: 0 } };
   if (input.noBuild?.length) return aroundNoBuild(input);
   if (input.blocks?.length) return input.style === 'cluster' && input.cluster ? centreInGreen(input) : aroundBlocks(input);
-  const r = onGround(input, input.style === 'grid' ? proposeGridStyle : input.style === 'cluster' && input.cluster ? proposeConservation : (x) => proposeHierarchy(x));
+  // A rough layout, to compare several: the search is done and the finishing left to the one that is chosen.
+  if (input.rough && input.style === 'hierarchy' && !input.ground) { const r = proposeHierarchy(input), { finish, ...own } = r; return finish ? { ...own, finish: () => classed({ ...input, rough: false }, finish()) } : classed({ ...input, rough: false }, own); }
+  return classed(input, onGround(input, input.style === 'grid' ? proposeGridStyle : input.style === 'cluster' && input.cluster ? proposeConservation : (x) => proposeHierarchy(x)));
+}
+
+/** The streets with the classes their traffic gives, and set clear of land they then reach onto. */
+function classed(input: StreetLayoutInput, r: StreetLayout): StreetLayout {
   if (!input.load || !r.centrelines.length || !input.accessPoints?.length) return r;
   const c = classByTraffic({ site: input.site, empty: input.clear ?? input.noBuild, lines: r.centrelines, access: input.accessPoints, collector: input.collector.roadClass, load: input.load });
   const own: StreetLayout = { ...r, centrelines: c.lines, traffic: c.traffic, plain: r.centrelines };
@@ -386,6 +408,11 @@ const byClass = (g: Pick<CurvilinearInput, 'site' | 'accessPoints'>) => [...entr
 /** Blocks on a network that stays as it is: what fits between its streets, and what does not. */
 export const blocksBetween = (g: StreetedSite, asks: readonly BlockAsk[], centre?: Pt) => placeBlocks({ ...landBetween(g), ...(centre ? { centre } : {}) }, asks);
 
+/** What is lost where a planning relationship does not hold, for a note. */
+const RELATION_LOST: Record<Relation['id'], string> = { 'civic-park': 'the civic site would not be beside a park', 'school-park': 'the school would not be beside a park', 'shops-park': 'the shops would not be beside the park', 'shops-main': 'some shops would not be on the main street', 'asked-place': 'a block would not be near the place you marked for it' };
+/** How far a line turns along its length (radians). */
+const turning = (l: readonly Pt[]) => l.slice(2).reduce((t, q, i) => t + Math.abs(turnAt(l[i]!, l[i + 1]!, q)), 0);
+
 /**
  * The streets with the blocks the person asked for (blocks.ts). Blocks that fit between two streets are cut from the land
  * once the streets are laid. A larger one is placed beside the main street first, that street kept as it is, and the side
@@ -404,6 +431,7 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
     taken: [...r.openSpace.map((o) => o.polygon), ...placed.map((b) => b.polygon)], parks: [...reserved, ...placed.filter((b) => b.use === 'park').map((b) => b.polygon)],
   });
   let got: { r: StreetLayout; placed: PlacedBlock[]; missed: BlockAsk[] } | null = null;
+  const routeNotes: string[] = [];
   const attempt = (first: readonly BlockAsk[], rest: readonly BlockAsk[]) => {
     const placed: PlacedBlock[] = [], missed: BlockAsk[] = [];
     let r: StreetLayout;
@@ -432,22 +460,61 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
     } else {
       const line = (got?.r.plain ?? got?.r.centrelines)?.find((c) => c.roadClass === input.collector.roadClass);
       const lone = mainStreets(base, 1)[0], deep = lone ? intoDeepLand(base, lone) : null;
-      if (!lone && !line) return { r: proposeStreetLayout(input), placed, missed: [...first, ...rest] };
+      // Where no direct main street fits, the one the plain layout found is used.
+      let own = line ?? null;
+      if (!lone && !own) { r = proposeStreetLayout(input); own = r.centrelines.find((c) => c.roadClass === input.collector.roadClass) ?? null; if (!own) return { r, placed, missed: [...first, ...rest] }; }
       const withMain = (main: Placed[]) => {
         const streets = main.map((m) => ({ line: m.shape, width: m.width, main: true }));
         const big = placeBlocks({ site, streets, entries, free: difference([site], union(main.flatMap((m) => bufferLine(m.shape, m.width / 2)))), parks: reserved, lotDepth: d, ...lowOf(input) }, first);
-        const laid = proposeStreetLayout({ ...input, ...(big.placed.length ? { main, placed: big.placed.map((b) => b.polygon), lined: big.placed.filter((b) => (asks.some((a) => a.item === b.item && a.core) && OPEN_USES.includes(b.use)) || b.use === 'school').map((b) => b.polygon) } : {}) });
-        return { big, laid };
+        const laid = proposeStreetLayout({ ...input, rough: true, ...(big.placed.length ? { main, placed: big.placed.map((b) => b.polygon), lined: big.placed.filter((b) => (asks.some((a) => a.item === b.item && a.core) && OPEN_USES.includes(b.use)) || b.use === 'school').map((b) => b.polygon) } : {}) });
+        return { big, laid, main };
       };
+      type Option = ReturnType<typeof withMain>;
       // A street into land far from the main streets (intoDeepLand) has to earn its place: the site is laid out with it
       // and without it, and it stays only where no more blocks are left without room and the network is worth more.
-      let pick = withMain(deep ?? lone ?? [spinePlaced(line!, input)]);
+      let pick = withMain(deep ?? lone ?? [spinePlaced(own!, input)]);
       if (deep && lone && deep.length > lone.length) {
         const bare = withMain(lone);
         if (bare.big.missed.length < pick.big.missed.length || (bare.big.missed.length === pick.big.missed.length && (bare.laid.worth ?? -Infinity) > (pick.laid.worth ?? -Infinity))) pick = bare;
       }
+      // Other routes for the main street compete before the network is settled, each with the blocks placed on it anew
+      // (SPEC 6.20). Tried where the first leaves land out of reach or a block without room, and taken only where clearly better.
+      const read = (o: Option) => {
+        const small = placeBlocks(between(o.laid, o.big.placed), rest), all = [...o.big.placed, ...small.placed], relations = relationsOf(all, asks, reserved, o.main.map((m) => ({ line: m.shape, width: m.width })));
+        const kept = relations.filter((x) => x.ok).length;
+        return { o, missed: o.big.missed.length + small.missed.length, bad: 0, kept, lost: relations.filter((x) => !x.ok).map((x) => x.id), of: relations.length, far: o.laid.far ?? 0, value: (o.laid.worth ?? -Infinity) - HIERARCHY.relation * (relations.length - kept) - MAIN.bendCost * d * o.main.reduce((t, m) => t + turning(m.shape), 0) };
+      };
+      type Read = ReturnType<typeof read>;
+      const now = read(pick);
+      const settled = pick.laid.finish ? pick.laid.finish() : pick.laid, half = d / 4, block = (2 * d + input.local.width) ** 2;
+      // Land in one piece, without its necks and slivers: many small corners are for the side streets, not the main one.
+      const coherent = (settled.farLand ?? []).flatMap((p) => offset(offset([p], -half), half)).filter((p) => polygonArea(p) >= HIERARCHY.routeLand * block);
+      if (now.missed || coherent.length) {
+        const others = [...mainStreets(base, HIERARCHY.routes).slice(1), ...squareMains(base, HIERARCHY.routes, asks.flatMap((a) => [a.at, a.near].filter((q): q is Pt => !!q)))].map((m) => read(withMain(m)));
+        const length = (o: Option) => o.laid.centrelines.reduce((t, c) => t + lineLength(shapeOf(c)), 0);
+        const list = others.filter((o) => o.missed <= now.missed).sort((x, y) => x.missed - y.missed || y.value - x.value).slice(0, HIERARCHY.routeFinal);
+        // The few best are finished, and what the later stage adds to them is counted: a poor start may end well.
+        const whole = (o: Read): Read => {
+          const laid = o.o.laid.finish ? o.o.laid.finish() : o.o.laid, small = placeBlocks(between(laid, o.o.big.placed), rest), blocks = [...o.o.big.placed, ...small.placed];
+          const end = input.complete!({ ...laid, blocks, missed: [...o.o.big.missed, ...small.missed] }, site), all = end.blocks ?? blocks, free: LinedSite = developable(site, all.map((b) => b.polygon));
+          const L = new Layout({ ...input, site: free });
+          for (const c of end.centrelines) L.push(spinePlaced(c, { collector: spec(c), bulbRadius: input.bulbRadius }));
+          const relations = relationsOf(all, asks, reserved, o.o.main.map((m) => ({ line: m.shape, width: m.width }))), kept = relations.filter((x) => x.ok).length;
+          const cost = meetingCost(L, input.minAngle), worth = goodFrontage(L) - HIERARCHY.frontageCost * L.length() - totalArea(L.unserved()) / d - cost;
+          return { o: { ...o.o, laid: { ...laid, worth } }, missed: end.missed?.length ?? 0, bad: Math.floor(cost / HIERARCHY.meeting), kept, lost: relations.filter((x) => !x.ok).map((x) => x.id), of: relations.length, far: totalArea(L.unserved()), value: worth - HIERARCHY.relation * (relations.length - kept) - MAIN.bendCost * d * o.o.main.reduce((t, m) => t + turning(m.shape), 0) };
+        };
+        const ends = input.complete ? list.map(whole) : list, was = input.complete ? whole(now) : now;
+        const best = ends.filter((o) => o.missed <= was.missed).sort((x, y) => x.missed - y.missed || y.value - x.value)[0];
+        if (best && (best.missed < was.missed || best.value > was.value + HIERARCHY.steady * length(pick))) {
+          routeNotes.push(`Plot compared ${others.length + 1} routes for the main street. The one used leaves ${(best.far / 10_000).toFixed(1)} ha with no street near, against ${(was.far / 10_000).toFixed(1)} ha for the most direct one${best.missed < was.missed ? `, and has room for ${was.missed - best.missed} more of the blocks` : ''}.${best.far > was.far ? ` It was chosen all the same because ${[best.bad < was.bad ? 'the direct one turns or meets other streets too sharply' : '', best.kept / Math.max(1, best.of) > was.kept / Math.max(1, was.of) ? `it keeps a planning relationship the direct one loses (${RELATION_LOST[was.lost[0]!]})` : ''].filter(Boolean).join(', and ') || 'more of its street frontage suits lots'}.` : ''}`);
+          pick = best.o;
+        } else {
+          const more = ends.filter((o) => o.kept < was.kept && (o.o.laid.worth ?? -Infinity) > (was.o.laid.worth ?? 0) + HIERARCHY.steady * length(pick))[0];
+          if (more) routeNotes.push(`Another route for the main street would reach more land, but ${RELATION_LOST[more.lost.find((x) => !was.lost.includes(x)) ?? more.lost[0]!]}. The route that keeps this was used.`);
+        }
+      }
       placed.push(...pick.big.placed); missed.push(...pick.big.missed);
-      r = pick.laid;
+      r = pick.laid.finish ? pick.laid.finish() : pick.laid;
     }
     const small = placeBlocks(between(r, placed), rest);
     return { r, placed: [...placed, ...small.placed], missed: [...missed, ...small.missed] };
@@ -460,7 +527,7 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
     const first = [...large, ...again], next = attempt(first, asks.filter((a) => !first.includes(a)));
     if (next.missed.length < got.missed.length) got = next;
   }
-  return { ...got.r, blocks: got.placed, missed: got.missed };
+  return { ...got.r, notes: [...got.r.notes, ...new Set(routeNotes)], blocks: got.placed, missed: got.missed };
 }
 
 /** Uses that are open land themselves, so they may lie between the groups of a cluster. */
@@ -664,10 +731,11 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
     const bound = bindAll(col.centrelines, base);
     return { centrelines: renumber(bound.centrelines), notes: [...col.notes, ...bound.notes], openSpace, tiers: { through: Math.min(1, bound.centrelines.length), crescents: 0, courts: 0 } };
   }
+  const finishing = (): StreetLayout => {
   // On the plan chosen, courts put in early give way to ones that reach more land.
   const spine = best.L.placed[0]!.shape, longest = 2 * input.courtLength;
   repair(best.L, spine, longest, input.junctionSpacing, { swaps: true });
-  const settle = () => settleCorners(best.L, (x) => networkWorth(x, entries), input.junctionSpacing);
+  const settle = () => settleCorners(best.L, (x, floor) => networkWorth(x, entries, floor), input.junctionSpacing);
   settle();
   // Then, on a large site, short courts, where land is still out of reach and too shallow for a full one, and each court
   // tried out of the way of the others. On a small site the lots reach the corners without them (SPEC 6.3).
@@ -683,7 +751,12 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
   const centrelines = renumber(bound.centrelines);
   const notes = [...best.notes, ...bound.notes];
   if (centrelines.length === 1) notes.push('Only the through street fit: the site is too narrow for crescents or courts at this lot depth.');
-  return { centrelines, notes, openSpace: [...openSpace, ...best.open.map((p) => ({ polygon: p, use: 'park' as const }))], tiers: best.tiers, worth: best.worth };
+  return { centrelines, notes, openSpace: [...openSpace, ...best.open.map((p) => ({ polygon: p, use: 'park' as const }))], tiers: best.tiers, worth: best.worth, far: totalArea(best.L.unserved()), farLand: best.L.unserved() };
+  };
+  if (!input.rough) return finishing();
+  // Finishing works on the network itself, so it is done once, however often it is asked for.
+  let done: StreetLayout | null = null;
+  return { centrelines: best.L.placed.map((p) => p.line), notes: [], openSpace, tiers: best.tiers, worth: best.worth, far: totalArea(best.L.unserved()), finish: () => (done ??= finishing()) };
 }
 
 /** What the bad meetings of a network cost (SPEC 6.4). */
@@ -697,13 +770,19 @@ const networkOf = (L: Layout, entries: readonly Entry[]) => checkNetwork(L.place
  * What a network is worth, in metres of street frontage lots fit well: that frontage, less what it costs in street
  * length, land no street reaches (its area over a lot depth), four-way crossings, and homes a long way down one way in.
  */
-export function networkWorth(L: Layout, entries: readonly Entry[]): number {
+export function networkWorth(L: Layout, entries: readonly Entry[], floor = -Infinity): number {
   const { input } = L, d = input.lotDepth;
+  // What is left to take off only makes it less, so a network already at or under `floor` is not worked out further: the
+  // cheap parts first, the check of every junction last.
+  const plain = goodFrontage(L) - HIERARCHY.frontageCost * L.length() - slopeCost(L.placed, L.input.ground);
+  if (plain <= floor) return -Infinity;
+  const far = plain - totalArea(L.unserved()) / d;
+  if (far <= floor) return -Infinity;
   const net = networkOf(L, entries);
   const crossings = net.nodes.filter((n) => n.legs > 3).length;
   // A dead end longer than the longest court is charged twice over: every home past that point has one way out.
   const deep = net.deadEnds.reduce((s, e) => s + Math.max(0, (e.length ?? L.length()) - 2 * input.courtLength), 0);
-  return goodFrontage(L) - totalArea(L.unserved()) / d - HIERARCHY.frontageCost * L.length() - SEARCH.crossing * d * crossings - HIERARCHY.deepCost * deep - slopeCost(L.placed, L.input.ground);
+  return far - SEARCH.crossing * d * crossings - HIERARCHY.deepCost * deep;
 }
 
 /**

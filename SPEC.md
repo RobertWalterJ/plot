@@ -504,6 +504,26 @@ A first network can leave developable land in one piece with no street near it: 
 
 **Curves stored as points are still checked.** A street's least curve radius is read from its points where it has no stored radius (`leastSampledRadius`), so the minimum centreline radius applies to curved grid streets and to street ends that were bent (6.3), not only to streets stored with a radius. A bend cut short because its street is too short for the full curve is not made.
 
+### 6.20 Routes for the main street (December 2026)
+
+In the curvilinear style, where blocks are placed on the main street before the other streets, several routes compete before the network is settled.
+
+- **Routes.** The direct ones, which join the ways in as straight as they can, as before (`mainStreets`), and ones square to the site (`squareMains`): every leg runs along or across the edges the ways in stand on, and turns part way across, a row of lots clear of land in the way, or beside a place the person marked for a block.
+- **When.** Only where the usual route, finished, leaves land out of reach in one piece of a block or more, or a block without room. A site that is laid out well keeps its layout and its time.
+- **How they are compared.** Each route has the blocks placed on it anew, because those are Plot's own and may move. All are laid out roughly; the best two and the usual one are finished, with the streets later added to land out of reach (6.19) counted, and compared as they end up.
+- **On what.** Blocks with no room first. Then street frontage that suits lots, land no street reaches, length of street, bad meetings (6.4), turns of the main street, and planning relationships: a civic site or a school by a park, shops by the park and on the main street, a block near the place asked for (`relationsOf`). Likely homes follow from the frontage and are not a measure of their own.
+- **Relationships are preferences.** One is worth about a block face of frontage, so a much better layout can outweigh it and a slightly better one cannot. Where one decides the matter, the notes say which.
+- **The usual route stays** unless another is better by a twentieth of the street length in frontage, or has room for more blocks.
+- **What the person fixed is not touched.** Layouts round streets or blocks the person keeps are worked out area by area (6.8) and do not come here.
+- **The notes say** how many routes were compared, what the one used leaves without a street, and why it was used where it leaves more.
+- **Known limits.** Routes are compared on streets, not on lots cut. The choice can cost lots: on an invented 22 ha site with land kept open in the middle, a route that folds back past the turning limit and parts the shops from the park gave 303 lots, and the one that replaces it 269.
+
+### 6.21 Where the land goes (December 2026)
+
+The Results panel puts every part of the site in one class (`landAccount`): lots, blocks for other uses, future or undecided blocks, parks, ponds and open space, land kept open, walkways and rear lanes, small green pieces, and **developable land with no lots or use**. The last is measured from the plan, not from how near a street is, and where there is any, the Check step says so in a line of its own.
+
+**Plot makes a park of a leftover piece only while it is small** (four square lot depths). Before, any piece with a street and enough width became a park whatever its size, 1.4 ha on one site, so unresolved land could pass for parkland. A larger piece is now shown as developable land with no lots, with what to do about it. A park, like land kept open, takes in only a thin strip behind the lots.
+
 
 ## 7. Lot fabric generator (`lot_fabric`)
 

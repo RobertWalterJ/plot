@@ -6,8 +6,10 @@ import { areaByProgram } from '../../core/zones.ts';
 import { typologyFill } from '../theme.ts';
 import { BUILD_INFO } from '../buildInfo.ts';
 import { DEFAULTS } from '../defaults.ts';
+import { landAccount } from '../landAccount.ts';
 import { planSettings } from '../planSettings.ts';
 import { useStore } from '../store.ts';
+import type { FabricResult } from '../subdivide.ts';
 import { LimitBar } from './LimitBar.tsx';
 import { PROGRAM_LABELS } from './ZonePanel.tsx';
 
@@ -23,6 +25,32 @@ export function MixGap() {
       <div data-testid="mix-gap" data-value={fabric.maxMixGap.toFixed(2)}>
         <LimitBar label="Largest difference from the housing mix target" value={Math.round(fabric.maxMixGap * 10) / 10} limit={DEFAULTS.mixTolerance} unit="points" comparator="max" />
       </div>
+    </section>
+  );
+}
+
+/** Where the land goes, with developable land that has no lots or use yet on a line of its own. */
+function LandUse({ fabric, site }: { fabric: FabricResult; site: number }) {
+  const a = useMemo(() => landAccount(fabric), [fabric]), share = (v: number) => (site ? `${ha(v)} (${pct((v / site) * 100)})` : ha(v));
+  const lines: [string, number, string][] = [['In lots', a.lots, 'lots'], ['Blocks for other uses', a.blocks, 'blocks'], ['Future or undecided blocks', a.later, 'later'], ['Parks, ponds and open space', a.open, 'open'], ['Land kept open', a.kept, 'kept'], ['Walkways and rear lanes', a.ways, 'ways'], ['Small green pieces between lots', a.small, 'small']];
+  return (
+    <>
+      <h3>Where the land goes</h3>
+      <dl className="facts" data-testid="land-account">
+        {lines.filter(([, v]) => v >= 50).map(([label, v, id]) => <Fragment key={id}><dt>{label}</dt><dd data-testid={`land-${id}`}>{share(v)}</dd></Fragment>)}
+        <dt>Developable land with no lots or use</dt><dd data-testid="land-unresolved">{a.pending >= 50 ? 'Still working' : a.unresolved < 50 ? 'None' : share(a.unresolved)}</dd>
+      </dl>
+    </>
+  );
+}
+
+/** Developable land with no lots or use, said where the plan is checked. Nothing where there is none. */
+export function LandGap() {
+  const fabric = useStore((s) => s.sub.fabric), site = useStore((s) => s.sub.roads?.metrics.siteArea ?? 0), a = useMemo(() => (fabric ? landAccount(fabric) : null), [fabric]);
+  if (!a || a.pending >= 50 || a.unresolved < 50) return null;
+  return (
+    <section className="panel" aria-label="Land without lots">
+      <p data-testid="land-gap"><strong>{ha(a.unresolved)}</strong> of developable land{site ? `, ${pct((a.unresolved / site) * 100)} of the site,` : ''} has no lots or use yet. Change the streets there, or give it a use on the Layout step.</p>
     </section>
   );
 }
@@ -66,6 +94,7 @@ export function SubStatsPanel() {
             {!!fabric.traffic?.streets.length && <><dt>Busiest street</dt><dd data-testid="stat-traffic">about {Math.round(Math.max(...fabric.traffic.streets.map((s) => s.volume)) / 50) * 50} vehicles a day, estimated from homes only</dd></>}
             {!!fabric.traffic?.cutOff && <><dt>Homes with no way out</dt><dd data-testid="stat-cutoff">{fabric.traffic.cutOff}</dd></>}
           </dl>
+          <LandUse fabric={fabric} site={roads?.metrics.siteArea ?? 0} />
           <h3>Mix: achieved against target</h3>
           <table className="req" data-testid="mix-table">
             <thead><tr><th>Typology</th><th>Lots</th><th>Units</th><th>Target</th><th>Achieved</th><th>Gap</th></tr></thead>

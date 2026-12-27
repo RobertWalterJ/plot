@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { difference, intersection, offset, polygon, pt, totalArea } from '../../src/geometry/index.ts';
 import { generateRoads, type Centreline } from '../../src/generators/roads/index.ts';
-import { DEFAULT_OPEN_SPACE_PARAMS, generateLots, ORPHAN_DEPTH_GRACE, type Typology } from '../../src/generators/lots/index.ts';
+import { DEFAULT_OPEN_SPACE_PARAMS, generateLots, ORPHAN_DEPTH_GRACE, type Typology, LARGE_LEFTOVER } from '../../src/generators/lots/index.ts';
 import { frontageOn } from '../fabricChecks.ts';
 import { compare, lotMeasures } from '../../src/core/index.ts';
 import { buildReliefSchedule, combineRulesets, loadRuleset, reliefScheduleCsv } from '../../src/rules/index.ts';
@@ -70,7 +70,10 @@ describe('irregular sites', () => {
     // Land left out is shown red, never called a park. 7,225 m² since Step 0 (docs/proposals/step0-review-process.md):
     // unresolved street land the cutter cannot divide, and the tip of the block where two streets meet at an acute
     // angle. Held here as a ratchet; 300 m² is still the target (decision.md, Steps 1 and 6).
-    expect(totalArea(res.remnants.filter((x) => !x.use).map((x) => x.polygon))).toBeLessThan(7_300);
+    const large = res.remnants.filter((x) => x.reason === LARGE_LEFTOVER);
+    expect(totalArea(res.remnants.filter((x) => !x.use && !large.includes(x)).map((x) => x.polygon))).toBeLessThan(7_300);
+    // One 6,821 m² piece Plot made a park of by itself until 2026-12-27 is now said to be land without lots (SPEC 6.21). The lots are the same.
+    expect(totalArea(large.map((x) => x.polygon))).toBeLessThan(6_900);
     // Some lots run past the 40 m maximum depth to take leftover land, none past the depth grace.
     const past = offset(roads.row, 40 + 0.05), reach = offset(roads.row, 40 * (1 + ORPHAN_DEPTH_GRACE) + 0.05);
     expect(res.lots.some((l) => totalArea(difference([l.polygon], past)) > 1)).toBe(true);

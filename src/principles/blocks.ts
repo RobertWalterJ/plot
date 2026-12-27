@@ -160,6 +160,25 @@ function awayFrom(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] =
   return (m) => away(m) + BLOCK_SEARCH.houses * Math.max(0, clear - Math.min(...at.houses!.map((l) => distToLine(m, l))));
 }
 
+/** Planning relationships a layout may keep or lose: which ones this set of blocks calls for, and whether each holds. They are preferences, not rules. */
+export interface Relation { id: 'civic-park' | 'school-park' | 'shops-park' | 'shops-main' | 'asked-place'; ok: boolean }
+/** Across a street from each other, or nearer (m), and how near a block stands to the place the person asked for (m). Drawing tolerances. */
+const FACING = 30, AT_PLACE = 100;
+export function relationsOf(placed: readonly PlacedBlock[], asks: readonly BlockAsk[], parks: readonly Polygon[], mains: readonly { line: readonly Pt[]; width: number }[]): Relation[] {
+  const ring = (p: Polygon) => [...p.outer, p.outer[0]!], apart = (a: Polygon, b: Polygon) => Math.min(...a.outer.map((q) => distToLine(q, ring(b))), ...b.outer.map((q) => distToLine(q, ring(a))));
+  const of = (uses: readonly BlockUse[]) => placed.filter((b) => uses.includes(b.use)), green = [...parks, ...of(['park']).map((b) => b.polygon)], shops = of(SHOPS), out: Relation[] = [];
+  const byPark = (b: PlacedBlock) => green.some((p) => apart(p, b.polygon) <= FACING);
+  if (green.length) {
+    for (const b of of(['civic'])) out.push({ id: 'civic-park', ok: byPark(b) });
+    for (const b of of(['school'])) out.push({ id: 'school-park', ok: byPark(b) });
+    // The shops of one centre need one of them beside its park.
+    if (shops.length) out.push({ id: 'shops-park', ok: shops.some(byPark) });
+  }
+  if (mains.length) for (const b of shops) out.push({ id: 'shops-main', ok: mains.some((s) => Math.min(...ring(b.polygon).map((q) => distToLine(q, s.line)), ...s.line.map((q) => distToLine(q, ring(b.polygon)))) <= s.width / 2 + 2) });
+  for (const a of asks) if (a.at) { const own = placed.filter((b) => b.item === a.item); if (own.length) out.push({ id: 'asked-place', ok: own.some((b) => pointInPolygon(a.at!, b.polygon) || distToLine(a.at!, ring(b.polygon)) <= AT_PLACE) }); }
+  return out;
+}
+
 function placeFor(at: BlockSite, ask: BlockAsk, placed: readonly PlacedBlock[] = []): (m: Pt) => number {
   const parks = [...at.parks, ...placed.filter((p) => p.use === 'park').map((p) => p.polygon)], centre = middle(at.site);
   // The busiest way in that a main street reaches.

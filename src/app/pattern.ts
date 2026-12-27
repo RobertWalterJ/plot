@@ -378,14 +378,11 @@ export function curvedStreets(
   const lotLand = (own: readonly LaidStreet[]) => { const lines = [...there, ...own], open = difference([site], [...shut, ...parks]); return totalArea(open) - open.reduce((s, p) => s + totalArea(servedShare({ site: p, lotDepth, bulbRadius, local, collector }, lines.map((l, i) => ({ ...l, points: [...l.points], id: String(i) }))).unserved), 0) - lines.reduce((s, l) => s + lineLength(l.points) * (l.width ?? widthOf(l.roadClass)), 0); };
   const beside = !streetSides.length ? null : layBeside(streetSides, { site: own.boundary, shut: [...shut, ...parks], blocks: [...still, ...otherBlocks].filter((b) => b.use !== 'park' || !b.keep).map((b) => polygon([...b.ring])), fixed: there, local, widthOf, lotDepth, bulb: bulbRadius, bend: bendRadius(rules, local.roadClass), junctionSpacing: layout.junctionSpacing, minAngle: input.minAngle ?? 0 }, (off) => layAll({ ...input, noBuild: difference(off, parks), clear: shut, ...(features.length ? { features: off } : {}) }), lotLand);
   const given = paths.length ? { ...input, noBuild: shut } : input;
-  const first = beside?.got ?? layAll(given);
   // Land the first streets leave out of reach in one piece gets streets of its own, from the streets that face it (SPEC 6.19).
-  let r = first;
-  if (!around && layout.style !== 'cluster') for (let round = 0; round < REACH.rounds; round++) {
-    const more = reachTheRest(r, given, { shut: [...shut, ...parks], widthOf, between: neighbourhoodRule('block.max').value });
-    if (more === r) break;
-    r = more;
-  }
+  const reach = (first: StreetLayout, on: StreetLayoutInput) => { let now = first; for (let round = 0; round < REACH.rounds; round++) { const more = reachTheRest(now, on, { shut: [...shut, ...parks], widthOf, between: neighbourhoodRule('block.max').value }); if (more === now) break; now = more; } return now; };
+  const later = !around && layout.style !== 'cluster';
+  const first = beside?.got ?? layAll(later && layout.style === 'hierarchy' ? { ...given, complete: (x, on) => reach(x, { ...given, site: on }) } : given);
+  const r: typeof first = later ? { ...first, ...reach(first, given) } : first;
   // A kept block gives a little where the streets could not meet properly round it.
   const fitted = new Map(still.flatMap((b, i) => (r.changed?.[i] ? [[b.id, r.kept![i]!.outer] as const] : [])));
   if (around && !r.centrelines.length) return { streets: [], notes: r.notes.length ? r.notes : ['The streets you kept already reach this land, so there is none to add. Plot lays the lots out on them.'], openSpace: [], planned: [], brief: had };

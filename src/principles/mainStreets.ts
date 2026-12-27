@@ -53,6 +53,8 @@ export const MAIN = {
   /** Most streets laid into land out of reach, and the least of it (in square blocks) worth one. */
   deepMost: 3,
   deepLeast: 2,
+  /** Where along the way across the site a route square to the site may turn, besides beside land and places it responds to. */
+  squareTurns: [1 / 3, 1 / 2, 2 / 3],
 } as const;
 
 const sub = (a: Pt, b: Pt) => pt(a.x - b.x, a.y - b.y);
@@ -390,6 +392,48 @@ export function mainStreets(input: CurvilinearInput, count: number): Placed[][] 
     return { cost: costOf(L.placed) + (missed * MAIN.missed + classShort(streets[0]!.shape, all) * MAIN.rank) * d * d, streets: [...L.placed] };
   });
   return pick(options, count).map((o) => o.streets);
+}
+
+/**
+ * Main streets that respond to the site and not only to the line between two ways in: every leg runs square to the
+ * edges the ways in stand on, so the land between the street and those edges stays even. They turn part way across, a
+ * row of lots clear of land in the way, or beside a place the person marked. Extra options beside mainStreets, which
+ * joins the ways in as directly as it can.
+ */
+export function squareMains(input: CurvilinearInput, count: number, places: readonly Pt[] = []): Placed[][] {
+  const all = entriesOf(input), full = all.filter((e) => e.access.movement === 'full'), ends = full.length ? full : all, throat = throatOf(input), d = input.lotDepth, room = input.collector.width / 2 + d;
+  const found: { cost: number; streets: Placed[] }[] = [];
+  for (const a of ends) for (const b of ends) {
+    if (a === b) continue;
+    const n = a.n, m = left(n), to = sub(b.at, a.at), x1 = dot(to, m), y1 = dot(to, n), deep = rayOut(input, a.at, n);
+    const stops = (axis: Pt, span: number) => [...MAIN.squareTurns.map((t) => t * span), ...input.site.holes.flatMap((h) => { const v = h.map((q) => dot(sub(q, a.at), axis)); return [Math.min(...v) - room, Math.max(...v) + room]; }), ...places.flatMap((q) => { const v = dot(sub(q, a.at), axis); return [v - room, v + room]; })];
+    const at = (x: number, y: number) => add(add(a.at, n, y), m, x), facing = Math.abs(dot(b.n, n)) > Math.cos(MAIN.skew), across = Math.abs(dot(b.n, m)) > Math.cos(MAIN.skew);
+    const routes: Pt[][] = [];
+    for (const y of stops(n, Math.max(y1, deep))) {
+      if (y < throat || y > deep - throat) continue;
+      // The far way in is on a side facing this one, or on the same side: one leg across.
+      if (facing) routes.push([a.at, at(0, y), at(x1, y), b.at]);
+      // It is on a side square to this one: across, then on to the line it enters by.
+      if (across) for (const x of stops(m, x1)) routes.push([a.at, at(0, y), at(x, y), at(x, y1), b.at]);
+    }
+    for (const points of routes) {
+      const legs = points.slice(1).map((q, i) => len(sub(q, points[i]!)));
+      if (legs.some((l) => l < throat) || !turnsOk(points)) continue;
+      const p = street(input, points, true, 'C1');
+      if (!routeOk(input, p.shape, p.width, [a.at, b.at], throat)) continue;
+      found.push({ cost: misfit(input, [p]) + MAIN.bendCost * d * d * bends(p.shape) + d * slopeCost([p], input.ground), streets: [p] });
+    }
+  }
+  const out: Placed[][] = [], same = (p: Placed, q: Placed) => p.shape.every((x) => distToLine(x, q.shape) < d) && q.shape.every((x) => distToLine(x, p.shape) < d);
+  for (const { streets } of found.sort((x, y) => x.cost - y.cost)) {
+    if (out.length === count) break;
+    if (out.some((o) => same(o[0]!, streets[0]!))) continue;
+    const L = new Layout(input);
+    L.push(streets[0]!);
+    if (joinEntries(L, all)) continue;
+    out.push([...L.placed]);
+  }
+  return out;
 }
 
 /**

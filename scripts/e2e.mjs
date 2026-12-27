@@ -2224,6 +2224,8 @@ try {
     const settled = async () => { await pg.waitForTimeout(900); await pg.waitForFunction(() => document.querySelector('[data-testid="results-strip"]')?.getAttribute('data-stale') === '0', null, { timeout: 60000 }); };
     const saved = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project')).doc);
     await pg.getByTestId('empty-sample').click(); await settled();
+    await pg.getByTestId('step-4').click(); await pg.waitForTimeout(500); await pg.getByTestId('all-figures').click(); await pg.waitForTimeout(400);
+    check(/In lots[\s\S]*7\.\d+ ha/i.test(await pg.getByTestId('land-account').innerText()) && /None/i.test(await pg.getByTestId('land-unresolved').innerText()) && (await pg.getByTestId('land-gap').count()) === 0, 'the check says where the land goes, and that none is left without lots');
     await pg.getByTestId('step-1').click(); await pg.getByTestId('kept-draw').click();
     const box = await pg.getByTestId('canvas').boundingBox();
     for (const [x, y] of [[0.5, 0.3], [0.72, 0.3], [0.72, 0.42], [0.5, 0.42]]) { await pg.mouse.click(box.x + box.width * x, box.y + box.height * y); await pg.waitForTimeout(450); }
