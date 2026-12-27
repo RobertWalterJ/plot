@@ -24,7 +24,7 @@
  * share, setback and access width are design inputs; the other numbers are drawing
  * tolerances named below.
  */
-import { difference, intersection, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, totalArea, union, bounds, type Polygon, type Pt } from '../geometry/index.ts';
+import { bufferLine, difference, intersection, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, totalArea, union, bounds, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
@@ -137,7 +137,9 @@ export function proposeConservation(input: StreetLayoutInput): StreetLayout {
   // Straight, unless a park or no-build land stands in the way: then the best route round it.
   const blocked = (line: readonly Pt[]) => free.holes.some((h) => line.some((q, i) => i > 0 && crossesRing(line[i - 1]!, q, h)));
   const straight = input.main ? input.main[0]?.line : col.centrelines[0];
-  const spine = straight && blocked(straight.points) ? mainStreets({ ...input, site: free }, 1)[0]?.[0]?.line : straight;
+  // A street that only clips the corner of the land goes round where a way is found.
+  const clips = straight && input.clear?.length ? totalArea(intersection(bufferLine(straight.points, input.collector.width / 2), input.clear)) > 0.5 : false;
+  const spine = straight && (clips || blocked(straight.points)) ? mainStreets({ ...input, site: free }, 1)[0]?.[0]?.line ?? (blocked(straight.points) ? undefined : straight) : straight;
   if (straight && !spine) return empty('No main street gets round the open space between the access points with lots beside it: draw one, or move an access point.');
   if (!spine) return empty(col.notes[0] ?? 'No street fits this site from the access points.');
   let shape = filletPolyline(spine.points, spine.corner ?? 0);

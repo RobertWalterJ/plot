@@ -376,6 +376,8 @@ export interface CurvilinearInput {
   site: Polygon;
   collector: ClassSpec;
   local: ClassSpec;
+  /** Land no right-of-way may touch, close to an access point too (set by aroundNoBuild). */
+  clear?: readonly Polygon[];
   /** Design choice: depth of a lot (m). Blocks are two lot depths deep. */
   lotDepth: number;
   /** Distance along the collector between bends (m), as a design default. */

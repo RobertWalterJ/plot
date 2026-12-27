@@ -18,6 +18,7 @@ import { ParamsPanel } from './ParamsPanel.tsx';
 import type { FabricResult } from '../subdivide.ts';
 import { BlocksPanel } from './BlocksPanel.tsx';
 import { DecisionsPanel, UnsettledNote } from './DecisionsPanel.tsx';
+import { KeptCheck } from './KeptPanel.tsx';
 import { PhasesPanel } from './PhasesPanel.tsx';
 import { PointsPanel } from './PointsPanel.tsx';
 import { CentresPanel } from './CentresPanel.tsx';
@@ -419,6 +420,7 @@ function CheckBody() {
       <LedgerPanel />
       <ToFixPanel />
       <UnsettledNote />
+      <KeptCheck />
       <SingleAccessNote />
       <SurveyCheckPanel />
       <MixGap />

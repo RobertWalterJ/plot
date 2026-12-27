@@ -48,11 +48,12 @@ import { HOUSE_STYLES, findPattern, type PatternPreset } from '../principles/pre
 import { DEFAULTS } from './defaults.ts';
 import { defaultPresetIds, setBlockMix } from './docmodel.ts';
 import {
-  addStreet, freshDoc, migrateDoc, moveStreetNode, programForMode, removeStreet, removeStreetNode, replaceStreet, setAllBlocks, setOverride,
+  addStreet, freshDoc, type Standing, migrateDoc, moveStreetNode, programForMode, removeStreet, removeStreetNode, replaceStreet, setAllBlocks, setOverride,
   setProgram, setZoneMode, siteGeometry, syncBlocks, makeRoot, type Doc, type EditorMode, type LotMix, type Principles, type Street,
 } from './docmodel.ts';
 import { insertNode, removeNode, setEdge } from './edges.ts';
 import { groundBanks, withHazardLand } from './hazards.ts';
+import { exactly } from './decisionMarks.ts';
 import type { HazardFeature, HazardKind } from '../principles/naturalHazards.ts';
 import { HOLDS, type Hold, heldAfterEdit, sameLayout, withDecision, type Decision, type Marked } from './decisionMarks.ts';
 import type { DecisionKind } from './decisions.ts';
@@ -255,7 +256,11 @@ interface Store {
   /** Placing blocks of the brief by clicking: the list item, or one block already placed. */
   placingBlock: { item: string } | { block: string } | { lid: string } | { star: BlockUse } | null;
   /** The corners of a block being drawn, and the outline of one being reshaped. */
-  blockDraft: { use: BlockUse; points: Pt[]; phase?: true; hazard?: HazardKind } | null;
+  blockDraft: { use: BlockUse; points: Pt[]; phase?: true; hazard?: HazardKind; kept?: true } | null;
+  /** Draw land to keep open, say why it is kept, and release it (SPEC 6.16). */
+  startKept(): void;
+  setKept(id: string, patch: { standing?: Standing; why?: string }): void;
+  removeKept(id: string): void;
   /** Draw the area of a natural hazard or heritage feature. */
   startHazard: (kind: HazardKind) => void;
   addHazards: (label: string, features: HazardFeature[]) => void;
@@ -852,7 +857,7 @@ export const useStore = create<Store>((set, get) => ({
     const taken = doc.openSpace.map((o) => polygon([...o.ring]));
     const land = difference(intersection(read.steep, [polygon([...doc.boundary])]), taken).filter((p) => polygonArea(p) >= terrainDefault('steepArea.min'));
     if (!land.length) return;
-    get().run('Keep steep land open', { openSpace: [...doc.openSpace, ...land.map((p) => ({ id: newId('o'), ring: simplify(p.outer, terrain.result!.grid.cell), use: 'conservation' as const, source: 'user' as const }))] }, `steep:${newId('k')}`);
+    get().run('Keep steep land open', { openSpace: [...doc.openSpace, ...land.map((p) => ({ id: newId('o'), ring: simplify(p.outer, terrain.result!.grid.cell), use: 'conservation' as const, source: 'user' as const, standing: 'chosen' as const, why: 'Steep ground' }))] }, `steep:${newId('k')}`);
   },
   addPondAt: (at) => get().run('Add pond', { brief: [...get().doc.brief, { id: newId('b'), use: 'stormwater', count: 1, area: null, at }] }, `brief-add:${newId('k')}`),
   freeCentre: () => { const { doc } = get(); get().run('Move centre', { centres: { ...doc.centres, at: null } }, `centre:${newId('k')}`); get().setLayoutStyle(doc.principles.layout.style); },
@@ -862,6 +867,12 @@ export const useStore = create<Store>((set, get) => ({
   startBlock: (use) => set({ blockDraft: { use, points: [] }, placingBlock: null, placingStation: false, placingAccess: false, streetDraft: null, drawing: null, selection: {}, message: '' }),
   startPhase: () => { get().startBlock('undecided'); set({ blockDraft: { use: 'undecided', points: [], phase: true } }); },
   startHazard: (hazard) => { get().startBlock('undecided'); set({ blockDraft: { use: 'undecided', points: [], hazard } }); },
+  startKept: () => { get().startBlock('undecided'); set({ blockDraft: { use: 'undecided', points: [], kept: true } }); },
+  setKept: (id, { standing, why }) => {
+    const { doc } = get(), openSpace = doc.openSpace.map((o) => { if (o.id !== id) return o; const { why: was, ...rest } = o, note = why ?? was; return { ...rest, ...(standing ? { standing } : {}), ...(note ? { why: note } : {}) }; });
+    get().run('Land kept open', { openSpace: sameLayout(openSpace, doc.openSpace) }, `kept:${standing ? 'standing' : 'why'}:${id}`);
+  },
+  removeKept: (id) => get().run('Release kept land', { openSpace: get().doc.openSpace.filter((o) => o.id !== id) }, `kept-release:${id}`),
   addHazards: (label, features) => { const { hazards } = get().doc; if (features.length) get().run(label, { hazards: { ...hazards, features: [...hazards.features, ...features] } }, `hazard-add:${newId('k')}`); },
   updateHazards: (ids, patch) => {
     const { hazards } = get().doc, features = hazards.features.flatMap((f) => (!ids.includes(f.id) ? [f] : patch ? [{ ...f, ...patch }] : []));
@@ -904,6 +915,15 @@ export const useStore = create<Store>((set, get) => ({
       set({ blockDraft: null });
       if (points.length < 3) { useUi.getState().showToast('An area needs at least three corners.'); return; }
       get().addHazards('Draw natural feature', [{ id: newId('h'), kind: blockDraft.hazard, ring: points, source: 'Drawn by you', by: 'person' }]);
+      return;
+    }
+    if (blockDraft.kept) {
+      set({ blockDraft: null });
+      // Land already reserved, and a block whose shape is fixed, stay as they are.
+      const held = [...doc.openSpace.filter((o) => o.source === 'user').map((o) => polygon([...o.ring])), ...doc.planned.filter((b) => exactly(b)).map((b) => polygon([...b.ring]))];
+      const land = points.length < 3 ? [] : difference(intersection([polygon(points)], [polygon([...doc.boundary])]), held).filter((p) => polygonArea(p) > 1);
+      if (!land.length) { useUi.getState().showToast('Draw at least three corners, with some land inside the site that is not reserved yet.'); return; }
+      get().run('Keep land open', { openSpace: [...doc.openSpace, ...land.map((p) => ({ id: newId('o'), ring: p.outer, use: 'conservation' as const, source: 'user' as const, standing: 'chosen' as const }))] }, `kept-draw:${newId('k')}`);
       return;
     }
     const b = drawnBlock(doc, points, rowOf(doc));

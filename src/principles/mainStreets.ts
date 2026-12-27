@@ -11,8 +11,9 @@
  * Several options are returned, best first by how well the land each side suits rows of lots; the caller lays each out
  * in full and compares them. Nothing here is a planning standard: spacing is the caller's design spacing. Pure functions.
  */
-import { bounds, closestOnSegment, lineLength, polygonArea, pt, type Pt } from '../geometry/index.ts';
+import { bounds, closestOnSegment, lineLength, polygonArea, pt, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
+import { distanceToRing } from '../generators/roads/ends.ts';
 import { slopeCost } from './streetGrade.ts';
 import { isEntry } from './boundary.ts';
 import {
@@ -111,17 +112,23 @@ function meet(p: Pt, n: Pt, q: Pt, m: Pt): { s: number; t: number } | null {
   return { s: (e.x * m.y - e.y * m.x) / den, t: (e.x * n.y - e.y * n.x) / den };
 }
 
+/** Distance from a point to a piece of land, 0 inside it. */
+const toLand = (c: Polygon, p: Pt) => (inside(c, p, 0) ? 0 : distanceToRing(p, c.outer));
+
 /**
  * Does a route hold together: inside the site, with a row of lots (squeezed a little at most) or nothing between it and
  * the edge away from its ends on the boundary, no turn that doubles back, and no stretch folded onto another?
  */
-function routeOk(input: CurvilinearInput, shape: readonly Pt[], width: number, open: readonly Pt[], throat: number): boolean {
+function routeOk(input: CurvilinearInput, shape: readonly Pt[], width: number, open: readonly Pt[], throat: number, close = false): boolean {
   const room = width / 2 + input.lotDepth * (1 - SEARCH.squeeze), total = lineLength(shape);
   for (let i = 0; i + 1 < shape.length; i++) if (crossesRing(i ? shape[i]! : add(shape[0]!, unit(sub(shape[1]!, shape[0]!)), 1e-3), i + 2 < shape.length ? shape[i + 1]! : add(shape[i + 1]!, unit(sub(shape[i]!, shape[i + 1]!)), 1e-3), input.site)) return false;
   for (let s = SEARCH.sample; s < total; s += SEARCH.sample) {
     const q = alongLine(shape, s).at;
-    if (open.some((o) => len(sub(o, q)) < Math.max(throat, 1.5 * room))) continue;
-    if (!inside(input.site, q, room)) return false;
+    const by = open.filter((o) => len(sub(o, q)) < Math.max(throat, 1.5 * room));
+    // Close to an access point the room for lots does not count, but the street itself still keeps off the land, unless the access point is beside it.
+    if (by.length) { if (input.clear?.some((c) => toLand(c, q) < width / 2 && by.every((o) => toLand(c, o) >= width / 2))) return false; continue; }
+    // `close`: beside land no street may enter, the street may run along it with no lots between.
+    if (!inside(input.site, q, room) && !(close && inside(input.site, q, width / 2) && !input.clear!.some((c) => toLand(c, q) < width / 2) && distanceToRing(q, input.site.outer) >= room)) return false;
   }
   return true;
 }
@@ -177,12 +184,19 @@ function routesRound(input: CurvilinearInput, a: Entry, b: Entry): Pt[][] {
   const throat = throatOf(input), u = unit(sub(b.at, a.at)), v = left(u), room = input.collector.width / 2 + input.lotDepth, out: Pt[][] = [];
   const at = (x: number, y: number) => add(add(a.at, u, x), v, y);
   for (const hole of input.site.holes) {
-    if (!crossesRing(a.at, b.at, hole)) continue;
+    // Land no street may enter is gone round where the straight way passes too close to it as well.
+    const near = !!input.clear?.length && hole.some((q) => distToLine(q, [a.at, b.at]) < room), crossed = crossesRing(a.at, b.at, hole);
+    if (!crossed && !near) continue;
     const xs = hole.map((q) => dot(sub(q, a.at), u)), ys = hole.map((q) => dot(sub(q, a.at), v));
     const x0 = Math.min(...xs), x1 = Math.max(...xs);
     for (const y of [Math.max(...ys) + room, Math.min(...ys) - room]) for (const early of MAIN.roundOff) {
       const p = add(a.at, a.n, throat), q = add(b.at, b.n, throat), first = at(x0 - early * room, y), last = at(x1 + early * room, y);
       if (dot(sub(first, p), u) > 0 && dot(sub(q, last), u) > 0) out.push([a.at, p, first, last, q, b.at]);
+    }
+    // Too close to an entrance to get past before it: off to one side at half a right angle, as soon as the street is in.
+    if (input.clear?.length) for (const y of [Math.max(...ys) + room, Math.min(...ys) - room]) {
+      const p = add(a.at, a.n, throat), q = add(b.at, b.n, throat), px = dot(sub(p, a.at), u), qx = dot(sub(q, a.at), u), dy = (r: Pt) => Math.abs(y - dot(sub(r, a.at), v));
+      if (qx - dy(q) > px + dy(p)) out.push([a.at, p, at(px + dy(p), y), at(qx - dy(q), y), q, b.at]);
     }
   }
   return out;
@@ -361,9 +375,10 @@ export function mainStreets(input: CurvilinearInput, count: number): Placed[][] 
   if (ends.length === 1) groups.push(loopsFrom(input, ends[0]!).map((streets) => ({ cost: costOf(streets), streets })));
   for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
     const a = ends[i]!, b = ends[j]!, group: { cost: number; streets: Placed[] }[] = [];
-    for (const points of routesBetween(input, a, b)) {
+    // Room for a row of lots between the street and kept land first; right beside it only where nothing else gets by.
+    for (const close of input.clear?.length ? [false, true] : [false]) if (!group.length) for (const points of routesBetween(input, a, b)) {
       const p = street(input, points, true, 'C1');
-      if (routeOk(input, p.shape, p.width, [a.at, b.at], throat)) group.push({ cost: costOf([p]), streets: [p] });
+      if (routeOk(input, p.shape, p.width, [a.at, b.at], throat, close)) group.push({ cost: costOf([p]), streets: [p] });
     }
     groups.push(pick(group, count));
   }

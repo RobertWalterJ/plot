@@ -14,6 +14,7 @@ import { CoordinatePanel, ImportFlow } from './GisPanels.tsx';
 import { More } from './More.tsx';
 import { TopoPanel } from './TopoPanel.tsx';
 import { HazardPanel } from './HazardPanel.tsx';
+import { KeptPanel } from './KeptPanel.tsx';
 import { AccessPanel } from './AccessPanel.tsx';
 import { SurveyReviewPanel } from './SurveyPanels.tsx';
 import { readSurveyEntities } from '../../survey/dxfEntities.ts';
@@ -198,6 +199,7 @@ export function SitePanel() {
       )}
       {hasSite && <TopoPanel />}
       {hasSite && !gis && <HazardPanel />}
+      {hasSite && !gis && <KeptPanel />}
       {hasSite && !gis && <AccessPanel />}
       {hasSite && <More id="samples" label="Load a sample">
         <div className="row">

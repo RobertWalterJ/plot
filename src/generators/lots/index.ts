@@ -244,7 +244,7 @@ export interface MixRow {
 /** What a block of land that is not lots is for. */
 export type LandUse = 'park' | 'walkway' | 'landscape' | 'conservation' | 'commercial' | 'mixed_use' | 'apartment' | 'stacked_townhouse' | 'back_to_back_townhouse' | 'condo_townhouse' | 'school' | 'civic' | 'stormwater' | 'future' | 'undecided';
 
-export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** The placed block of the brief this is, by id. */ planned?: string }
+export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** The placed block of the brief this is, by id. */ planned?: string; /** Natural land the person or a hazard keeps, not made by a layout style. */ kept?: true }
 
 /**
  * When a leftover block counts as a deliberate park or walkway block. Generator parameters (design judgement),

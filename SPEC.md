@@ -447,6 +447,19 @@ A street's land and the movement allowed on it are two things. A closure (`Stree
 
 **Not built:** movement at a crossing or junction, one-way streets, and Plot suggesting closures.
 
+### 6.16 Land kept open (December 2026)
+
+Natural land can be kept in every layout style, not only the cluster style. The person draws it on the Site step before the streets (`ReservedOpenSpace` with use `conservation`, `src/app/kept.ts`), and every style keeps streets and lots off it. A parking layout stays off it too.
+
+- **Who says so is part of it.** Four standings: *must be kept* (a law, policy or by-law), *protected by an approval*, *needs study* (kept clear until the study says how much must stay) and *kept by choice*. Drawn land starts as kept by choice. Land the natural hazards take (6.11) counts as must be kept. A standing changes what is reported, never the layout.
+- **Counted apart, and once.** Where two overlap the land counts under the first of: must be kept, approval, study, choice. Land kept by choice is also given as a share of the land nothing else holds. Plot assumes no share of a site to keep and scores none.
+- **Asked for, never filled in:** the law or approval behind the first two, the study for the third, and who will own land that no street or public walkway reaches and how they get in.
+- **No street or path along the edge is assumed.** Lots may back onto kept land. A main street runs right beside it only where no route leaves room for lots between. The public access check (22.1) is for the blocks the cluster style makes.
+- **Streets keep off it by their full right-of-way,** close to an access point as well, and where traffic makes a street wider than it was placed for: the streets round the land are then placed again up to 6 m farther out (`HIERARCHY.edgeOff`). Where a street the person drew takes some of it, the Site and Check steps name the street and the area.
+- A sheet lists the land kept by standing.
+
+**Not built:** the choice, edge by edge, of a street, a path or back yards beside kept land, with the street length and lots of each. Changing the outline of kept land by dragging: release it and draw it again.
+
 ## 7. Lot fabric generator (`lot_fabric`)
 
 This is the heart of the subdivision side.
@@ -1764,7 +1777,7 @@ Plans the open space of a subdivision before its streets and lots: how much park
 - **Reserve first.** Parks and trail corridors are reserved before the streets and lots are generated (22.6), so the road and lot solvers work on what is left, not the other way round.
 - **Nothing silent.** A parcel excluded from the ledger says why. A style that cannot be placed on the site says why.
 - **Every park is publicly reachable.** Every park, parkette, square and trail corridor is reached from a public right-of-way: by its own frontage on a public street, or through a public walkway or trail block that itself fronts a public street. Private roads, rear lanes that are not public, and easements over private land do not count. A parcel with no public access is not labelled a park, is not counted in the ledger, and is flagged on the Check step with its geometry. The access width is the design parameter `accessWidth` until a municipality's minimum park frontage is loaded as a ruleset item.
-- **Conservation blocks are publicly reachable too.** A conservation, natural heritage or environmental protection block (the cluster style's open space, section 6.3) has at least `conservationAccessWidth` of street frontage (a design default of 10 m in `OpenSpaceParams`, maintainer-suggested, OPEN_QUESTIONS Y16) or a public walkway block of that width to a street. The check `design.conservation.access` flags each block that has neither, with its geometry. No other frontage, width or shape rule applies to these blocks unless a ruleset supplies one.
+- **Conservation blocks a layout style makes are publicly reachable too.** A conservation block of the cluster style (section 6.3) has at least `conservationAccessWidth` of street frontage (a design default of 10 m in `OpenSpaceParams`, maintainer-suggested, OPEN_QUESTIONS Y16) or a public walkway block of that width to a street. The check `design.conservation.access` flags each block that has neither, with its geometry. Land the person or a natural hazard keeps need not be open to the public: Plot asks who will own it and how they get in (6.16). No other frontage, width or shape rule applies to these blocks unless a ruleset supplies one.
 
 ### 22.2 Parkland requirement
 

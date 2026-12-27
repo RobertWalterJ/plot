@@ -268,6 +268,9 @@ export interface Doc {
 
 export const SITE_ID = 'site';
 
+/** Who says land stays open: a rule, an approval already given, a study still to come, or the person. */
+export type Standing = 'required' | 'approved' | 'study' | 'chosen';
+
 /** A reserved open space parcel: a park or green (public access required, SPEC 22.1), a landscape block, or a conservation block (cluster style; public access required, SPEC 22.1). */
 export interface ReservedOpenSpace extends Marked {
   id: string;
@@ -277,6 +280,8 @@ export interface ReservedOpenSpace extends Marked {
   source: 'user' | 'style';
   /** Worked out from the natural hazards and heritage, and replaced when they change. */
   hazard?: true;
+  /** Why natural land is kept (kept.ts). */
+  standing?: Standing;
 }
 
 /** Clean saved reserved open space: keep closed rings of three or more finite points. */
@@ -285,7 +290,7 @@ export function sanitiseOpenSpace(raw: unknown): ReservedOpenSpace[] {
   return raw.flatMap((x): ReservedOpenSpace[] => {
     const o = x as Partial<ReservedOpenSpace> | null;
     if (!o || typeof o.id !== 'string' || !Array.isArray(o.ring) || o.ring.length < 3 || !o.ring.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))) return [];
-    return [{ id: o.id, ring: o.ring.map((p) => ({ x: p.x, y: p.y })), use: o.use === 'landscape' || o.use === 'conservation' ? o.use : 'park', source: o.source === 'style' ? 'style' : 'user', ...(o.hazard ? { hazard: true as const } : {}), ...cleanMark(o) }];
+    return [{ id: o.id, ring: o.ring.map((p) => ({ x: p.x, y: p.y })), use: o.use === 'landscape' || o.use === 'conservation' ? o.use : 'park', source: o.source === 'style' ? 'style' : 'user', ...(o.hazard ? { hazard: true as const } : {}), ...(o.standing && (['required', 'approved', 'study', 'chosen'] as const).includes(o.standing) ? { standing: o.standing } : {}), ...cleanMark(o) }];
   });
 }
 

@@ -66,6 +66,7 @@ import { checkWaste, joinWaste, loadingNeeds, loadsToDraw, wasteViolations, type
 import { joinLand, joinTown, plantedFlats, plantedMain, plantedShops, plantedTown, type PlantingCost, type PlantingRules, townAmenity } from '../principles/plantedBlocks.ts';
 import { BLOCK_LABELS, HOME_USES, SHOP_FLOOR_USES, blockHomes, blockLoad, openFronts, shopSupport, shopsBlockFloor, type PlannedBlock } from './brief.ts';
 import { noStreetLand } from './pattern.ts';
+import { isKept } from './kept.ts';
 import type { LandUse } from '../generators/lots/index.ts';
 import { roadRank } from '../principles/mainStreets.ts';
 import { garageParams, type GarageParams } from '../principles/undergroundParking.ts';
@@ -165,7 +166,7 @@ export interface PrinciplesRequest {
   nearbyHomes?: number;
   cluster: { share: number } | null;
   /** Open space reserved before streets and lots (SPEC 22.6): lots keep off it and it is labelled a park or landscape block. */
-  reserved?: { polygon: Polygon; use: LandUse; /** The brief's block: its label and what the person says it holds. */ planned?: { id: string; label: string; /** Its outline is fixed, or its area is: it takes in no land beside it. */ held?: 'shape' | 'size'; homes?: number; /** The number of homes is not decided. */ homesOpen?: true; floor?: number; students?: number; level?: SchoolLevel; parking?: ParkingEdit; building?: BuildingEdit; mix?: BlockMix } }[];
+  reserved?: { polygon: Polygon; use: LandUse; /** Natural land the person or a hazard keeps. */ kept?: true; /** The brief's block: its label and what the person says it holds. */ planned?: { id: string; label: string; /** Its outline is fixed, or its area is: it takes in no land beside it. */ held?: 'shape' | 'size'; homes?: number; /** The number of homes is not decided. */ homesOpen?: true; floor?: number; students?: number; level?: SchoolLevel; parking?: ParkingEdit; building?: BuildingEdit; mix?: BlockMix } }[];
   tod: { coreDistance: number; edgeDistance: number; apartmentDistance?: number; coreMix: Mix; edgeMix: Mix } | null;
   /** The site is planned as a neighbourhood: the housing mix steps down from its centre, in bands by the walk to it (m). `step`: 0 even, 1 fully sorted. */
   neighbourhood?: { walk: number; step: number; parkMin: number; /** Width of the paths in its parks and round its ponds, and the longest walkway between its streets (m). */ path: number; walkway: number } | null;
@@ -287,7 +288,7 @@ export interface PlacedBrief {
 
 export interface FabricResult {
   lots: PlacedLot[];
-  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** The placed block of the brief this is. */ planned?: string }[];
+  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** The placed block of the brief this is. */ planned?: string; /** Natural land the person or a hazard keeps. */ kept?: true }[];
   /** Blocks placed for the brief: what each holds, and the layout of a mixed use block. */
   placed?: PlacedBrief[];
   /** Live-work units in main street rows: the lot, the work space's floor area (m2) and the part of the house it takes. */
@@ -456,8 +457,8 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
         if (polygonArea(part) < 1e-6) continue;
         if (!r.planned) reservedArea += polygonArea(part);
         remnants.push({
-          polygon: part, kind: 'block', use: r.use, ...(r.planned ? { planned: r.planned.id } : {}),
-          reason: r.planned ? `${r.planned.label} block, placed for the block list.` : r.use === 'park' ? 'Park block reserved before the streets and lots (SPEC 22.6).' : r.use === 'conservation' ? 'Conservation block: land the cluster style keeps as open space or natural heritage (SPEC 6.3).' : 'Landscape block reserved before the streets and lots (SPEC 22.6).',
+          polygon: part, kind: 'block', use: r.use, ...(r.planned ? { planned: r.planned.id } : {}), ...(r.kept ? { kept: true as const } : {}),
+          reason: r.planned ? `${r.planned.label} block, placed for the block list.` : r.use === 'park' ? 'Park block reserved before the streets and lots (SPEC 22.6).' : r.kept ? 'Land kept open. No street or lot goes on it (SPEC 6.16).' : r.use === 'conservation' ? 'Conservation block: land the cluster style keeps as open space or natural heritage (SPEC 6.3).' : 'Landscape block reserved before the streets and lots (SPEC 22.6).',
         });
       }
     }
@@ -1062,8 +1063,9 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // With nothing to search there is no second run, so that first layout plants them.
   const roadsBeside = (pr?.streets ?? []).flatMap((s) => (s.width ? [{ points: s.points, width: s.width }] : []));
   const parkPlanting = !settled ? [] : remnants.filter((r) => r.use === 'park').map((r) => plantPark({ park: r.polygon, streets: roadsBeside, keep: [...walkways.flatMap((w) => w.polygon), ...parkPaving] }));
-  // Conservation blocks need public access too (SPEC 22.1), at the conservation access width.
-  const conservation = remnants.filter((r) => r.use === 'conservation').map((r, i) => ({ id: `conservation-${i + 1}`, polygon: r.polygon, label: `Conservation block ${i + 1}` }));
+  // Conservation blocks the cluster style makes need public access too (SPEC 22.1), at the conservation access width.
+  // Land the person or a hazard keeps need not be public: kept.ts asks how it is reached (SPEC 6.16).
+  const conservation = remnants.filter((r) => r.use === 'conservation').map((r, i) => ({ id: `conservation-${i + 1}`, polygon: r.polygon, label: `Conservation block ${i + 1}`, kept: r.kept })).filter((r) => !r.kept);
   if (conservation.length) violations.push(...checkConservationAccess({ blocks: conservation, publicRow: q.row, walkways: publicWalkways, accessWidth: DEFAULT_OPEN_SPACE_PARAMS.conservationAccessWidth }));
   if (parks.length) {
     const rules = loadCombined((q.blocks[0] ?? lotJobs[0])?.binding.presetIds ?? []);
@@ -1214,8 +1216,8 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
     reserved: [
       // Blocks come out of the cluster style's open land; a hair of it left beside one is no block.
       ...(doc.openSpace ?? []).flatMap((o) => (o.use === 'conservation' && doc.planned?.length
-        ? difference([polygon(o.ring)], blocks).filter((p) => offset([p], -2).length).map((p) => ({ polygon: p, use: o.use }))
-        : [{ polygon: polygon(o.ring), use: o.use }])),
+        ? difference([polygon(o.ring)], blocks).filter((p) => offset([p], -2).length).map((p) => ({ polygon: p, use: o.use, ...(isKept(o) ? { kept: true as const } : {}) }))
+        : [{ polygon: polygon(o.ring), use: o.use, ...(isKept(o) ? { kept: true as const } : {}) }])),
       ...(doc.planned ?? []).map((b, n) => {
         const i = doc.brief.find((x) => x.id === b.item);
         return { polygon: blocks[n]!, use: b.use, planned: { id: b.id, label: BLOCK_LABELS[b.use], ...(heldAs(b) ? { held: heldAs(b)! } : {}), ...(b.parking ? { parking: b.parking } : {}), ...(b.building ? { building: b.building } : {}), ...(b.mix ? { mix: b.mix } : {}), ...(i?.homesOpen && HOME_USES.includes(b.use) ? { homesOpen: true as const } : i?.homes && HOME_USES.includes(b.use) ? { homes: i.homes } : {}), ...(i?.floor && SHOP_FLOOR_USES.includes(b.use) ? { floor: i.floor } : {}), ...(i?.students && b.use === 'school' ? { students: i.students } : {}), ...(i?.level ? { level: i.level } : {}) } };

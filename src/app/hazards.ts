@@ -6,6 +6,7 @@ import type { Position } from '../io/wkb.ts';
 import { banksFromGround, hazardKindOf, hazardPlan, HAZARD_LABELS, takesLand, type HazardFeature, type HazardKind, type HazardPlan, type Hazards } from '../principles/naturalHazards.ts';
 import { resolve } from '../rules/index.ts';
 import type { Doc, ReservedOpenSpace } from './docmodel.ts';
+import { isKept } from './kept.ts';
 import type { Surroundings } from '../geo/surroundings.ts';
 import type { Grid } from '../terrain/index.ts';
 import { terrainDefault } from '../terrain/index.ts';
@@ -42,8 +43,8 @@ function runsIn(l: Pt[], box: Polygon): Pt[][] {
   return run.length > 1 ? [...out, run] : out;
 }
 
-/** The hazard land in reserved open space, for a parking layout to stay off. */
-export const hazardLand = (open: readonly ReservedOpenSpace[]): Polygon[] => open.filter((o) => o.hazard).map((o) => polygon([...o.ring]));
+/** Land kept open, by the hazards or the person, for a parking layout to stay off. */
+export const hazardLand = (open: readonly ReservedOpenSpace[]): Polygon[] => open.filter(isKept).map((o) => polygon([...o.ring]));
 
 const bare = (name: string) => name.replace(/^.*\//, '').replace(/[_-]+/g, ' ');
 /**

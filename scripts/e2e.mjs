@@ -912,6 +912,19 @@ try {
   check(withLand > 0 && without > withLand, `the parking layout stays off land to keep clear (${withLand} spaces, ${without} without it)`);
   if (process.env.E2E_SHOT_DIR) await page.screenshot({ path: `${process.env.E2E_SHOT_DIR}/natural-hazards.png` });
 
+  // Land kept by hand: drawn, given a standing, counted apart, released.
+  await page.getByTestId('kept-draw').click();
+  for (const [x, y] of [[0.62, 0.5], [0.68, 0.5], [0.65, 0.57]]) { await page.mouse.click(hazardBox.x + hazardBox.width * x, hazardBox.y + hazardBox.height * y); await page.waitForTimeout(450); }
+  await page.keyboard.press('Enter');
+  await page.getByTestId('kept-row').first().waitFor({ timeout: 5000 });
+  check(/Kept by choice/i.test(await page.getByTestId('kept-totals').innerText()), 'land drawn to keep starts as kept by choice');
+  await page.getByTestId('kept-standing').first().selectOption('study');
+  await page.getByTestId('kept-why').first().fill('Tree inventory');
+  await page.waitForFunction(() => /needs study: Tree inventory/.test(document.querySelector('[data-testid="kept-notes"]')?.textContent ?? ''), null, { timeout: 5000 });
+  check(/Needs study/i.test(await page.getByTestId('kept-totals').innerText()) && !/Kept by choice/i.test(await page.getByTestId('kept-totals').innerText()), 'land that needs study is counted apart from a choice');
+  await page.getByTestId('kept-remove').first().click();
+  check((await page.getByTestId('kept-row').count()) === 0, 'kept land can be released');
+
   // ---- Screenshots: light, dark and narrow ----
   const shotPage = async (viewport, scheme, file, after) => {
     if (!file) return;

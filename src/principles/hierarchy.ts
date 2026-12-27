@@ -88,6 +88,8 @@ export interface StreetLayoutInput extends CurvilinearInput {
   cluster?: ClusterStyle;
   /** No-build land (the survey's limit-line areas, the person's own open space): no street enters it, in any style, and lots back onto it. */
   noBuild?: readonly Polygon[];
+  /** How much farther than its own half width a street round land inside the site stands off it (m; set where one would reach onto it). */
+  edgeOff?: number;
   /** The site is what is left beside no-build land, whose mapped edge is ragged: streets along it are eased (set by aroundNoBuild). */
   ragged?: boolean;
   /** Beside streets the person keeps: grid streets that leave land too thin for lots are left out (set by layoutAroundKept). */
@@ -185,6 +187,8 @@ export const HIERARCHY = {
   steepKeeps: 0.75,
   /** The frontage (m) such a layout may give up for each metre of street once over the limit that it saves, by what the person chose. */
   steepPrice: { lots: 0, balanced: 2, land: 8 },
+  /** How much farther out a street round land no street may enter is tried (m), where a wider street or a rounded corner would reach onto it. */
+  edgeOff: [2, 4, 6],
 } as const;
 
 const sub = (a: Pt, b: Pt) => pt(a.x - b.x, a.y - b.y);
@@ -327,7 +331,19 @@ export function proposeStreetLayout(input: StreetLayoutInput): StreetLayout {
   const r = onGround(input, input.style === 'grid' ? proposeGridStyle : input.style === 'cluster' && input.cluster ? proposeConservation : (x) => proposeHierarchy(x));
   if (!input.load || !r.centrelines.length || !input.accessPoints?.length) return r;
   const c = classByTraffic({ site: input.site, lines: r.centrelines, access: input.accessPoints, collector: input.collector.roadClass, load: input.load });
-  return { ...r, centrelines: c.lines, traffic: c.traffic, plain: r.centrelines };
+  const own: StreetLayout = { ...r, centrelines: c.lines, traffic: c.traffic, plain: r.centrelines };
+  // A street that traffic made wider than it was placed for, or that rounds a sharp corner, reaches onto the land it
+  // runs beside. The streets round that land are placed again a little farther out, as far as it takes.
+  if (!input.clear?.length || input.edgeOff !== undefined) return own;
+  const widths: Record<string, number> = { [input.collector.roadClass]: input.collector.width, ...(input.link ? { [input.link.roadClass]: input.link.width } : {}) };
+  const over = (x: StreetLayout) => totalArea(intersection(x.centrelines.flatMap((l) => bufferLine(filletPolyline(l.points, l.corner ?? 0), (widths[l.roadClass] ?? input.local.width) / 2)), input.clear!));
+  let best = own, least = over(own);
+  for (const more of HIERARCHY.edgeOff) {
+    if (least < 0.5) break;
+    const x = proposeStreetLayout({ ...input, edgeOff: more }), o = x.centrelines.length ? over(x) : Infinity;
+    if (o < least) { best = x; least = o; }
+  }
+  return best;
 }
 
 /** A network and its site, as drawn, for placing blocks between its streets. */
@@ -514,7 +530,7 @@ function aroundNoBuild({ noBuild, blocks: asks = [], ...input }: StreetLayoutInp
       continue;
     }
     // Blocks go on the largest part first; what finds no room there is asked of the next.
-    const lay = (style: LayoutStyle) => proposeStreetLayout({ ...input, style, site, accessPoints, ragged: true, ...(out.missed.length ? { blocks: out.missed } : {}) });
+    const lay = (style: LayoutStyle) => proposeStreetLayout({ ...input, clear: noBuild!, style, site, accessPoints, ragged: true, ...(out.missed.length ? { blocks: out.missed } : {}) });
     let r = lay(input.style);
     // A piece too narrow for a grid still takes a street with lots.
     if (input.style === 'grid' && !r.centrelines.length) {
@@ -566,8 +582,10 @@ export function proposeHierarchy(input: StreetLayoutInput, extraReserve?: (L: La
     options.push({ streets: intoDeepLand(base, [...L.placed]), notes: col.notes });
   }
   // The busier outside roads are joined by the main street wherever any option does it (SPEC 4.4).
-  const least = Math.min(...options.map((o) => classShort(o.streets[0]!.shape, entries)));
-  const usable = options.filter((o) => classShort(o.streets[0]!.shape, entries) <= least);
+  const taken = options.map((o) => (input.clear?.length ? Math.round(totalArea(intersection(o.streets.flatMap((p) => bufferLine(p.shape, p.width / 2)), input.clear))) : 0)), off = Math.min(...taken);
+  // Off the land no street may enter, wherever any option is; then the join.
+  const dry = options.filter((_, i) => taken[i] === off), least = Math.min(...dry.map((o) => classShort(o.streets[0]!.shape, entries)));
+  const usable = dry.filter((o) => classShort(o.streets[0]!.shape, entries) <= least);
   const layOut = ({ streets, notes }: (typeof options)[number], teesOnly: boolean, first: 1 | -1 = 1) => {
     let L = new Layout({ ...base, teesOnly });
     for (const p of streets) L.push(p);
@@ -1191,13 +1209,13 @@ function layGrid(given: StreetLayoutInput, way: GridWay = {}): StreetLayout {
   const outerOnly = polygon(site.outer);
   // A creek or a wood has a ragged edge: a street along it keeps its distance in smooth lines, not round every notch.
   const ease = input.ragged ? d * HIERARCHY.ease : HIERARCHY.simplify;
-  const inset = input.ragged ? offset(offsetRound([outerOnly], -(1.5 * d + w / 2), 0.5), d / 2) : offset([outerOnly], -(d + w / 2)), holes = site.holes.map((h) => polygon(h));
+  const inset = input.ragged ? offset(offsetRound([outerOnly], -(1.5 * d + w / 2), 0.5), d / 2) : offset([outerOnly], -(d + w / 2)), holes = site.holes.map((h) => polygon(h)), edge = w / 2 + (input.edgeOff ?? 0);
   // Land cut out near the edge, where the perimeter would run through it: the perimeter turns in along its side instead.
-  const cutting = holes.filter((h) => { const wide = offset([h], w / 2); return totalArea(intersection(wide, inset)) > 0 && totalArea(difference(wide, inset)) > 0; });
-  const ring = (cutting.length ? difference(inset, offset(cutting, w / 2)) : inset).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
+  const cutting = holes.filter((h) => { const wide = offset([h], edge); return totalArea(intersection(wide, inset)) > 0 && totalArea(difference(wide, inset)) > 0; });
+  const ring = (cutting.length ? difference(inset, offset(cutting, edge)) : inset).sort((x, y) => polygonArea(y) - polygonArea(x))[0];
   if (!ring || polygonArea(ring) < (2 * d + w) * (2 * d + w)) return { centrelines: [], notes: ['No grid fits this site at this lot depth: the site is too small for a perimeter street with lots on both sides.'], openSpace, tiers: { through: 0, crescents: 0, courts: 0 } };
   const whole = holes.filter((h) => !cutting.includes(h));
-  const loops = [blunt(simplify(ring.outer, ease), w / 2), ...(way.frame ? [] : whole).map((h) => offset([h], w / 2)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => blunt(simplify(h, HIERARCHY.simplify), w / 2))];
+  const loops = [blunt(simplify(ring.outer, ease), w / 2), ...(way.frame ? [] : whole).map((h) => offset([h], edge)[0]?.outer).filter((h): h is Pt[] => !!h && h.length >= 3).map((h) => blunt(simplify(h, HIERARCHY.simplify), edge))];
   const insideLoops = difference([polygon(loops[0]!)], loops.slice(1).map((h) => polygon(h)));
   const opened = loops.map((l, i) => (i && input.trim ? openLoop(l, loops[0]!, w + d * (1 - SEARCH.squeeze)) : null));
   const inner = insideLoops.sort((x, y) => polygonArea(y) - polygonArea(x))[0] ?? polygon(loops[0]!);
@@ -1213,7 +1231,7 @@ function layGrid(given: StreetLayoutInput, way: GridWay = {}): StreetLayout {
   };
   // A street along each side of a block, unless the street round the edge is too close for lots between: that street serves it then.
   const near = d * (1 - SEARCH.squeeze) + w, frames = (way.frame ? whole : []).map((h) => {
-    const b = bounds(h.outer.map((p) => rotatePt(p, -a))), x0 = b.minX - w / 2, x1 = b.maxX + w / 2, y0 = b.minY - w / 2, y1 = b.maxY + w / 2;
+    const b = bounds(h.outer.map((p) => rotatePt(p, -a))), x0 = b.minX - edge, x1 = b.maxX + edge, y0 = b.minY - edge, y1 = b.maxY + edge;
     return { x0: x0 - bb.minX < near ? bb.minX - 1 : x0, x1: bb.maxX - x1 < near ? bb.maxX + 1 : x1, y0: y0 - bb.minY < near ? bb.minY - 1 : y0, y1: bb.maxY - y1 < near ? bb.maxY + 1 : y1 };
   });
   const across = band ? fit(bb.maxY - bb.minY, ...band) : fit(bb.maxY - bb.minY, 2 * d + w, 2 * d * (1 - SEARCH.squeeze) + w, 2 * max + w);
