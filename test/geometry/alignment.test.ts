@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import { pt, type Pt } from '../../src/geometry/index.ts';
 import {
-  alignmentLength, arcAlignment, curveRadii, fillet, filletPolyline, maxGap, maxTangentBreak, minCurveRadius, pointAtStation, reverseCurveTangents, sampleAlignment,
+  alignmentLength, arcAlignment, curveRadii, fillet, filletPolyline, maxGap, maxTangentBreak, minCurveRadius, pointAtStation, reverseCurveTangents, sampleAlignment, leastSampledRadius,
 } from '../../src/geometry/alignment.ts';
 
 const L = (...c: [number, number][]): Pt[] => c.map(([x, y]) => pt(x, y));
@@ -94,5 +94,26 @@ describe('fillet', () => {
       expect(poly[0]).toEqual(pts[0]);
       expect(poly[poly.length - 1]).toEqual(pts[pts.length - 1]);
     }), { numRuns: 200 });
+  });
+});
+
+describe('curves read from a line of points', () => {
+  const arc = (r: number, from: number, to: number, n: number): Pt[] => Array.from({ length: n + 1 }, (_, i) => { const a = from + ((to - from) * i) / n; return pt(r * Math.cos(a), r * Math.sin(a)); });
+  it('finds the radius of a curve drawn as points, with straights at both ends', () => {
+    const curve = arc(40, 0, Math.PI / 3, 12), line = [pt(40, -80), ...curve, pt(curve[12]!.x - 70 * Math.sin(Math.PI / 3), curve[12]!.y + 70 * Math.cos(Math.PI / 3))];
+    expect(leastSampledRadius(line)).toBeCloseTo(40, 6);
+  });
+  it('takes the tightest of several curves', () => {
+    const wide = arc(120, 0, 0.5, 10), tight = arc(30, 0, 0.8, 10).map((q) => pt(q.x + 300, q.y));
+    expect(leastSampledRadius([...wide, ...tight])).toBeCloseTo(30, 6);
+  });
+  it('reads a sharp corner, a turn between long straights and a straight line as no curve', () => {
+    expect(leastSampledRadius([pt(0, 0), pt(20, 0), pt(20, 20)])).toBeNull();
+    expect(leastSampledRadius([pt(0, 0), pt(100, 0), pt(200, 10)])).toBeNull();
+    expect(leastSampledRadius([pt(0, 0), pt(10, 0), pt(20, 0)])).toBeNull();
+  });
+  it('agrees with the radius a filleted line was given', () => {
+    const drawn = filletPolyline([pt(0, 0), pt(100, 0), pt(160, 80)], 45);
+    expect(leastSampledRadius(drawn)!).toBeCloseTo(45, 3);
   });
 });

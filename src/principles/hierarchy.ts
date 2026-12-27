@@ -24,7 +24,7 @@ import { slopeCost, streetGrade } from './streetGrade.ts';
 import { classByTraffic, type StreetLoad, type StreetTraffic } from './streetClasses.ts';
 import { isLarge, mergeCells, placeBlocks, type BlockAsk, type BlockSite, type PlacedBlock } from './blocks.ts';
 import { bounds, bufferLine, closestOnSegment, difference, intersection, labelPoint, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
-import { fillet, filletPolyline, sampleAlignment } from '../geometry/alignment.ts';
+import { fillet, filletPolyline, leastSampledRadius, sampleAlignment } from '../geometry/alignment.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import {
@@ -1142,8 +1142,9 @@ function metSquare(r: StreetLayout, input: StreetLayoutInput): StreetLayout {
       let best: { all: Centreline[]; bad: typeof bad; cost: number } | null = null;
       const tryLine = (f: (typeof feet)[number], line: { points: Pt[]; corner: number; turn: number }) => {
         const { bend: _b, ...plain } = c, movedTo: Centreline = { ...plain, points: last ? line.points : [...line.points].reverse(), corner: line.corner };
-        const now = shapeOf(movedTo);
-        if (held.some((q) => distToLine(q, now) >= NETWORK.join)) return;
+        const now = shapeOf(movedTo), tight = leastSampledRadius(now);
+        // No curve tighter than the one asked for, such as one cut short because the street is.
+        if (held.some((q) => distToLine(q, now) >= NETWORK.join) || (tight !== null && tight < Math.min(radius, c.corner || radius) - HIERARCHY.thin)) return;
         const next = all.map((x) => (x === c ? movedTo : x)), left = meetingsOf(next, input);
         const cost = left.length * 1000 + len(sub(f.at, tip)) + radius * line.turn + 2 * Math.max(0, gap(tip) - gap(f.at));
         if (left.length < bad.length && (!best || cost < best.cost)) best = { all: next, bad: left, cost };

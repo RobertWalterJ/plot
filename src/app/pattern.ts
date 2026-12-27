@@ -4,7 +4,10 @@ import { LAND_EDGE, landEdges, landEdgeUses, layBeside, pathBeside, streetBeside
 import { proposeGrid } from '../principles/streets.ts';
 import { solverAccess, openingsOf, refusedInUse } from './access.ts';
 import { alongLine, distToLine, proposeCrescents, servedShare, type ClassSpec } from '../principles/curvilinear.ts';
-import { proposeStreetLayout } from '../principles/hierarchy.ts';
+import { proposeStreetLayout, type StreetLayout } from '../principles/hierarchy.ts';
+import { badMeetings } from '../principles/streetMeetings.ts';
+import { overGrade } from '../principles/streetGrade.ts';
+import type { Centreline } from '../generators/roads/index.ts';
 import { KEPT, keptAreas, layoutAroundKept, shortEnds, type KeptLayout, type KeptStreet } from '../principles/keptStreets.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, designLotDepth } from '../generators/lots/index.ts';
 import { constraintInputs } from '../survey/checks.ts';
@@ -222,6 +225,49 @@ const lowGround = (doc: ProposeDoc): { low?: readonly Pt[] } => {
   return doc.levels?.low ? { low: doc.levels.low } : outlet ? { low: [outlet.at] } : {};
 };
 
+/** Search settings for reaching land the first streets leave out (SPEC 6.19). None is a planning standard. */
+export const REACH = {
+  /** The least land out of reach in one piece that is worth streets of its own, in blocks of two rows of lots and a street, each a block long and deep. */
+  least: 1,
+  /** Land is one piece without its necks narrower than this share of a lot depth. */
+  neck: 0.5,
+  /** Times the land still out of reach is looked at again, each from the streets added before. */
+  rounds: 3,
+} as const;
+
+/** Developable land no street reaches, in coherent pieces: the necks and slivers between them are left out. */
+function outOfReach(lines: readonly Centreline[], input: StreetLayoutInput, taken: readonly Polygon[]): Polygon[] {
+  const d = input.lotDepth, neck = (REACH.neck * d) / 2;
+  return difference([input.site], [...taken]).flatMap((p) => servedShare({ site: p, lotDepth: d, bulbRadius: input.bulbRadius, local: input.local, collector: input.collector }, lines.map((l) => ({ ...l, points: [...l.points] }))).unserved).flatMap((p) => offset(offset([p], -neck), neck));
+}
+
+/**
+ * The first layout with streets added where it leaves developable land out of reach in one piece, such as land beyond a
+ * park, a placed block, land kept open or the far side of a main street. The first streets stay as they are. Each area
+ * between them that holds such land is laid out again from the streets that bound it, on every side that has room for a
+ * way in, the way land between kept streets is (layoutAroundKept). Nothing asks for a street along the edge of the land
+ * in between. The addition is kept only where it reaches more land, no more streets meet badly and no added street is
+ * steeper than its grade limit; otherwise the first layout stands.
+ */
+function reachTheRest<T extends StreetLayout>(first: T, input: StreetLayoutInput, o: { shut: readonly Polygon[]; widthOf: (roadClass: string) => number; between: number }): T {
+  if (!first.centrelines.length) return first;
+  const d = input.lotDepth, block = (2 * d + input.local.width) ** 2, blocks = (first.blocks ?? []).map((b) => b.polygon), taken = [...o.shut, ...blocks];
+  const before = outOfReach(first.centrelines, input, taken), left = (ps: readonly Polygon[]) => ps.filter((p) => polygonArea(p) >= REACH.least * block);
+  if (!left(before).length) return first;
+  const kept = first.centrelines.map((c, i) => ({ ...c, id: `F${i}`, width: o.widthOf(c.roadClass) }));
+  const { blocks: _asked, ...rest } = input;
+  const more = layoutAroundKept({ ...rest, ...(first.missed?.length ? { blocks: first.missed } : {}) }, { streets: kept, blocks, between: o.between });
+  if (!more.centrelines.length) return first;
+  const all = [...first.centrelines, ...more.centrelines], after = outOfReach(all, input, [...taken, ...(more.blocks ?? []).map((b) => b.polygon)]);
+  const meet = (lines: readonly Centreline[]) => badMeetings(lines.map((c, i) => ({ id: String(i), points: c.points, shape: filletPolyline([...c.points], c.corner ?? 0), width: o.widthOf(c.roadClass) })), input.minAngle).length;
+  if (totalArea(after) > totalArea(before) - block || meet(all) > meet(first.centrelines)) return first;
+  // Land may be out of reach because the ground is too steep for a street: no street is added past its grade limit.
+  if (overGrade(more.centrelines.map((c) => ({ shape: filletPolyline([...c.points], c.corner ?? 0), line: c })), input.ground) > 0) return first;
+  const ha = (ps: readonly Polygon[]) => (totalArea(ps) / 10_000).toFixed(1);
+  return { ...first, centrelines: all, blocks: [...(first.blocks ?? []), ...(more.blocks ?? [])], ...(first.missed ? { missed: more.missed ?? [] } : {}), openSpace: [...first.openSpace, ...more.openSpace.slice(first.openSpace.length)],
+    notes: [...first.notes.filter((n) => !/^No room for /.test(n) || !(more.blocks ?? []).length), `The first streets left ${ha(before)} ha of developable land out of reach. Streets were added from the streets that face it, and ${ha(after)} ha is still out of reach.`, ...more.notes.filter((n) => /laid out as a grid|no way in|^No room for /.test(n))] };
+}
+
 export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres' | 'besideHouses' | 'surroundings' | 'points' | 'frames' | 'edges' | 'landEdges'>> & {
   /** The existing ground, where there is a survey (siteGround.ts). */
   levels?: StreetGround;
@@ -331,7 +377,15 @@ export function curvedStreets(
   const parks = difference(land, noBuild), there = [...stay, ...(area ? others : [])].map((s): LaidStreet => ({ points: s.points, roadClass: s.roadClass, corner: s.corner ?? DEFAULTS.cornerRadius, width: streetWidth(rules, s) ?? lw }));
   const lotLand = (own: readonly LaidStreet[]) => { const lines = [...there, ...own], open = difference([site], [...shut, ...parks]); return totalArea(open) - open.reduce((s, p) => s + totalArea(servedShare({ site: p, lotDepth, bulbRadius, local, collector }, lines.map((l, i) => ({ ...l, points: [...l.points], id: String(i) }))).unserved), 0) - lines.reduce((s, l) => s + lineLength(l.points) * (l.width ?? widthOf(l.roadClass)), 0); };
   const beside = !streetSides.length ? null : layBeside(streetSides, { site: own.boundary, shut: [...shut, ...parks], blocks: [...still, ...otherBlocks].filter((b) => b.use !== 'park' || !b.keep).map((b) => polygon([...b.ring])), fixed: there, local, widthOf, lotDepth, bulb: bulbRadius, bend: bendRadius(rules, local.roadClass), junctionSpacing: layout.junctionSpacing, minAngle: input.minAngle ?? 0 }, (off) => layAll({ ...input, noBuild: difference(off, parks), clear: shut, ...(features.length ? { features: off } : {}) }), lotLand);
-  const r = beside?.got ?? layAll(paths.length ? { ...input, noBuild: shut } : input);
+  const given = paths.length ? { ...input, noBuild: shut } : input;
+  const first = beside?.got ?? layAll(given);
+  // Land the first streets leave out of reach in one piece gets streets of its own, from the streets that face it (SPEC 6.19).
+  let r = first;
+  if (!around && layout.style !== 'cluster') for (let round = 0; round < REACH.rounds; round++) {
+    const more = reachTheRest(r, given, { shut: [...shut, ...parks], widthOf, between: neighbourhoodRule('block.max').value });
+    if (more === r) break;
+    r = more;
+  }
   // A kept block gives a little where the streets could not meet properly round it.
   const fitted = new Map(still.flatMap((b, i) => (r.changed?.[i] ? [[b.id, r.kept![i]!.outer] as const] : [])));
   if (around && !r.centrelines.length) return { streets: [], notes: r.notes.length ? r.notes : ['The streets you kept already reach this land, so there is none to add. Plot lays the lots out on them.'], openSpace: [], planned: [], brief: had };

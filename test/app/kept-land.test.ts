@@ -88,6 +88,8 @@ describe('streets and lots beside kept land', () => {
     expect(totalArea(intersection(roads.row, [land]))).toBeLessThan(0.5);
     expect(totalArea(intersection(fabric.lots.map((x) => x.polygon), [land]))).toBeLessThan(0.5);
     expect(totalArea(fabric.remnants.filter((x) => x.kept).map((x) => x.polygon))).toBeGreaterThan(totalArea([land]) - 1);
+    // And no more than it: developable land left without lots beside it is not counted as land kept open.
+    expect(totalArea(fabric.remnants.filter((x) => x.kept).map((x) => x.polygon))).toBeLessThan(totalArea([land]) + 1);
     // Kept land need not be open to the public, so no check fails for want of a path to it.
     expect(fabric.violations.filter((v) => v.ruleId === 'design.conservation.access' && style !== 'cluster')).toEqual([]);
   }, 60_000);

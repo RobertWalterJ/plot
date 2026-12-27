@@ -12,7 +12,7 @@ import {
 } from '../../geometry/index.ts';
 import { subtractNear } from '../../geometry/spatial.ts';
 import { check, resolve, resolveIfApplicable, type LoadedRuleset, type Requirement, type ResolveOptions, type Violation } from '../../rules/index.ts';
-import { fillet, minCurveRadius, reverseCurveTangents, sampleAlignment, type Alignment, type ArcElement } from '../../geometry/alignment.ts';
+import { fillet, leastSampledRadius, minCurveRadius, reverseCurveTangents, sampleAlignment, type Alignment, type ArcElement } from '../../geometry/alignment.ts';
 import { backFromEnd, circlePolygon, cornerPieces, sightTriangles, distanceToRing } from './ends.ts';
 
 /** Drawing settings, not standards (OPEN_QUESTIONS Y61): metres along the street for each metre a side narrows, and the most the street may turn there (degrees). */
@@ -109,7 +109,7 @@ export interface RoadSegment {
   centreline: Pt[];
   /** Tangents and curves, when the street has corner curves. */
   alignment?: Alignment;
-  /** Smallest curve radius, or null for a straight or unrounded street. */
+  /** Smallest curve radius, read from the points where the street is stored point by point, or null for a street with no curve. */
   minRadius: number | null;
   /** The tightest right-angle bend: its outside street line radius. */
   bendRadius?: number;
@@ -310,7 +310,7 @@ export function generateRoads(input: RoadInput): RoadResult {
     }
     if (extra.length) bulbRow.set(line.id, extra);
     const al = alignments.get(line.id);
-    return { id: line.id, roadClass: line.roadClass, width, requirement, centreline: line.points, alignment: al, minRadius: al && !line.bend ? minCurveRadius(al) : null, ...(al && line.bend && minCurveRadius(al) !== null ? { bendRadius: minCurveRadius(al)! + width / 2 } : {}), length: lineLength(line.points), row };
+    return { id: line.id, roadClass: line.roadClass, width, requirement, centreline: line.points, alignment: al, minRadius: al && !line.bend ? minCurveRadius(al) : !al && !line.bend ? leastSampledRadius(line.points) : null, ...(al && line.bend && minCurveRadius(al) !== null ? { bendRadius: minCurveRadius(al)! + width / 2 } : {}), length: lineLength(line.points), row };
   });
 
   // The corner where two ends meet, as one street of the narrower width running a street's width each way.

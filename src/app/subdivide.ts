@@ -349,6 +349,8 @@ export function siteMix(lots: readonly Pick<Lot, 'typology' | 'units' | 'frontag
 
 /** Open land lots may back onto, and that takes land left behind them. */
 const OPEN_LAND: readonly LandUse[] = ['park', 'landscape', 'conservation'];
+/** Developable land left with no lots because no street is near it. It is not land kept open, whatever it lies beside. */
+export const UNREACHED_LAND = 'Developable land with no lots: no street reaches it. Add a street, or keep it open on the Site step.';
 
 const bindingKey = (b: Binding) => JSON.stringify(b);
 
@@ -753,11 +755,14 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const r = remnants[i]!;
     if (r.reason !== BEHIND_LOTS) continue;
     const grown = offset([r.polygon], BEHIND_REACH);
-    const home = remnants.map((o) => ({ o, touch: o !== r && grows(o) && o.kind === 'block' && o.use && OPEN_LAND.includes(o.use) ? totalArea(intersection(grown, [o.polygon])) : 0 }))
+    // Land a person or a hazard keeps open takes a strip behind the lots, so their rear lines stay straight along its
+    // edge, and no more: land deep enough for lots of its own is developable land without a street, and is shown as that.
+    const strip = !offset([r.polygon], -(q.lotDepth ?? 0) / 2).length;
+    const home = remnants.map((o) => ({ o, touch: o !== r && grows(o) && (strip || !o.kept) && o.kind === 'block' && o.use && OPEN_LAND.includes(o.use) ? totalArea(intersection(grown, [o.polygon])) : 0 }))
       .filter((x) => x.touch > 0).sort((a, b) => b.touch - a.touch)
       .find(({ o }) => { const u = bridged(o.polygon, r.polygon, othersOf(o.polygon, r.polygon)); if (!u.length || totalArea(u.slice(1)) > RESERVED_LOSS) return false; o.polygon = u[0]!; return true; });
     if (home) remnants.splice(i, 1);
-    else remnants[i] = { ...r, kind: 'remnant', reason: 'Land behind the lots with no open space block beside it to join: give it to a lot or a block by hand.' };
+    else remnants[i] = { ...r, kind: 'remnant', reason: strip ? 'Land behind the lots with no open space block beside it to join: give it to a lot or a block by hand.' : UNREACHED_LAND };
   }
 
   for (const j of q.blocks) {
@@ -818,7 +823,9 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   for (const r of [...remnants]) {
     if (r.use || r.kind !== 'block') continue;
     const grown = offset([r.polygon], RESERVED_HAIRLINE);
-    const home = remnants.filter((x) => x.use === 'conservation').map((x) => ({ x, touch: totalArea(intersection(grown, [x.polygon])) })).filter((h) => h.touch > 0).sort((a, b) => b.touch - a.touch)[0];
+    // Not land a person keeps open: its outline is theirs, and developable land left without lots beside it is still
+    // developable land left without lots, not more land kept open.
+    const home = remnants.filter((x) => x.use === 'conservation' && !x.kept).map((x) => ({ x, touch: totalArea(intersection(grown, [x.polygon])) })).filter((h) => h.touch > 0).sort((a, b) => b.touch - a.touch)[0];
     if (!home) continue;
     let u = union([home.x.polygon], [r.polygon]);
     if (u.length !== 1) {

@@ -230,3 +230,23 @@ export function pointAtStation(al: Alignment, s: number): { at: Pt; dir: Pt } | 
   }
   return null;
 }
+
+/** Drawing tolerances for reading curves from a line of points: a vertex is on a curve where it turns no more than this (radians) between two steps no longer than this (m). */
+export const SAMPLED = { turn: Math.PI / 6, step: 30 } as const;
+
+/**
+ * The smallest radius of the curves in a line given point by point, or null where it has none. A curve drawn as points
+ * turns a little at each of them, and the circle through three neighbours is the curve; a sharp corner, or a turn
+ * between long straights, is a corner and not a curve. For streets stored as points, so that their curves are held to
+ * the same standard as curves stored by radius.
+ */
+export function leastSampledRadius(points: readonly Pt[]): number | null {
+  let least: number | null = null;
+  for (let i = 1; i + 1 < points.length; i++) {
+    const a = points[i - 1]!, b = points[i]!, c = points[i + 1]!, u = sub(b, a), v = sub(c, b), l1 = len(u), l2 = len(v), twice = Math.abs(cross(u, v));
+    if (twice < 1e-9 || l1 > SAMPLED.step || l2 > SAMPLED.step || Math.abs(Math.atan2(cross(u, v), dot(u, v))) > SAMPLED.turn) continue;
+    const r = (l1 * l2 * len(sub(c, a))) / (2 * twice);
+    if (least === null || r < least) least = r;
+  }
+  return least;
+}

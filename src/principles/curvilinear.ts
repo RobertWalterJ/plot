@@ -560,20 +560,29 @@ export class Layout {
    * The site less the served land. With a maximum lot depth, land along the site edge that is
    * within it of a street also counts as served: the lots there run back to the boundary.
    */
-  uncovered(served: readonly Polygon[]): Polygon[] {
+  uncovered(served: readonly Polygon[], deepOf?: () => Polygon[]): Polygon[] {
     const rest = difference([this.input.site], served);
     const max = this.input.maxLotDepth;
     if (!(max && max > this.reach) || !rest.length) return rest;
-    const deep = union(this.placed.flatMap((p) => this.servedBy({ ...p, reach: max })));
+    const deep = deepOf ? deepOf() : union(this.placed.flatMap((p) => this.servedBy({ ...p, reach: max })));
     return rest.flatMap((piece) => (piece.outer.some((q) => edgeDist(this.input.site, q) < SEARCH.sample) ? difference([piece], deep) : [piece]));
   }
   rowOf(p: Pick<Placed, 'shape' | 'width' | 'bulb'>): Polygon[] {
     const body = bufferLine(p.shape, p.width / 2);
     return p.bulb && this.input.bulbRadius > 0 ? union(body, [circlePolygon(p.bulb, this.input.bulbRadius, 0.5)]) : body;
   }
+  /**
+   * While one street is tried in several shapes (swap), the land the others serve is worked out once and the street's own
+   * added to it each time. The land is the same either way; only the work is less.
+   */
+  private moving: { i: number; served: Polygon[] | null; deep: Polygon[] | null } | null = null;
   unserved(): Polygon[] {
-    if (!this.unservedCache) this.unservedCache = this.uncovered(union(this.placed.flatMap((p) => this.servedBy(p))));
-    return this.unservedCache;
+    if (this.unservedCache) return this.unservedCache;
+    const m = this.moving, max = this.input.maxLotDepth ?? 0;
+    if (!m) return (this.unservedCache = this.uncovered(union(this.placed.flatMap((p) => this.servedBy(p)))));
+    const others = this.placed.filter((_, k) => k !== m.i), own = this.placed[m.i]!;
+    m.served ??= union(others.flatMap((p) => this.servedBy(p)));
+    return (this.unservedCache = this.uncovered(union([...m.served, ...this.servedBy(own)]), () => union([...(m.deep ??= union(others.flatMap((p) => this.servedBy({ ...p, reach: max })))), ...this.servedBy({ ...own, reach: max })])));
   }
   /** The same streets in a layout of its own, to try a change on. */
   copy(): Layout {
@@ -582,15 +591,16 @@ export class Layout {
     c.placed.push(...this.placed);
     return c;
   }
-  push(p: Placed) { this.placed.push(p); this.unservedCache = null; }
+  push(p: Placed) { this.placed.push(p); this.unservedCache = null; this.moving = null; }
   /** One street in place of another: its place in the list, and what leaves it, stay. */
-  swap(i: number, p: Placed) { this.placed[i] = p; this.unservedCache = null; }
+  swap(i: number, p: Placed) { this.placed[i] = p; this.unservedCache = null; if (this.moving?.i !== i) this.moving = { i, served: null, deep: null }; }
   remove(idx: number[]) {
     const keep = this.placed.filter((_, i) => !idx.includes(i));
     const old = [...this.placed];
     this.placed.length = 0;
     for (const p of keep) this.placed.push({ ...p, parent: p.parent < 0 ? -1 : keep.indexOf(old[p.parent]!) });
     this.unservedCache = null;
+    this.moving = null;
   }
   length(): number { return this.placed.reduce((s, p) => s + lineLength(p.shape), 0); }
   /** Land no street reaches, net of the cost of the streets, in square metres: lower is better. */
