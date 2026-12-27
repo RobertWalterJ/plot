@@ -2,6 +2,7 @@
  * Blocks the person draws or reshapes (SPEC 6.8). The shape is kept to land that can be a block: inside the site, off
  * the streets and blocks that stay where they are. Pure.
  */
+import type { WidthOf } from './streetWidths.ts';
 import { bufferLine, closestOnSegment, difference, intersection, polygon, polygonArea, totalArea, union, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -19,10 +20,10 @@ export interface DrawnBlock {
 }
 
 /** The block a drawn outline makes, or why it makes none. `width`: right-of-way of a street (m). `id`: the block being reshaped. */
-export function drawnBlock(doc: Pick<Doc, 'boundary' | 'streets' | 'planned'>, outline: readonly Pt[], width: (roadClass: string) => number, id?: string): DrawnBlock | string {
+export function drawnBlock(doc: Pick<Doc, 'boundary' | 'streets' | 'planned'>, outline: readonly Pt[], width: WidthOf, id?: string): DrawnBlock | string {
   if (outline.length < 3) return 'A block needs at least three corners.';
   // A shape whose sides cross is read as the land it encloses.
-  const shape = union([polygon([...outline])]), row = (s: Doc['streets'][number]) => bufferLine(filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius), width(s.roadClass) / 2);
+  const shape = union([polygon([...outline])]), row = (s: Doc['streets'][number]) => bufferLine(filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius), width(s) / 2);
   const others = doc.planned.filter((p) => p.id !== id), stay = [...doc.streets.filter((s) => s.keep).flatMap(row), ...others.filter((p) => p.keep).map((p) => polygon([...p.ring]))];
   const pieces = difference(intersection(shape, [polygon([...doc.boundary])]), stay).sort((a, b) => polygonArea(b) - polygonArea(a)), best: Polygon | undefined = pieces[0];
   if (!best || polygonArea(best) < LEAST) return 'That shape leaves no land for a block: it is outside the site, or on a street or block you kept.';

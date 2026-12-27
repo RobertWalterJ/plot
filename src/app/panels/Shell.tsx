@@ -44,6 +44,8 @@ import { planCentres, walkScore } from '../centres.ts';
 import { planParks } from '../parksPlan.ts';
 import { LAND_LABELS, landFill, pathFill, pavementFill } from '../drawSub.ts';
 import { colours } from '../theme.ts';
+import { undecidedHomes } from '../yieldRun.ts';
+import { partialText } from '../../yield/index.ts';
 import { RIRO_ONLY_NOTE, riroOnly, SINGLE_ACCESS_NOTE, singleAccess } from '../access.ts';
 
 /** Validity gate faults about lot shape (SPEC 7.3), counted apart from leftover land and lot rules. */
@@ -272,7 +274,9 @@ export function LayoutCard() {
 /** Homes on the lots and in the blocks placed for the block list, and their density over the same land. */
 const homesIn = (f: FabricResult) => {
   const units = f.metrics.units + (f.placed ?? []).reduce((s, b) => s + b.homes, 0);
-  return { units, perHa: f.metrics.lotBlockArea ? units / (f.metrics.lotBlockArea / 10000) : 0 };
+  // A block whose homes are not decided makes these the figures for the rest of the plan.
+  const open = undecidedHomes(f), more = open.length ? ' +' : '', perHa = f.metrics.lotBlockArea ? units / (f.metrics.lotBlockArea / 10000) : 0;
+  return { units: `${units}${more}`, perHa: `${perHa.toFixed(1)}${more}`, partial: partialText(open) };
 };
 
 /** The figures the strip shows, each with its Why. The strip itself is plain text. */
@@ -283,7 +287,7 @@ function FigureRows() {
   const setWhy = useUi((s) => s.setWhy);
   const rows: [string, string | number, StatId][] = mode === 'subdivision'
     ? (fabric ? [
-      ['Lots', fabric.metrics.lots, 'lots'], ['Units', homesIn(fabric).units, 'units'], ['Units/ha', homesIn(fabric).perHa.toFixed(1), 'density'],
+      ['Lots', fabric.metrics.lots, 'lots'], ['Units', homesIn(fabric).units, 'units'], ['Units/ha', homesIn(fabric).perHa, 'density'],
       ...(fabric.parking.length > 0 ? [['Stalls', fabric.stalls, 'stalls'] as [string, number, StatId]] : []), ['Relief', fabric.metrics.relief, 'relief'],
     ] : [])
     : (layout ? [
@@ -292,11 +296,14 @@ function FigureRows() {
     ] : []);
   if (rows.length === 0) return null;
   return (
+    <>
+    {mode === 'subdivision' && fabric && homesIn(fabric).partial && <p className="note small" data-testid="figures-partial">{homesIn(fabric).partial}</p>}
     <ul className="list" data-testid="figure-rows">
       {rows.map(([k, v, id]) => (
         <li key={id}><span>{k}</span><span className="mono">{v}</span><button className="link small" onClick={() => setWhy({ kind: 'stat', id })} aria-label={`Why: ${k} ${v}`} data-testid={`why-${id}`}>Why</button></li>
       ))}
     </ul>
+    </>
   );
 }
 
@@ -529,7 +536,7 @@ export function ResultsStrip({ inline = false }: { inline?: boolean }) {
       <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale || laying ? '1' : '0'} data-resolving={resolving ? '1' : '0'} data-progress={progress} data-gate-faults={fabric.validity?.filter((f) => !f.review).length ?? 0} data-leftover-faults={fabric.validity?.filter((f) => !f.review && !SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-shape-faults={fabric.validity?.filter((f) => !f.review && SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-review-lots={fabric.lots.filter((l) => l.review).length}>
         {cell('Lots', m.lots, 'strip-lots')}
         {cell('Units', homesIn(fabric).units, 'strip-units')}
-        {cell('Units/ha', homesIn(fabric).perHa.toFixed(1), 'strip-density')}
+        {cell('Units/ha', homesIn(fabric).perHa, 'strip-density')}
         {fabric.parking.length > 0 && cell('Stalls', fabric.stalls, 'strip-stalls')}
         {cell('Relief', m.relief, 'strip-relief')}
         {laying && cell('Streets', 'Drawing', 'strip-laying')}

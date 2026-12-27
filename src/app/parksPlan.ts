@@ -3,6 +3,7 @@
  * each park's type in its municipality, how much of its edge is on streets, who can walk to it, and the parkland given
  * against the parkland required. Pure but for the last result kept.
  */
+import { usable } from './access.ts';
 import { pointInPolygon, polygonArea, type Polygon } from '../geometry/index.ts';
 import { neighbourhoodRule } from '../principles/centres.ts';
 import { walkToNearest } from '../principles/densityStep.ts';
@@ -65,7 +66,7 @@ export function parksOfPlan(doc: ParksDoc, fabric: FabricResult, roads: Pick<Roa
   const stops: RouteStop[] = [
     ...parks.map((p, i) => ({ id: `park-${i}`, label: parks.length > 1 ? `Park ${i + 1}` : 'The park', polygon: p.polygon })), ...of('stormwater', 'Stormwater pond'), ...of('school', 'School'), ...of('civic', 'Civic site'),
     ...(shops[0] ? [{ id: 'centre', label: 'The centre', polygon: shops[0].polygon }] : []),
-    ...doc.accessPoints.filter((a) => a.movement === 'pedestrian').map((a, i) => ({ id: a.id, label: `Pedestrian access ${i + 1}`, at: a.at })),
+    ...usable(doc.accessPoints).filter((a) => a.movement === 'pedestrian').map((a, i) => ({ id: a.id, label: `Pedestrian access ${i + 1}`, at: a.at })),
   ];
   const wide = new Set(mainStreetsOf(roads).map((m) => m.points)), mains = new Set(roads.roads.filter((r) => wide.has(r.centreline)).map((r) => r.id));
   // A park with paths is reached at them, wherever the route comes in; other places at the middle of a side.

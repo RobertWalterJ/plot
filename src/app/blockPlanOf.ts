@@ -7,22 +7,21 @@ import { resolveIfApplicable } from '../rules/index.ts';
 import { defaultPresetIds, type Doc } from './docmodel.ts';
 import { decisionNotes, decisionsOf } from './decisions.ts';
 import type { Phasing } from './exportPlan.ts';
+import { usable } from './access.ts';
+import { LATER_USES } from './brief.ts';
 import { loadCombined } from './rulesets.ts';
 import type { FabricResult } from './subdivide.ts';
 
 /** The phases of a project, its future connections and its turning circle sizes, for the block plan. */
-export function phasingOf(doc: Doc): Phasing {
+export function phasingOf(doc: Doc, taken: readonly string[] = []): Phasing {
   const ids = defaultPresetIds(doc), rule = 'road.culdesac.radius.streetline';
   const circle = (roadClass: string): number | null => {
     try { const r = loadCombined(ids); return r.rules.has(rule) ? resolveIfApplicable(r, rule, { roadClass })?.value ?? null : null; } catch { return null; }
   };
-  const future = doc.accessPoints.filter((a) => a.movement === 'future-connection').map((a) => a.at);
-  const unsettled = decisionNotes(decisionsOf(doc));
+  const future = usable(doc.accessPoints).filter((a) => a.movement === 'future-connection').map((a) => a.at);
+  const unsettled = [...decisionNotes(decisionsOf(doc)), ...taken];
   return { phases: doc.phases, future, circle, unsettled, key: JSON.stringify([doc.phases, future, ids, unsettled]) };
 }
-
-/** Uses whose homes are for the person to decide. */
-const OPEN_USES = new Set(['future', 'undecided']);
 
 type Laid = Pick<FabricResult, 'lots' | 'remnants' | 'walkways' | 'lanes' | 'openSpace' | 'placed'>;
 
@@ -39,7 +38,7 @@ export function parcelsOf(roads: Pick<RoadResult, 'remnants'>, f: Laid): Parcel[
       const use = r.use ?? '';
       if (use === 'conservation') return one(`r${i}`, 'natural', use, [r.polygon]);
       if (use === 'park' || use === 'stormwater') return one(`r${i}`, 'open', use, [r.polygon]);
-      if (r.planned && use) return one(`r${i}`, 'block', use, [r.polygon], OPEN_USES.has(use) ? null : placed.get(r.planned)?.homes ?? 0);
+      if (r.planned && use) return one(`r${i}`, 'block', use, [r.polygon], LATER_USES.includes(use) || placed.get(r.planned)?.homesOpen ? null : placed.get(r.planned)?.homes ?? 0);
       return one(`r${i}`, 'leftover', r.reason === PENDING ? 'pending' : 'leftover', [r.polygon]);
     }),
     ...roads.remnants.map((p, i) => one(`s${i}`, 'leftover', 'leftover', [p])),

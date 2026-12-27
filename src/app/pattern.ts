@@ -1,7 +1,7 @@
 import { streetGrade, type StreetGround } from '../principles/streetGrade.ts';
 import { edgeOpenings, type EdgeChoice } from '../principles/siteEdges.ts';
 import { proposeGrid } from '../principles/streets.ts';
-import { solverAccess } from './access.ts';
+import { solverAccess, openingsOf, refusedInUse } from './access.ts';
 import { alongLine, distToLine, proposeCrescents, type ClassSpec } from '../principles/curvilinear.ts';
 import { proposeStreetLayout } from '../principles/hierarchy.ts';
 import { KEPT, keptAreas, layoutAroundKept, shortEnds, type KeptLayout, type KeptStreet } from '../principles/keptStreets.ts';
@@ -13,6 +13,7 @@ import { resolve, resolveIfApplicable, type LoadedRuleset } from '../rules/index
 import { HOUSE_STYLES, LAYOUT_DEFAULTS, type HouseStyle, type PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
 import { bufferLine, centroid, difference, offset, pointInPolygon, polygon, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { rowWidth, streetWidth } from './streetWidths.ts';
 import { asMarked, carryPreferred, holdConflicts, holdPreferred, plotAdded } from './decisions.ts';
 import { exactly, movable } from './decisionMarks.ts';
 import type { NeighbourhoodFrame } from '../principles/sharedGrid.ts';
@@ -102,11 +103,10 @@ const pickClass = (names: readonly string[], classes: readonly string[]) => name
 /** Outside radius of the street line at a right-angle bend: the town's, or the design default. */
 const bendRadius = (rules: LoadedRuleset, roadClass: string) => (rules.rules.has('street.bend.radius.outside') ? resolveIfApplicable(rules, 'street.bend.radius.outside', { roadClass })?.value : undefined) ?? resolve(STREET_DEFAULTS, 'design.street.bend.outside').value;
 
-/** The ruleset's right-of-way width for a class, or null when the ruleset has none for it. */
 /** The sharpest angle streets may meet at: the municipality's, or the default where none is loaded. */
 export const junctionAngle = (rules: LoadedRuleset) => (rules.rules.has('road.intersection.angle.min') ? resolveIfApplicable(rules, 'road.intersection.angle.min', {})?.value : undefined) ?? resolve(STREET_DEFAULTS, 'design.street.intersection.angle').value;
 
-export const rowWidth = (rules: LoadedRuleset, roadClass: string) => resolveIfApplicable(rules, 'road.row.width', { roadClass })?.value ?? null;
+export { rowWidth };
 
 /**
  * The grid style's block length from the typology: the setting rounded to a whole number of lots
@@ -161,14 +161,15 @@ function edgeNotes(doc: ProposeDoc, used: readonly EdgeChoice[], streets: readon
 
 /** The brief's blocks on the streets as they stand (none is moved): the blocks placed, and notes on what found no room. */
 export function blocksOnStreets(own: ProposeDoc, rules: LoadedRuleset, only?: string): { planned: PlannedBlock[]; notes: string[] } {
-  const { doc } = holdPreferred(own, (c) => rowWidth(rules, c) ?? 0, []), r = placeBlocks(doc, rules, only);
+  const { doc } = holdPreferred(own, (s) => streetWidth(rules, s) ?? 0, []), r = placeBlocks(doc, rules, only);
   return { planned: asMarked(r.planned, own.planned ?? []), notes: r.notes };
 }
 
 function placeBlocks(doc: ProposeDoc, rules: LoadedRuleset, only?: string): { planned: PlannedBlock[]; notes: string[] } {
   const asks = neighbourhoodAsks(doc, doc.brief ?? [], supportHere(doc)).filter((a) => !only || a.item === only), site = polygon([...doc.boundary]);
   const kept = (doc.planned ?? []).filter((p) => p.keep || (only && p.item !== only));
-  const widths = doc.streets.map((s) => rowWidth(rules, s.roadClass) ?? 0), wide = Math.max(...widths);
+  // The main street is the widest class, whatever width one street has been given.
+  const widths = doc.streets.map((s) => streetWidth(rules, s) ?? 0), classed = doc.streets.map((s) => rowWidth(rules, s.roadClass) ?? 0), wide = Math.max(...classed);
   // Some road standards have no turning circle, and then no street here has one either.
   const bulb = rules.rules.has('road.culdesac.radius.streetline') ? resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: doc.streets[0]?.roadClass ?? '' })?.value ?? 0 : 0;
   const reserved = (doc.openSpace ?? []).map((o) => ({ p: polygon([...o.ring]), use: o.use }));
@@ -178,7 +179,7 @@ function placeBlocks(doc: ProposeDoc, rules: LoadedRuleset, only?: string): { pl
   const houses = !only && open.length && style?.style === 'cluster' ? difference([site], [...open, ...reserved.map((o) => o.p), ...doc.streets.flatMap((s, i) => bufferLine(filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius), widths[i]! / 2 + STREET_CLEAR))]) : [];
   const street = (taken: readonly Polygon[]): StreetedSite => ({
     site, bulbRadius: bulb, lotDepth: designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity),
-    streets: doc.streets.map((s, i) => ({ points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, width: widths[i]!, main: widths[i] === wide, court: !!s.culDeSac })),
+    streets: doc.streets.map((s, i) => ({ points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, width: widths[i]!, main: classed[i] === wide, court: !!s.culDeSac })),
     ...lowGround(doc), houses: housesLines(doc),
     accessPoints: solverAccess(doc.accessPoints ?? [], doc.boundary), taken: [...reserved.filter((o) => o.use !== 'conservation').map((o) => o.p), ...kept.map((k) => polygon([...k.ring])), ...constraintInputs(doc.survey).holes, ...taken], parks: reserved.filter((o) => o.use === 'park').map((o) => o.p),
   });
@@ -233,7 +234,7 @@ export function curvedStreets(
   if (cw === null || lw === null) return { streets: [], notes: ['The road standards have no right-of-way width for these road classes.'], openSpace: [], planned: [], brief: had };
   // A block fixed in part, but not in its place, is placed again like one Plot chose.
   const free: ProposeDoc = { ...own, planned: (own.planned ?? []).map((b): PlannedBlock => { if (!movable(b)) return b; const { keep: _, ...rest } = b; return rest; }) };
-  const noBuild = noStreetLand(own), { doc, gone } = holdPreferred(free, (k) => rowWidth(rules, k) ?? lw, noBuild);
+  const noBuild = noStreetLand(own), { doc, gone } = holdPreferred(free, (s) => streetWidth(rules, s) ?? lw, noBuild);
   collector.width = cw; local.width = lw;
   const link = LINK_CLASSES.map((roadClass): ClassSpec => ({ roadClass, width: rowWidth(rules, roadClass) ?? 0, minRadius: local.minRadius })).find((x) => classes.includes(x.roadClass) && x.width > lw && x.width < cw);
   const lotDepth = designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
@@ -246,7 +247,7 @@ export function curvedStreets(
   if (p.streets.kind === 'crescent') {
     const parent = doc.streets.find((s) => s.id === parentId) ?? [...doc.streets].sort((a, b) => lineLength(b.points) - lineLength(a.points))[0];
     if (!parent) return { streets: [], notes: ['Draw a street first; crescents loop off an existing street.'], openSpace: [], planned: [], brief: had };
-    const pw = rowWidth(rules, parent.roadClass) ?? cw;
+    const pw = streetWidth(rules, parent) ?? cw;
     const smooth = filletPolyline(parent.points, parent.corner ?? DEFAULTS.cornerRadius);
     const r = proposeCrescents({ site, parent: smooth, parentWidth: pw, spacing: c.spacing, lotDepth, local, avoid: doc.streets.filter((s) => s.id !== parent.id).map((s) => s.points) });
     return { streets: toStreets(r.centrelines), notes: r.notes, openSpace: [], planned: doc.planned ?? [], brief: had };
@@ -254,7 +255,7 @@ export function curvedStreets(
   // Only confirmed access points reach the solver (SPEC 4.4); suggestions are never stored in the project.
   const accessPoints = solverAccess(doc.accessPoints ?? [], doc.boundary);
   const layout = doc.principles?.layout ?? LAYOUT_DEFAULTS;
-  const bulbRadius = bulb?.value ?? 0, spec = (s: Street): KeptStreet => ({ ...s, corner: s.corner ?? DEFAULTS.cornerRadius, width: rowWidth(rules, s.roadClass) ?? lw });
+  const bulbRadius = bulb?.value ?? 0, spec = (s: Street): KeptStreet => ({ ...s, corner: s.corner ?? DEFAULTS.cornerRadius, width: streetWidth(rules, s) ?? lw });
   const still = (doc.planned ?? []).filter((b) => b.keep);
   const stay = doc.streets.filter((s) => s.keep);
   // Laying out one area: what lies outside it stays, kept by the person or not.
@@ -315,9 +316,11 @@ export function curvedStreets(
   const off = doc.streets.flatMap((s, i) => (gone.includes(s.id) && !others.includes(s) ? [`Street ${i + 1}`] : []));
   if (off.length) notes.push(`${off.join(', ')} ${off.length === 1 ? 'was preferred and is' : 'were preferred and are'} off the plan: something fixed is in the way.`);
   const planned = [...asMarked([...still, ...otherBlocks], own.planned ?? []).map((b): PlannedBlock => { const { offer: _, ...rest } = b, offer = offered.get(b.id); return fitted.has(b.id) ? { ...rest, ring: fitted.get(b.id)! } : offer ? { ...rest, offer } : only && b.offer ? b : rest; }), ...back.planned];
-  const streets = [...asMarked([...stay, ...others], own.streets), ...toStreets(r.centrelines)], wide = (k: string) => rowWidth(rules, k) ?? lw;
+  const streets = [...asMarked([...stay, ...others], own.streets), ...toStreets(r.centrelines)], wide = (s: Pick<Street, 'roadClass' | 'width'>) => streetWidth(rules, s) ?? lw;
   notes.push(...holdConflicts({ streets, planned, points: own.points ?? [], openSpace: own.openSpace ?? [] }, own.planned ?? [], wide, lw));
   notes.push(...edgeNotes(own, edges, streets, (r.frames ?? []).length > 0));
+  const barred = refusedInUse(openingsOf(own.boundary, streets, own.accessPoints ?? []));
+  if (barred.length) notes.push(`Needs a decision: ${barred.map((o) => o.label).join(', ')} ${barred.length === 1 ? 'opens' : 'open'} onto a road outside where the road authority has refused permission. Move ${barred.length === 1 ? 'it' : 'them'}, or choose another way in.`);
   // A street the person fixed that stops just inside the site edge meets no road outside, so the extension is proposed, not made (SPEC 6.13).
   const all = streets.map((x) => ({ shape: filletPolyline([...x.points], x.corner ?? DEFAULTS.cornerRadius), culDeSac: x.culDeSac }));
   const ends = shortEnds(polygon([...own.boundary]), all, [], DEFAULTS.lotDepth).filter((x) => x.edge && streets[x.line]!.keep && x.short > KEPT.join && !all.some((o, i) => i !== x.line && distToLine(x.end, o.shape) <= KEPT.join));

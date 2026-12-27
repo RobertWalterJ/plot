@@ -409,6 +409,29 @@ What homes face, where their cars come in, and where streets open to the road ou
 
 **Not checked:** sight lines, spacing of openings and driveways on the road outside, and noise. No standard is held for how a street corner is rounded where it meets a road outside.
 
+### 6.14 What the plan takes for granted (December 2026)
+
+A concept is drawn before every fact is in. Plot keeps what the person wants apart from what somebody else still has to agree to, and says which results rest on it. Nothing here is entered twice: each item comes from the street, access point or block it is about.
+
+**A right-of-way width for one street** (`Street.width`, `widthFrom`, `src/app/streetWidths.ts`). The street card takes a width in place of the one its class has in the road standards, with a source or reason. Class, centreline and width stay separate: changing the width moves no street and changes no class.
+
+- The street is then fixed, so it stays when the plan is drawn again. Streets Plot adds take their class's width.
+- The card gives the difference from the class, and the land it takes. That is the joined, clipped streets at one width less the same at the other, so a crossing counts once and nothing outside the site counts. Length times width would overstate it.
+- A fixed block the wider street covers is listed with the area. Neither gives way.
+- The cross-section keeps the pavement and sidewalks of the class and gives the rest to the boulevards. There is no cross-section editor.
+
+**What the road authority has said** (`SiteAccess.approval`, `approvalFrom`). Each access point is not confirmed, given or refused, with the letter, drawing or meeting. Plot never sets it, and drawing the plan again never changes it. It is apart from fixed or unknown (6.10), which is the person's own intent.
+
+- Every street that meets the site edge without an access point is listed, so an opening made by homes facing the road (6.13) can be given one and followed up.
+- A refused point stays in the project. No new street, walkway, traffic or phase uses it, and a street already drawn to it is sent back for a decision.
+- On the plan a mark is filled once permission is given, an outline until then, and struck through where refused.
+
+**Homes not decided** (`BriefItem.homesOpen`). A blank number of homes is still estimated by Plot. Where the person says the number is not decided, nothing is estimated and no building is drawn. Totals then read as partial: homes, people, density, parking, parkland and traffic are for the rest of the plan. A density target the known homes fall short of is not tested, because homes still to come can only add. Blocks held for the future count as not decided too. Care beds and guest suites are counted apart and never become homes.
+
+**The list.** The Decisions panel lists the assumptions in use, with who can settle each and what it affects, and shows it on the plan. The same goes on the block plan sheet. A stormwater pond Plot sized is on the list while flood storage is not sized: the land for it is still to be found, not none.
+
+**Not built:** permission for driveways apart from streets, the legal frontage of a lot beside a lane or park, and dates by which an assumption lapses.
+
 ## 7. Lot fabric generator (`lot_fabric`)
 
 This is the heart of the subdivision side.

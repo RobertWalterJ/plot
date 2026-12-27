@@ -20,11 +20,11 @@ export const FUTURE_CONNECTION_LABEL = 'FUTURE CONNECTION';
 
 export function drawAccessPoints(g: CanvasRenderingContext2D, points: readonly SiteAccess[], suggestions: readonly AccessSuggestion[], v: View, c: Ink): void {
   g.save();
-  const mark = (at: Pt, filled: boolean, label: string) => {
+  const mark = (at: Pt, filled: boolean, label: string, solid = filled) => {
     const q = worldToScreen(at, v);
     g.beginPath();
     g.arc(q.x, q.y, 7, 0, Math.PI * 2);
-    g.setLineDash(filled ? [] : [3, 2]);
+    g.setLineDash(solid ? [] : [3, 2]);
     g.lineWidth = 2;
     g.fillStyle = filled ? c.accent : c.bg;
     g.strokeStyle = filled ? c.ink : c.accent;
@@ -37,9 +37,15 @@ export function drawAccessPoints(g: CanvasRenderingContext2D, points: readonly S
     g.fillStyle = filled ? c.bg : c.accent;
     g.fillText(label, q.x, q.y + 0.5);
   };
-  points.forEach((p, i) => mark(p.at, true, String(i + 1)));
+  // Filled once the road authority has agreed, an outline until then, and struck through where it has refused.
+  points.forEach((p, i) => {
+    mark(p.at, p.approval === 'approved', String(i + 1), true);
+    if (p.approval !== 'refused') return;
+    const q = worldToScreen(p.at, v);
+    g.beginPath(); g.moveTo(q.x - 9, q.y + 9); g.lineTo(q.x + 9, q.y - 9); g.lineWidth = 2; g.strokeStyle = c.ink; g.stroke();
+  });
   // A future connection is labelled on the plan where its stub meets the boundary (SPEC 4.4).
-  for (const p of points.filter((x) => x.movement === 'future-connection')) {
+  for (const p of points.filter((x) => x.movement === 'future-connection' && x.approval !== 'refused')) {
     const q = worldToScreen(p.at, v);
     g.font = monoFont(10, 700);
     g.textAlign = 'left';

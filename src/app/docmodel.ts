@@ -28,6 +28,7 @@ import { findCrs, localGeoref, type ProjectGeoref } from '../geo/crs.ts';
 import { findPattern, LAYOUT_DEFAULTS, type LayoutSettings } from '../principles/presets.ts';
 import type { Mix } from '../principles/tod.ts';
 import type { Binding } from './subdivide.ts';
+import { cleanWidth } from './streetWidths.ts';
 import { cleanMark, heldAfterEdit, type Marked } from './decisionMarks.ts';
 import { DEFAULTS, type ParamsForm } from './defaults.ts';
 import { currentPresetId, defaultPresetId, findPreset, OWN_CIRCLE } from './rulesets.ts';
@@ -53,6 +54,9 @@ export interface Street extends Marked {
   bend?: boolean;
   /** Give the dead end a turning circle. */
   culDeSac?: boolean;
+  /** A right-of-way width for this street alone (m), in place of its class's, and where it comes from (SPEC 6.14). */
+  width?: number;
+  widthFrom?: string;
   /** Stays as it is when Plot draws the streets again: the person drew it, moved it or asked to keep it. */
   keep?: boolean;
   /** The end on the site boundary is a future connection to neighbouring land: a temporary turning area and a label (SPEC 4.4). */
@@ -61,7 +65,7 @@ export interface Street extends Marked {
 
 /** The streets as the road generator takes them: absent corner radii take the design default. */
 export const centrelinesOf = (streets: readonly Street[]) =>
-  streets.map((s) => ({ id: s.id, roadClass: s.roadClass, points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, culDeSac: s.culDeSac ?? false, ...(s.bend ? { bend: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }));
+  streets.map((s) => ({ id: s.id, roadClass: s.roadClass, points: s.points, corner: s.corner ?? DEFAULTS.cornerRadius, culDeSac: s.culDeSac ?? false, ...(s.bend ? { bend: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}), ...(s.width !== undefined ? { ownWidth: s.width } : {}) }));
 
 /** Street parts the person has set: spacing and clearances, truck sizes no municipality gives, streets whose sidewalk or path goes on the other side from the one Plot picks, and whether the green route has a path beside the street. */
 export interface StreetDesign { values: StreetValues; flip: Record<string, true>; paths: boolean }
@@ -369,7 +373,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   const merged: Doc = { ...base, ...r, params: { ...base.params, ...(r.params ?? {}) } };
   merged.mode = r.mode === 'subdivision' ? 'subdivision' : 'parking';
   merged.streets = Array.isArray(r.streets)
-    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points, ...(s.keep === true ? { keep: true } : {}), ...cleanMark(s), ...(typeof s.corner === 'number' && s.corner >= 0 ? { corner: s.corner } : {}), ...(s.bend ? { bend: true } : {}), ...(s.culDeSac ? { culDeSac: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }))
+    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points, ...(s.keep === true ? { keep: true } : {}), ...cleanMark(s), ...(cleanWidth(s.width) !== undefined ? { width: s.width!, ...(typeof s.widthFrom === 'string' && s.widthFrom.trim() ? { widthFrom: s.widthFrom.trim().slice(0, 200) } : {}) } : {}), ...(typeof s.corner === 'number' && s.corner >= 0 ? { corner: s.corner } : {}), ...(s.bend ? { bend: true } : {}), ...(s.culDeSac ? { culDeSac: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }))
     : [];
   merged.lotMix = r.lotMix && Array.isArray(r.lotMix.typologies) && r.lotMix.typologies.every(isTypology)
     ? { typologies: r.lotMix.typologies, mixBasis: r.lotMix.mixBasis ?? 'units', ...(r.lotMix.regular ? { regular: true } : {}) }

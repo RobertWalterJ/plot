@@ -28,11 +28,12 @@ import { reviewSurvey } from '../survey/review.ts';
 import { newSurveyState, setChecklistState, setChoice, setConstraintType, setIgnoreAll, setReleased, setTreatment, transformConstraints } from '../survey/state.ts';
 import type { ConstraintType, Treatment } from '../survey/treatments.ts';
 import { OVERRIDE_MATCH, type LotLineRole } from '../generators/lots/index.ts';
-import { snapToBoundary, type SiteAccess } from './access.ts';
+import { snapToBoundary, type Approval, type SiteAccess } from './access.ts';
 import type { ConstraintStatus, PdfItemState, PdfReviewResult, SurveyReviewResult, SurveyReviewState } from '../survey/types.ts';
 import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referenceFromImport, rotateGeorefAbout, shiftPolygon, surveyOrigin, type SurveyPreview } from './georefTools.ts';
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
-import { applyHouseStyle, applyPattern, blocksOnStreets, gridStreets, rowWidth, type curvedStreets } from './pattern.ts';
+import { cleanWidth, streetWidth } from './streetWidths.ts';
+import { applyHouseStyle, applyPattern, blocksOnStreets, gridStreets, type curvedStreets } from './pattern.ts';
 import { drawStreets } from './streetRun.ts';
 import { cleanMix, isMixUse, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
@@ -146,7 +147,7 @@ const levelsOf = ({ doc, terrain }: Pick<Store, 'doc' | 'terrain'>): { levels?: 
 };
 
 /** The right-of-way width of a class of street here (m). */
-const rowOf = (doc: Doc) => { const rules = loadCombined(defaultPresetIds(doc)); return (roadClass: string) => rowWidth(rules, roadClass) ?? 0; };
+const rowOf = (doc: Doc) => { const rules = loadCombined(defaultPresetIds(doc)); return (s: Pick<Street, 'roadClass' | 'width'>) => streetWidth(rules, s) ?? 0; };
 
 /** Store the starred points, and lay the plan out again for them where there is one: the whole of a site Plot plans as a neighbourhood, or the blocks on the streets there are. */
 function putPoints(get: () => Store, set: (s: Partial<Store>) => void, label: string, points: PlanPoint[], again: boolean, key = newId('k')) {
@@ -388,10 +389,14 @@ interface Store {
   proposeCurvedStreets: (presetId: string, how: 'replace' | 'add') => void;
   /** Change the corner radius or cul-de-sac end of a street. */
   setStreetProps: (id: string, patch: { corner?: number; culDeSac?: boolean }) => void;
+  /** A right-of-way width for one street, or null for its class's. The street is then one the person decided. */
+  setStreetWidth: (id: string, width: number | null, from?: string) => void;
   startPlacingStation: () => void;
   placeStation: (p: Pt | null) => void;
   /** Access points (SPEC 4.4): place one on the boundary, change, remove, or use a suggestion. */
   startPlacingAccess: () => void;
+  /** What the road authority has said about an access point, or null for nothing yet, and where. */
+  setApproval: (id: string, approval: Approval | null, from?: string) => void;
   placeAccess: (p: Pt | null, outside?: ExternalClass) => void;
   /** Keep what was read round the site, and mark the sides it shows houses beside. */
   setSurroundings: (s: Surroundings | null) => void;
@@ -1024,6 +1029,10 @@ export const useStore = create<Store>((set, get) => ({
     });
   },
   setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => ({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
+  setStreetWidth: (id, width, from) => get().run('Street width', { streets: replaceStreet(get().doc.streets, id, (x) => {
+    const { width: _w, widthFrom: had, ...rest } = x, w = width === null ? undefined : cleanWidth(width), why = (from ?? had ?? '').trim().slice(0, 200);
+    return w === undefined ? (width === null ? rest : x) : { ...heldAfterEdit(rest), width: w, ...(why ? { widthFrom: why } : {}) };
+  }) }, `street-width:${id}`),
   startPlacingStation: () => set({ placingStation: true, placingAccess: false, placingBlock: null, blockDraft: null, streetDraft: null, drawing: null, selection: {} }),
   startPlacingAccess: () => set({ placingAccess: true, placingStation: false, placingBlock: null, blockDraft: null, streetDraft: null, drawing: null, selection: {} }),
   setSurroundings: (s) => { const { doc } = get(); get().run(s ? 'Load surroundings' : 'Remove surroundings', { surroundings: s, ...(s ? { besideHouses: sidesWithHouses(doc.boundary, s).reduce((had, i) => markSide({ boundary: doc.boundary, besideHouses: had }, i, true), doc.besideHouses) } : {}) }, `around:${newId('k')}`); },
@@ -1107,6 +1116,13 @@ export const useStore = create<Store>((set, get) => ({
     if (!r.planned.some((p) => p.item === item.id)) { useUi.getState().showToast(`No room for that block near there`); return; }
     set({ message: r.notes.join(' '), selection: {} });
     get().run('Add block', { brief: next.brief, planned: r.planned }, `brief-add:${newId('k')}`);
+  },
+  setApproval: (id, approval, from) => {
+    const { doc } = get(), was = doc.accessPoints.find((a) => a.id === id);
+    if (!was) return;
+    const next = doc.accessPoints.map((a) => { if (a.id !== id) return a; const { approval: _a, approvalFrom: had, ...rest } = a, why = (from ?? had ?? '').trim().slice(0, 200); return { ...rest, ...(approval ? { approval, ...(why ? { approvalFrom: why } : {}) } : {}) }; });
+    // Only a refusal changes what the plan may use.
+    get().run('Access permission', { accessPoints: (was.approval === 'refused') === (approval === 'refused') ? sameLayout(next, doc.accessPoints) : next }, `access-approval:${id}:${from === undefined ? 'state' : 'from'}`);
   },
   updateAccessPoint: (id, patch) => {
     const { doc } = get();

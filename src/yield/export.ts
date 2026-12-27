@@ -54,6 +54,7 @@ const fmt = (v: number | null, digits: number): string | null => (v === null || 
 export function yieldCsv(r: YieldResult, digits = 2): string {
   const rows: (string | number | null)[][] = [['key', 'label', 'value', 'unit', 'source', 'note']];
   for (const m of r.metrics as Metric[]) rows.push([m.key, m.label, fmt(m.value, digits), m.unit, describeSource(m.source), m.note ?? '']);
+  if (r.partial) rows.push(['partial', 'Partial totals', null, '', '', r.partial]);
   for (const v of r.violations) rows.push([`violation.${v.ruleId}`, v.title, fmt(v.delta, digits), v.unit, `${v.citation.document}, ${v.citation.clause}`, `required ${fmt(v.required, digits)}, provided ${fmt(v.provided, digits)}`]);
   return csv(rows);
 }

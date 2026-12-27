@@ -1,4 +1,5 @@
 import { noStreetLand } from './pattern.ts';
+import { usable } from './access.ts';
 import { asDrawn } from './decisionMarks.ts';
 import { useEffect, useMemo, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
@@ -107,7 +108,7 @@ export function useSubdivision() {
         principles: buildPrinciples(d, roads),
         ...(() => { const sv = surveyGeneratorInputs(d.survey, fixedStreetClass(d)); return { exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions }; })(),
         lotLineOverrides: d.lotLineRoles, hand: d.handLots, accepted: d.acceptedLots,
-        access: d.accessPoints,
+        access: usable(d.accessPoints),
       }, (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined, progress: undefined }),
       (error) => useStore.getState().setSub({ fabricStatus: 'error', error, progress: undefined }),
       (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'resolving', fabricStale: false, error: undefined, progress: undefined }),

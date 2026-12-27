@@ -1904,7 +1904,13 @@ try {
     await pg.waitForSelector('[data-testid="access-point"]');
     check((await pg.getByTestId('access-point').count()) === 1, 'a click on the boundary places a confirmed access point');
     check((await pg.getByTestId('single-access').count()) === 1, 'one access point raises the single-access flag');
+    // The road authority's answer is kept apart from how the point is used (SPEC 6.14).
+    check((await pg.getByTestId('access-approval').inputValue()) === 'none', 'a new access point is not confirmed by the road authority');
+    await pg.getByTestId('access-approval').selectOption('approved');
+    await pg.getByTestId('access-approval-from').fill('Meeting notes');
+    await pg.getByTestId('access-approval-from').press('Tab');
     await pg.getByTestId('access-movement').selectOption('right-in-right-out');
+    check((await pg.getByTestId('access-approval').inputValue()) === 'approved' && (await pg.getByTestId('access-approval-from').inputValue()) === 'Meeting notes', 'the answer and its source stay when the use of the point changes');
     await pg.screenshot({ path: `${SHOTS}/p7-access-points.png` });
     await go4(pg);
     check((await pg.getByTestId('single-access-flag').count()) === 1, 'the Check step shows the single-access flag once');
@@ -2164,6 +2170,18 @@ try {
       await pg.waitForTimeout(300);
       check((await pg.getByTestId('results-strip').getAttribute('data-stale')) === '0', 'moving a sidewalk to the other side does not lay the lots out again');
     }
+    // A right-of-way width for one street, with its source, and the list of what the plan takes for granted (SPEC 6.14).
+    const roadArea = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project')).doc.streets.filter((x) => x.width !== undefined).map((x) => [x.width, x.widthFrom ?? '']));
+    await pg.getByTestId('card-street-width').fill('30');
+    await pg.getByTestId('card-street-width').press('Enter');
+    await pg.getByTestId('card-street-width-from').fill('Concept drawing');
+    await pg.getByTestId('card-street-width-from').press('Enter');
+    await pg.waitForFunction(() => /more right-of-way/.test(document.querySelector('[data-testid="card-street-width-note"]')?.textContent ?? ''), null, { timeout: 60000 });
+    await pg.waitForTimeout(900);
+    check(JSON.stringify(await roadArea()) === '[[30,"Concept drawing"]]', 'one street takes its own width and source, and no other does');
+    check(/1 street has its own/.test(await pg.getByTestId('set-widths').innerText()), 'the street list says one street has its own width');
+    if (!(await pg.getByTestId('assumption-row').count())) await pg.getByTestId('more-decisions').click();
+    check(/is 30 m wide/.test(await pg.locator('[data-testid="assumption-row"][data-kind="width"]').innerText()), 'the width is on the list of assumptions in use');
     check(errs.length === 0, `no page errors changing the by-law (${errs.join('; ')})`);
     if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/town-bylaw.png` });
     await ctx.close();

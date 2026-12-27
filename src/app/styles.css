@@ -437,6 +437,8 @@ details.quiet.group > summary { cursor: pointer; font-family: var(--font-mono); 
 .survey-list .acts > label { width: 72px; flex: none; }
 
 /* The block list: one line for each kind of block. */
+[data-testid='access-list'] li { flex-wrap: wrap; }
+.permission { flex: 1 0 100%; display: grid; gap: 4px; padding-left: 16px; }
 .brief-item { border-bottom: 1px solid var(--rule); padding: 6px 0; }
 .brief-item .row { flex-wrap: nowrap; margin-bottom: 2px; }
 .brief-item .row select { flex: 1; min-width: 0; }

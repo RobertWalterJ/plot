@@ -91,6 +91,8 @@ export interface YieldInput {
   ruleContext?: Scope;
   resolveOptions?: ResolveOptions;
   densityTarget?: DensityTarget;
+  /** Blocks whose homes are not decided: no total counts them, and the result says which it is short of. */
+  undecided?: readonly { label: string; areaM2: number }[];
   /** Parkland: leave out the site and unit fields; they come from the land budget and the mix. */
   parkland?: Omit<ParklandInput, 'siteAreaM2' | 'residentialUnits' | 'residentialGfaM2' | 'nonResidentialGfaM2'>;
   dc?: DevelopmentChargeTable;
@@ -109,15 +111,24 @@ export interface YieldResult {
   parkland: ParklandResult | null;
   violations: Violation[];
   notes: string[];
+  /** What the totals leave out because it is not decided, in words. Absent where they are complete. */
+  partial?: string;
 }
 
 const CEIL_TOL = 1e-9;
+
+/** What totals leave out while the homes of some blocks are not decided. */
+export function partialText(b: readonly { label: string; areaM2: number }[]): string {
+  if (!b.length) return '';
+  const ha = b.reduce((s, x) => s + x.areaM2, 0) / 10_000;
+  return `Partial totals: the number of homes is not decided for ${b.map((x) => x.label).join(', ')} (${ha.toFixed(2)} ha). Homes, people, density, parking, parkland and traffic are for the rest of the plan and will be higher once it is.`;
+}
 
 export function computeYield(input: YieldInput): YieldResult {
   const id = input.id ?? 'yield';
   const land = 'lines' in input.land ? input.land : buildLandBudget(input.land);
   const ids: YieldRuleIds = { ...DEFAULT_YIELD_RULE_IDS, ...input.ruleIds };
-  const notes: string[] = [...land.warnings];
+  const partial = partialText(input.undecided ?? []), notes: string[] = [...(partial ? [partial] : []), ...land.warnings];
   const violations: Violation[] = [];
   const metrics: Metric[] = [...landBudgetMetrics(land)];
   const est = input.estimate ? ' (estimate)' : '';
@@ -263,7 +274,8 @@ export function computeYield(input: YieldInput): YieldResult {
       m('target.peopleAndJobsPerHa', 'Density target, people and jobs per hectare', req.value, 'perHa', sourceOfRequirement(req), 'Targets are set over a whole planning area, not one site. Treat this as a comparison.');
       if (provided !== null) {
         m('target.deltaPerHa', 'People and jobs per hectare above (+) or below (-) the target', provided - req.value, 'perHa', derived('target.peopleAndJobsPerHa'));
-        test(req, provided);
+        // Homes still to come can only add, so falling short proves nothing until they are decided.
+        if (partial && provided < req.value) notes.push('The density target is not tested: homes are not decided for part of the plan.'); else test(req, provided);
       }
     }
   }
@@ -304,5 +316,5 @@ export function computeYield(input: YieldInput): YieldResult {
 
   const byKey: Record<string, Metric> = {};
   for (const x of metrics) byKey[x.key] = x;
-  return { id, label: input.label ?? id, estimate: !!input.estimate, land, metrics, byKey, parkland, violations, notes };
+  return { id, label: input.label ?? id, estimate: !!input.estimate, land, metrics, byKey, parkland, violations, notes, ...(partial ? { partial } : {}) };
 }

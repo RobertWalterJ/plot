@@ -23,7 +23,16 @@ import { resolve, resolveIfApplicable, type LoadedRuleset, type Violation } from
 export type AccessMovement = AccessPoint['movement'] | 'pedestrian';
 
 /** The points vehicles use, today or later. */
-export const vehicular = <T extends { movement: AccessMovement }>(points: readonly T[]) => points.filter((p): p is T & { movement: AccessPoint['movement'] } => p.movement !== 'pedestrian');
+export const vehicular = <T extends { movement: AccessMovement; approval?: Approval }>(points: readonly T[]) => usable(points).filter((p): p is T & { movement: AccessPoint['movement'] } => p.movement !== 'pedestrian');
+
+/**
+ * What the authority for the road outside has said about an opening. That the person wants a point is their decision;
+ * this is somebody else's, so Plot never sets it, and a point with neither answer is not confirmed.
+ */
+export type Approval = 'approved' | 'refused';
+export const APPROVAL_LABEL: Record<Approval | 'none', string> = { none: 'Permission not confirmed', approved: 'Permission given', refused: 'Permission refused' };
+/** The points streets, walkways and checks may use: all but those refused. */
+export const usable = <T extends { approval?: Approval }>(points: readonly T[]): T[] => points.filter((p) => p.approval !== 'refused');
 
 /** A confirmed access point in the project. */
 export interface SiteAccess extends Marked {
@@ -34,6 +43,9 @@ export interface SiteAccess extends Marked {
   movement: AccessMovement;
   /** Least distance to the next access and to the first internal junction (m), when the person sets one (SPEC 4.4). */
   minSpacing?: number;
+  /** What the road authority has said, and the letter, drawing or meeting it was said in. */
+  approval?: Approval;
+  approvalFrom?: string;
 }
 
 /** A proposed access point: shown to the person, never used until confirmed. */
@@ -76,6 +88,7 @@ export function sanitiseAccessPoints(raw: unknown): SiteAccess[] {
       externalClass: externalClassOf(typeof a.externalClass === 'string' ? a.externalClass : ''),
       movement: a.movement === 'right-in-right-out' || a.movement === 'future-connection' || a.movement === 'pedestrian' ? a.movement : 'full',
       ...(typeof a.minSpacing === 'number' && a.minSpacing > 0 ? { minSpacing: a.minSpacing } : {}),
+      ...(a.approval === 'approved' || a.approval === 'refused' ? { approval: a.approval, ...(typeof a.approvalFrom === 'string' && a.approvalFrom.trim() ? { approvalFrom: a.approvalFrom.trim().slice(0, 200) } : {}) } : {}),
       ...cleanMark(a),
     }];
   });
@@ -85,6 +98,24 @@ export function sanitiseAccessPoints(raw: unknown): SiteAccess[] {
 export function solverAccess(points: readonly SiteAccess[], ring: readonly Pt[]): AccessPoint[] {
   return vehicular(points).map((p) => ({ id: p.id, at: ring.length >= 3 ? snapToBoundary(p.at, ring).at : p.at, externalClass: p.externalClass, movement: p.movement, ...(p.minSpacing ? { minSpacing: p.minSpacing } : {}) }));
 }
+
+/** A place where a street of the plan meets the edge of the site, with the access point there, if there is one. */
+export interface Opening { street: string; label: string; /** Which end of the street, by compass. */ end: string; at: Pt; access: SiteAccess | null }
+/** How near a street end must be to the edge to meet it, and to a point to be that point (m). Drawing tolerances: a street end farther from the edge is not an opening. */
+const ENDS = { edge: 2, point: 10 } as const;
+const COMPASS = ['east', 'northeast', 'north', 'northwest', 'west', 'southwest', 'south', 'southeast'] as const;
+const endOf = (at: Pt, other: Pt) => `${COMPASS[(Math.round(Math.atan2(at.y - other.y, at.x - other.x) / (Math.PI / 4)) + 8) % 8]} end`;
+/** Every place a street meets the edge of the site, whoever drew it, in the order of the streets. */
+export function openingsOf(ring: readonly Pt[], streets: readonly { id: string; points: readonly Pt[] }[], access: readonly SiteAccess[]): Opening[] {
+  if (ring.length < 3) return [];
+  return streets.flatMap((s, i) => [s.points[0]!, s.points[s.points.length - 1]!].flatMap((at, k, ends): Opening[] => {
+    if (snapToBoundary(at, ring).dist > ENDS.edge) return [];
+    const near = access.map((a) => ({ a, d: Math.hypot(a.at.x - at.x, a.at.y - at.y) })).filter((x) => x.d <= ENDS.point).sort((x, y) => x.d - y.d)[0];
+    return [{ street: s.id, label: `Street ${i + 1}`, end: endOf(at, ends[1 - k]!), at, access: near?.a ?? null }];
+  }));
+}
+/** Streets drawn to a point that has been refused: they stay where they are until the person moves them. */
+export const refusedInUse = (o: readonly Opening[]): Opening[] => o.filter((x) => x.access?.approval === 'refused');
 
 /** The single-access flag (SPEC 4.4): exactly one confirmed access point. No threshold or rule is applied (OPEN_QUESTIONS D11). */
 export function singleAccess(points: readonly SiteAccess[]): boolean {
@@ -99,7 +130,8 @@ export const SINGLE_ACCESS_NOTE = 'Single access: the site has one confirmed acc
  * one right-in, right-out point. The network is still proposed. In site plan mode a single right-in, right-out access
  * is allowed and only the single-access note applies.
  */
-export function riroOnly(points: readonly SiteAccess[]): boolean {
+export function riroOnly(all: readonly SiteAccess[]): boolean {
+  const points = usable(all);
   return !points.some((p) => p.movement === 'full') && points.some((p) => p.movement === 'right-in-right-out');
 }
 

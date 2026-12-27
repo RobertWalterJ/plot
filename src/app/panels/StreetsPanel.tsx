@@ -3,6 +3,7 @@ import { lineLength } from '../../geometry/index.ts';
 import { defaultPresetIds } from '../docmodel.ts';
 import { className, roadClasses } from '../rulesets.ts';
 import { useStore } from '../store.ts';
+import { SetWidths } from './WidthField.tsx';
 
 /**
  * One Street tool: Draw street, with Curve as a sub-option. Delete and the
@@ -18,7 +19,7 @@ export function StreetsPanel() {
   const widthOf = (id: string) => roads?.roads.find((r) => r.id === id)?.width;
   const n = doc.streets.length, kept = doc.streets.filter((s) => s.keep || s.mark).length;
   // Widest first: what each class adds up to.
-  const classes = [...new Map(doc.streets.map((s) => [s.roadClass, s])).values()].map((s) => ({ name: className(s.roadClass), width: widthOf(s.id), length: doc.streets.reduce((t, x) => t + (x.roadClass === s.roadClass ? lineLength(x.points) : 0), 0) })).sort((a, b) => (b.width ?? 0) - (a.width ?? 0));
+  const classes = [...new Map([...doc.streets].sort((a, b) => Number(b.width !== undefined) - Number(a.width !== undefined)).map((s) => [s.roadClass, s])).values()].map((s) => ({ name: className(s.roadClass), width: widthOf(s.id), length: doc.streets.reduce((t, x) => t + (x.roadClass === s.roadClass ? lineLength(x.points) : 0), 0) })).sort((a, b) => (b.width ?? 0) - (a.width ?? 0));
 
   return (
     <section className="panel" aria-label="Streets">
@@ -34,6 +35,7 @@ export function StreetsPanel() {
           {classes.map((c) => <li key={c.name}><span>{c.name}</span><span className="muted small">{c.width ? `${c.width} m wide, ` : ''}{(c.length / 1000).toFixed(1)} km</span></li>)}
         </ul>
       )}
+      <SetWidths />
       {n > 0 && (
         <details className="quiet" open={!!selection.street} data-testid="street-details">
           <summary data-testid="street-count">{n} {n === 1 ? 'street' : 'streets'}</summary>

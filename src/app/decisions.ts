@@ -2,6 +2,7 @@
  * How settled each street, block, use and piece of land is (SPEC 6.10): fixed, preferred, open or unknown. What the
  * person draws or keeps is fixed, a star is preferred, and what Plot proposed is open, until they say otherwise.
  */
+import { rowOverlaps, type WidthOf } from './streetWidths.ts';
 import { bufferLine, centroid, closestOnSegment, intersection, pointInPolygon, polygon, polygonArea, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { BlockAsk } from '../principles/blocks.ts';
@@ -22,15 +23,15 @@ const AREA_SLACK = 0.01;
  * something fixed is in its way: a fixed block or street, reserved land, or land streets stay off. A street that only
  * crosses a fixed street stays. A preferred block also gives way to a preferred street that stays.
  */
-export function holdPreferred<T extends Pick<Doc, 'streets'> & Partial<Pick<Doc, 'planned' | 'openSpace'>>>(doc: T, width: (roadClass: string) => number, land: readonly Polygon[]): { doc: T; gone: string[] } {
+export function holdPreferred<T extends Pick<Doc, 'streets'> & Partial<Pick<Doc, 'planned' | 'openSpace'>>>(doc: T, width: WidthOf, land: readonly Polygon[]): { doc: T; gone: string[] } {
   const wants = (x: Marked & { keep?: boolean }) => !x.keep && x.mark === 'preferred', streets = doc.streets ?? [], planned = doc.planned ?? [];
   if (!streets.some(wants) && !planned.some(wants)) return { doc, gone: [] };
-  const row = (s: Street) => bufferLine(filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius), width(s.roadClass) / 2);
+  const row = (s: Street) => bufferLine(filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius), width(s) / 2);
   const firm = [...planned.filter((b) => b.keep).map((b) => polygon([...b.ring])), ...(doc.openSpace ?? []).filter((o) => o.source === 'user').map((o) => polygon([...o.ring])), ...land];
-  const fixed = streets.filter((s) => s.keep).map((s) => ({ row: row(s), w: width(s.roadClass) }));
+  const fixed = streets.filter((s) => s.keep).map((s) => ({ row: row(s), w: width(s) }));
   const held = streets.map((s) => {
     if (!wants(s)) return s;
-    const own = row(s), w = width(s.roadClass);
+    const own = row(s), w = width(s);
     return totalArea(intersection(own, firm)) > MEETS || fixed.some((f) => totalArea(intersection(own, f.row)) > 2 * w * f.w) ? s : { ...s, keep: true };
   });
   const rows = held.filter((s) => s.keep).flatMap(row);
@@ -78,20 +79,19 @@ export function besideChoices(doc: Pick<Doc, 'streets' | 'planned' | 'points' | 
 }
 
 /** The nearest point of a thing on the plan, and how far it is. */
-export function nearestOf(doc: Pick<Doc, 'streets' | 'planned' | 'points' | 'openSpace'>, id: string, from: readonly Pt[], width: (roadClass: string) => number): { at: Pt; dist: number } | null {
+export function nearestOf(doc: Pick<Doc, 'streets' | 'planned' | 'points' | 'openSpace'>, id: string, from: readonly Pt[], width: WidthOf): { at: Pt; dist: number } | null {
   const star = doc.points.find((p) => p.id === id), street = doc.streets.find((s) => s.id === id), ring = doc.planned.find((p) => p.id === id)?.ring ?? doc.openSpace.find((o) => o.id === id)?.ring;
   const line = street ? filletPolyline([...street.points], street.corner ?? DEFAULTS.cornerRadius) : ring ? [...ring, ring[0]!] : star ? [star.at, star.at] : null;
   if (!line) return null;
   const to = (p: Pt, l: readonly Pt[]) => l.slice(1).map((b, i) => closestOnSegment(p, l[i]!, b)).reduce((a, b) => (b.dist < a.dist ? b : a));
   const near = [...from.map((p) => { const n = to(p, line); return { at: n.pt, dist: n.dist }; }), ...(from.length > 2 ? line.map((p) => ({ at: p, dist: pointInPolygon(p, polygon([...from])) ? 0 : to(p, [...from, from[0]!]).dist })) : [])].reduce((a, b) => (b.dist < a.dist ? b : a));
-  return { at: near.at, dist: Math.max(0, near.dist - (street ? width(street.roadClass) / 2 : 0)) };
+  return { at: near.at, dist: Math.max(0, near.dist - (street ? width(street) / 2 : 0)) };
 }
 
 /** Where a block fixed in part has not been able to keep to what was fixed. `street`: the width of a local street, which may lie between two things that are beside each other. */
-export function holdConflicts(doc: Pick<Doc, 'streets' | 'planned' | 'points' | 'openSpace'>, before: readonly PlannedBlock[], width: (roadClass: string) => number, street: number): string[] {
+export function holdConflicts(doc: Pick<Doc, 'streets' | 'planned' | 'points' | 'openSpace'>, before: readonly PlannedBlock[], width: WidthOf, street: number): string[] {
   // Both were fixed by the person, so neither gives way unasked: the street keeps its width and the block's land there is lost to it.
-  const rows = doc.streets.flatMap((s, i) => (s.keep ? [{ label: `Street ${i + 1}`, row: bufferLine(filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius), width(s.roadClass) / 2) }] : []));
-  const lost = doc.planned.flatMap((b) => (b.keep ? rows.flatMap((r) => { const m = totalArea(intersection([polygon([...b.ring])], r.row)); return m > MEETS ? [`${BLOCK_LABELS[b.use]}: ${Math.round(m)} m² of it is in the right-of-way of ${r.label}`] : []; }) : []));
+  const lost = rowOverlaps(doc, width).map((o) => `${o.block}: ${Math.round(o.area)} m² of it is in the right-of-way of ${o.label}`);
   const over = lost.length ? [`Needs a decision: fixed blocks and fixed streets overlap. ${lost.join('; ')}. The street keeps its width there. Move the street, or change the block.`] : [];
   return [...over, ...doc.planned.flatMap((b) => {
     const was = before.find((x) => x.id === b.id), out: string[] = [], area = (r: PlannedBlock['ring']) => polygonArea(polygon([...r]));

@@ -56,7 +56,7 @@ From an independent review of the methods. The methods stay; what they are calle
 |---|---|
 | Traffic | The first street classes use the rate for a detached house for every home. Use the rate for each type, and show local survey rates beside it. |
 | Traffic, two cases | The larger of two cases is an upper limit, not a forecast. Say so. |
-| Stormwater pond | The size covers water quality only. Flood and erosion storage are not included, so the land needed is not settled. |
+| Stormwater pond | The size covers water quality only, and now says so. Flood and erosion storage are not sized. Still to come: an allowance for that land with no place yet, and a comparison of candidate places. |
 | Parkland | Keep three things apart: what the law requires, what is drawn, and whether people can reach it. Check whether street land may be taken off first. |
 | Residents and jobs | Give the place and date of the household sizes used, and show the total as incomplete while jobs are unknown. |
 | Walking | Measure to real park entrances, and weigh new links by the homes they serve. |

@@ -949,7 +949,7 @@ export function drawSubdivision(g: CanvasRenderingContext2D, s: SubScene, v: Vie
   // Blocks of the brief carry their use and what they hold, where the words fit.
   if (!s.isolate) for (const b of s.placed ?? []) {
     const xs = b.polygon.outer.map((q) => q.x * v.scale), room = Math.max(...xs) - Math.min(...xs);
-    const c = worldToScreen(labelPoint(b.polygon), v), holds = [b.homes ? `${b.homes} homes` : '', b.floor ? `${Math.round(b.floor)} m\u00b2 shops` : ''].filter(Boolean).join(', ');
+    const c = worldToScreen(labelPoint(b.polygon), v), holds = [b.homesOpen ? 'homes not decided' : b.homes ? `${b.homes} homes` : '', b.floor ? `${Math.round(b.floor)} m\u00b2 shops` : ''].filter(Boolean).join(', ');
     const fits = (ws: readonly string[]) => Math.max(...ws.map((w) => g.measureText(w).width)) <= room;
     const words = (b.names ?? [[b.label, holds, b.homesAsked ? `${b.homesAsked} homes asked` : ''].filter(Boolean)]).find(fits);
     if (!words) continue;

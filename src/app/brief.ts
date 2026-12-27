@@ -28,8 +28,12 @@ export interface BriefItem {
   homes?: number;
   floor?: number;
   students?: number;
+  /** How many homes there will be is not decided: they are left out of every total, which says so, and none are estimated. */
+  homesOpen?: true;
   /** Beds in a care home, counted apart from homes. Left out means not known. */
   beds?: number;
+  /** Guest suites in an inn or hotel, counted apart from homes and beds. Left out means not known. */
+  suites?: number;
   /** A secondary school; elementary where left out. */
   level?: SchoolLevel;
   /** What a pond left without a size is estimated from: land draining to each (ha; the site if blank), its hard surface (percent) and flood storage in each (m3). */
@@ -216,6 +220,13 @@ export const CARE_USES: readonly string[] = ['apartment', 'civic'];
 /** Care beds the person gave, over every block. They are not homes, so no count of homes takes them in. */
 export const careBeds = (brief: readonly BriefItem[]): number => brief.reduce((n, b) => n + (CARE_USES.includes(b.use) ? b.count * (b.beds ?? 0) : 0), 0);
 
+/** Uses that may hold guest suites. */
+export const SUITE_USES: readonly string[] = ['commercial', 'mixed_use', 'civic'];
+/** Guest suites the person gave, over every block. */
+export const guestSuites = (brief: readonly BriefItem[]): number => brief.reduce((n, b) => n + (SUITE_USES.includes(b.use) ? b.count * (b.suites ?? 0) : 0), 0);
+/** Uses held for later: what they will hold is not decided by their nature. */
+export const LATER_USES: readonly string[] = ['future', 'undecided'];
+
 /** Homes left blank are estimated; students are not: the schools with no number of students. */
 export const uncounted = (brief: readonly BriefItem[]): BriefItem[] => brief.filter((b) => b.count > 0 && b.use === 'school' && !b.students);
 
@@ -272,9 +283,9 @@ export function splitBlock(s: BriefState, id: string, own: string, patch: Partia
   const block = s.planned.find((p) => p.id === id), item = block && s.brief.find((b) => b.id === block.item);
   if (!block || !item) return s;
   const alone = item.count <= 1, key = alone ? item.id : own;
-  const { homes, floor, students, beds, level, auto: _, starred: __, ...base } = item;
+  const { homes, homesOpen, floor, students, beds, suites, level, auto: _, starred: __, ...base } = item;
   // Another use holds different things, so what the person gave for the old one does not carry over.
-  const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(homes ? { homes } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}), ...(beds ? { beds } : {}), ...(level ? { level } : {}) };
+  const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(homes ? { homes } : {}), ...(homesOpen ? { homesOpen } : {}), ...(suites ? { suites } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}), ...(beds ? { beds } : {}), ...(level ? { level } : {}) };
   const next: BriefItem = { ...base, ...holds, ...patch, id: key, count: 1 };
   const brief = alone ? s.brief.map((b) => (b.id === item.id ? next : b)) : [...s.brief.map((b) => (b.id === item.id ? { ...b, count: b.count - 1 } : b)), next];
   return { brief, planned: s.planned.map((p) => (p.id === id ? { ...used(p, next.use), item: key } : p)) };
@@ -288,8 +299,8 @@ export function sanitiseBrief(raw: unknown): BriefItem[] {
   return raw.flatMap((x): BriefItem[] => {
     const b = x as Partial<BriefItem> | null;
     if (!b || typeof b.id !== 'string' || !isUse(b.use)) return [];
-    const num = (k: 'homes' | 'floor' | 'students' | 'beds' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
-    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...(b.auto === true ? { auto: true as const, ...(b.starred === true ? { starred: true as const } : {}) } : {}), ...num('homes'), ...num('floor'), ...num('students'), ...num('beds'), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
+    const num = (k: 'homes' | 'floor' | 'students' | 'beds' | 'suites' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
+    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...(b.auto === true ? { auto: true as const, ...(b.starred === true ? { starred: true as const } : {}) } : {}), ...num('homes'), ...num('floor'), ...num('students'), ...num('beds'), ...num('suites'), ...(b.homesOpen === true ? { homesOpen: true as const } : {}), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
   });
 }
 

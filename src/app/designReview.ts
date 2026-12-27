@@ -4,6 +4,7 @@
  */
 import data from '../../rulesets/plot-design-defaults/design-review.json' with { type: 'json' };
 import { centroid, offset, pointInPolygon, type Polygon, type Pt, polygonArea } from '../geometry/index.ts';
+import { usable } from './access.ts';
 import { sharedBoundary } from '../generators/parks/access.ts';
 import { housesOf, repeated } from '../principles/houses.ts';
 import { distToLine } from '../principles/curvilinear.ts';
@@ -111,7 +112,7 @@ export function designReview(doc: ReviewDoc, fabric: ReviewFabric, row: readonly
   const total = homes.reduce((s, h) => s + h.units, 0);
   if (!total) return [];
 
-  const ways = doc.accessPoints.filter((a) => (a.movement === 'full' || a.movement === 'right-in-right-out')).length, most = rule('access.homes').value;
+  const ways = usable(doc.accessPoints).filter((a) => (a.movement === 'full' || a.movement === 'right-in-right-out')).length, most = rule('access.homes').value;
   if (ways === 1) say('access.homes', total <= most, total <= most ? `${n0(total)} homes use the one way in, within ${most}.` : `${n0(total)} homes use the one way in. Hamilton asks for a second above ${most}; an emergency access does not count.`);
 
   const lines = walkNetwork(doc, fabric);

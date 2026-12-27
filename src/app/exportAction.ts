@@ -1,4 +1,7 @@
-import { planTypes } from './docmodel.ts';
+import { defaultPresetIds, planTypes } from './docmodel.ts';
+import { assumptionNotes, assumptionsOf } from './assumptions.ts';
+import { loadCombined } from './rulesets.ts';
+import { undecidedHomes } from './yieldRun.ts';
 import { phasingOf } from './blockPlanOf.ts';
 import { polygon } from '../geometry/index.ts';
 import type { ParkingLayout } from '../generators/parking/types.ts';
@@ -23,9 +26,11 @@ export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric
   const surveyNotes = notes.length ? { surveyNotes: notes } : {};
   if (doc.mode === 'subdivision') {
     if (!roads || !fabric) return null;
+    const rules = (() => { try { return loadCombined(defaultPresetIds(doc)); } catch { return null; } })();
+    const taken = rules ? assumptionNotes(assumptionsOf(doc, rules), { roads, doc, rules, undecided: undecidedHomes(fabric) }) : [];
     return {
       mode: 'subdivision', site: polygon(doc.boundary), roads, fabric,
-      typologyLabels: Object.fromEntries(planTypes(doc).map((t) => [t.id, t.label ?? t.id])), ...surveyNotes, phasing: phasingOf(doc),
+      typologyLabels: Object.fromEntries(planTypes(doc).map((t) => [t.id, t.label ?? t.id])), ...surveyNotes, phasing: phasingOf(doc, taken),
     };
   }
   return layout ? { mode: 'parking', boundary: polygon(doc.boundary), layout, ...surveyNotes } : null;

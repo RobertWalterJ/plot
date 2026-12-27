@@ -145,8 +145,8 @@ function DensityCompare({ r }: { r: YieldResult }) {
         </select>
       </label>
       {limit && c && (
-        <div data-testid="density-compared" data-verdict={c.verdict}>
-          <p className="small"><strong>{c.range[0]!.toUpperCase() + c.range.slice(1)}.</strong> {c.text}</p>
+        <div data-testid="density-compared" data-verdict={r.partial ? 'not-testable' : c.verdict}>
+          <p className="small">{r.partial ? <><strong>Not testable yet.</strong> Homes are not decided for part of the plan. Without them: {c.text}</> : <><strong>{c.range[0]!.toUpperCase() + c.range.slice(1)}.</strong> {c.text}</>}</p>
           <p className={isBinding(limit) ? 'muted small' : 'small notice'} data-testid="density-status">{DENSITY_STATUS[limit.status]}.{limit.note ? ` ${limit.note}` : ''}</p>
           <p className="muted small">Buildings: {limit.buildings}. <a href={limit.url} target="_blank" rel="noreferrer">{limit.document}</a>, {limit.section}, page {limit.page}. For comparison only: Plot never applies it to the layout.</p>
         </div>
@@ -162,6 +162,7 @@ function LayoutYield() {
   const groups = groupMetrics(r);
   return (
     <>
+      {r.partial && <p className="note small" data-testid="yield-partial">{r.partial}</p>}
       <LandBudget r={r} />
       {groups.map((g, i) => (
         <details className="quiet group" key={g.id} open={i === 0} aria-label={g.title} data-testid={`yield-group-${g.id}`}>

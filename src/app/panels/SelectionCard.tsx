@@ -23,6 +23,7 @@ import { planParks } from '../parksPlan.ts';
 import { routeStreets, sectionFor, streetChecks } from '../streetModel.ts';
 import { freeEnds } from '../streets.ts';
 import { useStore } from '../store.ts';
+import { WidthField } from './WidthField.tsx';
 import { BLOCK_USES, type BlockUse } from '../../principles/blocks.ts';
 import { MAIN_ROW_ID } from '../../principles/mainRows.ts';
 import { housesOf } from '../../principles/houses.ts';
@@ -130,6 +131,7 @@ export function SelectionCard() {
         {kind === 'remnant' && (
           <>
             <dl className="facts"><dt>Area</dt><dd>{fmt(polygonArea(remnant!.polygon))} m{'\u00b2'}</dd>
+              {placed?.homesOpen && <><dt>Homes</dt><dd data-testid="card-homes">Not decided</dd></>}
               {placed && (placed.homes > 0 || placed.homesAsked) && <><dt>Homes</dt><dd data-testid="card-homes">{placed.homes}{placed.homesAsked ? ` of ${placed.homesAsked} asked` : ''}</dd></>}
               {placed && placed.floor > 0 && <><dt>Shop floor</dt><dd>{Math.round(placed.floor)} m{'\u00b2'}</dd></>}
               {placed && placed.students > 0 && <><dt>Students</dt><dd>{placed.students}</dd></>}
@@ -256,6 +258,7 @@ function StreetBody({ id }: { id: string }) {
           {checks.map((c) => <li key={c.id} data-status={c.status}><span><strong>{c.label}: {c.status === 'meets' ? 'meets the guideline' : c.status === 'below' ? 'below the guideline' : 'to confirm'}.</strong> {c.text} {c.url ? <a href={c.url} target="_blank" rel="noreferrer">{c.source}</a> : c.source}</span></li>)}
         </ul>
       )}
+      <WidthField id={street.id} />
       <label className="field"><span>Corner radius (m)</span>
         <input type="number" min={0} max={500} step={1} value={corner} onChange={(e) => st().setStreetProps(street.id, { corner: Math.max(0, Number(e.target.value) || 0) })} data-testid="card-street-radius" />
       </label>

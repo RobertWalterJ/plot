@@ -34,6 +34,8 @@ export interface Centreline {
   futureConnection?: boolean;
   /** An existing right-of-way kept as a street (SPEC 21.12): its width as surveyed, a survey fact, used in place of the ruleset width. The ruleset requirement is still reported. */
   existingWidth?: number | null;
+  /** A width the person set for this street alone (m), in place of the ruleset width. The ruleset requirement is still reported. */
+  ownWidth?: number;
 }
 
 /** The middle of an arc. */
@@ -246,7 +248,7 @@ export function generateRoads(input: RoadInput): RoadResult {
   const clearOf = (p: Pt) => Math.min(...[site.outer, ...site.holes].map((r) => distanceToRing(p, r)));
   const roads: RoadSegment[] = lines.map((line) => {
     const requirement = resolve(rules, 'road.row.width', { roadClass: line.roadClass }, opts);
-    const width = line.existingWidth && line.existingWidth > 0 ? line.existingWidth : requirement.value;
+    const width = line.existingWidth && line.existingWidth > 0 ? line.existingWidth : line.ownWidth && line.ownWidth > 0 ? line.ownWidth : requirement.value;
     const circle = !bulbRules ? null : ['streetline', 'curb'].map((k) => resolveIfApplicable(rules, `road.culdesac.radius.${k}`, { roadClass: line.roadClass }, opts)).every((x) => x) && resolveIfApplicable(rules, 'road.culdesac.boulevard.width', { roadClass: line.roadClass }, opts);
     if (bulbRules && !circle && (line.culDeSac || line.futureConnection)) notes.push(`These road standards have no turning circle for a street of class ${line.roadClass}, so its end is left square.`);
     let pts = line.points;

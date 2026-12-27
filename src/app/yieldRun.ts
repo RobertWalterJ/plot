@@ -4,6 +4,7 @@
  * and "why this number" cards for yield metrics. Pure; the Yield card renders
  * what these return. Standards come from rulesets through src/yield.
  */
+import { LATER_USES } from './brief.ts';
 import { polygonArea, totalArea, type Polygon } from '../geometry/index.ts';
 import type { Ruleset } from '../rules/index.ts';
 import {
@@ -47,6 +48,9 @@ export const parklandFor = (s: YieldSettings, roadM2: number): NonNullable<Yield
 });
 
 const sumArea = (ps: readonly Polygon[]) => ps.reduce((s, p) => s + polygonArea(p), 0);
+
+/** Blocks whose number of homes is not decided, with their land. */
+export const undecidedHomes = (fabric: Pick<FabricResult, 'placed'>): { label: string; areaM2: number }[] => (fabric.placed ?? []).filter((b) => b.homesOpen || LATER_USES.includes(b.use)).map((b) => ({ label: b.label, areaM2: polygonArea(b.polygon) }));
 
 /** The yield of the layout as it stands: land budget from the generated blocks, units from the lots and apartments. Null with no lots or apartments. */
 export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric: FabricResult): YieldResult | null {
@@ -103,7 +107,7 @@ export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric
     ruleContext: { labelDensity: m.labelDensity ?? 0, labelUnits: m.labelUnits ?? 0, overlayHeight: m.overlayHeight ?? 0, overlayStoreys: m.overlayStoreys ?? 0 },
     ...(s.jobs !== null ? { jobs: { total: s.jobs } } : {}),
     ...(fabric.parking.length ? { parkingProvided: { value: fabric.stalls, from: 'layout' as const, ref: 'parking blocks' } } : {}),
-    densityTarget: densityTarget(s.densityTarget),
+    densityTarget: densityTarget(s.densityTarget), undecided: undecidedHomes(fabric),
     parkland: parklandFor(s, rowArea),
   });
 }
