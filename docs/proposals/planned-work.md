@@ -37,6 +37,21 @@ Measured in December 2026 by running the same public test sites through earlier 
 | Time for the large curvilinear layout | About 70 s for its streets, against 18 s before the layout without the far-land street was tried beside it. Measured: 47 s is the layout that wins, and 29 s of that is settling loop corners, which scores the whole network 1,636 times; half of each score is a check of the whole network's junctions. Combining the land the unchanged streets serve once per street moved is done, and exact, but saves little. | Open: test each corner move by the cheap edge measure before scoring it, and score junctions only where the street moved. Both change which moves are tried, so they need the reference cases beside them. |
 | Curve table | Streets stored point by point (curved grid streets, and ends that were bent) are now held to the minimum curve radius, read from their points. The registered plan still does not list their radii. One inner curve of the large grid's curved streets is 30 m where the others are 40 m; no standard loaded for that site sets a minimum, so nothing flags it. | Open: list the radii, and decide what the inner curve of a family should be held to. |
 
+### How the plan is put together, and where that shows (review of 2026-12-27)
+
+Read from the code, to explain plans that pass their checks and still look unresolved. Nothing here is built yet.
+
+| Finding | Standing |
+|---|---|
+| Order of decisions. Parks, pond and centre are sized from a first count of homes, before any street. In the grid style the streets are laid first and each programmed block then takes whole cells of the grid. In the curvilinear style the main streets come first, the larger blocks are placed on them, the other streets are laid round those blocks, and the smaller blocks go in last. Lots come after all of it. | Confirmed in the code |
+| What can be revisited. Blocks that found no room are tried once more, placed first. A fixed block that makes streets meet badly gets a suggestion. Land out of reach gets streets added (SPEC 6.19). Nothing goes back to move a main street or a block once lots show a problem. | Confirmed in the code |
+| What the street scores see. They count frontage on land of a workable depth, land out of reach, street length, crossings, dead ends and slope. They do not see what a block is for, whether two blocks belong together, or how many lots the land would give. Whether the civic site faces the park is checked after the plan is made, not while layouts are compared. | Confirmed in the code |
+| Blocks placed in relation to each other. Shops go on the main street by the busiest way in, with the rest of a centre across the street; the main park beside the shops; a school beside a park; a civic site beside a park near the shops; a pond on low ground; taller blocks a row of lots away from existing houses. | Confirmed: built and working |
+| A preferable layout exists and the curvilinear style does not find it. On the invented 22 ha site with land kept open near one side, the curvilinear style gives 162 lots with 3.8 ha unresolved. The grid on the same inputs gives 315 lots with 0.8 ha unresolved. With the land in the middle the two are close: 303 and 324. | Confirmed by running both |
+| Why, on that site. The main street joins the two ways in on a diagonal across a site whose edges are square, and every later street is fitted to it. | Likely, from the plans; not yet tested by moving the street |
+| Land within reach of a street is not the same as land that takes lots. The two measures agree on the kept-land sites (4.7 ha out of reach, 3.8 ha unresolved) but differ on the large curvilinear site (4.1 ha against 0.8 ha). | Confirmed |
+| Unresolved land is never given another use to improve the figures. A programmed block takes leftover land only while it stays one plain shape near its size; kept land takes only a thin strip. | Confirmed in the code |
+
 ### Estimates that feed the layout
 
 The first count of homes, made before any street exists, sets the street classes and the size of the parks, and both change how many lots fit. On the large test site that count is about 1,100 homes against 850 to 1,000 lots built. Recorded for later: a better first estimate, or one bounded pass back from the lots to the classes and parks. Not part of the street work above.
