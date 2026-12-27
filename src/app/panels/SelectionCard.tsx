@@ -24,6 +24,7 @@ import { routeStreets, sectionFor, streetChecks } from '../streetModel.ts';
 import { freeEnds } from '../streets.ts';
 import { useStore } from '../store.ts';
 import { WidthField } from './WidthField.tsx';
+import { ClosureField } from './ClosureField.tsx';
 import { BLOCK_USES, type BlockUse } from '../../principles/blocks.ts';
 import { MAIN_ROW_ID } from '../../principles/mainRows.ts';
 import { housesOf } from '../../principles/houses.ts';
@@ -259,6 +260,7 @@ function StreetBody({ id }: { id: string }) {
         </ul>
       )}
       <WidthField id={street.id} />
+      <ClosureField id={street.id} />
       <label className="field"><span>Corner radius (m)</span>
         <input type="number" min={0} max={500} step={1} value={corner} onChange={(e) => st().setStreetProps(street.id, { corner: Math.max(0, Number(e.target.value) || 0) })} data-testid="card-street-radius" />
       </label>

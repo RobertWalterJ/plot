@@ -323,6 +323,11 @@ try {
   await page.getByTestId('scenario-compare').nth(0).check();
   await page.getByTestId('scenario-compare').nth(1).check();
   await page.waitForSelector('[data-testid="compare-table"]', { timeout: 30000 });
+  await page.locator('[data-measure="units"] [data-testid="compare-goal"]').selectOption('more');
+  const standing = await page.getByTestId('compare-standing').innerText();
+  check(/Beaten by Reduced frontage/.test(standing) && /Not beaten/.test(standing), 'with more units as the goal, the scenario with fewer is marked as beaten');
+  await page.locator('[data-measure="deviations"] [data-testid="compare-goal"]').selectOption('less');
+  check(!/Beaten/.test(await page.getByTestId('compare-standing').innerText()), 'with fewer deviations as a goal too, neither beats the other');
   const unitDelta = Number(await page.locator('[data-measure="units"] [data-testid="compare-delta"]').getAttribute('data-delta'));
   check(unitDelta > 0, `compare shows a positive unit delta (+${unitDelta})`);
 
@@ -1434,6 +1439,8 @@ try {
       await pg.getByTestId('centres-why').waitFor();
       check(await pg.locator('[data-reason="none"]').count() === 1 && !(await pg.getByTestId('centres-list').count()), 'no shops or main park, no centre');
       await pg.getByTestId('step-4').click();
+      await pg.getByTestId('movement-open').click();
+      check(/route to an access point/.test(await pg.getByTestId('movement-list').innerText()), 'the Check step says whether every home has a route to an access point');
       await pg.getByTestId('walk-score-open').click();
       const walked = await pg.getByTestId('walk-score-list').innerText();
       check(/straight line/.test(walked) && /None marked/.test(walked), `Check shows how the plan walks (${walked.replace(/\s+/g, ' ').slice(0, 120)})`);
@@ -2181,6 +2188,13 @@ try {
     check(JSON.stringify(await roadArea()) === '[[30,"Concept drawing"]]', 'one street takes its own width and source, and no other does');
     check(/1 street has its own/.test(await pg.getByTestId('set-widths').innerText()), 'the street list says one street has its own width');
     if (!(await pg.getByTestId('assumption-row').count())) await pg.getByTestId('more-decisions').click();
+    // Closed to cars part way: the street stays, and the Check step gives the routes that are left (SPEC 6.15).
+    await pg.getByTestId('closure-add').click();
+    check(await pg.getByTestId('closure-walk').isChecked() && await pg.getByTestId('closure-cycle').isChecked() && !(await pg.getByTestId('closure-car').isChecked()), 'a new closure stops cars and lets people walk and cycle through');
+    await pg.getByTestId('closure-emergency').check();
+    await pg.waitForTimeout(900);
+    check(JSON.stringify(await pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project')).doc.streets.flatMap((x) => (x.closures ?? []).map((c) => c.open)))) === '[["emergency","cycle","walk"]]', 'one street has the closure, with who may pass');
+    check(/closed part way/.test(await pg.locator('[data-testid="assumption-row"][data-kind="closure"]').innerText()), 'the closure is on the list of assumptions in use');
     check(/is 30 m wide/.test(await pg.locator('[data-testid="assumption-row"][data-kind="width"]').innerText()), 'the width is on the list of assumptions in use');
     check(errs.length === 0, `no page errors changing the by-law (${errs.join('; ')})`);
     if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/town-bylaw.png` });

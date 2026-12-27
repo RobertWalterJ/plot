@@ -10,6 +10,8 @@ import { APPROVAL_LABEL, MOVEMENT_LABEL, openingsOf } from './access.ts';
 import { BLOCK_LABELS, HOME_USES } from './brief.ts';
 import { partialText } from '../yield/yield.ts';
 import type { Doc } from './docmodel.ts';
+import { closureAt } from '../principles/movement.ts';
+import { MODE_LABEL } from './movementOf.ts';
 import { landForWidths, rowWidth, widthText } from './streetWidths.ts';
 
 export const SETTLED_BY = {
@@ -19,7 +21,7 @@ export type SettledBy = keyof typeof SETTLED_BY;
 
 export interface Assumption {
   id: string;
-  kind: 'width' | 'opening' | 'homes' | 'pond';
+  kind: 'width' | 'closure' | 'opening' | 'homes' | 'pond';
   label: string;
   /** What is being taken for granted, in words. */
   text: string;
@@ -42,6 +44,10 @@ export function assumptionsOf(doc: Doc6, rules: LoadedRuleset | null): Assumptio
     id: `width:${s.id}`, kind: 'width', label: `Street ${i + 1} is ${s.width} m wide`, text: rules ? widthText(s, rowWidth(rules, s.roadClass)) : '', ...(s.widthFrom ? { from: s.widthFrom } : {}),
     by: 'municipality', affects: 'street land, the rows of lots beside it, homes and density', at: mid(s.points), street: s.id,
   }]));
+  const closures = doc.streets.flatMap((s, i) => (s.closures ?? []).map((c): Assumption => ({
+    id: `closure:${s.id}:${c.id}`, kind: 'closure', label: `Street ${i + 1} is closed part way`, text: c.open.length ? `May pass: ${c.open.map((m) => MODE_LABEL[m].toLowerCase()).join(', ')}.` : 'Nobody may pass.',
+    by: 'municipality', affects: 'routes for cars and trucks, and traffic on other streets', at: closureAt(s.points, c), street: s.id,
+  })));
   const openings = openingsOf(doc.boundary, doc.streets, doc.accessPoints), affects = 'where streets meet the site edge, traffic and phases';
   const points = doc.accessPoints.flatMap((a, i): Assumption[] => {
     if (a.approval === 'approved') return [];
@@ -55,7 +61,7 @@ export function assumptionsOf(doc: Doc6, rules: LoadedRuleset | null): Assumptio
   }] : []));
   // A pond Plot sized holds what cleans the water. The room a large storm needs is land still to be found, not none.
   const ponds = doc.planned.flatMap((b): Assumption[] => { const i = b.use === 'stormwater' ? doc.brief.find((x) => x.id === b.item) : undefined; return i && i.area === null && !i.flood ? [{ id: `pond:${b.id}`, kind: 'pond', label: 'Stormwater pond: sized for water quality only', text: 'Flood storage is not sized, so more land may be needed.', by: 'engineer', affects: 'the size and place of the pond, and the lots beside it', at: b.ring[0]!, block: b.id }] : []; });
-  return [...widths, ...points, ...bare, ...homes, ...ponds];
+  return [...widths, ...closures, ...points, ...bare, ...homes, ...ponds];
 }
 
 /** The same for a sheet: one line for each kind, only where there is something to say. */
@@ -65,6 +71,7 @@ export function assumptionNotes(list: readonly Assumption[], more?: { roads: Pic
   const partial = partialText(more?.undecided ?? []);
   return [
     ...(widths.length ? [`Assumed right-of-way widths, to be confirmed by the municipality: ${widths.map((a) => `${a.label}. ${a.text}${a.from ? ` Source: ${a.from}.` : ' No source given.'}`).join(' ')}${extra ? ` Together they take ${Math.abs(extra).toLocaleString('en-CA')} m² ${extra > 0 ? 'more' : 'less'} than the class widths.` : ''}`] : []),
+    ...(of('closure').length ? [`Street closures to be confirmed by the municipality: ${of('closure').map((a) => `${a.label}. ${a.text}`).join(' ')}`] : []),
     ...(openings.length ? [`Openings to be confirmed with the road authority: ${openings.map((a) => (a.id === 'open' ? a.text.replace(/\.$/, '') : a.label.replace(': permission not confirmed', ''))).join('; ')}.`] : []),
     ...(of('pond').length ? ['The stormwater pond is sized for water quality only. Land for flood storage is still to be found.'] : []),
     ...(partial ? [partial] : []),

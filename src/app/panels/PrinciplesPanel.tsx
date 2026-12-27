@@ -41,6 +41,7 @@ export function PrinciplesPanel() {
           <button onClick={() => st().setLayoutStyle('grid')} title="Replace the streets with a grid whose blocks are deep enough for a lane" data-testid="lanes-grid">Lay out a grid for lanes</button>
           {standard ? <p className="muted small" data-testid="lane-width">{standard.width} m wide, from the road standards.</p> : <Num label="Lane width (m), user input" value={p.lanes.width} onChange={(v) => { if (v) set('lanes', { width: v }); }} testid="pr-lane-width" />}
           <label className="check"><input type="checkbox" checked={p.lanes.rows} onChange={(e) => set('lanes', { rows: e.target.checked })} data-testid="pr-rows" /> Main street rows</label>
+          <label className="check" title="Off, a lane beside a fixed block may end at another lane. Clarington's Brookhill guidelines (section 2.4.5) say a rear lane must meet a public road and not connect directly to another rear lane. Ask your municipality."><input type="checkbox" checked={!!p.lanes.streetsOnly} onChange={(e) => set('lanes', { streetsOnly: e.target.checked })} data-testid="pr-lanes-streets" /> Lanes meet streets only</label>
           {p.lanes.rows && (
             <>
               <p className="muted small">Narrow homes along the main street, with garages on the lane. Select a block to turn its row off.</p>

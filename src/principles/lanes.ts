@@ -45,6 +45,8 @@ export interface LaneInput {
   fixed?: { land: readonly { polygon: Polygon; park: boolean }[]; streetDepth: number };
   /** Roads outside the site that homes face (siteEdges.ts). Lots there need a lane, and no lane opens onto one. */
   outside?: readonly Polygon[];
+  /** Lanes open onto streets only, never onto another lane. */
+  streetsOnly?: boolean;
 }
 
 /** Drawing and search settings (m), not standards: how near an edge lies to a street to count as on it, the step along a face, how far the lane's line may stand off the true middle, and the end of a face left out because the block's corner is rounded there. */
@@ -149,13 +151,13 @@ export function laneThrough(block: Polygon, row: readonly Polygon[], width: numb
 
 /** The roads outside that run along a block, not only past its corner. */
 const besideOf = (b: Polygon, outside: readonly Polygon[] = []) => outside.filter((f) => totalArea(intersection(offset([f], BESIDE), [b])) > BESIDE * FACE);
-const netInput = (block: Polygon, row: readonly Polygon[], width: number, fixed: LaneNetInput['fixed'], streetDepth: number, outside: readonly Polygon[] = []): LaneNetInput => ({ block, row, width, fixed, ...(outside.length ? { outside } : {}), depth: { least: laneLimit('lotDepth.min'), target: laneLimit('lotDepth.target'), most: laneLimit('lotDepth.max'), street: streetDepth }, length: laneLimit('length.min'), skew: laneLimit('maxSkew') });
+const netInput = (block: Polygon, row: readonly Polygon[], width: number, fixed: LaneNetInput['fixed'], streetDepth: number, outside: readonly Polygon[] = [], streetsOnly = false): LaneNetInput => ({ block, row, width, fixed, ...(streetsOnly ? { streetsOnly } : {}), ...(outside.length ? { outside } : {}), depth: { least: laneLimit('lotDepth.min'), target: laneLimit('lotDepth.target'), most: laneLimit('lotDepth.max'), street: streetDepth }, length: laneLimit('length.min'), skew: laneLimit('maxSkew') });
 /** How well streets and rear lanes work together (m2 of lot land, lots on a lane counting for more): each street block with the best lanes it can take. Street layouts are compared by it; `known` keeps what was read for the next one. */
-export function laneLand({ blocks, row, width, fixed, outside }: LaneInput, known = new Map<string, number>()): number {
+export function laneLand({ blocks, row, width, fixed, outside, streetsOnly }: LaneInput, known = new Map<string, number>()): number {
   return blocks.reduce((sum, b) => {
     // Layouts share many blocks, so each is read once.
     const key = b.outer.map((q) => `${q.x.toFixed(3)},${q.y.toFixed(3)}`).sort().join(' ');
-    if (!known.has(key)) known.set(key, laneValue(netInput(b, row, width, fixed?.land.filter((f) => totalArea(intersection(offset([f.polygon], BESIDE), [b])) > BESIDE * width) ?? [], fixed?.streetDepth ?? laneLimit('lotDepth.min'), besideOf(b, outside))));
+    if (!known.has(key)) known.set(key, laneValue(netInput(b, row, width, fixed?.land.filter((f) => totalArea(intersection(offset([f.polygon], BESIDE), [b])) > BESIDE * width) ?? [], fixed?.streetDepth ?? laneLimit('lotDepth.min'), besideOf(b, outside), streetsOnly)));
     return sum + known.get(key)!;
   }, 0);
 }
@@ -169,13 +171,13 @@ export function laneBeside(input: LaneInput, land: Polygon): boolean {
 /**
  * A lane in every block that can take one, between two rows of lots that both back onto it, or beside a placed block (laneNetwork.ts): a lane along the edge of
  * the site would be a road with homes on one side only, so a single row there keeps its garages at the street. Blocks without one come with the reason. */
-export function insertLanes({ blocks, row, width, fixed, outside }: LaneInput): { lanes: Lane[]; none: { block: number; reason: NoLane }[] } {
+export function insertLanes({ blocks, row, width, fixed, outside, streetsOnly }: LaneInput): { lanes: Lane[]; none: { block: number; reason: NoLane }[] } {
   const lanes: Lane[] = [], none: { block: number; reason: NoLane }[] = [];
   blocks.forEach((b, block) => {
     const by = fixed?.land.filter((f) => totalArea(intersection(offset([f.polygon], BESIDE), [b])) > BESIDE * width) ?? [];
     const out = besideOf(b, outside);
     if (by.length || out.length) {
-      const net = laneNetwork(netInput(b, row, width, by, fixed?.streetDepth ?? laneLimit('lotDepth.min'), out));
+      const net = laneNetwork(netInput(b, row, width, by, fixed?.streetDepth ?? laneLimit('lotDepth.min'), out, streetsOnly));
       for (const l of net) lanes.push({ id: `LN${lanes.length + 1}`, centreline: l.centreline, polygon: [l.strip], block, width, band: l.band });
       if (net.length) return;
     }

@@ -51,6 +51,8 @@ export interface LaneNetInput {
   depth: { least: number; target: number; most: number; street: number };
   /** Shortest lane, and the furthest from square it may meet a street (degrees). */
   length: number; skew: number;
+  /** Lanes open onto streets only and never onto another lane. A lane may still turn a corner. */
+  streetsOnly?: boolean;
 }
 export interface NetLane { centreline: [Pt, Pt]; strip: Polygon; band: Polygon[] }
 
@@ -222,7 +224,7 @@ function search(input: LaneNetInput): State {
   for (let n = 0; n < NET.lanes && beam.length; n++) {
     const next: State[] = [];
     for (const s of beam) {
-      const open = [...row, ...edgesOf(s.lanes.map((l) => l.strip))];
+      const open = input.streetsOnly ? row : [...row, ...edgesOf(s.lanes.map((l) => l.strip))];
       // A lane that turns a corner, as two lanes: behind homes that face two roads outside, neither end can run on.
       if (input.outside?.length) for (const turn of cornersIn(s, lines, open, input)) next.push({ ...turn, score: worth(turn.pieces, turn.lanes, row, input) });
       for (const line of lines) s.pieces.forEach((piece, i) => {

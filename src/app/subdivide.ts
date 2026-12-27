@@ -6,7 +6,7 @@ import { exactly } from './decisionMarks.ts';
 import { cellPolygon, layOver, stillFit, type HandLots } from '../generators/lots/hand.ts';
 import type { Cell } from '../generators/lots/edit.ts';
 import { acceptedOn, type AcceptedLot } from './lotEdits.ts';
-import { lotMeasures, type Measures } from '../core/scenarios.ts';
+import { lotMeasures, UNDECIDED, type Measures } from '../core/scenarios.ts';
 import { bufferLine, lineLength, bounds, despike, isLine, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { measureLots, type LotShape } from '../generators/lots/index.ts';
@@ -41,6 +41,7 @@ import { directness, intersectionDensity, shareWithin, walkshed } from '../princ
 import { STREET_DEFAULTS } from '../principles/streetSection.ts';
 import { HIERARCHY } from '../principles/hierarchy.ts';
 import { buildGraph, type NetLine } from '../principles/network.ts';
+import { linesFor, type MoveLine } from '../principles/movement.ts';
 import type { Mix } from '../principles/tod.ts';
 import { centrePlaces, neighbourhoodRule } from '../principles/centres.ts';
 import { stepMix, stepMixBeside, walkField } from '../principles/densityStep.ts';
@@ -74,7 +75,7 @@ import { MAIN_ROW_ID, mainRowType, takesRows, workSpace } from '../principles/ma
 import { curbOf } from './streetModel.ts';
 import { amenityNeed, amenityViolations, edgeOf, type AmenityNeed, type HomeKind } from '../principles/amenity.ts';
 import { laneStandard, loadCombined, loadTown, projectTown, townOf } from './rulesets.ts';
-import { PPU_CATEGORY, yieldFromLayout } from './yieldRun.ts';
+import { PPU_CATEGORY, undecidedHomes, yieldFromLayout } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
 
 /** What a zone runs with: the ruleset, option choices, override layers and mode. */
@@ -152,12 +153,12 @@ export interface BlockJob {
 export interface PrinciplesRequest {
   siteArea: number;
   /** Street centrelines, for the pedestrian network. */
-  streets: NetLine[];
+  streets: MoveLine[];
   midblock: { maxBlockLength: number; walkwayWidth: number } | null;
   /** Roads outside the site that homes face (SPEC 6.13). A lot faces one only where a rear lane serves it. */
   outside?: Polygon[];
   /** Rear lanes (SPEC 7.5): the lane's right-of-way and whether every block that can takes one. A block's own choice comes first. */
-  lanes?: { width: number; all: boolean; blocks: Record<string, boolean>; /** Main street rows on: the streets they line. */ rows?: { streets: { points: readonly Pt[]; width: number }[]; /** Blocks set by hand. */ blocks: Record<string, boolean>; /** Live-work units asked for. */ liveWork: number } };
+  lanes?: { width: number; all: boolean; streetsOnly?: boolean; blocks: Record<string, boolean>; /** Main street rows on: the streets they line. */ rows?: { streets: { points: readonly Pt[]; width: number }[]; /** Blocks set by hand. */ blocks: Record<string, boolean>; /** Live-work units asked for. */ liveWork: number } };
   /** The turning circles, which walkways may link onward. */
   courtEnds?: CourtEnd[];
   /** Homes outside the site that count toward local shop demand. */
@@ -513,7 +514,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // Rear lanes (SPEC 7.5) are laid through whole blocks. Walkways then cross the blocks, and the lanes come out of both.
   if (pr?.lanes && lotJobs.length) {
     const want = lotJobs.filter((j) => pr.lanes!.blocks[j.id] ?? pr.lanes!.all);
-    const r = insertLanes({ blocks: want.map((j) => j.polygon), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}) });
+    const r = insertLanes({ blocks: want.map((j) => j.polygon), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}), ...(pr.lanes.streetsOnly ? { streetsOnly: true } : {}) });
     lanes = r.lanes.map((l) => ({ ...l, zone: want[l.block]!.id }));
     const why = new Map<string, number>();
     // Scraps of land beside a fixed block are not blocks a lane could serve.
@@ -625,7 +626,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     if ((!t.lots.length || (poor && t.lots.length < FEW_LOTS)) && joinBlock(j.polygon, 1 + BLOCK_SEARCH.over, BLOCK_WHOLE)) lotJobs = lotJobs.filter((x) => x !== j);
   }
 
-  const trails = [...inParks, ...byPonds], parkPaving = trails.flatMap((x) => x.paving), network: NetLine[] = pr ? [...pr.streets, ...walkLines, ...trails.flatMap((x) => x.lines)] : [];
+  const trails = [...inParks, ...byPonds], parkPaving = trails.flatMap((x) => x.paving), network: NetLine[] = pr ? [...linesFor(pr.streets, 'walk').map(({ closures: _, ...l }) => l), ...walkLines, ...trails.flatMap((x) => x.lines)] : [];
   const todOn = !!(pr?.tod && pr.station);
   if (pr?.tod && !pr.station) notes.push('Transit-oriented development is on, but no station is placed yet: every block takes the base mix.');
 
@@ -1092,7 +1093,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const homes: { at: Pt; units: number; trips?: number }[] = [...lots.map((l) => ({ at: centroid(l.polygon.outer), units: l.units })), ...massings.map((m) => ({ at: centroid(m.polygon.outer), units: m.units }))];
     // Blocks of the brief add their own homes, shops and students.
     for (const b of placed) if (b.trips > 0) homes.push({ at: centroid(b.polygon.outer), units: b.homes, trips: b.trips });
-    if (pr) { const t = checkTraffic(q.access, pr.streets.filter((s) => s.kind === 'street'), homes, rules); traffic = t.traffic; violations.push(...t.violations); }
+    if (pr) { const t = checkTraffic(q.access, linesFor(pr.streets.filter((s) => s.kind === 'street'), 'car'), homes, rules); traffic = t.traffic; violations.push(...t.violations); }
   }
   // Street spacing against whole lot depths (SPEC 7.3): reported, the streets are never moved.
   if (pr && q.typologies.length) {
@@ -1200,12 +1201,13 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
   const blocks = rings.map((r, i) => (heldAs(doc.planned![i]!) ? r : difference(offset([r], PLANNED_HAIR), rings.filter((_, k) => k !== i)).sort((a, b) => polygonArea(b) - polygonArea(a))[0] ?? r));
   // The class of a street the survey keeps is not known.
   const kept = new Set((doc.survey ? surveyGeneratorInputs(doc.survey, fixedStreetClass(doc)).fixedStreets : []).map((f) => f.id));
+  const shut = new Map(doc.streets.map((s) => [s.id, s.closures]));
   return {
     siteArea: roads.metrics.siteArea,
     ...(doc.nearbyHomes ? { nearbyHomes: doc.nearbyHomes } : {}),
-    streets: roads.roads.map((r) => ({ id: r.id, points: r.centreline, kind: 'street' as const, width: r.width, curb: curbOf(doc, r, kept.has(r.id)) })),
+    streets: roads.roads.map((r) => ({ id: r.id, points: r.centreline, kind: 'street' as const, width: r.width, curb: curbOf(doc, r, kept.has(r.id)), ...(shut.get(r.id) ? { closures: shut.get(r.id)! } : {}) })),
     midblock: p.midblock.on ? { maxBlockLength: blockLimit(doc), walkwayWidth: p.midblock.walkwayWidth } : null,
-    ...(p.lanes.on || Object.values(p.lanes.blocks).some(Boolean) ? { lanes: { width: laneStandard(bindingFor(doc, doc.zones.id).presetIds)?.width ?? p.lanes.width, all: p.lanes.on, blocks: p.lanes.blocks, ...(p.lanes.rows ? { rows: { streets: mainStreetsOf(roads), blocks: p.lanes.rowBlocks, liveWork: p.lanes.liveWork } } : {}) } } : {}),
+    ...(p.lanes.on || Object.values(p.lanes.blocks).some(Boolean) ? { lanes: { width: laneStandard(bindingFor(doc, doc.zones.id).presetIds)?.width ?? p.lanes.width, all: p.lanes.on, ...(p.lanes.streetsOnly ? { streetsOnly: true } : {}), blocks: p.lanes.blocks, ...(p.lanes.rows ? { rows: { streets: mainStreetsOf(roads), blocks: p.lanes.rowBlocks, liveWork: p.lanes.liveWork } } : {}) } } : {}),
     courtEnds: roads.bulbs.map((b) => ({ at: b.centre, radius: b.fittedStreetLineRadius })),
     cluster: p.cluster.on ? { share: p.cluster.share } : null,
     ...(sidesFor(doc.boundary, doc.edges, 'face').length ? { outside: outsideLand(doc.boundary, doc.edges) } : {}),
@@ -1274,6 +1276,8 @@ export function computeScenario(doc: Doc): Measures {
   const yv = (key: string, label: string): Measures => { const v = y?.byKey[key]?.value; return v === null || v === undefined || !Number.isFinite(v) ? {} : { [label]: v }; };
   return {
     ...lotMeasures(fabric),
+    ...yv('units.total', 'homes in total'),
+    [UNDECIDED]: undecidedHomes(fabric).length,
     ...yv('land.netDevelopableHa', 'net developable (ha)'),
     ...yv('density.netResidentialUph', 'units per net residential ha'),
     ...yv('population.total', 'population'),

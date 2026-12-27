@@ -31,6 +31,21 @@ describe('rear lanes round a fixed block', () => {
     expect(open.length).toBe(1);
   });
 
+  it('can be asked to open every lane onto a street, never onto another lane', () => {
+    let joined = 0, any = 0;
+    for (const [w, h, x, y] of [[130, 78, 72, 39], [170, 120, 90, 50], [150, 110, 80, 40], [160, 130, 70, 60]] as const) {
+      const s = site(w, h, rect(x, 0, w, y)), input = (streetsOnly: boolean) => ({ block: s.block[0]!, row: s.row, width: W, fixed: [{ polygon: s.park, park: true }], depth: DEPTH, length: laneLimit('length.min'), skew: laneLimit('maxSkew'), streetsOnly });
+      const off = (l: { centreline: readonly { x: number; y: number }[] }) => l.centreline.some((q) => !totalArea(intersection([rect(q.x - 0.2, q.y - 0.2, q.x + 0.2, q.y + 0.2)], s.row)));
+      if (laneNetwork(input(false)).some(off)) joined++;
+      const lanes = laneNetwork(input(true));
+      any += lanes.length;
+      expect(lanes.filter(off)).toEqual([]);
+    }
+    // The blocks are ones where lanes do join when they may.
+    expect(joined).toBeGreaterThan(0);
+    expect(any).toBeGreaterThan(0);
+  });
+
   it('lays none where no lot could back onto one', () => {
     for (const { lanes } of lay(site(100, 60, rect(15, 15, 85, 45)))) expect(lanes).toEqual([]);
   });

@@ -84,7 +84,7 @@ export interface StreetLayoutInput extends CurvilinearInput {
   /** Outside radius of the street line at a right-angle bend (m), from the town's standard or the design default. */
   bendRadius?: number;
   /** Rear lanes on: the lane and the lots beside it (m), for the grid to space its blocks by. */
-  lanes?: { width: number; lotDepth: number; least: number; most: number };
+  lanes?: { width: number; lotDepth: number; least: number; most: number; streetsOnly?: boolean };
   cluster?: ClusterStyle;
   /** No-build land (the survey's limit-line areas, the person's own open space): no street enters it, in any style, and lots back onto it. */
   noBuild?: readonly Polygon[];

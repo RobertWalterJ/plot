@@ -240,7 +240,7 @@ export function curvedStreets(
   const lotDepth = designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
   const bulb = rules.rules.has('road.culdesac.radius.streetline') ? resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: local.roadClass }) : undefined;
   // The grid is spaced for its lanes (SPEC 7.5). The other styles keep their depth, and a lane goes where one fits.
-  const ln = doc.principles?.lanes, lanes = ln?.on ? { width: rowWidth(rules, classes.find((x) => LANE_CLASSES.includes(x)) ?? '') ?? ln.width, lotDepth: laneLimit('lotDepth.target'), least: laneLimit('lotDepth.min'), most: laneLimit('lotDepth.max') } : undefined;
+  const ln = doc.principles?.lanes, lanes = ln?.on ? { width: rowWidth(rules, classes.find((x) => LANE_CLASSES.includes(x)) ?? '') ?? ln.width, lotDepth: laneLimit('lotDepth.target'), least: laneLimit('lotDepth.min'), most: laneLimit('lotDepth.max'), ...(ln.streetsOnly ? { streetsOnly: true } : {}) } : undefined;
   const site = polygon([...doc.boundary]);
   const toStreets = (cs: { points: Pt[]; roadClass: string; corner?: number; bend?: boolean; culDeSac?: boolean; futureConnection?: boolean }[]): Street[] =>
     cs.map((x) => ({ id: newId('s'), points: x.points, roadClass: x.roadClass, ...(x.corner !== undefined ? { corner: x.corner } : {}), ...(x.bend ? { bend: true } : {}), ...(x.culDeSac ? { culDeSac: true } : {}), ...(x.futureConnection ? { futureConnection: true } : {}) }));

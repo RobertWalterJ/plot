@@ -1,10 +1,11 @@
 import { planTypes } from '../docmodel.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { compare, type Measures } from '../../core/scenarios.ts';
+import { compare, partialMeasure, standings, UNDECIDED, type Measures, type Objective } from '../../core/scenarios.ts';
+import { basisNote, basisOf } from '../scenarios.ts';
 import { createRunner } from '../runner.ts';
 import { useStore } from '../store.ts';
 
-const INVERT = new Set(['lots needing relief', 'deviations']); // more is worse
+const INVERT = new Set(['lots needing relief', 'lots needing action', 'deviations', UNDECIDED]); // more is worse
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : (Math.round(n * 10) / 10).toString());
 
 export function ScenarioPanel() {
@@ -32,6 +33,11 @@ export function ScenarioPanel() {
   const ready = chosen.length >= 2 && chosen.every((s) => typeof results[s.id] === 'object');
   const errors = chosen.map((s) => results[s.id]).filter((r): r is string => typeof r === 'string');
   const rows = ready ? compare(chosen.map((s) => results[s.id] as Measures)) : [];
+  // What the person wants of each measure. Plot picks none: which measures matter is theirs to say.
+  const [goals, setGoals] = useState<Record<string, Objective['better']>>({});
+  const wanted: Objective[] = rows.flatMap((r) => (goals[r.measure] ? [{ measure: r.measure, better: goals[r.measure]! }] : []));
+  const bases = useMemo(() => chosen.map((s) => basisOf(s.snapshot)), [chosen]);
+  const standing = ready && wanted.length ? standings(chosen.map((s) => results[s.id] as Measures), wanted, bases.map((b) => `${b.site}|${b.rules}`)) : [];
   const labels = new Map((chosen[0] ? planTypes(chosen[0].snapshot) : []).map((t) => [`units: ${t.id}`, `units: ${t.label ?? t.id}`]));
   const toggle = (id: string) => st().setCompare(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 
@@ -61,25 +67,39 @@ export function ScenarioPanel() {
       {errors.map((e, i) => <p key={i} className="note error">{e}</p>)}
       {ready && (
         <table className="req compare" data-testid="compare-table">
-          <thead><tr><th>Measure</th>{chosen.map((s) => <th key={s.id}>{s.name}</th>)}</tr></thead>
+          <thead><tr><th>Measure</th><th>Goal</th>{chosen.map((s, i) => { const note = basisNote(bases[i]!, bases[0]!); return <th key={s.id}>{s.name}{note && <div className="muted small" data-testid="compare-basis">{note}</div>}</th>; })}</tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.measure} data-testid="compare-row" data-measure={r.measure}>
                 <td>{labels.get(r.measure) ?? r.measure}</td>
+                <td><select value={goals[r.measure] ?? ''} aria-label={`Goal for ${labels.get(r.measure) ?? r.measure}`} data-testid="compare-goal"
+                  onChange={(e) => setGoals((g) => { const { [r.measure]: _, ...rest } = g; return e.target.value ? { ...rest, [r.measure]: e.target.value as Objective['better'] } : rest; })}>
+                  <option value="">None</option><option value="more">More</option><option value="less">Less</option>
+                </select></td>
                 {r.values.map((v, i) => {
-                  const d = r.deltas[i]!;
-                  const dir = Math.abs(d) < 1e-9 ? '' : (d > 0) !== INVERT.has(r.measure) ? 'up' : 'down';
+                  const d = r.deltas[i] ?? null;
+                  if (v === null) return <td key={i} className="muted">Not known</td>;
+                  const dir = d === null || Math.abs(d) < 1e-9 ? '' : (d > 0) !== INVERT.has(r.measure) ? 'up' : 'down';
                   return (
                     <td key={i}>
-                      {fmt(v)}
-                      {i > 0 && <div className={`delta ${dir}`} data-delta={d} data-testid="compare-delta">{d > 0 ? '+' : ''}{fmt(d)}</div>}
+                      {fmt(v)}{partialMeasure(r.measure, results[chosen[i]!.id] as Measures) ? ' +' : ''}
+                      {i > 0 && d !== null && <div className={`delta ${dir}`} data-delta={d} data-testid="compare-delta">{d > 0 ? '+' : ''}{fmt(d)}</div>}
                     </td>
                   );
                 })}
               </tr>
             ))}
+            {standing.length > 0 && (
+              <tr data-testid="compare-standing">
+                <td colSpan={2}>Against the goals</td>
+                {standing.map((s, i) => <td key={i}>{s.unknown.length ? `Not compared: ${s.unknown.map((k) => labels.get(k) ?? k).join(', ')} not known` : s.beatenBy.length ? `Beaten by ${s.beatenBy.map((j) => chosen[j]!.name).join(', ')}` : bases.some((b, j) => j !== i && b.site === bases[i]!.site && b.rules === bases[i]!.rules && !standing[j]!.unknown.length) ? 'Not beaten' : 'Nothing to compare with'}</td>)}
+              </tr>
+            )}
           </tbody>
         </table>
+      )}
+      {ready && (
+        <p className="muted small">Set a goal for the measures that matter to you. A scenario is beaten when another is at least as good on every goal and better on one. Scenarios on a different site or under different rules are not compared this way, nor is one with a value not known. A plus sign means more homes are still to be decided.</p>
       )}
     </section>
   );

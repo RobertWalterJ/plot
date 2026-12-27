@@ -25,6 +25,7 @@ Every stage keeps the existing street styles, lot generation, checks and enginee
 |---|---|---|
 | Neighbourhood heart as a set | A park, the denser block across from it and the street between them, placed and moved together | Placed one at a time |
 | Block with a program | A large mixed block that holds a list of uses and sizes, with an internal street, and reports which uses found room | One mixed-use block with homes and shop floor |
+| Movement apart from streets | Permissions at crossings and junctions, one-way streets, and closures Plot suggests | A closure on any street, for each kind of movement, with the routes it leaves (SPEC 6.15) |
 | Links between parks | Landscaped links that join each park to the next and to the trails. Lanes line up across a street and carry on as walkways through the outer rows, crossing each main street at one marked place. | The green route joins parks by streets and paths. Lanes are not lined up for it. |
 | Rows sized to a fixed block | Lot rows beside a fixed block take a depth that fits it, so less land is left | The leftover land is reported as a fault of the rows |
 | Each side of the site in more detail | Front, cars and walking links chosen apart for a side, or for part of one | One choice for a whole side: back onto it, face it with cars from a rear lane, or a street beside it |

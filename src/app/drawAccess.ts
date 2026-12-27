@@ -2,7 +2,8 @@
  * Canvas drawing for access points (SPEC 4.4) and the selected lot's line roles (SPEC 4.5).
  * Confirmed points are filled, numbered discs; suggestions are hollow, dashed and marked "?".
  */
-import type { Pt } from '../geometry/index.ts';
+import { lineLength, type Pt } from '../geometry/index.ts';
+import { closureAt, cutLine, type Closure } from '../principles/movement.ts';
 import type { LotLine, LotLineRole } from '../generators/lots/index.ts';
 import type { AccessSuggestion, SiteAccess } from './access.ts';
 import { monoFont, worldToScreen } from './draw.ts';
@@ -57,6 +58,20 @@ export function drawAccessPoints(g: CanvasRenderingContext2D, points: readonly S
     g.fillText(FUTURE_CONNECTION_LABEL, q.x + 11, q.y);
   }
   suggestions.forEach((s) => mark(s.at, false, '?'));
+  g.restore();
+}
+
+/** A bar across the street where cars may not pass, or a dashed one where only others are stopped (SPEC 6.15). */
+export function drawClosures(g: CanvasRenderingContext2D, streets: readonly { points: readonly Pt[]; width: number; closures: readonly Closure[] }[], v: View, c: Ink): void {
+  g.save();
+  g.lineWidth = 3;
+  g.strokeStyle = c.accent;
+  for (const s of streets) for (const x of s.closures) {
+    const long = lineLength([...s.points]), d = x.at * long, at = closureAt(s.points, x), a = cutLine(s.points, Math.max(0, d - 1)).at, b = cutLine(s.points, Math.min(long, d + 1)).at, l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const n = { x: (-(b.y - a.y) / l) * (s.width / 2), y: ((b.x - a.x) / l) * (s.width / 2) }, p = worldToScreen({ x: at.x + n.x, y: at.y + n.y }, v), q = worldToScreen({ x: at.x - n.x, y: at.y - n.y }, v);
+    g.setLineDash(x.open.includes('car') ? [4, 3] : []);
+    g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke();
+  }
   g.restore();
 }
 

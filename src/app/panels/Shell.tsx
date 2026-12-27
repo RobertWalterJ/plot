@@ -39,6 +39,7 @@ import { GradingCheck, GradingOptions } from './GradingPanels.tsx';
 import { LidPanel } from './LidPanel.tsx';
 import { TerrainControls } from './TopoPanel.tsx';
 import { SurveyCheckPanel } from './SurveyPanels.tsx';
+import { movementOf, movementRows } from '../movementOf.ts';
 import { designReview } from '../designReview.ts';
 import { planCentres, walkScore } from '../centres.ts';
 import { planParks } from '../parksPlan.ts';
@@ -375,6 +376,31 @@ function WalkScoreList() {
   );
 }
 
+/** Which routes the plan gives cars, trucks and people, with any closures (SPEC 6.15). Worked out only while it is open. */
+function Movement() {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="quiet" data-testid="movement" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary data-testid="movement-open">Movement</summary>
+      {open && <MovementList />}
+    </details>
+  );
+}
+
+function MovementList() {
+  const streets = useStore((s) => s.doc.streets), accessPoints = useStore((s) => s.doc.accessPoints), fabric = useStore((s) => s.sub.fabric), roads = useStore((s) => s.sub.roads), select = useStore((s) => s.select);
+  const rows = useMemo(() => (fabric && roads ? movementRows({ streets, accessPoints }, movementOf({ streets, accessPoints }, roads, fabric)) : []), [streets, accessPoints, fabric, roads]);
+  if (!rows.length) return <p className="muted small">Lay out streets and lots first.</p>;
+  return (
+    <>
+      <p className="muted small">Routes and distances along streets and rear lanes. Turn restrictions are not counted, and this is not a traffic forecast.</p>
+      <ul className="review" data-testid="movement-list">
+        {rows.map((r) => <li key={r.id} data-id={r.id} data-ok={r.ok === false ? '0' : '1'}>{r.ok === false && <strong>Look at </strong>}{r.text}{r.street && <> <button className="link small" onClick={() => select({ street: r.street! })}>Show</button></>}</li>)}
+      </ul>
+    </>
+  );
+}
+
 function CheckBody() {
   const mode = useStore((s) => s.doc.mode);
   if (mode !== 'subdivision') {
@@ -397,6 +423,7 @@ function CheckBody() {
       <SurveyCheckPanel />
       <MixGap />
       <WalkScore />
+      <Movement />
       <DesignReview />
       <ReliefPanel />
       <details className="quiet" data-testid="all-figures-details">

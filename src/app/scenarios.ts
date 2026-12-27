@@ -45,3 +45,12 @@ export const renameScenario = (list: readonly SavedScenario[], id: string, name:
 };
 
 export const deleteScenario = (list: readonly SavedScenario[], id: string): SavedScenario[] => list.filter((s) => s.id !== id);
+
+/** What two scenarios must share to be compared outright: the same land, the same land that must be kept clear, and the same rules. */
+export interface Basis { site: string; rules: string }
+export const basisOf = (doc: Doc): Basis => ({
+  site: JSON.stringify([doc.boundary, (doc.openSpace ?? []).filter((o) => o.hazard).map((o) => o.ring)]),
+  rules: JSON.stringify([doc.zoningId, doc.accessId, doc.engineeringId, Object.entries(doc.settings ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))]),
+});
+/** How a scenario differs from the first in what it rests on, or null where it does not. */
+export const basisNote = (b: Basis, first: Basis): string | null => (b.site !== first.site ? 'Different site' : b.rules !== first.rules ? 'Different rules' : null);

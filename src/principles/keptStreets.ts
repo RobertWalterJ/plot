@@ -470,7 +470,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
     // holds how they meet, and their slope.
     const known = new Map<string, number>(), laneInput = (x: SharedGrid, blocks: readonly Polygon[]) => {
       const row = lines.concat(x.centrelines.map((c) => ({ ...lines[0]!, shape: shapeOf(c), width: input.local.width }))).flatMap((l) => bufferLine(l.shape, l.width / 2));
-      return { blocks: difference([g.land], [...row, ...blocks, ...noBuild]), row, width: input.lanes!.width, fixed: { land: blocks.map((polygon) => ({ polygon, park: !!kept.parks?.[kept.blocks.indexOf(polygon)] })), streetDepth: STREET_LOT * d }, ...(outside.length ? { outside: outside.flatMap((l) => bufferLine(l.shape, l.width / 2)) } : {}) };
+      return { blocks: difference([g.land], [...row, ...blocks, ...noBuild]), row, width: input.lanes!.width, fixed: { land: blocks.map((polygon) => ({ polygon, park: !!kept.parks?.[kept.blocks.indexOf(polygon)] })), streetDepth: STREET_LOT * d }, ...(input.lanes!.streetsOnly ? { streetsOnly: true } : {}), ...(outside.length ? { outside: outside.flatMap((l) => bufferLine(l.shape, l.width / 2)) } : {}) };
     }, withLanes = (x: SharedGrid, blocks: readonly Polygon[]) => laneLand(laneInput(x, blocks), known) + (worth(g.land, x.centrelines) * d) / 2;
     const ways = input.lanes ? [shared, { ...shared, row: rowDepths(d, input.maxLotDepth ?? d) }] : [shared];
     const tries = ways.flatMap((s) => sharedGrids(s).map((x) => ({ s, x, v: worth(g.land, x.centrelines), by: input.lanes ? withLanes(x, s.blocks) : 0 })));

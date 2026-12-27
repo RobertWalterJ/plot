@@ -33,6 +33,7 @@ import type { ConstraintStatus, PdfItemState, PdfReviewResult, SurveyReviewResul
 import { georefFromOrigin, moveGeoref, placeAtLonLat, previewFromImport, referenceFromImport, rotateGeorefAbout, shiftPolygon, surveyOrigin, type SurveyPreview } from './georefTools.ts';
 import { loadExportSettings, persistExportSettings, type ExportSettings } from './exportPlan.ts';
 import { cleanWidth, streetWidth } from './streetWidths.ts';
+import { cleanClosures, type Closure } from '../principles/movement.ts';
 import { applyHouseStyle, applyPattern, blocksOnStreets, gridStreets, type curvedStreets } from './pattern.ts';
 import { drawStreets } from './streetRun.ts';
 import { cleanMix, isMixUse, type BlockMix } from '../principles/blockParts.ts';
@@ -391,6 +392,8 @@ interface Store {
   setStreetProps: (id: string, patch: { corner?: number; culDeSac?: boolean }) => void;
   /** A right-of-way width for one street, or null for its class's. The street is then one the person decided. */
   setStreetWidth: (id: string, width: number | null, from?: string) => void;
+  /** Who may pass at places on a street (SPEC 6.15). The street is then kept, as with a width. */
+  setClosures: (id: string, closures: readonly Closure[]) => void;
   startPlacingStation: () => void;
   placeStation: (p: Pt | null) => void;
   /** Access points (SPEC 4.4): place one on the boundary, change, remove, or use a suggestion. */
@@ -1033,6 +1036,10 @@ export const useStore = create<Store>((set, get) => ({
     const { width: _w, widthFrom: had, ...rest } = x, w = width === null ? undefined : cleanWidth(width), why = (from ?? had ?? '').trim().slice(0, 200);
     return w === undefined ? (width === null ? rest : x) : { ...heldAfterEdit(rest), width: w, ...(why ? { widthFrom: why } : {}) };
   }) }, `street-width:${id}`),
+  setClosures: (id, closures) => get().run('Closure', { streets: replaceStreet(get().doc.streets, id, (x) => {
+    const { closures: _, ...rest } = x, own = cleanClosures(closures);
+    return own.length ? { ...heldAfterEdit(rest), closures: own } : rest;
+  }) }, `closures:${id}`),
   startPlacingStation: () => set({ placingStation: true, placingAccess: false, placingBlock: null, blockDraft: null, streetDraft: null, drawing: null, selection: {} }),
   startPlacingAccess: () => set({ placingAccess: true, placingStation: false, placingBlock: null, blockDraft: null, streetDraft: null, drawing: null, selection: {} }),
   setSurroundings: (s) => { const { doc } = get(); get().run(s ? 'Load surroundings' : 'Remove surroundings', { surroundings: s, ...(s ? { besideHouses: sidesWithHouses(doc.boundary, s).reduce((had, i) => markSide({ boundary: doc.boundary, besideHouses: had }, i, true), doc.besideHouses) } : {}) }, `around:${newId('k')}`); },

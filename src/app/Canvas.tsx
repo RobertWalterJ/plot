@@ -10,7 +10,7 @@ import { chooseBasemap, drawBasemap, onTileLoaded, visibleTiles } from './basema
 import { isGeoreferenced } from '../geo/crs.ts';
 import { drawCandidates, drawReference } from './drawSurvey.ts';
 import { drawConstraints } from './drawConstraints.ts';
-import { drawAccessPoints, drawLotLineRoles } from './drawAccess.ts';
+import { drawAccessPoints, drawClosures, drawLotLineRoles } from './drawAccess.ts';
 import { centreName, planCentres, walkAreas } from './centres.ts';
 import { pointFamily, pointLabel } from './planPoints.ts';
 import { straightRing } from './drawnBlocks.ts';
@@ -139,6 +139,7 @@ export function Canvas() {
   useEffect(() => { if (fitTick && !ext) store.getState().fit(); }, [fitTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const subMode = doc.mode === 'subdivision';
   const streets = liveStreets ?? doc.streets;
+  const closed = useMemo(() => streets.flatMap((s) => { const r = sub.roads?.roads.find((x) => x.id === s.id); return s.closures ? [{ closures: s.closures, points: !liveStreets && r ? r.centreline : s.points, width: r?.width ?? 20 }] : []; }), [streets, liveStreets, sub.roads]);
   const smooth = useMemo(() => new Map((sub.roads?.roads ?? []).map((r) => [r.id, r.centreline])), [sub.roads]);
   const [hover, setHover] = useState<SnapResult | null>(null);
   const pan = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; button: number; lx: number; ly: number } | null>(null);
@@ -500,6 +501,7 @@ export function Canvas() {
                 if (sides.length && !drawing && !around) drawHousesBeside(g, sides, (m, n) => !pointInPolygon({ x: m.x + n.x, y: m.y + n.y }, { outer: ring, holes: [] }), view, colours().ink, colours().bg);
                 if (walkLines.length && !gis && !drawing && !sheetDrawing) drawWalkArea(g, walkLines, view, '#2f8f5b');
                 if (showReference && !gis) drawReference(g, doc.reference, view);
+                if (closed.length && !gis && !drawing && !sheetDrawing) drawClosures(g, closed, view, { ink: INK, accent: RED, bg: BG });
                 if (!gis && !drawing && !sheetDrawing && (doc.accessPoints.length || accessSuggestions.length)) drawAccessPoints(g, doc.accessPoints, accessSuggestions, view, { ink: INK, accent: RED, bg: BG });
                 if (subMode && !gis && !drawing && !sheetDrawing && (doc.grading.lid.length || lidPlaces.length)) drawLid(g, doc.grading.lid, lidPlaces, view, { ink: INK, bg: BG, water: '#2f7fa8' });
                 if (subMode && selectedLot?.lines.length) drawLotLineRoles(g, selectedLot.lines, view, { ink: INK, bg: BG });
