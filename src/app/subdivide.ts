@@ -6,9 +6,10 @@ import { exactly } from './decisionMarks.ts';
 import { cellPolygon, layOver, stillFit, type HandLots } from '../generators/lots/hand.ts';
 import type { Cell } from '../generators/lots/edit.ts';
 import { acceptedOn, type AcceptedLot } from './lotEdits.ts';
-import { lotMeasures, UNDECIDED, type Measures } from '../core/scenarios.ts';
+import type { Measures } from '../core/scenarios.ts';
+import { measuresOf } from './measures.ts';
 import { bufferLine, lineLength, bounds, despike, isLine, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
-import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, type LotCache, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
+import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, LotCache, MIX_GAP, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { measureLots, type LotShape } from '../generators/lots/index.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE, UNREACHED_LAND } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
@@ -31,6 +32,7 @@ import { toParkingParams } from './params.ts';
 import { patternLayout } from '../principles/layout.ts';
 import { joinLinks, walkReport, type Crossing, type WalkReport } from '../principles/blockWalks.ts';
 import { parkPaths } from '../principles/parkPaths.ts';
+import { MIX_SHARES, mixShares, type MixBlock, type MixKind } from '../principles/mixShares.ts';
 import { blockFaces, insertMidblockConnections, WALKWAY_DEFAULTS, type CourtEnd, type WalkwayReason } from '../principles/midblock.ts';
 import { EDGE, outsideLand, sidesFor } from '../principles/siteEdges.ts';
 import { NET } from '../principles/laneNetwork.ts';
@@ -76,7 +78,7 @@ import { MAIN_ROW_ID, mainRowType, takesRows, workSpace } from '../principles/ma
 import { curbOf } from './streetModel.ts';
 import { amenityNeed, amenityViolations, edgeOf, type AmenityNeed, type HomeKind } from '../principles/amenity.ts';
 import { laneStandard, loadCombined, loadTown, projectTown, townOf } from './rulesets.ts';
-import { PPU_CATEGORY, undecidedHomes, yieldFromLayout } from './yieldRun.ts';
+import { PPU_CATEGORY } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
 
 /** What a zone runs with: the ruleset, option choices, override layers and mode. */
@@ -220,7 +222,11 @@ export interface FabricRequest {
   sideBySide?: boolean;
   /** Measurement only (SPEC Phase 14): each lot block balances its own mix, as if alone, rather than across blocks that share a binding. Off by default. */
   ownMix?: boolean;
+  /** Trial (SPEC Phase 14): each lot block is given its share of the mix before any lot is cut, then the site is brought to its mix by cutting a few again. Off by default. `given`: shares kept from the plan before, by a point in the block. */
+  shares?: { given?: readonly BlockShare[] };
 }
+/** One block's share of the housing mix, by frontage (0 to 1). */
+export interface BlockShare { at: Pt; parts: Record<string, number> }
 
 /** A large site's blocks are finished side by side (LotInput.sideBySide), for speed; a smaller one's in turn. */
 export const finishedSideBySide = (q: Pick<FabricRequest, 'blocks' | 'row' | 'sideBySide'>): boolean => q.sideBySide ?? totalArea([...q.blocks.map((b) => b.polygon), ...q.row]) > HIERARCHY.largeSite;
@@ -290,6 +296,8 @@ export interface PlacedBrief {
 
 export interface FabricResult {
   lots: PlacedLot[];
+  /** The share of the mix each block was given, where the blocks were cut on their own. */
+  shares?: BlockShare[];
   remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** What a leftover piece could become if the person says so. */ could?: 'park' | 'landscape' | 'walkway'; /** The placed block of the brief this is. */ planned?: string; /** Natural land the person or a hazard keeps. */ kept?: true }[];
   /** Blocks placed for the brief: what each holds, and the layout of a mixed use block. */
   placed?: PlacedBrief[];
@@ -518,14 +526,14 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     return taken.length ? difference([j.polygon], taken).map((polygon) => ({ ...j, polygon })) : [j];
   });
   // Between the rounded corner of a block fixed in its shape and the street line is a point of land nothing can stand on.
-  // On a lot it would be a tail, and the lot would be refused. It is set apart as landscape.
+  // On a lot it would be a tail, and the lot would be refused. It is set apart, undecided: landscape is offered, not assumed.
   const exact = remnants.filter((r) => r.planned && heldNow.get(r.planned) === 'shape');
   if (exact.length) lotJobs = lotJobs.flatMap((j) => {
     const core = offset(offset([j.polygon], -CUSP), CUSP);
     if (!core.length) return [j];
     const near = offset(exact.map((r) => r.polygon), RESERVED_HAIRLINE);
     const points = difference([j.polygon], core).filter((p) => polygonArea(p) > RESERVED_SPECK / 10 && polygonArea(p) < CUSP_MOST && totalArea(intersection([p], near)) > 0 && totalArea(intersection(offset([p], RESERVED_HAIRLINE), q.row)) > 0);
-    for (const polygon of points) remnants.push({ polygon, kind: 'block', use: 'landscape', reason: 'Corner of land between a fixed block and the street line, too narrow to stand on: landscape.' });
+    for (const polygon of points) remnants.push({ polygon, could: 'landscape', reason: 'Point of land between a fixed block and the street line, too narrow to stand on.' });
     return points.length ? difference([j.polygon], points).map((polygon) => ({ ...j, polygon })) : [j];
   });
   // Rear lanes (SPEC 7.5) are laid through whole blocks. Walkways then cross the blocks, and the lanes come out of both.
@@ -658,6 +666,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const ask = askedOf(m, main, typeIds), named = [...ask.values()].reduce<number>((s, v) => s + (v ?? 0), 0);
     return { typologies: q.typologies.map((t) => { const v = ask.get(t.id); return { ...t, share: v === undefined ? 0 : v === null ? Math.max(0, holds - named) : v }; }), mixBasis: (m.basis === 'frontage' ? 'frontage' : 'units') as MixBasis };
   };
+  const allocated = new Map<string, Record<string, number>>(), alone = (b: BlockJob) => q.ownMix || !!ownMix(b) || allocated.has(b.id);
   // Around a centre the mix steps down with the walk to it. The bands keep the shares of the whole site between them.
   // Land beside existing houses is a band of its own, the last, and takes the largest lots. A row is read at its street front, a lot's depth in.
   const nb = !todOn && pr?.neighbourhood ? pr.neighbourhood : null, byHouses = !todOn && pr?.houses?.lines.length ? pr.houses : null, stepped = nb || byHouses ? lotJobs.filter((j) => !j.rows && !ownMix(j) && !q.ownMix) : [];
@@ -674,7 +683,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     return band;
   };
   const bandsFor = (jobs: readonly BlockJob[], rules: LoadedRuleset): Partial<Pick<LotInput, 'bands'>> => {
-    if ((!walkFrom && !byHouses) || !jobs.every((j) => stepped.includes(j))) return {};
+    if ((!walkFrom && !byHouses) || !jobs.every((j) => stepped.includes(j)) || jobs.some((j) => allocated.has(j.id))) return {};
     const types = inZones(rules, q.typologies).filter((t) => t.share > 0), fronts = types.map((t) => t.targetFrontage ?? resolveIfApplicable(rules, 'lot.frontage.min', lotInputs(t))?.value ?? 0);
     if (types.length < 2 || fronts.some((f) => !(f > 0))) return {};
     const areas = byHouses ? [0, 0, 0, 0] : [0, 0, 0];
@@ -685,8 +694,48 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const mixes = steps.map((m) => { const v = types.map((t, k) => m[t.id]! * (byFront ? fronts[k]! : 1)), all = v.reduce((a, b) => a + b, 0); return Object.fromEntries(types.map((t, k) => [t.id, Math.round((100 * v[k]!) / all) / 100])); });
     return { bands: { of: bandAt, mixes } };
   };
+  const store = cache ?? new LotCache(), sharedOut = (parts: Record<string, number>) => ({ typologies: q.typologies.map((t) => ({ ...t, share: parts[t.id] ?? 0 })), mixBasis: 'frontage' as MixBasis });
+  if (q.shares && !todOn) {
+    const open = lotJobs.filter((j) => !j.rows && !ownMix(j)), byBinding = new Map<string, BlockJob[]>();
+    for (const j of open) byBinding.set(bindingKey(j.binding), [...(byBinding.get(bindingKey(j.binding)) ?? []), j]);
+    for (const pieces of byBinding.values()) {
+      // A block a park or a path divides is several pieces with one id, and one share.
+      const jobs = [...new Set(pieces.map((j) => j.id))].map((id) => ({ id, of: pieces.filter((j) => j.id === id) }));
+      const rules = loadCombined(pieces[0]!.binding.presetIds), kinds = inZones(rules, q.typologies).filter((t) => t.share > 0).map((t): MixKind => ({ id: t.id, share: t.share, front: t.targetFrontage ?? resolveIfApplicable(rules, 'lot.frontage.min', lotInputs(t))?.value ?? 0, ...(t.kind === 'townhouse' ? { row: t.unitsPerRow?.min ?? 3 } : {}) }));
+      if (kinds.length < 2 || kinds.some((k) => !(k.front > 0))) continue;
+      const near = q.row.map((p) => offset([p], 0.2)).flat(), places = jobs.map((j): MixBlock => {
+        const sides = j.of.flatMap((x) => blockFaces(x.polygon)).flatMap((f) => f.slice(1).map((b, i) => [f[i]!, b] as const)).filter(([a, b]) => near.some((p) => pointInPolygon(pt((a.x + b.x) / 2, (a.y + b.y) / 2), p)));
+        const long = sides.map(([a, b]) => Math.hypot(b.x - a.x, b.y - a.y)), most = j.of.reduce((a, b) => (polygonArea(b.polygon) > polygonArea(a.polygon) ? b : a)), at = centroid(most.polygon.outer), band = walkFrom || byHouses ? bandAt(at) : -1;
+        const given = q.shares!.given?.find((x) => j.of.some((o) => pointInPolygon(x.at, o.polygon)))?.parts;
+        return { id: j.id, front: long.reduce((a, b) => a + b, 0), straight: Math.max(0, ...long), ...(band >= 0 ? { centre: [1, 0.5, 0.2, 0][band]! } : {}), ...(given ? { given } : {}) };
+      });
+      for (const [id, parts] of mixShares(places, kinds, q.mixBasis === 'frontage')) allocated.set(id, parts);
+      // Blocks are cut each on its own, then a few again where the site as a whole is off its mix.
+      const cutOne = function* (j: { of: BlockJob[] }, parts: Record<string, number>) { return (yield* lotSteps({ ...lotInput(j.of, sharedOut(parts)), cache: store, startNumber: 1, leftovers: 'resolve' })) as LotResult; };
+      const cuts = new Map<string, LotResult>();
+      for (const j of jobs) cuts.set(j.id, yield* cutOne(j, allocated.get(j.id)!));
+      const size = (l: Lot) => (q.mixBasis === 'frontage' ? l.frontage : q.mixBasis === 'lots' ? 1 : l.units), sumOf = (r: LotResult, id: string) => r.lots.reduce((x, l) => x + (l.typology === id ? size(l) : 0), 0);
+      const whole = kinds.reduce((x, k) => x + k.share, 0), gaps = () => { const v = kinds.map((k) => jobs.reduce((x, j) => x + sumOf(cuts.get(j.id)!, k.id), 0)), all = v.reduce((a, b) => a + b, 0) || 1; return { all, off: v.map((x, i) => x / all - kinds[i]!.share / whole) }; };
+      const off = (g: ReturnType<typeof gaps>) => Math.max(...g.off.map(Math.abs)), faults = (r: LotResult) => r.lots.filter((l) => l.status === 'action').length + r.remnants.reduce((x, p) => x + polygonArea(p.polygon), 0) / 300;
+      const tried = new Set<string>();
+      for (let n = 0; n < MIX_SHARES.rounds; n++) {
+        const g = gaps();
+        if (100 * off(g) <= MIX_GAP) break;
+        const over = g.off.indexOf(Math.max(...g.off)), under = g.off.indexOf(Math.min(...g.off)), from = kinds[over]!, to = kinds[under]!, move = Math.min(g.off[over]!, -g.off[under]!) * g.all;
+        // The block with the most of what there is too much of, that can take the other kind and has not been tried.
+        const pick = jobs.filter((j, i) => !tried.has(j.id) && !places[i]!.given && (!to.row || places[i]!.straight >= to.row * to.front)).sort((a, b) => sumOf(cuts.get(b.id)!, from.id) - sumOf(cuts.get(a.id)!, from.id))[0];
+        if (!pick) break;
+        tried.add(pick.id);
+        const was = allocated.get(pick.id)!, held = sumOf(cuts.get(pick.id)!, from.id), part = Math.min(was[from.id] ?? 0, Math.max(MIX_SHARES.whole, Math.round(((was[from.id] ?? 0) * Math.min(1, move / (held || 1))) / MIX_SHARES.whole) * MIX_SHARES.whole));
+        if (!(part > 0)) continue;
+        const parts = { ...was, [from.id]: Math.round(100 * (was[from.id]! - part)) / 100, [to.id]: Math.round(100 * ((was[to.id] ?? 0) + part)) / 100 }, before = cuts.get(pick.id)!, next = yield* cutOne(pick, parts);
+        cuts.set(pick.id, next);
+        if (off(gaps()) < off(g) - 1e-9 && faults(next) <= faults(before) + 1) allocated.set(pick.id, parts); else cuts.set(pick.id, before);
+      }
+    }
+  }
   const groups = new Map<string, BlockJob[]>();
-  const groupKey = (b: BlockJob) => `${b.rows ? 'rows|' : ''}${q.ownMix || ownMix(b) ? `${b.id}|` : ''}${bindingKey(b.binding)}`;
+  const groupKey = (b: BlockJob) => `${b.rows ? 'rows|' : ''}${alone(b) ? `${b.id}|` : ''}${bindingKey(b.binding)}`;
   for (const b of lotJobs) groups.set(groupKey(b), [...(groups.get(groupKey(b)) ?? []), b]);
   if (groups.size && q.typologies.length === 0) notes.push('Add at least one typology to the mix to generate lots.');
   for (const jobs of q.typologies.length ? groups.values() : []) {
@@ -695,7 +744,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const resolveOptions = { settings: b.settings, overrides: b.overrides };
     const own = ownMix(b0);
     if (!todOn || b0.rows || own) {
-      const cut = (holds: number) => lotSteps({ ...lotInput(jobs, own && sharesOf(own, holds)), ...bandsFor(jobs, rules), startNumber: lots.length + 1, leftovers: q.leftovers, sideBySide: finishedSideBySide(q), ...(q.share ? { share: q.share } : {}) });
+      const parts = allocated.get(b0.id), cut = (holds: number) => lotSteps({ ...lotInput(jobs, parts ? sharedOut(parts) : own && sharesOf(own, holds)), ...(parts ? { cache: store } : {}), ...bandsFor(jobs, rules), startNumber: lots.length + 1, leftovers: q.leftovers, sideBySide: finishedSideBySide(q), ...(q.share ? { share: q.share } : {}) });
       // The homes a block holds are known once it is cut, so a number of homes is cut again with what the first try held.
       const guess = own?.basis === 'count' ? jobs.reduce((s, j) => s + polygonArea(j.polygon), 0) / (q.lotDepth ?? q.maxLotDepth ?? DEFAULTS.lotDepth) / (q.typologies.reduce((s, t) => s + (t.targetFrontage ?? 0), 0) / q.typologies.length || DEFAULTS.lotDepth) : 1;
       let res: LotResult = yield* cut(guess);
@@ -1132,7 +1181,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     }
   }
   return {
-    lots, remnants, ...(parkPlanting.length ? { parkPlanting } : {}), ...(network.length ? { network: network.map(({ curb: _, ...l }) => l) } : {}), ...(parkPaving.length ? { parkPaving } : {}), ...(takeIn.length ? { takeIn } : {}), ...(placed.length ? { placed } : {}), ...(liveWork.length ? { liveWork } : {}), mix, maxMixGap, ...(Object.keys(blockMix).length ? { blockMix } : {}),
+    lots, remnants, ...(allocated.size ? { shares: lotJobs.flatMap((j) => (allocated.has(j.id) ? [{ at: labelPoint(j.polygon), parts: allocated.get(j.id)! }] : [])) } : {}), ...(parkPlanting.length ? { parkPlanting } : {}), ...(network.length ? { network: network.map(({ curb: _, ...l }) => l) } : {}), ...(parkPaving.length ? { parkPaving } : {}), ...(takeIn.length ? { takeIn } : {}), ...(placed.length ? { placed } : {}), ...(liveWork.length ? { liveWork } : {}), mix, maxMixGap, ...(Object.keys(blockMix).length ? { blockMix } : {}),
     metrics: {
       lots: lots.length, units, lotBlockArea, lotArea: lots.reduce((s, l) => s + l.area, 0),
       unitsPerHa: lotBlockArea ? units / (lotBlockArea / 10000) : 0,
@@ -1305,20 +1354,5 @@ export function layoutOf(doc: Doc, redrawn = false, leftovers?: FabricRequest['l
 export function computeScenario(doc: Doc): Measures {
   if (doc.boundary.length < 3) return {};
   const { roads, fabric } = layoutOf(doc);
-  const y = yieldFromLayout(doc, roads, fabric);
-  const yv = (key: string, label: string): Measures => { const v = y?.byKey[key]?.value; return v === null || v === undefined || !Number.isFinite(v) ? {} : { [label]: v }; };
-  return {
-    ...lotMeasures(fabric),
-    ...yv('units.total', 'homes in total'),
-    [UNDECIDED]: undecidedHomes(fabric).length,
-    ...yv('land.netDevelopableHa', 'net developable (ha)'),
-    ...yv('density.netResidentialUph', 'units per net residential ha'),
-    ...yv('population.total', 'population'),
-    ...yv('peopleAndJobs.perGrossHa', 'people and jobs per gross ha'),
-    ...yv('parkland.requiredLandM2', 'parkland to convey (m2)'),
-    'apartment units': fabric.principles?.apartmentUnits ?? 0,
-    'road area (m2)': roads.metrics.roadArea,
-    'block area (m2)': roads.metrics.blockArea,
-    'parking stalls': fabric.stalls,
-  };
+  return measuresOf(doc, roads, fabric);
 }

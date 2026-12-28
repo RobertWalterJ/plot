@@ -1,5 +1,5 @@
 import { acceptance, editLots, withoutAcceptance, type LotEdit } from './lotEdits.ts';
-import { LOT_EDIT_LABEL, pieceAt, previewLots, type LivePiece, type LotTool } from './lotPreview.ts';
+import { lotEditLabel, pieceAt, previewLots, type LivePiece, type LotTool } from './lotPreview.ts';
 import { cleanTurning, type TurnSettings } from '../principles/blockTurning.ts';
 import type { Surroundings } from '../geo/surroundings.ts';
 import type { ExternalClass } from '../principles/mainStreets.ts';
@@ -59,6 +59,8 @@ import { insertNode, removeNode, setEdge } from './edges.ts';
 import { groundBanks, withHazardLand } from './hazards.ts';
 import { exactly } from './decisionMarks.ts';
 import type { HazardFeature, HazardKind } from '../principles/naturalHazards.ts';
+import { measuresOf, rememberMeasures } from './measures.ts';
+import { readProject, type ProjectFile } from './projectFile.ts';
 import { HOLDS, type Hold, heldAfterEdit, sameLayout, withDecision, type Decision, type Marked } from './decisionMarks.ts';
 import type { DecisionKind } from './decisions.ts';
 import { useUi } from './uiStore.ts';
@@ -163,7 +165,7 @@ function putPoints(get: () => Store, set: (s: Partial<Store>) => void, label: st
   if (plansNeighbourhood(doc)) { get().setLayoutStyle(doc.principles.layout.style); return; }
   const rules = loadCombined(defaultPresetIds(doc)), brief = neighbourhoodBrief(doc, rules, () => newId('b')), r = blocksOnStreets({ ...doc, brief, ...levelsOf(get()) }, rules);
   get().run(label, { brief, planned: r.planned }, `point:${key}`);
-  set({ message: r.notes.join(' '), selection: {} });
+  set({ message: r.notes.join('\n'), selection: {} });
 }
 
 /** What a street proposal reads of the project: a change to any of it while the streets are drawn makes the answer out of date. */
@@ -362,6 +364,8 @@ interface Store {
   renameScenario: (id: string, name: string) => void;
   deleteScenario: (id: string) => void;
   loadScenario: (id: string) => void;
+  /** Open a project file in place of the plan on screen, as one step that can be undone. Its scenarios join the list. */
+  openProject: (text: string) => void;
   setCompare: (ids: string[]) => void;
   setGeoref: (g: ProjectGeoref) => void;
   /** Start an import: read result in, with the file's own system if it names one. */
@@ -713,7 +717,7 @@ export const useStore = create<Store>((set, get) => ({
   setStreetClass: (c) => {
     set({ streetClass: c });
     const { selection, doc } = get();
-    if (selection.street) get().run('Street class', { streets: replaceStreet(doc.streets, selection.street, (x) => ({ ...x, roadClass: c })) }, `class:${selection.street}`);
+    if (selection.street) get().run('Street class', { streets: replaceStreet(doc.streets, selection.street, (x) => heldAfterEdit({ ...x, roadClass: c })) }, `class:${selection.street}`);
   },
   setLiveStreets: (s) => set({ liveStreets: s }),
   commitStreets: (label, streets) => {
@@ -750,7 +754,9 @@ export const useStore = create<Store>((set, get) => ({
   setMaxLotDepth: (d) => get().run('Lot depth limit', { maxLotDepth: d }, 'maxdepth'),
   setRelief: (label, relief, key = label) => get().run(label, { relief }, key),
   saveScenario: (name) => {
-    const list = addScenario(get().scenarios, name, get().doc);
+    const { doc, sub } = get(), list = addScenario(get().scenarios, name, doc);
+    // The plan on screen is finished: its figures are kept, so comparing it does not lay it out again.
+    if (doc.mode === 'subdivision' && sub.roads && sub.fabric && sub.status === 'done' && sub.fabricStatus === 'done' && !sub.fabricStale) { try { rememberMeasures(list.at(-1)!, measuresOf(doc, sub.roads, sub.fabric)); } catch { /* Worked out when it is compared. */ } }
     persistScenarios(list);
     set({ scenarios: list });
   },
@@ -760,6 +766,20 @@ export const useStore = create<Store>((set, get) => ({
     const list = deleteScenario(get().scenarios, id);
     persistScenarios(list);
     set({ scenarios: list, compareIds: get().compareIds.filter((x) => x !== id) });
+  },
+  openProject: (text) => {
+    let f: ProjectFile;
+    try { f = readProject(text); } catch (e) { useUi.getState().showToast(e instanceof Error ? e.message : 'This file could not be read.'); return; }
+    const { customs, scenarios } = get(), clash = f.rulesets.filter((r) => customs.some((c) => c.id === r.id && JSON.stringify(c.ruleset) !== JSON.stringify(r.ruleset))), fresh = f.rulesets.filter((r) => !customs.some((c) => c.id === r.id));
+    if (fresh.length) get().setCustoms([...customs, ...fresh]);
+    // Read again now that its own rulesets are loaded, so a choice of one is kept.
+    if (fresh.length) f = readProject(text);
+    const list = [...scenarios, ...f.scenarios.filter((s) => !scenarios.some((x) => x.id === s.id))];
+    persistScenarios(list);
+    set({ scenarios: list, message: '', drawing: null, streetDraft: null, blockDraft: null, streetVia: null, placingStation: false, placingAccess: false, placingBlock: null, selection: {}, live: null, liveStreets: null });
+    get().run('Open project', f.doc, `open:${newId('k')}`);
+    get().fit();
+    useUi.getState().showToast(['Project opened.', ...f.notes, ...(clash.length ? ['Your own version of a ruleset was kept in place of the one in the file.'] : [])].join(' '));
   },
   loadScenario: (id) => {
     const sc = get().scenarios.find((x) => x.id === id);
@@ -963,9 +983,9 @@ export const useStore = create<Store>((set, get) => ({
     if (!sub.fabric || sub.fabricStale) return say('The lots are being laid out again. Try once they are drawn.');
     const r = editLots(sub.fabric, doc.handLots, e, () => newId('h'));
     if ('refused' in r) return say(r.refused);
-    const live = previewLots(doc, sub, e), mine = 'refused' in live ? [] : live.lots, at = selection.lot ?? (e.kind !== 'node' && !('length' in e.of) && 'lot' in e.of ? e.of.lot : undefined);
+    const live = previewLots(doc, sub, e), mine = 'refused' in live ? [] : live.lots, at = selection.lot ?? (e.kind !== 'node' && e.kind !== 'drop' && !('length' in e.of) && 'lot' in e.of ? e.of.lot : undefined);
     set({ liveLots: mine, lotTool: null, selection: mine.some((l) => l.id === at) ? selection : mine[0]?.lot ? { lot: mine[0].id } : {} });
-    get().run(LOT_EDIT_LABEL[e.kind], { handLots: r.hand }, `lot-edit:${newId('k')}`);
+    get().run(lotEditLabel(e), { handLots: r.hand }, `lot-edit:${newId('k')}`);
   },
   startLotTool: (lotTool) => set({ lotTool, placingBlock: null, blockDraft: null, streetDraft: null, drawing: null, message: '' }),
   lotToolAt: (p) => {
@@ -1030,7 +1050,7 @@ export const useStore = create<Store>((set, get) => ({
   redoArea: (at) => {
     const { doc } = get(), found = findPattern(doc.principles.pattern ?? 'curvilinear'), preset = found?.curve && found.streets.kind !== 'crescent' ? found : findPattern('curvilinear')!;
     layStreets(get, set, doc, preset, undefined, () => get().redoArea(at), (r) => {
-      set({ message: r.notes.join(' ') });
+      set({ message: r.notes.join('\n') });
       if (!r.streets.length) { useUi.getState().showToast(r.notes[0] ?? 'No streets fit this area.'); return; }
       set({ selection: {}, streetDraft: null, liveStreets: null });
       get().run('Redraw one area', { streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] }, `redo-area:${newId('k')}`);
@@ -1044,7 +1064,7 @@ export const useStore = create<Store>((set, get) => ({
     if (doc.boundary.length < 3) { get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
     layStreets(get, set, { ...doc, principles }, curved, undefined, () => get().setLayoutStyle(style, slope, lead), (r) => {
       if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
-      set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
+      set({ message: r.notes.join('\n'), selection: {}, streetDraft: null, liveStreets: null });
       get().run(label, { principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] }, `layout-style:${newId('k')}`);
     });
   },
@@ -1056,7 +1076,7 @@ export const useStore = create<Store>((set, get) => ({
     const add = how === 'add' && preset.streets.kind !== 'crescent', from = add ? { ...doc, streets: doc.streets.map((s) => ({ ...s, keep: true })), planned: doc.planned.map(({ hold: _, ...p }) => ({ ...p, keep: true })) } : doc;
     layStreets(get, set, from, preset, selection.street, () => get().proposeCurvedStreets(presetId, how), (r) => {
       if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); return; }
-      set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
+      set({ message: r.notes.join('\n'), selection: {}, streetDraft: null, liveStreets: null });
       if (add) {
         const was = new Set(doc.streets.map((s) => s.id)), had = new Set(doc.planned.map((p) => p.id));
         get().run('Add curved streets', { streets: [...doc.streets, ...r.streets.filter((s) => !was.has(s.id))], openSpace: r.openSpace, planned: [...doc.planned, ...r.planned.filter((p) => !had.has(p.id))], brief: r.brief }, `curved:${newId('k')}`);
@@ -1068,7 +1088,7 @@ export const useStore = create<Store>((set, get) => ({
       get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] } : {}) }, `curved:${newId('k')}`);
     });
   },
-  setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => ({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
+  setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => heldAfterEdit({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
   setStreetWidth: (id, width, from) => get().run('Street width', { streets: replaceStreet(get().doc.streets, id, (x) => {
     const { width: _w, widthFrom: had, ...rest } = x, w = width === null ? undefined : cleanWidth(width), why = (from ?? had ?? '').trim().slice(0, 200);
     return w === undefined ? (width === null ? rest : x) : { ...heldAfterEdit(rest), width: w, ...(why ? { widthFrom: why } : {}) };
@@ -1110,7 +1130,7 @@ export const useStore = create<Store>((set, get) => ({
     const { doc } = get();
     if (doc.boundary.length < 3 || !doc.streets.length) return;
     const r = blocksOnStreets({ ...doc, ...levelsOf(get()) }, loadCombined(defaultPresetIds(doc)));
-    set({ message: r.notes.join(' '), selection: {} });
+    set({ message: r.notes.join('\n'), selection: {} });
     get().run('Place blocks', { planned: r.planned }, `brief-place:${newId('k')}`);
   },
   setPlannedParking: (id, patch) => {
@@ -1162,14 +1182,14 @@ export const useStore = create<Store>((set, get) => ({
     if (!item || !had) { get().run('Block location', next, `brief-at:${newId('k')}`); return; }
     const r = blocksOnStreets({ ...doc, ...next, ...levelsOf(get()) }, loadCombined(defaultPresetIds(doc)), item);
     if (r.planned.filter((p) => p.item === item).length < had) { set({ message: 'The block does not fit near there on these streets. It stays where it was.' }); return; }
-    set({ message: r.notes.join(' ') });
+    set({ message: r.notes.join('\n') });
     get().run('Move block', { ...next, planned: r.planned }, `brief-at:${newId('k')}`);
   },
   addBlockAt: (use, at) => {
     const { doc } = get(), item = { id: newId('b'), use, count: 1, area: null, at };
     const next = { ...doc, brief: [...doc.brief, item] }, r = blocksOnStreets({ ...next, ...levelsOf(get()) }, loadCombined(defaultPresetIds(doc)), item.id);
     if (!r.planned.some((p) => p.item === item.id)) { useUi.getState().showToast(`No room for that block near there`); return; }
-    set({ message: r.notes.join(' '), selection: {} });
+    set({ message: r.notes.join('\n'), selection: {} });
     get().run('Add block', { brief: next.brief, planned: r.planned }, `brief-add:${newId('k')}`);
   },
   setApproval: (id, approval, from) => {

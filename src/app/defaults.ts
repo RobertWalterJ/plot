@@ -93,6 +93,8 @@ export const DEFAULTS = {
     clusterShare: 0.3,
   },
   storageKey: 'plot:project',
+  /** The largest project file opened (bytes). A guard, not a limit on a plan. */
+  projectFileMost: 200e6,
   scenariosKey: 'plot:scenarios',
   rulesetsKey: 'plot:rulesets',
   exportKey: 'plot:export',

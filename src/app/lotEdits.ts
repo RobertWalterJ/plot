@@ -4,7 +4,7 @@
  */
 import { bounds, centroid, labelPoint, pointInPolygon, polygonArea, type Pt, type Ring } from '../geometry/index.ts';
 import { besidePairs, cellPolygon, editable, NO_HAND_LOTS, standApart, type HandLots } from '../generators/lots/hand.ts';
-import { combine, middleOf, moveNode, refused, remove, slideLine, split, splitSquare, type Cell, type Edit } from '../generators/lots/edit.ts';
+import { combine, dropNode, middleOf, moveNode, refused, remove, slideLine, snapLine, snapNode, split, splitSquare, type Cell, type Edit, type Snap } from '../generators/lots/edit.ts';
 import { PENDING, type Lot, type Remnant } from '../generators/lots/index.ts';
 
 /** A deficiency taken on by the person: the lot as it stood, each rule with what it asks and what the lot gives, and the day. */
@@ -72,7 +72,8 @@ export type LotEdit =
   | { kind: 'remove'; of: PieceRef; into?: PieceRef }
   | { kind: 'retype'; of: PieceRef; typology: string }
   | { kind: 'line'; of: PieceRef; with: PieceRef; from: Pt; to: Pt }
-  | { kind: 'node'; at: Pt; to: Pt };
+  | { kind: 'node'; at: Pt; to: Pt; /** The place on a line where this edit puts a new corner. */ fresh?: true }
+  | { kind: 'drop'; at: Pt };
 type Plan = { lots: readonly Lot[]; remnants: readonly Remnant[]; hand?: { base: Cell[] } };
 
 const pieceId = (i: number) => `piece-${i}`;
@@ -89,12 +90,23 @@ export function cellsOfPlan(plan: Plan, hand: HandLots, near?: (r: Ring) => bool
   return out;
 }
 
+/** An edit being dragged, put exactly on the corner or line it was dropped near (`near`, m), and what that was. */
+export function snapped(plan: Plan, hand: HandLots, edit: LotEdit, near: number): { edit: LotEdit; on: Snap['on'] } {
+  if (edit.kind === 'node') {
+    const s = snapNode([...cellsOfPlan(plan, hand, around(edit.at)).values()], edit.at, edit.to, near);
+    return { edit: { ...edit, to: s.to }, on: s.on };
+  }
+  if (edit.kind !== 'line') return { edit, on: null };
+  const all = cellsOfPlan(plan, hand), a = all.get(refId(edit.of)), b = all.get(refId(edit.with)), s = a && b ? snapLine(a, b, edit.from, edit.to, near) : null;
+  return s ? { edit: { ...edit, to: s.to }, on: s.on } : { edit, on: null };
+}
+const around = (p: Pt) => (r: Ring) => { const b = bounds(r); return p.x >= b.minX - 1 && p.x <= b.maxX + 1 && p.y >= b.minY - 1 && p.y <= b.maxY + 1; };
+
 /** The saved edits after one more edit, or why it cannot be drawn. */
 export function editLots(plan: Plan, hand: HandLots, edit: LotEdit, newId: () => string): { hand: HandLots; cells: Cell[] } | { refused: string } {
   if (plan.remnants.some((r) => r.reason === PENDING)) return { refused: 'The lots are still being finished. Try again in a moment.' };
-  const about = edit.kind === 'node' ? [edit.at] : edit.kind === 'line' ? [edit.from] : [];
-  const boxed = (r: Ring) => { const b = bounds(r); return about.some((p) => p.x >= b.minX - 1 && p.x <= b.maxX + 1 && p.y >= b.minY - 1 && p.y <= b.maxY + 1); };
-  const all = cellsOfPlan(plan, hand, edit.kind === 'node' ? boxed : undefined), lotOf = (id: string) => plan.lots.find((l) => l.id === id);
+  const spot = edit.kind === 'node' || edit.kind === 'drop';
+  const all = cellsOfPlan(plan, hand, spot ? around(edit.at) : undefined), lotOf = (id: string) => plan.lots.find((l) => l.id === id);
   const get = (r: PieceRef) => all.get(refId(r)), names = new Map([...all].map(([name, c]) => [c.id, name]));
   const missing = { refused: 'That piece has changed. Select it again.' };
   /** The street line a lot fronts, from one end to the other. */
@@ -105,9 +117,9 @@ export function editLots(plan: Plan, hand: HandLots, edit: LotEdit, newId: () =>
     return line;
   };
   let used: string[] = [], made: Edit;
-  if (edit.kind === 'node') {
-    made = moveNode([...all.values()], edit.at, edit.to);
-    if (!refused(made)) used = made.cells.map((c) => c.id);
+  if (edit.kind === 'node' || edit.kind === 'drop') {
+    made = edit.kind === 'node' ? moveNode([...all.values()], edit.at, edit.to) : dropNode([...all.values()], edit.at);
+    if (!refused(made)) used = [...made.cells.map((c) => c.id), ...(made.gone ?? [])];
   } else if (edit.kind === 'line') {
     const a = get(edit.of), b = get(edit.with);
     if (!a || !b) return missing;

@@ -4,6 +4,7 @@ import { polygon, polygonArea } from '../../geometry/index.ts';
 import { PONDS, type PondEstimate } from '../../stormwater/pondSize.ts';
 import { BLOCK_LABELS, CARE_USES, HOME_USES, SHOP_FLOOR_USES, SHOP_USES, SUITE_USES, guestSuites, briefReport, careBeds, defaultBlockArea, homesFromSize, pondFor, shopDemand, uncounted, type BriefItem } from '../brief.ts';
 import { mixedUseCheck } from '../mixedUse.ts';
+import { LayoutNotes } from './PatternPanel.tsx';
 import { useStore } from '../store.ts';
 import { densityOf, pupils, type HomesByDensity } from '../../yield/pupils.ts';
 import { plansNeighbourhood } from '../neighbourhood.ts';
@@ -89,7 +90,7 @@ export function BlocksPanel() {
           {doc.streets.length > 0 && <button onClick={() => st().placeBrief()} title="Keep the streets as they are" data-testid="brief-place">Fit on these streets</button>}
         </div>
       )}
-      {doc.brief.length > 0 && message && <p className="muted small" data-testid="brief-message">{message}</p>}
+      {doc.brief.length > 0 && message && <div data-testid="brief-message"><LayoutNotes text={message} /></div>}
       {shops && (
         <div data-testid="shop-demand" data-level={shops.level}>
           <p className={shops.level === 'outside' ? 'small notice' : 'small'}>{shops.text}</p>

@@ -17,7 +17,7 @@ import { cleanMix, type BlockMix } from '../principles/blockParts.ts';
 import { BLOCK_USES, type BlockUse } from '../principles/blocks.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { mainRowType } from '../principles/mainRows.ts';
-import { sanitiseBrief, sanitisePlanned, type BriefItem, type PlannedBlock } from './brief.ts';
+import { sanitiseBrief, sanitisePlanned, withLines, type BriefItem, type PlannedBlock } from './brief.ts';
 import { sanitisePhases, type PhaseArea } from '../principles/blockPlan.ts';
 import { sanitisePoints, type PlanPoint } from './planPoints.ts';
 import { intersection, polygon, polygonArea, totalArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
@@ -406,6 +406,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.openSpace = sanitiseOpenSpace(r.openSpace);
   merged.brief = sanitiseBrief(r.brief);
   merged.planned = sanitisePlanned(r.planned);
+  merged.brief = withLines(merged.brief, merged.planned);
   merged.frames = sanitiseFrames(r.frames);
   merged.edges = sanitiseEdges(r.edges);
   merged.landEdges = sanitiseLandEdges(r.landEdges);

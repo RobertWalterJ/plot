@@ -13,7 +13,8 @@ import type { RoadResult } from '../generators/roads/index.ts';
 
 export interface LivePiece { id: string; ring: Ring; lot: Pick<Lot, 'number' | 'frontage' | 'area' | 'status' | 'lines'> | null }
 export type LotTool = { kind: 'cut'; of: PieceRef; from?: Pt } | { kind: 'join' | 'give'; of: PieceRef };
-export const LOT_EDIT_LABEL: Record<LotEdit['kind'], string> = { split: 'Split lot', 'split-square': 'Split lot', combine: 'Combine lots', remove: 'Delete lot', retype: 'Change building type', line: 'Move lot line', node: 'Move lot corner' };
+export const lotEditLabel = (e: LotEdit): string => (e.kind === 'node' && e.fresh ? 'Add lot corner' : LOT_EDIT_LABEL[e.kind]);
+const LOT_EDIT_LABEL: Record<LotEdit['kind'], string> = { split: 'Split lot', 'split-square': 'Split lot', combine: 'Combine lots', remove: 'Delete lot', retype: 'Change building type', line: 'Move lot line', node: 'Move lot corner', drop: 'Remove lot corner' };
 
 /** The lot or leftover land at a point that can be edited. */
 export function pieceAt(f: Pick<FabricResult, 'lots' | 'remnants'>, p: Pt): PieceRef | null {

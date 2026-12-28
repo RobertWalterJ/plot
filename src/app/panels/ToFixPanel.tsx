@@ -1,11 +1,12 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { polygonArea } from '../../geometry/index.ts';
 import { editable, NO_HAND_LOTS } from '../../generators/lots/hand.ts';
 import { PENDING } from '../../generators/lots/index.ts';
 import type { FabricResult } from '../subdivide.ts';
 import { useStore } from '../store.ts';
+import { streetFaults, type StreetFault } from '../streetFaults.ts';
 
-interface Item { key: string; title: string; cause: string; lot?: string; piece?: number; accepted?: string; look?: boolean }
+interface Item { key: string; title: string; cause: string; lot?: string; piece?: number; area?: number; accepted?: string; look?: boolean }
 /** Lots and land that need the person, with the cause of each. */
 export function itemsToFix(f: FabricResult): Item[] {
   const out: Item[] = [], seen = new Set<string>();
@@ -15,12 +16,50 @@ export function itemsToFix(f: FabricResult): Item[] {
     else if (l.review) { seen.add(l.id); out.push({ key: l.id, title: `Lot ${l.number}`, cause: l.review, lot: l.id, look: true }); }
   }
   for (const x of f.validity) if (x.kind !== 'lot-rule' && !x.review && !seen.has(x.ref)) { const l = f.lots.find((y) => y.id === x.ref); if (l) { seen.add(l.id); out.push({ key: l.id, title: `Lot ${l.number}`, cause: x.detail.charAt(0).toUpperCase() + x.detail.slice(1), lot: l.id, look: true }); } }
-  f.remnants.forEach((r, i) => { if (editable(r) && r.reason !== PENDING) out.push({ key: `p${i}`, title: `Land with no lot, ${Math.round(polygonArea(r.polygon))} m\u00b2`, cause: r.reason, piece: i }); });
+  f.remnants.forEach((r, i) => { if (editable(r) && r.reason !== PENDING) { const area = polygonArea(r.polygon); out.push({ key: `p${i}`, title: areaText(area), cause: r.reason, piece: i, area }); } });
   return out;
 }
+const areaText = (m2: number) => (m2 >= 1000 ? `${(m2 / 10000).toFixed(2)} ha` : `${m2 < 10 ? m2.toFixed(1) : Math.round(m2)} m\u00b2`);
 
-const SHOWN = 40;
+export interface LandGroup { cause: string; area: number; pieces: Item[] }
+/** Land with no lot, by what is wrong with it: the cause with the most land first, and its largest pieces first. */
+/** A piece under this (m2) shows as 0.0 and cannot be seen on the drawing, so it is not listed. The land account still counts it. */
+const SEEN = 0.1;
+export function landToSettle(items: readonly Item[]): LandGroup[] {
+  const by = new Map<string, LandGroup>();
+  for (const i of items) {
+    if (i.piece === undefined || i.area! < SEEN) continue;
+    const g = by.get(i.cause) ?? { cause: i.cause, area: 0, pieces: [] };
+    g.area += i.area!; g.pieces.push(i); by.set(i.cause, g);
+  }
+  for (const g of by.values()) g.pieces.sort((a, b) => b.area! - a.area!);
+  return [...by.values()].sort((a, b) => b.area - a.area);
+}
+
+/** How far round a place on a street the drawing shows when it is opened (m). */
+const ROUND = 45;
+/** Streets that meet badly, each with the way to the place on the drawing. */
+export function StreetFaultsPanel() {
+  const { streets, zoningId, accessId, engineeringId, streetDesign } = useStore((s) => s.doc);
+  const faults = useMemo(() => { try { return streetFaults({ streets, zoningId, accessId, engineeringId, ...(streetDesign ? { streetDesign } : {}) }); } catch { /* No road standards load, so there is no width to check. */ return []; } }, [streets, zoningId, accessId, engineeringId, streetDesign]);
+  if (!faults.length) return null;
+  const go = (f: StreetFault) => { const s = useStore.getState(); s.frameTo([{ x: f.at.x - ROUND, y: f.at.y - ROUND }, { x: f.at.x + ROUND, y: f.at.y + ROUND }]); s.select({ street: f.ids[0]! }); };
+  return (
+    <section className="panel" aria-label="Streets to fix" data-testid="street-faults">
+      <h2>Streets to fix ({faults.length})</h2>
+      <ul className="list ledger">
+        {faults.map((f, i) => (
+          <li key={i} data-testid="street-fault"><span>{f.title}</span><span className="acts"><button onClick={() => go(f)} data-testid="street-fault-show">Show</button></span><span className="sub muted small">{f.cause}{f.own ? ' You fixed this street, so Plot leaves it.' : ''}</span></li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Lots listed at once, and pieces of land listed under one cause until the person asks for all of them. */
+const SHOWN = 40, FEW = 3;
 export function ToFixPanel() {
+  const [all, setAll] = useState<string | null>(null);
   const f = useStore((s) => s.sub.fabric), hand = useStore((s) => s.doc.handLots), items = useMemo(() => (f ? itemsToFix(f) : []), [f]);
   if (!f || (!items.length && !hand.cells.length)) return null;
   const go = (i: Item) => {
@@ -36,14 +75,23 @@ export function ToFixPanel() {
       ))}
     </ul>
   );
-  const open = items.filter((i) => !i.accepted && !i.look), look = items.filter((i) => i.look), done = items.filter((i) => i.accepted), lots = hand.cells.filter((c) => c.typology).length;
+  const land = landToSettle(items), total = land.reduce((s, g) => s + g.area, 0);
+  const open = items.filter((i) => !i.accepted && !i.look && i.piece === undefined), look = items.filter((i) => i.look), done = items.filter((i) => i.accepted), lots = hand.cells.filter((c) => c.typology).length;
   return (
-    <section className="panel" aria-label="Lots to fix" data-testid="to-fix">
-      <h2>Lots to fix ({open.length})</h2>
-      {open.length > 0 && <p className="muted small">Open one to split, combine, delete or change it, or to accept it as it is.</p>}
-      {list(open, 'fix-open-list')}
-      {open.length > SHOWN && <p className="muted small">{open.length - SHOWN} more.</p>}
-      {look.length > 0 && <><h3>Worth a look ({look.length})</h3><p className="muted small">These meet the lot rules, but their shape is outside Plot's own guides.</p>{list(look, 'fix-look-list')}</>}
+    <section className="panel" aria-label="Lots and land to settle" data-testid="to-fix">
+      {open.length > 0 && <><h2>Lots to fix ({open.length})</h2>{list(open, 'fix-open-list')}{open.length > SHOWN && <p className="muted small">{open.length - SHOWN} more.</p>}</>}
+      {land.length > 0 && <><h2>Unresolved land ({areaText(total)})</h2>
+        <ul className="list ledger" data-testid="land-open-list">
+          {land.map((g) => (
+            <li key={g.cause} data-testid="land-group">
+              <span>{g.pieces.length === 1 ? '1 piece' : `${g.pieces.length} pieces`}, {areaText(g.area)}</span>
+              {g.pieces.length > FEW && <span className="acts"><button aria-expanded={all === g.cause} onClick={() => setAll(all === g.cause ? null : g.cause)} data-testid="land-all">{all === g.cause ? 'Show fewer' : 'Show all'}</button></span>}
+              <span className="sub muted small">{g.cause}</span>
+              <span className="sub picks">{(all === g.cause ? g.pieces : g.pieces.slice(0, FEW)).map((i) => <button key={i.key} className="link small" onClick={() => go(i)} data-testid="land-open">{i.title}</button>)}</span>
+            </li>
+          ))}
+        </ul></>}
+      {look.length > 0 && <><h3 title="These meet the lot rules, but their shape is outside Plot's own guides.">Unusual shapes ({look.length})</h3>{list(look, 'fix-look-list')}</>}
       {done.length > 0 && <><h3>Accepted as they are ({done.length})</h3>{list(done, 'fix-accepted-list')}</>}
       {hand.cells.length > 0 && <div className="row"><button onClick={() => useStore.getState().run('Remove hand edits', { handLots: NO_HAND_LOTS })} data-testid="clear-hand">Remove all hand edits</button><span className="muted small">{lots} {lots === 1 ? 'lot' : 'lots'} shaped by hand.</span></div>}
     </section>

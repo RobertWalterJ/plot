@@ -2,6 +2,7 @@
  * Every action and setting as a command, for the palette (Ctrl+K). Commands
  * read the stores when they run, so the list can be built once per open.
  */
+import { openProjectFile, saveProject } from './projectActions.ts';
 import type { ProgramKind } from '../core/zones.ts';
 import { HOUSE_STYLES, PATTERN_PRESETS } from '../principles/presets.ts';
 import { patchPrinciples } from './pattern.ts';
@@ -139,6 +140,8 @@ export function buildCommands(): Command[] {
   for (const m of [['as-of-right', 'As of right'], ['flex', 'Flex within zoning'], ['relief', 'Relief / variance']] as const) {
     add('Layout', `Site compliance mode: ${m[1]}`, () => st().assignZoneMode(st().doc.zones.id, m[0]), { keywords: 'variance' });
   }
+  add('Project', 'Save project to a file', saveProject, { keywords: 'download backup' });
+  add('Project', 'Open a project file', openProjectFile, { keywords: 'load import' });
   for (const [mode, label] of [['typology', 'Colour by program'], ['status', 'Colour by compliance']] as const) add('View', label, () => st().setLotColour(mode), { keywords: 'relief hatch pass' });
 
   add('Check', 'Show the results tables', () => ui().setStep(4), { keywords: 'stats compliance metrics' });

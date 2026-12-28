@@ -20,6 +20,8 @@ export const MEET = {
   reach: 1.35,
   /** The sharpest corner one street turns (degrees off straight). */
   turn: 100,
+  /** A street that turns more than this within its own width doubles back (degrees off straight). */
+  back: 135,
 } as const;
 
 export interface MeetingLine { id: string; shape: readonly Pt[]; /** The corners before they are rounded. */ points?: readonly Pt[]; width: number }
@@ -132,6 +134,38 @@ export function badMeetings(lines: readonly MeetingLine[], minAngle = 0): BadMee
     for (const b of ends.slice(k + 1)) {
       const d = Math.hypot(a.at.x - b.at.x, a.at.y - b.at.y), ids = [lines[a.i]!.id, lines[b.i]!.id];
       if (a.i !== b.i && d > LINED_UP && d < (lines[a.i]!.width + lines[b.i]!.width) / 2 && !out.some((m) => m.kind !== 'corner' && ids.every((id) => m.ids.includes(id)))) out.push({ kind: 'jog', ids, at: a.at, length: d });
+    }
+  });
+  return out;
+}
+
+/**
+ * Streets that turn back on themselves within their own width: in one corner, in several close together, or where two
+ * meet end to end. The land inside the turn can hold nothing, and a vehicle cannot make it. Said to the person, with
+ * the place; the search above does not weigh it, since avoiding it there costs far more land than it saves.
+ */
+export function doublesBack(lines: readonly MeetingLine[]): BadMeeting[] {
+  const out: BadMeeting[] = [], touching = lines.map(() => [{ on: 0, through: false, by: -1 }, { on: 0, through: false, by: -1 }]);
+  lines.forEach((a, i) => { for (let j = i + 1; j < lines.length; j++) pairOf(a, lines[j]!, 0).ends.forEach((e, k) => { if (e.on) { const t = touching[k < 2 ? i : j]![k % 2]!; t.on++; t.through ||= !e.tip; t.by = k < 2 ? j : i; } }); });
+  lines.forEach((a, i) => {
+    // The street, and as far as the next corner or two of one that carries it on: nothing else meets it there.
+    const own = a.points ?? a.shape, on = (k: 0 | 1): Pt[] => {
+      const t = touching[i]![k]!, o = t.on === 1 && !t.through && t.by > i ? lines[t.by]! : null, q = o && (o.points ?? o.shape), e = k ? own[own.length - 1]! : own[0]!;
+      if (!q) return [];
+      const far = (x: Pt) => Math.hypot(x.x - e.x, x.y - e.y);
+      return (far(q[0]!) <= far(q[q.length - 1]!) ? q : [...q].reverse()).slice(1, 6).filter((x) => far(x) > MEET.join);
+    };
+    const before = on(0).reverse(), pts = [...before, ...own, ...on(1)], turns = pts.map((q, k) => {
+      if (!k || k === pts.length - 1) return 0;
+      const u = { x: q.x - pts[k - 1]!.x, y: q.y - pts[k - 1]!.y }, v = { x: pts[k + 1]!.x - q.x, y: pts[k + 1]!.y - q.y };
+      return (Math.atan2(u.x * v.y - u.y * v.x, u.x * v.x + u.y * v.y) * 180) / Math.PI;
+    });
+    for (let k = 1; k + 1 < pts.length; k++) {
+      // A turn made in short steps is as sharp as the same turn made at once.
+      let sum = turns[k]!, run = 0, n = k;
+      while (Math.abs(sum) <= MEET.back && n + 2 < pts.length && (run += Math.hypot(pts[n + 1]!.x - pts[n]!.x, pts[n + 1]!.y - pts[n]!.y)) < a.width) sum += turns[++n]!;
+      // What the other street does by itself is counted with that street.
+      if (Math.abs(sum) > MEET.back && turns[k] && n >= before.length && k < before.length + own.length) { out.push({ kind: 'corner', ids: [...new Set([a.id, ...(k < before.length ? [lines[touching[i]![0]!.by]!.id] : []), ...(n >= before.length + own.length ? [lines[touching[i]![1]!.by]!.id] : [])])], at: pts[k]!, length: run }); k = n; }
     }
   });
   return out;

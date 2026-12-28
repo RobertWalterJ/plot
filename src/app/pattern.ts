@@ -5,6 +5,7 @@ import { proposeGrid } from '../principles/streets.ts';
 import { solverAccess, openingsOf, refusedInUse } from './access.ts';
 import { alongLine, distToLine, proposeCrescents, servedShare, type ClassSpec } from '../principles/curvilinear.ts';
 import { proposeStreetLayout, type StreetLayout } from '../principles/hierarchy.ts';
+import { openHairpins } from '../principles/hairpins.ts';
 import { badMeetings } from '../principles/streetMeetings.ts';
 import { overGrade } from '../principles/streetGrade.ts';
 import type { Centreline } from '../generators/roads/index.ts';
@@ -414,8 +415,14 @@ export function curvedStreets(
   // A street over a block the person fixed is never a solution, so none is returned.
   const asFit = (cs: readonly Centreline[]): FitStreet[] => [...there.map((s, i) => ({ id: `F${i}`, points: s.points, roadClass: s.roadClass, corner: s.corner ?? 0, width: s.width ?? widthOf(s.roadClass), fixed: true })), ...cs.map((c, i) => ({ ...c, id: `S${i}`, width: widthOf(c.roadClass) }))];
   const clear = clearOfBlocks(asFit(together.centrelines), still.filter(exactly).map((b) => polygon([...b.ring])));
-  const r: typeof first = !clear.cut.length ? together : { ...together, centrelines: clear.streets.filter((s) => !s.fixed).map((s, i) => { const { width: _w, ...rest } = s; return { ...together.centrelines[+s.id.slice(1).replace(/b+$/, '')]!, ...rest, points: [...s.points], id: String(i + 1) }; }),
+  const drawn: typeof first = !clear.cut.length ? together : { ...together, centrelines: clear.streets.filter((s) => !s.fixed).map((s, i) => { const { width: _w, ...rest } = s; return { ...together.centrelines[+s.id.slice(1).replace(/b+$/, '')]!, ...rest, points: [...s.points], id: String(i + 1) }; }),
     notes: [...together.notes, `Needs a decision: ${clear.cut.length === 1 ? 'a stretch of street was' : `${clear.cut.length} stretches of street were`} left out, because Plot found no route there that keeps off a block you fixed. The streets beside it may end short. Change the block, or draw the street yourself.`] };
+  // A street that turns back on itself is opened into a loop or a court, where that can be done without a street over a fixed block.
+  const shutTo = still.filter(exactly).map((b) => polygon([...b.ring])), overBefore = clearOfBlocks(asFit(drawn.centrelines), [...shutTo, ...parks, ...shut]).cut.length, opened = only || layout.style === 'cluster' ? null : openHairpins({
+    streets: drawn.centrelines, fixed: there.map((s, i) => ({ id: `F${i}`, points: s.points, shape: filletPolyline([...s.points], s.corner ?? 0), width: s.width ?? widthOf(s.roadClass) })), widthOf, minAngle: input.minAngle ?? 0, courts: bulbRadius > 0,
+    worth: (cs) => lotLand(cs.map((c) => ({ points: c.points, roadClass: c.roadClass, corner: c.corner ?? 0, width: widthOf(c.roadClass) }))), sound: (cs) => clearOfBlocks(asFit(cs), [...shutTo, ...parks, ...shut]).cut.length <= overBefore,
+  });
+  const r: typeof first = opened?.opened ? { ...drawn, centrelines: opened.streets.map((c, i) => ({ ...c, points: [...c.points], id: String(i + 1) })) } : drawn;
   // A kept block gives a little where the streets could not meet properly round it.
   const fitted = new Map(still.flatMap((b, i) => (r.changed?.[i] ? [[b.id, r.kept![i]!.outer] as const] : [])));
   if (around && !r.centrelines.length) return { streets: [], notes: r.notes.length ? r.notes : ['The streets you kept already reach this land, so there is none to add. Plot lays the lots out on them.'], openSpace: [], planned: [], brief: had };

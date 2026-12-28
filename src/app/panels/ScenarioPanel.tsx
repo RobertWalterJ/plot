@@ -2,11 +2,12 @@ import { planTypes } from '../docmodel.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { compare, partialMeasure, standings, UNDECIDED, type Measures, type Objective } from '../../core/scenarios.ts';
 import { basisNote, basisOf } from '../scenarios.ts';
+import { measuresKnown, STREET_LENGTH, UNRESOLVED } from '../measures.ts';
 import { createRunner } from '../runner.ts';
 import { useStore } from '../store.ts';
 
-const INVERT = new Set(['lots needing relief', 'lots needing action', 'deviations', UNDECIDED]); // more is worse
-const fmt = (n: number) => (Number.isInteger(n) ? String(n) : (Math.round(n * 10) / 10).toString());
+const INVERT = new Set(['lots needing relief', 'lots needing action', 'deviations', UNDECIDED, UNRESOLVED, STREET_LENGTH]); // more is worse
+const fmt = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('en-CA');
 
 export function ScenarioPanel() {
   const scenarios = useStore((s) => s.scenarios);
@@ -24,6 +25,8 @@ export function ScenarioPanel() {
     const rs = chosen.map(() => createRunner());
     runners.current = rs;
     chosen.forEach((sc, i) => {
+      const had = measuresKnown(sc);
+      if (had) { setResults((p) => ({ ...p, [sc.id]: had })); return; }
       rs[i]!.run('scenario', { doc: sc.snapshot }, (r) => setResults((p) => ({ ...p, [sc.id]: r.result })), (e) => setResults((p) => ({ ...p, [sc.id]: e })));
     });
     return () => rs.forEach((r) => r.dispose());
@@ -32,13 +35,13 @@ export function ScenarioPanel() {
 
   const ready = chosen.length >= 2 && chosen.every((s) => typeof results[s.id] === 'object');
   const errors = chosen.map((s) => results[s.id]).filter((r): r is string => typeof r === 'string');
-  const rows = ready ? compare(chosen.map((s) => results[s.id] as Measures)) : [];
+  const rows = ready ? compare(chosen.map((s) => results[s.id] as Measures)).filter((r) => r.measure !== 'units per ha') : [];
   // What the person wants of each measure. Plot picks none: which measures matter is theirs to say.
   const [goals, setGoals] = useState<Record<string, Objective['better']>>({});
   const wanted: Objective[] = rows.flatMap((r) => (goals[r.measure] ? [{ measure: r.measure, better: goals[r.measure]! }] : []));
   const bases = useMemo(() => chosen.map((s) => basisOf(s.snapshot)), [chosen]);
   const standing = ready && wanted.length ? standings(chosen.map((s) => results[s.id] as Measures), wanted, bases.map((b) => `${b.site}|${b.rules}`)) : [];
-  const labels = new Map((chosen[0] ? planTypes(chosen[0].snapshot) : []).map((t) => [`units: ${t.id}`, `units: ${t.label ?? t.id}`]));
+  const labels = new Map([['units', 'units on lots and in apartment blocks'], ['homes in total', 'units in total, with planned blocks'], ...(chosen[0] ? planTypes(chosen[0].snapshot) : []).map((t): [string, string] => [`units: ${t.id}`, `units: ${t.label ?? t.id}`])]);
   const toggle = (id: string) => st().setCompare(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 
   return (

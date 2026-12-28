@@ -89,7 +89,7 @@ export function SelectionCard() {
   const s = worldToScreen(anchor, view);
   const tall = viewId === 'grading' && (kind === 'lot' || kind === 'spot');
   // While a vehicle's drive is drawn on the block, the card stands at the side so the drive can be seen.
-  const { x: left, y: top } = docked && kind === 'remnant' && viewport.w > DOCK.from ? { x: viewport.w - DOCK.width, y: DOCK.top } : cardRect(s, viewport, tall);
+  const { x: left, y: top } = kind === 'remnant' && (docked || editable(remnant!)) && viewport.w > DOCK.from ? { x: viewport.w - DOCK.width, y: DOCK.top } : cardRect(s, viewport, tall);
   const hasDetails = kind === 'lot' || kind === 'massing' || kind === 'remnant' || kind === 'block';
 
   const placed = remnant?.planned ? fabric?.placed?.find((b) => b.id === remnant.planned) : undefined;
@@ -131,7 +131,7 @@ export function SelectionCard() {
         )}
         {kind === 'remnant' && (
           <>
-            <dl className="facts"><dt>Area</dt><dd>{fmt(polygonArea(remnant!.polygon))} m{'\u00b2'}</dd>
+            <dl className="facts"><dt>Area</dt><dd>{Math.round(polygonArea(remnant!.polygon)).toLocaleString('en-CA')} m{'\u00b2'}</dd>
               {placed?.homesOpen && <><dt>Homes</dt><dd data-testid="card-homes">Not decided</dd></>}
               {placed && (placed.homes > 0 || placed.homesAsked) && <><dt>Homes</dt><dd data-testid="card-homes">{placed.homes}{placed.homesAsked ? ` of ${placed.homesAsked} asked` : ''}</dd></>}
               {placed && placed.floor > 0 && <><dt>Shop floor</dt><dd>{Math.round(placed.floor)} m{'\u00b2'}</dd></>}
@@ -182,7 +182,7 @@ export function SelectionCard() {
                 <p className="muted small">Drag a corner to reshape it. Drag from the middle of a side to add a corner, and double-click a corner to remove it.</p>
               </>
             )}
-            <p className="small" hidden={!!placed} data-testid="remnant-reason">{remnant!.reason}</p>
+            <p className="small" hidden={!!placed || editable(remnant!)} data-testid="remnant-reason">{remnant!.reason}</p>
           </>
         )}
         {kind === 'stall' && (

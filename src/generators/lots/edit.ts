@@ -14,7 +14,8 @@ export interface Cell {
   /** Lots of the same type beside this one that are not attached to it (two rows of townhouses standing end to end). */
   apart?: string[];
 }
-export type Edit = { cells: Cell[] } | { refused: string };
+/** The pieces after an edit. `gone`: pieces closed up by it, whose land the others now hold. */
+export type Edit = { cells: Cell[]; gone?: string[] } | { refused: string };
 export const refused = (e: Edit): e is { refused: string } => 'refused' in e;
 
 /** Two points this near are one corner (m): a drafting tolerance, the lot cutter's own. */
@@ -191,47 +192,166 @@ export function combine(cells: readonly Cell[], typology?: string): Edit {
   return { cells: [{ id: keep.id, ring, typology: typology ?? keep.typology, ...(apart.length ? { apart } : {}) }] };
 }
 
-/** Move the line two pieces share, keeping its direction, by as much as `to` is off it from `from`. Its ends run along the lines they stand on. */
-export function slideLine(a: Cell, b: Cell, from: Pt, to: Pt): Edit {
-  const ra = ccw(a.ring), rb = ccw(b.ring), line = sharedLine(ra, rb), whole = stitch([ra, rb]);
-  if (!line || !whole) return { refused: 'These lots do not share one line.' };
-  const p = line[0]!, q = line[line.length - 1]!, l = d(p, q) || 1, n = { x: -(q.y - p.y) / l, y: (q.x - p.x) / l };
-  const by = (to.x - from.x) * n.x + (to.y - from.y) * n.y;
-  if (Math.abs(by) < SAME) return { cells: [a, b] };
-  const c = chordAt(whole, { x: p.x + n.x * by, y: p.y + n.y * by }, { x: q.x + n.x * by, y: q.y + n.y * by });
-  // The first's outline runs along the line from p to q, so its land is the part met going round from q to p.
-  const parts = c && cutAlong(whole, [c[1], c[0]]);
-  return parts ? { cells: [{ ...a, ring: parts[0] }, { ...b, ring: parts[1] }] } : { refused: 'There is no room to move the line that far.' };
+/** The part of land with no lot on it that lies straight ahead of a lot across their shared line, between the lot's own side lines carried on, and the parts either side. */
+function ahead(lot: Ring, land: Ring, line: readonly Pt[]): { front: Ring; rest: Ring[] } {
+  const p = line[0]!, q = line[line.length - 1]!, i = lot.findIndex((x) => d(x, p) <= SAME), j = lot.findIndex((x) => d(x, q) <= SAME), rest: Ring[] = [];
+  let front = land;
+  if (i < 0 || j < 0) return { front, rest };
+  for (const [e, back] of [[p, at(lot, i - 1)], [q, at(lot, j + 1)]] as const) {
+    const on = { x: 2 * e.x - back.x, y: 2 * e.y - back.y }, hit = crossings(front, e, on).find((c) => c.t > SAME);
+    if (!hit || !pointInPolygon(mid(e, hit.p), { outer: front, holes: [] })) continue;
+    const parts = cutAlong(front, [e, hit.p]);
+    if (!parts) continue;
+    const [mine, other] = sharedLength(parts[0], lot) >= sharedLength(parts[1], lot) ? parts : [parts[1], parts[0]];
+    front = mine; rest.push(other);
+  }
+  return { front, rest };
 }
 
 /**
- * Move a corner. Every piece with the corner moves with it. A corner on the edge of the land being edited (on a street,
- * a park, the site boundary) slides along that edge, since the land there is not the lots' to take or give.
+ * Move the line two pieces share, keeping its direction, by as much as `to` is off it from `from`. Its ends run along the
+ * lines they stand on. A lot's line moved into land with no lot on it takes only the land straight ahead of the lot, and
+ * moved right across it closes that land up.
  */
-export function moveNode(cells: readonly Cell[], p: Pt, to: Pt): Edit {
+export function slideLine(a: Cell, b: Cell, from: Pt, to: Pt): Edit {
+  if (a.typology && !b.typology) return slide(a, b, from, to);
+  if (b.typology && !a.typology) return slide(b, a, from, to);
+  return slide(a, b, from, to);
+}
+function slide(a: Cell, b: Cell, from: Pt, to: Pt): Edit {
+  const ra = ccw(a.ring), rb = ccw(b.ring), line = sharedLine(ra, rb), none = { refused: 'These lots do not share one line.' }, far = { refused: 'There is no room to move the line that far.' };
+  if (!line) return none;
+  const p = line[0]!, q = line[line.length - 1]!, l = d(p, q) || 1, n = { x: -(q.y - p.y) / l, y: (q.x - p.x) / l };
+  const off = (x: Pt, o: Pt) => (x.x - o.x) * n.x + (x.y - o.y) * n.y, by = off(to, from);
+  if (Math.abs(by) < SAME) return { cells: [a, b] };
+  // The first's outline runs along the line from p to q with its land on the left, so the other's land is on the right.
+  const into = !b.typology && by < 0, { front, rest } = into ? ahead(ra, rb, line) : { front: rb, rest: [] }, whole = stitch([ra, front]);
+  if (!whole) return none;
+  if (into && by <= Math.min(...front.map((x) => off(x, p))) + SNAP) return rest.length ? { cells: [{ ...a, ring: whole }, ...land(b, rest)] } : { cells: [{ ...a, ring: whole }], gone: [b.id] };
+  const c = chordAt(whole, { x: p.x + n.x * by, y: p.y + n.y * by }, { x: q.x + n.x * by, y: q.y + n.y * by });
+  // The part met going round from q to p is the first's.
+  const parts = c && cutAlong(whole, [c[1], c[0]]);
+  return parts ? { cells: [{ ...a, ring: parts[0] }, ...land(b, [parts[1], ...rest])] } : far;
+}
+/** A piece's land after an edit: one piece again where its parts still touch along one line, else each on its own, the largest under the old name. */
+function land(c: Cell, parts: readonly Ring[]): Cell[] {
+  const one = stitch(parts);
+  return one ? [{ ...c, ring: one }] : [...parts].sort((x, y) => signedArea(y) - signedArea(x)).map((ring, k) => ({ ...c, ring, ...(k ? { id: '' } : {}) }));
+}
+
+/** True where an outline has closed up into a line. Its area alone does not say so: one that crosses itself can add up to nothing. */
+const shut = (r: Ring): boolean => { let a = r[0]!, b = r[0]!; for (const p of r) for (const q of r) if (d(p, q) > d(a, b)) { a = p; b = q; } return r.every((p) => closestOnSegment(p, a, b).dist <= SAME); };
+
+/** What is left of an outline once a corner has been moved onto another part of it: one piece, two where it was pinched in the middle, none where it closed up. Null where it crosses itself. */
+function settled(ring: Ring): Ring[] | null {
+  const stack: Pt[] = [], loops: Ring[] = [];
+  for (const p of ring) {
+    const k = stack.findIndex((q) => d(p, q) <= SAME);
+    if (k >= 0) loops.push(stack.splice(k + 1), []), loops[loops.length - 2]!.unshift(stack[k]!);
+    else stack.push(p);
+  }
+  const all = [...loops, stack].map((l) => (l.length >= 3 ? tidy(l) : l)).filter((l) => l.length >= 3 && !shut(l));
+  return all.every((l) => signedArea(l) > 0 && simple(l)) ? all : null;
+}
+
+/**
+ * Every piece round a corner with the corner put at `to`. Where that is on another corner or line of one of them, the
+ * land between closes up: a piece may vanish, or be pinched in two. The pieces cover the same land as before, since the
+ * outline round them all is not touched and each stays a plain shape.
+ */
+function placed(here: readonly Cell[], rings: readonly { ring: Ring; i: number }[], to: Pt): Edit {
+  const cells: Cell[] = [], gone: string[] = [];
+  for (const [k, c] of here.entries()) {
+    const { ring, i } = rings[k]!, rest = [...ring.slice(i + 1), ...ring.slice(0, i)], loop: Pt[] = [to];
+    // A line of the piece the corner now lies on gets a corner there too.
+    rest.forEach((q, n) => { loop.push(q); const next = rest[n + 1]; if (next && d(q, to) > SAME && d(next, to) > SAME && closestOnSegment(to, q, next).dist <= SAME) loop.push(to); });
+    const left = settled(loop);
+    if (!left) return { refused: LANDLOCK };
+    if (!left.length) { if (c.typology) return { refused: 'That would leave no land in a lot. Combine the two lots, or delete one.' }; gone.push(c.id); continue; }
+    if (left.length > 1 && c.typology) return { refused: 'That would cut a lot in two. Split it first.' };
+    left.sort((a, b) => signedArea(b) - signedArea(a)).forEach((q, n) => cells.push({ ...c, ...(n ? { id: '' } : {}), ring: q }));
+  }
+  const sum = (l: readonly Cell[]) => l.reduce((x, c) => x + Math.abs(signedArea(c.ring)), 0);
+  if (Math.abs(sum(cells) - sum(here)) > SAME * (1 + here.length)) return { refused: LANDLOCK };
+  return { cells, ...(gone.length ? { gone } : {}) };
+}
+
+/** The pieces round a place on their lines, each with a corner there, and the lines of their shared outline that meet at it, if it is on that. */
+function round(cells: readonly Cell[], p: Pt) {
   const here = cells.filter((c) => spot(c.ring, p).dist <= SAME);
-  if (!here.length) return { refused: 'No lot has a corner there.' };
   // Each keeps a corner wherever another's line meets its edge, so bending one part of a long edge leaves the rest where it is.
   const rings = woven(here.map((c) => withCorner(ccw(c.ring), p).ring)).map((r) => withCorner(r, p)), { outer, corner } = edges(woven(rings.map((r) => r.ring))), me = corner(p);
-  const out = outer.filter((e) => e.b === me)[0], on = outer.filter((e) => e.a === me)[0];
-  if (!out && !on) {
-    const moved = here.map((c, k): Cell => ({ ...c, ring: rings[k]!.ring.map((q, i) => (i === rings[k]!.i ? to : q)) }));
-    return moved.every((c) => simple(c.ring) && signedArea(c.ring) > 0) ? { cells: moved } : { refused: LANDLOCK };
-  }
+  return { here, rings, out: outer.find((e) => e.b === me), on: outer.find((e) => e.a === me) };
+}
+
+/**
+ * Move a corner, or a place on a line, which becomes a corner. Every piece with it moves with it. A corner on the edge of
+ * the land being edited (on a street, a park, the site boundary) slides along that edge, since the land there is not the
+ * lots' to take or give.
+ */
+export function moveNode(cells: readonly Cell[], p: Pt, to: Pt): Edit {
+  const { here, rings, out, on } = round(cells, p);
+  if (!here.length) return { refused: 'No lot has a corner there.' };
+  if (!out && !on) return placed(here, rings, to);
   if (here.length === 1) return { refused: 'This corner is on a line that is not between two lots, so it stays.' };
+  const straight = !!out && !!on && closestOnSegment(p, out.from, on.to).dist <= SAME;
   if (here.length === 2) {
     const [a, b] = [rings[0]!.ring, rings[1]!.ring], line = sharedLine(a, b), whole = stitch([a, b]);
     if (!line || !whole) return { refused: 'These lots do not share one line.' };
     const start = d(line[0]!, p) <= SAME, rest = start ? line.slice(1) : line.slice(0, -1), end = start ? line[line.length - 1]! : line[0]!, q = spot(whole, to).pt;
-    if (d(q, end) <= SNAP) return { refused: LANDLOCK };
-    const next = start ? [q, ...rest] : [...rest, q], parts = cutAlong(whole, [...next].reverse());
-    return parts ? { cells: [{ ...here[0]!, ring: parts[0] }, { ...here[1]!, ring: parts[1] }] } : { refused: LANDLOCK };
+    if (d(q, end) > SNAP) {
+      const next = start ? [q, ...rest] : [...rest, q], parts = cutAlong(whole, [...next].reverse());
+      if (parts) return { cells: [{ ...here[0]!, ring: parts[0] }, { ...here[1]!, ring: parts[1] }] };
+    }
+    // Slid to the end of a leftover's own front, the corner closes it up.
+    return straight ? placed(here, rings, closestOnSegment(to, out!.from, on!.to).pt) : { refused: LANDLOCK };
   }
   // Three or more pieces meet on a straight edge: the corner slides between the corners either side of it.
-  if (!out || !on || closestOnSegment(p, out.from, on.to).dist > SAME) return { refused: 'Three lots meet at this corner of the block, so it stays.' };
-  const q = closestOnSegment(to, out.from, on.to).pt;
-  const moved = here.map((c, k): Cell => ({ ...c, ring: rings[k]!.ring.map((x, i) => (i === rings[k]!.i ? q : x)) }));
-  return moved.every((c) => simple(c.ring) && signedArea(c.ring) > 0) ? { cells: moved } : { refused: LANDLOCK };
+  if (!straight) return { refused: 'Three lots meet at this corner of the block, so it stays.' };
+  return placed(here, rings, closestOnSegment(to, out!.from, on!.to).pt);
+}
+
+/** Take a corner out of the line two pieces share, so the line runs straight between the corners either side of it. */
+export function dropNode(cells: readonly Cell[], p: Pt): Edit {
+  const { here, rings, out, on } = round(cells, p);
+  if (here.length !== 2) return { refused: here.length > 2 ? 'Lines of three or more pieces meet here, so the corner stays. Move it instead.' : 'This corner is not between two pieces, so it stays.' };
+  if (out || on) return { refused: 'This corner is where the line meets the edge of the block, so it stays. Move it instead.' };
+  const { ring, i } = rings[0]!, a = at(ring, i - 1), b = at(ring, i + 1), q = closestOnSegment(p, a, b).pt;
+  return placed(here, rings, d(q, a) <= SAME || d(q, b) <= SAME ? mid(a, b) : q);
+}
+
+/** What a dragged corner or line was put on: a corner of another line, or a place along one. */
+export interface Snap { to: Pt; on: 'corner' | 'line' | null }
+/**
+ * Where a dragged corner lands: on the nearest corner within `near` (m) of the pointer, else on the nearest line, else
+ * where the pointer is. Only corners and lines of the pieces round it count: beyond them lies land it cannot reach
+ * without crossing another piece. The place given is that corner's own, to the last digit, so no gap is left.
+ */
+export function snapNode(cells: readonly Cell[], p: Pt, to: Pt, near: number): Snap {
+  const { here, rings, out, on } = round(cells, p);
+  const edge = out && on ? [out, on] : null;
+  let best: Snap = { to, on: null }, far = near;
+  // On the edge of the block it can only slide, so only what lies along that edge counts.
+  const reach = (q: Pt) => !edge || edge.some((e) => closestOnSegment(q, e.from, e.to).dist <= SAME);
+  for (const { ring } of rings) for (const q of ring) if (d(q, p) > SAME && d(q, to) < far && reach(q)) { best = { to: q, on: 'corner' }; far = d(q, to); }
+  if (best.on || edge || !here.length) return best;
+  for (const { ring, i } of rings) ring.forEach((q, k) => {
+    // Not the lines that move with the corner.
+    if (k === i || (k + 1) % ring.length === i) return;
+    const c = closestOnSegment(to, q, at(ring, k + 1));
+    if (c.dist < far) { best = { to: c.pt, on: 'line' }; far = c.dist; }
+  });
+  return best;
+}
+/** Where a dragged line lands: through the nearest corner of the two pieces within `near` (m), so lines meet corner to corner. */
+export function snapLine(a: Cell, b: Cell, from: Pt, to: Pt, near: number): Snap {
+  const ra = ccw(a.ring), rb = ccw(b.ring), line = sharedLine(ra, rb);
+  if (!line) return { to, on: null };
+  const p = line[0]!, q = line[line.length - 1]!, l = d(p, q) || 1, n = { x: -(q.y - p.y) / l, y: (q.x - p.x) / l }, off = (x: Pt, o: Pt) => (x.x - o.x) * n.x + (x.y - o.y) * n.y, by = off(to, from);
+  let best: number | null = null;
+  const [lot, open] = a.typology && !b.typology ? [ra, rb] : b.typology && !a.typology ? [rb, ra] : [null, null], mine = lot && open ? ahead(lot, open, sharedLine(lot, open)!).front : null;
+  for (const x of lot && mine ? [...lot, ...mine] : [...ra, ...rb]) { const k = off(x, p); if (Math.abs(k) > SNAP && Math.abs(k - by) < near && (best === null || Math.abs(k - by) < Math.abs(best - by))) best = k; }
+  return best === null ? { to, on: null } : { to: { x: from.x + n.x * best, y: from.y + n.y * best }, on: 'corner' };
 }
 
 /**

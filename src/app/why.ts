@@ -3,6 +3,7 @@
  * formula with the real inputs filled in, the rule excerpt with its
  * citation, and the version of the ruleset it came from. Pure functions.
  */
+import { homesOf } from './yieldRun.ts';
 import type { ParkingLayout } from '../generators/parking/types.ts';
 import type { LoadedRuleset, Violation } from '../rules/index.ts';
 import type { FabricResult } from './subdivide.ts';
@@ -65,15 +66,14 @@ export function whyStat(id: StatId, fabric: FabricResult | undefined, layout: Pa
   }
   if (!fabric) return null;
   const m = fabric.metrics;
-  const lotUnits = fabric.lots.reduce((s, l) => s + l.units, 0);
-  const apt = fabric.massings.reduce((s, x) => s + x.units, 0);
+  const h = homesOf(fabric, null);
   switch (id) {
     case 'lots':
       return { title: 'Lots', result: `${m.lots} lots were cut from the lot blocks.`, formula: [fabric.mix.map((r) => `${r.lots} ${r.typology}`).join(' + ') + ` = ${m.lots}`] };
     case 'units':
-      return { title: 'Units', result: `${m.units} dwelling units.`, formula: [`units = lot units + apartment units`, `units = ${lotUnits} + ${apt} = ${m.units}`] };
+      return { title: 'Units', result: `${h.units} dwelling units.`, formula: [`units = lot units + apartment units${h.inBlocks ? ' + units in planned blocks' : ''}`, `units = ${h.onLots} + ${h.apartments}${h.inBlocks ? ` + ${h.inBlocks}` : ''} = ${h.units}`] };
     case 'density':
-      return { title: 'Units per hectare', result: `${m.unitsPerHa.toFixed(1)} units per hectare of lot blocks.`, formula: [`density = units / (lot block area / 10 000)`, `density = ${m.units} / (${n(m.lotBlockArea)} / 10 000) = ${m.unitsPerHa.toFixed(1)}`] };
+      return { title: 'Units per net hectare', result: `${h.net.toFixed(1)} units per hectare of the lots and the blocks that hold homes. Streets, parks, ponds and land with no lot are left out.`, formula: [`net density = units / (area of lots and blocks with homes / 10 000)`, `net density = ${h.units} / (${n(h.netHa * 10000)} / 10 000) = ${h.net.toFixed(1)}`] };
     case 'stalls':
       return { title: 'Stalls', result: `${fabric.stalls} parking stalls in the parking blocks.`, formula: [fabric.parking.map((p) => `${p.layout?.metrics.stalls ?? 0} ${p.name}`).join(' + ') + ` = ${fabric.stalls}`] };
     case 'relief': {

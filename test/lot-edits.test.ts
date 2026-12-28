@@ -1,7 +1,7 @@
 /** Hand edits to lots (SPEC Phase 13): exact partition, the same rules as generated lots, and edits kept when the plan is laid out again. */
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
-import { combine, moveNode, refused, remove, slideLine, split, splitSquare, stitch, type Cell, type Edit } from '../src/generators/lots/edit.ts';
+import { combine, dropNode, moveNode, refused, remove, simple, slideLine, snapLine, snapNode, split, splitSquare, stitch, type Cell, type Edit } from '../src/generators/lots/edit.ts';
 import { intersection, polygonArea, totalArea, type Polygon, type Pt, type Ring } from '../src/geometry/index.ts';
 import { besidePairs, cellPolygon, NO_HAND_LOTS, type HandLots } from '../src/generators/lots/hand.ts';
 import { acceptance, acceptedOn, editLots, sanitiseHandLots, type LotEdit } from '../src/app/lotEdits.ts';
@@ -55,8 +55,8 @@ describe('edit geometry on a small block', () => {
     expect(two.map((c) => area([c]))).toEqual([540, 540]);
     expect(area(cells(remove(B, [A, C, E], { into: 'C' })))).toBeCloseTo(1080, 9);
   });
-  it('never loses land, whatever is moved (property)', () => {
-    fc.assert(fc.property(fc.double({ min: -15, max: 15, noNaN: true }), fc.double({ min: -40, max: 40, noNaN: true }), fc.constantFrom(p(12, 30), p(12, 0), p(24, 30), p(24, 0)), (dx, dy, at) => {
+  it('never loses land, whatever is moved (property)', async () => {
+    await fc.assert(fc.property(fc.double({ min: -15, max: 15, noNaN: true }), fc.double({ min: -40, max: 40, noNaN: true }), fc.constantFrom(p(12, 30), p(12, 0), p(24, 30), p(24, 0)), (dx, dy, at) => {
       const all = [A, B, C, D], e = moveNode(all, at, p(at.x + dx, at.y + dy));
       if (refused(e)) return;
       expect(Math.abs(area(e.cells) - area(all.filter((c) => e.cells.some((x) => x.id === c.id))))).toBeLessThan(1e-7);
@@ -73,6 +73,87 @@ const newId = () => `h${++n}`;
 const edited = (f: FabricResult, hand: HandLots, e: LotEdit): HandLots => { const r = editLots(f, hand, e, newId); if ('refused' in r) throw new Error(r.refused); return r.hand; };
 /** Total overlap between pieces of the plan. */
 const overlaps = (ps: Polygon[]) => ps.reduce((s, a, i) => s + (i + 1 < ps.length ? totalArea(intersection([a], ps.slice(i + 1))) : 0), 0);
+
+/** The pieces after an edit cover the land they did, with no piece over another and no gap, however thin. */
+function samePartition(before: readonly Cell[], e: Edit): void {
+  const after = cells(e), gone = new Set([...after.map((c) => c.id), ...((e as { gone?: string[] }).gone ?? [])]), was = before.filter((c) => gone.has(c.id)), rest = before.filter((c) => !gone.has(c.id)), all = [...rest, ...after];
+  expect(area(all)).toBeCloseTo(area(before), 6);
+  expect(area(was)).toBeCloseTo(area(after), 6);
+  for (const c of after) expect(simple(c.ring), JSON.stringify(c.ring)).toBe(true);
+  for (const [i, c] of all.entries()) for (const o of all.slice(i + 1)) expect(totalArea(intersection([cellPolygon(c)], [cellPolygon(o)]))).toBeLessThan(1e-3);
+}
+
+describe('snapping a corner or a line to another', () => {
+  // Three lots on a street along y = 0 with a leftover wedge between the second and third, and a leftover strip behind them.
+  const A = box('A', 0, 0, 12, 30), B = box('B', 12, 0, 12, 30), C = box('C', 30, 0, 12, 30);
+  const wedge: Cell = { id: 'W', typology: null, ring: [p(24, 0), p(30, 0), p(30, 30), p(24, 30)] }, strip: Cell = { id: 'S', typology: null, ring: [p(0, 30), p(42, 30), p(42, 36), p(20, 33), p(0, 34)] };
+  const all = [A, B, C, wedge, strip];
+  it('puts a corner exactly on another corner, or on a line, within reach, and leaves it where it is dropped beyond', () => {
+    expect(snapNode(all, p(24, 30), p(29.6, 29.8), 1)).toEqual({ to: p(30, 30), on: 'corner' });
+    const on = snapNode(all, p(24, 30), p(26, 34), 1);
+    expect(on.on).toBe('line');
+    expect(Math.abs((on.to.y - 33) / 3 - (on.to.x - 20) / 22)).toBeLessThan(1e-9);
+    expect(snapNode(all, p(24, 30), p(26, 31), 0.5)).toEqual({ to: p(26, 31), on: null });
+    // On the street it slides, so only corners along the street count.
+    expect(snapNode(all, p(24, 0), p(29.7, 3), 4).to).toEqual(p(30, 0));
+  });
+  it('closes a leftover piece up when its corner is put on the corner across it', () => {
+    const one = moveNode(all, p(24, 30), p(30, 30));
+    samePartition(all, one);
+    const left = cells(one).find((c) => c.id === 'W')!;
+    expect(left.ring).toHaveLength(3);
+    const now = [A, C, ...cells(one)], two = moveNode(now, p(24, 0), p(30, 0));
+    samePartition(now, two);
+    expect((two as { gone?: string[] }).gone).toEqual(['W']);
+    expect(area(cells(two).filter((c) => c.id === 'B'))).toBeCloseTo(18 * 30, 9);
+  });
+  it('moves a rear line across the leftover land behind that lot alone, and closes it up', () => {
+    const e = slideLine(B, strip, p(18, 30), p(18, 40));
+    samePartition(all, e);
+    const b = cells(e).find((c) => c.id === 'B')!;
+    expect(b.ring.every((q) => q.x >= 12 - 1e-9 && q.x <= 24 + 1e-9)).toBe(true);
+    expect(cells(e).filter((c) => !c.typology)).toHaveLength(2);
+    // Part of the way, the land left stays one piece.
+    const part = slideLine(strip, B, p(18, 30), p(18, 31));
+    samePartition(all, part);
+    expect(cells(part)).toHaveLength(2);
+    // Back into the lot, the strip gains only that lot's rear.
+    samePartition(all, slideLine(B, strip, p(18, 30), p(18, 27)));
+    expect(snapLine(B, strip, p(18, 30), p(18, 32.8), 0.5).on).toBe('corner');
+  });
+  it('puts a new corner in a line, and takes it out again', () => {
+    const e = moveNode(all, p(12, 10), p(14, 10));
+    samePartition(all, e);
+    const now = [C, wedge, strip, ...cells(e)], back = dropNode(now, p(14, 10));
+    samePartition(now, back);
+    expect(cells(back).map((c) => c.ring.length)).toEqual([4, 4]);
+    expect(refused(dropNode(all, p(12, 30)))).toBe(true);
+    expect(refused(dropNode(all, p(12, 0)))).toBe(true);
+  });
+  it('never takes a lot away, and never moves the edge of the block', () => {
+    const now = cells(moveNode([A, B], p(12, 0), p(24, 0)));
+    expect(refused(moveNode(now, p(12, 30), p(24, 30)))).toBe(true);
+    expect(refused(moveNode(all, p(42, 36), p(40, 36)))).toBe(true);
+  });
+  it('leaves no gap and no overlap, whatever is dragged and wherever it snaps (property)', async () => {
+    const spots = [p(12, 30), p(24, 30), p(30, 30), p(12, 0), p(24, 0), p(30, 0), p(12, 11), p(27, 30), p(30, 20)];
+    const thin = [A, C, ...cells(moveNode(all, p(24, 30), p(30, 30)))];
+    let drawn = 0, shut = 0;
+    await fc.assert(fc.property(fc.array(fc.tuple(fc.constantFrom(...spots), fc.double({ min: -2, max: 44, noNaN: true }), fc.double({ min: -2, max: 38, noNaN: true })), { minLength: 1, maxLength: 3 }), fc.constantFrom(0.3, 2, 8), fc.constantFrom(all, thin), (moves, near, from) => {
+      let now: Cell[] = from, k = 0;
+      for (const [at, x, y] of moves) {
+        const s = snapNode(now, at, p(x, y), near), e = moveNode(now, at, s.to);
+        if (refused(e)) continue;
+        samePartition(now, e);
+        const used = new Set([...e.cells.map((c) => c.id), ...(e.gone ?? [])]);
+        drawn++; shut += e.gone?.length ?? 0;
+        now = [...now.filter((c) => !used.has(c.id)), ...e.cells.map((c) => ({ ...c, id: c.id || `n${++k}` }))];
+      }
+    }), { numRuns: 400 });
+    expect(drawn).toBeGreaterThan(100);
+    expect(shut).toBeGreaterThan(0);
+  });
+});
 
 describe('edits on a laid-out plan', () => {
   const { q, fab } = site('rect'), cache = new LotCache();

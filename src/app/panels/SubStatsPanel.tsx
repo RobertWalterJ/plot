@@ -8,6 +8,7 @@ import { BUILD_INFO } from '../buildInfo.ts';
 import { DEFAULTS } from '../defaults.ts';
 import { landAccount } from '../landAccount.ts';
 import { planSettings } from '../planSettings.ts';
+import { homesOf } from '../yieldRun.ts';
 import { useStore } from '../store.ts';
 import type { FabricResult } from '../subdivide.ts';
 import { LimitBar } from './LimitBar.tsx';
@@ -56,10 +57,19 @@ export function LandGap() {
   );
 }
 
+/** Why the plan could not be laid out, with the likely remedy first where a street or lot type has no rule. */
+export const plainError = (e: string): string => (/^No case of rule/.test(e) ? `The plan could not be laid out: the loaded rules have nothing for one of its street or lot types. Choose another type for it, or load rules that cover it. (${e})` : `The plan could not be laid out. (${e})`);
+
+/** First in Check where the plan could not be laid out. */
+export function PlanError() {
+  const e = useStore((s) => (s.doc.mode === 'subdivision' ? s.sub.error : null));
+  return e ? <p className="note error" data-testid="plan-error">{plainError(e)}</p> : null;
+}
+
 export function SubStatsPanel() {
   const doc = useStore((s) => s.doc);
   const sub = useStore((s) => s.sub);
-  const { roads, fabric } = sub, [all, setAll] = useState(false);
+  const { roads, fabric } = sub, [all, setAll] = useState(false), homes = fabric && homesOf(fabric, roads?.metrics.siteArea ?? null);
   const byProgram = useMemo(() => areaByProgram(doc.zones), [doc.zones]);
   const label = (id: string) => planTypes(doc).find((t) => t.id === id)?.label ?? id;
   const notes = [...(roads?.notes ?? []), ...(fabric?.notes ?? []), ...(fabric?.parking.flatMap((p) => p.notes.map((n) => `${p.name}: ${n}`)) ?? [])];
@@ -69,7 +79,7 @@ export function SubStatsPanel() {
     <section className="panel stats" aria-label="Statistics">
       <h2>Results</h2>
       {sub.status === 'running' && <p className="muted" data-testid="gen-status">Laying out streets...</p>}
-      {sub.error && <p className="note error">{sub.error}</p>}
+      {sub.error && <p className="note error">{plainError(sub.error)}</p>}
       {!roads && sub.status !== 'running' && <p className="muted">Load a site to see statistics.</p>}
 
       {roads && (
@@ -84,13 +94,13 @@ export function SubStatsPanel() {
 
       {sub.fabricStatus === 'running' && <p className="muted">Laying out lots...</p>}
       {sub.fabricStatus === 'resolving' && <p className="muted" data-testid="lots-resolving">Finishing {fabric?.remnants.filter((r) => r.reason === PENDING).length ?? 0} piece(s) of leftover street land (outlined in blue). The lots shown are final unless they touch one.</p>}
-      {fabric && fabric.lots.length > 0 && (
+      {fabric && homes && fabric.lots.length > 0 && (
         <>
           <dl className="facts">
             <dt>Lots</dt><dd data-testid="stat-lots">{fabric.metrics.lots}</dd>
-            <dt>Units</dt><dd data-testid="stat-units">{fabric.metrics.units}</dd>
-            <dt>Net density</dt><dd data-testid="stat-density">{fabric.metrics.unitsPerHa.toFixed(1)} units/ha</dd>
-            {roads && <><dt>Gross density</dt><dd>{(fabric.metrics.units / (roads.metrics.siteArea / 10000)).toFixed(1)} units/ha</dd></>}
+            <dt>Units</dt><dd data-testid="stat-units">{homes.units}{homes.inBlocks > 0 ? `, ${homes.inBlocks} of them in blocks` : ''}</dd>
+            <dt>Net density</dt><dd data-testid="stat-density">{homes.net.toFixed(1)} units/ha of lots and blocks with homes</dd>
+            {homes.gross !== null && <><dt>Gross density</dt><dd data-testid="stat-gross">{homes.gross.toFixed(1)} units/ha of the whole site</dd></>}
             <dt>Lots needing relief</dt><dd>{fabric.metrics.relief}</dd>
             {!!fabric.traffic?.streets.length && <><dt>Busiest street</dt><dd data-testid="stat-traffic">about {Math.round(Math.max(...fabric.traffic.streets.map((s) => s.volume)) / 50) * 50} vehicles a day, estimated from homes only</dd></>}
             {!!fabric.traffic?.cutOff && <><dt>Homes with no way out</dt><dd data-testid="stat-cutoff">{fabric.traffic.cutOff}</dd></>}

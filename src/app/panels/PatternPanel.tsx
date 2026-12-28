@@ -5,6 +5,7 @@ import { houseStyleOf, patchPrinciples } from '../pattern.ts';
 import { loadCombined, roadClasses } from '../rulesets.ts';
 import type { CircleKey } from '../../principles/streetSection.ts';
 import { useStore } from '../store.ts';
+import { More } from './More.tsx';
 
 const SHORT: Record<string, string> = { conventional: 'Conventional', compact: 'Compact', cluster: 'Cluster', tod: 'TOD', curvilinear: 'Curvilinear', crescent: 'Crescent' };
 
@@ -15,14 +16,14 @@ export function PatternChips() {
   const preset = pattern ? findPattern(pattern) : undefined;
   return (
     <div data-testid="pattern-panel">
-      <div className="chips" role="group" aria-label="Pattern preset">
+      <div className="chips" role="group" aria-label="Neighbourhood type">
         {PATTERN_PRESETS.map((p) => (
           <button key={p.id} aria-pressed={pattern === p.id} className={pattern === p.id ? 'on' : ''} onClick={() => st().applyPatternPreset(p.id)} data-testid={`pattern-chip-${p.id}`} title={p.description}>
             {SHORT[p.id] ?? p.label}
           </button>
         ))}
       </div>
-      {preset ? <p className="muted small">{preset.description} Values are design defaults, all editable.</p> : <p className="muted small">Pick a pattern to set the mix, block length and principles in one step.</p>}
+      <p className="muted small">{preset ? preset.description : 'Sets the housing mix, block length and open space in one step.'}</p>
     </div>
   );
 }
@@ -48,36 +49,44 @@ export function HouseStyles() {
   );
 }
 
-/** Curved patterns propose a collector with crescents and courts, or crescent loops off a street. */
+/** How the streets are laid out, for every neighbourhood type: a pattern, the button, and the finer choices behind it (SPEC 6.1). */
 export function PatternCurves() {
   const doc = useStore((s) => s.doc);
   const message = useStore((s) => s.message);
   const ground = useStore((s) => !!s.terrain.result);
   const st = useStore.getState;
   const preset = doc.principles.pattern ? findPattern(doc.principles.pattern) : undefined;
-  if (!preset?.curve) return null;
-  const crescent = preset.streets.kind === 'crescent';
+  const crescent = preset?.streets.kind === 'crescent', from = preset?.curve ? preset.id : 'curvilinear';
   const { style, slope, lead } = doc.principles.layout;
   return (
     <>
     {!crescent && (
-      <div className="chips" role="group" aria-label="Street layout" data-testid="layout-style">
+      <div className="chips" role="group" aria-label="Street pattern" data-testid="layout-style">
         {LAYOUT_STYLES.map((x) => (
           <button key={x.id} aria-pressed={style === x.id} className={style === x.id ? 'on' : ''} onClick={() => st().setLayoutStyle(x.id)} data-testid={`layout-style-${x.id}`} title={x.title}>{x.label}</button>
         ))}
       </div>
     )}
-    {!crescent && style === 'hierarchy' && (
+    <div data-testid="pattern-curves">
+    <div className="row">
+      <button disabled={doc.boundary.length < 3} onClick={() => st().proposeCurvedStreets(from, 'replace')} data-testid="curves-propose">{crescent ? 'Add crescents' : 'Propose streets'}</button>
+      {!crescent && doc.streets.length > 0 && <button onClick={() => st().proposeCurvedStreets(from, 'add')} data-testid="curves-add">Add around existing streets</button>}
+    </div>
+    <LayoutNotes text={message} />
+    </div>
+    {!crescent && style !== 'grid' && <TurningCircle />}
+    {!crescent && (style === 'hierarchy' || ground) && <More id="layout-streets" label="Street options">
+    {style === 'hierarchy' && (
       <div data-testid="lead-choice">
-        <p className="muted small">Lay the streets out from:</p>
-        <div className="seg" role="group" aria-label="Lay the streets out from">
+        <p className="muted small">Start the loops from:</p>
+        <div className="seg" role="group" aria-label="Start the loops from">
           {LEADS.map((x) => (
             <button key={x.id} aria-pressed={lead === x.id} className={lead === x.id ? 'on' : ''} onClick={() => st().setLayoutStyle(style, undefined, x.id)} data-testid={`lead-${x.id}`} title={x.title}>{x.label}</button>
           ))}
         </div>
       </div>
     )}
-    {!crescent && ground && (
+    {ground && (
       <div data-testid="slope-choice">
         <p className="muted small">On sloping ground, streets should:</p>
         <div className="seg" role="group" aria-label="On sloping ground">
@@ -87,28 +96,36 @@ export function PatternCurves() {
         </div>
       </div>
     )}
-    {!crescent && style !== 'grid' && <TurningCircle />}
-    <div className="row" data-testid="pattern-curves">
-      <button disabled={doc.boundary.length < 3} onClick={() => st().proposeCurvedStreets(preset.id, 'replace')} data-testid="curves-propose">{crescent ? 'Add crescents' : 'Propose streets'}</button>
-      {!crescent && doc.streets.length > 0 && <button onClick={() => st().proposeCurvedStreets(preset.id, 'add')} data-testid="curves-add">Add around existing streets</button>}
-      {message && <span className="muted small">{message}</span>}
-    </div>
+    </More>}
     </>
+  );
+}
+
+const PROBLEM = /could not|did not fit|cannot|needs a decision|^no /i;
+/** What the last proposal has to say: what it could not do, in full, and why it did the rest only when asked. */
+export function LayoutNotes({ text }: { text: string }) {
+  const notes = text.split('\n').map((x) => x.trim()).filter(Boolean), look = notes.filter((x) => PROBLEM.test(x)), rest = notes.filter((x) => !look.includes(x));
+  if (!notes.length) return null;
+  return (
+    <div data-testid="layout-notes">
+      {look.length > 0 && <ul className="review">{look.map((x, i) => <li key={i} data-ok="0">{x}</li>)}</ul>}
+      {rest.length === 1 && !look.length ? <p className="muted small">{rest[0]}</p> : rest.length > 0 && <details className="quiet"><summary>Why Plot laid it out this way ({rest.length})</summary>{rest.map((x, i) => <p key={i} className="muted small">{x}</p>)}</details>}
+    </div>
   );
 }
 
 /** Where loops and courts are laid out from (SPEC 6.22). */
 const LEADS: { id: 'best' | 'edges' | 'main'; label: string; title: string }[] = [
-  { id: 'best', label: 'Better of both', title: 'Lay the streets out both ways and keep the better one. A note says which, and why.' },
+  { id: 'best', label: 'Let Plot choose', title: 'Lay the streets out both ways and keep the better one. A note says which, and why.' },
   { id: 'edges', label: 'Site edges', title: 'A street one lot depth in from the edges and from land kept open, with the others two lot depths apart. Streets curve at corners and where an edge bends.' },
   { id: 'main', label: 'Main street', title: 'A main street between the access points first, then loops off it, then courts for what is left.' },
 ];
 
-/** The street layout styles (SPEC 6.1): one segmented control in the Pattern section. */
+/** The street layout styles (SPEC 6.1): one control in the Street pattern section. */
 const LAYOUT_STYLES: { id: 'hierarchy' | 'grid' | 'cluster'; label: string; title: string }[] = [
   { id: 'hierarchy', label: 'Loops and courts', title: 'Streets one row of lots in from the edges, or loops and courts off a main street, whichever suits the site better. You can ask for one of them.' },
   { id: 'grid', label: 'Grid', title: 'Streets parallel to each other, two lot depths apart, that curve with the long side of the site where it bends.' },
-  { id: 'cluster', label: 'Cluster', title: 'Loops and courts around central greens and a landscape edge: more common open space, every park on a street.' },
+  { id: 'cluster', label: 'Around greens', title: 'Loops and courts around central greens and a landscape edge: more common open space, every park on a street.' },
 ];
 
 /** Asks for the size of the turning circle at the end of a cul-de-sac where the municipality's standards give none. Never filled in by Plot. */

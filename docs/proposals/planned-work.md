@@ -19,6 +19,21 @@ Set in December 2026 after reading every request, review and source document aga
 
 Every stage keeps the existing street styles, lot generation, checks and engineering tools.
 
+### Next, in short rounds (proposed 2026-12-28)
+
+The table above still gives the whole order. These rounds come first, because the integration audit (docs/proposals/integration-audit.md) found the gaps between engines to matter more now than the engines themselves. Each round has one part a planner sees and one part of the engine, and is tested on a real workflow.
+
+| Round | What a planner gets | Engine work beside it | Done when |
+|---|---|---|---|
+| 1. A plan that is safe to work on (begun) | Project files, checks that lead to the place, unresolved land by cause, one count of homes, corner snapping | Sharp points in streets opened | Built 2026-12-28 |
+| 2. Late findings come back | A steep street offers a new line, needed storage offers a pond size, traffic offers a street class. Each is a suggestion to accept | A confirmed way in holds only the way in, so the street inside can move (open issue 5) | Each finding in Analyse has an action on the plan |
+| 3. Alternatives worth comparing | Ask for two or three plans that differ on purpose, each saying what it favours, side by side | Mix shares balanced after an edit, blocks shared among processors | Three alternatives on a large site can be judged on one screen, with none hidden |
+| 4. Editing whole rows | Share widths out along a row, move a row's depth, line up a boundary, combine several lots | Pond and fixed blocks lined up with rows (open issues 4 and 6) | An awkward block can be put right by hand in a few minutes |
+| 5. Conservation subdivision | Start from the land to keep, then homes, then streets, then lots, with conventional yield beside it | Lots read slope; connected open space measured | One plan drawn this way and one conventional plan on the same site, compared |
+| 6. Phases and change over time | Homes, land and services by phase; blocks that can change use later | Phases in yield and data files; infill patterns | A first phase works without the rest |
+
+Mathematical optimization follows round 3, once the measures and alternatives it would search are trusted. It needs no new library until then.
+
 ## Capabilities to restore and hold
 
 Measured in December 2026 by running the same public test sites through earlier versions and today's. The lots cut on a given set of streets are the same as at the best earlier version. The street layouts were not, and two causes were found and put right on 2026-12-27. A few layouts are now held to ranges (`test/app/reference-cases.test.ts`).
@@ -121,10 +136,10 @@ The strips, the land beside fixed blocks, the blocks too deep for two rows and t
 | Open | Next |
 |---|---|
 | A fixed street and block, curvilinear: 0.40 ha undecided, where 0.20 ha was. Rows south of the block do not fit the land left there. | Fit the rows to the block, or offer the block that land. |
-| Wide site: a band 20 m deep stays north of the kept land, and some lots beside the pond are poor shapes. | The band needs the confirmed way in to move about 12 to 14 m: the person's decision. Say so on the plan. |
+| Wide site: a band 20 m deep stays north of the kept land, and some lots beside the pond are poor shapes. | The way in can stay. Moving only the street inside by 12 m takes the band from 0.63 to 0.22 ha (docs/proposals/open-issues.md). Offer that move. |
 | Strip beside kept land at a corner, 0.32 ha | One row of lots does not fit there. A street edge or a path beside the kept land may. |
 | Thin strip between a walkway and lots, rear lanes on | Look at how lanes are set in a block |
-| A 12.7 ha site with a fixed street, a fixed block and rear lanes: 0.46 ha undecided, and two streets that run together at a sharp point | Find out why the first layout draws the point, before fitting |
+| A 12.7 ha site with a fixed street, a fixed block and rear lanes: the sharp point is gone (SPEC 6.24), 0.39 ha is undecided | Cases 2 to 4 in docs/proposals/open-issues.md |
 | A street that mends a junction but takes land from the rows is not moved | Show it as a choice |
 
 **What the tests hold.** Three kinds, changed for different reasons only.
@@ -137,7 +152,7 @@ The strips, the land beside fixed blocks, the blocks too deep for two rows and t
 
 This round changed no limit of the first two kinds. Tests that read a leftover's use now read what it could be, and tests on moving a block along a main street now name that suggestion, because a block may be offered the thin land beside it as well.
 
-**What Plot turns into another use by itself.** Leftover land became small parks, parkettes, walkways and landscape, and counted as parkland and on the draft plan. It no longer does. What remains, on purpose: corner points under 30 m2 by a fixed block become landscape; strips behind lots join the open land they touch, never land a person fixed; leftover land joins a block Plot placed, within the size asked for; and the cluster style, where chosen, makes its own open space.
+**What Plot turns into another use by itself.** Leftover land became small parks, parkettes, walkways and landscape, and counted as parkland and on the draft plan. It no longer does. Corner points under 30 m2 by a fixed block are undecided too, with landscape offered. What remains, on purpose: strips behind lots join the open land they touch, never land a person fixed; leftover land joins a block Plot placed, within the size asked for; and the cluster style, where chosen, makes its own open space.
 
 **Where the time goes** (profile of one 22 ha plan, streets and lots, 58 s with other work running):
 

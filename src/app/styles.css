@@ -335,6 +335,7 @@ fieldset.newform { max-width: 520px; }
 .verdict { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 8px; }
 .ledger li { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
 .ledger .sub { grid-column: 1; }
+.ledger .picks { display: flex; flex-wrap: wrap; gap: 4px 12px; grid-column: 1 / -1; }
 .ledger .acts { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 4px; }
 .ledger .acts button { padding: 2px 8px; font-size: 11px; }
 

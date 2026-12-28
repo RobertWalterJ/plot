@@ -355,7 +355,7 @@ export const BAND_CELL = 20;
 /** A block with no land left to settle takes about this share of the time of one with some: for sharing blocks out evenly, a search setting. */
 const QUICK_BLOCK = 0.1;
 /** Largest gap between achieved and target mix share, percentage points (design default). */
-const MIX_GAP = designDefault('design.quality.mixGap');
+export const MIX_GAP = designDefault('design.quality.mixGap');
 /** A line between two cells too far off square is turned square this many shortest edges past the corner: a geometric setting. */
 const PIVOT_EDGES = 2;
 /** The angle between two lines, whichever way they run (the units of `turnBetween`). */

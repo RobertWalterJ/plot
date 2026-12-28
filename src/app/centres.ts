@@ -123,14 +123,28 @@ export function edgeOf(p: Polygon): Pt[] {
   return o.flatMap((a, i) => { const b = o[(i + 1) % o.length]!, n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / gap)); return Array.from({ length: n }, (_, k) => ({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n })); });
 }
 
+/** The share of homes whose walk to the nearest of some points is within a distance (m). */
+function shareNear(graph: Graph, homes: readonly { at: Pt; units: number }[], targets: readonly Pt[], walk: number): number {
+  const best = homes.map(() => Infinity), at = homes.map((h) => h.at), total = homes.reduce((s, h) => s + h.units, 0);
+  for (const t of targets) walkDistances(graph, t, at).forEach((d, i) => { if (d < best[i]!) best[i] = d; });
+  return homes.reduce((s, h, i) => s + (best[i]! <= walk ? h.units : 0), 0) / total;
+}
+const parkEdges = (f: Pick<FabricResult, 'remnants' | 'openSpace'>): Pt[] => [...f.remnants.filter((r) => r.use === 'park').map((r) => r.polygon), ...f.openSpace].flatMap(edgeOf);
+
+/** The share of homes within the walk of a park, along streets and paths. None where there are no homes or no streets to walk; zero where there is no park. */
+export function shareNearPark(doc: Pick<Doc, 'streets' | 'principles'>, fabric: CentresFabric & Pick<FabricResult, 'remnants' | 'openSpace'>): number | null {
+  const homes = homePoints(fabric);
+  return !homes.some((h) => h.units > 0) || !doc.streets.length ? null : shareNear(networkOf(doc, fabric), homes, parkEdges(fabric), neighbourhoodRule('walk').value);
+}
+
 /** How the plan walks: measures only, each with its own limit where one was found. */
 export function walkScore(doc: Pick<Doc, 'streets' | 'principles'>, fabric: CentresFabric & Pick<FabricResult, 'remnants' | 'openSpace'>, courts: readonly { centre: Pt; radius: number }[], centres: PlanCentres | null): WalkRow[] {
   const homes = homePoints(fabric), total = homes.reduce((s, h) => s + h.units, 0);
   if (!total || !doc.streets.length) return [];
   const graph = centres?.graph ?? networkOf(doc, fabric), walk = neighbourhoodRule('walk').value, at = homes.map((h) => h.at);
-  const near = (targets: readonly Pt[]) => { const best = homes.map(() => Infinity); for (const t of targets) walkDistances(graph, t, at).forEach((d, i) => { if (d < best[i]!) best[i] = d; }); return homes.reduce((s, h, i) => s + (best[i]! <= walk ? h.units : 0), 0) / total; };
+  const near = (targets: readonly Pt[]) => shareNear(graph, homes, targets, walk);
   const placed = fabric.placed ?? [], of = (use: (u: string) => boolean) => placed.filter((b) => use(b.use)).flatMap((b) => edgeOf(b.polygon));
-  const parks = [...fabric.remnants.filter((r) => r.use === 'park').map((r) => r.polygon), ...fabric.openSpace].flatMap(edgeOf), station = doc.principles.tod.station;
+  const parks = parkEdges(fabric), station = doc.principles.tod.station;
   const row = (id: string, label: string, targets: readonly Pt[], none: string): WalkRow => (targets.length ? { id, label, value: pct(near(targets)), ok: null } : { id, label, value: none, ok: null });
   const rows: WalkRow[] = [];
   if (centres?.centres.length) rows.push({ id: 'centre', label: 'A centre', value: pct(centres.share), ok: centres.share >= centres.goal, note: `Goal ${pct(centres.goal)}.` });

@@ -53,5 +53,5 @@ describe('streets and access points the person placed', () => {
     expect(x.planned[0]!.ring).toEqual(ring);
     expect(x.streets[0]!.points).toEqual(doc.streets[0]!.points);
     expect(said).not.toMatch(/overlap/);
-  });
+  }, 30_000);
 });

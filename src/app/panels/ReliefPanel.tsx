@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { walk } from '../../core/zones.ts';
 import { buildReliefSchedule, reliefScheduleCsv, type ReliefEntry, type ReliefThresholds } from '../../rules/index.ts';
 import { removeReliefRule, setReliefDefault, setReliefRule } from '../docmodel.ts';
+import { jumpTo } from '../jump.ts';
+import { streetRef, withStreetNames } from '../streetFaults.ts';
 import { useStore } from '../store.ts';
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : (Math.round(n * 100) / 100).toString());
@@ -48,7 +50,7 @@ export function ReliefPanel() {
     const mi = fabric?.massings.findIndex((m) => m.id === e.geometryRef) ?? -1;
     if (lot) select({ lot: lot.id, zone: lot.blockId });
     else if (mi >= 0) select({ massing: mi, zone: fabric!.massings[mi]!.blockId });
-    else if (doc.zones.children.some((c) => c.id === e.geometryRef)) select({ zone: e.geometryRef });
+    else jumpTo([e.geometryRef]);
   };
   const list = (title: string, items: ReliefEntry[], testid: string) => (
     <>
@@ -59,8 +61,8 @@ export function ReliefPanel() {
           const ap = fabric?.massings.find((m) => m.id === e.geometryRef);
           return (
             <li key={i}>
-              <button className="link" onClick={() => pick(e)} data-testid="relief-entry">{lot ? `Lot ${lot.number}` : ap ? `Apartments ${ap.id}` : e.geometryRef}</button>
-              <span className="small">{e.title}, {e.citation.clause}: needs {fmt(e.required)}, has {fmt(e.provided)} ({fmt(e.delta)}{e.deltaPercent === null ? '' : `, ${e.deltaPercent.toFixed(1)}%`}){lot?.accepted ? `. Accepted ${lot.accepted}` : ''}</span>
+              <button className="link" onClick={() => pick(e)} data-testid="relief-entry">{lot ? `Lot ${lot.number}` : ap ? `Apartments ${ap.id}` : streetRef(e.geometryRef, doc.streets) ?? e.geometryRef}</button>
+              <span className="small">{withStreetNames(e.title, doc.streets)}, {e.citation.clause}: needs {fmt(e.required)}, has {fmt(e.provided)} ({fmt(e.delta)}{e.deltaPercent === null ? '' : `, ${e.deltaPercent.toFixed(1)}%`}){lot?.accepted ? `. Accepted ${lot.accepted}` : ''}</span>
             </li>
           );
         })}

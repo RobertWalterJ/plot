@@ -23,18 +23,19 @@ import { PhasesPanel } from './PhasesPanel.tsx';
 import { PointsPanel } from './PointsPanel.tsx';
 import { CentresPanel } from './CentresPanel.tsx';
 import { ParksPanel } from './ParksPanel.tsx';
+import { openProjectFile, saveProject } from '../projectActions.ts';
 import { HouseStyles, PatternChips, PatternCurves, PatternGrid } from './PatternPanel.tsx';
 import { PrinciplesPanel } from './PrinciplesPanel.tsx';
 import { ReliefPanel } from './ReliefPanel.tsx';
 import { SitePanel } from './SitePanel.tsx';
 import { StatsPanel } from './StatsPanel.tsx';
 import { NewStreetClass, StreetsPanel } from './StreetsPanel.tsx';
-import { LandGap, MixGap, SubStatsPanel } from './SubStatsPanel.tsx';
+import { LandGap, MixGap, PlanError, SubStatsPanel } from './SubStatsPanel.tsx';
 import { ZonePanel } from './ZonePanel.tsx';
 import type { StatId } from '../why.ts';
 import { stepSummaries } from '../steps.ts';
 import { LedgerPanel } from './LedgerPanel.tsx';
-import { ToFixPanel } from './ToFixPanel.tsx';
+import { StreetFaultsPanel, ToFixPanel } from './ToFixPanel.tsx';
 import { MapToggle } from './GisPanels.tsx';
 import { GradingCheck, GradingOptions } from './GradingPanels.tsx';
 import { LidPanel } from './LidPanel.tsx';
@@ -46,7 +47,7 @@ import { planCentres, walkScore } from '../centres.ts';
 import { planParks } from '../parksPlan.ts';
 import { LAND_LABELS, landFill, pathFill, pavementFill } from '../drawSub.ts';
 import { colours } from '../theme.ts';
-import { undecidedHomes } from '../yieldRun.ts';
+import { homesOf, undecidedHomes } from '../yieldRun.ts';
 import { partialText } from '../../yield/index.ts';
 import { RIRO_ONLY_NOTE, riroOnly, SINGLE_ACCESS_NOTE, singleAccess } from '../access.ts';
 
@@ -132,9 +133,11 @@ export function Tools() {
       {(canUndo || canRedo) && <button className="icon" onClick={() => st().undo()} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl+Z)" data-testid="undo-btn">{'\u21B6'}</button>}
       {(canUndo || canRedo) && <button className="icon" onClick={() => st().redo()} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl+Shift+Z)" data-testid="redo-btn">{'\u21B7'}</button>}
       <button onClick={() => setPalette(true)} title="Command palette (Ctrl+K)" data-testid="palette-btn">Ctrl K</button>
-      <button className="icon" aria-haspopup="menu" aria-expanded={open} aria-label="More: fit, theme, shortcuts, about" onClick={() => setMenu(!open)} data-testid="menu-btn">{'\u22EF'}</button>
+      <button className="icon" aria-haspopup="menu" aria-expanded={open} aria-label="More: save, open, fit, theme, shortcuts, about" onClick={() => setMenu(!open)} data-testid="menu-btn">{'\u22EF'}</button>
       {open && (
         <div className="menu pop" role="menu" data-testid="menu" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(false); } }}>
+          {item('Save project to a file', saveProject, 'project-save')}
+          {item('Open a project file', openProjectFile, 'project-open')}
           {item('Fit the plan', () => useUi.getState().fitPlan(), 'fit-btn', 'F')}
           {useStore.getState().doc.boundary.length >= 3 && item('Measure', () => useUi.getState().setMeasure(newMeasure()), 'measure-btn', 'M')}
           {item(dark ? 'Light theme' : 'Dark theme', () => setTheme(dark ? 'light' : 'dark'), 'theme-toggle')}
@@ -246,7 +249,8 @@ export function LayoutCard() {
           {mode === 'parking' ? <ParamsPanel /> : (
             <>
               <StreetsPanel />
-              <section className="panel" aria-label="Pattern"><h2>Pattern</h2><PatternChips /><PatternCurves /></section>
+              <section className="panel" aria-label="Neighbourhood type"><h2>Neighbourhood type</h2><PatternChips /></section>
+              <section className="panel" aria-label="Street pattern"><h2>Street pattern</h2><PatternCurves /></section>
               <CentresPanel />
               <ParksPanel />
               <PointsPanel />
@@ -273,12 +277,12 @@ export function LayoutCard() {
   );
 }
 
-/** Homes on the lots and in the blocks placed for the block list, and their density over the same land. */
+/** Homes on the lots and in the blocks placed for the block list, and their net density. */
 const homesIn = (f: FabricResult) => {
-  const units = f.metrics.units + (f.placed ?? []).reduce((s, b) => s + b.homes, 0);
+  const { units, net } = homesOf(f, null);
   // A block whose homes are not decided makes these the figures for the rest of the plan.
-  const open = undecidedHomes(f), more = open.length ? ' +' : '', perHa = f.metrics.lotBlockArea ? units / (f.metrics.lotBlockArea / 10000) : 0;
-  return { units: `${units}${more}`, perHa: `${perHa.toFixed(1)}${more}`, partial: partialText(open) };
+  const open = undecidedHomes(f), more = open.length ? ' +' : '';
+  return { units: `${units}${more}`, perHa: net.toFixed(1), partial: partialText(open) };
 };
 
 /** The figures the strip shows, each with its Why. The strip itself is plain text. */
@@ -289,7 +293,7 @@ function FigureRows() {
   const setWhy = useUi((s) => s.setWhy);
   const rows: [string, string | number, StatId][] = mode === 'subdivision'
     ? (fabric ? [
-      ['Lots', fabric.metrics.lots, 'lots'], ['Units', homesIn(fabric).units, 'units'], ['Units/ha', homesIn(fabric).perHa, 'density'],
+      ['Lots', fabric.metrics.lots, 'lots'], ['Units', homesIn(fabric).units, 'units'], ['Units per net ha', homesIn(fabric).perHa, 'density'],
       ...(fabric.parking.length > 0 ? [['Stalls', fabric.stalls, 'stalls'] as [string, number, StatId]] : []), ['Relief', fabric.metrics.relief, 'relief'],
     ] : [])
     : (layout ? [
@@ -418,6 +422,8 @@ function CheckBody() {
   return (
     <>
       <LedgerPanel />
+      <PlanError />
+      <StreetFaultsPanel />
       <ToFixPanel />
       <UnsettledNote />
       <KeptCheck />
@@ -550,6 +556,8 @@ export function ResultsStrip({ inline = false }: { inline?: boolean }) {
   // Lots of blocks the running layout has finished and drawn so far (SPEC Phase 14).
   const progress = useStore((s) => s.sub.progress?.length ?? 0);
   const laying = useStore((s) => s.laying);
+  // Plot says so where it could not lay the plan out: a blank drawing with no reason reads as a plan still to come.
+  const failed = useStore((s) => s.sub.error);
   const layout = useStore((s) => s.gen.result?.options[s.optionIndex]);
   const genBusy = useStore((s) => s.gen.status === 'running');
   const setStep = useUi((s) => s.setStep);
@@ -560,16 +568,17 @@ export function ResultsStrip({ inline = false }: { inline?: boolean }) {
   const cls = `strip machine${inline ? ' inline' : ''}`;
 
   if (mode === 'subdivision') {
-    if (!fabric) return laying ? <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale="1">{cell('Streets', 'Drawing', 'strip-laying')}</div> : null;
+    if (!fabric) return laying ? <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale="1">{cell('Streets', 'Drawing', 'strip-laying')}</div> : failed ? <div className={cls} role="alert" data-testid="plan-failed">{cell('Plan', 'Could not be laid out', 'strip-failed')}{more}</div> : null;
     const m = fabric.metrics;
     return (
       <div className={cls} role="group" aria-label="Results" data-testid="results-strip" data-stale={stale || laying ? '1' : '0'} data-resolving={resolving ? '1' : '0'} data-progress={progress} data-gate-faults={fabric.validity?.filter((f) => !f.review).length ?? 0} data-leftover-faults={fabric.validity?.filter((f) => !f.review && !SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-shape-faults={fabric.validity?.filter((f) => !f.review && SHAPE_FAULTS.includes(f.kind)).length ?? 0} data-review-lots={fabric.lots.filter((l) => l.review).length}>
         {cell('Lots', m.lots, 'strip-lots')}
         {cell('Units', homesIn(fabric).units, 'strip-units')}
-        {cell('Units/ha', homesIn(fabric).perHa, 'strip-density')}
+        {cell('Units/net ha', homesIn(fabric).perHa, 'strip-density')}
         {fabric.parking.length > 0 && cell('Stalls', fabric.stalls, 'strip-stalls')}
         {cell('Relief', m.relief, 'strip-relief')}
         {laying && cell('Streets', 'Drawing', 'strip-laying')}
+        {failed && !laying && cell('Last change', 'Could not be laid out', 'strip-failed')}
         {resolving && cell('Still dividing', `${fabric.remnants.filter((r) => r.reason === PENDING).length} pieces`, 'strip-pending')}
         {more}
       </div>

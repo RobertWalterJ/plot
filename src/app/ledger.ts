@@ -53,11 +53,12 @@ export type Target =
   | { kind: 'lot'; id: string; points: Pt[] }
   | { kind: 'massing'; index: number; blockId: string; points: Pt[] }
   | { kind: 'stall'; id: string; points: Pt[] }
-  | { kind: 'block'; id: string; points: Pt[] };
+  | { kind: 'block'; id: string; points: Pt[] }
+  | { kind: 'street'; id: string; points: Pt[] };
 
 const ptsOf = (p: Polygon) => p.outer;
 
-export function targetFor(ref: string, fabric: FabricResult | undefined, layout: ParkingLayout | null | undefined, blocks: readonly { id: string; geometry: Polygon }[]): Target | null {
+export function targetFor(ref: string, fabric: FabricResult | undefined, layout: ParkingLayout | null | undefined, blocks: readonly { id: string; geometry: Polygon }[], streets: readonly { id: string; points: readonly Pt[] }[] = []): Target | null {
   const lot = fabric?.lots.find((l) => l.id === ref);
   if (lot) return { kind: 'lot', id: lot.id, points: ptsOf(lot.polygon) };
   const mi = fabric?.massings.findIndex((m) => m.id === ref) ?? -1;
@@ -66,6 +67,9 @@ export function targetFor(ref: string, fabric: FabricResult | undefined, layout:
   if (stall) return { kind: 'stall', id: stall.id, points: stall.ring };
   const block = blocks.find((b) => b.id === ref);
   if (block) return { kind: 'block', id: block.id, points: ptsOf(block.geometry) };
+  // A street, or one side of a block, named by its block and the street it faces.
+  const street = streets.find((s) => ref.split('+').includes(s.id) || ref.endsWith(`:${s.id}`));
+  if (street) return { kind: 'street', id: street.id, points: [...street.points] };
   return null;
 }
 

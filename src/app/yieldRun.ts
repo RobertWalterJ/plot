@@ -52,6 +52,23 @@ const sumArea = (ps: readonly Polygon[]) => ps.reduce((s, p) => s + polygonArea(
 /** Blocks whose number of homes is not decided, with their land. */
 export const undecidedHomes = (fabric: Pick<FabricResult, 'placed'>): { label: string; areaM2: number }[] => (fabric.placed ?? []).filter((b) => b.homesOpen || LATER_USES.includes(b.use)).map((b) => ({ label: b.label, areaM2: polygonArea(b.polygon) }));
 
+/** Homes blocks with their homes, and the land that holds homes: lots, apartment blocks and blocks placed for homes. */
+export function residentialLand(fabric: Pick<FabricResult, 'lots' | 'massings' | 'placed'>): { lots: number; blocks: number } {
+  const apartments = new Map(fabric.massings.map((m) => [m.blockId, m.polygon]));
+  return { lots: fabric.lots.reduce((a, l) => a + l.area, 0), blocks: sumArea([...apartments.values(), ...(fabric.placed ?? []).filter((b) => b.homes > 0).map((b) => b.polygon)]) };
+}
+
+export interface HomesFigures { units: number; onLots: number; apartments: number; inBlocks: number; netHa: number; net: number; gross: number | null }
+/**
+ * The plan's homes and both densities, the same wherever they are shown (SPEC 24.1). Net is over the lots and the blocks that
+ * hold homes; gross is over the whole site. Streets, parks, ponds and land with no lot are in gross only.
+ */
+export function homesOf(fabric: Pick<FabricResult, 'lots' | 'massings' | 'placed'>, siteM2: number | null): HomesFigures {
+  const onLots = fabric.lots.reduce((s, l) => s + l.units, 0), apartments = fabric.massings.reduce((s, m) => s + m.units, 0), inBlocks = (fabric.placed ?? []).reduce((s, b) => s + b.homes, 0);
+  const units = onLots + apartments + inBlocks, land = residentialLand(fabric), netHa = (land.lots + land.blocks) / 10000;
+  return { units, onLots, apartments, inBlocks, netHa, net: netHa > 0 ? units / netHa : 0, gross: siteM2 ? units / (siteM2 / 10000) : null };
+}
+
 /** The yield of the layout as it stands: land budget from the generated blocks, units from the lots and apartments. Null with no lots or apartments. */
 export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric: FabricResult): YieldResult | null {
   // Blocks placed for the block list add their homes, shops and land.
@@ -77,9 +94,7 @@ export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric
   for (const t of s.takeouts) takeouts.push({ kind: t.kind, percentOfGross: t.percent });
 
   const parkingArea = fabric.parking.reduce((a, p) => a + (blocks.find((b) => b.id === p.blockId) ? polygonArea(blocks.find((b) => b.id === p.blockId)!.geometry) : 0), 0);
-  const aptBlocks = new Map<string, Polygon>();
-  for (const m of fabric.massings) aptBlocks.set(m.blockId, m.polygon);
-  const residential = fabric.lots.reduce((a, l) => a + l.area, 0) + sumArea([...aptBlocks.values()]) + sumArea(homeBlocks.map((b) => b.polygon));
+  const land = residentialLand(fabric), residential = land.lots + land.blocks;
 
   const typ = new Map(planTypes(doc).map((t) => [t.id, t]));
   const rows: UnitMixRow[] = [];

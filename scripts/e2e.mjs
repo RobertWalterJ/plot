@@ -1492,17 +1492,51 @@ try {
       const into = doc.streets.flatMap((s) => s.points.slice(1).flatMap((q, i) => Array.from({ length: 41 }, (_, k) => ({ x: s.points[i].x + ((q.x - s.points[i].x) * k) / 40, y: s.points[i].y + ((q.y - s.points[i].y) * k) / 40 })))).filter((q) => q.x > 60.1 && q.x < 139.9 && q.y > 130.1 && q.y < 189.9);
       check(into.length === 0, 'no street runs over the fixed block');
       if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${SHOTS}/fixed-with-lanes.png` });
-      const parks = doc.planned.filter((b) => b.use === 'park').length;
+      check(doc.planned.filter((b) => b.use === 'park').length === 1, 'only the park asked for is on the list');
+      check(errs.length === 0, `no console errors round fixed items ${errs.join(' | ')}`);
+      await ctx.close();
+    }
+    // A street type the loaded rules do not cover: Plot says the plan could not be laid out, and why.
+    {
+      const { ctx, pg } = await withProject([{ id: 'a0', at: { x: 0, y: 160 }, externalClass: 'collector', movement: 'full' }], { boundary: [[0, 0], [400, 0], [400, 220], [0, 220]].map(([x, y]) => ({ x, y })), streets: [{ id: 'u1', points: [{ x: 0, y: 160 }, { x: 300, y: 160 }], roadClass: 'no-such-class', keep: true }] });
+      await pg.getByTestId('plan-failed').waitFor({ timeout: 30000 });
+      await pg.getByTestId('strip-open-check').click();
+      check(/rules have nothing for one of its street/.test(await pg.getByTestId('plan-error').textContent()), 'a plan that cannot be laid out says so, with the reason');
+      await ctx.close();
+    }
+    // Two streets the person fixed that run together at a point: Plot leaves them, and the tip between them is the person's to decide.
+    {
+      const wedge = [
+        [[[190, 0], [190, 110], [260, 190], [400, 215]], 'major-local', 90],
+        [[[125.1, 198.2], [125.1, 282.9]], 'major-local', 0],
+        [[[110.9, 57.3], [110.9, 77.5], [112.3, 98.2], [114.2, 106.9]], 'minor-local', 40],
+        [[[114.2, 106.9], [116.0, 115.7], [111.0, 121.8], [51.8, 121.8], [51.8, 198.2], [148.2, 198.2], [148.2, 190.1], [153.6, 188.1], [170.2, 207.0]], 'minor-local', 7.75],
+        [[[170.2, 207.0], [186.7, 225.9], [202.2, 239.7], [219.4, 251.6], [237.6, 261.2], [257.0, 268.5], [276.0, 273.2], [288.6, 275.4]], 'minor-local', 40],
+        [[[288.6, 275.4], [301.1, 277.6], [301.3, 280.9], [297.9, 281.9]], 'minor-local', 7.75],
+        [[[297.9, 281.9], [294.6, 282.9], [165.8, 282.9]], 'minor-local', 40],
+        [[[165.8, 282.9], [125.1, 282.9]], 'minor-local', 7.75],
+        [[[125.1, 282.9], [37.0, 282.9], [37.0, 37.0], [110.9, 37.0], [110.9, 57.3]], 'major-local', 7.75],
+        [[[190, 40], [148, 40], [110.9, 44.6]], 'major-local', 40],
+        [[[190, 40], [265.6, 40.0], [371.1, 117.2], [355.1, 207.0]], 'major-local', 70],
+        [[[324.8, 83.3], [298.5, 119.2]], 'minor-local', 0, true],
+        [[[324.8, 83.3], [359.9, 35.3]], 'minor-local', 0, true],
+      ].map(([points, roadClass, corner, culDeSac], i) => ({ id: `w${i}`, points: points.map(([x, y]) => ({ x, y })), roadClass, corner, keep: true, ...(culDeSac ? { culDeSac } : {}) }));
+      const ways = [[190, 0], [400, 215]].map(([x, y], i) => ({ id: `a${i}`, at: { x, y }, externalClass: 'collector', movement: 'full' })), flats = [[60, 130], [140, 130], [140, 190], [60, 190]].map(([x, y]) => ({ x, y }));
+      const { ctx, pg, errs } = await withProject(ways, { boundary: [[0, 0], [400, 0], [400, 290], [300, 320], [0, 320]].map(([x, y]) => ({ x, y })), streets: wedge, brief: [{ id: 'i1', use: 'apartment', count: 1, area: 4800 }], planned: [{ id: 'p1', item: 'i1', use: 'apartment', ring: flats, keep: true }] });
+      const saved = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project') ?? '{}').doc);
+      const settled = async () => { await pg.waitForTimeout(500); await pg.waitForFunction(() => { const s = document.querySelector('[data-testid="results-strip"]'); return s?.getAttribute('data-stale') === '0' && s?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 120000 }); };
+      await settled();
+      const parks = (await saved()).planned.filter((b) => b.use === 'park').length;
       await pg.getByTestId('step-4').click();
       await pg.locator('li', { hasText: 'It could be a parkette' }).first().locator('button').first().click();
-      check(parks === 1 && (await pg.getByTestId('piece-to-park').count()) === 1, 'a leftover tip is no park until the person makes it one: only the park asked for is on the list');
+      check(parks === 0 && (await pg.getByTestId('piece-to-park').count()) === 1, 'a leftover tip is no park until the person makes it one: the list holds none');
       await pg.getByTestId('piece-to-park').click();
       await settled();
-      check((await saved()).planned.filter((b) => b.use === 'park').length === 2, 'and one press makes it a park on the block list');
+      check((await saved()).planned.filter((b) => b.use === 'park').length === 1, 'and one press makes it a park on the block list');
       await pg.keyboard.press('Control+z');
       await settled();
-      check((await saved()).planned.filter((b) => b.use === 'park').length === 1, 'which undo takes back');
-      check(errs.length === 0, `no console errors round fixed items ${errs.join(' | ')}`);
+      check((await saved()).planned.filter((b) => b.use === 'park').length === 0, 'which undo takes back');
+      check(errs.length === 0, `no console errors round converging streets ${errs.join(' | ')}`);
       await ctx.close();
     }
     // A 19 ha site: Plot places its parks, pond and centre, and moving the centre moves the plan with it.
@@ -2037,6 +2071,46 @@ try {
   check(stored.every((k) => k.startsWith('plot:')), `storage keys are prefixed (${stored.join(', ')})`);
   check(errors.length === 0, `no console errors ${errors.join(' | ')}`);
 
+  // Project files, and the choices and lists a planner works from.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1, acceptDownloads: true });
+    const pg = await ctx.newPage(); await guardNetwork(pg, {});
+    const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(url); await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const settled = async () => { await pg.waitForTimeout(500); await pg.waitForFunction(() => { const e = document.querySelector('[data-testid="results-strip"]'); return e?.getAttribute('data-stale') === '0' && e?.getAttribute('data-resolving') === '0'; }, null, { timeout: 120000 }); };
+    const doc = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project')).doc), key = (d) => JSON.stringify([d.boundary, d.streets, d.planned, d.handLots]);
+    await pg.getByTestId('empty-sample').click(); await settled();
+    await pg.getByTestId('step-3').click(); await pg.getByTestId('pattern-chip-conventional').click(); await settled();
+    check((await pg.getByTestId('layout-style').count()) === 1 && (await pg.getByTestId('curves-propose').count()) === 1, 'every neighbourhood type offers the street patterns and the button to propose streets');
+    check((await pg.getByTestId('lead-choice').count()) === 0, 'the finer street choices start closed');
+    await pg.getByTestId('more-layout-streets').click(); check((await pg.getByTestId('lead-choice').count()) === 1, 'and open on request');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/street-pattern.png` });
+    await pg.getByTestId('step-4').click();
+    const land = pg.getByTestId('land-open');
+    if (await land.count()) { await land.first().click(); await pg.waitForTimeout(400); check((await pg.getByTestId('selection-card').count()) === 1, 'a piece of unresolved land opens on the plan from the list'); await pg.keyboard.press('Escape'); await pg.getByTestId('step-4').click(); }
+    // Both scenarios come from finished plans, so they compare at once.
+    await pg.getByTestId('check-tab-yield').click(); await pg.getByTestId('yield-tab-scenarios').click();
+    for (const n of ['One', 'Two']) { await pg.getByTestId('scenario-name').fill(n); await pg.getByTestId('scenario-save').click(); }
+    const t = Date.now(); for (const c of await pg.getByTestId('scenario-compare').all()) await c.check();
+    await pg.waitForSelector('[data-testid="compare-table"]', { timeout: 60000 });
+    check(Date.now() - t < 1500, `scenarios saved from the plan on screen compare without laying it out again (${Date.now() - t} ms)`);
+    check((await pg.locator('[data-testid="compare-row"][data-measure="unresolved land (m2)"]').count()) === 1 && (await pg.locator('[data-testid="compare-row"][data-measure="street length (m)"]').count()) === 1, 'the comparison shows unresolved land and street length');
+    const was = await doc();
+    await pg.getByTestId('menu-btn').click();
+    const [file] = await Promise.all([pg.waitForEvent('download'), pg.getByTestId('project-save').click()]), path = await file.path();
+    check(file.suggestedFilename().endsWith('.plot.json'), `the project saves to a file (${file.suggestedFilename()})`);
+    await pg.evaluate(() => localStorage.clear()); await pg.reload(); await pg.waitForSelector('[data-testid="empty-sample"]');
+    const open = async (f) => { await pg.getByTestId('menu-btn').click(); const [chooser] = await Promise.all([pg.waitForEvent('filechooser'), pg.getByTestId('project-open').click()]); await chooser.setFiles(f); await pg.waitForTimeout(400); };
+    await open({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"type":"FeatureCollection"}') });
+    check(/not a Plot project/i.test(await pg.getByTestId('toast').innerText()), 'another kind of file is refused with a plain message');
+    await open(path); await settled();
+    check(key(await doc()) === key(was), 'the project opens from its file as it was');
+    await pg.getByTestId('step-4').click(); await pg.getByTestId('check-tab-yield').click(); await pg.getByTestId('yield-tab-scenarios').click();
+    check((await pg.getByTestId('scenario-item').count()) === 2, 'its scenarios come with it');
+    check(errs.length === 0, `no console errors with project files ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+
   // Phase 13: lots shaped by hand on the sample subdivision.
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });
@@ -2077,6 +2151,30 @@ try {
     check(JSON.stringify((await saved()).handLots.cells) === cells, 'undo puts the line back');
     await pg.keyboard.press('Control+z'); await settled(); await pg.keyboard.press('Control+z'); await settled();
     check((await lots()) === first && !(await saved()).handLots.cells.length, 'undoing them all gives the first plan');
+    // Corners: a new one in a line, taken out again, and one put exactly on another.
+    check(await pick(), 'a lot opens again'); await pg.waitForTimeout(400);
+    const rings = async () => (await saved()).handLots.cells.map((c) => c.ring), drag = async (a, b, alt) => { await pg.mouse.move(a.x, a.y); if (alt) await pg.keyboard.down('Alt'); await pg.mouse.down(); await pg.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 }); await pg.mouse.move(b.x, b.y, { steps: 4 }); };
+    const bend = (await handles('lot-bend-handle'))[0]; check(!!bend, 'a shared line offers a place for a new corner');
+    await drag(bend, { x: bend.x + 14, y: bend.y + 9 }, true); await pg.mouse.up(); await pg.keyboard.up('Alt'); await settled();
+    const bent = await rings(), near = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
+    check(bent.length === 2, `bending a line changes the two lots along it (${bent.length})`);
+    await pg.waitForTimeout(400); const fresh = (await handles('lot-corner-handle')).find((c) => near(c, { x: bend.x + 14, y: bend.y + 9 }, 3)); check(!!fresh, 'the new corner has a handle');
+    if (fresh) { await pg.mouse.dblclick(fresh.x, fresh.y); await settled(); }
+    check((await rings()).reduce((n, r) => n + r.length, 0) === bent.reduce((n, r) => n + r.length, 0) - 2, 'double-clicking a corner takes it out of both lots');
+    await pg.keyboard.press('Control+z'); await settled(); await pg.keyboard.press('Control+z'); await settled();
+    check(!(await rings()).length && await pick(), 'both corner edits are undone'); await pg.waitForTimeout(400);
+    const spots = await handles('lot-corner-handle'); let snapped = false;
+    for (const a of spots) {
+      const b = spots.filter((c) => c !== a).sort((x, y) => Math.hypot(x.x - a.x, x.y - a.y) - Math.hypot(y.x - a.x, y.y - a.y))[0]; if (!b) break;
+      await drag(a, { x: b.x + 4, y: b.y - 3 });
+      const mark = (await handles('lot-snap'))[0];
+      if (process.env.E2E_SHOT_DIR && mark) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/hand-snap.png` });
+      await pg.mouse.up(); await settled();
+      if (mark && near(mark, b, 0.01) && (await rings()).length) { snapped = true; break; }
+      if ((await rings()).length) { await pg.keyboard.press('Control+z'); await settled(); } await pick(); await pg.waitForTimeout(400);
+    }
+    check(snapped, 'a corner dropped near another goes exactly on it');
+    await pg.keyboard.press('Control+z'); await settled(); check((await lots()) === first && !(await rings()).length, 'and undo puts it back');
     check(errs.length === 0, `no page errors while lots are edited ${errs.join(' | ')}`);
     await ctx.close();
   }

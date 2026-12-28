@@ -317,7 +317,17 @@ export function sanitisePlanned(raw: unknown): PlannedBlock[] {
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((x): PlannedBlock[] => {
     const p = x as Partial<PlannedBlock> | null;
-    if (!p || typeof p.id !== 'string' || typeof p.item !== 'string' || !isUse(p.use) || !Array.isArray(p.ring) || p.ring.length < 3 || !p.ring.every(isPt)) return [];
-    return [{ id: p.id, item: p.item, use: p.use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(p.keep === true ? { keep: true, ...cleanHold(p) } : {}), ...cleanMark(p), ...(p.keep === true && p.use === 'stormwater' && cleanStudy(p.study) ? { study: cleanStudy(p.study)! } : {}), ...(p.keep === true && Array.isArray(p.offer?.ring) && p.offer.ring.length > 2 && p.offer.ring.every(isPt) ? { offer: { ring: p.offer.ring.map((q) => ({ x: q.x, y: q.y })), why: String(p.offer.why ?? '').slice(0, 300), ...(typeof p.offer.cost === 'string' && p.offer.cost ? { cost: p.offer.cost.slice(0, 300) } : {}) } } : {}), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}), ...(cleanBuilding(p.building) ? { building: cleanBuilding(p.building)! } : {}), ...(isMixUse(p.use) && cleanMix(p.mix) ? { mix: cleanMix(p.mix)! } : {}) }];
+    if (!p || typeof p.id !== 'string' || typeof p.item !== 'string' || !Array.isArray(p.ring) || p.ring.length < 3 || !p.ring.every(isPt)) return [];
+    // A use this version does not know: the land the person fixed stays, with its use to be decided again. Plot's own block goes.
+    if (!isUse(p.use) && p.keep !== true) return [];
+    const use: BlockUse = isUse(p.use) ? p.use : 'undecided';
+    return [{ id: p.id, item: p.item, use, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), ...(p.keep === true ? { keep: true, ...cleanHold(p) } : {}), ...cleanMark(p), ...(p.keep === true && use === 'stormwater' && cleanStudy(p.study) ? { study: cleanStudy(p.study)! } : {}), ...(p.keep === true && Array.isArray(p.offer?.ring) && p.offer.ring.length > 2 && p.offer.ring.every(isPt) ? { offer: { ring: p.offer.ring.map((q) => ({ x: q.x, y: q.y })), why: String(p.offer.why ?? '').slice(0, 300), ...(typeof p.offer.cost === 'string' && p.offer.cost ? { cost: p.offer.cost.slice(0, 300) } : {}) } } : {}), ...(cleanParking(p.parking) ? { parking: cleanParking(p.parking)! } : {}), ...(cleanBuilding(p.building) ? { building: cleanBuilding(p.building)! } : {}), ...(isMixUse(use) && cleanMix(p.mix) ? { mix: cleanMix(p.mix)! } : {}) }];
   });
+}
+
+/** Every placed block has its line in the list: one whose line could not be read gets a new line, so it is never lost. */
+export function withLines(brief: readonly BriefItem[], planned: readonly PlannedBlock[]): BriefItem[] {
+  const out = [...brief];
+  for (const p of planned) if (!out.some((b) => b.id === p.item)) out.push({ id: p.item, use: p.use, count: planned.filter((q) => q.item === p.item).length, area: null });
+  return out;
 }

@@ -113,7 +113,7 @@ describe('why this number', () => {
     expect(rulesetOfRule(null, 'x')).toBeNull();
   });
   it('explains a statistic from its parts', () => {
-    const fabric = { metrics: { lots: 5, units: 7, unitsPerHa: 14, lotBlockArea: 5000, relief: 1 }, lots: [{ units: 1, id: 'L1', status: 'relief' }, { units: 1 }, { units: 1 }, { units: 1 }, { units: 1 }], massings: [{ units: 2 }], mix: [{ lots: 3, typology: 'detached' }, { lots: 2, typology: 'semi' }], parking: [], stalls: 0, violations: [] } as never;
+    const fabric = { metrics: { lots: 5, units: 7, unitsPerHa: 14, lotBlockArea: 5000, relief: 1 }, lots: [{ units: 1, area: 800, id: 'L1', status: 'relief' }, { units: 1, area: 800 }, { units: 1, area: 800 }, { units: 1, area: 800 }, { units: 1, area: 800 }], massings: [{ units: 2, blockId: 'b', polygon: { outer: [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 20 }, { x: 0, y: 20 }], holes: [] } }], mix: [{ lots: 3, typology: 'detached' }, { lots: 2, typology: 'semi' }], parking: [], stalls: 0, violations: [] } as never;
     expect(whyStat('units', fabric, undefined)!.formula[1]).toBe('units = 5 + 2 = 7');
     expect(whyStat('density', fabric, undefined)!.formula[1]).toContain('7 / (5000 / 10 000) = 14.0');
     expect(whyStat('lots', fabric, undefined)!.formula[0]).toBe('3 detached + 2 semi = 5');
