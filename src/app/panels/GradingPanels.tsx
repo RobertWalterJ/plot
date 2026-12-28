@@ -27,7 +27,12 @@ export function GradeStatus() {
     : grade.status === 'error' ? `The grading run failed: ${grade.error}`
       : grade.status === 'running' || grade.stale ? 'Grading: working'
         : grade.run?.result ? `Grading: done in ${((grade.wallMs ?? 0) / 1000).toFixed(1)} s` : grade.run ? 'Grading: stopped by a finding below' : 'Grading: not run yet';
-  return <p className="mono-status" data-testid="grade-status" data-state={grade.status === 'running' || grade.stale ? 'working' : grade.status}>{text}</p>;
+  // The figures below stay while new ones are worked out, so it is said that they are for the plan as it was.
+  const old = hasGround && !!grade.run?.result && (grade.stale || grade.status === 'error');
+  return <>
+    <p className="mono-status" data-testid="grade-status" data-state={grade.status === 'running' || grade.stale ? 'working' : grade.status}>{text}</p>
+    {old && <p className="note" data-testid="grade-not-current"><strong>Not current.</strong> The grading and stormwater results below are for the plan before your last change.{grade.status === 'error' ? ' The new run failed.' : ' New ones are on the way.'}</p>}
+  </>;
 }
 
 /** Grading view options: what shows on the plan. Lives on the Analyse card. */

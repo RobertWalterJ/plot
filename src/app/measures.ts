@@ -14,15 +14,18 @@ import { undecidedHomes, yieldFromLayout } from './yieldRun.ts';
 
 export const UNRESOLVED = 'unresolved land (m2)', STREET_LENGTH = 'street length (m)', NEAR_PARK = 'homes within the walk of a park (%)';
 
-export const WAYS = 'land in lanes and walkways (m2)', DRIVEWAYS = 'driveways on main streets', NEAR_HOMES = 'attached homes to a park, shops or main street (m)';
+export const WAYS = 'land in lanes and walkways (m2)', DRIVEWAYS = 'driveways on main streets', NEAR_HOMES = 'attached homes to a park, shops or main street (m)', KINDS = 'kinds of home in a block, on average', WALKWAYS = 'walkways between lots', TOTAL = 'homes in total';
 /** A lot fronts a street this near its right-of-way (m). */
 const FRONTS = 1;
 /** Figures the alternatives of SPEC 24.6 set out to change: straight-line distances and counts, read from the plan. */
 function waysOf(doc: Doc, fabric: FabricResult): Measures {
   const rules = loadCombined(defaultPresetIds(doc)), main = doc.streets.filter((s) => roadRank(s.roadClass) > 0).map((s) => ({ line: [s.points], half: (streetWidth(rules, s) ?? 0) / 2 + FRONTS })), to = destinations(doc);
   const homes = fabric.lots.filter((l) => l.kind !== 'detached').map((l) => ({ units: l.units, far: farFrom(centroid(l.polygon.outer), to) })), units = homes.reduce((s, h) => s + h.units, 0);
+  const kinds = new Map<string, Set<string>>(); for (const l of fabric.lots) kinds.set(l.blockId, (kinds.get(l.blockId) ?? new Set<string>()).add(l.typology));
   return {
     [WAYS]: landAccount(fabric).ways,
+    [KINDS]: kinds.size ? [...kinds.values()].reduce((s, k) => s + k.size, 0) / kinds.size : 0,
+    [WALKWAYS]: fabric.walkways.length,
     ...(main.length ? { [DRIVEWAYS]: fabric.lots.filter((l) => !l.lane && l.lines.some((x) => x.role === 'front' && main.some((s) => farFrom({ x: (x.a.x + x.b.x) / 2, y: (x.a.y + x.b.y) / 2 }, s.line) <= s.half))).length } : {}),
     ...(units && to.length ? { [NEAR_HOMES]: homes.reduce((s, h) => s + h.units * h.far, 0) / units } : {}),
   };
@@ -59,4 +62,4 @@ type Of = { id: string; savedAt: string | number; measures?: Measures };
 const keyOf = (s: Of) => `${s.id}@${s.savedAt}`;
 export const rememberMeasures = (s: Of, m: Measures, notes: readonly string[] = []): void => { known.set(keyOf(s), m); said.set(keyOf(s), notes); };
 export const notesKnown = (s: Of): readonly string[] => said.get(keyOf(s)) ?? [];
-export const measuresKnown = (s: Of): Measures | undefined => (s.measures && WAYS in s.measures ? s.measures : known.get(keyOf(s)));
+export const measuresKnown = (s: Of): Measures | undefined => (s.measures && KINDS in s.measures ? s.measures : known.get(keyOf(s)));

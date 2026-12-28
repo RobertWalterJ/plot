@@ -47,6 +47,8 @@ export function useSubdivision() {
   const siteRules = doc.zones.rules;
   // Calling a street, a block or reserved land fixed, preferred or unknown moves nothing, so it does not redraw the plan.
   const streetKey = asDrawn(streets), landKey = asDrawn(doc.openSpace);
+  // Street corners stay off a fixed block, so a block given another shape redraws the streets beside it.
+  const shapes = doc.planned, shapeKey = useMemo(() => JSON.stringify(shapes.map((b) => b.ring)), [shapes]);
 
   // Roads (and blocks).
   useEffect(() => {
@@ -85,7 +87,7 @@ export function useSubdivision() {
     }, DEFAULTS.regenerateDelayMs);
     return () => { off = true; clearTimeout(timer); };
     // The site binding is read inside the timer; its inputs are listed here.
-  }, [on, ring, streetKey, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, again, doc.survey, landKey, doc.lotMix.regular]);
+  }, [on, ring, streetKey, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, again, doc.survey, landKey, shapeKey, doc.lotMix.regular]);
 
   // Lots and parking for the blocks that have those programs.
   const jobs = useMemo<BlockJob[]>(() => {
@@ -101,7 +103,7 @@ export function useSubdivision() {
   }, [on, doc]);
 
   const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding, j.mix])), [jobs]);
-  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned.map(({ keep: _k, mark: _m, why: _w, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan]);
+  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned.map(({ keep: _k, mark: _m, why: _w, round: _r, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan]);
 
   useEffect(() => {
     const r = fabricRunner.current;

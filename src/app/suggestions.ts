@@ -12,7 +12,7 @@ import { streetGrade, type StreetGround } from '../principles/streetGrade.ts';
 import type { Grid } from '../terrain/index.ts';
 import { LOCAL_VOLUME_RULE } from './access.ts';
 import type { Answer, Gauge } from './answers.ts';
-import { pondFor } from './brief.ts';
+import { BLOCK_LABELS, pondFor } from './brief.ts';
 import { heldAfterEdit } from './decisionMarks.ts';
 import { DEFAULTS } from './defaults.ts';
 import { defaultPresetIds, type Doc } from './docmodel.ts';
@@ -25,7 +25,7 @@ import type { Street } from './docmodel.ts';
 import { rowOfStreet, rowWidth, streetWidth } from './streetWidths.ts';
 import type { FabricResult } from './subdivide.ts';
 
-export type SuggestionKind = 'street-line' | 'pond-size' | 'street-class';
+export type SuggestionKind = 'street-line' | 'pond-size' | 'street-class' | 'street-corner';
 export type Choice = { kind: 'pick'; label: string; value: string; options: { value: string; label: string }[] } | { kind: 'number'; label: string; value: number; min: number; step: number; unit: string };
 export interface Suggestion {
   key: string; kind: SuggestionKind; title: string;
@@ -234,6 +234,27 @@ function busyStreets(input: SuggestionInput): Suggestion[] {
   });
 }
 
+// ---- a fixed block over the corner of a street ----
+
+/** The block keeps the shape the person fixed, so the street goes without its corner until they agree to trim it. */
+function blockedCorners({ doc, roads, fabric }: SuggestionInput): Suggestion[] {
+  return (roads.blocked ?? []).flatMap((c) => doc.planned.flatMap((b): Suggestion[] => {
+    const own = polygon([...b.ring]), land = intersection(c.land, [own]).filter((p) => polygonArea(p) > 1); if (!land.length) return [];
+    const left = difference([own], land).filter((p) => polygonArea(p) > 1), one = left.length === 1 && !left[0]!.holes.length ? left[0]!.outer : null, gone = totalArea(land), had = polygonArea(own);
+    const names = c.roadIds.map((id) => streetLabel(doc.streets, id)), name = (BLOCK_LABELS[b.use] ?? 'block').toLowerCase(), item = doc.brief.find((x) => x.id === b.item);
+    return [{
+      key: `street-corner:${b.id}:${[...c.roadIds].sort().join('+')}`, kind: 'street-corner', title: 'A fixed block covers a street corner', at: land.flatMap((p) => p.outer), show: land.map((p) => ({ label: 'Street corner', ring: p.outer })),
+      problem: `The fixed ${name} block lies over ${n0(gone)} ${m2} of the corner where ${names[0]} meets ${names[1]}. The street line has a notch there.`,
+      evidence: ['The corner is where the two street lines meet, each at its own width.'], assumes: ['Both streets keep their lines and widths.'],
+      change: one ? `Trim ${n0(gone)} ${m2} off the block, so the corner is complete.` : null,
+      patch: one ? { planned: doc.planned.map((x) => (x === b ? { ...x, ring: one } : x)), ...(item?.count === 1 && item.area ? { brief: doc.brief.map((x) => (x === item ? { ...x, area: Math.round(had - gone) } : x)) } : {}) } : null,
+      affects: ['The block is fixed. This changes the shape you fixed.', ...touched(doc, fabric, land)],
+      expect: one ? [`The block goes from ${n0(had)} to ${n0(had - gone)} ${m2}.`] : ['Trimming it would leave the block in pieces. Moving a street or the block are the choices left.'],
+      unsure: ['The municipality may ask for more land at the corner.'], gauge: { label: 'Street corner missing', value: gone, unit: m2 },
+    }];
+  }));
+}
+
 /** Ponds the storage was checked against and found large enough, said so that silence is not taken for "not checked". */
 function pondsEnough({ doc, grading }: SuggestionInput): string[] {
   const storage = grading?.stormwater.storage, ponds = doc.planned.filter((b) => b.use === 'stormwater');
@@ -247,7 +268,7 @@ function pondsEnough({ doc, grading }: SuggestionInput): string[] {
 
 /** Every finding with a change to offer, the ones already answered left out, and what came of those. */
 export function suggestionsFor(input: SuggestionInput): { open: Suggestion[]; refused: Suggestion[]; results: { answer: Answer; now: number }[]; enough: string[] } {
-  const all = [...smallPonds(input), ...steepStreets(input), ...busyStreets(input)], by = new Map(input.doc.answers.map((a) => [a.key, a]));
+  const all = [...smallPonds(input), ...steepStreets(input), ...busyStreets(input), ...blockedCorners(input)], by = new Map(input.doc.answers.map((a) => [a.key, a]));
   const no = (s: Suggestion) => { const a = by.get(s.key); return a?.said === 'refused' && s.gauge.value <= a.was.value * (1 + WORSE); };
   return { open: all.filter((s) => !no(s)), refused: all.filter(no), results: input.doc.answers.filter((a) => a.said === 'taken').map((answer) => ({ answer, now: all.find((s) => s.key === answer.key)?.gauge.value ?? 0 })), enough: pondsEnough(input) };
 }

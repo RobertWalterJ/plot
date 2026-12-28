@@ -1,3 +1,4 @@
+import { sanitiseWants, type RoundWant } from '../principles/programme.ts';
 import { acceptance, editLots, withoutAcceptance, type LotEdit } from './lotEdits.ts';
 import { lotEditLabel, pieceAt, previewLots, type LivePiece, type LotTool } from './lotPreview.ts';
 import { cleanTurning, type TurnSettings } from '../principles/blockTurning.ts';
@@ -490,6 +491,8 @@ interface Store {
   /** Say how settled something on the plan is, or why. */
   decide: (kind: DecisionKind, id: string, patch: { state?: Decision; why?: string }) => void;
   /** What is fixed about a fixed block: its exact outline (null), or only the things listed, and what it stays beside. */
+  /** What the person wants round a block (principles/programme.ts). It moves nothing until the streets are drawn again. */
+  wantRound: (id: string, wants: readonly RoundWant[], all?: boolean) => void;
   holdBlock: (id: string, what: { hold?: readonly Hold[] | null; beside?: string | null }) => void;
   /** Take up the change of shape Plot suggests for a fixed block, or drop it. */
   answerOffer: (id: string, accept: boolean) => void;
@@ -1079,6 +1082,11 @@ export const useStore = create<Store>((set, get) => ({
     // A block the person has decided on is a line of its own in the block list, so the rest of its line can still move.
     const own = state && state !== 'open' ? splitBlock(doc, id, newId('b'), {}) : doc;
     get().run(label, { brief: own.brief, planned: put(own.planned) }, key);
+  },
+  wantRound: (id, wants, all) => {
+    const { doc } = get(), b = doc.planned.find((p) => p.id === id), round = sanitiseWants(wants);
+    if (!b) return;
+    get().run('What is wanted round a block', { planned: sameLayout(doc.planned.map((p) => { if (p !== b && !(all && p.use === b.use && p.keep)) return p; const { round: _, ...rest } = p; return round.length ? { ...rest, round } : rest; }), doc.planned) }, `round:${id}`);
   },
   holdBlock: (id, { hold, beside }) => {
     const { doc } = get(), b = doc.planned.find((p) => p.id === id);

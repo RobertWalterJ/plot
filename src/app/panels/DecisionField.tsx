@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { polygon, polygonArea } from '../../geometry/index.ts';
 import { besideChoices, DECISION_CHOICES, DECISION_LABEL, type Decision, type DecisionKind } from '../decisions.ts';
 import { HOLD_LABEL, HOLDS } from '../decisionMarks.ts';
+import { ROUND_WANTS } from '../../principles/programme.ts';
+import { programmeOn, WANT_LABEL } from '../programmeRead.ts';
 import { useStore } from '../store.ts';
 
 /** What each choice means the next time Plot draws the plan. */
@@ -61,6 +63,29 @@ function HoldField({ id }: { id: string }) {
   );
 }
 
+/** What the person wants round a fixed block, and whether the plan has it. */
+function RoundField({ id }: { id: string }) {
+  const doc = useStore((s) => s.doc), sub = useStore((s) => s.sub), b = doc.planned.find((p) => p.id === id), st = useStore.getState;
+  const got = useMemo(() => (sub.roads && sub.fabric && !sub.fabricStale ? programmeOn(doc, sub.roads, sub.fabric).find((x) => x.id === id)?.wants ?? [] : null), [doc, sub.roads, sub.fabric, sub.fabricStale, id]);
+  if (!b) return null;
+  const own = b.round ?? [], alike = doc.planned.filter((p) => p !== b && p.use === b.use && p.keep), short = got?.some((w) => !w.met);
+  return (
+    <details className="quiet" open={own.length > 0} data-testid="round">
+      <summary>Around this block</summary>
+      {ROUND_WANTS.map((w) => { const r = got?.find((x) => x.want === w); return (
+        <div key={w}>
+          <label className="check"><input type="checkbox" checked={own.includes(w)} onChange={(e) => st().wantRound(id, e.target.checked ? [...own, w] : own.filter((x) => x !== w))} data-testid={`round-${w}`} /> {WANT_LABEL[w]}</label>
+          {r && <p className="muted small" data-testid={`round-${w}-now`} data-met={r.met ? 1 : 0}><strong>{r.met ? 'Yes.' : 'Not on this plan.'}</strong> {r.said}</p>}
+        </div>
+      ); })}
+      <div className="row">
+        {short && <button onClick={() => st().setLayoutStyle(doc.principles.layout.style)} title="Draws the streets again. Fixed streets and blocks stay." data-testid="round-redraw">Redraw streets to suit</button>}
+        {own.length > 0 && alike.some((p) => JSON.stringify(p.round ?? []) !== JSON.stringify(own)) && <button onClick={() => st().wantRound(id, own, true)} data-testid="round-all">Use for all {alike.length + 1} blocks of this use</button>}
+      </div>
+    </details>
+  );
+}
+
 /** A change of shape Plot suggests for a fixed block, for the person to accept or not. */
 function OfferField({ id }: { id: string }) {
   const b = useStore((s) => s.doc.planned.find((p) => p.id === id)), answer = useStore.getState().answerOffer;
@@ -97,6 +122,7 @@ export function DecisionField({ kind, id, state, why }: { kind: DecisionKind; id
       {kind === 'block' && <OfferField id={id} />}
       {kind === 'block' && <TakeInField id={id} />}
       {kind === 'block' && state === 'fixed' && <HoldField id={id} />}
+      {kind === 'block' && state === 'fixed' && <RoundField id={id} />}
       {state !== 'open' && <DecisionNote key={id} kind={kind} id={id} state={state} why={why} />}
     </>
   );

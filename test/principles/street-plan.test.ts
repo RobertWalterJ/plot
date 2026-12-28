@@ -10,6 +10,7 @@ import { streetChecks, streetPlanOf } from '../../src/app/streetModel.ts';
 import { SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from '../../src/app/sample.ts';
 import { streetPlan, type PlanStreet, type StreetPlanQuery } from '../../src/principles/streetPlan.ts';
 import { curbRadius, streetRules, streetSection } from '../../src/principles/streetSection.ts';
+import { generateRoads } from '../../src/generators/roads/index.ts';
 import { sightTriangles } from '../../src/generators/roads/ends.ts';
 import { roomAtCorner, roomInCircle, truckCircle, type Truck } from '../../src/principles/truckTurns.ts';
 import { resolveIfApplicable } from '../../src/rules/index.ts';
@@ -101,6 +102,31 @@ describe('street plan', () => {
     const half = [[pt(0, 0), pt(50, 0)], [pt(100, 0), pt(50, 0)]], row = bufferLine(along, 8.75), whole = streetPlan(query({ streets: [street('w', along)], row, junctions: [] })), split = streetPlan(query({ streets: half.map((l, i) => street(`h${i}`, l)), row, junctions: [] }));
     expect(totalArea(split.walks)).toBeCloseTo(totalArea(whole.walks), 3);
     expect(split.items.length).toBe(whole.items.length);
+  });
+});
+
+describe('one street turning into another of a different width', () => {
+  const wide = streetSection(vaughan, 'local', 26), slim = streetSection(vaughan, 'local', 17.5);
+  const turnAt = (deg: number, flipB = false, even = false) => {
+    const r = (deg * Math.PI) / 180, end = pt(150 * Math.sin(r), 150 * Math.cos(r)), b = [pt(0, 0), end], out = generateRoads({
+      site: polygon([pt(-200, -200), pt(300, -200), pt(300, 300), pt(-200, 300)]), rules: vaughan, minBlockArea: 1,
+      centrelines: [{ id: 'a', points: [pt(0, 150), pt(0, 0)], roadClass: 'local', ownWidth: even ? 17.5 : 26 }, { id: 'b', points: b, roadClass: 'local', ownWidth: 17.5 }],
+    });
+    return { row: out.row, plan: streetPlan(query({ row: out.row, junctions: out.junctions, streets: [{ id: 'a', roadClass: even ? 'local' : 'major', centreline: [pt(0, 150), pt(0, 0)], section: even ? slim : wide }, { id: 'b', roadClass: 'local', centreline: flipB ? [...b].reverse() : b, section: slim }] })) };
+  };
+  for (const deg of [50, 60, 90, 106, 130, 160]) for (const flip of [false, true]) for (const even of [false, true]) it(`${deg} degrees${flip ? ', drawn the other way' : ''}${even ? ', both of one class' : ''}: curbs and sidewalks go round it`, () => {
+    const { row, plan } = turnAt(deg, flip, even);
+    expect(plan.pavement).toHaveLength(1);
+    // Each sidewalk is one piece from end to end, and nothing leaves the right-of-way or lies on the pavement.
+    expect(plan.walks).toHaveLength([wide.a.walk, wide.b.walk].filter(Boolean).length);
+    expect(totalArea(difference([...plan.pavement, ...plan.walks], row))).toBeLessThan(1e-3);
+    expect(totalArea(intersection(plan.walks, plan.pavement))).toBeLessThan(1e-3);
+    // No square corner is left in the curb near the bend.
+    const ring = plan.pavement[0]!.outer.filter((p, i, l) => Math.hypot(p.x - l[(i + 1) % l.length]!.x, p.y - l[(i + 1) % l.length]!.y) > 0.05), sharp = ring.filter((p, i) => {
+      const a = ring[(i + ring.length - 1) % ring.length]!, z = ring[(i + 1) % ring.length]!, t = Math.abs(Math.atan2((p.x - a.x) * (z.y - p.y) - (p.y - a.y) * (z.x - p.x), (p.x - a.x) * (z.x - p.x) + (p.y - a.y) * (z.y - p.y)));
+      return Math.hypot(p.x, p.y) < 60 && t > 0.6;
+    });
+    expect(sharp).toEqual([]);
   });
 });
 

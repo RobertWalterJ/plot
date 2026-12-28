@@ -11,12 +11,12 @@ import type { Doc } from './docmodel.ts';
 import { acceptedOn, sameLot, type AcceptedLot } from './lotEdits.ts';
 
 /** The land of one lot, as it was when the person decided something about it. `number` is what it was called that day. */
-export interface Parcel { id: string; ring: Pt[]; number: number }
+export interface Parcel { id: string; ring: Pt[]; number: number; /** The kind of home it was for (typology). */ home?: string }
 
 /** same: the lot is as it was. changed: the same lot with a new outline. The rest: no one lot is that land now. */
 export type ParcelState = 'same' | 'changed' | 'split' | 'merged' | 'gone';
 export interface ParcelNow { state: ParcelState; /** The lot it is now; only for same and changed. */ lot?: string; /** Every lot with a real part of the land, the most first. */ lots: string[] }
-type AnyLot = Pick<Lot, 'id' | 'number' | 'polygon'>;
+type AnyLot = Pick<Lot, 'id' | 'number' | 'polygon'> & Partial<Pick<Lot, 'typology'>>;
 
 /** Shares of land that tell one lot from another (drawing tolerances, not standards): most of a lot, nearly all of it, and too little to count. */
 const MOST = 0.5, ALL = 0.9, SOME = 0.05;
@@ -40,8 +40,10 @@ export function parcelNow(p: Pick<Parcel, 'ring'>, lots: readonly AnyLot[]): Par
 /** The parcel of a lot: the one already kept for this land, or a new one. */
 export function parcelFor(l: AnyLot, parcels: readonly Parcel[], newId: () => string): { parcel: Parcel; parcels: Parcel[] } {
   const had = parcels.find((p) => sameLot(l, { at: centroid(p.ring), area: polygonArea(polygon(p.ring)) }));
-  if (had) return { parcel: had, parcels: [...parcels] };
-  const parcel = { id: newId(), ring: l.polygon.outer.map((q) => ({ x: q.x, y: q.y })), number: l.number };
+  const home = l.typology ? { home: l.typology } : {};
+  // Decided again on the same land: the kind of home is the one there now.
+  if (had) { const parcel: Parcel = { ...had, ...home }; return { parcel, parcels: parcels.map((p) => (p === had ? parcel : p)) }; }
+  const parcel: Parcel = { id: newId(), ring: l.polygon.outer.map((q) => ({ x: q.x, y: q.y })), number: l.number, ...home };
   return { parcel, parcels: [...parcels, parcel] };
 }
 
@@ -93,8 +95,10 @@ export function staleDecisions(d: Kept, lots: readonly Placed[]): Stale[] {
   d.grading.pins.forEach((p, i) => {
     if (p.kind !== 'ffe') return;
     const x = land(p.parcel);
-    if (x?.now.state === 'same') return;
-    out.push({ key: `level:${i}`, what: 'level', title: `${name(num(x?.now.lot) ?? x?.parcel.number ?? Number(p.lotId.replace(/\D/g, '')))}: first floor set at ${p.z.toFixed(2)} m`, why: x ? SAID[x.now.state] : 'It was saved with a lot number only, so its land is not known. Lots may have been numbered again since.', ...(x ? { ring: x.parcel.ring } : {}), ...(x?.now.lot ? { lot: x.now.lot } : {}), inUse: !!x?.now.lot });
+    // The same outline with another kind of home on it: the level still holds, and is worth another look.
+    const on = x?.now.lot ? byId.get(x.now.lot) : undefined, other = x?.now.state === 'same' && !!x.parcel.home && !!on?.typology && on.typology !== x.parcel.home;
+    if (x?.now.state === 'same' && !other) return;
+    out.push({ key: `level:${i}`, what: 'level', title: `${name(num(x?.now.lot) ?? x?.parcel.number ?? Number(p.lotId.replace(/\D/g, '')))}: first floor set at ${p.z.toFixed(2)} m`, why: other ? 'The lot is for another kind of home now.' : x ? SAID[x.now.state] : 'It was saved with a lot number only, so its land is not known. Lots may have been numbered again since.', ...(x ? { ring: x.parcel.ring } : {}), ...(x?.now.lot ? { lot: x.now.lot } : {}), inUse: !!x?.now.lot });
   });
   d.lotLineRoles.forEach((o, i) => {
     const l = lots.find((q) => lineOf(q, o)), x = land(o.parcel);
@@ -108,6 +112,6 @@ const lineOf = (l: Placed, o: LotLineOverride) => (o.inside ? pointInPolygon(o.i
 const finite = (p: unknown): p is Pt => !!p && Number.isFinite((p as Pt).x) && Number.isFinite((p as Pt).y);
 export const sanitiseParcels = (raw: unknown): Parcel[] => (Array.isArray(raw) ? raw : []).flatMap((x): Parcel[] => {
   const p = x as Partial<Parcel> | null;
-  return p && typeof p.id === 'string' && Array.isArray(p.ring) && p.ring.length >= 3 && p.ring.every(finite) ? [{ id: p.id, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), number: Number.isFinite(p.number) ? p.number! : 0 }] : [];
+  return p && typeof p.id === 'string' && Array.isArray(p.ring) && p.ring.length >= 3 && p.ring.every(finite) ? [{ id: p.id, ring: p.ring.map((q) => ({ x: q.x, y: q.y })), number: Number.isFinite(p.number) ? p.number! : 0, ...(typeof p.home === 'string' ? { home: p.home } : {}) }] : [];
 });
 export type { AcceptedLot };

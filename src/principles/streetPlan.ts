@@ -101,6 +101,9 @@ function chains(q: StreetPlanQuery): Chain[] {
         const p = x ? a.line[a.line.length - 1]! : a.line[0]!, r = y ? b.line[b.line.length - 1]! : b.line[0]!;
         if (gone(p, r) > SAME || !open(p, a.ids[x ? a.ids.length - 1 : 0]!, b.ids[y ? b.ids.length - 1 : 0]!)) continue;
         const first = x ? a.line : [...a.line].reverse(), then = y ? [...b.line].reverse() : b.line;
+        // A corner between the two is a bend: its curbs and sidewalks are rounded there (bendsOf).
+        const [e, f, g] = [first[first.length - 2]!, first[first.length - 1]!, then[1]!], turn = Math.abs(Math.atan2((f.x - e.x) * (g.y - f.y) - (f.y - e.y) * (g.x - f.x), (f.x - e.x) * (g.x - f.x) + (f.y - e.y) * (g.y - f.y)));
+        if (turn > (TURN.joined * Math.PI) / 180) continue;
         list[i] = { ...a, section: a.section.path ? a.section : b.section, ids: [...(x ? a.ids : [...a.ids].reverse()), ...(y ? [...b.ids].reverse() : b.ids)], line: [...first, ...then.slice(1)], flips: a.flips + b.flips };
         list.splice(j, 1);
         again = true;
@@ -168,6 +171,52 @@ function pathBands(all: readonly Chain[], q: StreetPlanQuery): Polygon[] {
 const inRing = (p: Pt, o: readonly Pt[]) => { let hit = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) { const a = o[i]!, b = o[j]!; if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) hit = !hit; } return hit; };
 const inside = (p: Pt, polys: readonly Polygon[]) => polys.some((q) => inRing(p, q.outer) && !q.holes.some((h) => inRing(p, h)));
 
+/** Two streets of different sections that run on into each other round a bend, nothing else there. A line goes from one to the other on the same side, round an arc. */
+interface Bend { ends: readonly [{ c: Chain; last: boolean }, { c: Chain; last: boolean }]; /** Looking out along the first from the bend, the inside is on its left. */ innerLeft: boolean; /** How far the street turns (radians). */ turn: number }
+/** A line round a bend: the part added, and how much of each street's own line it takes the place of (m). */
+interface Round { line: Pt[]; from: readonly [number, number] }
+/** The least and most a street turns here for its curbs to be carried round, and the most two pieces of one street turn and are still drawn as one line (degrees). */
+const TURN = { least: 5, most: 135, joined: 20 };
+/** Pieces of one band overlap by this much, so no seam is left between them (m). */
+const LAP = 0.05;
+/** Sides of an arc: one for each of these (radians). */
+const FACET = Math.PI / 36;
+const outward = (e: { c: Chain; last: boolean }) => (e.last ? [...e.c.line].reverse() : e.c.line);
+
+function bendsOf(all: readonly Chain[], q: StreetPlanQuery): Bend[] {
+  const ends = all.flatMap((c) => [false, true].map((last) => ({ c, last, at: last ? c.line[c.line.length - 1]! : c.line[0]! })));
+  return ends.flatMap((a, i) => {
+    const there = ends.filter((e) => gone(e.at, a.at) < SAME), b = there.find((e) => e !== a);
+    if (there.length !== 2 || !b || b.c === a.c || ends.indexOf(b) < i || q.bulbs.some((x) => gone(x.centre, a.at) < x.streetLineRadius)) return [];
+    if (q.junctions.some((j) => gone(j.at, a.at) < SAME && j.ids.some((id) => !a.c.ids.includes(id) && !b.c.ids.includes(id)))) return [];
+    const [u, v] = [a, b].map((e) => { const l = outward(e), d = gone(l[0]!, l[1]!); return pt((l[1]!.x - l[0]!.x) / d, (l[1]!.y - l[0]!.y) / d); }) as [Pt, Pt], cross = u.x * v.y - u.y * v.x, turn = Math.PI - Math.atan2(Math.abs(cross), u.x * v.x + u.y * v.y);
+    return turn < (TURN.least * Math.PI) / 180 || turn > (TURN.most * Math.PI) / 180 ? [] : [{ ends: [a, b] as const, innerLeft: cross > 0, turn }];
+  });
+}
+/** The line so far to the left of each street, looking along its chain, carried round a bend at the given radius. Null where the first straight of either is too short. */
+function roundBend(b: Bend, off: readonly [number, number], radius: number): Round | null {
+  const lines = b.ends.map((e, i) => besideLine(outward(e), e.last ? -off[i]! : off[i]!)), dir = lines.map((l) => { const d = gone(l[0]!, l[1]!); return pt((l[1]!.x - l[0]!.x) / d, (l[1]!.y - l[0]!.y) / d); });
+  const [p, r] = [lines[0]![0]!, lines[1]![0]!], [u, v] = [dir[0]!, dir[1]!], k = u.x * v.y - u.y * v.x, x = ((r.x - p.x) * v.y - (r.y - p.y) * v.x) / k, y = ((r.x - p.x) * u.y - (r.y - p.y) * u.x) / k;
+  const room = Math.min(gone(p, lines[0]![1]!) - x, gone(r, lines[1]![1]!) - y) - STEP;
+  if (!(room > 0)) return null;
+  const back = Math.min(radius * Math.tan(b.turn / 2), room), R = back / Math.tan(b.turn / 2), tip = pt(p.x + u.x * x, p.y + u.y * x), a = pt(tip.x + u.x * back, tip.y + u.y * back), z = pt(tip.x + v.x * back, tip.y + v.y * back);
+  // The middle of the arc lies along the line halfway between the two.
+  const m = pt(u.x + v.x, u.y + v.y), l = Math.hypot(m.x, m.y) || 1, far = R / Math.cos(b.turn / 2), o = pt(tip.x + (m.x / l) * far, tip.y + (m.y / l) * far), a0 = Math.atan2(a.y - o.y, a.x - o.x);
+  let sweep = Math.atan2(z.y - o.y, z.x - o.x) - a0; if (sweep > Math.PI) sweep -= 2 * Math.PI; if (sweep < -Math.PI) sweep += 2 * Math.PI;
+  const n = Math.max(2, Math.ceil(Math.abs(sweep) / FACET)), arc = Array.from({ length: n - 1 }, (_, i) => { const t = a0 + (sweep * (i + 1)) / n; return pt(o.x + R * Math.cos(t), o.y + R * Math.sin(t)); });
+  return { line: [a, ...arc, z], from: [x + back, y + back] };
+}
+/** A line without its first `t` metres, or carried back in a straight line where that is less than none. */
+function startAt(l: readonly Pt[], t: number): Pt[] {
+  let left = t;
+  for (let i = 0; i + 1 < l.length; i++) {
+    const a = l[i]!, b = l[i + 1]!, d = gone(a, b);
+    if (left < d || i + 2 === l.length) return [pt(a.x + ((b.x - a.x) * left) / d, a.y + ((b.y - a.y) * left) / d), ...l.slice(i + 1)];
+    left -= d;
+  }
+  return [...l];
+}
+
 export function streetPlan(q: StreetPlanQuery): StreetPlan {
   const all = chains(q), row = [...q.row], side = new Map<string, 'left' | 'right'>();
 
@@ -193,6 +242,9 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
     }
   }
 
+  const bends = bendsOf(all, q), loose = new Set<Chain>(), lone = (c: Chain) => !c.section.a.walk && !!c.section.b.walk && !c.paths.length;
+  // Which side of its own chain the inside of a bend is on.
+  const innerOf = (b: Bend, i: 0 | 1) => b.innerLeft === (i === 0) !== b.ends[i].last;
   // Of two sides, the sidewalk goes on the one with fewer driveways, and so does a path along its own length. A sidewalk never goes beside a park, pond or natural land where the other side can take it; a path may, as no driveway crosses it there.
   for (const c of all) {
     const one = !c.section.a.walk && c.section.b.walk;
@@ -205,8 +257,18 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
       if (one && q.quiet.length) for (let t = EVERY / 2; t < c.length; t += EVERY) { n++; if (inside(place(c, t, (left ? 1 : -1) * (c.section.row / 2 + LOOK)), q.quiet)) quiet++; }
       return mouths.filter((m) => m.chain === c && m.left === left).length + (n ? (quiet / n) * 1000 : 0);
     };
+    // Turned by hand, or with a better side, it stays there; otherwise it may follow the next street round a bend.
+    if (!c.walkLeft && cost(true) === cost(false)) loose.add(c);
     c.walkLeft = cost(true) < cost(false) !== c.walkLeft;
-    if (one || c.paths.length) for (const id of c.ids) {
+  }
+  for (const [n, b] of [...bends, ...[...bends].reverse()].entries()) for (const i of (n < bends.length ? [1, 0] : [0, 1]) as (0 | 1)[]) {
+    const c = b.ends[i].c, j = (1 - i) as 0 | 1, o = b.ends[j].c;
+    if (!loose.has(c) || !lone(c) || !lone(o)) continue;
+    c.walkLeft = (o.walkLeft === innerOf(b, j)) === innerOf(b, i);
+    loose.delete(c);
+  }
+  for (const c of all) {
+    if ((!c.section.a.walk && c.section.b.walk) || c.paths.length) for (const id of c.ids) {
       // A street drawn against the way the chain runs has its left on the chain's right.
       const s = q.streets.find((x) => x.id === id)!, ahead = near(c, s.centreline[0]!).t <= near(c, s.centreline[s.centreline.length - 1]!).t;
       side.set(id, c.walkLeft === ahead ? 'left' : 'right');
@@ -216,7 +278,28 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
 
   // Pavement, its middle off the middle of the street where the boulevards differ, and the curbs rounded at each corner.
   const shift = (c: Chain) => (sideOf(c, false).boulevard - sideOf(c, true).boulevard) / 2;
-  const lanes = union(all.flatMap((c) => bufferLine(Math.abs(shift(c)) > 1e-6 ? besideLine(c.line, shift(c)) : c.line, c.section.pavement / 2)), q.bulbs.map((b) => circlePolygon(b.centre, b.curbRadius)));
+  // The inside curb keeps the boulevard, or at least its sidewalk, between it and the corner of the street line.
+  const curbAt = (b: Bend) => Math.min(q.curb(b.ends[0].c.roadClass, b.ends[1].c.roadClass), ...([0, 1] as const).map((i) => { const c = b.ends[i].c, s = sideOf(c, innerOf(b, i)); return (s.boulevard - Math.max(s.boulevard / 2, s.walk ? s.gap + s.walk : 0)) / (1 - Math.cos(b.turn / 2)); }));
+  // The radius a line runs round a bend at: all about one centre, as near as two widths allow.
+  const broad = (b: Bend) => (b.ends[0].c.section.pavement + b.ends[1].c.section.pavement) / 2;
+  const radiusAt = (b: Bend, off: readonly [number, number]) => Math.max(STEP, curbAt(b) + ([0, 1] as const).reduce<number>((sum, i) => { const c = b.ends[i].c, out = innerOf(b, i) ? -1 : 1; return sum + out * (off[i] - shift(c)) + c.section.pavement / 2; }, 0) / 2);
+  const paved = bends.flatMap((b) => {
+    const at = (inner: boolean) => ([0, 1] as const).map((i) => shift(b.ends[i].c) + ((innerOf(b, i) === inner ? 1 : -1) * b.ends[i].c.section.pavement) / 2) as [number, number];
+    const within_ = roundBend(b, at(true), Math.max(STEP, curbAt(b))), out = roundBend(b, at(false), curbAt(b) + broad(b));
+    if (!within_ || !out) return [];
+    // Both curbs start from the same place along each street, square to it.
+    const from = ([0, 1] as const).map((i) => Math.max(within_.from[i], out.from[i], 0)) as [number, number];
+    const side = (r: Round, off: [number, number]) => { const [a, z] = ([0, 1] as const).map((i) => { const e = b.ends[i]; return startAt(besideLine(outward(e), e.last ? -off[i] : off[i]), from[i])[0]!; }) as [Pt, Pt]; return [a, ...r.line, z]; };
+    const ring = [...side(out, at(false)), ...side(within_, at(true)).reverse()];
+    return [{ b, from, land: polygon(signedArea(ring) < 0 ? ring.reverse() : ring) }];
+  });
+  /** A line beside a chain, its ends started again where a bend takes over. */
+  const trim = (c: Chain, line: Pt[], by: (b: Bend, i: 0 | 1) => number | null): Pt[] => {
+    let l = line;
+    for (const b of bends) for (const i of [0, 1] as const) if (b.ends[i].c === c) { const t = by(b, i); if (t !== null) l = b.ends[i].last ? startAt([...l].reverse(), t).reverse() : startAt(l, t); }
+    return l;
+  };
+  const lanes = union(all.flatMap((c) => bufferLine(trim(c, Math.abs(shift(c)) > 1e-6 ? besideLine(c.line, shift(c)) : c.line, (b, i) => { const x = paved.find((y) => y.b === b); return x ? x.from[i] - LAP : null; }), c.section.pavement / 2)), [...paved.map((x) => x.land), ...q.bulbs.map((b) => circlePolygon(b.centre, b.curbRadius))]);
   // The end of a pavement moved off the middle has to reach the street it meets.
   const chainOf = new Map(all.flatMap((c) => c.ids.map((id) => [id, c] as const)));
   const groups = new Map<number, { at: Pt; reach: number }[]>(), put = (r: number, at: Pt, reach: number) => { if (r > 0) groups.set(r, [...(groups.get(r) ?? []), { at, reach }]); };
@@ -231,22 +314,40 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
 
   // Sidewalks and cycle tracks as bands along the street, broken by pavement; wider beside shops, schools and parks.
   const circles = q.bulbs.map((b) => circlePolygon(b.centre, b.streetLineRadius)), wideAt = q.value['walk.wide'];
-  const band = (c: Chain, left: boolean, from: number, width: number) => bufferLine(besideLine(c.line, (left ? 1 : -1) * (c.section.row / 2 - from - width / 2)), width / 2);
+  // Round a bend a band runs on into the same band of the next street, where that has one on the same side.
+  type Strip = { from: number; width: number } | null;
+  const offOf = (c: Chain, left: boolean, x: NonNullable<Strip>) => (left ? 1 : -1) * (c.section.row / 2 - x.from - x.width / 2);
+  const band = (c: Chain, left: boolean, of: (c: Chain, left: boolean) => Strip): Polygon[] => {
+    const own = of(c, left)!, off = offOf(c, left, own), extra: Polygon[] = [];
+    const line = trim(c, besideLine(c.line, off), (b, i) => {
+      const j = (1 - i) as 0 | 1, o = b.ends[j].c, side = innerOf(b, i) === left ? innerOf(b, j) : !innerOf(b, j), next = paved.some((x) => x.b === b) ? of(o, side) : null;
+      if (!next) return null;
+      const both = (i ? [offOf(o, side, next), off] : [off, offOf(o, side, next)]) as [number, number], r = roundBend(b, both, radiusAt(b, both));
+      if (!r) return null;
+      if (!i) extra.push(...bufferLine(r.line, Math.min(own.width, next.width) / 2));
+      return r.from[i] - LAP;
+    });
+    return [...bufferLine(line, own.width / 2), ...extra];
+  };
+  const pathOn = (c: Chain, left: boolean) => c.paths.length > 0 && left === c.walkLeft;
+  const walkOf = (c: Chain, left: boolean): Strip => { const s = sideOf(c, left); return s.walk && !pathOn(c, left) ? { from: s.gap, width: s.walk } : null; };
+  const cycleOf = (c: Chain, left: boolean): Strip => { const s = sideOf(c, left); return s.cycle ? { from: s.cycle.at - s.cycle.width / 2, width: s.cycle.width } : null; };
+  const wideOf = (c: Chain, left: boolean): Strip => { const s = sideOf(c, left); return s.walk && !pathOn(c, left) && q.busy.length && s.walk < wideAt && s.gap + wideAt <= (s.cycle ? s.cycle.at - s.cycle.width / 2 : s.boulevard) ? { from: s.gap, width: wideAt } : null; };
   const plain: Polygon[] = [], wide: Polygon[] = [], tracks: Polygon[] = [];
   let reach = 0;
   for (const c of all) for (const left of [true, false]) {
     const s = sideOf(c, left);
-    if (s.cycle) tracks.push(...band(c, left, s.cycle.at - s.cycle.width / 2, s.cycle.width));
+    if (s.cycle) tracks.push(...band(c, left, cycleOf));
     if (!s.walk) continue;
     // A path takes the place of the sidewalk along its length.
-    if (c.paths.length && left === c.walkLeft) {
+    if (pathOn(c, left)) {
       const ends = c.paths.flat().sort((x, y) => x - y), stops = [0, ...ends, c.length];
       for (let i = 0; i < stops.length; i += 2) if (stops[i + 1]! - stops[i]! > STEP) plain.push(...bufferLine(besideLine(slice(c, stops[i]!, stops[i + 1]!), (left ? 1 : -1) * (c.section.row / 2 - s.gap - s.walk / 2)), s.walk / 2));
       continue;
     }
-    plain.push(...band(c, left, s.gap, s.walk));
+    plain.push(...band(c, left, walkOf));
     // Not where a cycle track or the curb leaves no room.
-    if (q.busy.length && s.walk < wideAt && s.gap + wideAt <= (s.cycle ? s.cycle.at - s.cycle.width / 2 : s.boulevard)) { wide.push(...band(c, left, s.gap, wideAt)); reach = Math.max(reach, s.gap + wideAt); }
+    if (wideOf(c, left)) { wide.push(...band(c, left, wideOf)); reach = Math.max(reach, s.gap + wideAt); }
   }
   // At each corner a sidewalk crosses to the one opposite, or stops at the one it meets.
   const corners = q.junctions.filter((j, i) => !q.junctions.slice(0, i).some((k) => gone(k.at, j.at) < SAME)).map((j) => {
@@ -285,6 +386,7 @@ export function streetPlan(q: StreetPlanQuery): StreetPlan {
       const w = (end ? o.section.row : o.section.pavement) / 2 + q.curb(c.roadClass, o.roadClass);
       corners.push([x.t - w, x.t + w]);
     }
+    for (const b of bends) for (const i of [0, 1] as const) if (b.ends[i].c === c) { const o = b.ends[1 - i]!.c, w = o.section.row / 2 + curbAt(b), at = b.ends[i].last ? c.length : 0; corners.push([at - w, at + w]); }
     // Everything beside a lay-by keeps clear of it, a hydrant a little farther.
     for (const l of laybys) { const at = l.pave.outer.map((p) => near(c, p)), side = near(c, l.aisle.outer[0]!); if (side.d < half + 6 && side.left === left && at.some((x) => x.d < half)) { const ts = at.map((x) => x.t); corners.push([Math.min(...ts) - LAYBY_CLEAR, Math.max(...ts) + LAYBY_CLEAR]); } }
     const free = (t: number, clear: number) => t > 1 && t < c.length - 1 && corners.every(([a, b]) => t < a || t > b) && drives.every(([a, b]) => t < a - clear || t > b + clear);

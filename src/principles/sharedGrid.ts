@@ -103,6 +103,8 @@ export interface SharedGridInput {
   held?: NeighbourhoodFrame;
   /** The one direction to try for the cross streets, where it is settled already. */
   way?: number;
+  /** Streets set from a block rather than from the rows: how far off its low and its high side one runs, clear of the street itself (m; null: wherever suits). A row with its lane beside the block, or none. */
+  from?: readonly { block: Polygon; low: number | null; high: number | null; /** The same for streets that follow the main street, on the side of the block toward it and the side away from it. They run past the block only, from cross street to cross street. */ near?: number | null; far?: number | null }[];
   /** Only this part is laid out again: the streets there now on the other side of the main street stay, and meet it here. */
   only?: { area: Polygon; others: readonly SharedLine[] };
 }
@@ -356,8 +358,10 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
     }
     return { t, ok, fee, given, fixed };
   };
+  const set = (input.from ?? []).flatMap((f) => { const ts = f.block.outer.map(T), a = Math.min(...ts), b = Math.max(...ts); return [...(f.low === null ? [] : [a - w / 2 - SHARED.flush - f.low]), ...(f.high === null ? [] : [b + w / 2 + SHARED.flush + f.high])].map((t) => ({ t, a, b })); });
+  if (set.some((x) => x.t <= lo || x.t >= hi)) return null;
   const exact = [
-    ...input.junctions.map((j) => T(j.at)), ...input.doors.map(T), ...ends, ...there.map((x) => x.t),
+    ...set.map((x) => x.t), ...input.junctions.map((j) => T(j.at)), ...input.doors.map(T), ...ends, ...there.map((x) => x.t),
     ...(input.held?.spine === spine.id ? input.held.crossings.map((x) => T(x.at)) : []),
   ].filter((t) => t > lo && t < hi);
   const near = (t: number, l: readonly number[]) => l.some((v) => Math.abs(v - t) < 0.5);
@@ -370,6 +374,12 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
   for (const x of there) { const p = places.find((q) => Math.abs(q.t - x.t) < 0.5); if (!p) return null; p.given[x.side] = true; p.ok[x.side] = true; p.fee[x.side] = 0; }
   // A main street that stops on open land stops on a cross street.
   for (const e of ends) { const p = places.find((q) => Math.abs(q.t - e) < 0.5); if (p && p.ok[0] && p.ok[1]) p.given = [true, true]; }
+  // A street set from a block runs on the side the block is on, or it is not this way at all.
+  for (const x of set) {
+    const p = places.find((q) => Math.abs(q.t - x.t) < 0.5), on = ([0, 1] as const).filter((side) => cols[side].some((c) => c.blocks.some(([q, r]) => q < x.b - 1 && r > x.a + 1)));
+    if (!p || !on.length || on.some((side) => !p.ok[side])) return null;
+    for (const side of on) p.given[side] = true;
+  }
   // A crossing on record stays on each side where nothing is in its way.
   const kept = places.map((p) => { const h = near(p.t, held) ? input.held!.crossings.find((x) => Math.abs(T(x.at) - p.t) < 0.5) : undefined; return h ? { ...p, given: [p.given[0] || (p.ok[0] && h.sides !== 'right'), p.given[1] || (p.ok[1] && h.sides !== 'left')] as Place['given'] } : p; });
   let first = cheapest(kept, cols, w, row, input.junctionSpacing);
@@ -431,8 +441,31 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
 
   // Streets that follow the main street, where the blocks beside it would be too long.
   const mine = out.filter((x) => x.id === 'G').map((x) => x.points);
+  const skew = c.x * u.y - c.y * u.x, off = (q: Pt) => { const v = sub(q, o); return (v.x * u.y - v.y * u.x) / skew; };
+  const besideIt = (input.from ?? []).flatMap((f) => {
+    if ((f.near ?? null) === null && (f.far ?? null) === null) return [];
+    const xs = f.block.outer.map(off), ts = f.block.outer.map(T), side = Math.min(...xs) >= 0 ? 1 as const : Math.max(...xs) <= 0 ? 0 as const : null;
+    if (side === null) return [{ side: 0 as const, x: NaN, a: 0, b: 0 }];
+    const d0 = Math.min(...xs.map(Math.abs)), d1 = Math.max(...xs.map(Math.abs)), clear = (w / 2 + SHARED.flush) / Math.abs(skew), at = { side, a: Math.min(...ts), b: Math.max(...ts) };
+    return [...((f.near ?? null) === null ? [] : [{ ...at, x: d0 - clear - f.near! / Math.abs(skew) }]), ...((f.far ?? null) === null ? [] : [{ ...at, x: d1 + clear + f.far! / Math.abs(skew) }])];
+  });
+  // Too near the main street to be a street of its own, or a block that lies across it: not this way.
+  if (besideIt.some((q) => shut[q.side] || !(q.x > spine.width / 2 + w))) return null;
+  for (const q of besideIt) {
+    const from = go(o, c, q.side ? q.x : -q.x), before = out.length;
+    for (const [a, b] of spans(E, from, u)) {
+      const marks = [a, ...mine.flatMap((l) => crossesAt(l, from, u)).filter((v) => v > a + 1 && v < b - 1).sort((v, z) => v - z), b];
+      for (let j = 0; j + 1 < marks.length; j++) {
+        if (marks[j]! * rate > q.b - 1 || marks[j + 1]! * rate < q.a + 1) continue;
+        const p = go(from, u, marks[j]!), z = go(from, u, marks[j + 1]!);
+        if (blocks.some((g) => totalArea(intersection(bufferLine([p, z], w / 2 - SHARED.flush), [g])) > SHARED.touch)) return null;
+        out.push({ id: 'L', points: [p, z], roadClass: local.roadClass });
+      }
+    }
+    if (out.length === before) return null;
+  }
   for (const side of [0, 1] as const) {
-    if (shut[side]) continue;
+    if (shut[side] || besideIt.some((q) => q.side === side)) continue;
     const wide = widest(E, o, u, c, side, [lo, hi], rate) - spine.width / 2;
     if (wide < SHARED.longer * input.blockLength) continue;
     const count = Math.max(2, Math.round(wide / input.blockLength));

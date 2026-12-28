@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pt, rect } from '../../src/geometry/index.ts';
-import { AIMS, alternative, waitingOn, whyAlike } from '../../src/app/alternatives.ts';
+import { AIMS, alternative, outcomeOf, waitingOn, whyAlike } from '../../src/app/alternatives.ts';
 import { blockMixOf, blocksWithProgram, freshDoc, migrateDoc, type Doc } from '../../src/app/docmodel.ts';
 import { DRIVEWAYS, measuresOf, NEAR_HOMES, WAYS } from '../../src/app/measures.ts';
 import { layoutOf } from '../../src/app/subdivide.ts';
@@ -19,6 +19,12 @@ describe('alternatives that differ on purpose (SPEC 24.6)', () => {
   it('each keeps the streets, the blocks and everything fixed, and says what it changes', () => {
     for (const a of AIMS) { const r = alternative(doc, a.id); if ('not' in r) { expect(r.not).not.toBe(''); continue; } expect(r.doc.streets).toBe(doc.streets); expect(r.doc.planned).toBe(doc.planned); expect(r.doc.openSpace).toBe(doc.openSpace); expect(r.doc.handLots).toBe(doc.handLots); expect(r.changes[0]).toMatch(/\d|quarter/); }
   });
+  it('each says whether it did what it set out to do, and says so when it did not', () => {
+    for (const id of ['near', 'more']) expect(outcomeOf(id, base, figures(made(id).doc)), id).toMatchObject({ met: true });
+    for (const a of AIMS) expect(outcomeOf(a.id, base, base), a.id).toMatchObject({ met: false });
+    expect(outcomeOf('near', { [NEAR_HOMES]: 52 }, { [NEAR_HOMES]: 56 })).toEqual({ met: false, said: 'Not achieved, and it went the other way. Attached homes are, on average, this far from a park, shops or main street: 52 m before, 56 m here.' });
+    expect(outcomeOf('lanes', { units: 4 }, { [DRIVEWAYS]: 3 })!.met).toBeNull();
+  }, 60000);
   it('attached homes stand nearer to parks and shops, with about the same mix', () => {
     const m = figures(made('near').doc);
     expect(m[NEAR_HOMES]!).toBeLessThan(base[NEAR_HOMES]! * 0.9);

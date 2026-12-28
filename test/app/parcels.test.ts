@@ -42,6 +42,13 @@ describe('what is kept for a lot', () => {
     expect(staleDecisions(d, [lot(8, box(20, 10))])).toEqual([]);
     expect(staleDecisions(d, [lot(8, box(19, 11))])).toMatchObject([{ what: 'level', lot: 'L8', inUse: true }]);
   });
+  it('another kind of home on the same land keeps the level and asks for another look, until it is kept again', () => {
+    const on = (typology: string) => ({ ...lot(8, box(20, 10)), typology }), first = parcelFor(on('single'), [], () => 'pc3');
+    const d = { ...freshDoc(), parcels: first.parcels, grading: { ...freshDoc().grading, pins: [level] } };
+    expect(staleDecisions(d, [on('single')])).toEqual([]);
+    expect(staleDecisions(d, [on('street_town')])).toMatchObject([{ what: 'level', lot: 'L8', inUse: true, why: 'The lot is for another kind of home now.' }]);
+    expect(staleDecisions({ ...d, parcels: parcelFor(on('street_town'), d.parcels, () => 'x').parcels }, [on('street_town')])).toEqual([]);
+  });
   it('a level saved with a number only is listed, not put on whichever lot has that number now', () => {
     const d = { ...freshDoc(), grading: { ...freshDoc().grading, pins: [{ kind: 'ffe' as const, lotId: 'L3', z: 101.5 }] } }, lots = [lot(3, box(0, 10))];
     expect(pinsNow(d, lots)).toEqual([]);

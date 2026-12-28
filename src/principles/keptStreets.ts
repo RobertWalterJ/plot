@@ -17,7 +17,8 @@ import { alongLine, distToLine, Layout, SEARCH, servedShare, type AccessPoint } 
 import { blocksBetween, goodFrontage, HIERARCHY, KEPT_TOLERANCE, proposeStreetLayout, shapeOf, withRadius, type StreetLayout, type StreetLayoutInput } from './hierarchy.ts';
 import { entriesOf, roadRank } from './mainStreets.ts';
 import { classByTraffic } from './streetClasses.ts';
-import { STREET_LOT, laneBeside, laneLand } from './lanes.ts';
+import { STREET_LOT, insertLanes, laneBeside, laneLand } from './lanes.ts';
+import { ROUND, wantsWorth, type RoundWant } from './programme.ts';
 import { EDGE, joinedSides, outsideLine, sidesFor, type EdgeChoice } from './siteEdges.ts';
 import { rowDepths, sharedGrids, slideThatHelps, type NeighbourhoodFrame, type SharedGrid, type SharedGridInput, type Slide } from './sharedGrid.ts';
 import { streetGrade } from './streetGrade.ts';
@@ -66,6 +67,8 @@ export interface KeptInput {
   slide?: readonly boolean[];
   /** Which kept blocks are parks: a rear lane that reaches one is worth more. */
   parks?: readonly boolean[];
+  /** What the person wants round each kept block (programme.ts). Ways that give more of it are used first. */
+  wants?: readonly (readonly RoundWant[])[];
   /** Which kept blocks hold shops: others are placed for the homes these do not serve. */
   shops?: readonly boolean[];
   /** What homes do along the sides of the site (siteEdges.ts). */
@@ -503,16 +506,43 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
     // holds how they meet, and their slope.
     const known = new Map<string, number>(), laneInput = (x: SharedGrid, blocks: readonly Polygon[]) => {
       const row = lines.concat(x.centrelines.map((c) => ({ ...lines[0]!, shape: shapeOf(c), width: input.local.width }))).flatMap((l) => bufferLine(l.shape, l.width / 2));
-      return { blocks: difference([g.land], [...row, ...blocks, ...noBuild]), row, width: input.lanes!.width, fixed: { land: blocks.map((polygon) => ({ polygon, park: !!kept.parks?.[kept.blocks.indexOf(polygon)] })), streetDepth: STREET_LOT * d }, ...(input.lanes!.streetsOnly ? { streetsOnly: true } : {}), ...(outside.length ? { outside: outside.flatMap((l) => bufferLine(l.shape, l.width / 2)) } : {}) };
+      return { blocks: difference([g.land], [...row, ...blocks, ...noBuild]), row, width: input.lanes?.width ?? 0, fixed: { land: blocks.map((polygon) => ({ polygon, park: !!kept.parks?.[kept.blocks.indexOf(polygon)] })), streetDepth: STREET_LOT * d }, ...(input.lanes?.streetsOnly ? { streetsOnly: true } : {}), ...(outside.length ? { outside: outside.flatMap((l) => bufferLine(l.shape, l.width / 2)) } : {}) };
     }, withLanes = (x: SharedGrid, blocks: readonly Polygon[]) => laneLand(laneInput(x, blocks), known) + (worth(g.land, x.centrelines) * d) / 2;
     const rows = input.lanes ? [shared, { ...shared, row: rowDepths(d, input.maxLotDepth ?? d) }] : [shared];
     // The curvilinear style shares the geometry, with corners as wide as its curves, and longer blocks where they do better (SPEC 6.22).
     const ways = edgeLed ? rows.flatMap((s) => [s, ...HIERARCHY.longer.map((k) => ({ ...s, blockLength: s.blockLength * k }))]) : rows;
-    const tries = ways.flatMap((s) => sharedGrids(s).map((x) => ({ s, x, v: worth(g.land, x.centrelines), by: input.lanes ? withLanes(x, s.blocks) : 0 })));
-    const best = tries.reduce<(typeof tries)[number] | null>((a, b) => (!a || (input.lanes ? b.by > a.by + 1e-6 : b.v > a.v + 1e-6) ? b : a), null);
+    // Many ways come out the same, so each is read once.
+    const seen = new Set<string>(), fresh = (s: SharedGridInput) => sharedGrids(s).flatMap((x) => { const k = x.centrelines.map((c) => c.points.map((q) => `${q.x.toFixed(2)},${q.y.toFixed(2)}`).join(' ')).sort().join('|'); return seen.has(k) ? [] : (seen.add(k), [{ s, x }]); });
+    const read = ({ s, x }: { s: SharedGridInput; x: SharedGrid }) => ({ s, x, v: worth(g.land, x.centrelines), by: input.lanes ? withLanes(x, s.blocks) : 0 });
+    type Try = ReturnType<typeof read>;
+    const better = (a: Try | null, b: Try) => (!a || (input.lanes ? b.by > a.by + 1e-6 : b.v > a.v + 1e-6) ? b : a), pick = (l: readonly Try[]) => l.reduce<Try | null>(better, null);
+    let best = pick(ways.flatMap(fresh).map(read));
+    // What the person wants round a block comes before the score: streets are also set from the block, and a way that gives
+    // more of it is used (SPEC 25.1). Among equals the score decides, so nothing is given up for a wish already met.
+    const asks = shared.blocks.flatMap((polygon) => { const w = kept.wants?.[kept.blocks.indexOf(polygon)] ?? []; return w.length ? [{ polygon, wants: w }] : []; });
+    let asked = false;
+    if (best && asks.length) {
+      const gives = (x: SharedGrid, blocks: readonly Polygon[]) => {
+        const q = laneInput(x, blocks), near = offset(asks.map((a) => a.polygon), ROUND.across + 2 * d), land = q.blocks.filter((b) => totalArea(intersection(near, [b])) > 1);
+        return wantsWorth(asks, { row: q.row, land, most: input.lanes?.most ?? d, lanes: input.lanes ? insertLanes({ ...q, blocks: land }).lanes.map((l) => ({ polygon: l.polygon, line: l.centreline })) : [] });
+      };
+      const row = shared.row.lane ? shared.row.lane + shared.row.target : shared.row.target, offs = [null, 0, row], first = best, had = gives(first.x, first.s.blocks);
+      const give = (l: { s: SharedGridInput; x: SharedGrid }[]) => l.map((t) => ({ t, g: gives(t.x, t.s.blocks) }));
+      const order = (l: ReturnType<typeof give>) => [...l].sort((p, q) => q.g.met - p.g.met || q.g.share - p.g.share);
+      // Cross streets first, then streets behind the block, off the few best of those.
+      const all = asks.flatMap((a) => {
+        const way = first.x.frame.across, on = (low: number | null, high: number | null, near: number | null = null, far: number | null = null) => fresh({ ...shared, way, from: [{ block: a.polygon, low, high, near, far }] });
+        const across = give(offs.flatMap((low) => offs.flatMap((high) => (low === null && high === null ? [] : on(low, high)))));
+        const bases = [[null, null] as const, ...order(across).slice(0, 3).map(({ t }) => [t.s.from![0]!.low, t.s.from![0]!.high] as const)];
+        return [...across, ...give(bases.flatMap(([low, high]) => offs.flatMap((near) => offs.flatMap((far) => (near === null && far === null ? [] : on(low, high, near, far))))))];
+      }).filter(({ g: q }) => q.met > had.met || (q.met === had.met && q.share > had.share + ROUND.least / 100));
+      const most = Math.max(0, ...all.map(({ g: q }) => q.met)), full = all.filter(({ g: q }) => q.met === most), top = Math.max(0, ...full.map(({ g: q }) => q.share));
+      const won = pick(full.filter(({ g: q }) => q.share > top - ROUND.least / 100).map(({ t }) => read(t)));
+      if (won) { best = won; asked = true; }
+    }
     // The other layouts cannot follow a choice for the sides of the site, so the grid is used wherever it can be laid.
     const chosen = shared.round.some((l) => l.outside) || sideStreets.some((l) => totalArea(intersection(bufferLine(l, KEPT.touch), [g.land])) > KEPT.touch);
-    if (best && (held || chosen || best.v > pieces + 1e-6)) {
+    if (best && (held || chosen || asked || best.v > pieces + 1e-6)) {
       const lots = blocksBetween({
         site: g.land, bulbRadius: bulb, lotDepth: d, accessPoints: points, parks: [...reserved, ...theirs.parks], shops: theirs.shops, fixed: kept.blocks, taken: [...kept.blocks, ...placed.map((b) => b.polygon), ...reserved, ...noBuild], ...(input.low?.length ? { low: input.low } : {}), ...(input.houses?.length ? { houses: input.houses } : {}),
         streets: [...lines.map((l) => ({ points: l.shape, corner: 0, width: l.width, main: roadRank(l.roadClass) > 0, court: !!l.culDeSac })), ...best.x.centrelines.map((c) => ({ points: c.points, corner: c.corner ?? 0, width: input.local.width, main: false, court: false }))],

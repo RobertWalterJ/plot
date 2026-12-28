@@ -2076,3 +2076,25 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 ### 24.7 Drawings and schedules (December 2026)
 - Undecided pieces under 20 m2 (`src/principles/slivers.ts`) take no block number. They are drawn, keep their area in every total and stand on one line of the schedule, with their count.
 - Homes in planned blocks are in the land use schedule, so its units agree with the plan's. Lot text that does not fit at the drawing's scale is left out rather than printed over a line.
+
+## 25. Programme-aware neighbourhood design (December 2026)
+
+### 25.1 What the programme asks of the streets
+- **A fixed block can carry what is wanted round it** (`PlannedBlock.round`, set on its card under *Around this block*): a rear lane beside it, garages on a lane for homes facing it, or no back yards against it. These are the person's own wishes, not standards. With none set, layouts are as before.
+- **One reading, used twice** (`src/principles/programme.ts`). The outline of the block is walked and what lies on it, and across the street from it, is measured in metres. The same reading compares street sketches before any lot is cut and checks the finished plan, so the two cannot mean different things.
+- **Streets drawn from the block.** Beside the usual candidates, cross streets and parallel streets are tried against the block, and one lane and one row of lots off it (`SharedGridInput.from`). On open land a street along each side of the block is tried as the starting line.
+- **What wins.** The layout without the wishes stands unless another meets more of them in full. Among those, the usual score decides. Where none does, Plot says how many can be met, how many street plans it tried, and what is left to change. Fixed streets and blocks never move for a wish.
+- **Candidates that come out the same are read once.**
+- Not yet: housing type and lot depth as inputs to the candidates; rows set out from a block's edge; wishes for pedestrian links.
+
+### 25.2 Street corners
+- Where two streets end on each other, their outer street lines run on until they meet, each at its own width. Before, the corner was filled to the narrower street only.
+- Curbs, sidewalks and cycle tracks go round such a corner on arcs about one centre. A lone sidewalk stays on one side round it unless driveways, parks or the person decide otherwise.
+- A fixed block is never drawn over. Where one covers part of a corner, the part is reported (`RoadResult.blocked`) and Check offers to trim the block. Nothing changes until the person accepts.
+- Giving a fixed block another shape redraws the streets beside it.
+
+### 25.3 Decisions and results that are no longer current
+- A first floor level is listed for another look when its lot becomes another kind of home, even where the outline is the same. It stays in use until the person decides.
+- Grading and stormwater figures from before the last change are marked *Not current* until new ones arrive, or if the new run fails.
+- **Each alternative says whether it did what it set out to do** (`outcomeOf`): achieved, not achieved, went the other way, or not known, with the figure before and after.
+

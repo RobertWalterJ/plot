@@ -8,7 +8,7 @@ import { proposeStreetLayout, type StreetLayout } from '../principles/hierarchy.
 import { openHairpins } from '../principles/hairpins.ts';
 import { badMeetings } from '../principles/streetMeetings.ts';
 import { overGrade } from '../principles/streetGrade.ts';
-import type { Centreline } from '../generators/roads/index.ts';
+import { generateRoads, type Centreline } from '../generators/roads/index.ts';
 import { KEPT, keptAreas, layoutAroundKept, shortEnds, type KeptLayout, type KeptStreet } from '../principles/keptStreets.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, designLotDepth } from '../generators/lots/index.ts';
 import { constraintInputs } from '../survey/checks.ts';
@@ -17,13 +17,14 @@ import { lineLength } from '../geometry/index.ts';
 import { resolve, resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
 import { HOUSE_STYLES, LAYOUT_DEFAULTS, type HouseStyle, type PatternPreset } from '../principles/presets.ts';
 import { newId } from '../core/zones.ts';
-import { bufferLine, centroid, difference, offset, pointInPolygon, polygon, polygonArea, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { bufferLine, centroid, difference, intersection, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { rowWidth, streetWidth } from './streetWidths.ts';
 import { asMarked, carryPreferred, holdConflicts, holdPreferred, plotAdded } from './decisions.ts';
 import { exactly, movable } from './decisionMarks.ts';
 import type { NeighbourhoodFrame } from '../principles/sharedGrid.ts';
 import { DEFAULTS } from './defaults.ts';
-import { laneLimit } from '../principles/lanes.ts';
+import { insertLanes, laneLimit, STREET_LOT } from '../principles/lanes.ts';
+import { readWants, ROUND, roundOf, type WantRead } from '../principles/programme.ts';
 import { LANE_CLASSES } from './rulesets.ts';
 import { neighbourhoodAsks, neighbourhoodBrief, streetLoad, volumeLimit, VOLUMES } from './neighbourhood.ts';
 import { housesLines } from './siteSides.ts';
@@ -333,9 +334,74 @@ export function joinBeside(doc: ProposeDoc, edge: LandEdge, rules: LoadedRuleset
  * Streets and blocks the person keeps stay as they are and the rest is laid out round them (keptStreets.ts); `only`
  * lays out the one area between kept streets that the point is in, and leaves everything outside it alone.
  */
-export function curvedStreets(
+export function curvedStreets(own: ProposeDoc, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string, only?: Pt): Proposed {
+  const asks = (own.planned ?? []).filter((b) => b.keep && b.round?.length);
+  if (!asks.length || p.streets.kind === 'crescent') return laidStreets(own, p, rules, classes, parentId, only);
+  return forProgramme(own, asks, (doc) => laidStreets(doc, p, rules, classes, parentId, only), rules, classes, pickClass(p.curve?.roadClasses.local ?? ['local'], classes));
+}
+
+export interface Proposed { streets: Street[]; notes: string[]; openSpace: ReservedOpenSpace[]; planned: PlannedBlock[]; brief: BriefItem[]; frames?: NeighbourhoodFrame[] }
+
+/** What lies round each block, on streets with no lots cut yet: rear lanes are laid as the lots will have them. */
+export function roundOnStreets(doc: ProposeDoc, streets: readonly Street[], planned: readonly PlannedBlock[], rules: LoadedRuleset, classes: readonly string[], of: readonly PlannedBlock[]): WantRead[][] {
+  const d = designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity), ln = doc.principles?.lanes;
+  const all = planned.map((b) => ({ polygon: polygon([...b.ring]), park: b.use === 'park' })), open = noStreetLand(doc);
+  // The streets as the plan draws them, corners and all: a lane may fit by less than a corner is rounded.
+  const roads = generateRoads({
+    site: polygon([...doc.boundary]), rules, minBlockArea: DEFAULTS.minBlockArea, keepOut: [...open, ...planned.filter((b) => exactly(b)).map((b) => polygon([...b.ring]))],
+    centrelines: streets.map((s) => ({ id: s.id, points: [...s.points], roadClass: s.roadClass, corner: s.corner ?? DEFAULTS.cornerRadius, ...(s.width ? { ownWidth: s.width } : {}) })),
+  }), row = roads.row, land = difference(roads.blocks, [...open, ...all.map((b) => b.polygon)]);
+  const width = rowWidth(rules, classes.find((x) => LANE_CLASSES.includes(x)) ?? '') ?? ln?.width ?? laneLimit('width');
+  const lanes = ln?.on ? insertLanes({ blocks: land, row, width, fixed: { land: all, streetDepth: STREET_LOT * d }, ...(ln.streetsOnly ? { streetsOnly: true } : {}) }).lanes : [];
+  return of.map((b) => readWants(b.round ?? [], roundOf(polygon([...b.ring]), { row, land, most: laneLimit('lotDepth.max'), lanes: lanes.map((l) => ({ polygon: l.polygon, line: l.centreline })) })));
+}
+
+/**
+ * Streets for a programme with wishes round some of its blocks (SPEC 25.1). The layout is made with the wishes and
+ * without them, and on open land also with a street set along the block first. Each finished street plan is read, and
+ * the one without the wishes stands unless another meets more of them in full, so a wish is never paid for and not had.
+ */
+function forProgramme(own: ProposeDoc, asks: readonly PlannedBlock[], lay: (doc: ProposeDoc) => Proposed, rules: LoadedRuleset, classes: readonly string[], local: string): Proposed {
+  const plain: ProposeDoc = { ...own, planned: (own.planned ?? []).map((b): PlannedBlock => { const { round: _, ...rest } = b; return rest; }) };
+  const back = (r: Proposed): Proposed => ({ ...r, planned: r.planned.map((b) => { const was = asks.find((a) => a.id === b.id); return was ? { ...b, round: was.round! } : b; }) });
+  const read = (r: Proposed) => { const reads = r.streets.length ? roundOnStreets(own, r.streets, r.planned, rules, classes, r.planned.filter((b) => asks.some((a) => a.id === b.id))) : []; const all = reads.flat(); return { r, reads, met: all.filter((x) => x.met).length, share: all.reduce((s, x) => s + x.share, 0) }; };
+  const gains = (a: ReturnType<typeof read>, b: ReturnType<typeof read>) => a.met > b.met, wanted = asks.reduce((s, b) => s + b.round!.length, 0);
+  const base = read(back(lay(plain)));
+  if (base.met === wanted || !base.r.streets.length) return base.r;
+  let best = base, tried = 1;
+  const next = read(lay(own));
+  if (gains(next, best)) best = next;
+  if (best.met < wanted && !own.streets.some((s) => s.keep)) for (const line of besideBlocks(own, asks, rowWidth(rules, local) ?? DEFAULTS.lotDepth / 2)) {
+    tried++;
+    const id = newId('s'), r = lay({ ...own, streets: [...own.streets, { id, points: line, roadClass: local, corner: 0, keep: true }] });
+    // The street was set only to start from: it is Plot's own, and moves like any other.
+    const free: Proposed = { ...r, streets: r.streets.map((s) => { if (s.id !== id) return s; const { keep: _, ...rest } = s; return rest; }), notes: r.notes.filter((n) => !/^Kept /.test(n)) }, x = read(free);
+    if (r.streets.length > 1 && gains(x, best)) best = x;
+    if (best.met === wanted) break;
+  }
+  const round = asks.length === 1 ? 'a block' : `${asks.length} blocks`;
+  if (best === base) return { ...base.r, notes: [`Needs a decision: ${base.met} of ${wanted} things you want round ${round} can be met on this street plan. Plot also tried ${tried} street ${tried === 1 ? 'plan' : 'plans'} made to suit, and none met more. Move the block or the fixed streets beside it, or do without.`, ...base.r.notes] };
+  return { ...best.r, notes: [`Streets were arranged for what you want round ${round}: ${best.met} of ${wanted} met on the street plan, where ${base.met} ${base.met === 1 ? 'was' : 'were'} without it.`, ...best.r.notes] };
+}
+
+/** Lines along each side of the blocks, half a street off, across the site to one row of lots from its edge. */
+function besideBlocks(doc: ProposeDoc, asks: readonly PlannedBlock[], width: number): Pt[][] {
+  const d = designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity), inner = difference(offset([polygon([...doc.boundary])], -(d + width / 2)), noStreetLand(doc));
+  return asks.flatMap((b) => {
+    const ring = b.ring, sides = ring.map((p, i) => ({ p, q: ring[(i + 1) % ring.length]! })).map((x) => ({ ...x, l: Math.hypot(x.q.x - x.p.x, x.q.y - x.p.y) })).sort((x, y) => y.l - x.l).slice(0, 4);
+    return sides.flatMap(({ p, q, l }) => {
+      const u = pt((q.x - p.x) / l, (q.y - p.y) / l), n = pt(u.y, -u.x), o = pt(p.x + n.x * (width / 2 + 0.01), p.y + n.y * (width / 2 + 0.01)), hits: number[] = [];
+      for (const g of inner) for (const r of [g.outer, ...g.holes]) r.forEach((a, i) => { const e = r[(i + 1) % r.length]!, da = u.x * (a.y - o.y) - u.y * (a.x - o.x), db = u.x * (e.y - o.y) - u.y * (e.x - o.x); if ((da > 0) !== (db > 0)) { const s = da / (da - db); hits.push((a.x + (e.x - a.x) * s - o.x) * u.x + (a.y + (e.y - a.y) * s - o.y) * u.y); } });
+      hits.sort((x, y) => x - y);
+      for (let i = 0; i + 1 < hits.length; i += 2) if (hits[i]! < l / 2 && hits[i + 1]! > l / 2) return hits[i + 1]! - hits[i]! > 2 * d ? [[pt(o.x + u.x * hits[i]!, o.y + u.y * hits[i]!), pt(o.x + u.x * hits[i + 1]!, o.y + u.y * hits[i + 1]!)]] : [];
+      return [];
+    });
+  });
+}
+
+function laidStreets(
   own: ProposeDoc, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string, only?: Pt,
-): { streets: Street[]; notes: string[]; openSpace: ReservedOpenSpace[]; planned: PlannedBlock[]; brief: BriefItem[]; frames?: NeighbourhoodFrame[] } {
+): Proposed {
   const c = p.curve, had = [...(own.brief ?? [])];
   if (!c || own.boundary.length < 3) return { streets: [], notes: ['Load a site first.'], openSpace: [], planned: [], brief: had };
   const collector: ClassSpec = { roadClass: pickClass(c.roadClasses.collector, classes), width: 0, minRadius: c.minRadius.collector };
@@ -398,7 +464,7 @@ export function curvedStreets(
   const around = stay.length || still.length || only;
   // Homes can face a road outside only where a rear lane brings their cars in.
   const edges = (own.edges ?? []).filter((e) => e.use !== 'face' || lanes);
-  const layAll = (given: StreetLayoutInput): KeptLayout & Partial<FittedLayout> => (around ? layoutFittingBlocks(given, { streets: stay.map(spec), blocks: still.map((b) => polygon([...b.ring])), between: neighbourhoodRule('block.max').value, slide: still.map(exactly), ...(edges.length ? { edges } : {}), parks: still.map((b) => b.use === 'park'), shops: still.map((b) => b.use === 'commercial' || b.use === 'mixed_use'), ...(own.frames?.length ? { frames: own.frames } : {}), ...(only ? { only, others: others.map(spec) } : {}) }, input.minAngle!, still.map(exactly), still.map((b) => !!b.hold?.includes('size'))) : proposeStreetLayout(given));
+  const layAll = (given: StreetLayoutInput): KeptLayout & Partial<FittedLayout> => (around ? layoutFittingBlocks(given, { streets: stay.map(spec), blocks: still.map((b) => polygon([...b.ring])), between: neighbourhoodRule('block.max').value, slide: still.map(exactly), ...(edges.length ? { edges } : {}), parks: still.map((b) => b.use === 'park'), ...(still.some((b) => b.round?.length) ? { wants: still.map((b) => b.round ?? []) } : {}), shops: still.map((b) => b.use === 'commercial' || b.use === 'mixed_use'), ...(own.frames?.length ? { frames: own.frames } : {}), ...(only ? { only, others: others.map(spec) } : {}) }, input.minAngle!, still.map(exactly), still.map((b) => !!b.hold?.includes('size'))) : proposeStreetLayout(given));
   // A street or a path beside land kept open, where the person asked for one (SPEC 6.17).
   const paths = edgePaths(own).flatMap((x) => x.polygon), shut = [...noBuild, ...paths], land = own.landEdges?.length ? edgedLand(own) : [], sides = landEdges(own.boundary, land), uses = landEdgeUses(sides, own.landEdges), streetSides = sides.filter((e, i) => uses[i] === 'street' && !outside(e.at));
   const widthOf = (cl: string) => (cl === collector.roadClass ? cw : cl === link?.roadClass ? link.width : lw);

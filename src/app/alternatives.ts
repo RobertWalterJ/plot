@@ -92,6 +92,25 @@ const MAIN_REACH = 36;
 
 /** Measures that say two plans are the same to a planner, and how near they are then (share). */
 const TELLING: readonly string[] = ['homes in total', 'lots', 'unresolved land (m2)', 'street length (m)', 'land in lanes and walkways (m2)', 'attached homes to a park, shops or main street (m)', 'driveways on main streets'], SAME = 0.02;
+/** The figure each aim is judged on, and which way it has to go. */
+const TEST: Record<string, { measure: string; better: 'more' | 'less'; what: string; unit: string; digits: number }> = {
+  near: { measure: 'attached homes to a park, shops or main street (m)', better: 'less', what: 'Attached homes are, on average, this far from a park, shops or main street', unit: ' m', digits: 0 },
+  mixed: { measure: 'kinds of home in a block, on average', better: 'more', what: 'Kinds of home in a block, on average', unit: '', digits: 1 },
+  more: { measure: 'homes in total', better: 'more', what: 'Homes in total', unit: '', digits: 0 },
+  lanes: { measure: 'driveways on main streets', better: 'less', what: 'Driveways on main streets', unit: '', digits: 0 },
+  walk: { measure: 'walkways between lots', better: 'more', what: 'Walkways between lots', unit: '', digits: 0 },
+};
+/** Whether an alternative did what it set out to do beside the plan it was made from. Null `met` where a figure is missing: not known is not a failure, and not a success. */
+export interface Outcome { met: boolean | null; said: string }
+export function outcomeOf(id: string, from: Measures | undefined, to: Measures | undefined): Outcome | null {
+  const t = TEST[id]; if (!t) return null;
+  const a = from?.[t.measure], b = to?.[t.measure];
+  if (a === undefined || b === undefined) return { met: null, said: 'Not known: the figure it is judged on could not be read from both plans.' };
+  const f = (v: number) => `${v.toLocaleString('en-CA', { minimumFractionDigits: t.digits, maximumFractionDigits: t.digits })}${t.unit}`, gain = t.better === 'more' ? b - a : a - b, met = gain > Math.max(SAME * Math.abs(a), 1e-9), moved = f(a) !== f(b);
+  const way = met ? 'Achieved.' : gain < 0 && moved ? 'Not achieved, and it went the other way.' : 'Not achieved.';
+  return { met, said: `${way} ${t.what}: ${f(a)} before, ${f(b)} here.` };
+}
+
 /** Why two scenarios come out alike, where they do: what is fixed in both, and what was changed to so little effect. Null where they differ. */
 export function whyAlike(a: { doc: Doc; m: Measures; name: string }, b: { doc: Doc; m: Measures; name: string; changes?: readonly string[]; /** What the layout said about it. */ notes?: readonly string[] }): string | null {
   const keys = [...new Set([...TELLING, ...Object.keys(a.m).filter((k) => k.startsWith('units: ')), ...Object.keys(b.m).filter((k) => k.startsWith('units: '))])], homes = Math.max(a.m['homes in total'] ?? a.m.units ?? 0, 1);

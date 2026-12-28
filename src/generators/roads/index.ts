@@ -19,6 +19,8 @@ import { backFromEnd, circlePolygon, cornerPieces, sightTriangles, distanceToRin
 const TAPER = { run: 15, straight: 25 };
 /** A right-of-way piece no larger than this is rounding, not street (m2): the limit the partition tests allow. */
 const NO_AREA = 1e-6;
+/** Part of a street corner lost to land to keep clear that is worth telling the person about (m2). */
+const CORNER_LOST = 1;
 
 export interface Centreline {
   id: string;
@@ -136,6 +138,8 @@ export interface RoadResult {
   bulbs: Bulb[];
   /** Streets whose right-of-way stops at land to keep clear, short of where the street is drawn to (m2 not taken). */
   stopped?: { roadId: string; at: Pt; area: number }[];
+  /** Corners between streets that land to keep clear lies over: the part of the corner left out, so the street line steps in there (SPEC 4.6). */
+  blocked?: { at: Pt; roadIds: string[]; land: Polygon[] }[];
   /** Radius used to round the right-of-way at junctions, or null when none was (no standard loaded). */
   cornerRadius: number | null;
   /** Standards no loaded ruleset has: "not checked", never "passed". */
@@ -314,14 +318,15 @@ export function generateRoads(input: RoadInput): RoadResult {
   });
 
   // The corner where two ends meet, as one street of the narrower width running a street's width each way.
-  const corners = bends.flatMap((b) => {
+  const cornerOf = (b: (typeof bends)[number]): Polygon[] => {
     const w = Math.min(roads[b.a]!.width, roads[b.b]!.width);
     const toward = (q: Pt) => { const l = Math.hypot(q.x - b.at.x, q.y - b.at.y) || 1, f = Math.min(1, w / l); return pt(b.at.x + (q.x - b.at.x) * f, b.at.y + (q.y - b.at.y) * f); };
-    return intersection(bufferLine([toward(b.from), b.at, toward(b.to)], w / 2), [site]);
-  });
+    return intersection([...bufferLine([toward(b.from), b.at, toward(b.to)], w / 2), ...outerCorner(b, roads[b.a]!.width / 2, roads[b.b]!.width / 2)], [site]);
+  };
+  const corners = bends.flatMap(cornerOf);
   // One street in two classes: the wider right-of-way narrows over a short length past the point where they meet, so the
   // street line has no step in it for a lot to run into.
-  const tapers = bends.flatMap((b) => {
+  const taperOf = (b: (typeof bends)[number]): Polygon[] => {
     const [wide, thin] = roads[b.a]!.width >= roads[b.b]!.width ? [b.a, b.b] : [b.b, b.a], more = (roads[wide]!.width - roads[thin]!.width) / 2;
     const u = wide === b.a ? b.from : b.to, v = wide === b.a ? b.to : b.from, turn = angleBetween(pt(b.at.x - u.x, b.at.y - u.y), pt(v.x - b.at.x, v.y - b.at.y));
     if (more <= 0 || turn > TAPER.straight || (v.x - b.at.x) * (b.at.x - u.x) + (v.y - b.at.y) * (b.at.y - u.y) <= 0) return [];
@@ -353,10 +358,15 @@ export function generateRoads(input: RoadInput): RoadResult {
     });
     const out = [polygon([start(1), ...edge(1), ...edge(-1).reverse(), start(-1)])];
     return intersection(out, [site]);
-  });
+  };
+  const tapers = bends.flatMap(taperOf);
   // What is added to the streets where they meet stays off land to keep clear: the tapers and corners here, the rounding below.
   const keepOut = (input.keepOut ?? []).filter((p) => p.outer.length >= 3);
-  const added = [...corners, ...tapers];
+  const added = [...corners, ...tapers], streets0 = keepOut.length ? union(roads.flatMap((r) => r.row)) : [];
+  const blocked = keepOut.length ? bends.flatMap((b) => {
+    const land = difference(intersection([...cornerOf(b), ...taperOf(b)], keepOut), streets0).filter((q) => polygonArea(q) > CORNER_LOST);
+    return land.length ? [{ at: b.at, roadIds: [roads[b.a]!.id, roads[b.b]!.id], land }] : [];
+  }) : [];
   let rowUnion = union(roads.flatMap((r) => r.row), keepOut.length && added.length ? difference(added, keepOut) : added);
 
   // Round the right-of-way at junctions with the curb return radius (design choice held within the ruleset's range).
@@ -456,13 +466,28 @@ export function generateRoads(input: RoadInput): RoadResult {
 
   const siteArea = polygonArea(site), roadArea = totalArea(rowUnion), blockArea = totalArea(blocks);
   return {
-    roads, row: rowUnion, blocks, remnants, excluded, junctions, bulbs, ...(stopped.length ? { stopped } : {}), cornerRadius, unchecked,
+    roads, row: rowUnion, blocks, remnants, excluded, junctions, bulbs, ...(stopped.length ? { stopped } : {}), ...(blocked.length ? { blocked } : {}), cornerRadius, unchecked,
     metrics: { siteArea, roadArea, roadPercent: (roadArea / siteArea) * 100, blockArea, blocks: blocks.length, roadLength: roads.reduce((s, r) => s + r.length, 0) },
     violations, notes,
   };
 }
 
 /** Distance along a polyline to the point nearest `p`. */
+/** The outside of a corner between two streets, whatever their widths: out to where their own two street lines meet, so neither stops in a step. */
+function outerCorner(b: { at: Pt; from: Pt; to: Pt }, ha: number, hb: number): Polygon[] {
+  const unit = (p: Pt) => { const l = Math.hypot(p.x - b.at.x, p.y - b.at.y) || 1; return pt((p.x - b.at.x) / l, (p.y - b.at.y) / l); };
+  const u = unit(b.from), v = unit(b.to), sin = u.x * v.y - u.y * v.x, cos = u.x * v.x + u.y * v.y;
+  // A street with no length there has no side.
+  if (Math.hypot(u.x, u.y) < 0.5 || Math.hypot(v.x, v.y) < 0.5) return [];
+  // Near enough straight, the wider one narrows past the point instead. Doubling back, the lines meet too far off to be a corner.
+  if (angleBetween(u, v) <= TAPER.straight || (cos > 0 && Math.abs(sin) < Math.SQRT1_2)) return [];
+  // The outside of the corner is the side away from both streets.
+  const side = sin > 0 ? 1 : -1, na = pt(u.y * side, -u.x * side), nb = pt(-v.y * side, v.x * side);
+  const a = pt(b.at.x + na.x * ha, b.at.y + na.y * ha), z = pt(b.at.x + nb.x * hb, b.at.y + nb.y * hb), t = ((z.x - a.x) * v.y - (z.y - a.y) * v.x) / sin;
+  const ring = [b.at, a, pt(a.x + u.x * t, a.y + u.y * t), z];
+  return [polygon(side > 0 ? ring.reverse() : ring)];
+}
+
 function stationOf(points: readonly Pt[], p: Pt): number {
   let best = { d: Infinity, s: 0 }, run = 0;
   for (let i = 0; i + 1 < points.length; i++) {

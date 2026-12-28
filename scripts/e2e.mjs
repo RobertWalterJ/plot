@@ -2247,6 +2247,7 @@ try {
     const cell = (m, i) => pg.locator(`[data-testid="compare-row"][data-measure="${m}"] td`).nth(2 + i).innerText(), n = (s) => Number(s.split('\n')[0].replace(/[^\d.-]/g, ''));
     check(n(await cell('homes in total', 1)) > n(await cell('homes in total', 0)), `more homes gives more homes than the plan as it is (${took} ms)`);
     check((await pg.getByTestId('compare-changes').locator('li').count()) >= 1 && (await pg.getByTestId('compare-waiting').count()) <= 1, 'each alternative says what it changes');
+    check((await pg.getByTestId('compare-outcome').count()) >= 1 && /^(Achieved|Not achieved|Not known)/.test(await pg.getByTestId('compare-outcome').first().innerText()), 'and whether it did what it set out to do');
     await pg.locator('[data-testid="compare-row"][data-measure="homes in total"] select').selectOption('more');
     check(/Beaten by More homes/.test(await pg.getByTestId('compare-standing').innerText()), 'a goal sets them against each other');
     if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/alt-compare.png`, fullPage: true });
@@ -2355,6 +2356,13 @@ try {
     check(part.keep && part.hold.join() === 'size,use,program' && JSON.stringify(part.ring) === JSON.stringify(park.ring), 'its area, use and program can be fixed without its location, and nothing moves yet');
     if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/what-is-fixed.png` });
     await card.getByTestId('hold').selectOption('shape');
+    const round = card.getByTestId('round');
+    await round.locator('summary').click();
+    await round.getByTestId('round-lane').check();
+    check(await round.getByTestId('round-lane').isChecked() && (await round.getByTestId('round-rear').count()) === 1, 'what is wanted round a fixed block is set on its card');
+    await round.getByTestId('round-lane-now').waitFor({ timeout: 60000 });
+    check(/^(Yes|Not on this plan)\. .*(lane runs along|No lane)/.test(await round.getByTestId('round-lane-now').innerText()), 'and the card says whether the plan has it');
+    await round.getByTestId('round-lane').uncheck();
     await pg.waitForTimeout(500);
     s = at([...park.ring].sort((p, q) => p.x - q.x)[0]); await pg.mouse.move(s.x, s.y); await pg.mouse.down(); await pg.mouse.move(s.x - 8, s.y, { steps: 3 }); await pg.mouse.move(s.x - 24, s.y, { steps: 3 }); await pg.mouse.up(); await settled();
     const three = await saved();

@@ -4,7 +4,7 @@ import { compare, partialMeasure, standings, UNDECIDED, type Measures, type Obje
 import { basisNote, basisOf } from '../scenarios.ts';
 import { measuresKnown, notesKnown, rememberMeasures, STREET_LENGTH, UNRESOLVED } from '../measures.ts';
 import { createRunner } from '../runner.ts';
-import { AIMS, alternative, waitingOn, whyAlike } from '../alternatives.ts';
+import { AIMS, alternative, outcomeOf, waitingOn, whyAlike } from '../alternatives.ts';
 import { useStore } from '../store.ts';
 
 const INVERT = new Set(['lots needing relief', 'lots needing action', 'deviations', UNDECIDED, UNRESOLVED, STREET_LENGTH]); // more is worse
@@ -65,6 +65,8 @@ export function ScenarioPanel() {
   const others = useMemo(() => chosen.map((s) => waitingOn(s.snapshot)), [chosen]);
   // Two plans that come out the same say so, and why, once each.
   const alike = useMemo(() => (ready ? chosen.flatMap((s, i) => { for (const o of chosen.slice(0, i)) { const t = whyAlike({ doc: o.snapshot, m: results[o.id] as Measures, name: o.name }, { doc: s.snapshot, m: results[s.id] as Measures, name: s.name, notes: notesKnown(s), ...(s.changes ? { changes: s.changes } : {}) }); if (t) return [t]; } return []; }) : []), [ready, chosen, results]);
+  // An alternative is judged beside the plan it was made from: the one with no aim that keeps the same streets.
+  const outcome = (s: (typeof chosen)[number]) => { const from = chosen.find((o) => !o.aim && JSON.stringify(o.snapshot.streets) === JSON.stringify(s.snapshot.streets)); return s.aim && from ? outcomeOf(s.aim, results[from.id] as Measures, results[s.id] as Measures) : null; };
   const labels = new Map([['units', 'units on lots and in apartment blocks'], ['homes in total', 'units in total, with planned blocks'], ...(chosen[0] ? planTypes(chosen[0].snapshot) : []).map((t): [string, string] => [`units: ${t.id}`, `units: ${t.label ?? t.id}`])]);
   const even = (r: (typeof rows)[number]) => !goals[r.measure] && r.values.every((v) => v === r.values[0]), same = rows.filter(even).length;
   const toggle = (id: string) => st().setCompare(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
@@ -94,7 +96,7 @@ export function ScenarioPanel() {
       </ul>
       {chosen.length >= 2 && !ready && errors.length === 0 && <p className="muted" data-testid="compare-progress">Laying out {chosen.filter((s) => !results[s.id]).length} of {chosen.length}...</p>}
       {errors.map((e, i) => <p key={i} className="note error">{e}</p>)}
-      {ready && chosen.some((s) => s.changes?.length) && <ul className="bare small" data-testid="compare-changes">{chosen.filter((s) => s.changes?.length).map((s) => <li key={s.id}><b>{s.name}.</b> {s.changes!.join(' ')}</li>)}</ul>}
+      {ready && chosen.some((s) => s.changes?.length) && <ul className="bare small" data-testid="compare-changes">{chosen.filter((s) => s.changes?.length).map((s) => <li key={s.id}><b>{s.name}.</b> {s.changes!.join(' ')} {(() => { const o = outcome(s); return o && <strong data-testid="compare-outcome" data-met={o.met === null ? '' : o.met ? 1 : 0}>{o.said}</strong>; })()}</li>)}</ul>}
       {alike.map((t) => <p key={t} className="note small" data-testid="compare-alike">{t}</p>)}
       {ready && (
         <table className="req compare" data-testid="compare-table">

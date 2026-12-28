@@ -1,5 +1,7 @@
 # Planned work not built yet
 
+The current order of work and the list of known faults are in [roadmap.md](roadmap.md).
+
 Kept so that nothing asked for is lost between working sessions. SPEC section 14 gives the order of the main phases; this list holds the rest. An item leaves the list when SPEC describes it as built. Nothing here is a promise of a date.
 
 ## Order of work
