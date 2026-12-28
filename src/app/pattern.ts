@@ -356,7 +356,7 @@ export function curvedStreets(
     ...(doc.maxLotDepth ? { maxLotDepth: doc.maxLotDepth } : {}),
     bendRadius: bendRadius(rules, local.roadClass),
     minAngle: junctionAngle(rules),
-    style: layout.style, junctionSpacing: layout.junctionSpacing, slope: layout.slope, reserved,
+    style: layout.style, ...(layout.style === 'hierarchy' && !stay.length && !still.length && !only ? { lead: layout.lead } : {}), junctionSpacing: layout.junctionSpacing, slope: layout.slope, reserved,
     grid: { ...layout.grid, blockLength: gridBlockLength(layout.grid.blockLength, doc.lotMix?.typologies ?? [], local.width) },
     cluster: { ...layout.cluster },
     ...(features.length ? { features } : {}),
@@ -379,7 +379,7 @@ export function curvedStreets(
   const beside = !streetSides.length ? null : layBeside(streetSides, { site: own.boundary, shut: [...shut, ...parks], blocks: [...still, ...otherBlocks].filter((b) => b.use !== 'park' || !b.keep).map((b) => polygon([...b.ring])), fixed: there, local, widthOf, lotDepth, bulb: bulbRadius, bend: bendRadius(rules, local.roadClass), junctionSpacing: layout.junctionSpacing, minAngle: input.minAngle ?? 0 }, (off) => layAll({ ...input, noBuild: difference(off, parks), clear: shut, ...(features.length ? { features: off } : {}) }), lotLand);
   const given = paths.length ? { ...input, noBuild: shut } : input;
   // Land the first streets leave out of reach in one piece gets streets of its own, from the streets that face it (SPEC 6.19).
-  const reach = (first: StreetLayout, on: StreetLayoutInput) => { let now = first; for (let round = 0; round < REACH.rounds; round++) { const more = reachTheRest(now, on, { shut: [...shut, ...parks], widthOf, between: neighbourhoodRule('block.max').value }); if (more === now) break; now = more; } return now; };
+  const reach = (first: StreetLayout, whole: StreetLayoutInput) => { const { lead: _, ...on } = whole; let now = first; for (let round = 0; round < REACH.rounds; round++) { const more = reachTheRest(now, on, { shut: [...shut, ...parks], widthOf, between: neighbourhoodRule('block.max').value }); if (more === now) break; now = more; } return now; };
   const later = !around && layout.style !== 'cluster';
   const first = beside?.got ?? layAll(later && layout.style === 'hierarchy' ? { ...given, complete: (x, on) => reach(x, { ...given, site: on }) } : given);
   const r: typeof first = later ? { ...first, ...reach(first, given) } : first;

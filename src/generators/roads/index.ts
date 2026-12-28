@@ -354,10 +354,12 @@ export function generateRoads(input: RoadInput): RoadResult {
     const out = [polygon([start(1), ...edge(1), ...edge(-1).reverse(), start(-1)])];
     return intersection(out, [site]);
   });
-  let rowUnion = union(roads.flatMap((r) => r.row), [...corners, ...tapers]);
+  // What is added to the streets where they meet stays off land to keep clear: the tapers and corners here, the rounding below.
+  const keepOut = (input.keepOut ?? []).filter((p) => p.outer.length >= 3);
+  const added = [...corners, ...tapers];
+  let rowUnion = union(roads.flatMap((r) => r.row), keepOut.length && added.length ? difference(added, keepOut) : added);
 
   // Round the right-of-way at junctions with the curb return radius (design choice held within the ruleset's range).
-  const keepOut = (input.keepOut ?? []).filter((p) => p.outer.length >= 3);
   const rounded = (pieces: Polygon[]) => { const own = keepOut.length ? difference(pieces, keepOut) : pieces; if (own.length) rowUnion = union(rowUnion, own); };
   let cornerRadius: number | null = null;
   // The inside of a right-angle bend is a corner too.

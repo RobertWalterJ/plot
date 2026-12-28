@@ -394,7 +394,7 @@ interface Store {
   proposeStreetGrid: (how: 'replace' | 'add', roadClass: string) => void;
   /** Set the street layout style (SPEC 6.1) and, with a site, propose that style's streets in the same step. */
   /** Lay the streets out in a style, and on sloping ground by how closely they follow the land. */
-  setLayoutStyle: (style: Principles['layout']['style'], slope?: Principles['layout']['slope']) => void;
+  setLayoutStyle: (style: Principles['layout']['style'], slope?: Principles['layout']['slope'], lead?: Principles['layout']['lead']) => void;
   /** Keep the steep land of the site read as open space (SPEC Phase 16). */
   keepSteepLand: () => void;
   /** Ask for a pond where water leaves the site. */
@@ -1034,13 +1034,13 @@ export const useStore = create<Store>((set, get) => ({
       get().run('Redraw one area', { streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] }, `redo-area:${newId('k')}`);
     }, at);
   },
-  setLayoutStyle: (style, slope) => {
+  setLayoutStyle: (style, slope, lead) => {
     const { doc } = get(), label = 'Street layout style';
-    const principles: Principles = { ...doc.principles, layout: { ...doc.principles.layout, style, ...(slope ? { slope } : {}) } };
+    const principles: Principles = { ...doc.principles, layout: { ...doc.principles.layout, style, ...(slope ? { slope } : {}), ...(lead ? { lead } : {}) } };
     const preset = findPattern(doc.principles.pattern ?? 'curvilinear');
     const curved = preset?.curve && preset.streets.kind !== 'crescent' ? preset : findPattern('curvilinear')!;
     if (doc.boundary.length < 3) { get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
-    layStreets(get, set, { ...doc, principles }, curved, undefined, () => get().setLayoutStyle(style, slope), (r) => {
+    layStreets(get, set, { ...doc, principles }, curved, undefined, () => get().setLayoutStyle(style, slope, lead), (r) => {
       if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
       set({ message: r.notes.join(' '), selection: {}, streetDraft: null, liveStreets: null });
       get().run(label, { principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] }, `layout-style:${newId('k')}`);

@@ -57,7 +57,7 @@ export function PatternCurves() {
   const preset = doc.principles.pattern ? findPattern(doc.principles.pattern) : undefined;
   if (!preset?.curve) return null;
   const crescent = preset.streets.kind === 'crescent';
-  const { style, slope } = doc.principles.layout;
+  const { style, slope, lead } = doc.principles.layout;
   return (
     <>
     {!crescent && (
@@ -65,6 +65,16 @@ export function PatternCurves() {
         {LAYOUT_STYLES.map((x) => (
           <button key={x.id} aria-pressed={style === x.id} className={style === x.id ? 'on' : ''} onClick={() => st().setLayoutStyle(x.id)} data-testid={`layout-style-${x.id}`} title={x.title}>{x.label}</button>
         ))}
+      </div>
+    )}
+    {!crescent && style === 'hierarchy' && (
+      <div data-testid="lead-choice">
+        <p className="muted small">Lay the streets out from:</p>
+        <div className="seg" role="group" aria-label="Lay the streets out from">
+          {LEADS.map((x) => (
+            <button key={x.id} aria-pressed={lead === x.id} className={lead === x.id ? 'on' : ''} onClick={() => st().setLayoutStyle(style, undefined, x.id)} data-testid={`lead-${x.id}`} title={x.title}>{x.label}</button>
+          ))}
+        </div>
       </div>
     )}
     {!crescent && ground && (
@@ -87,9 +97,16 @@ export function PatternCurves() {
   );
 }
 
+/** Where loops and courts are laid out from (SPEC 6.22). */
+const LEADS: { id: 'best' | 'edges' | 'main'; label: string; title: string }[] = [
+  { id: 'best', label: 'Better of both', title: 'Lay the streets out both ways and keep the better one. A note says which, and why.' },
+  { id: 'edges', label: 'Site edges', title: 'A street one lot depth in from the edges and from land kept open, with the others two lot depths apart. Streets curve at corners and where an edge bends.' },
+  { id: 'main', label: 'Main street', title: 'A main street between the access points first, then loops off it, then courts for what is left.' },
+];
+
 /** The street layout styles (SPEC 6.1): one segmented control in the Pattern section. */
 const LAYOUT_STYLES: { id: 'hierarchy' | 'grid' | 'cluster'; label: string; title: string }[] = [
-  { id: 'hierarchy', label: 'Loops and courts', title: 'Through streets between the access points first, then crescents, then courts for what is left.' },
+  { id: 'hierarchy', label: 'Loops and courts', title: 'Streets one row of lots in from the edges, or loops and courts off a main street, whichever suits the site better. You can ask for one of them.' },
   { id: 'grid', label: 'Grid', title: 'Streets parallel to each other, two lot depths apart, that curve with the long side of the site where it bends.' },
   { id: 'cluster', label: 'Cluster', title: 'Loops and courts around central greens and a landscape edge: more common open space, every park on a street.' },
 ];

@@ -18,8 +18,8 @@ const SITE = [pt(0, 0), pt(560, 0), pt(560, 380), pt(420, 430), pt(0, 430)];
 const way = (id: string, x: number, y: number) => ({ id, at: pt(x, y), externalClass: 'collector', movement: 'full' }) as never;
 const WAYS = [way('a', 250, 0), way('b', 560, 300)];
 
-const lay = (site: typeof SITE, ways: readonly unknown[], kept: Polygon | null, style: 'hierarchy' | 'grid') => {
-  const base = layoutStreets(site, [], 'curvilinear', style).doc;
+const lay = (site: typeof SITE, ways: readonly unknown[], kept: Polygon | null, style: 'hierarchy' | 'grid', lead: 'best' | 'main' = 'best') => {
+  const drawn = layoutStreets(site, [], 'curvilinear', style).doc, base = { ...drawn, principles: { ...drawn.principles, layout: { ...drawn.principles.layout, lead } } };
   const doc = { ...base, accessPoints: ways, openSpace: kept ? [{ id: 'k', ring: kept.outer, use: 'conservation', source: 'user' }] : [] } as unknown as Doc, ids = defaultPresetIds(doc), rules = loadCombined(ids);
   const r = curvedStreets(doc, findPattern('curvilinear')!, rules, roadClasses(ids));
   const lines = r.streets.map((s) => ({ ...s, points: [...s.points] }));
@@ -31,7 +31,7 @@ const lay = (site: typeof SITE, ways: readonly unknown[], kept: Polygon | null, 
 
 describe('land the first streets leave out of reach', () => {
   it('is reached from the streets that face it, round land kept open in the middle of the site', () => {
-    const kept = rect(224, 150, 336, 280), { r, far, onKept } = lay(SITE, WAYS, kept, 'hierarchy');
+    const kept = rect(224, 150, 336, 280), { r, far, onKept } = lay(SITE, WAYS, kept, 'hierarchy', 'main');
     const note = r.notes.find((n) => /out of reach/.test(n))!;
     expect(note).toMatch(/The first streets left \d+\.\d ha of developable land out of reach\. Streets were added from the streets that face it, and \d+\.\d ha is still out of reach\./);
     const [before, after] = [...note.matchAll(/(\d+\.\d) ha/g)].map((m) => Number(m[1]));
@@ -48,11 +48,11 @@ describe('land the first streets leave out of reach', () => {
     expect(onKept).toBe(0);
   }, 120_000);
   it('says where the rest is laid out another way, and leaves the first streets as they were', () => {
-    const kept = rect(224, 150, 336, 280), { r } = lay(SITE, WAYS, kept, 'hierarchy');
+    const kept = rect(224, 150, 336, 280), { r } = lay(SITE, WAYS, kept, 'hierarchy', 'main');
     expect(r.notes.some((n) => /laid out as a grid, which reaches more of it than curved streets would/.test(n))).toBe(true);
   }, 120_000);
   it('adds nothing where the first streets reach the land', () => {
-    const { r } = lay([...SAMPLE_SUBDIVISION_SITE], SAMPLE_SUBDIVISION_ACCESS, null, 'hierarchy');
+    const { r } = lay([...SAMPLE_SUBDIVISION_SITE], SAMPLE_SUBDIVISION_ACCESS, null, 'hierarchy', 'main');
     expect(r.notes.some((n) => /out of reach/.test(n))).toBe(false);
     expect(r.streets.length).toBe(3);
   }, 120_000);
@@ -85,4 +85,39 @@ describe('no street runs over land kept open, whatever its shape', () => {
     const free = difference([polygon(SITE)], [kept, ...lines.flatMap((l) => bufferLine(l, 8.25))]);
     for (const p of free) if (polygonArea(p) > 200) expect(offset([p], -8).length).toBeGreaterThan(0);
   }, 60_000);
+});
+
+describe('the curvilinear style from the edges in, and off a main street (SPEC 6.22)', () => {
+  const plan = (kept: Polygon | null, lead: 'best' | 'edges' | 'main') => {
+    const base = layoutStreets(SITE, [], 'curvilinear', 'hierarchy').doc, ids = defaultPresetIds(base), rules = loadCombined(ids);
+    const doc = { ...base, accessPoints: WAYS, principles: { ...base.principles, layout: { ...base.principles.layout, lead } }, openSpace: kept ? [{ id: 'k', ring: kept.outer, use: 'conservation', source: 'user' }] : [] } as unknown as Doc;
+    const r = curvedStreets(doc, findPattern('curvilinear')!, rules, roadClasses(ids));
+    return { r, shape: r.streets.map((s) => s.points.map((q) => [Math.round(q.x), Math.round(q.y)])), note: r.notes.find((n) => /laid the streets out/.test(n)) };
+  };
+  const strip = rect(168, 309.6, 392, 387);
+  it('keeps the better of the two and says which, or lays out the one asked for', () => {
+    const [best, edges, main] = (['best', 'edges', 'main'] as const).map((l) => plan(strip, l));
+    expect(best!.shape).toEqual(edges!.shape);
+    expect(best!.shape).not.toEqual(main!.shape);
+    expect(best!.note).toMatch(/The first is used: it leaves \d+\.\d ha with no street near, against \d+\.\d ha/);
+    expect(edges!.note).toBeUndefined();
+    expect(main!.note).toBeUndefined();
+  }, 120_000);
+  it('runs one street along land kept open where the strip behind it takes only one row of lots', () => {
+    for (const lines of [plan(strip, 'edges').r.streets, lay(SITE, WAYS, strip, 'grid').r.streets].map((l) => l.map((s) => filletPolyline([...s.points], s.corner ?? 0)))) {
+      // 43 m between the land and the edge of the site: a street, and a row of lots over 25 m deep.
+      for (const x of [200, 280, 360]) {
+        const near = Math.min(...lines.map((l) => distToLine(pt(x, 387), l)));
+        expect(near).toBeGreaterThan(8.2);
+        expect(near).toBeLessThan(10);
+      }
+    }
+  }, 120_000);
+  it('never keeps a layout that crosses land kept open: the edges are used instead, and the plan says why', () => {
+    // So large a piece in the middle that no main street gets past it.
+    const wide = rect(120, 120, 440, 300), { r } = plan(wide, 'main');
+    expect(totalArea(intersection(r.streets.flatMap((s) => bufferLine(filletPolyline([...s.points], s.corner ?? 0), 8.25)), [wide]))).toBeLessThan(0.5);
+    expect(r.streets.length).toBeGreaterThan(3);
+    expect(r.notes.join(' ')).toMatch(/would have crossed [\d,]+ m2 of land kept open\. They are laid out from the edges of the site instead\./);
+  }, 120_000);
 });

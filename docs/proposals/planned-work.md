@@ -72,10 +72,29 @@ Lot counts depend on how near each plan comes to the housing mix, so land in lot
 - **The score turned good layouts down.** Frontage counted for nothing just outside an even lot depth: blocks 53.5 m deep scored zero against a limit of 54.4 m. A hand-drawn plan of 373 lots scored below a generated one of 348. Graded on sites with kept land. Tried on every grid it gave 349 lots against 302 on one site and 189 against 201 on another, so it is not used there yet.
 - **What draft plans do** (four plans of 24 to 39 ha studied, three of them with a park, pond or natural land): streets stand one lot depth from an edge and two lot depths from each other; curves are corners, or follow a natural edge one lot depth off; loops are rounded rectangles; there is one cul-de-sac in the four; parks and ponds take the odd-shaped land beside natural land; larger blocks take a corner on the outside road.
 
+### Curvilinear streets from the edges in (built 2026-12-28, SPEC 6.22)
+
+Same two sites, rules and block programme. Lots cut by Plot.
+
+| Site | Layout | Lots | Land in lots | No lots or use | Streets, then lots |
+|---|---|---|---|---|---|
+| Land near one side | Curvilinear before | 197 | 12.4 ha | 2.42 ha | 6 s, 61 s |
+| | Curvilinear now | 375 | 13.7 ha | 0 | 9 s, 53 s |
+| | Grid before | 320 | 12.8 ha | 1.12 ha | |
+| | Grid now | 353 | 13.1 ha | 0 | 1 s, 9 s |
+| Land in the middle | Curvilinear before | 269 | 13.0 ha | 1.77 ha | |
+| | Curvilinear now | 359 | 14.2 ha | 0 | 14 s, 67 s |
+| | Grid (unchanged) | 354 | 13.3 ha | 0 | 1 s, 24 s |
+
+- On the 59 ha site it gives 1,066 lots against 737, on slightly less land in lots (37.8 ha against 39.9 ha): regular lots in place of oversized ones. It takes more street land to do it (16.2 ha against 13.1 ha, and 9.7 km against 7.6 km) and has no courts, so it is not better on every count. The main street way can be asked for by name. On the Sample suburb the main street is still better (195 lots against 165) and is still used.
+- On five of six ways into a 12 ha rectangle it gives 235 to 252 lots against 137 to 196, in place of 0 to 0.9 ha unresolved, and takes about 0.6 to 1.1 ha more street. On the sixth, where two outside roads are busier, the main street that joins them is kept (172 lots against 243): yield does not decide its alignment.
+- Four other shapes of kept land, from the edges against off a main street: 400 and 190 lots, 388 and 208, 364 and 296, 307 and 234.
+
 | Open | Next |
 |---|---|
-| The curvilinear style starts from a bending main street and hangs loops off it. The draft plans start from the edges. | Offer edge-led loops as another candidate of that style. To be agreed first. |
-| A strip 43 m deep between kept land and the site edge gets no street. A street against the kept land with one row of lots serves it. | One more candidate for the grid. |
+| A long strip of kept land (300 by 50 m) leaves 1.2 ha in bands about 20 m deep between two streets, and a piece near a corner of the site leaves 0.4 ha. | The score cannot tell close layouts apart: five ways of charging for such land were tried on 12 cases, and none did better on all. Cutting lots on the best two or three would settle it, and needs faster lots first. |
+| Mixed use takes a whole grid cell, up to 0.8 ha where 0.5 ha is asked. | Divide the cell, as is done for parks. Part of the work on programmed blocks. |
+| Lots take 10 to 70 s on 22 ha. | Find where the time goes, then share blocks among workers. |
 | The graded score on every grid. | Find why it fails on the Sample suburb: it passes over junctions made worse when streets are widened. |
 
 ### Estimates that feed the layout

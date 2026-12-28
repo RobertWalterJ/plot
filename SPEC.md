@@ -526,6 +526,23 @@ The Results panel puts every part of the site in one class (`landAccount`): lots
 
 **Plot makes a park of a leftover piece only while it is small** (four square lot depths). Before, any piece with a street and enough width became a park whatever its size, 1.4 ha on one site, so unresolved land could pass for parkland. A larger piece is now shown as developable land with no lots, with what to do about it. A park, like land kept open, takes in only a thin strip behind the lots.
 
+### 6.22 Curvilinear streets from the edges in (December 2026)
+
+The curvilinear style is laid out two ways, and the better kept:
+
+- **From the edges in.** A street one lot depth in from the edge of the site and from land kept open, and the others two lot depths apart. It is the geometry of the grid style (`layGrid`, `edgeLed`), not a second engine: its corners are as wide as the curves of a local street, its streets bend where an edge of the site bends, and blocks of 1.5 and 2 times the length are tried too, with walkways cut across later.
+- **Off a main street.** The earlier way, unchanged: a main street between the ways in, loops off it, then courts.
+
+Rules:
+
+- **The person can ask for one of them** (Loops and courts: Better of both, Site edges, Main street). With both, a note says which was used and why. Where only part of a plan is laid out, or streets or blocks are kept, the main street way is used, as before.
+- **Both are compared as they end up**, at the widths their classes give, with land out of reach already served where it can be (6.19). A layout that takes land kept open loses to one that does not. Where the roads outside single out two busier than the rest, a main street that joins them is kept over a layout without one, however many lots that would give. Then the one with more of the blocks asked for, then the less steep, then the better score. The main street stays unless it leaves over 4 lot depths squared (about 0.4 ha) more land with no street near, and the other scores clearly better: with less left behind, lots take the land in, and on small sites the main street gave better lots.
+- **No style keeps a layout whose streets take land kept open.** It is checked where every style passes (`aroundNoBuild`), at the final widths. The edge way is used instead, with a note. Where that crosses too, the plan says it needs a decision.
+- **Tapers between two street widths, and corners where two streets meet end to end, stay off land kept open**, as rounded corners already did.
+- **A strip behind land kept open that takes one row of lots and a street gets both** (`pastStrips`): the street round the edge runs along the kept land there. It serves the grid style too.
+- **A block all round land kept open has two street fronts at least.** Whether its wide corners were read as corners used to depend on how finely they were drawn, and with none it held no lots.
+
+No curve is added for its own sake: on a site with straight edges this way looks like a modified grid.
 
 ## 7. Lot fabric generator (`lot_fabric`)
 

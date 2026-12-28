@@ -41,6 +41,8 @@ export type SlopeChoice = 'lots' | 'balanced' | 'land';
 export interface LayoutSettings {
   /** 'hierarchy': through streets, then crescents, then courts; 'grid'; 'cluster'. */
   style: 'hierarchy' | 'grid' | 'cluster';
+  /** Loops and courts laid out from the edges of the site in, off a main street between the ways in, or both and the better kept (SPEC 6.22). */
+  lead: 'best' | 'edges' | 'main';
   /** Least distance along a street between junctions on opposite sides that do not line up (m). */
   junctionSpacing: number;
   /** On sloping ground, how much frontage the streets give up to run less steeply (SPEC Phase 16). */

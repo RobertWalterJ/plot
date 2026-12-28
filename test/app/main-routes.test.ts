@@ -79,7 +79,7 @@ describe('the worth of a network, stopped early', () => {
 
 describe('a main street chosen among several', () => {
   const lay = () => {
-    const base = layoutStreets(SITE, [], 'curvilinear', 'hierarchy').doc, ask = { ...base, accessPoints: WAYS, openSpace: [{ id: 'k', ring: KEPT.outer, use: 'conservation', source: 'user' }] } as unknown as Doc, ids = defaultPresetIds(ask);
+    const base = layoutStreets(SITE, [], 'curvilinear', 'hierarchy', [], { lead: 'main' }).doc, ask = { ...base, accessPoints: WAYS, openSpace: [{ id: 'k', ring: KEPT.outer, use: 'conservation', source: 'user' }] } as unknown as Doc, ids = defaultPresetIds(ask);
     const r = curvedStreets(ask, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids)), doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief } as Doc;
     const roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea, regular: doc.lotMix.regular, keepOut: noCornerLand(doc), stopAt: noStreetLand(doc) } as never);
     return { r, roads, fabric: computeFabric(fabricRequest(doc, roads)) };

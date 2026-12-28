@@ -253,6 +253,7 @@
   ],
   "layout": {
     "style": "hierarchy",
+    "lead": "best",
     "junctionSpacing": 60,
     "slope": "balanced",
     "grid": {

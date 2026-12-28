@@ -55,6 +55,8 @@ export interface ChainSettings {
   minChain: number;
   /** A single vertex turning by at least this (radians) is a corner whatever its edges (an unrounded corner). */
   vertexTurn: number;
+  /** The block lies all round land that is not its own (land kept open): its street front is cut in two at least, since one front that closes on itself holds no row of lots. */
+  round?: boolean;
 }
 
 export interface ChainEnd {
@@ -202,6 +204,14 @@ export function frontageChains(outline: readonly Pt[], row: readonly Polygon[], 
       }
       if (!run.closed) for (let k = splits.length - 1; k >= 0; k--) if (cum[splits[k]!.at]! < s.minChain || total - cum[splits[k]!.at]! < s.minChain) splits.splice(k, 1);
       for (let k = splits.length - 1; k >= 0; k--) if (splits[k]!.turn < s.convexTurn && splits[k]!.turn > -s.concaveTurn) splits.splice(k, 1);
+    }
+    // How finely a wide corner is drawn decides whether it is read as one, so a front all round may have one split or none.
+    if (run.closed && s.round && splits.length < 2) {
+      const whole = cumP[m - 1]! + len(p[m - 1]!, p[0]!), first = splits[0]?.at ?? 0, half = (cumP[first]! + whole / 2) % whole;
+      let at = first === 0 ? 1 : 0;
+      cumP.forEach((c, i) => { if (i !== first && Math.abs(c - half) < Math.abs(cumP[at]! - half)) at = i; });
+      if (!splits.length) splits.push({ at: first, turn: s.convexTurn, lo: first, hi: first });
+      splits.push({ at, turn: s.convexTurn, lo: at, hi: at });
     }
     const base = chains.length;
     // Arc length of the bend on each side of a split (wrapping on a closed run).

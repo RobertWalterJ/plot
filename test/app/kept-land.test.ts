@@ -100,3 +100,22 @@ describe('streets and lots beside kept land', () => {
     expect(r.notes).toEqual([expect.objectContaining({ level: 'warn', street: 's', text: expect.stringContaining('Street 1 takes 400 m\u00b2 of kept land 1') })]);
   });
 });
+
+describe('a block all round land kept open', () => {
+  // How finely the wide corners are drawn used to decide whether it had two street fronts or one that closed on itself, which
+  // held no lot at all (2026-12-28).
+  it.each([20, 30, 36, 40, 44])('holds lots on every side with corners of %d m', (corner) => {
+    const land = rect(0, 0, 300, 320), kept = rect(94, 95, 206, 224), x0 = 53.75, x1 = 246.25, y0 = 54.75, y1 = 264.25;
+    const base = layoutStreets(land.outer, [], 'curvilinear', 'grid').doc, local = (id: string, points: ReturnType<typeof pt>[], c = 0) => ({ id, points, roadClass: 'minor-local', corner: c });
+    const doc = { ...base, openSpace: [piece('k', kept)], accessPoints: [], planned: [], streets: [
+      local('w', [pt(150, y1), pt(x0, y1), pt(x0, y0), pt(150, y0)], corner), local('e', [pt(150, y0), pt(x1, y0), pt(x1, y1), pt(150, y1)], corner), local('in', [pt(150, 0), pt(150, y0)])] } as never as ReturnType<typeof freshDoc>;
+    const roads = computeRoads({ site: land, streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea, regular: doc.lotMix.regular, keepOut: noCornerLand(doc), stopAt: noStreetLand(doc) } as never);
+    const f = computeFabric(fabricRequest(doc, roads)), inner = rect(x0, y0, x1, y1), lots = f.lots.filter((l) => l.polygon.outer.every((q) => q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1));
+    for (const side of [rect(x0, 95, 94, 224), rect(206, 95, x1, 224), rect(94, y0, 206, 95), rect(94, 224, 206, y1)]) expect(totalArea(intersection(lots.map((l) => l.polygon), [side]))).toBeGreaterThan(0.5 * totalArea(intersection([side], roads.blocks.map((b) => ('polygon' in b ? b.polygon : b) as Polygon))));
+    expect(totalArea(intersection(lots.map((l) => l.polygon), [kept]))).toBeLessThan(0.01);
+    // Lots and what is left make up the whole block.
+    const all = [...f.lots.map((l) => l.polygon), ...f.remnants.map((r) => r.polygon)], row = totalArea(intersection(roads.row, [inner]));
+    expect(Math.abs(totalArea(intersection(all, [inner])) + row - totalArea([inner]))).toBeLessThan(1);
+  }, 60_000);
+});
+

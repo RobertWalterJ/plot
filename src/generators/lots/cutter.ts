@@ -359,7 +359,7 @@ export function blockStripsFresh(block: Polygon, row: readonly Polygon[], s: Str
   const outline = cleanOutline(block.outer).map(snap);
   const whole: Polygon = { outer: outline, holes: block.holes };
   // Reflex corners do not split a chain: lots fan round them as they do round a turning circle.
-  const chains = frontageChains(outline, row, { ...s, concaveTurn: Infinity });
+  const chains = frontageChains(outline, row, { ...s, concaveTurn: Infinity, ...(block.holes.length ? { round: true } : {}) });
   let active = chains.map((_, i) => i).filter((i) => i !== how.without || chains.length < 2);
   const lengthOf = chains.map((c) => cumulative(c.pts).at(-1)!);
   const same = JSON.stringify([outline, block.holes, s]);

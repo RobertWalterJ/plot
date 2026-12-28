@@ -13,6 +13,9 @@
  * today's rule) to 854 with none, because putting street ends right reshaped whole streets. Ends now bend on their own
  * last stretch: 996 lots and one 2 m overlap where a street is widened by its class after it is placed. The large curvilinear layout had gained a street into far land that left more
  * land unused; that street now has to score better than the layout without it.
+ * On 2026-12-28 curvilinear streets came to be laid out two ways (SPEC 6.22). The case for the main street keeps its
+ * ranges and now asks for that way by name. The other case takes the better of the two, which here is from the edges:
+ * 1,066 lots against 737, for 2.1 km more street.
  */
 import { describe, expect, it } from 'vitest';
 import { lineLength, polygonArea, pt, type Pt } from '../../src/geometry/index.ts';
@@ -31,13 +34,14 @@ const way = (id: string, x: number, y: number) => ({ id, at: pt(x, y), externalC
 const BENT = [pt(0, 0), pt(300, -40), pt(620, 60), pt(600, 360), pt(20, 330)], BENT_ACCESS = [way('a', 10, 165), way('b', 610, 210)];
 
 type Style = 'grid' | 'hierarchy';
-interface Case { name: string; site: Pt[]; access: readonly unknown[]; style: Style; /** Streets only: the lots of this one take minutes. */ streetsOnly?: boolean; seconds: number; minLots?: number; maxUnresolved?: number; minOneDepth?: number; maxBad: number; street: [number, number]; maxEnds?: number }
+interface Case { name: string; site: Pt[]; access: readonly unknown[]; style: Style; /** Streets only: the lots of this one take minutes. */ streetsOnly?: boolean; seconds: number; minLots?: number; maxUnresolved?: number; minOneDepth?: number; maxBad: number; street: [number, number]; /** Where curvilinear streets are laid out from (SPEC 6.22). */ lead?: 'edges' | 'main'; maxEnds?: number }
 
 const CASES: Case[] = [
   { name: 'large site, grid', site: ring('fixtures/large-site.json'), access: fixtureAccess('fixtures/large-site.json'), style: 'grid', seconds: 300, minLots: 950, maxUnresolved: 2000, minOneDepth: 0.74, maxBad: 1, street: [9400, 10600] },
   { name: 'Sample suburb, grid', site: [...SAMPLE_SUBURB_SITE], access: SAMPLE_SUBURB_ACCESS, style: 'grid', seconds: 120, minLots: 200, maxUnresolved: 100, minOneDepth: 0.62, maxBad: 2, street: [1650, 1800] },
   { name: 'bent site, grid', site: BENT, access: BENT_ACCESS, style: 'grid', seconds: 120, minLots: 315, maxUnresolved: 200, minOneDepth: 0.78, maxBad: 0, street: [3200, 3550] },
-  { name: 'large site, curvilinear', site: ring('fixtures/large-site.json'), access: fixtureAccess('fixtures/large-site.json'), style: 'hierarchy', streetsOnly: true, seconds: 300, maxBad: 0, street: [7400, 8200], maxEnds: 12 },
+  { name: 'large site, curvilinear', site: ring('fixtures/large-site.json'), access: fixtureAccess('fixtures/large-site.json'), style: 'hierarchy', lead: 'main', streetsOnly: true, seconds: 300, maxBad: 0, street: [7400, 8200], maxEnds: 12 },
+  { name: 'large site, curvilinear from the edges', site: ring('fixtures/large-site.json'), access: fixtureAccess('fixtures/large-site.json'), style: 'hierarchy', streetsOnly: true, seconds: 300, maxBad: 0, street: [9200, 10200], maxEnds: 0 },
 ];
 
 const only = process.env.PLOT_REFERENCE?.split(',');
@@ -45,7 +49,7 @@ const only = process.env.PLOT_REFERENCE?.split(',');
 describe('reference cases', () => {
   for (const c of CASES) if (!only || only.some((k) => c.name.includes(k))) describe(c.name, () => {
     const t0 = Date.now();
-    const laid = c.streetsOnly ? { ...layoutStreets(c.site, 'propose', 'curvilinear', c.style, c.access as never), fab: null } : runLayout(c.site, 'propose', 'curvilinear', c.style, c.access as never);
+    const laid = c.streetsOnly ? { ...layoutStreets(c.site, 'propose', 'curvilinear', c.style, c.access as never, { lead: c.lead }), fab: null } : runLayout(c.site, 'propose', 'curvilinear', c.style, c.access as never);
     const seconds = (Date.now() - t0) / 1000, { doc, fab } = laid, rules = loadCombined(defaultPresetIds(doc));
     const length = doc.streets.reduce((s, x) => s + lineLength(filletPolyline([...x.points], x.corner ?? 0)), 0);
     const bad = badMeetings(doc.streets.map((s) => ({ id: s.id, points: s.points, shape: filletPolyline([...s.points], s.corner ?? 0), width: rowWidth(rules, s.roadClass)! })), junctionAngle(rules));
