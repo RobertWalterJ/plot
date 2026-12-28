@@ -18,7 +18,7 @@ import { computeGrading, computeTerrain, type GradingRequest, type GradingRun, t
 import type { Ground } from './ground.ts';
 import { LotCache, NotStored, PENDING, type LotStep } from '../generators/lots/index.ts';
 import type { StoredBlock } from '../generators/lots/pieceCache.ts';
-import { computeRoads, fabricSteps, finishedSideBySide, computeScenario, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
+import { computeRoads, fabricSteps, finishedSideBySide, scenarioOf, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
 
 /** One worker module runs every generator; each request says which. */
 export type WorkerRequest = { custom?: CustomEntry[] } & (
@@ -35,11 +35,12 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
       exclusions?: Polygon[];
     }
   | ({ kind: 'roads'; id: number } & RoadsRequest)
-  | ({ kind: 'fabric'; id: number } & FabricRequest)
+  /** `seed`: finished blocks of the plan this one was edited from, kept from an earlier visit. */
+  | ({ kind: 'fabric'; id: number; seed?: StoredBlock[] } & FabricRequest)
   /** One helper's share of the blocks a first layout left to finish, with the blocks done so far. */
   | ({ kind: 'settle'; id: number; stored: StoredBlock[] } & FabricRequest)
   | { kind: 'streets'; id: number; doc: ProposeDoc; patternId: string; presetIds: string[]; parentId?: string; only?: Pt }
-  | { kind: 'scenario'; id: number; doc: Doc }
+  | { kind: 'scenario'; id: number; doc: Doc; /** Its streets are not the plan's: blocks take their programs as new ones do. */ redrawn?: boolean }
   | { kind: 'edge'; id: number; doc: Doc; at: Pt; use: LandEdgeUse | null; levels: Partial<ProposeDoc> }
   | { kind: 'terrain'; id: number; ground: Ground }
   | ({ kind: 'grading'; id: number } & GradingRequest)
@@ -49,9 +50,9 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
 export type WorkerResponse =
   | { id: number; ok: true; kind: 'parking'; result: ParkingResult; wallMs: number }
   | { id: number; ok: true; kind: 'roads'; result: RoadResult; wallMs: number }
-  | { id: number; ok: true; kind: 'fabric'; result: FabricResult; wallMs: number; partial?: boolean }
+  | { id: number; ok: true; kind: 'fabric'; result: FabricResult; wallMs: number; partial?: boolean; /** The blocks a finished layout was put together from. */ pieces?: StoredBlock[] }
   | { id: number; ok: true; kind: 'streets'; result: ReturnType<typeof curvedStreets>; wallMs: number }
-  | { id: number; ok: true; kind: 'scenario'; result: Measures; wallMs: number }
+  | { id: number; ok: true; kind: 'scenario'; result: Measures; notes: string[]; wallMs: number }
   | { id: number; ok: true; kind: 'edge'; result: EdgeTrial; wallMs: number }
   | { id: number; ok: true; kind: 'terrain'; result: TerrainResult | null; wallMs: number }
   | { id: number; ok: true; kind: 'grading'; result: GradingRun; wallMs: number }
@@ -87,13 +88,16 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
     } else if (q.kind === 'turning') {
       send({ id: q.id, ok: true, kind: 'turning', result: blockTurning(q.query, turnRules(loadTown(q.townId, 'turning'))), wallMs: performance.now() - t0 });
     } else if (q.kind === 'scenario') {
-      send({ id: q.id, ok: true, kind: 'scenario', result: computeScenario(q.doc), wallMs: performance.now() - t0 });
+      const r = scenarioOf(q.doc, q.redrawn);
+      send({ id: q.id, ok: true, kind: 'scenario', result: r.measures, notes: r.notes, wallMs: performance.now() - t0 });
     } else if (q.kind === 'edge') {
       send({ id: q.id, ok: true, kind: 'edge', result: tryEdge(q.doc, q.at, q.use, q.levels), wallMs: performance.now() - t0 });
     } else if (q.kind === 'settle') {
       settleShare(q);
     } else {
-      void runFabric(q, t0, send);
+      const { seed, ...ask } = q;
+      if (seed) blocksDone.seed(seed);
+      void runFabric(ask, t0, send);
     }
   } catch (err) {
     send({ id: q.id, ok: false, error: err instanceof Error ? err.message : String(err) });
@@ -180,8 +184,14 @@ async function stepped<T>(it: Generator<LotStep, T, void>, id: number, progress?
     if (latest !== id) return null;
   }
 }
+/** The finished layout, if every block of it is in the store. */
+async function fromStore(q: Extract<WorkerRequest, { kind: 'fabric' }>): Promise<FabricResult | null> {
+  try { return await stepped(fabricSteps({ ...q, leftovers: 'resolve' }, blocksDone.view()), q.id); }
+  catch (err) { if (err instanceof NotStored) return null; throw err; }
+}
 async function runFabric(q: Extract<WorkerRequest, { kind: 'fabric' }>, t0: number, send: (m: WorkerResponse) => void) {
   latest = q.id;
+  blocksDone.begin();
   if (q.leftovers || settling !== lotsFrom(q)) dismiss();
   send({ id: q.id, started: true });
   try {
@@ -190,24 +200,21 @@ async function runFabric(q: Extract<WorkerRequest, { kind: 'fabric' }>, t0: numb
       if (r) send({ id: q.id, ok: true, kind: 'fabric', result: r, wallMs: performance.now() - t0 });
       return;
     }
+    // Lots edited by hand lie over the finished plan, not over a first layout of it: laid on that, everything round them
+    // would be cut again. So a plan whose blocks are all in the store is put together from them, and only that.
+    const whole = await fromStore(q);
+    if (latest !== q.id) return;
+    if (whole) { send({ id: q.id, ok: true, kind: 'fabric', result: whole, wallMs: performance.now() - t0, pieces: blocksDone.usedNow() }); dismiss(); return; }
     const first = await stepped(fabricSteps({ ...q, leftovers: 'defer' }, blocksDone), q.id, (lots) => send({ id: q.id, progress: lots }));
     if (!first) return;
     const pending = first.remnants.some((r) => r.reason === PENDING);
-    send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0, ...(pending ? { partial: true } : {}) });
+    send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0, ...(pending ? { partial: true } : { pieces: blocksDone.usedNow() }) });
     if (!pending) { dismiss(); return; }
-    // A small site whose blocks are all in the store is finished at once.
-    if (!finishedSideBySide(q)) {
-      try {
-        const whole = await stepped(fabricSteps({ ...q, leftovers: 'resolve' }, blocksDone.view()), q.id);
-        if (whole) send({ id: q.id, ok: true, kind: 'fabric', result: whole, wallMs: performance.now() - t0 });
-        return;
-      } catch (err) { if (!(err instanceof NotStored)) throw err; }
-    }
     if (latest !== q.id) return;
     await settleTogether(q, (result) => send({ id: q.id, ok: true, kind: 'fabric', result, wallMs: performance.now() - t0, partial: true }));
     if (latest !== q.id) return;
     const full = await stepped(fabricSteps({ ...q, leftovers: 'resolve' }, blocksDone), q.id);
-    if (full) send({ id: q.id, ok: true, kind: 'fabric', result: full, wallMs: performance.now() - t0 });
+    if (full) send({ id: q.id, ok: true, kind: 'fabric', result: full, wallMs: performance.now() - t0, pieces: blocksDone.usedNow() });
   } catch (err) {
     if (latest === q.id) send({ id: q.id, ok: false, error: err instanceof Error ? err.message : String(err) });
   }

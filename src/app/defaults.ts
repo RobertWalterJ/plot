@@ -95,7 +95,10 @@ export const DEFAULTS = {
   storageKey: 'plot:project',
   /** The largest project file opened (bytes). A guard, not a limit on a plan. */
   projectFileMost: 200e6,
+  /** Finished plans kept (finished.ts): how many in memory and in the browser's store, and the pause before one is written there (ms). */
+  results: { db: 'plot-results', inHand: 16, stored: 60, pauseMs: 2000 },
   scenariosKey: 'plot:scenarios',
+  goalsKey: 'plot:goals',
   rulesetsKey: 'plot:rulesets',
   exportKey: 'plot:export',
 } as const;

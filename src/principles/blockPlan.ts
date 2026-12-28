@@ -4,6 +4,7 @@
  */
 import { bufferLine, centroid, difference, intersection, offset, pointInPolygon, polygon, polygonArea, totalArea, union, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
+import { SLIVER as LEAST_NUMBERED } from './slivers.ts';
 
 /** A phase the person drew. Order in the list is the order of building; land in none of them is the last phase. */
 export interface PhaseArea { id: string; name: string; ring: Ring }
@@ -26,7 +27,8 @@ export interface BlockPlanInput {
 }
 
 export interface NumberedBlock {
-  number: number; phase: number; kind: ParcelKind; use: string; area: number; polygon: Polygon[]; label: Pt;
+  /** 0 for the pieces too small to number, which stand together in one line for each phase (slivers.ts). */
+  number: number; pieces?: number; phase: number; kind: ParcelKind; use: string; area: number; polygon: Polygon[]; label: Pt;
   lots: number; homes: number | null;
   /** Homes if the lots were all of the widest, or all of the narrowest, house type on this plan. */
   range?: [number, number];
@@ -117,21 +119,22 @@ export function blockPlan(input: BlockPlanInput): BlockPlan {
   const parcels = input.parcels.map((p) => ({ ...p, phase: phaseOf(p.polygon), area: totalArea(p.polygon) }));
 
   // Numbered blocks: lots by group, everything else by itself.
+  const tiny = (p: { kind: ParcelKind; area: number }) => p.kind === 'leftover' && p.area < LEAST_NUMBERED;
   const groups = new Map<string, typeof parcels>();
-  for (const p of parcels) { const k = p.lot ? `${p.group ?? ''}|${p.phase}` : `one|${p.id}`; groups.set(k, [...(groups.get(k) ?? []), p]); }
+  for (const p of parcels) { const k = p.lot ? `${p.group ?? ''}|${p.phase}` : tiny(p) ? `bits|${p.phase}` : `one|${p.id}`; groups.set(k, [...(groups.get(k) ?? []), p]); }
   const types = new Map<string, { front: number; homes: number }>();
   for (const p of parcels) if (p.lot && p.homes) { const t = types.get(p.lot.type) ?? { front: 0, homes: 0 }; types.set(p.lot.type, { front: t.front + p.lot.frontage, homes: t.homes + p.homes }); }
   const each = [...types.values()].map((t) => t.front / t.homes).filter((x) => x > 0), wide = Math.max(...each), narrow = Math.min(...each);
   const blocks: NumberedBlock[] = [...groups.values()].map((g) => {
     const one = g[0]!, lots = g.filter((p) => p.lot), homes = g.some((p) => p.homes === null) ? null : g.reduce((s, p) => s + p.homes!, 0), front = lots.reduce((s, p) => s + p.lot!.frontage, 0);
-    const shape = lots.length > 1 ? outline(g.flatMap((p) => p.polygon)) : one.polygon, main = [...shape].sort((a, b) => polygonArea(b) - polygonArea(a))[0]!;
+    const bits = tiny(one), shape = bits ? g.flatMap((p) => p.polygon) : lots.length > 1 ? outline(g.flatMap((p) => p.polygon)) : one.polygon, main = [...shape].sort((a, b) => polygonArea(b) - polygonArea(a))[0]!;
     const c = centroid(main.outer), nearest = [...g].sort((a, b) => dist(centroid(a.polygon[0]!.outer), c) - dist(centroid(b.polygon[0]!.outer), c))[0]!;
     return {
-      number: 0, phase: one.phase, kind: one.kind, use: one.use, area: g.reduce((s, p) => s + p.area, 0), polygon: shape, label: pointInPolygon(c, main) ? c : centroid(nearest.polygon[0]!.outer), lots: lots.length, homes,
+      number: 0, phase: one.phase, kind: one.kind, use: one.use, area: g.reduce((s, p) => s + p.area, 0), polygon: shape, label: pointInPolygon(c, main) ? c : centroid(nearest.polygon[0]!.outer), lots: lots.length, homes, ...(bits ? { pieces: g.length } : {}),
       ...(lots.length && homes !== null && each.length > 1 ? { range: [Math.min(homes, Math.floor(front / wide)), Math.max(homes, Math.floor(front / narrow))] as [number, number] } : {}),
     };
-  }).sort((a, b) => a.phase - b.phase || RANK[a.kind] - RANK[b.kind] || Math.round(b.label.y / BAND) - Math.round(a.label.y / BAND) || a.label.x - b.label.x);
-  blocks.forEach((b, i) => { b.number = i + 1; });
+  }).sort((a, b) => (a.pieces ? 1 : 0) - (b.pieces ? 1 : 0) || a.phase - b.phase || RANK[a.kind] - RANK[b.kind] || Math.round(b.label.y / BAND) - Math.round(a.label.y / BAND) || a.label.x - b.label.x);
+  blocks.forEach((b, i) => { b.number = b.pieces ? 0 : i + 1; });
 
   // Streets between junctions. A street is built with the first phase that has homes or buildings on it.
   const nodes: Pt[] = [], nodeOf = (p: Pt) => { const i = nodes.findIndex((n) => dist(n, p) <= 2 * JOIN); return i >= 0 ? i : nodes.push(p) - 1; };

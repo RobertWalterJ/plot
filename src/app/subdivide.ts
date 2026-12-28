@@ -442,6 +442,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
 
 /** One layout of the plan. Null where the edited lots do not lie over it; `refit` keeps those that still have their land. */
 function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Generator<LotStep, FabricResult | null, void> {
+  const once = <I, O>(name: string, input: I, make: (i: I) => O): O => (cache ? cache.once(name, input, make) : make(input));
   const notes: string[] = [];
   const lots: PlacedLot[] = [];
   const remnants: FabricResult['remnants'] = [];
@@ -539,7 +540,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // Rear lanes (SPEC 7.5) are laid through whole blocks. Walkways then cross the blocks, and the lanes come out of both.
   if (pr?.lanes && lotJobs.length) {
     const want = lotJobs.filter((j) => pr.lanes!.blocks[j.id] ?? pr.lanes!.all);
-    const r = insertLanes({ blocks: want.map((j) => j.polygon), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}), ...(pr.lanes.streetsOnly ? { streetsOnly: true } : {}) });
+    const r = once('lanes', { blocks: want.map((j) => j.polygon), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}), ...(pr.lanes.streetsOnly ? { streetsOnly: true } : {}) }, insertLanes);
     lanes = r.lanes.map((l) => ({ ...l, zone: want[l.block]!.id }));
     const why = new Map<string, number>();
     // Scraps of land beside a fixed block are not blocks a lane could serve.
@@ -554,15 +555,15 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   const paved = pr?.neighbourhood ? remnants.filter((r) => r.use === 'park' && polygonArea(r.polygon) >= pr.neighbourhood!.parkMin) : [];
   // A pond there has one trail round it, a path's width in from the edge of its block.
   const ponds = pr?.neighbourhood ? remnants.filter((r) => r.use === 'stormwater') : [];
-  const pathsIn = (rs: FabricResult['remnants'], name: string, walkEnds: readonly Pt[], round?: number) => rs.map((r, i) => parkPaths({ id: `${name}-path-${i + 1}`, park: r.polygon, streets: pr!.streets, walkEnds, width: pr!.neighbourhood!.path, crossing: PARK_CROSSING, ...(round ? { round } : {}) }));
+  const pathsIn = (rs: FabricResult['remnants'], name: string, walkEnds: readonly Pt[], round?: number) => rs.map((r, i) => once('paths', { id: `${name}-path-${i + 1}`, park: r.polygon, streets: pr!.streets, walkEnds, width: pr!.neighbourhood!.path, crossing: PARK_CROSSING, ...(round ? { round } : {}) }, parkPaths));
   const throughParks = (walkEnds: readonly Pt[]) => pathsIn(paved, 'park', walkEnds), roundPonds = (walkEnds: readonly Pt[]) => pathsIn(ponds, 'pond', walkEnds, pr?.neighbourhood?.path);
   let inParks = throughParks([]), byPonds = roundPonds([]);
   if (pr?.midblock && lotJobs.length) {
     const from = lotJobs, m = pr.midblock;
-    const r = insertMidblockConnections({
+    const r = once('walkways', {
       blocks: from.map((j) => j.polygon), maxBlockLength: m.maxBlockLength, walkwayWidth: m.walkwayWidth,
       ...(pr.neighbourhood ? { maxRun: pr.neighbourhood.walkway } : {}), context: { row: q.row, parks: [...ponds.map((x) => x.polygon), ...remnants.filter((x) => x.use === 'park').map((x) => x.polygon), ...q.blocks.filter((b) => b.program === 'open_space').map((b) => b.polygon)], streets: [...pr.streets, ...[...inParks, ...byPonds].flatMap((x) => x.lines)], courtEnds: pr.courtEnds, places: pr.neighbourhood ? [...centrePlaces(remnants, pr.neighbourhood.parkMin).filter((c) => c.kind !== 'park').map((c) => [c.at]), ...(inParks.some((x) => x.entrances.length) ? [inParks.flatMap((x) => x.entrances)] : [])] : [], entries: (q.access ?? []).filter((x) => x.movement === 'pedestrian').map((x) => x.at) },
-    });
+    }, insertMidblockConnections);
     walkways.push(...r.walkways);
     walkLines = r.lines;
     const ends = r.walkways.flatMap((w) => [w.centreline[0]!, w.centreline[w.centreline.length - 1]!]);
@@ -1351,8 +1352,9 @@ export function layoutOf(doc: Doc, redrawn = false, leftovers?: FabricRequest['l
 }
 
 /** Run a whole saved project (roads, then lots and parking) and return its measures for comparison. */
-export function computeScenario(doc: Doc): Measures {
-  if (doc.boundary.length < 3) return {};
-  const { roads, fabric } = layoutOf(doc);
-  return measuresOf(doc, roads, fabric);
+export const computeScenario = (doc: Doc): Measures => scenarioOf(doc).measures;
+export function scenarioOf(doc: Doc, redrawn = false): { measures: Measures; /** What the layout said about lanes and walkways it could not place. */ notes: string[] } {
+  if (doc.boundary.length < 3) return { measures: {}, notes: [] };
+  const { roads, fabric } = layoutOf(doc, redrawn);
+  return { measures: measuresOf(doc, roads, fabric), notes: fabric.notes.filter((n) => /took no rear lane|walkway/i.test(n)) };
 }

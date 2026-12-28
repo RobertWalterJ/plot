@@ -66,7 +66,7 @@ function make(viewId: ViewId, src: ExportSource, s: ExportSettings, o: SheetOpti
         facts: [
           { id: 'phases', title: 'Phases', head: r.info.phaseRows[0], rows: r.info.phaseRows.slice(1) },
           ...(notes.length ? [{ id: 'phase-notes', title: 'Notes', rows: notes.map((n) => [n]) }] : []),
-          { id: 'blocks', title: 'Blocks', head: ['Block', 'Use', 'Area', 'Homes'], rows: plan.blocks.map((b) => [String(b.number), blockUse(b), m2(b.area), b.homes === null ? 'Not set' : b.homes ? `${b.homes}${b.range ? ` (${b.range[0]} to ${b.range[1]})` : ''}` : '']) },
+          { id: 'blocks', title: 'Blocks', head: ['Block', 'Use', 'Area', 'Homes'], rows: plan.blocks.map((b) => [b.pieces ? `${b.pieces} slivers` : String(b.number), blockUse(b), m2(b.area), b.homes === null ? 'Not set' : b.homes ? `${b.homes}${b.range ? ` (${b.range[0]} to ${b.range[1]})` : ''}` : '']) },
         ],
       };
     }

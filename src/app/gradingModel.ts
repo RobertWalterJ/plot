@@ -39,7 +39,7 @@ const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFi
 function sanitisePin(p: unknown): Pin | null {
   if (!p || typeof p !== 'object') return null;
   const q = p as Record<string, unknown>;
-  if (q.kind === 'ffe' && typeof q.lotId === 'string' && finite(q.z)) return { kind: 'ffe', lotId: q.lotId, z: q.z };
+  if (q.kind === 'ffe' && typeof q.lotId === 'string' && finite(q.z)) return { kind: 'ffe', lotId: q.lotId, z: q.z, ...(typeof q.parcel === 'string' ? { parcel: q.parcel } : {}) };
   if (q.kind === 'spot' && finite(q.x) && finite(q.y) && finite(q.z)) return { kind: 'spot', x: q.x, y: q.y, z: q.z };
   if (q.kind === 'roadStation' && typeof q.roadId === 'string' && finite(q.x) && finite(q.y) && finite(q.z)) return { kind: 'roadStation', roadId: q.roadId, x: q.x, y: q.y, z: q.z };
   return null;
@@ -61,9 +61,9 @@ export function mergeGrading(raw: Partial<GradingSettings> | undefined | null): 
 }
 
 /** Set or clear the first-floor pin of a lot. */
-export function pinFfe(pins: readonly Pin[], lotId: string, z: number | null): Pin[] {
-  const rest = pins.filter((p) => !(p.kind === 'ffe' && p.lotId === lotId));
-  return z === null ? rest : [...rest, { kind: 'ffe', lotId, z }];
+export function pinFfe(pins: readonly Pin[], lotId: string, z: number | null, parcel?: string): Pin[] {
+  const rest = pins.filter((p) => !(p.kind === 'ffe' && (parcel ? p.parcel === parcel : p.lotId === lotId)));
+  return z === null ? rest : [...rest, { kind: 'ffe', lotId, z, ...(parcel ? { parcel } : {}) }];
 }
 
 const SAME = 0.05;

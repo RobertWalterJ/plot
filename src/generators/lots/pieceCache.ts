@@ -9,6 +9,7 @@
  * without crossing into the recorded region.
  */
 import type { LoadedRuleset } from '../../rules/index.ts';
+import { textHash } from '../../core/textHash.ts';
 import type { Polygon, Pt } from '../../geometry/index.ts';
 
 /** Reach (m) around a block within which a street edge counts as touching it: a margin, not a standard. */
@@ -45,7 +46,7 @@ export class LotCache {
   storedOnly = false;
   constructor(readonly limit = 1000) {}
   /** This store, for a run that uses finished blocks and finishes none itself. */
-  view(): LotCache { const v = Object.create(this) as LotCache; v.storedOnly = true; return v; }
+  view(): LotCache { const v = Object.create(this) as LotCache; v.storedOnly = true; v.put = (k, e) => this.put(k, e); return v; }
   /** Everything held, as plain data for another worker's store. */
   all(): StoredBlock[] { return [...this.map].flatMap(([key, list]) => list.map((entry) => ({ key, entry }))); }
   get<B, R>(key: string): PieceEntry<B, R>[] { return (this.map.get(key) ?? []) as PieceEntry<B, R>[]; }
@@ -53,6 +54,7 @@ export class LotCache {
     const list = this.map.get(key) ?? [];
     list.push(e as PieceEntry<unknown, unknown>);
     this.map.set(key, list);
+    this.use(key, e);
     this.onPut?.(key, e as PieceEntry<unknown, unknown>);
     if (++this.count > this.limit) {
       const first = this.map.keys().next().value as string;
@@ -60,7 +62,25 @@ export class LotCache {
       this.map.delete(first);
     }
   }
-  clear() { this.map.clear(); this.count = 0; }
+  /**
+   * A step before the blocks are cut (lanes, walkways, park paths), kept by everything it was given: an edit of one lot
+   * leaves these as they were. The caller gets its own copy, since the plan is put together by changing it.
+   */
+  once<I, O>(name: string, input: I, make: (i: I) => O): O {
+    const key = `${name}#${textHash(JSON.stringify(input))}`, had = this.get<never, O>(key)[0];
+    if (had) { this.use(key, had); return structuredClone(had.remnants[0]!); }
+    const out = make(input);
+    this.put<never, O>(key, { zones: [], rowSig: '', dropped: 0, achievedOut: [], built: [], remnants: [structuredClone(out)] });
+    return out;
+  }
+  /** The blocks taken from the store or put in it since `begin`: what the last run was put together from. */
+  private used = new Map<PieceEntry<unknown, unknown>, string>();
+  begin() { this.used.clear(); }
+  use(key: string, e: unknown) { this.used.set(e as PieceEntry<unknown, unknown>, key); }
+  usedNow(): StoredBlock[] { return [...this.used].map(([entry, key]) => ({ key, entry })); }
+  /** Take in blocks finished earlier. One already held is left as it is. */
+  seed(blocks: readonly StoredBlock[]) { for (const b of blocks) if (!this.map.get(b.key)?.some((e) => e.rowSig === b.entry.rowSig)) this.put(b.key, b.entry); }
+  clear() { this.map.clear(); this.used.clear(); this.count = 0; }
 }
 
 const rulesKeys = new WeakMap<LoadedRuleset, string>();

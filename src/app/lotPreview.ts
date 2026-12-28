@@ -11,10 +11,10 @@ import { fixedStreetClass, surveyGeneratorInputs, type FabricResult } from './su
 import { inZones } from '../generators/lots/zones.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 
-export interface LivePiece { id: string; ring: Ring; lot: Pick<Lot, 'number' | 'frontage' | 'area' | 'status' | 'lines'> | null }
+export interface LivePiece { id: string; ring: Ring; lot: Pick<Lot, 'number' | 'frontage' | 'area' | 'status' | 'hand' | 'lines'> | null }
 export type LotTool = { kind: 'cut'; of: PieceRef; from?: Pt } | { kind: 'join' | 'give'; of: PieceRef };
 export const lotEditLabel = (e: LotEdit): string => (e.kind === 'node' && e.fresh ? 'Add lot corner' : LOT_EDIT_LABEL[e.kind]);
-const LOT_EDIT_LABEL: Record<LotEdit['kind'], string> = { split: 'Split lot', 'split-square': 'Split lot', combine: 'Combine lots', remove: 'Delete lot', retype: 'Change building type', line: 'Move lot line', node: 'Move lot corner', drop: 'Remove lot corner' };
+const LOT_EDIT_LABEL: Record<LotEdit['kind'], string> = { 'row-cut': 'Divide the row again', 'row-depth': 'Set the depth of the row', split: 'Split lot', 'split-square': 'Split lot', combine: 'Combine lots', remove: 'Delete lot', retype: 'Change building type', line: 'Move lot line', node: 'Move lot corner', drop: 'Remove lot corner' };
 
 /** The lot or leftover land at a point that can be edited. */
 export function pieceAt(f: Pick<FabricResult, 'lots' | 'remnants'>, p: Pt): PieceRef | null {

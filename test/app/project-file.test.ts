@@ -20,7 +20,7 @@ describe('a project saved to a file and opened again', () => {
     expect(() => readProject('PK not json')).toThrow('could not be read');
     expect(() => readProject('{"type":"FeatureCollection"}')).toThrow('not a Plot project');
     const raw = JSON.parse(writeProject(doc, [], []));
-    expect(() => readProject(JSON.stringify({ ...raw, v: 2 }))).toThrow('newer version');
+    expect(() => readProject(JSON.stringify({ ...raw, v: 3 }))).toThrow('newer version');
     raw.doc.planned.push({ id: 'x', item: 'i', use: 'park', ring: [] }); raw.rulesets = [{ id: 'custom/x', kind: 'zoning', ruleset: { rules: 'none' } }];
     expect(readProject(JSON.stringify(raw)).notes).toEqual(['1 block in the file could not be read.', 'A ruleset in the file does not load, so its rules are left out.']);
   });

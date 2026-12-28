@@ -35,10 +35,12 @@ export function referenceFromImport(layers: readonly ImportedLayer[], origin: Pt
     for (const f of l.features) {
       if (f.id === skipFeatureId) continue;
       if (kept >= MAX_REFERENCE_FEATURES) { dropped++; continue; }
+      const of = f.kind === 'polygon' ? 'polygons' as const : f.kind === 'line' ? 'lines' as const : 'points' as const;
       if (f.kind === 'polygon' && f.polygon) ref.polygons.push(shiftPolygon(f.polygon, origin));
       else if (f.kind === 'line' && f.line) ref.lines.push(shiftRing(f.line, origin));
       else if (f.kind === 'point' && f.point) ref.points.push({ x: f.point.x - origin.x, y: f.point.y - origin.y });
       else continue;
+      if (Object.values(f.attributes).some((v) => v !== null && v !== undefined && v !== '')) (ref.given ??= []).push({ of, at: ref[of].length - 1, values: f.attributes });
       kept++;
     }
     if (ref.polygons.length || ref.lines.length || ref.points.length) out.push(ref);

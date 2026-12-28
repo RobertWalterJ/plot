@@ -13,6 +13,8 @@ export interface Cell {
   typology: string | null;
   /** Lots of the same type beside this one that are not attached to it (two rows of townhouses standing end to end). */
   apart?: string[];
+  /** On the street line a corner lot fronts, so that measured again it does not turn to its other street. */
+  front?: Pt;
 }
 /** The pieces after an edit. `gone`: pieces closed up by it, whose land the others now hold. */
 export type Edit = { cells: Cell[]; gone?: string[] } | { refused: string };
@@ -24,13 +26,13 @@ export const SAME = 1e-3;
 const SNAP = 0.05;
 const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-const ccw = (r: Ring): Ring => (signedArea(r) < 0 ? [...r].reverse() : r);
-const at = <T>(r: readonly T[], i: number): T => r[((i % r.length) + r.length) % r.length]!;
+export const ccw = (r: Ring): Ring => (signedArea(r) < 0 ? [...r].reverse() : r);
+export const at = <T>(r: readonly T[], i: number): T => r[((i % r.length) + r.length) % r.length]!;
 
 const LANDLOCK = 'The lines would cross. Move it a shorter way.';
 
 /** The place on an outline nearest a point: the edge it is on, how far off it lies, and the corner it is on, if any. */
-function spot(ring: Ring, p: Pt): { edge: number; pt: Pt; dist: number; corner: number } {
+export function spot(ring: Ring, p: Pt): { edge: number; pt: Pt; dist: number; corner: number } {
   let best = { edge: 0, pt: ring[0]!, dist: Infinity, corner: -1 };
   for (let i = 0; i < ring.length; i++) {
     const c = closestOnSegment(p, ring[i]!, at(ring, i + 1));
@@ -113,7 +115,7 @@ export function simple(r: Ring): boolean {
 }
 
 /** An outline cut in two along a line from one place on it to another; `[the part met going round from the first, the other]`. */
-function cutAlong(ring: Ring, line: readonly Pt[], near = SNAP): [Ring, Ring] | null {
+export function cutAlong(ring: Ring, line: readonly Pt[], near = SNAP): [Ring, Ring] | null {
   const a = withCorner(ring, line[0]!, near), b = withCorner(a.ring, line[line.length - 1]!, near);
   const i = b.ring.indexOf(at(a.ring, a.i)), j = b.i, r = b.ring, n = r.length, inside = line.slice(1, -1);
   if (i === j) return null;
@@ -131,7 +133,7 @@ export function sharedLine(a: Ring, b: Ring): Pt[] | null {
   for (let e: Edge | undefined = first[0]; e; e = mine.find((o) => o.a === e!.b)) line.push(e.to);
   return line.length === mine.length + 1 ? line : null;
 }
-const lineLength = (l: readonly Pt[]) => l.slice(1).reduce((s, p, i) => s + d(p, l[i]!), 0);
+export const lineLength = (l: readonly Pt[]) => l.slice(1).reduce((s, p, i) => s + d(p, l[i]!), 0);
 /** How long a line two pieces share (m). */
 export const sharedLength = (a: Ring, b: Ring): number => { const [x, y] = woven([a, b]); return edges([x!, y!]).inner.filter((e) => e.cell === 0).reduce((s, e) => s + d(e.from, e.to), 0); };
 
@@ -193,7 +195,7 @@ export function combine(cells: readonly Cell[], typology?: string): Edit {
 }
 
 /** The part of land with no lot on it that lies straight ahead of a lot across their shared line, between the lot's own side lines carried on, and the parts either side. */
-function ahead(lot: Ring, land: Ring, line: readonly Pt[]): { front: Ring; rest: Ring[] } {
+export function ahead(lot: Ring, land: Ring, line: readonly Pt[]): { front: Ring; rest: Ring[] } {
   const p = line[0]!, q = line[line.length - 1]!, i = lot.findIndex((x) => d(x, p) <= SAME), j = lot.findIndex((x) => d(x, q) <= SAME), rest: Ring[] = [];
   let front = land;
   if (i < 0 || j < 0) return { front, rest };

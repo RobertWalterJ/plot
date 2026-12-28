@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { pt } from '../../src/geometry/index.ts';
 import { LotCache } from '../../src/generators/lots/index.ts';
+import type { StoredBlock } from '../../src/generators/lots/pieceCache.ts';
 import type { Street } from '../../src/app/docmodel.ts';
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE } from '../../src/app/sample.ts';
 import { runLayout, type Layout, type RunOptions } from '../fabricChecks.ts';
@@ -46,4 +47,33 @@ describe('store of finished blocks', () => {
       }
     });
   }
+  it('kept with a saved plan, puts the plan together again without cutting a block', () => {
+    const base = runLayout([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'grid', SAMPLE_SUBDIVISION_ACCESS, { leftovers: 'resolve' });
+    const store = new LotCache();
+    store.begin();
+    const first = run(base.doc.streets, 'grid', { leftovers: 'resolve', cache: store });
+    const file = JSON.parse(JSON.stringify(store.usedNow())) as StoredBlock[];
+    expect(file.length).toBeGreaterThan(0);
+    const opened = new LotCache();
+    opened.seed(file); opened.seed(file);
+    expect(opened.all().length).toBe(file.length);
+    const again = run(base.doc.streets, 'grid', { leftovers: 'resolve', cache: opened });
+    expect(opened.misses).toBe(0);
+    expect(JSON.parse(JSON.stringify(plan(again)))).toEqual(JSON.parse(JSON.stringify(plan(first))));
+  }, 60_000);
+  it('a step kept by what it was given is worked out once, and each caller has its own copy', () => {
+    const store = new LotCache();
+    let n = 0;
+    const make = (i: { w: number }) => { n++; return { lanes: [{ w: i.w }] }; };
+    const a = store.once('lanes', { w: 6 }, make);
+    a.lanes[0]!.w = 99;
+    const b = store.once('lanes', { w: 6 }, make);
+    expect(b).toEqual({ lanes: [{ w: 6 }] });
+    b.lanes.pop();
+    expect(store.once('lanes', { w: 6 }, make)).toEqual({ lanes: [{ w: 6 }] });
+    expect(n).toBe(1);
+    expect(store.once('paths', { w: 6 }, make)).toEqual({ lanes: [{ w: 6 }] });
+    expect(store.once('lanes', { w: 7 }, make)).toEqual({ lanes: [{ w: 7 }] });
+    expect(n).toBe(3);
+  });
 });

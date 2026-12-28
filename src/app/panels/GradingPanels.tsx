@@ -1,6 +1,7 @@
 import { Fragment, useMemo } from 'react';
 import type { GradeSiteResult } from '../../grading/index.ts';
 import { jumpTo } from '../jump.ts';
+import { pinsNow } from '../parcels.ts';
 import { ffePin, spotPin } from '../gradingModel.ts';
 import { gradingRules } from '../gradeRun.ts';
 import { GRADING_PRELIMINARY, fmt, groupByRule, notCheckedLines, stormSummary, whyGrading, type GradeFigure, type RuleGroup } from '../gradingReport.ts';
@@ -70,7 +71,7 @@ export function GradingOptions() {
 /** Fields for the selected lot in the Grading view: type, first-floor level (scrubbable) and the pin. */
 export function LotGradingFields({ lotId }: { lotId: string }) {
   const run = useRun().run?.result;
-  const pins = useStore((s) => s.doc.grading.pins);
+  const doc = useStore((s) => s.doc), lots = useStore((s) => s.sub.fabric?.lots), pins = useMemo(() => pinsNow(doc, lots ?? []), [doc.parcels, doc.grading, lots]); // eslint-disable-line react-hooks/exhaustive-deps
   const setPin = useStore((s) => s.setFfePin);
   const lg = run?.lots.find((l) => l.lotId === lotId);
   if (!lg) return <p className="muted small">No grading for this lot yet.</p>;
@@ -191,7 +192,7 @@ export function GradingCheck() {
           {e.noData && <p className="small" data-testid="earthwork-no-data">{e.noData}</p>}
           {r.balance && r.balance.shifts.some((q) => Math.abs(q.shift) >= 0.005) && (
             <p className="muted small" data-testid="balance-note">
-              Street levels were moved to balance cut and fill ({r.balance.shifts.filter((q) => Math.abs(q.shift) >= 0.005).map((q) => `${q.roadId} ${q.shift < 0 ? 'down' : 'up'} ${Math.abs(q.shift).toFixed(2)} m`).join(', ')}). Grades are unchanged. Before balancing: cut {fmt.n0(r.balance.before.cut)} m3, fill {fmt.n0(r.balance.before.fill)} m3.
+              Street levels were moved to balance cut and fill, by {Math.max(...r.balance.shifts.map((q) => Math.abs(q.shift))).toFixed(2)} m at most. Each street is in the notes. Grades are unchanged. Before balancing: cut {fmt.n0(r.balance.before.cut)} m3, fill {fmt.n0(r.balance.before.fill)} m3.
             </p>
           )}
           {r.parks.length > 0 && (

@@ -7,6 +7,9 @@ import { sanitiseEdges, type EdgeChoice } from '../principles/siteEdges.ts';
 import { sanitiseLandEdges, type LandEdgeChoice } from '../principles/landEdges.ts';
 import { NO_HAND_LOTS, type HandLots } from '../generators/lots/hand.ts';
 import { sanitiseAccepted, sanitiseHandLots, type AcceptedLot } from './lotEdits.ts';
+import { sanitiseParcels, type Parcel } from './parcels.ts';
+import { sanitiseAnswers, type Answer } from './answers.ts';
+import { unreadOf, withUnread, type Unread } from './unread.ts';
 import { sanitiseHazards, type Hazards } from '../principles/naturalHazards.ts';
 import type { Surroundings } from '../geo/surroundings.ts';
 import { sanitiseSurroundings } from './surroundings.ts';
@@ -175,6 +178,8 @@ export interface RefLayer {
   polygons: Polygon[];
   lines: Pt[][];
   points: Pt[];
+  /** What the file said about each feature, word for word, by shape list and place in it. */
+  given?: { of: 'polygons' | 'lines' | 'points'; at: number; values: Record<string, unknown> }[];
 }
 
 /**
@@ -259,6 +264,14 @@ export interface Doc {
   /** Lots shaped by hand, and what the person has accepted as it is (SPEC Phase 13). */
   handLots: HandLots;
   acceptedLots: AcceptedLot[];
+  /** The land of each lot a decision is kept for (parcels.ts). */
+  parcels: Parcel[];
+  /** What the person said to changes Plot suggested (suggestions.ts). */
+  answers: Answer[];
+  /** What a file held that this version does not use, kept as it was (unread.ts). */
+  unread: Unread[];
+  /** What the survey said about the site itself, word for word. */
+  siteGiven?: Record<string, unknown>;
   /** The survey and title constraint review (SPEC section 21), or null when no survey was reviewed. */
   survey: SurveyReviewState | null;
   /** Existing ground from a topographic survey or DEM, or null. */
@@ -305,7 +318,7 @@ export function sanitiseLotLineRoles(raw: unknown): LotLineOverride[] {
   return raw.flatMap((x): LotLineOverride[] => {
     const o = x as Partial<LotLineOverride> | null;
     if (!o || typeof o.lot !== 'string' || !o.at || !Number.isFinite(o.at.x) || !Number.isFinite(o.at.y) || !LINE_ROLES.includes(o.role as LotLineRole)) return [];
-    return [{ lot: o.lot, at: { x: o.at.x, y: o.at.y }, role: o.role as LotLineRole }];
+    return [{ lot: o.lot, at: { x: o.at.x, y: o.at.y }, role: o.role as LotLineRole, ...(o.inside && Number.isFinite(o.inside.x) && Number.isFinite(o.inside.y) ? { inside: { x: o.inside.x, y: o.inside.y } } : {}), ...(typeof o.parcel === 'string' ? { parcel: o.parcel } : {}) }];
   });
 }
 
@@ -366,6 +379,9 @@ export const freshDoc = (): Doc => ({
   lotLineRoles: [],
   handLots: NO_HAND_LOTS,
   acceptedLots: [],
+  parcels: [],
+  unread: [],
+  answers: [],
   survey: null,
   ground: null,
   grading: defaultGrading(),
@@ -381,7 +397,7 @@ const isTypology = (t: unknown): t is Typology =>
  */
 export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   const base = freshDoc();
-  const r = raw ?? {};
+  const r = withUnread((raw ?? {}) as Record<string, unknown>) as Partial<Doc>;
   const merged: Doc = { ...base, ...r, params: { ...base.params, ...(r.params ?? {}) } };
   merged.mode = r.mode === 'subdivision' ? 'subdivision' : 'parking';
   merged.streets = Array.isArray(r.streets)
@@ -420,6 +436,8 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.lotLineRoles = sanitiseLotLineRoles(r.lotLineRoles);
   merged.handLots = sanitiseHandLots(r.handLots);
   merged.acceptedLots = sanitiseAccepted(r.acceptedLots);
+  merged.parcels = sanitiseParcels(r.parcels);
+  merged.answers = sanitiseAnswers(r.answers);
   merged.ground = sanitiseGround(r.ground);
   merged.grading = mergeGrading(r.grading);
   merged.yield = mergeYield(r.yield);
@@ -433,6 +451,8 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.accessId = known(merged.accessId, 'accessibility', base.accessId);
   merged.streetDesign = streetDesignOf(r.streetDesign);
   merged.engineeringId = known(merged.engineeringId, 'engineering', base.engineeringId);
+  // A renamed preset is the same preset, so only one that is not here counts as not read.
+  merged.unread = unreadOf({ ...r, ...Object.fromEntries((['zoningId', 'accessId', 'engineeringId'] as const).map((k) => [k, r[k] ? currentPresetId(r[k]) : r[k]])) }, merged as unknown as Record<string, unknown>);
   return merged;
 }
 

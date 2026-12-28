@@ -1,8 +1,17 @@
 import { duplicate as dupScenario, snapshot, type Scenario } from '../core/index.ts';
 import { DEFAULTS } from './defaults.ts';
+import type { Measures } from '../core/scenarios.ts';
+import type { PlanKeys } from './finished.ts';
 import type { Doc } from './docmodel.ts';
 
-export type SavedScenario = Scenario<Doc>;
+/** A saved plan, with its figures, where its finished layout is kept, and the version of Plot that laid it out, where it was saved from a finished plan. */
+export type SavedScenario = Scenario<Doc> & { measures?: Measures; plan?: PlanKeys; by?: string; /** The aim it was made to follow, and what was changed for it (alternatives.ts). */ aim?: string; changes?: string[] };
+
+/** What the person wants of each measure when plans are compared: more or less of it. */
+export type Goals = Record<string, 'more' | 'less'>;
+export const cleanGoals = (raw: unknown): Goals => (raw && typeof raw === 'object' ? Object.fromEntries(Object.entries(raw).filter((x): x is [string, 'more' | 'less'] => x[1] === 'more' || x[1] === 'less')) : {});
+export function loadGoals(storage: Store | undefined = globalThis.localStorage): Goals { try { return cleanGoals(JSON.parse(storage?.getItem(DEFAULTS.goalsKey) ?? '{}')); } catch { return {}; } }
+export function persistGoals(g: Goals, storage: Store | undefined = globalThis.localStorage): void { try { storage?.setItem(DEFAULTS.goalsKey, JSON.stringify(g)); } catch { /* storage full or blocked */ } }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 

@@ -18,7 +18,7 @@ import type { StreetGround } from '../principles/streetGrade.ts';
 import { gradingRules } from './gradeRun.ts';
 import { create } from 'zustand';
 import type { Polygon, Pt, Ring } from '../geometry/index.ts';
-import { centroid, difference, intersection, polygon, polygonArea, totalArea } from '../geometry/index.ts';
+import { pointInPolygon, centroid, difference, intersection, polygon, polygonArea, totalArea } from '../geometry/index.ts';
 import { simplify } from '../principles/hierarchy.ts';
 import type { ParkingResult } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
@@ -31,6 +31,9 @@ import { readSurveyEntities } from '../survey/dxfEntities.ts';
 import { reviewSurvey } from '../survey/review.ts';
 import { newSurveyState, setChecklistState, setChoice, setConstraintType, setIgnoreAll, setReleased, setTreatment, transformConstraints } from '../survey/state.ts';
 import type { ConstraintType, Treatment } from '../survey/treatments.ts';
+import { cleanPlanKeys, holdFor, keep, store, type PlanKeys } from './finished.ts';
+import type { Suggestion } from './suggestions.ts';
+import { insideOf, parcelFor, parcelNow, staleDecisions, usedParcels } from './parcels.ts';
 import { OVERRIDE_MATCH, type LotLineRole } from '../generators/lots/index.ts';
 import { snapToBoundary, type Approval, type SiteAccess } from './access.ts';
 import type { ConstraintStatus, PdfItemState, PdfReviewResult, SurveyReviewResult, SurveyReviewState } from '../survey/types.ts';
@@ -59,14 +62,15 @@ import { insertNode, removeNode, setEdge } from './edges.ts';
 import { groundBanks, withHazardLand } from './hazards.ts';
 import { exactly } from './decisionMarks.ts';
 import type { HazardFeature, HazardKind } from '../principles/naturalHazards.ts';
-import { measuresOf, rememberMeasures } from './measures.ts';
+import { measuresOf } from './measures.ts';
 import { readProject, type ProjectFile } from './projectFile.ts';
 import { HOLDS, type Hold, heldAfterEdit, sameLayout, withDecision, type Decision, type Marked } from './decisionMarks.ts';
 import type { DecisionKind } from './decisions.ts';
 import { useUi } from './uiStore.ts';
 import { loadCustoms, persistCustoms, type CustomEntry } from './customRulesets.ts';
 import { loadCombined, roadClasses, setCustomEntries } from './rulesets.ts';
-import { addScenario, deleteScenario, duplicateScenario, loadScenarios, persistScenarios, renameScenario, type SavedScenario } from './scenarios.ts';
+import { alternative } from './alternatives.ts';
+import { addScenario, deleteScenario, duplicateScenario, loadGoals, loadScenarios, persistGoals, persistScenarios, type Goals, renameScenario, type SavedScenario } from './scenarios.ts';
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS, SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from './sample.ts';
 import type { FabricResult } from './subdivide.ts';
 import type { GradingRun, TerrainResult } from './gradeRun.ts';
@@ -135,13 +139,18 @@ export function loadSaved(): Doc {
   }
 }
 
-export const saveDoc = (doc: Doc) => {
+/** The results the plan in the browser was last shown with. */
+const loadSavedPlan = (): PlanKeys | null => {
+  try { return cleanPlanKeys((JSON.parse(localStorage.getItem(DEFAULTS.storageKey) ?? '{}') as { plan?: unknown }).plan); } catch { return null; }
+};
+
+export const saveDoc = (doc: Doc, plan?: PlanKeys) => {
   try {
-    localStorage.setItem(DEFAULTS.storageKey, JSON.stringify({ v: 1, doc }));
+    localStorage.setItem(DEFAULTS.storageKey, JSON.stringify({ v: 1, doc, plan }));
   } catch {
     // A big survey can fill storage. Keep the rest of the project and drop the ground; the Site card says so.
     try {
-      if (doc.ground) localStorage.setItem(DEFAULTS.storageKey, JSON.stringify({ v: 1, doc: { ...doc, ground: null } }));
+      if (doc.ground) localStorage.setItem(DEFAULTS.storageKey, JSON.stringify({ v: 1, doc: { ...doc, ground: null }, plan: plan && { roads: plan.roads, fabric: plan.fabric } }));
     } catch {
       /* storage full or blocked: autosave is best effort */
     }
@@ -208,6 +217,9 @@ export interface SubState {
   progress?: { polygon: Polygon; typology: string }[];
   error?: string;
   wallMs?: number;
+  /** Where the finished plan on screen is kept (finished.ts), and the version of Plot that laid it out. */
+  planKeys?: PlanKeys;
+  laidOutBy?: string;
 }
 
 /** Existing-ground analysis for the Terrain view (not saved). */
@@ -219,8 +231,16 @@ export type LotColour = 'typology' | 'status';
 /** What colours the lots: the person's choice, or Program until some lot needs flex or relief. */
 export const resolveLotColour = (choice: LotColour | null, needsAttention: boolean): LotColour => choice ?? (needsAttention ? 'status' : 'typology');
 
+/** A change to what is kept for lots, with the parcels nothing is kept for let go. */
+const tidy = (doc: Doc, patch: Partial<Doc>): Partial<Doc> => ({ ...patch, parcels: usedParcels({ ...doc, ...patch }) });
+
 interface Store {
   doc: Doc;
+  /** The results the open plan was saved with, until the plan is changed. */
+  savedPlan: PlanKeys | null;
+  /** Goes up when the person asks for the plan to be worked out again. */
+  recalcRev: number;
+  recalculate: () => void;
   undoStack: Command[];
   redoStack: Command[];
   /** Points placed so far while drawing, or null when not drawing. */
@@ -289,6 +309,7 @@ interface Store {
   rulesetEditorOpen: boolean;
   exportSettings: ExportSettings;
   scenarios: SavedScenario[];
+  goals: Goals;
   compareIds: string[];
   gis: GisFlow | null;
   placeMap: PlaceMap | null;
@@ -341,6 +362,12 @@ interface Store {
   patchGrading: (label: string, patch: Partial<GradingSettings>, key?: string) => void;
   /** Pin or unpin (z null) a lot's first-floor level. */
   setFfePin: (lotId: string, z: number | null) => void;
+  /** A decision about a lot that has changed (parcels.ts): keep it for the lot as it is now, or remove it. */
+  keepDecision: (key: string) => void;
+  dropDecision: (key: string) => void;
+  /** Take up a suggested change, or turn it down (suggestions.ts). Null forgets the answer. */
+  answerSuggestion: (s: Suggestion, said: 'taken' | 'refused' | null) => void;
+  clearAnswer: (key: string) => void;
   /** Pin or unpin a spot elevation at a place. */
   setSpotPin: (x: number, y: number, z: number | null) => void;
   /** Pan and zoom so these points fill the part of the canvas the cards leave free. */
@@ -367,6 +394,9 @@ interface Store {
   /** Open a project file in place of the plan on screen, as one step that can be undone. Its scenarios join the list. */
   openProject: (text: string) => void;
   setCompare: (ids: string[]) => void;
+  setGoal: (measure: string, better: 'more' | 'less' | null) => void;
+  /** Save a scenario for each aim, with the plan as it is beside them, and compare them (alternatives.ts). */
+  makeAlternatives: (aims: readonly string[]) => void;
   setGeoref: (g: ProjectGeoref) => void;
   /** Start an import: read result in, with the file's own system if it names one. */
   gisStart: (fileName: string, source: GisSource, review?: SurveyReviewResult | null) => void;
@@ -551,6 +581,9 @@ function gisCompute(f: GisFlow): GisFlow {
 
 export const useStore = create<Store>((set, get) => ({
   doc: loadSaved(),
+  savedPlan: loadSavedPlan(),
+  recalcRev: 0,
+  recalculate: () => set((s) => ({ savedPlan: null, recalcRev: s.recalcRev + 1 })),
   undoStack: [],
   redoStack: [],
   drawing: null,
@@ -587,6 +620,7 @@ export const useStore = create<Store>((set, get) => ({
   rulesetEditorOpen: false,
   exportSettings: loadExportSettings(),
   scenarios: loadScenarios(),
+  goals: loadGoals(),
   compareIds: [],
   gis: null,
   placeMap: null,
@@ -606,14 +640,14 @@ export const useStore = create<Store>((set, get) => ({
     } else {
       stack = [...undoStack, { label, key, at: now, before, after: patch }];
     }
-    set({ doc: applyPatch(doc, patch), undoStack: stack, redoStack: [] });
+    set({ doc: applyPatch(doc, patch), undoStack: stack, redoStack: [], savedPlan: null });
   },
 
   undo: () => {
     const { undoStack, redoStack, doc } = get();
     const c = undoStack[undoStack.length - 1];
     if (!c) return;
-    set({ doc: applyPatch(doc, c.before), undoStack: undoStack.slice(0, -1), redoStack: [...redoStack, c], selection: {}, live: null, liveStreets: null, liveLots: null, lotTool: null });
+    set({ savedPlan: null, doc: applyPatch(doc, c.before), undoStack: undoStack.slice(0, -1), redoStack: [...redoStack, c], selection: {}, live: null, liveStreets: null, liveLots: null, lotTool: null });
   },
 
   redo: () => {
@@ -756,7 +790,7 @@ export const useStore = create<Store>((set, get) => ({
   saveScenario: (name) => {
     const { doc, sub } = get(), list = addScenario(get().scenarios, name, doc);
     // The plan on screen is finished: its figures are kept, so comparing it does not lay it out again.
-    if (doc.mode === 'subdivision' && sub.roads && sub.fabric && sub.status === 'done' && sub.fabricStatus === 'done' && !sub.fabricStale) { try { rememberMeasures(list.at(-1)!, measuresOf(doc, sub.roads, sub.fabric)); } catch { /* Worked out when it is compared. */ } }
+    if (doc.mode === 'subdivision' && sub.roads && sub.fabric && sub.status === 'done' && sub.fabricStatus === 'done' && !sub.fabricStale) { try { Object.assign(list.at(-1)!, { measures: measuresOf(doc, sub.roads, sub.fabric), plan: sub.planKeys, by: sub.laidOutBy }); void store(Object.values(sub.planKeys ?? {})); } catch { /* Worked out when it is compared. */ } }
     persistScenarios(list);
     set({ scenarios: list });
   },
@@ -776,8 +810,12 @@ export const useStore = create<Store>((set, get) => ({
     if (fresh.length) f = readProject(text);
     const list = [...scenarios, ...f.scenarios.filter((s) => !scenarios.some((x) => x.id === s.id))];
     persistScenarios(list);
+    if (Object.keys(f.goals).length) { persistGoals(f.goals); set({ goals: f.goals }); }
     set({ scenarios: list, message: '', drawing: null, streetDraft: null, blockDraft: null, streetVia: null, placingStation: false, placingAccess: false, placingBlock: null, selection: {}, live: null, liveStreets: null });
+    for (const r of f.results) keep(r);
+    void store(f.results.map((r) => r.key));
     get().run('Open project', f.doc, `open:${newId('k')}`);
+    set({ savedPlan: f.plan });
     get().fit();
     useUi.getState().showToast(['Project opened.', ...f.notes, ...(clash.length ? ['Your own version of a ruleset was kept in place of the one in the file.'] : [])].join(' '));
   },
@@ -786,9 +824,20 @@ export const useStore = create<Store>((set, get) => ({
     if (!sc) return;
     set({ drawing: null, streetDraft: null, blockDraft: null, streetVia: null, placingStation: false, placingAccess: false, placingBlock: null, selection: {}, live: null, liveStreets: null });
     get().run(`Load scenario ${sc.name}`, structuredClone(migrateDoc(sc.snapshot)), `scenario:${Date.now()}`);
+    set({ savedPlan: sc.plan ?? null });
     get().fit();
   },
   setCompare: (ids) => set({ compareIds: ids }),
+  setGoal: (measure, better) => { const { [measure]: _, ...rest } = get().goals, goals = better ? { ...rest, [measure]: better } : rest; persistGoals(goals); set({ goals }); },
+  makeAlternatives: (aims) => {
+    const { doc } = get(), made = aims.flatMap((a) => { const r = alternative(doc, a); return 'doc' in r ? [r] : []; });
+    if (!made.length) return;
+    const asIs = get().scenarios.find((s) => !s.aim && JSON.stringify(s.snapshot) === JSON.stringify(doc)), from = get().scenarios.length;
+    if (!asIs) get().saveScenario('The plan as it is');
+    let list = get().scenarios; const first = asIs ?? list[from]!, before = list.length;
+    for (const m of made) { list = addScenario(list, m.aim.name, m.doc); Object.assign(list.at(-1)!, { aim: m.aim.id, changes: m.changes }); }
+    persistScenarios(list); set({ scenarios: list, compareIds: [first.id, ...list.slice(before).map((s) => s.id)] });
+  },
   // What was read round the site belongs to where it was: a site moved on the map loses it and can read it again.
   setGeoref: (g) => get().run('Coordinate system', { georef: g, surroundings: null, ...unmapped(get().doc) }, 'georef'),
 
@@ -834,7 +883,7 @@ export const useStore = create<Store>((set, get) => ({
       : null;
     get().run('Import survey', {
       boundary, others, streets: [], zones: makeRoot(boundary, doc.mode),
-      georef: georefFromOrigin(f.result.targetCrs, origin), reference: ref.layers, survey,
+      georef: georefFromOrigin(f.result.targetCrs, origin), reference: ref.layers, survey, siteGiven: cand.feature.attributes,
     }, `survey:${newId('k')}`);
     useUi.getState().setSurveyShow(survey !== null);
     get().fit();
@@ -999,8 +1048,9 @@ export const useStore = create<Store>((set, get) => ({
   acceptLot: (id, yes) => {
     const { doc, sub } = get(), lot = sub.fabric?.lots.find((l) => l.id === id);
     if (!lot) return;
+    const land = parcelFor(lot, doc.parcels, () => newId('pc'));
     const rest = withoutAcceptance(lot, doc.acceptedLots), a = yes ? acceptance(lot, new Date().toISOString().slice(0, 10)) : null;
-    get().run(yes ? 'Accept lot as it is' : 'Undo acceptance', { acceptedLots: a ? [...rest, a] : rest }, `lot-accept:${newId('k')}`);
+    get().run(yes ? 'Accept lot as it is' : 'Undo acceptance', tidy(doc, { acceptedLots: a ? [...rest.filter((x) => x.parcel !== land.parcel.id), { ...a, parcel: land.parcel.id }] : rest, parcels: land.parcels }), `lot-accept:${newId('k')}`);
   },
   reshapeBlock: (id, ring) => {
     const { doc } = get(), b = drawnBlock(doc, ring, rowOf(doc), id);
@@ -1207,10 +1257,12 @@ export const useStore = create<Store>((set, get) => ({
   removeAccessPoint: (id) => get().run('Remove access point', { accessPoints: get().doc.accessPoints.filter((a) => a.id !== id) }, `access-remove:${id}`),
   setLotLineRole: (lot, at, role) => {
     const { doc, sub } = get();
-    const rest = doc.lotLineRoles.filter((o) => !(o.lot === lot && Math.hypot(o.at.x - at.x, o.at.y - at.y) <= OVERRIDE_MATCH));
-    const line = sub.fabric?.lots.find((l) => l.id === lot)?.lines.find((x) => Math.hypot((x.a.x + x.b.x) / 2 - at.x, (x.a.y + x.b.y) / 2 - at.y) <= OVERRIDE_MATCH);
+    const own = sub.fabric?.lots.find((l) => l.id === lot);
+    if (!own) return;
+    const land = parcelFor(own, doc.parcels, () => newId('pc')), rest = doc.lotLineRoles.filter((o) => !((o.inside ? pointInPolygon(o.inside, own.polygon) : o.lot === lot) && Math.hypot(o.at.x - at.x, o.at.y - at.y) <= OVERRIDE_MATCH));
+    const line = own.lines.find((x) => Math.hypot((x.a.x + x.b.x) / 2 - at.x, (x.a.y + x.b.y) / 2 - at.y) <= OVERRIDE_MATCH);
     const keep = role && role !== line?.auto;
-    get().run('Lot line role', { lotLineRoles: keep ? [...rest, { lot, at, role }] : rest }, `line-role:${lot}:${at.x.toFixed(2)},${at.y.toFixed(2)}`);
+    get().run('Lot line role', tidy(doc, { lotLineRoles: keep ? [...rest, { lot, at, role, inside: insideOf(own), parcel: land.parcel.id }] : rest, parcels: land.parcels }), `line-role:${lot}:${at.x.toFixed(2)},${at.y.toFixed(2)}`);
   },
   setConstraintType: (id, type) => { const s = get().doc.survey; if (s) get().run('Constraint type', { survey: setConstraintType(s, id, type) }, `survey-type:${id}`); },
   setConstraintTreatment: (id, treatment) => { const s = get().doc.survey; if (s) get().run('Constraint treatment', { survey: setTreatment(s, id, treatment) }, `survey-treatment:${id}`); },
@@ -1257,7 +1309,31 @@ export const useStore = create<Store>((set, get) => ({
     if (useUi.getState().view === 'grading') useUi.getState().setView('mockup');
   },
   patchGrading: (label, patch, key = label) => get().run(label, { grading: { ...get().doc.grading, ...patch } }, key),
-  setFfePin: (lotId, z) => get().patchGrading('Pin first floor', { pins: pinFfe(get().doc.grading.pins, lotId, z) }, `pin-ffe:${lotId}`),
+  setFfePin: (lotId, z) => {
+    const { doc, sub } = get(), lot = sub.fabric?.lots.find((l) => l.id === lotId);
+    if (!lot) return;
+    // A level already on this lot, kept through a change of its outline, is replaced and not doubled.
+    const on = doc.grading.pins.filter((p) => p.kind === 'ffe' && doc.parcels.some((q) => q.id === p.parcel && parcelNow(q, sub.fabric!.lots).lot === lotId));
+    const land = parcelFor(lot, doc.parcels, () => newId('pc')), pins = pinFfe(doc.grading.pins.filter((p) => !on.includes(p)), lotId, z, land.parcel.id);
+    get().run('Pin first floor', tidy(doc, { grading: { ...doc.grading, pins }, parcels: land.parcels }), `pin-ffe:${land.parcel.id}`);
+  },
+  keepDecision: (key) => {
+    const { doc, sub } = get(), [what, n] = key.split(':'), i = Number(n), s = staleDecisions(doc, sub.fabric?.lots ?? []).find((x) => x.key === key), lot = s?.lot && sub.fabric?.lots.find((l) => l.id === s.lot);
+    if (!lot || sub.fabricStale) return;
+    const land = parcelFor(lot, doc.parcels, () => newId('pc'));
+    if (what === 'accepted') { const a = acceptance(lot, new Date().toISOString().slice(0, 10)); get().run('Accept lot again', tidy(doc, { acceptedLots: doc.acceptedLots.flatMap((x, k) => (k !== i ? [x] : a ? [{ ...a, parcel: land.parcel.id }] : [])), parcels: land.parcels }), `keep:${newId('k')}`); return; }
+    if (what === 'level') get().run('Keep first floor level', tidy(doc, { grading: { ...doc.grading, pins: doc.grading.pins.map((p, k) => (k === i && p.kind === 'ffe' ? { ...p, lotId: lot.id, parcel: land.parcel.id } : p)) }, parcels: land.parcels }), `keep:${newId('k')}`);
+  },
+  answerSuggestion: (s, said) => {
+    const { doc } = get(), rest = doc.answers.filter((a) => a.key !== s.key), on = new Date().toISOString().slice(0, 10);
+    if (said === 'taken' && !s.patch) return;
+    get().run(said === 'taken' ? s.title : 'Answer to a suggestion', { ...(said === 'taken' ? s.patch! : {}), answers: said ? [...rest, { key: s.key, said, on, what: s.title, was: s.gauge }] : rest }, `suggestion:${newId('k')}`);
+  },
+  clearAnswer: (key) => get().run('Answer to a suggestion', { answers: get().doc.answers.filter((a) => a.key !== key) }, `suggestion:${newId('k')}`),
+  dropDecision: (key) => {
+    const { doc } = get(), [what, n] = key.split(':'), not = <T,>(list: readonly T[]) => list.filter((_, k) => k !== Number(n));
+    get().run('Remove decision', tidy(doc, what === 'accepted' ? { acceptedLots: not(doc.acceptedLots) } : what === 'level' ? { grading: { ...doc.grading, pins: not(doc.grading.pins) } } : { lotLineRoles: not(doc.lotLineRoles) }), `drop:${newId('k')}`);
+  },
   setSpotPin: (x, y, z) => get().patchGrading('Pin spot elevation', { pins: pinSpot(get().doc.grading.pins, x, y, z) }, `pin-spot:${x.toFixed(2)},${y.toFixed(2)}`),
   frameTo: (points) => {
     if (points.length === 0) return;
@@ -1316,3 +1392,5 @@ export const useStore = create<Store>((set, get) => ({
 
 export type { Ring };
 
+
+holdFor(() => useStore.getState().scenarios.flatMap((s) => Object.values(s.plan ?? {})));

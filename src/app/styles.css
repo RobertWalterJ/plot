@@ -463,3 +463,9 @@ details.quiet.group > summary { cursor: pointer; font-family: var(--font-mono); 
 .unconfirmed { font-weight: 600; }
 
 .decision-note { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+ul.bare { margin: 0 0 8px; padding-left: 16px; }
+ul.bare li { margin: 0; padding: 1px 0; border: none; }
+.check.aim { align-items: flex-start; margin-bottom: 8px; }
+.check.aim input { margin-top: 3px; }
+.list.scenarios li { flex-wrap: wrap; }
+.list.scenarios li > input { flex: 1 1 78% !important; }

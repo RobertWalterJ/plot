@@ -117,7 +117,8 @@ export function pondStudy(doc: Doc, q: Input): PondStudy {
   }
   if (all && !read) notes.push(loose ? 'The ground levels are centred on the site, not placed by their coordinates, so they are not used here. Give the site its map position and import them again.' : `The ground levels cover ${Math.round(all.covered * 100)}% of the site. That is too little to say where water goes, so they are not used here.`);
   if (evidence === 'none') notes.push(`Plot has ${all ? 'no levels it can use' : 'no ground levels'} and no mapped stream near the site, so it cannot suggest other places.${all ? '' : ' Import the ground levels on the Site step, or load what is around the site.'}`);
-  else if (!found.length) notes.push(ponds.length ? 'Plot found no other place to compare: the land nearest the low ground is the pond\u2019s own, or has no room for one this size.' : 'No open land near the low ground has room for a pond this size.');
+  const where = evidence === 'levels' ? 'the low ground' : 'the mapped stream';
+  if (evidence !== 'none' && !found.length) notes.push(ponds.length ? `Plot found no other place to compare: the land nearest ${where} is the pond\u2019s own, or has no room for one this size.` : `No open land near ${where} has room for a pond this size.`);
   // One pond sized for land that leaves by several ways today: the plan would have to bring it all to one place.
   const ways = read?.outlets.length ?? 0;
   if (ways > 1 && est && !ask.drainage && items.reduce((n, b) => n + b.count, 0) <= 1) notes.push(`The size assumes ${est.drainage.toFixed(1)} ha drains to one pond. On the ground as it is, water leaves the site at ${ways} main places, the largest with ${Math.round((read!.outlets[0]!.drains / read!.area) * 100)}% of the site. It may take regrading, long sewers or more than one pond.`);

@@ -25,12 +25,16 @@ The table above still gives the whole order. These rounds come first, because th
 
 | Round | What a planner gets | Engine work beside it | Done when |
 |---|---|---|---|
-| 1. A plan that is safe to work on (begun) | Project files, checks that lead to the place, unresolved land by cause, one count of homes, corner snapping | Sharp points in streets opened | Built 2026-12-28 |
-| 2. Late findings come back | A steep street offers a new line, needed storage offers a pond size, traffic offers a street class. Each is a suggestion to accept | A confirmed way in holds only the way in, so the street inside can move (open issue 5) | Each finding in Analyse has an action on the plan |
-| 3. Alternatives worth comparing | Ask for two or three plans that differ on purpose, each saying what it favours, side by side | Mix shares balanced after an edit, blocks shared among processors | Three alternatives on a large site can be judged on one screen, with none hidden |
-| 4. Editing whole rows | Share widths out along a row, move a row's depth, line up a boundary, combine several lots | Pond and fixed blocks lined up with rows (open issues 4 and 6) | An awkward block can be put right by hand in a few minutes |
+| 1. A plan that is safe to work on (begun) | Project files, checks that lead to the place, unresolved land by cause, one count of homes, corner snapping | Sharp points in streets opened | Built 2026-12-28 (SPEC 24.1 to 24.3) |
+| 2. Late findings come back | A steep street offers a new line, needed storage offers a pond size, traffic offers a street class. Each is a suggestion to accept | A confirmed way in holds only the way in, so the street inside can move (open issue 5) | First three examples built 2026-12-28 (SPEC 24.4). Zoning, building feasibility and water balance remain |
+| 3. Alternatives worth comparing | Ask for two or three plans that differ on purpose, each saying what it favours, side by side | Mix shares balanced after an edit, blocks shared among processors | Five aims built 2026-12-28 (SPEC 24.6). Park edges, movement, stormwater, mixed use, phasing and the Pareto view remain |
+| 4. Editing whole rows | Share widths out along a row, move a row's depth, line up a boundary, combine several lots | Pond and fixed blocks lined up with rows (open issues 4 and 6) | Rows built 2026-12-28 (SPEC 24.5). Combining across rows, fixed blocks lined up with rows, and mix balance remain |
 | 5. Conservation subdivision | Start from the land to keep, then homes, then streets, then lots, with conventional yield beside it | Lots read slope; connected open space measured | One plan drawn this way and one conventional plan on the same site, compared |
 | 6. Phases and change over time | Homes, land and services by phase; blocks that can change use later | Phases in yield and data files; infill patterns | A first phase works without the rest |
+
+**The programme informs the streets, in any order.** The brief, the neighbourhood structure, the layout and the checks stay open to change at any time, in the steps there are now. What is missing is one link: homes and blocks asked for in the brief should weigh in the choice between street layouts, and a change to the brief after layout should say what it would alter, not start the plan again. This follows round 3.
+
+**Found by drawing a real plan through the app.** In order: land left round fixed parks and blocks; the wait for a first full layout on a large site; an edit on a large site still takes some seconds to settle; attached homes were not brought nearer to parks where fixed streets decide the block sizes; streets are named by number in the app and by letter on the sheets; block numbers differ between sheets; small walkway blocks print their labels over one another; the grading checks list each small shortfall by itself.
 
 Mathematical optimization follows round 3, once the measures and alternatives it would search are trusted. It needs no new library until then.
 

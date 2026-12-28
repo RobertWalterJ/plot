@@ -29,6 +29,7 @@
  * - bearings on a draft plan are not shown; a reference bearing note is a
  *   placeholder for the surveyor.
  */
+import { isSliver, SLIVER } from '../principles/slivers.ts';
 import { drawLanes, laneRow, type PlanLane } from './lanes.ts';
 import { bounds, bufferLine, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
@@ -192,6 +193,8 @@ const sideOutside = (a: Pt, b: Pt): 'above' | 'below' => {
 };
 
 /** Draft plan land use schedule, by the O. Reg. 544/06 use categories, with areas from coordinates. */
+const sliversOf = (input: DraftPlanSheetInput): Polygon[] => [...input.lots.remnants, ...input.roads.remnants.map((polygon) => ({ polygon }))].filter(isSliver).map((r) => r.polygon);
+
 export function draftLandUse(input: DraftPlanSheetInput, blocks: BlockEntry[]): LandUseSchedule & { numbers: Record<string, string> } {
   const siteArea = coordArea(input.site);
   const pct = (a: number) => (siteArea > 0 ? (100 * a) / siteArea : 0);
@@ -223,6 +226,9 @@ export function draftLandUse(input: DraftPlanSheetInput, blocks: BlockEntry[]): 
     add(`block:${own[0]!.use}`, `Block: ${use.toLowerCase()}`, use, own.map((b) => b.poly), own.length, own.reduce((t, b) => t + (b.units ?? 0), 0) || null);
   }
   add('remnants', 'Other: remnant blocks', 'REMNANT', blocks.filter((b) => b.purpose === 'REMNANT').map((b) => b.poly), blocks.filter((b) => b.purpose === 'REMNANT').length);
+  const bits = sliversOf(input);
+  add('slivers', `Other: slivers under ${SLIVER} m\u00b2, not numbered`, null, bits, null);
+  if (!bits.length) rows.pop();
   const used = rows.reduce((s, r) => s + r.area, 0);
   const gap = siteArea - used;
   if (Math.abs(gap) > 0.005) rows.push({ key: 'unallocated', label: 'Unallocated', count: null, units: null, area: gap, percent: pct(gap) });
@@ -330,6 +336,7 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   if (!input.plain && input.lots.lots.some((l) => l.envelope)) legend.add({ id: 'envelope', label: 'BUILDING ENVELOPE (INFORMATION)', swatch: { kind: 'line', layer: 'envelopes' } });
   if (ah.size) legend.add({ id: 'ah', label: 'AH: PROPOSED AFFORDABLE HOUSING UNIT', swatch: { kind: 'symbol', layer: 'lotLabels', draw: (sh, c, size) => sh.text('lotLabels', { x: c.x, y: c.y - size * 0.25 }, 'AH', size * 0.6, { align: 'center' }) } });
 
+  for (const p of sliversOf(input)) s.polygon('remnants', p);
   // Other blocks.
   for (const b of ctx.blocks) {
     const layer = b.purpose === 'OPEN SPACE' ? 'openSpace' : b.purpose === 'WALKWAY' ? 'walkways' : b.use === 'conservation' ? 'openSpace' : b.use ? 'blocks' : 'remnants';
@@ -502,8 +509,8 @@ export function buildDraftPlanSheet(input0: DraftPlanSheetInput): { drawing: Dra
   let bn = continueFrom;
   (input.openSpace ?? []).forEach((p, i) => blocks.push({ number: ++bn, purpose: 'OPEN SPACE', poly: p, openIdx: i }));
   for (const w of input.walkways ?? []) for (const p of w.polygon) blocks.push({ number: ++bn, purpose: 'WALKWAY', poly: p, ...(w.centreline ? { width: walkwayWidth(w.polygon, w.centreline) } : {}) });
-  for (const r of input.lots.remnants) blocks.push(r.use === 'park' && !r.planned ? { number: ++bn, purpose: 'OPEN SPACE', poly: r.polygon } : r.use === 'walkway' ? { number: ++bn, purpose: 'WALKWAY', poly: r.polygon } : r.use ? { number: ++bn, purpose: blockPurpose(r.use), poly: r.polygon, use: r.use, units: (r.planned && input.blockUnits?.[r.planned]) || undefined } : { number: ++bn, purpose: 'REMNANT', poly: r.polygon });
-  for (const p of input.roads.remnants) blocks.push({ number: ++bn, purpose: 'REMNANT', poly: p });
+  for (const r of input.lots.remnants) if (!isSliver(r)) blocks.push(r.use === 'park' && !r.planned ? { number: ++bn, purpose: 'OPEN SPACE', poly: r.polygon } : r.use === 'walkway' ? { number: ++bn, purpose: 'WALKWAY', poly: r.polygon } : r.use ? { number: ++bn, purpose: blockPurpose(r.use), poly: r.polygon, use: r.use, units: (r.planned && input.blockUnits?.[r.planned]) || undefined } : { number: ++bn, purpose: 'REMNANT', poly: r.polygon });
+  for (const p of input.roads.remnants) if (!isSliver({ polygon: p })) blocks.push({ number: ++bn, purpose: 'REMNANT', poly: p });
 
   const ctx: Ctx = { input, style, blocks, curves: [], refBearing: input.referenceBearing === false ? null : referenceBearing(input.site.outer, step) };
   const schedule = draftLandUse(input, blocks);

@@ -1,4 +1,5 @@
 import { useStore } from '../store.ts';
+import { RowActions } from './RowActions.tsx';
 import type { PieceRef } from '../lotEdits.ts';
 import type { Lot } from '../../generators/lots/index.ts';
 
@@ -22,6 +23,7 @@ export function LotActions({ of, lot }: { of: PieceRef; lot?: Lot }) {
         {lot && <button onClick={() => st().startLotTool({ kind: 'give', of })} aria-pressed={tool?.kind === 'give'} data-testid="lot-give">Give its land to...</button>}
       </div>
       <p className="muted small" title="Double-click a corner to remove it. Hold Alt to place freely, without snapping.">Drag a corner or a line to reshape it. Small dots add a corner.</p>
+      {lot && <RowActions key={lot.id} lot={lot} />}
       {lot?.hand && <p className="muted small" data-testid="lot-by-hand">Shaped by hand. It stays when the plan is laid out again.</p>}
       {lot && failing && (
         <div className="row">

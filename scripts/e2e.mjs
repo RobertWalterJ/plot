@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
+import { deflateSync, gunzipSync } from 'node:zlib';
 import { dirname } from 'node:path';
 
 const require = createRequire(import.meta.url);
@@ -2094,6 +2094,7 @@ try {
     const t = Date.now(); for (const c of await pg.getByTestId('scenario-compare').all()) await c.check();
     await pg.waitForSelector('[data-testid="compare-table"]', { timeout: 60000 });
     check(Date.now() - t < 1500, `scenarios saved from the plan on screen compare without laying it out again (${Date.now() - t} ms)`);
+    check((await pg.getByTestId('compare-alike').count()) === 1, 'two scenarios that are the same plan say so'); await pg.getByTestId('compare-same').click();
     check((await pg.locator('[data-testid="compare-row"][data-measure="unresolved land (m2)"]').count()) === 1 && (await pg.locator('[data-testid="compare-row"][data-measure="street length (m)"]').count()) === 1, 'the comparison shows unresolved land and street length');
     const was = await doc();
     await pg.getByTestId('menu-btn').click();
@@ -2103,10 +2104,26 @@ try {
     const open = async (f) => { await pg.getByTestId('menu-btn').click(); const [chooser] = await Promise.all([pg.waitForEvent('filechooser'), pg.getByTestId('project-open').click()]); await chooser.setFiles(f); await pg.waitForTimeout(400); };
     await open({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"type":"FeatureCollection"}') });
     check(/not a Plot project/i.test(await pg.getByTestId('toast').innerText()), 'another kind of file is refused with a plain message');
-    await open(path); await settled();
+    const lotsNow = () => pg.getByTestId('strip-lots').innerText().catch(() => '');
+    // Another computer: nothing kept in this browser. The finished plan is in the file, so it is shown and not laid out again.
+    const elsewhere = async () => { await pg.evaluate(() => { localStorage.clear(); indexedDB.deleteDatabase('plot-results'); }); await pg.reload(); await pg.waitForSelector('[data-testid="empty-sample"]'); };
+    const saved = JSON.parse(readFileSync(path, 'utf8')), results = JSON.parse(gunzipSync(Buffer.from(saved.finished, 'base64')).toString('utf8')), had = results.find((r) => r.key === saved.plan.fabric);
+    await elsewhere(); const t1 = Date.now(); await open(path); await settled();
     check(key(await doc()) === key(was), 'the project opens from its file as it was');
+    check(Date.now() - t1 < 4000 && (await lotsNow()).replace(/\D/g, '') === String(had.value.metrics.lots), `its finished plan is shown without laying it out again (${Date.now() - t1} ms, ${await lotsNow()} lots)`);
+    await pg.waitForTimeout(2600); await pg.reload(); const t2 = Date.now(); await settled();
+    check(Date.now() - t2 < 4000, `a reload shows the finished plan too (${Date.now() - t2} ms)`);
+    // A plan from another version of Plot, with a block use this one does not know.
+    const { finished: _, ...plain } = saved, old = { ...structuredClone(plain), results: results.map((r) => ({ ...r, by: 'earlier' })) }; await elsewhere(); await open({ name: 'old.plot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(old)) }); await settled();
+    await pg.getByTestId('step-4').click();
+    check((await pg.getByTestId('laid-out-by').count()) === 1, 'a plan laid out by another version of Plot says so');
+    await pg.getByTestId('recalculate-now').click(); await pg.waitForFunction(() => /worked out again/.test(document.querySelector('[data-testid="toast"]')?.textContent ?? ''), null, { timeout: 120000 });
+    check((await pg.getByTestId('laid-out-by').count()) === 0, 'and is worked out again only when asked');
     await pg.getByTestId('step-4').click(); await pg.getByTestId('check-tab-yield').click(); await pg.getByTestId('yield-tab-scenarios').click();
     check((await pg.getByTestId('scenario-item').count()) === 2, 'its scenarios come with it');
+    const odd = structuredClone(saved); odd.doc.planned = [...odd.doc.planned, { id: 'zz', item: 'zi', use: 'observatory', keep: true, ring: [[20, 20], [60, 20], [60, 60], [20, 60]].map(([x, y]) => ({ x, y })) }];
+    await open({ name: 'odd.plot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(odd)) }); await settled(); await pg.getByTestId('step-4').click();
+    check(/observatory/.test(await pg.getByTestId('unread').first().innerText()), 'a use Plot does not know is held and named');
     check(errs.length === 0, `no console errors with project files ${errs.join(' | ')}`);
     await ctx.close();
   }
@@ -2175,7 +2192,96 @@ try {
     }
     check(snapped, 'a corner dropped near another goes exactly on it');
     await pg.keyboard.press('Control+z'); await settled(); check((await lots()) === first && !(await rings()).length, 'and undo puts it back');
+    // A decision stays with its land: an accepted lot that is then divided is listed to look at again, and neither half takes it.
+    await pick(); await pg.getByTestId('lot-split').click(); await settled(); await pg.getByTestId('lot-accept').click(); await settled(); await pg.getByTestId('lot-split').click(); await settled();
+    check((await pg.getByTestId('lot-accept').innerText()) === 'Accept as it is', 'neither half of a divided lot takes its acceptance');
+    await pg.getByTestId('step-4').click(); const stale = pg.locator('[data-testid="stale-decision"][data-what="accepted"]');
+    check((await stale.count()) === 1 && /divided/.test(await stale.innerText()), 'and the acceptance is listed to look at again, with the reason');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/stale.png` });
+    await stale.getByTestId('stale-drop').click(); check((await stale.count()) === 0, 'until the person removes it');
+    await pg.keyboard.press('Control+z'); await settled(); check((await stale.count()) === 1, 'which can be undone');
+    // A whole row at once: its type, how many lots, and one depth.
+    while ((await rings()).length) { await pg.keyboard.press('Control+z'); await settled(); }
+    await pick(); await pg.getByTestId('row-actions').locator('summary').click(); await pg.waitForSelector('[data-testid="row-plan"]');
+    const wide = Number(await pg.getByTestId('row-count').inputValue()); await pg.getByTestId('row-count').fill(String(wide - 1));
+    await pg.waitForFunction((n) => document.querySelector('[data-testid="row-plan"]')?.textContent?.startsWith(`${n} lot`), wide - 1);
+    await pg.getByTestId('row-apply').click(); await settled(); check((await lots()) === first - 1, `a row is divided again with one lot fewer (${first} to ${await lots()})`);
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/row-even.png` });
+    await pg.keyboard.press('Control+z'); await settled(); await pick(); await pg.getByTestId('row-actions').locator('summary').click(); await pg.waitForSelector('[data-testid="row-type"]');
+    const was = await pg.getByTestId('row-type').inputValue(), other = (await pg.getByTestId('row-type').locator('option').evaluateAll((o) => o.map((x) => x.value))).filter((v) => v && v !== was).at(-1);
+    // The lot picked is one half of a pair with the corner lot, which keeps its type and would be left alone.
+    await pg.getByTestId('row-type').selectOption(other); await pg.waitForFunction(() => /would not meet/.test(document.querySelector('[data-testid="row-plan"]')?.textContent ?? '')); check(true, 'a change that would leave the corner lot without its other half says so before it is made');
+    // From a lot farther along the row, which is no part of that pair, every lot meets its rules.
+    let fits = false;
+    for (const dx of [-60, -120]) {
+      await pg.keyboard.press('Escape'); await pg.waitForTimeout(450); await pg.mouse.click(760 + dx, 380); if (!(await pg.waitForSelector(card, { timeout: 1500 }).catch(() => null)) || !(await pg.getByTestId('row-actions').count())) continue;
+      await pg.getByTestId('row-actions').locator('summary').click(); if (!(await pg.waitForSelector('[data-testid="row-type"]', { timeout: 1500 }).catch(() => null)) || (await pg.getByTestId('row-type').inputValue()) !== was) continue;
+      await pg.getByTestId('row-type').selectOption(other); await pg.waitForTimeout(600); fits = /All meet/.test(await pg.getByTestId('row-plan').innerText()); if (fits) break;
+    }
+    check(fits, 'a row clear of the corner pair can change type with every lot meeting its rules');
+    const said = await pg.getByTestId('row-plan').innerText(), t0 = Date.now(); await pg.getByTestId('row-apply').click(); await pg.waitForFunction((n) => document.querySelector('[data-testid="strip-lots"]')?.textContent !== String(n), first).catch(() => {}); const took = Date.now() - t0; await settled();
+    const cut = (await saved()).handLots.cells; check(cut.length === Number.parseInt(said, 10) && cut.length > 1 && cut.every((c) => c.typology === other), `a row changes to another type of home, every lot meeting its rules (${said}, ${took} ms)`);
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/row-type.png` });
+    await pg.keyboard.press('Control+z'); await settled(); await pick(); await pg.getByTestId('row-actions').locator('summary').click(); await pg.waitForSelector('[data-testid="row-depth"]');
+    const deep = Number(await pg.getByTestId('row-depth').inputValue()); await pg.getByTestId('row-depth').fill(String(deep - 1)); await pg.getByTestId('row-depth-apply').click(); await settled();
+    const toast = await pg.locator('[data-testid="toast"]').innerText().catch(() => ''); check((await lots()) === first && (await rings()).length > 2, `a row takes one depth, the land going to the lots behind (${deep} m; ${toast})`);
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/row-depth.png` });
     check(errs.length === 0, `no page errors while lots are edited ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+
+  // SPEC 24.6: alternatives that differ on purpose, compared on what the person wants.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });
+    const pg = await ctx.newPage(); await guardNetwork(pg, {});
+    const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(url); await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const settled = async () => { await pg.waitForTimeout(500); await pg.waitForFunction(() => { const e = document.querySelector('[data-testid="results-strip"]'); return e?.getAttribute('data-stale') === '0' && e?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 60000 }); await pg.waitForTimeout(300); };
+    await pg.getByTestId('empty-sample').click(); await settled();
+    await pg.getByTestId('step-4').click(); await pg.getByTestId('check-tab-yield').click(); await pg.getByTestId('yield-tab-scenarios').click();
+    const all = pg.getByTestId('alternatives'); await all.locator('summary').click(); await pg.waitForSelector('[data-testid="aim-more"]');
+    check((await all.locator('input[type="checkbox"]').count()) === 5, 'five aims are offered, each with what it favours and costs');
+    await pg.getByTestId('aim-more').check(); await pg.getByTestId('aim-walk').isEnabled().then((ok) => ok && pg.getByTestId('aim-walk').check());
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/alt-choose.png` });
+    const t0 = Date.now(); await pg.getByTestId('alternatives-make').click(); await pg.waitForSelector('[data-testid="compare-table"]', { timeout: 90000 }); const took = Date.now() - t0;
+    const cell = (m, i) => pg.locator(`[data-testid="compare-row"][data-measure="${m}"] td`).nth(2 + i).innerText(), n = (s) => Number(s.split('\n')[0].replace(/[^\d.-]/g, ''));
+    check(n(await cell('homes in total', 1)) > n(await cell('homes in total', 0)), `more homes gives more homes than the plan as it is (${took} ms)`);
+    check((await pg.getByTestId('compare-changes').locator('li').count()) >= 1 && (await pg.getByTestId('compare-waiting').count()) <= 1, 'each alternative says what it changes');
+    await pg.locator('[data-testid="compare-row"][data-measure="homes in total"] select').selectOption('more');
+    check(/Beaten by More homes/.test(await pg.getByTestId('compare-standing').innerText()), 'a goal sets them against each other');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/alt-compare.png`, fullPage: true });
+    await pg.reload(); await pg.waitForSelector('[data-testid="canvas"] canvas');
+    check((await pg.evaluate(() => JSON.parse(localStorage.getItem('plot:goals') ?? '{}')))['homes in total'] === 'more', 'the goals are kept');
+    check(errs.length === 0, `no page errors over alternatives ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+
+  // SPEC 24.4: late findings come back as changes to the plan: a steep street on an invented knoll.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });
+    const pg = await ctx.newPage(); await guardNetwork(pg, {});
+    const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(url); await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const settled = async () => { await pg.waitForTimeout(500); await pg.waitForFunction(() => { const e = document.querySelector('[data-testid="results-strip"]'); return e?.getAttribute('data-stale') === '0' && e?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 60000 }); await pg.waitForTimeout(300); };
+    const saved = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project')).doc);
+    await pg.getByTestId('empty-sample').click(); await settled();
+    const d = await saved(), xs = d.boundary.map((p) => p.x), ys = d.boundary.map((p) => p.y), s = d.streets.map((x) => x.points).sort((a, b) => Math.hypot(b.at(-1).x - b[0].x, b.at(-1).y - b[0].y) - Math.hypot(a.at(-1).x - a[0].x, a.at(-1).y - a[0].y))[0], c = { x: (s[0].x + s.at(-1).x) / 2, y: (s[0].y + s.at(-1).y) / 2 };
+    let csv = ''; let n = 0;
+    for (let y = Math.min(...ys) - 10; y <= Math.max(...ys) + 10; y += 8) for (let x = Math.min(...xs) - 10; x <= Math.max(...xs) + 10; x += 8) csv += `${++n},${y},${x},${(100 + 9 * Math.exp(-(((x - c.x) / 34) ** 2) - ((y - c.y) / 34) ** 2)).toFixed(3)},GS\n`;
+    await go1(pg); await pg.getByTestId('topo-input').setInputFiles({ name: 'knoll.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) }); await settled();
+    await pg.getByTestId('step-4').click(); const row = pg.locator('[data-testid="suggestion"][data-kind="street-line"]').first(); await row.waitFor({ timeout: 20000 });
+    await row.getByTestId('suggestion-open').click(); await pg.waitForSelector('[data-testid="suggestion-change"]');
+    const change = await pg.getByTestId('suggestion-change').innerText(); check(/over the limit/.test(change), `a steep street is offered an easier line (${change})`);
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/suggest.png` });
+    const before = JSON.stringify((await saved()).streets); await pg.getByTestId('suggest-effect').click(); await pg.waitForSelector('[data-testid="suggest-effect-table"]', { timeout: 60000 });
+    check(JSON.stringify((await saved()).streets) === before && /Lots/.test(await pg.getByTestId('suggest-effect-table').innerText()), 'its effect is worked out before the plan changes');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/suggest-effect.png` });
+    await pg.getByTestId('suggestion-take').click(); await settled();
+    check(JSON.stringify((await saved()).streets) !== before && /before,/.test(await pg.getByTestId('suggestion-result').innerText()), `once accepted, the plan follows and the result is set beside what it was (${(await pg.getByTestId('suggestion-result').innerText()).replace(/\s+/g, ' ')})`);
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/suggest-taken.png` });
+    await pg.keyboard.press('Control+z'); await settled(); await row.getByTestId('suggestion-open').click(); await pg.getByTestId('suggestion-refuse').click();
+    check((await pg.getByTestId('suggestions-refused').count()) === 1 && JSON.stringify((await saved()).streets) === before, 'one turned down leaves the plan as it is and stays on record');
+    check(errs.length === 0, `no page errors over suggestions ${errs.join(' | ')}`);
     await ctx.close();
   }
 

@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { polygon } from '../geometry/index.ts';
 import { bindingFor } from './docmodel.ts';
-import { gradingLayoutFrom, hardSurface, parksOf } from './gradeRun.ts';
+import { keep } from './finished.ts';
+import { gradingLayoutFrom, hardSurface, parksOf, type GradingRequest, type GradingRun } from './gradeRun.ts';
+import { finishedFor } from './useSubdivision.ts';
+import { pinsNow } from './parcels.ts';
 import { laneStandard } from './rulesets.ts';
 import { createRunner } from './runner.ts';
 import { gridBounds } from '../terrain/index.ts';
@@ -37,12 +40,12 @@ export function useTerrain() {
 /** Preliminary grading: gradeSite in a worker over the layout's lots and streets, debounced, once the person is past the Rules step. */
 export function useGrading() {
   const ground = useStore((s) => s.doc.ground);
-  const settings = useStore((s) => s.doc.grading);
+  const settings = useStore((s) => s.doc.grading), parcels = useStore((s) => s.doc.parcels);
   const boundary = useStore((s) => s.doc.boundary);
   const mode = useStore((s) => s.doc.mode);
   const fabric = useStore((s) => s.sub.fabric);
   const roads = useStore((s) => s.sub.roads);
-  const rev = useStore((s) => s.rulesetRev);
+  const rev = useStore((s) => s.rulesetRev), again = useStore((s) => s.recalcRev);
   const step = useUi((s) => s.step);
   const view = useUi((s) => s.view);
   const runner = useRef(createRunner());
@@ -58,14 +61,19 @@ export function useGrading() {
     }
     if (!wanted) return;
     st.setGrade({ stale: true });
-    const timer = setTimeout(() => {
+    let off = false;
+    const timer = setTimeout(async () => {
+      const ask: GradingRequest = { ground, settings: { ...settings, pins: pinsNow({ parcels, grading: settings }, fabric.lots) }, layout: gradingLayoutFrom(polygon(boundary), fabric, roads, laneStandard(bindingFor(st.doc, st.doc.zones.id).presetIds)?.roadClass, hardSurface(fabric), parksOf(fabric)) };
+      const { key, had } = await finishedFor('grading', ask), planKeys = () => ({ ...useStore.getState().sub.planKeys, grading: key });
+      if (off) return;
+      if (had) { r.cancel(); useStore.getState().setGrade({ status: 'done', run: had.value as GradingRun, stale: false, error: undefined }); useStore.getState().setSub({ planKeys: { ...planKeys(), grading: had.from ?? had.key } }); return; }
       useStore.getState().setGrade({ status: 'running' });
-      r.run('grading', { ground, settings, layout: gradingLayoutFrom(polygon(boundary), fabric, roads, laneStandard(bindingFor(st.doc, st.doc.zones.id).presetIds)?.roadClass, hardSurface(fabric), parksOf(fabric)) },
-        (res) => useStore.getState().setGrade({ status: 'done', run: res.result, wallMs: res.wallMs, stale: false, error: undefined }),
+      r.run('grading', ask,
+        (res) => { keep({ kind: 'grading', key, value: res.result }); useStore.getState().setGrade({ status: 'done', run: res.result, wallMs: res.wallMs, stale: false, error: undefined }); useStore.getState().setSub({ planKeys: planKeys() }); },
         (error) => useStore.getState().setGrade({ status: 'error', error, stale: false }));
     }, 450);
-    return () => clearTimeout(timer);
-  }, [ground, settings, boundary, mode, fabric, roads, rev, wanted]);
+    return () => { off = true; clearTimeout(timer); };
+  }, [ground, settings, parcels, boundary, mode, fabric, roads, rev, again, wanted]);
 
   useEffect(() => () => runner.current.dispose(), []);
 }

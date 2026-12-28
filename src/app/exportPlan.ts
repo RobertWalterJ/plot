@@ -139,6 +139,7 @@ export function buildExport(src: ExportSource, s: ExportSettings): ExportPlan {
     const p = subdivisionPlan({
       site: src.site, roads: src.roads, lots: lotResultOf(src.fabric), walkways: src.fabric.walkways, lanes: src.fabric.lanes, openSpace: src.fabric.openSpace,
       massings: src.fabric.massings, title, scale, typologyLabels: src.typologyLabels, surveyNotes: src.surveyNotes,
+      blockUnits: Object.fromEntries((src.fabric.placed ?? []).map((b) => [b.id, b.homes])),
     });
     return { drawing: p.drawing, schedule: p.schedule };
   };

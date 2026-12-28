@@ -73,7 +73,7 @@ export function layOver<L extends AnyLot>(o: {
     if (want === undefined) { number.set(i, next++); continue; }
     free.splice(free.indexOf(want), 1); number.set(i, want);
   }
-  const shapeOf = (i: number, walls: LotShape['walls'] = []): LotShape => { const c = o.cells[i]!; return { polygon: land[i]!, typology: c.typology!, block: o.blockOf(labelPoint(land[i]!))?.index ?? 1, id: `L${number.get(i)!}`, walls }; };
+  const shapeOf = (i: number, walls: LotShape['walls'] = []): LotShape => { const c = o.cells[i]!; return { polygon: land[i]!, typology: c.typology!, block: o.blockOf(labelPoint(land[i]!))?.index ?? 1, id: `L${number.get(i)!}`, walls, ...(c.front ? { frontAt: c.front } : {}) }; };
   const which = [...number.keys()].sort((a, b) => a - b), first = o.measure(which.map((i) => shapeOf(i)));
   const none: Remnant[] = [];
   interface Mine { lot: Lot; cell?: Cell; shape: LotShape; was?: L }

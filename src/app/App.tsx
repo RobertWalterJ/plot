@@ -113,13 +113,16 @@ function useKeys() {
 
 function useAutosave() {
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined, later: ReturnType<typeof setTimeout> | undefined;
+    const save = () => { const now = useStore.getState(); saveDoc(now.doc, now.sub.fabricStale ? now.savedPlan ?? undefined : now.sub.planKeys); };
     const unsub = useStore.subscribe((s, prev) => {
+      // Which finished plan belongs to it is known later than the change, and must not hold the change back.
+      if (s.sub.planKeys !== prev.sub.planKeys) { clearTimeout(later); later = setTimeout(save, DEFAULTS.autosaveDelayMs); }
       if (s.doc === prev.doc) return;
       clearTimeout(timer);
-      timer = setTimeout(() => saveDoc(useStore.getState().doc), DEFAULTS.autosaveDelayMs);
+      timer = setTimeout(save, DEFAULTS.autosaveDelayMs);
     });
-    return () => { clearTimeout(timer); unsub(); };
+    return () => { clearTimeout(timer); clearTimeout(later); unsub(); };
   }, []);
 }
 

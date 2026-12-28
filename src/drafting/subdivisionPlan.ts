@@ -1,3 +1,4 @@
+import { isSliver, SLIVER } from '../principles/slivers.ts';
 import { drawLanes, laneRow, type PlanLane } from './lanes.ts';
 import { roomiest } from './lotKit.ts';
 import { bounds, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
@@ -37,6 +38,8 @@ export interface SubdivisionPlanInput {
   /** Plot scale denominator, default 1000. */
   scale?: number;
   layerMap?: LayerOverrides;
+  /** Homes in the blocks placed for the block list, by the id in `remnant.planned`; null where nothing says how many. */
+  blockUnits?: Readonly<Record<string, number | null>>;
   /** Display names for typology ids in the land use schedule. */
   typologyLabels?: Record<string, string>;
   /** Draw each lot's building envelope (default true). */
@@ -72,7 +75,7 @@ export interface SubdivisionPlan { drawing: Drawing; schedule: LandUseSchedule; 
 const sumArea = (ps: readonly Polygon[]) => ps.reduce((s, p) => s + coordArea(p), 0);
 
 /** The land use schedule: every area is computed from coordinates, and the total is the site area. */
-export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'roads' | 'lots' | 'walkways' | 'lanes' | 'openSpace' | 'typologyLabels'>): LandUseSchedule {
+export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'roads' | 'lots' | 'walkways' | 'lanes' | 'openSpace' | 'typologyLabels' | 'blockUnits'>): LandUseSchedule {
   const siteArea = coordArea(input.site);
   const pct = (a: number) => (siteArea > 0 ? (100 * a) / siteArea : 0);
   const rows: LandUseRow[] = [];
@@ -95,11 +98,13 @@ export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'road
   // So are the blocks placed for the block list, one row for each use.
   const planned = new Map<LandUse, Polygon[]>();
   for (const r of input.lots.remnants) if (r.planned && r.use) planned.set(r.use, [...(planned.get(r.use) ?? []), r.polygon]);
-  const remn = [...input.lots.remnants.filter((r) => r.use !== 'conservation' && !r.planned).map((r) => r.polygon), ...input.roads.remnants];
+  const loose = [...input.lots.remnants.filter((r) => r.use !== 'conservation' && !r.planned), ...input.roads.remnants.map((polygon) => ({ polygon }))];
+  const remn = loose.filter((r) => !isSliver(r)).map((r) => r.polygon), slivers = loose.filter(isSliver).map((r) => r.polygon);
+  const homesIn = (use: LandUse) => { const of = input.lots.remnants.filter((r) => r.planned && r.use === use).map((r) => input.blockUnits?.[r.planned!]).filter((n): n is number => !!n); return of.length ? of.reduce((a, b) => a + b, 0) : null; };
   const streets = sumArea(input.roads.row);
-  const add = (key: string, label: string, count: number | null, polys: readonly Polygon[]) => {
+  const add = (key: string, label: string, count: number | null, polys: readonly Polygon[], units: number | null = null) => {
     const area = sumArea(polys);
-    rows.push({ key, label, count, units: null, area, percent: pct(area) });
+    rows.push({ key, label, count, units, area, percent: pct(area) });
   };
   rows.push({ key: 'streets', label: 'Streets', count: null, units: null, area: streets, percent: pct(streets) });
   const lane = laneRow(input.lanes);
@@ -107,8 +112,9 @@ export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'road
   if (open.length) add('open', 'Open space blocks', open.length, open);
   if (walk.length) add('walkways', 'Walkway blocks', input.walkways!.length, walk);
   if (cons.length) add('conservation', 'Conservation blocks', cons.length, cons);
-  for (const [use, ps] of planned) add(`block:${use}`, `Blocks: ${use.replace(/_/g, ' ')}`, ps.length, ps);
+  for (const [use, ps] of planned) add(`block:${use}`, `Blocks: ${use.replace(/_/g, ' ')}`, ps.length, ps, homesIn(use));
   if (remn.length) add('remnants', 'Remnant blocks', remn.length, remn);
+  if (slivers.length) add('slivers', `Slivers under ${SLIVER} m\u00b2 (${slivers.length} pieces, not numbered)`, null, slivers);
   const used = rows.reduce((s, r) => s + r.area, 0);
   const gap = siteArea - used;
   if (Math.abs(gap) > UNALLOCATED_TOL) rows.push({ key: 'unallocated', label: 'Unallocated', count: null, units: null, area: gap, percent: pct(gap) });
@@ -247,8 +253,7 @@ export function subdivisionPlan(input: SubdivisionPlanInput): SubdivisionPlan {
   };
   for (const p of input.openSpace ?? []) { s.polygon('openSpace', p); blockLabel(p, 'OPEN SPACE'); }
   for (const w of input.walkways ?? []) for (const p of w.polygon) { s.polygon('walkways', p); blockLabel(p, 'WALKWAY'); }
-  for (const r of lots.remnants) { s.polygon('remnants', r.polygon); blockLabel(r.polygon, r.planned && r.use ? r.use.replace(/_/g, ' ').toUpperCase() : 'REMNANT'); }
-  for (const p of roads.remnants) { s.polygon('remnants', p); blockLabel(p, 'REMNANT'); }
+  for (const r of [...lots.remnants, ...roads.remnants.map((polygon) => ({ polygon, use: undefined, planned: undefined }))]) { s.polygon('remnants', r.polygon); if (!isSliver(r)) blockLabel(r.polygon, r.use && (r.planned || r.use === 'conservation') ? r.use.replace(/_/g, ' ').toUpperCase() : 'REMNANT'); }
 
   for (const m of input.massings ?? []) {
     m.tiers.forEach((t, i) => {
@@ -309,7 +314,8 @@ function drawLot(
     const a = ring[chain.from]!, b = ring[chain.to]!;
     const ux = b.x - a.x, uy = b.y - a.y;
     if (Math.hypot(ux, uy) > 1e-9) rot = o.readable((Math.atan2(ux, -uy) * 180) / Math.PI);
-    if (o.dims) {
+    // A frontage shorter than its own figure would print over the next one. The lot table has them all.
+    if (o.dims && chain.length >= o.hD * 0.6 * chain.length.toFixed(2).length) {
       s.dim('lotDims', a, b,  -s.mm(3), o.hD, chain.length.toFixed(2));
     }
   }
@@ -319,6 +325,7 @@ function drawLot(
   if (![o.hS * 0.8, -o.hS * 0.7, -o.hS * 2.2].every((b) => pointInPolygon({ x: c.x + up.x * b, y: c.y + up.y * b }, poly))) c = roomiest(ring, (q) => pointInPolygon(q, poly)) ?? c;
   const at = (b: number): Pt => ({ x: c.x + up.x * b, y: c.y + up.y * b });
   s.text('lotLabels', at(o.hS * 0.8), String(lot.number), o.hN, { rotation: rot, align: 'center' });
+  if (lot.frontage < o.hN + o.hS * 3) return;
   s.text('lotLabels', at(-o.hS * 0.7), `${coordArea(poly).toFixed(2)} m\u00b2`, o.hS, { rotation: rot, align: 'center' });
   s.text('lotLabels', at(-o.hS * 2.2), `${lot.frontage.toFixed(2)}x${lot.depth.toFixed(2)}`, o.hS, { rotation: rot, align: 'center' });
 }

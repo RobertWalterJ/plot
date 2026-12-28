@@ -302,9 +302,10 @@ export function gradeSite(input: GradeSiteInput): GradeSiteResult {
       before: { cut: bal.before.cut, fill: bal.before.fill }, after: { cut: bal.after.cut, fill: bal.after.fill },
       shifts: layout.roads.map((r, i) => ({ roadId: r.id, shift: bal.shifts[i]! })), iterations: bal.iterations, converged: bal.converged, limited: bal.limited,
     };
+    const named = (id: string) => `Street ${layout.roads.findIndex((r) => r.id === id) + 1}`;
     const moved = layout.roads.map((r, i) => ({ r, s: bal.shifts[i]! })).filter((q) => Math.abs(q.s) >= 0.005);
-    if (moved.length) notes.push(`Street levels were moved to balance cut and fill: ${moved.map((q) => `${q.r.id} ${q.s < 0 ? 'down' : 'up'} ${Math.abs(q.s).toFixed(2)} m`).join(', ')}. Grades are unchanged.`);
-    if (bal.limited.length) notes.push(`Street ${bal.limited.join(', ')} reached the shift limit and cut and fill there are not balanced.`);
+    if (moved.length) notes.push(`Street levels were moved to balance cut and fill: ${moved.map((q) => `${named(q.r.id)} ${q.s < 0 ? 'down' : 'up'} ${Math.abs(q.s).toFixed(2)} m`).join(', ')}. Grades are unchanged.`);
+    if (bal.limited.length) notes.push(`${bal.limited.map(named).join(', ')} reached the shift limit and cut and fill there are not balanced.`);
   }
   profiles.forEach((prof, i) => { if (prof.stations.some((q) => Number.isFinite(q.existing))) violations.push(...roadViolations(prof, rb, layout.roads[i]!)); });
   const built = build(profiles, true);

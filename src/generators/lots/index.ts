@@ -38,6 +38,7 @@ import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
 import { designDefault } from './designDefaults.ts';
 import { narrowestAttached, takesHouse, takesPair } from '../../principles/houses.ts';
+import { textHash } from '../../core/textHash.ts';
 import { blockZones, LotCache, nearEdges, NotStored, polyText, rowEdges as rowEdgeTexts, rulesKey } from './pieceCache.ts';
 
 export { LotCache, NotStored };
@@ -151,7 +152,8 @@ export interface LotInput {
 }
 
 /** A user override of one lot line's role, pinned like any hand edit (SPEC 4.5). */
-export interface LotLineOverride { lot: string; at: Pt; role: LotLineRole }
+export interface LotLineOverride { lot: string; at: Pt; role: LotLineRole; /** A point inside the lot it was set on. The lot is found by it where given, since lots are numbered again whenever a block before them changes. */ inside?: Pt; /** The land it was set for (app/parcels.ts). */ parcel?: string }
+const overrideOn = (o: LotLineOverride, id: string | undefined, land: Polygon) => (o.inside ? pointInPolygon(o.inside, land) : o.lot === id);
 
 /** A lot line with its role and the setback applied to it (SPEC 7.4). `auto` is the role before any override. */
 export interface LotLine { a: Pt; b: Pt; role: LotLineRole; auto: LotLineRole; setback: number; open: boolean; /** The rear lane this line runs along (SPEC 7.5). */ lane?: string }
@@ -3088,11 +3090,12 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
 
   // Each block in turn, from the store where it holds the block as it now stands (pieceCache.ts).
   const cache = input.cache;
-  const ctxKey = cache ? JSON.stringify([
+  // Held as a mark of the text: every key starts with it, and the rules alone run to many pages.
+  const ctxKey = cache ? textHash(JSON.stringify([
     rulesKey(rules), input.typologies, input.mixBasis, mode, input.resolveOptions ?? null, input.maxLotDepth ?? null, input.lotDepth ?? null, !!input.regular,
     input.maxDepthRatio ?? null, input.shape ?? null, input.openSpace ?? null, input.openNeighbours ?? [], !!input.runCutter,
     input.keepGroups !== false, input.exclusions ?? [], input.buildingKeepClear ?? [], bands?.mixes ?? [],
-  ]) : '';
+  ])) : '';
   const edges = cache ? rowEdgeTexts(input.row) : [];
   /** Which band each part of a piece is in, for the store's key. */
   const bandMap = (poly: Polygon) => { const b = bounds(poly.outer); let s = ''; for (let x = b.minX; x < b.maxX + BAND_CELL; x += BAND_CELL) for (let y = b.minY; y < b.maxY + BAND_CELL; y += BAND_CELL) s += bands!.of({ x, y }); return s; };
@@ -3114,7 +3117,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const { key, found, hit } = stored(pi, how), poly = pieces[pi]!.poly;
     if (!hit && found.length) cache.streetMisses++;
     if (hit) {
-      cache.hits++;
+      cache.hits++; cache.use(key, hit);
       current = poly;
       built[pi] = hit.built.map((b) => fromKept(b));
       remnants.push(...hit.remnants.map((r) => structuredClone(r)));
@@ -3169,11 +3172,10 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   // Lot numbers first, so the person's lot line roles (keyed by lot) reach the right envelope.
   {
     let n = input.startNumber ?? 1;
-    const byLot = new Map<string, LotLineOverride[]>();
-    for (const o of input.lotLineOverrides ?? []) byLot.set(o.lot, [...(byLot.get(o.lot) ?? []), o]);
+    const roles = input.lotLineOverrides ?? [];
     built.forEach((list) => {
       for (const b of list) {
-        const r = b.envelope(byLot.get(`L${n++}`));
+        const id = `L${n++}`, r = b.envelope(roles.filter((o) => overrideOn(o, id, b.lot.polygon)));
         b.lot.envelope = r.envelope;
         b.lot.lines = r.lines;
         if (r.keptClear) b.lot.keptClear = true;
@@ -3220,7 +3222,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   if (open) notes.push(`${open} leftover piece(s) could be a small park, parkette or walkway. They have no use until you give them one.`);
   if (candidates) notes.push(`${candidates} block(s) front a street but Plot found no lot in them that passes the loaded rules: they have no use yet. Change the street layout, or give them one.`);
   if (backLand) notes.push(`${backLand} block(s) without street frontage or a legal lot: assign them as park, walkway or a future development block.`);
-  if (dropped) notes.push(`${dropped} lot(s) left out where a run could not hold one more legal lot; the lots along those runs are wider instead.`);
+  // How many is a count of the search's own trials, so it is not given.
+  if (dropped) notes.push('Some lots are wider than asked, where the row could not hold one more.');
 
   const blockArea = input.blocks.reduce((s, b) => s + polygonArea(b), 0);
   const units = lots.reduce((s, l) => s + l.units, 0);
@@ -3569,7 +3572,7 @@ export function measureLots(input: Pick<LotInput, 'row' | 'typologies' | 'rules'
       return { b, faces: faces <= FRONT_NEAR ? 0 : 1, bad: b.lot.violations.filter((v) => !v.unconfirmed).length, long: long(front) };
     });
     const { b } = tries.sort((x, y) => x.faces - y.faces || x.bad - y.bad || y.long - x.long)[0]!;
-    const r = b.envelope((input.lotLineOverrides ?? []).filter((o) => o.lot === sh.id));
+    const r = b.envelope((input.lotLineOverrides ?? []).filter((o) => overrideOn(o, sh.id, sh.polygon)));
     return { ...b.lot, ...(sh.id ? { id: sh.id } : {}), envelope: r.envelope, lines: r.lines, ...(r.keptClear ? { keptClear: true } : {}), requirements: { ...b.lot.requirements, ...r.extra }, violations: b.lot.violations.map((v) => ({ ...v, geometryRef: sh.id ?? v.geometryRef })) };
   });
 }

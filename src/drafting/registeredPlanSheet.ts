@@ -42,6 +42,7 @@
  * - division numbers for the LRO come from the input; the names table is from
  *   O. Reg. 549/20 and 550/20 as quoted in the report.
  */
+import { isSliver } from '../principles/slivers.ts';
 import { drawLanes, type PlanLane } from './lanes.ts';
 import { bounds, pointInPolygon, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
@@ -264,7 +265,7 @@ function layout(input: RegisteredPlanSheetInput, style: SheetStyle, layers: Retu
   let bn = maxLot;
   for (const p of input.openSpace ?? []) blocks.push({ number: ++bn, poly: p, purpose: input.blockPurposes?.[bn] ?? 'PARK' });
   for (const w of input.walkways ?? []) for (const p of w.polygon) blocks.push({ number: ++bn, poly: p, purpose: input.blockPurposes?.[bn] ?? 'WALKWAY' });
-  for (const r of [...input.lots.remnants, ...input.roads.remnants.map((polygon) => ({ polygon, use: undefined }))]) blocks.push({ number: ++bn, poly: r.polygon, purpose: input.blockPurposes?.[bn] ?? (r.use ? blockPurpose(r.use) : undefined) });
+  for (const r of [...input.lots.remnants, ...input.roads.remnants.map((polygon) => ({ polygon, use: undefined }))]) if (!isSliver(r)) blocks.push({ number: ++bn, poly: r.polygon, purpose: input.blockPurposes?.[bn] ?? (r.use ? blockPurpose(r.use) : undefined) });
 
   const rings: RingSrc[] = [{ ring: input.site.outer, source: 'boundary' }];
   for (const h of input.site.holes) rings.push({ ring: h, source: 'boundary' });
@@ -509,6 +510,7 @@ function drawBody(
   for (const p of input.roads.row) s.polygon('roadRow', p);
   for (const l of input.lots.lots) s.polygon('lots', l.polygon);
   for (const b of blocks) s.polygon('blocks', b.poly);
+  for (const r of [...input.lots.remnants, ...input.roads.remnants.map((polygon) => ({ polygon }))]) if (isSliver(r)) s.polygon('blocks', r.polygon);
   legend.add({ id: 'limits', label: 'LIMITS OF LOTS, BLOCKS AND STREETS', swatch: { kind: 'line', layer: 'lots' } });
 
   // Street centrelines. Names and widths come last, where there is room.

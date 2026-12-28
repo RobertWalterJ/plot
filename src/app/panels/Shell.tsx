@@ -23,13 +23,15 @@ import { PhasesPanel } from './PhasesPanel.tsx';
 import { PointsPanel } from './PointsPanel.tsx';
 import { CentresPanel } from './CentresPanel.tsx';
 import { ParksPanel } from './ParksPanel.tsx';
-import { openProjectFile, saveProject } from '../projectActions.ts';
+import { openProjectFile, recalculatePlan, saveProject } from '../projectActions.ts';
 import { HouseStyles, PatternChips, PatternCurves, PatternGrid } from './PatternPanel.tsx';
 import { PrinciplesPanel } from './PrinciplesPanel.tsx';
 import { ReliefPanel } from './ReliefPanel.tsx';
 import { SitePanel } from './SitePanel.tsx';
 import { StatsPanel } from './StatsPanel.tsx';
 import { NewStreetClass, StreetsPanel } from './StreetsPanel.tsx';
+import { SuggestPanel } from './SuggestPanel.tsx';
+import { SavedByPanel, StalePanel } from './StalePanel.tsx';
 import { LandGap, MixGap, PlanError, SubStatsPanel } from './SubStatsPanel.tsx';
 import { ZonePanel } from './ZonePanel.tsx';
 import type { StatId } from '../why.ts';
@@ -137,6 +139,7 @@ export function Tools() {
       {open && (
         <div className="menu pop" role="menu" data-testid="menu" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(false); } }}>
           {item('Save project to a file', saveProject, 'project-save')}
+          {useStore.getState().doc.mode === 'subdivision' && item('Work the plan out again', recalculatePlan, 'recalculate')}
           {item('Open a project file', openProjectFile, 'project-open')}
           {item('Fit the plan', () => useUi.getState().fitPlan(), 'fit-btn', 'F')}
           {useStore.getState().doc.boundary.length >= 3 && item('Measure', () => useUi.getState().setMeasure(newMeasure()), 'measure-btn', 'M')}
@@ -423,6 +426,9 @@ function CheckBody() {
     <>
       <LedgerPanel />
       <PlanError />
+      <SavedByPanel />
+      <StalePanel />
+      <SuggestPanel />
       <StreetFaultsPanel />
       <ToFixPanel />
       <UnsettledNote />

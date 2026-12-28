@@ -1,3 +1,4 @@
+import { pinsNow } from './parcels.ts';
 import { drawGrading, type GradingScene } from './drawGrading.ts';
 import { useStore } from './store.ts';
 import { useUi } from './uiStore.ts';
@@ -11,7 +12,7 @@ export function drawGradingView({ g, view, width, height }: ViewDrawContext): vo
   if (!result || !fabric) return;
   const scene: GradingScene = {
     result, lots: fabric.lots, show: useUi.getState().gradingShow, selectedLot: s.selection.lot, selectedSpot: s.selection.spot,
-    pinnedLots: new Set(s.doc.grading.pins.filter((p) => p.kind === 'ffe').map((p) => (p as { lotId: string }).lotId)),
+    pinnedLots: new Set(pinsNow(s.doc, fabric.lots).filter((p) => p.kind === 'ffe').map((p) => (p as { lotId: string }).lotId)),
     viewport: { w: width, h: height },
     pinnedSpots: s.doc.grading.pins.filter((p) => p.kind === 'spot') as { x: number; y: number }[],
   };

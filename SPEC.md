@@ -313,7 +313,7 @@ Three ways to say what stays or what goes where, from firm to general. Each work
 
 **Grid streets beside kept ones.** Every way of laying the grid is tidied before one is chosen: a stretch of street too close beside another for two rows of lots goes where the lots do better without it, and land too thin for a row counts against a layout. **Curved styles:** where curved streets would reach under 95% of an area and a grid reaches clearly more, that area takes the grid, and a note says so. The 95% is a search setting, not a standard.
 
-**Where the blocks Plot adds go (December 2026).** A stormwater pond Plot adds is placed for the whole site, near the low ground, with distance from parks, shops, fixed blocks and main streets counted in its favour. Low ground weighs more, because land uphill cannot serve it. A note says how far it is from the point where most of the water leaves the site and from the nearest park, shops or fixed block. Shops Plot adds keep about a five minute walk (400 m) from shops the person fixed where the land allows. Both are Plot's own settings.
+**Where the blocks Plot adds go (December 2026).** A stormwater pond Plot adds is placed for the whole site, near the place most water leaves by the ground levels, or near the nearest mapped stream where no levels are loaded (the note says which, and that a map does not show low land), with distance from parks, shops, fixed blocks and main streets counted in its favour. Low ground weighs more, because land uphill cannot serve it. A note says how far it is from the point where most of the water leaves the site and from the nearest park, shops or fixed block. Shops Plot adds keep about a five minute walk (400 m) from shops the person fixed where the land allows. Both are Plot's own settings.
 
 **Care beds.** An apartment or civic block can hold a number of care beds. They are counted apart from homes. Plot holds no rates for them, so traffic, parking and parkland leave them out and the panel says so. Left blank, the number is not known.
 
@@ -2043,5 +2043,36 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - **One count of homes, two named densities** (`homesOf` in `src/app/yieldRun.ts`). Units are those on lots, in apartment blocks and in planned blocks. Net density is over the lots and the blocks that hold homes; gross is over the whole site. The strip, the statistics, the Why note and the yield use the same land.
 - **Unresolved land is not open space.** It has its own list in Check, by cause, the most land first, with its largest pieces a click away. It takes a use only when the person gives it one.
 - **A plan that cannot be laid out says so.** The strip reads "Could not be laid out", and Check opens with the reason and what to change. A blank drawing never stands for a fault.
-- **Alternatives.** The comparison adds unresolved land, street length, gross density and the share of homes within the walk of a park. A scenario saved from a finished plan keeps its figures for the visit, so it compares at once. One that is not known shows as not known.
+- **Alternatives** (see 24.6). The comparison adds unresolved land, street length, gross density and the share of homes within the walk of a park. A scenario saved from a finished plan keeps its figures for the visit, so it compares at once. One that is not known shows as not known.
 - **Project files** (`src/app/projectFile.ts`). Save and Open are in the menu and the command palette. A file holds the plan, everything fixed or edited on it, its scenarios and the person's own rulesets. Opening is one step that can be undone; the file's scenarios join the list; the person's own version of a ruleset is never replaced. A fixed block whose use this version does not know stays in place as "Decide later". Another kind of file, or one from a newer version, is refused with a plain message.
+
+### 24.2 Parcels, and what is attached to them (December 2026)
+- **A lot number is a label.** Each lot also has an identity (`src/app/parcels.ts`) taken from its land. Accepted shortfalls, floor levels and lot line roles are kept by identity and place, so renumbering moves none of them to another lot.
+- **When a lot is edited, split or joined,** what was attached stays with the lot that keeps the land it was given for. Where no lot clearly does, it is listed as out of date (`StalePanel`), with the place, for the person to give again or remove. It is never dropped without a word or passed to a neighbour.
+
+### 24.3 A finished plan stays finished (December 2026)
+- **Project file version 2** keeps, with the inputs and decisions, the finished streets, lots and grading, the scenarios with their results, and the blocks the lots were put together from, compressed. Version 1 files still open.
+- **Opening does not lay the plan out again.** The plan is shown as saved. If it was made by an earlier version of Plot, Check says so and offers to work it out again. Changing an input works out what depends on it.
+- **The first edit after opening** cuts only the blocks the edit reaches. Lanes, walkways and paths are kept in the same way, by everything they were given (`LotCache.once`). The result is the one a full layout gives (`test/app/block-store.test.ts`).
+- **What Plot does not recognize is kept.** Unknown attributes and uses in a file are written back as they came, and named on opening.
+
+### 24.4 Late findings come back as suggestions (December 2026)
+- `src/app/suggestions.ts` turns three findings into proposed changes: a street steeper than its standard (grading), a pond smaller than the storage worked out (stormwater), and a local street carrying more than its class (movement). Each has the problem and its place, the evidence and assumptions, the change, the decisions it touches, what to expect and what is not known.
+- The person accepts, alters or turns down each one. **Try it first** lays the plan out with the change beside the present figures. An accepted change is an ordinary edit, can be undone, and is measured again once the checks are refreshed. One turned down stays down unless the finding gets clearly worse.
+- A very short or very slight excess is not suggested. A pond that has the land it needs is said to have it.
+- Not yet: suggestions from zoning, building feasibility or water balance.
+
+### 24.5 Whole rows (December 2026)
+- With a lot selected, **Edit the whole row** divides the row's land again for a chosen type and count, or gives the row one depth, which lines up its rear boundary (`src/generators/lots/rowEdit.ts`). It says before anything changes how many lots result and how many meet their rules.
+- Rows keep the outer boundary of their land, so nothing beside them moves. An edit that would leave an overlap, a gap or land outside the row is refused with the reason. Fixed blocks and kept land are never drawn on.
+- Not yet: one edit across several rows, or a balance of the housing mix after an edit.
+
+### 24.6 Alternatives with a purpose (December 2026)
+- `src/app/alternatives.ts` makes up to three plans from the present one, each for a stated aim: attached homes near parks and shops, every kind of home in every block, more homes, rear lanes on main streets, or more ways to walk through. Everything the person fixed stays. An aim that cannot change anything on this plan says why and is not made.
+- The comparison names what each changed, says plainly where two plans are nearly the same and which fixed items cause it, and folds away the measures that are equal in all. There is no single score.
+- **Waiting on others.** Permissions the plan needs, such as an access or a crossing of kept land, are listed apart from the person's own decisions. Making an access pedestrian only does not settle permission to cross.
+- Not yet: park edges, movement permissions, stormwater strategies, mixed-use arrangements and phasing as aims; a Pareto view.
+
+### 24.7 Drawings and schedules (December 2026)
+- Undecided pieces under 20 m2 (`src/principles/slivers.ts`) take no block number. They are drawn, keep their area in every total and stand on one line of the schedule, with their count.
+- Homes in planned blocks are in the land use schedule, so its units agree with the plan's. Lot text that does not fit at the drawing's scale is left out rather than printed over a line.

@@ -2,16 +2,17 @@
  * Hand edits to lots, as the project keeps them (SPEC Phase 13): the edited pieces, and the deficiencies the person has
  * accepted. The geometry is in generators/lots/edit.ts and the measuring in generators/lots/hand.ts.
  */
-import { bounds, centroid, labelPoint, pointInPolygon, polygonArea, type Pt, type Ring } from '../geometry/index.ts';
+import { bounds, centroid, closestOnSegment, labelPoint, pointInPolygon, polygonArea, type Pt, type Ring } from '../geometry/index.ts';
 import { besidePairs, cellPolygon, editable, NO_HAND_LOTS, standApart, type HandLots } from '../generators/lots/hand.ts';
-import { combine, dropNode, middleOf, moveNode, refused, remove, slideLine, snapLine, snapNode, split, splitSquare, type Cell, type Edit, type Snap } from '../generators/lots/edit.ts';
+import { combine, dropNode, middleOf, moveNode, refused, remove, sharedLine, slideLine, snapLine, snapNode, split, splitSquare, type Cell, type Edit, type Snap } from '../generators/lots/edit.ts';
+import { cutRow, rowDepth } from '../generators/lots/rowEdit.ts';
 import { PENDING, type Lot, type Remnant } from '../generators/lots/index.ts';
 
 /** A deficiency taken on by the person: the lot as it stood, each rule with what it asks and what the lot gives, and the day. */
 /** Drawn red until the person fixes or accepts it: a lot held for them, or one their own edit left short of a rule. */
 export const toFix = (l: { status: string; hand?: string; accepted?: string }): boolean => !l.accepted && (l.status === 'action' || (!!l.hand && l.status === 'relief'));
 
-export interface AcceptedLot { at: Pt; area: number; date: string; rules: { ruleId: string; title: string; required: number; provided: number }[] }
+export interface AcceptedLot { /** The land it was accepted for (parcels.ts). */ parcel?: string; at: Pt; area: number; date: string; rules: { ruleId: string; title: string; required: number; provided: number }[] }
 
 /** Changes this small to a lot are rounding, not a different lot (m, m2). */
 const SAME_PLACE = 0.05, SAME_AREA = 0.1, SAME_FIGURE = 0.01;
@@ -22,7 +23,7 @@ export function acceptance(l: Pick<Lot, 'polygon' | 'violations'>, date: string)
   const v = failing(l);
   return v.length ? { at: centroid(l.polygon.outer), area: polygonArea(l.polygon), date, rules: v.map((x) => ({ ruleId: x.ruleId, title: x.title, required: x.required, provided: x.provided })) } : null;
 }
-const sameLot = (l: Pick<Lot, 'polygon'>, a: AcceptedLot) => { const c = centroid(l.polygon.outer); return Math.hypot(c.x - a.at.x, c.y - a.at.y) <= SAME_PLACE && Math.abs(polygonArea(l.polygon) - a.area) <= SAME_AREA; };
+export const sameLot = (l: Pick<Lot, 'polygon'>, a: Pick<AcceptedLot, 'at' | 'area'>) => { const c = centroid(l.polygon.outer); return Math.hypot(c.x - a.at.x, c.y - a.at.y) <= SAME_PLACE && Math.abs(polygonArea(l.polygon) - a.area) <= SAME_AREA; };
 /** The day the person accepted this lot, while the lot and every rule it does not meet are as they were then. */
 export function acceptedOn(l: Pick<Lot, 'polygon' | 'violations'>, list: readonly AcceptedLot[]): string | null {
   if (!list.length || !failing(l).length) return null;
@@ -47,7 +48,7 @@ function cellsOf(raw: unknown): Cell[] {
     const cell: Cell = { id: c.id, ring: c.ring.map((p) => ({ x: p.x, y: p.y })), typology: c.typology ?? null };
     if (polygonArea(cellPolygon(cell)) <= 0) return [];
     const apart = Array.isArray(c.apart) ? c.apart.filter((a): a is string => typeof a === 'string') : [];
-    return [{ ...cell, ...(apart.length ? { apart } : {}) }];
+    return [{ ...cell, ...(apart.length ? { apart } : {}), ...(finite(c.front) ? { front: { x: c.front.x, y: c.front.y } } : {}) }];
   });
 }
 export function sanitiseHandLots(raw: unknown): HandLots {
@@ -59,7 +60,7 @@ export function sanitiseAccepted(raw: unknown): AcceptedLot[] {
     const a = x as Partial<AcceptedLot> | null;
     if (!a || !finite(a.at) || !Number.isFinite(a.area) || typeof a.date !== 'string' || !Array.isArray(a.rules)) return [];
     const rules = a.rules.filter((r) => r && typeof r.ruleId === 'string' && Number.isFinite(r.required) && Number.isFinite(r.provided)).map((r) => ({ ruleId: r.ruleId, title: String(r.title ?? ''), required: r.required, provided: r.provided }));
-    return rules.length ? [{ at: { x: a.at.x, y: a.at.y }, area: a.area!, date: a.date, rules }] : [];
+    return rules.length ? [{ at: { x: a.at.x, y: a.at.y }, area: a.area!, date: a.date, rules, ...(typeof a.parcel === 'string' ? { parcel: a.parcel } : {}) }] : [];
   });
 }
 
@@ -72,16 +73,20 @@ export type LotEdit =
   | { kind: 'remove'; of: PieceRef; into?: PieceRef }
   | { kind: 'retype'; of: PieceRef; typology: string }
   | { kind: 'line'; of: PieceRef; with: PieceRef; from: Pt; to: Pt }
+  | { kind: 'row-cut'; of: PieceRef[]; /** Where the side lines meet the street, as shares of its length. */ cuts: number[]; typology: string; /** How many lots stand attached together, along the row. */ rows?: number[] }
+  | { kind: 'row-depth'; of: PieceRef[]; depth: number }
   | { kind: 'node'; at: Pt; to: Pt; /** The place on a line where this edit puts a new corner. */ fresh?: true }
   | { kind: 'drop'; at: Pt };
 type Plan = { lots: readonly Lot[]; remnants: readonly Remnant[]; hand?: { base: Cell[] } };
 
+/** The middle of the longest line a lot fronts its street on. */
+const facing = (l: Pick<Lot, 'lines'>): { front?: Pt } => { const f = l.lines.filter((x) => x.role === 'front').sort((a, b) => Math.hypot(b.a.x - b.b.x, b.a.y - b.b.y) - Math.hypot(a.a.x - a.b.x, a.a.y - a.b.y))[0]; return f ? { front: { x: (f.a.x + f.b.x) / 2, y: (f.a.y + f.b.y) / 2 } } : {}; };
 const pieceId = (i: number) => `piece-${i}`;
 const refId = (r: PieceRef) => ('lot' in r ? r.lot : pieceId(r.piece));
 /** Every piece of the plan the person may edit, by the name it goes by there, with the saved edit it came from. */
 export function cellsOfPlan(plan: Plan, hand: HandLots, near?: (r: Ring) => boolean): Map<string, Cell> {
   const saved = new Map(hand.cells.map((c) => [c.id, c])), out = new Map<string, Cell>();
-  for (const l of plan.lots) if (!l.polygon.holes.length && (!near || near(l.polygon.outer))) out.set(l.id, (l.hand && saved.get(l.hand)) || { id: l.id, ring: l.polygon.outer, typology: l.typology });
+  for (const l of plan.lots) if (!l.polygon.holes.length && (!near || near(l.polygon.outer))) out.set(l.id, (l.hand && saved.get(l.hand)) || { id: l.id, ring: l.polygon.outer, typology: l.typology, ...(l.corner ? facing(l) : {}) });
   plan.remnants.forEach((r, i) => {
     if (!editable(r) || (near && !near(r.polygon.outer))) return;
     const p = labelPoint(r.polygon), was = hand.cells.find((c) => pointInPolygon(p, cellPolygon(c)) && Math.abs(polygonArea(cellPolygon(c)) - polygonArea(r.polygon)) <= SAME_AREA);
@@ -100,6 +105,7 @@ export function snapped(plan: Plan, hand: HandLots, edit: LotEdit, near: number)
   const all = cellsOfPlan(plan, hand), a = all.get(refId(edit.of)), b = all.get(refId(edit.with)), s = a && b ? snapLine(a, b, edit.from, edit.to, near) : null;
   return s ? { edit: { ...edit, to: s.to }, on: s.on } : { edit, on: null };
 }
+const nearRings = (a: Ring, b: Ring) => { const p = bounds(a), q = bounds(b); return p.minX <= q.maxX + 1 && p.maxX >= q.minX - 1 && p.minY <= q.maxY + 1 && p.maxY >= q.minY - 1; };
 const around = (p: Pt) => (r: Ring) => { const b = bounds(r); return p.x >= b.minX - 1 && p.x <= b.maxX + 1 && p.y >= b.minY - 1 && p.y <= b.maxY + 1; };
 
 /** The saved edits after one more edit, or why it cannot be drawn. */
@@ -128,6 +134,16 @@ export function editLots(plan: Plan, hand: HandLots, edit: LotEdit, newId: () =>
     const cs = edit.of.map(get);
     if (cs.some((c) => !c)) return missing;
     made = combine(cs as Cell[]); used = cs.map((c) => c!.id);
+  } else if (edit.kind === 'row-cut' || edit.kind === 'row-depth') {
+    const cs = edit.of.map(get);
+    if (cs.some((c) => !c)) return missing;
+    const row = cs as Cell[], ids = new Set(row.map((c) => c.id)), lots = edit.of.flatMap((r) => ('lot' in r ? [lotOf(r.lot)!] : [])), streetLots = lots.some((l) => !l.corner) ? lots.filter((l) => !l.corner) : lots, fronts = streetLots.flatMap((l) => l.lines.filter((x) => x.role === 'front').map((x): [Pt, Pt] => [x.a, x.b]));
+    if (edit.kind === 'row-cut') { made = cutRow(row, fronts, edit.cuts, edit.typology, edit.rows); used = row.map((c) => c.id); }
+    else {
+      const rear = lots.flatMap((l) => l.lines.filter((x) => x.role === 'rear')), onRear = (p: Pt) => rear.some((x) => closestOnSegment(p, x.a, x.b).dist <= SAME_PLACE);
+      const behind = [...all.values()].filter((c) => !ids.has(c.id) && row.some((m) => { const line = nearRings(m.ring, c.ring) ? sharedLine(cellPolygon(m).outer, cellPolygon(c).outer) : null; return !!line && line.slice(1).some((q, i) => onRear({ x: (q.x + line[i]!.x) / 2, y: (q.y + line[i]!.y) / 2 })); }));
+      made = rowDepth(row, behind, fronts, edit.depth); used = [...row, ...behind].map((c) => c.id);
+    }
   } else {
     const c = get(edit.of), name = refId(edit.of);
     if (!c) return missing;

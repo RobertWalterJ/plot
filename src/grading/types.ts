@@ -43,7 +43,7 @@ export type LotDrainageType = 'F' | 'FS' | 'BS' | 'WO' | 'R' | 'FL';
 /** User locks. A pinned elevation is never moved by the generator. */
 export type Pin =
   | { kind: 'spot'; x: number; y: number; z: number }
-  | { kind: 'ffe'; lotId: string; z: number }
+  | { kind: 'ffe'; lotId: string; z: number; /** The land it was set for; the lot's number can change (app/parcels.ts). */ parcel?: string }
   | { kind: 'roadStation'; roadId: string; x: number; y: number; z: number };
 
 export interface Inlet { id: string; x: number; y: number; z?: number }

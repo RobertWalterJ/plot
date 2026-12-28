@@ -9,7 +9,24 @@ import { bindingFor, blockMixOf, centrelinesOf } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
-import { buildPrinciples, fixedStreetClass, noCornerLand, surveyGeneratorInputs, type BlockJob } from './subdivide.ts';
+import { buildPrinciples, fixedStreetClass, noCornerLand, surveyGeneratorInputs, type BlockJob, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
+import type { RoadResult } from '../generators/roads/index.ts';
+import type { StoredBlock } from '../generators/lots/pieceCache.ts';
+import { ENGINE, find, keep, keyOf, piecesOf, type ResultKind } from './finished.ts';
+
+/**
+ * The finished result for what is about to be asked, if there is one: the one the plan was saved with, or one already
+ * worked out for the same inputs. A plan saved by an earlier Plot is shown as it was saved, and Check says so.
+ */
+export async function finishedFor(kind: ResultKind, ask: unknown) {
+  const key = keyOf(kind, ask), { savedPlan, recalcRev } = useStore.getState();
+  // Asked to work it out again: what is kept is passed over, once.
+  if (asked[kind] !== recalcRev) { asked[kind] = recalcRev; return { key, had: undefined }; }
+  const was = await find(savedPlan?.[kind]), had = was ?? (await find(key));
+  if (was && was.key !== key) keep({ ...was, key, from: was.from ?? was.key });
+  return { key, had };
+}
+const asked: Record<ResultKind, number> = { roads: 0, fabric: 0, grading: 0, pieces: 0 };
 
 /** In Subdivision mode: regenerate roads, then lots and parking per block, in workers. */
 export function useSubdivision() {
@@ -18,9 +35,11 @@ export function useSubdivision() {
   const live = useStore((s) => s.live);
   const roads = useStore((s) => s.sub.roads);
   const roadsDue = useStore((s) => !!s.sub.roadsDue);
-  const rev = useStore((s) => s.rulesetRev);
+  const rev = useStore((s) => s.rulesetRev), again = useStore((s) => s.recalcRev);
   const roadsRunner = useRef(createRunner());
   const fabricRunner = useRef(createRunner({ givesWay: true }));
+  // The plan on screen came from what was kept: its finished blocks go to the worker with the next edit.
+  const seed = useRef('');
 
   const on = doc.mode === 'subdivision';
   const ring = live ?? doc.boundary;
@@ -42,12 +61,12 @@ export function useSubdivision() {
     // out of date until this request's answer arrives (not only once the delay below has passed).
     r.cancel();
     st.setSub({ fabricStale: true, roadsDue: true, progress: undefined });
-    const timer = setTimeout(() => {
-      st.setSub({ status: 'running' });
+    let off = false;
+    const timer = setTimeout(async () => {
       const cur = useStore.getState().doc;
       const binding = bindingFor(cur, doc.zones.id);
       const sv = surveyGeneratorInputs(cur.survey, fixedStreetClass(cur));
-      r.run('roads', {
+      const ask: RoadsRequest = {
         site: polygon(ring),
         streets: [...centrelinesOf(streets), ...sv.fixedStreets],
         binding,
@@ -55,12 +74,18 @@ export function useSubdivision() {
         exclusions: sv.exclusions,
         keepOut: noCornerLand(cur), stopAt: noStreetLand(cur),
         regular: cur.lotMix.regular,
-      }, (res) => useStore.getState().applyRoads(res.result, res.wallMs),
+      };
+      // Boundary and streets being dragged pass through many plans nobody asked to keep.
+      const dragging = live !== null || liveStreets !== null, { key, had } = dragging ? { key: '', had: undefined } : await finishedFor('roads', ask);
+      if (off) return;
+      if (had) { useStore.getState().setSub({ planKeys: { roads: had.from ?? had.key } }); useStore.getState().applyRoads(had.value as RoadResult, 0); return; }
+      st.setSub({ status: 'running' });
+      r.run('roads', ask, (res) => { if (key) { keep({ kind: 'roads', key, value: res.result }); useStore.getState().setSub({ planKeys: { roads: key } }); } else useStore.getState().setSub({ planKeys: {} }); useStore.getState().applyRoads(res.result, res.wallMs); },
       (error) => useStore.getState().setSub({ status: 'error', error }));
     }, DEFAULTS.regenerateDelayMs);
-    return () => clearTimeout(timer);
+    return () => { off = true; clearTimeout(timer); };
     // The site binding is read inside the timer; its inputs are listed here.
-  }, [on, ring, streetKey, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, doc.survey, landKey, doc.lotMix.regular]);
+  }, [on, ring, streetKey, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, again, doc.survey, landKey, doc.lotMix.regular]);
 
   // Lots and parking for the blocks that have those programs.
   const jobs = useMemo<BlockJob[]>(() => {
@@ -92,10 +117,10 @@ export function useSubdivision() {
       return;
     }
     st.setSub({ fabricStale: true });
-    const timer = setTimeout(() => {
-      st.setSub({ fabricStatus: 'running', progress: undefined });
+    let off = false;
+    const timer = setTimeout(async () => {
       const d = useStore.getState().doc;
-      r.run('fabric', {
+      const ask: FabricRequest = {
         blocks: relevant,
         row: roads.row,
         typologies: d.lotMix.typologies,
@@ -109,14 +134,22 @@ export function useSubdivision() {
         ...(() => { const sv = surveyGeneratorInputs(d.survey, fixedStreetClass(d)); return { exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions }; })(),
         lotLineOverrides: d.lotLineRoles, hand: d.handLots, accepted: d.acceptedLots,
         access: usable(d.accessPoints),
-      }, (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined, progress: undefined }),
+      };
+      const { key, had } = await finishedFor('fabric', ask), planKeys = () => ({ ...useStore.getState().sub.planKeys, fabric: key });
+      if (off) return;
+      // An answer still to come for the layout this replaces would be drawn over it.
+      if (had) { r.cancel(); if (had.by === ENGINE) seed.current = piecesOf(had.from ?? had.key); useStore.getState().setSub({ fabric: had.value as FabricResult, fabricStatus: 'done', fabricStale: false, error: undefined, progress: undefined, planKeys: { ...planKeys(), fabric: had.from ?? had.key }, laidOutBy: had.by }); return; }
+      st.setSub({ fabricStatus: 'running', progress: undefined });
+      const from = seed.current ? await find(seed.current) : undefined; seed.current = '';
+      if (off) return;
+      r.run('fabric', from?.by === ENGINE ? { ...ask, seed: from.value as StoredBlock[] } : ask, (res) => { keep({ kind: 'fabric', key, value: res.result }); if (res.pieces) keep({ kind: 'pieces', key: piecesOf(key), value: res.pieces }); useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined, progress: undefined, planKeys: planKeys(), laidOutBy: ENGINE }); },
       (error) => useStore.getState().setSub({ fabricStatus: 'error', error, progress: undefined }),
       (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'resolving', fabricStale: false, error: undefined, progress: undefined }),
       (lots) => useStore.getState().setSub({ progress: [...(useStore.getState().sub.progress ?? []), ...lots] }));
     }, DEFAULTS.regenerateDelayMs);
-    return () => clearTimeout(timer);
+    return () => { off = true; clearTimeout(timer); };
     // jobs and the mix are tracked by content so that unrelated edits do not regenerate.
-  }, [on, roads, roadsDue, jobsKey, mixKey, rev]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [on, roads, roadsDue, jobsKey, mixKey, rev, again]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => { roadsRunner.current.dispose(); fabricRunner.current.dispose(); }, []);
 }

@@ -2,12 +2,31 @@
 import { lotMeasures, UNDECIDED, type Measures } from '../core/scenarios.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { shareNearPark } from './centres.ts';
-import type { Doc } from './docmodel.ts';
+import { centroid } from '../geometry/index.ts';
+import { roadRank } from '../principles/mainStreets.ts';
+import { destinations, farFrom } from './alternatives.ts';
+import { loadCombined } from './rulesets.ts';
+import { streetWidth } from './streetWidths.ts';
+import { defaultPresetIds, type Doc } from './docmodel.ts';
 import { landAccount } from './landAccount.ts';
 import type { FabricResult } from './subdivide.ts';
 import { undecidedHomes, yieldFromLayout } from './yieldRun.ts';
 
 export const UNRESOLVED = 'unresolved land (m2)', STREET_LENGTH = 'street length (m)', NEAR_PARK = 'homes within the walk of a park (%)';
+
+export const WAYS = 'land in lanes and walkways (m2)', DRIVEWAYS = 'driveways on main streets', NEAR_HOMES = 'attached homes to a park, shops or main street (m)';
+/** A lot fronts a street this near its right-of-way (m). */
+const FRONTS = 1;
+/** Figures the alternatives of SPEC 24.6 set out to change: straight-line distances and counts, read from the plan. */
+function waysOf(doc: Doc, fabric: FabricResult): Measures {
+  const rules = loadCombined(defaultPresetIds(doc)), main = doc.streets.filter((s) => roadRank(s.roadClass) > 0).map((s) => ({ line: [s.points], half: (streetWidth(rules, s) ?? 0) / 2 + FRONTS })), to = destinations(doc);
+  const homes = fabric.lots.filter((l) => l.kind !== 'detached').map((l) => ({ units: l.units, far: farFrom(centroid(l.polygon.outer), to) })), units = homes.reduce((s, h) => s + h.units, 0);
+  return {
+    [WAYS]: landAccount(fabric).ways,
+    ...(main.length ? { [DRIVEWAYS]: fabric.lots.filter((l) => !l.lane && l.lines.some((x) => x.role === 'front' && main.some((s) => farFrom({ x: (x.a.x + x.b.x) / 2, y: (x.a.y + x.b.y) / 2 }, s.line) <= s.half))).length } : {}),
+    ...(units && to.length ? { [NEAR_HOMES]: homes.reduce((s, h) => s + h.units * h.far, 0) / units } : {}),
+  };
+}
 
 /** Measures of one plan. One that cannot be worked out is left out, so it shows as not known and never as none. */
 export function measuresOf(doc: Doc, roads: RoadResult, fabric: FabricResult): Measures {
@@ -27,14 +46,17 @@ export function measuresOf(doc: Doc, roads: RoadResult, fabric: FabricResult): M
     [UNRESOLVED]: landAccount(fabric).unresolved,
     [STREET_LENGTH]: roads.metrics.roadLength,
     ...(park === null ? {} : { [NEAR_PARK]: park * 100 }),
+    ...waysOf(doc, fabric),
     'road area (m2)': roads.metrics.roadArea,
     'block area (m2)': roads.metrics.blockArea,
     'parking stalls': fabric.stalls,
   };
 }
 
-/** Figures of scenarios saved from a finished plan on screen, for this visit, so a comparison does not lay them out again. */
-const known = new Map<string, Measures>();
-const keyOf = (s: { id: string; savedAt: string | number }) => `${s.id}@${s.savedAt}`;
-export const rememberMeasures = (s: { id: string; savedAt: string | number }, m: Measures): void => { known.set(keyOf(s), m); };
-export const measuresKnown = (s: { id: string; savedAt: string | number }): Measures | undefined => known.get(keyOf(s));
+/** Figures of scenarios worked out for a comparison, for this visit. One saved from a finished plan carries its own. */
+const known = new Map<string, Measures>(), said = new Map<string, readonly string[]>();
+type Of = { id: string; savedAt: string | number; measures?: Measures };
+const keyOf = (s: Of) => `${s.id}@${s.savedAt}`;
+export const rememberMeasures = (s: Of, m: Measures, notes: readonly string[] = []): void => { known.set(keyOf(s), m); said.set(keyOf(s), notes); };
+export const notesKnown = (s: Of): readonly string[] => said.get(keyOf(s)) ?? [];
+export const measuresKnown = (s: Of): Measures | undefined => (s.measures && WAYS in s.measures ? s.measures : known.get(keyOf(s)));

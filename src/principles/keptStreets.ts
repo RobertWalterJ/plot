@@ -556,7 +556,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
   // Why it is there, so the person can judge it (SPEC 6.8).
   for (const b of placed.filter((x) => ponds.some((a) => a.item === x.item))) {
     const m = centroid(b.polygon.outer), q = low![placed.filter((x) => x.use === 'stormwater').indexOf(b) % low!.length]!, to = Math.hypot(q.x - m.x, q.y - m.y), off = Math.min(...[...kept.blocks, ...reserved, ...placed.filter((x) => x !== b).map((x) => x.polygon)].map((p) => distToLine(m, [...p.outer, p.outer[0]!])));
-    notes.push(`Why the stormwater pond is there: of the places with room, it balances being near the low ground with being clear of the parks, shops and fixed blocks. It is about ${Math.round(to / 10) * 10} m from where most of the water leaves the site${Number.isFinite(off) ? `, and about ${Math.round(off / 10) * 10} m from the nearest park, shops or fixed block` : ''}. Move it, or remove it from the block list.`);
+    notes.push(`Why the stormwater pond is there: of the places with room, it balances being near ${input.ground ? 'where the levels show most water leaving the site' : 'the nearest mapped stream'} with being clear of the parks, shops and fixed blocks. It is about ${Math.round(to / 10) * 10} m from there${Number.isFinite(off) ? `, and about ${Math.round(off / 10) * 10} m from the nearest park, shops or fixed block` : ''}. ${input.ground ? '' : 'No ground levels are loaded, so this does not show that the land there is low. '}Move it, or remove it from the block list.`);
   }
   // An access point beside a kept street, with no street of its own yet, is joined to it.
   for (const p of points) {

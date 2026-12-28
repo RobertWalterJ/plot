@@ -45,7 +45,7 @@ export const layoutFailed = (s: { doc: Doc; gen: GenState; sub: SubState }): boo
 export const layoutDue = (s: { doc: Doc; gen: GenState; sub: SubState }): boolean => !layoutFailed(s) && (s.doc.mode === 'subdivision' ? !!s.sub.fabricStale || s.sub.status === 'running' : s.gen.status === 'running');
 
 /** Resolves once the layout on screen is the one for the last change. */
-const layoutCurrent = () => new Promise<void>((done) => {
+export const layoutCurrent = () => new Promise<void>((done) => {
   if (!layoutDue(useStore.getState())) { done(); return; }
   const stop = useStore.subscribe((s) => { if (!layoutDue(s)) { stop(); done(); } });
 });

@@ -152,6 +152,7 @@ export function buildBlockPlanSheet(input: BlockPlanSheetInput): { drawing: Draw
   // Block labels: as many lines as fit inside; a block too small for its number has it in the table only.
   const held = new Set(plan.phases.flatMap((x) => x.stops.flatMap((q) => q.held))), hatched = input.lots.filter((l) => held.has(l.number)).map((l) => l.polygon);
   for (const b of plan.blocks) {
+    if (b.pieces) continue;
     const number = { text: String(b.number), h: hN }, use = { text: blockUse(b).toUpperCase(), h: hD }, area = { text: ha(b.area), h: hD }, count = homesLine(b), more = count ? [{ text: count, h: hD }] : [];
     const tries = [[number, use, area, ...more], [number, area, ...more], [number, area], [number], [{ ...number, h: hD }]];
     const label = tries.reduce<ReturnType<typeof labelIn>>((got, t) => got ?? labelIn(b, t, hatched), null);
@@ -193,7 +194,7 @@ export function buildBlockPlanSheet(input: BlockPlanSheetInput): { drawing: Draw
   y -= legend.draw(s, style, { x, y }, colW) + gap;
   y -= addTable(s, { x, y }, [{ width: 40 }, { width: 20, align: 'right' }, { width: 14, align: 'right' }, { width: 34, align: 'right' }, { width: 20, align: 'right' }, { width: 22, align: 'right' }], upper(phaseRows), { headerRows: 1, title: 'PHASES' }) + gap;
   y -= addTable(s, { x, y }, [{ width: 16 }, { width: 28 }, { width: 58 }, { width: 20, align: 'right' }, { width: 28, align: 'right' }],
-    [['BLOCK', 'PHASE', 'USE', 'AREA', 'HOMES'], ...plan.blocks.map((b) => [String(b.number), plan.phases.find((q) => q.index === b.phase)?.name.toUpperCase() ?? '', blockUse(b).toUpperCase(), ha(b.area), b.homes === null ? 'NOT SET' : b.homes ? String(b.homes) : ''])], { headerRows: 1, title: 'BLOCKS' }) + gap;
+    [['BLOCK', 'PHASE', 'USE', 'AREA', 'HOMES'], ...plan.blocks.map((b) => [b.pieces ? `${b.pieces} SLIVERS` : String(b.number), plan.phases.find((q) => q.index === b.phase)?.name.toUpperCase() ?? '', blockUse(b).toUpperCase(), ha(b.area), b.homes === null ? 'NOT SET' : b.homes ? String(b.homes) : ''])], { headerRows: 1, title: 'BLOCKS' }) + gap;
   y -= boxedBlock(s, style, { x, y }, colW, 'NOTES', [note, ...input.notes.map((t) => t.toUpperCase()), ...(input.surveyNotes ?? [])], { layer: 'notes' }) + gap;
   addTitleBlock(s, { x, y }, colW, { ...input.title, drawing: 'BLOCK PLAN' });
   const r = finishPlain(s, note);
