@@ -4,7 +4,7 @@ import { defaultPresetIds } from '../../src/app/docmodel.ts';
 import { loadCombined, roadClasses } from '../../src/app/rulesets.ts';
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE } from '../../src/app/sample.ts';
 import { filletPolyline } from '../../src/geometry/alignment.ts';
-import { centroid, polygon, polygonArea, pt, type Pt } from '../../src/geometry/index.ts';
+import { bufferLine, centroid, intersection, polygon, polygonArea, pt, totalArea, type Pt } from '../../src/geometry/index.ts';
 import { squared } from '../../src/principles/fitBlocks.ts';
 import { distToLine, servedShare } from '../../src/principles/curvilinear.ts';
 import { findPattern } from '../../src/principles/presets.ts';
@@ -71,8 +71,8 @@ describe('kept blocks and the streets round them (SPEC 6.8)', () => {
   });
 
   it('suggests another shape where a fixed one makes streets meet badly, and leaves the block as it is', () => {
-    // The shape first used here stopped needing a suggestion once street ends bent to meet square without moving the rest of the street: it is held below.
-    const ring = [at(0.12, 0.30), at(0.40, 0.18), at(0.46, 0.44), at(0.16, 0.56)], lay = (r: Pt[]) => curvedStreets({ ...base, planned: [{ id: 'p', item: 'b', use: 'park' as const, ring: r, keep: true }], brief: [{ id: 'b', use: 'park' as const, count: 1, area: 3000 }] } as ProposeDoc, findPattern('curvilinear')!, rules, roadClasses(ids));
+    // The shapes used here before stopped needing a suggestion as the streets round a fixed block got better: they are held below.
+    const ring = [at(0.7, 0.47), at(0.91, 0.5), at(0.88, 0.7), at(0.68, 0.67)], lay = (r: Pt[]) => curvedStreets({ ...base, planned: [{ id: 'p', item: 'b', use: 'park' as const, ring: r, keep: true }], brief: [{ id: 'b', use: 'park' as const, count: 1, area: 3000 }] } as ProposeDoc, findPattern('curvilinear')!, rules, roadClasses(ids));
     const r = lay(ring), p = r.planned.find((b) => b.id === 'p')!;
     expect(p.ring).toEqual(ring);
     expect(p.offer!.why).toMatch(/1 place; with this shape, none/);
@@ -82,10 +82,14 @@ describe('kept blocks and the streets round them (SPEC 6.8)', () => {
     expect(next.planned.find((b) => b.id === 'p')).not.toHaveProperty('offer');
     expect(badMeetings(next.streets.map((s, i) => ({ id: String(i), points: s.points, shape: filletPolyline([...s.points], s.corner ?? 0), width: rowWidth(rules, s.roadClass)! })), junctionAngle(rules))).toEqual([]);
   });
-  it('needs no suggestion where the streets can be made to meet well round the block as it is', () => {
-    const ring = [at(0.766, 0.513), at(0.779, 0.741), at(0.53, 0.73), at(0.517, 0.563)];
+  for (const [name, ring] of Object.entries({
+    'the first': [at(0.766, 0.513), at(0.779, 0.741), at(0.53, 0.73), at(0.517, 0.563)],
+    // Streets once met badly round this one, and one ran 260 m2 onto it.
+    'the second': [at(0.12, 0.30), at(0.40, 0.18), at(0.46, 0.44), at(0.16, 0.56)],
+  })) it(`needs no suggestion where the streets can be made to meet well round the block as it is: ${name}`, () => {
     const r = curvedStreets({ ...base, planned: [{ id: 'p', item: 'b', use: 'park' as const, ring, keep: true }], brief: [{ id: 'b', use: 'park' as const, count: 1, area: 3000 }] } as ProposeDoc, findPattern('curvilinear')!, rules, roadClasses(ids)), p = r.planned.find((b) => b.id === 'p')!;
     expect(p.ring).toEqual(ring);
+    expect(totalArea(intersection(r.streets.flatMap((s) => bufferLine(filletPolyline([...s.points], s.corner ?? 0), rowWidth(rules, s.roadClass)! / 2)), [polygon([...ring])]))).toBeLessThan(0.5);
     expect(p).not.toHaveProperty('offer');
     expect(badMeetings(r.streets.map((s, i) => ({ id: String(i), points: s.points, shape: filletPolyline([...s.points], s.corner ?? 0), width: rowWidth(rules, s.roadClass)! })), junctionAngle(rules))).toEqual([]);
   });

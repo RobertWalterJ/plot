@@ -353,6 +353,22 @@ Every street and block on the plan says how settled it is (`src/app/decisionMark
 
 **What is fixed about a block (built 2026-12-26, `PlannedBlock.hold`, `beside`).** There is still one decision for each thing on the plan. A fixed block has one more choice on its card: "Exact shape and location", the default and what every earlier project means, or "Only what I choose": location, area, land use, and homes, floor area and students, each on or off, and one thing it must stay beside (a fixed street or block, reserved land or a star). With its location, the block may change shape but still covers its middle. Without it, the block is placed again, near where it was or near what it must be beside, and keeps its name, use and choices. A fixed area is held to 1%, for rounding. Whatever cannot be kept is listed as "Needs a decision", with the amount.
 
+**Sizes, and what a block shares a street block with (built 2026-12-28, `BlockAsk.least`, `most`, `blockAmongCells`).** A development block is a parcel for one use, as on a draft plan of subdivision. It is not a street block. What the person can say about one:
+
+| What is said | Where | What Plot does |
+|---|---|---|
+| Boundary fixed | Decision: Fixed, exact shape | Never changes it. No street, bend or widened street takes any of it. |
+| Some things fixed | Decision: Fixed, only what I choose | Holds those, and may change the rest. |
+| Location and shape preferred | Decision: Preferred, or a star | Goes as near as it can, and says how far off it is. |
+| Target area | Size, in the block list | Aims for it. |
+| Range | No smaller than, no larger than | Stays within it, also when a block takes in land left beside it. The list says where a block is outside it. |
+| No range | Left blank | No smaller than the target. Up to a quarter larger, only where that leaves no strip too thin for lots (`BLOCK_SEARCH.flex`, a design setting). |
+| Not decided | Use: Decide later | Holds the land with no use assumed. |
+
+- **On a grid a block takes part of a street block, or the whole of one or more**, whichever is nearer to where the use wants to be and to the size asked. A part is divided off by a straight line from street to street, and the rest stays wide enough for lots.
+- **Shops stand at a corner** where one is near enough (`BLOCK_SEARCH.corner`), the two of a facing pair as well.
+- Draft plans read for this mostly put several blocks in one street block, divided by one straight line, each on two or more streets. Rows of lots back onto larger parks, schools and apartment blocks. Beside a busy road the first street inside follows the depth of the blocks. The last is not built.
+
 **What Plot adds.** Parks, a pond and shops that Plot adds to the block list are listed under "Added by Plot" with Keep and Remove, and a note names them each time the streets are drawn. Remove keeps that use off until the person adds it.
 
 ### 6.11 Natural hazards and natural heritage (December 2026)
@@ -541,6 +557,13 @@ Rules:
 - **Tapers between two street widths, and corners where two streets meet end to end, stay off land kept open**, as rounded corners already did.
 - **A strip behind land kept open that takes one row of lots and a street gets both** (`pastStrips`): the street round the edge runs along the kept land there. It serves the grid style too.
 - **A block all round land kept open has two street fronts at least.** Whether its wide corners were read as corners used to depend on how finely they were drawn, and with none it held no lots.
+
+**Round fixed streets and blocks (built 2026-12-28).** The edge way is used there too, unless the person chose the main street.
+
+- Each side of a fixed street is laid out as a site of its own, with its ways in spaced along the street. Both sides also share one geometry where the fixed streets allow it (6.12), and the better of the two is used.
+- A fixed street that crosses the main street counts as a street on both sides of it, so none is drawn over it.
+- No layout with a street over a block fixed in its exact shape is used where another keeps off it. Where traffic widens a street beside such a block, or streets there meet badly, the streets round it are tried farther out (`clearOfFixed`).
+- With rear lanes on, streets are still spaced for the lanes. Round a bent fixed street this can leave thin pieces between streets (open).
 
 No curve is added for its own sake: on a site with straight edges this way looks like a modified grid.
 

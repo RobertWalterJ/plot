@@ -33,17 +33,17 @@ export function BlocksPanel() {
   return (
     <section className="panel" aria-label="Blocks you need" data-testid="blocks-panel">
       <h2>Blocks you need</h2>
-      {lines.map(({ item, placed, areas, short }) => (
+      {lines.map(({ item, placed, areas, want, short }) => (
         <div key={item.id} className="brief-item" data-testid="brief-item">
           <div className="row">
-            <select aria-label="Use" value={item.use} onChange={(e) => st().updateBrief(item.id, { use: e.target.value as BlockUse, area: null })} data-testid="brief-use">
+            <select aria-label="Use" value={item.use} onChange={(e) => st().updateBrief(item.id, { use: e.target.value as BlockUse, area: null, least: undefined, most: undefined })} data-testid="brief-use">
               {BLOCK_USES.map((u) => <option key={u} value={u}>{BLOCK_LABELS[u]}</option>)}
             </select>
             <input type="number" aria-label="How many" min={1} max={50} value={item.count} onChange={(e) => st().updateBrief(item.id, { count: Math.max(1, Math.min(50, Math.round(Number(e.target.value)) || 1)) })} data-testid="brief-count" />
             <button className="link" onClick={() => st().removeBrief(item.id)} aria-label={`Remove ${BLOCK_LABELS[item.use]}`}>Remove</button>
           </div>
           <p className="muted small" data-testid="brief-status">
-            {item.starred ? 'Added for a preferred location. ' : item.auto ? 'Sized by Plot for this site. Change it to make it yours. ' : ''}{placed > 0 ? `${placed} placed, ${areas.map(n0).join(' and ')} m\u00b2.` : ''} {short ?? ''}
+            {item.starred ? 'Added for a preferred location. ' : item.auto ? 'Sized by Plot for this site. Change it to make it yours. ' : ''}{placed > 0 ? `${placed} placed, ${areas.map(n0).join(' and ')} m\u00b2${want && areas.some((a) => Math.abs(a / want - 1) > 0.02) ? `, for ${n0(want)} m\u00b2 asked` : ''}.` : ''} {short ?? ''}
           </p>
           {item.use === 'stormwater' && item.area === null && pond(item) && <PondNote p={pond(item)!} />}
           {item.use === 'stormwater' && item === doc.brief.find((b) => b.use === 'stormwater') && <PondPlaces />}
@@ -51,6 +51,8 @@ export function BlocksPanel() {
             <summary>Size, contents and location</summary>
             <div className="grid2">
               <Num label={'Size of each (m\u00b2)'} value={item.area} hint={item.use === 'commercial' ? areas[0] && Math.round(areas[0]) : pondHint(item)} onChange={(v) => st().updateBrief(item.id, { area: v ?? null })} testid="brief-area" />
+              <Num label={'No smaller than (m\u00b2)'} value={item.least} onChange={(v) => st().updateBrief(item.id, { least: v })} testid="brief-least" />
+              <Num label={'No larger than (m\u00b2)'} value={item.most} onChange={(v) => st().updateBrief(item.id, { most: v })} testid="brief-most" />
               {HOME_USES.includes(item.use) && !item.homesOpen && <Num label="Homes in each" value={item.homes} hint={blockHint(item, 'homes')} onChange={(v) => st().updateBrief(item.id, { homes: v })} testid="brief-homes" />}
               {CARE_USES.includes(item.use) && <Num label="Care beds in each, if any" value={item.beds} onChange={(v) => st().updateBrief(item.id, { beds: v })} testid="brief-beds" />}
               {SUITE_USES.includes(item.use) && <Num label="Guest suites in each, if any" value={item.suites} onChange={(v) => st().updateBrief(item.id, { suites: v })} testid="brief-suites" />}

@@ -22,7 +22,7 @@ import type { SlopeChoice } from './presets.ts';
 import { badMeetings, MEET } from './streetMeetings.ts';
 import { slopeCost, streetGrade } from './streetGrade.ts';
 import { classByTraffic, type StreetLoad, type StreetTraffic } from './streetClasses.ts';
-import { isLarge, mergeCells, placeBlocks, relationsOf, type BlockAsk, type BlockSite, type PlacedBlock, type Relation } from './blocks.ts';
+import { blockAmongCells, isLarge, placeBlocks, relationsOf, type BlockAsk, type BlockSite, type PlacedBlock, type Relation } from './blocks.ts';
 import { bounds, bufferLine, closestOnSegment, difference, intersection, labelPoint, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { fillet, filletPolyline, leastSampledRadius, sampleAlignment } from '../geometry/alignment.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
@@ -93,6 +93,8 @@ export interface StreetLayoutInput extends CurvilinearInput {
   slope?: SlopeChoice;
   /** Outside radius of the street line at a right-angle bend (m), from the town's standard or the design default. */
   bendRadius?: number;
+  /** Blocks the person fixed in their exact shape: no street, nor the rounding of its bends, takes any of one. */
+  exact?: readonly Polygon[];
   /** Rear lanes on: the lane and the lots beside it (m), for the grid to space its blocks by. */
   lanes?: { width: number; lotDepth: number; least: number; most: number; streetsOnly?: boolean };
   cluster?: ClusterStyle;
@@ -386,7 +388,7 @@ function joinsBusier(lines: readonly Centreline[], input: StreetLayoutInput): bo
 }
 
 /** Land kept open under a street that is only the arithmetic of two shared edges (m2). */
-const KEPT_TOLERANCE = 0.5;
+export const KEPT_TOLERANCE = 0.5;
 
 /** The land kept open that streets take (m2), each at the width its class gives it. */
 function landTaken(lines: readonly Centreline[], input: Pick<StreetLayoutInput, 'collector' | 'link' | 'local'>, land: readonly Polygon[]): number {
@@ -413,7 +415,7 @@ function edgesOrMain(input: StreetLayoutInput): StreetLayout {
     const L = new Layout({ ...input, site: developable(input.site, [...reserved, ...blocks.map((b) => b.polygon)]) });
     for (const c of end.centrelines) L.push(spinePlaced(c, { collector: spec(c), bulbRadius: input.bulbRadius }));
     const lost = relationsOf(blocks, input.blocks ?? [], reserved, end.centrelines.filter((c) => c.roadClass === input.collector.roadClass).map((c) => ({ line: shapeOf(c), width: input.collector.width }))).filter((x) => !x.ok);
-    const takes = landTaken(end.centrelines, input, input.clear ?? []);
+    const takes = landTaken(end.centrelines, input, [...(input.clear ?? []), ...(input.exact ?? [])]);
     // Beside land kept open frontage just past the even depths counts for less, not for nothing, for both alike (SPEC 6.16).
     const more = input.clear?.length ? goodFrontage(L, d * (1 + SEARCH.squeeze), true) - goodFrontage(L) : 0;
     return { r, takes, joins: joinsBusier(end.centrelines, input), missed: end.missed?.length ?? 0, lost, far: totalArea(L.unserved()), length: L.length(), steep: input.ground ? L.placed.reduce((s, p) => s + streetGrade(p.shape, p.line.roadClass, input.ground!).over, 0) : 0, worth: networkWorth(L, entries) + more - meetingCost(L, input.minAngle) - HIERARCHY.relation * lost.length };
@@ -433,9 +435,10 @@ function classed(input: StreetLayoutInput, r: StreetLayout): StreetLayout {
   const own: StreetLayout = { ...r, centrelines: c.lines, traffic: c.traffic, plain: r.centrelines };
   // A street that traffic made wider than it was placed for, or that rounds a sharp corner, reaches onto the land it
   // runs beside. The streets round that land are placed again a little farther out, as far as it takes.
-  if (!input.clear?.length || input.edgeOff !== undefined) return own;
+  const hold = [...(input.clear ?? []), ...(input.exact ?? [])];
+  if (!hold.length || input.edgeOff !== undefined) return own;
   const widths: Record<string, number> = { [input.collector.roadClass]: input.collector.width, ...(input.link ? { [input.link.roadClass]: input.link.width } : {}) };
-  const over = (x: StreetLayout) => totalArea(intersection(x.centrelines.flatMap((l) => bufferLine(filletPolyline(l.points, l.corner ?? 0), (widths[l.roadClass] ?? input.local.width) / 2)), input.clear!));
+  const over = (x: StreetLayout) => totalArea(intersection(x.centrelines.flatMap((l) => bufferLine(filletPolyline(l.points, l.corner ?? 0), (widths[l.roadClass] ?? input.local.width) / 2)), hold));
   let best = own, least = over(own);
   for (const more of HIERARCHY.edgeOff) {
     if (least < 0.5) break;
@@ -509,14 +512,14 @@ function aroundBlocks({ blocks: asks = [], ...input }: StreetLayoutInput): Stree
       // The perimeter and the park loops are the grid's own frame, and the through street its way in.
       const fixed = r.centrelines.filter((c) => c.roadClass === input.collector.roadClass || c.id.startsWith('P') || c.futureConnection).map((c) => c.points);
       const take = (ask: BlockAsk) => {
-        const at = between(r, placed), polygon = mergeCells(at, ask, input.local.width, fixed, placed);
+        const at = between(r, placed), polygon = blockAmongCells(at, ask, input.local.width, fixed, placed);
         if (!polygon) { missed.push(ask); return; }
         placed.push({ item: ask.item, use: ask.use, polygon });
         r = { ...r, centrelines: withoutStreetsIn(r.centrelines, polygon, input.local.width / 2) };
       };
       first.forEach(take);
       if (input.style === 'grid') {
-        // The shops of a centre take whole blocks of the grid, so no street is left with a strip of one.
+        // The shops of a centre choose first, a whole street block or part of one, so no street is left with a strip of one.
         const whole = rest.filter((a) => a.core === 'centre' && a.use !== 'park');
         for (const ask of whole) take(ask);
         const again = whole.filter((a) => missed.includes(a));
@@ -1241,8 +1244,12 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const take = (r: StreetLayout) => { const v = scored(metSquare(r, input)); given.set(v.r, r); tried.push(v); bent = better(bent, v); if (!large) aimed = better(aimed, scored(reaimed(r, input))); };
   // No street runs through a park, a block or land kept open.
   const core = [...offset(input.reserved ?? [], -w / 4), ...(input.clear ?? [])], enters = (r: StreetLayout) => core.length > 0 && r.centrelines.some((c) => totalArea(intersection(bufferLine(filletPolyline(c.points, c.corner ?? 0), 0.5), core)) > 1);
-  if (!enters(own)) take(own);
-  for (const way of ways) { const r = layGrid(input, way); if (r.centrelines.length && !enters(r)) take(r); }
+  const cuts = (r: StreetLayout) => !!input.exact?.length && landTaken(r.centrelines, input, input.exact) >= KEPT_TOLERANCE, spoilt: StreetLayout[] = [];
+  const consider = (r: StreetLayout) => { if (enters(r)) return; if (cuts(r)) spoilt.push(r); else take(r); };
+  consider(own);
+  for (const way of ways) { const r = layGrid(input, way); if (r.centrelines.length) consider(r); }
+  // A street round a fixed block that would clip its corners is used only where nothing else can be laid.
+  if (!tried.length) spoilt.forEach(take);
   // Where every grid does, the plain one stands, and the plan says what its streets take.
   if (!tried.length) take(own);
   if (large) for (const v of [...tried].sort((x, y) => y.worth - x.worth).slice(0, HIERARCHY.reaimBest)) aimed = better(aimed, scored(reaimed(given.get(v.r)!, input)));
@@ -1607,7 +1614,9 @@ function layGrid(given: StreetLayoutInput, way: GridWay = {}): StreetLayout {
   const entry = (input.accessPoints ?? []).filter(isEntry).sort((p, q) => Number(q.movement === 'full') - Number(p.movement === 'full'))[0];
   const ey = entry ? rotatePt(entry.at, -a).y : (bb.minY + bb.maxY) / 2;
   const longs = lines.filter((l) => l.kind === 'long');
-  const through = longs.length ? longs.reduce((x, y) => (Math.abs(y.at - ey) < Math.abs(x.at - ey) ? y : x)).at : null;
+  // It keeps off the sides of a fixed block, which the narrower streets fit against.
+  const beside = (y: number) => !!input.exact?.length && frames.some((f) => Math.abs(y - f.y0) < EPS || Math.abs(y - f.y1) < EPS), clearLongs = longs.filter((l) => !beside(l.at));
+  const through = longs.length ? (clearLongs.length ? clearLongs : longs).reduce((x, y) => (Math.abs(y.at - ey) < Math.abs(x.at - ey) ? y : x)).at : null;
   for (const l of lines) {
     const roadClass = l.kind === 'long' && l.at === through ? input.collector.roadClass : input.local.roadClass;
     const minRadius = roadClass === input.collector.roadClass ? input.collector.minRadius : input.local.minRadius;

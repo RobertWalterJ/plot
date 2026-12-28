@@ -314,8 +314,10 @@ function laidAcross(input: SharedGridInput, along: number, across: number): Shar
   const there: { t: number; side: 0 | 1 }[] = [];
   for (const l of input.inside) {
     if (between(bearingOf(l.shape), across) > SHARED.alike) return null;
-    const mid = l.shape[l.shape.length >> 1]!, m = l.shape.length > 2 ? mid : pt((l.shape[0]!.x + mid.x) / 2, (l.shape[0]!.y + mid.y) / 2), x = dot(sub(m, o), c) - dot(sub(m, o), n) * (dot(u, c) / rate);
-    there.push({ t: T(m), side: x > 0 ? 1 : 0 });
+    const mid = l.shape[l.shape.length >> 1]!, m = l.shape.length > 2 ? mid : pt((l.shape[0]!.x + mid.x) / 2, (l.shape[0]!.y + mid.y) / 2), off = (q: Pt) => dot(sub(q, o), c) - dot(sub(q, o), n) * (dot(u, c) / rate);
+    // One that runs right across the main street is there on both sides of it.
+    const ends = [s0(l.shape), s1(l.shape)].map(off), over = Math.min(...ends) < -spine.width && Math.max(...ends) > spine.width;
+    for (const side of over ? [0, 1] as const : [off(m) > 0 ? 1 as const : 0 as const]) there.push({ t: T(m), side });
   }
   // Laying one side again: the other keeps the streets it has, and takes no more.
   const shut: [boolean, boolean] = [false, false];

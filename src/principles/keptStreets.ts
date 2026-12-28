@@ -14,7 +14,7 @@ import type { Centreline } from '../generators/roads/index.ts';
 import { isLarge, placeBlocks, type BlockAsk, type PlacedBlock } from './blocks.ts';
 import { accessGate } from './boundary.ts';
 import { alongLine, distToLine, Layout, SEARCH, servedShare, type AccessPoint } from './curvilinear.ts';
-import { blocksBetween, goodFrontage, HIERARCHY, proposeStreetLayout, shapeOf, withRadius, type StreetLayout, type StreetLayoutInput } from './hierarchy.ts';
+import { blocksBetween, goodFrontage, HIERARCHY, KEPT_TOLERANCE, proposeStreetLayout, shapeOf, withRadius, type StreetLayout, type StreetLayoutInput } from './hierarchy.ts';
 import { entriesOf, roadRank } from './mainStreets.ts';
 import { classByTraffic } from './streetClasses.ts';
 import { STREET_LOT, laneBeside, laneLand } from './lanes.ts';
@@ -190,17 +190,12 @@ export function neighbourhoodsOf(site: Polygon, streets: readonly KeptStreet[], 
  * and the plan that reaches more, less what its bad meetings cost, is the one used.
  */
 export function layoutAroundKept(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
-  const first = around(given, kept);
+  const first = clearOfFixed(given, kept);
   if (!first.centrelines.length) return first;
-  const score = (r: KeptLayout) => {
-    const mine = r.centrelines.map((c, i) => meetingLine({ ...c, id: `+${i}` }, given)), rest = [...kept.streets, ...(kept.others ?? [])].map(shaped);
-    const bad = weightOf(badMeetings([...rest, ...mine], given.minAngle));
-    const land = r.area ?? given.site, out = [...(given.noBuild ?? []), ...(given.reserved ?? []), ...kept.blocks];
-    return { bad, worth: 1 - totalArea(difference(servedShare({ site: land, lotDepth: given.lotDepth, bulbRadius: given.bulbRadius, local: given.local, collector: given.collector }, [...rest, ...r.centrelines]).unserved, out)) / polygonArea(land) - (KEPT.badMeeting * bad) / polygonArea(land) };
-  };
+  const score = (r: KeptLayout) => scoreOf(given, kept, r);
   const now = score(first), runOn = now.bad ? carriedOn(given, kept) : [];
   if (!runOn.length) return first;
-  const next = around(given, { ...kept, runOn });
+  const next = clearOfFixed(given, { ...kept, runOn });
   return next.centrelines.length > runOn.length && score(next).worth > now.worth + 1e-6 ? next : first;
 }
 
@@ -242,6 +237,37 @@ function carriedOn(given: StreetLayoutInput, kept: KeptInput): KeptStreet[] {
     out.push({ id: `on${out.length}`, points: [end, go(end, u, ahead)], roadClass: given.local.roadClass, width: given.local.width, ...(bulb > 0 ? { culDeSac: true } : {}) });
   }
   return out;
+}
+
+/** How much of its land a layout reaches, less what its bad meetings cost, and those meetings. */
+function scoreOf(given: StreetLayoutInput, kept: KeptInput, r: KeptLayout): { bad: number; worth: number } {
+  const mine = r.centrelines.map((c, i) => meetingLine({ ...c, id: `+${i}` }, given)), rest = [...kept.streets, ...(kept.others ?? [])].map(shaped);
+  const bad = weightOf(badMeetings([...rest, ...mine], given.minAngle));
+  const land = r.area ?? given.site, out = [...(given.noBuild ?? []), ...(given.reserved ?? []), ...kept.blocks];
+  return { bad, worth: 1 - totalArea(difference(servedShare({ site: land, lotDepth: given.lotDepth, bulbRadius: given.bulbRadius, local: given.local, collector: given.collector }, [...rest, ...r.centrelines]).unserved, out)) / polygonArea(land) - (KEPT.badMeeting * bad) / polygonArea(land) };
+}
+
+/**
+ * The streets round the kept ones, off every block fixed in its exact shape. A street that its traffic made wider than
+ * it was placed for reaches onto the block beside it, and one hard against a block can be left meeting its neighbours
+ * badly. Either way the streets round the block are tried a little farther out, and used there where they do better.
+ */
+function clearOfFixed(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
+  const own = around(given, kept), exact = kept.blocks.filter((_, i) => kept.slide?.[i]);
+  if (!exact.length || given.edgeOff !== undefined || !own.centrelines.length) return own;
+  const { local, collector, link } = given, widthOf = (c: string) => (c === collector.roadClass ? collector.width : c === link?.roadClass ? link.width : local.width);
+  const read = (r: KeptLayout) => ({ r, over: totalArea(intersection(r.centrelines.flatMap((l) => bufferLine(filletPolyline(l.points, l.corner ?? 0), widthOf(l.roadClass) / 2)), exact)), ...scoreOf(given, kept, r) });
+  const clear = (x: { over: number }) => x.over < KEPT_TOLERANCE;
+  let best = read(own);
+  const wider = (collector.width - local.width) / 2, most = HIERARCHY.edgeOff[1]!;
+  for (const edgeOff of wider > 0 && wider < most ? [wider, most] : [most]) {
+    if (clear(best) && !best.bad) break;
+    const r = around({ ...given, edgeOff }, kept);
+    if (!r.centrelines.length) continue;
+    const x = read(r);
+    if (clear(x) !== clear(best) ? clear(x) : clear(x) ? x.worth > best.worth + 1e-6 : x.over < best.over) best = x;
+  }
+  return best.r;
 }
 
 function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
@@ -298,6 +324,8 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
   };
   const apart = (w: Way) => stations[w.line]!.every((j) => Math.abs(j.s - w.s) >= input.junctionSpacing || (j.side === -w.side && Math.abs(j.s - w.s) < 0.01));
 
+  // Laid out from the edges in, the curvilinear style takes its ways in, and what the two sides of a kept street share, as the grid does.
+  const edgeLed = input.style === 'hierarchy' && !!input.lead && input.lead !== 'main';
   const waysInto = (cell: Polygon): Way[] => {
     const out: Way[] = [];
     // A kept street that stops at the edge of the area runs on into it.
@@ -334,7 +362,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
       const n = a === undefined || b === undefined || b - a < input.junctionSpacing ? 0 : Math.max(1, Math.round((b - a) / kept.between));
       // Streets that follow the shape of the land come in near the middle of a side, as few as the walk allows.
       const few = Math.max(1, Math.round((at[at.length - 1]!.s - at[0]!.s) / (2 * kept.between)));
-      const wants = input.style !== 'grid' ? Array.from({ length: few }, (_, k) => at[Math.floor(((k + 0.5) * at.length) / few)]!.s) : n ? Array.from({ length: n + 1 }, (_, k) => a! + (k * (b! - a!)) / n) : [a ?? mid], reach = input.style === 'grid' && n ? Math.min(input.junctionSpacing, (b! - a!) / (2 * n)) : Infinity;
+      const wants = input.style !== 'grid' && !edgeLed ? Array.from({ length: few }, (_, k) => at[Math.floor(((k + 0.5) * at.length) / few)]!.s) : n ? Array.from({ length: n + 1 }, (_, k) => a! + (k * (b! - a!)) / n) : [a ?? mid], reach = (input.style === 'grid' || edgeLed) && n ? Math.min(input.junctionSpacing, (b! - a!) / (2 * n)) : Infinity;
       for (const want of wants) {
         const tries = [...at].sort((x, y) => Math.abs(x.s - want) - Math.abs(y.s - want));
         const w = tries.find((x) => apart(x) && Math.abs(x.s - want) <= reach && clear(x));
@@ -349,6 +377,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
   };
 
   let bare = 0;
+  const exact = kept.blocks.filter((_, i) => kept.slide?.[i]);
   const frames: NeighbourhoodFrame[] = [], slides: (Slide | null)[] = kept.blocks.map(() => null);
   const there = (): MeetingLine[] => [...all.map((l) => ({ id: l.id, points: l.points, shape: l.shape, width: l.width })), ...made.slice(runOn.length).map((c, i) => meetingLine({ ...c, id: `=${i}` }, input))];
   const byCell = (cells: readonly Polygon[]) => { for (const cell of cells) {
@@ -361,8 +390,8 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
     if (accessGate(accessPoints)) { bare++; notes.push(`${ha} ha has no way in from a street you kept or from an access point: draw a street to it.`); continue; }
     // A block on the edge of the area is read a little smaller, so a street can run along its other sides.
     const inside = [...reserved, ...inner].flatMap((b) => (totalArea(intersection([b], [cell])) < 1 ? [] : onEdge(b, cell) ? offset([b], -KEPT.shrink) : [b])).flatMap((b) => intersection([b], offset([cell], -KEPT.shrink)));
-    const laid = new Map<string, StreetLayout>(), lay = (style: StreetLayoutInput['style'], ways: AccessPoint[]) => { const key = `${style} ${ways.map((w) => w.id).join()}`; let had = laid.get(key); if (!had) laid.set(key, (had = laidOut(style, ways))); return had; };
-    const laidOut = (style: StreetLayoutInput['style'], ways: AccessPoint[]) => proposeStreetLayout({ ...input, style, site: cell, accessPoints: ways, reserved: inside, trim: true, ragged: input.ragged || noBuild.some((b) => totalArea(intersection(offset([b], KEPT.touch), [cell])) > 0), ...(offer.length ? { blocks: offer } : {}) });
+    const laid = new Map<string, StreetLayout>(), lay = (style: StreetLayoutInput['style'], ways: AccessPoint[], eased = false) => { const key = `${style} ${eased} ${ways.map((w) => w.id).join()}`; let had = laid.get(key); if (!had) laid.set(key, (had = laidOut(style, ways, eased))); return had; };
+    const laidOut = (style: StreetLayoutInput['style'], ways: AccessPoint[], eased: boolean) => proposeStreetLayout({ ...input, style, site: cell, accessPoints: ways, reserved: inside, trim: true, ragged: eased || input.ragged || [...noBuild, ...(edgeLed ? front.placed.map((b) => b.polygon) : [])].some((b) => totalArea(intersection(offset([b], KEPT.touch), [cell])) > 0), ...(offer.length ? { blocks: offer } : {}), ...(exact.length ? { exact } : {}) });
     // Each street that comes in through the row of lots runs on to the kept street's centreline.
     const joined = (r: StreetLayout) => r.centrelines.map((c) => {
       const q = [...c.points];
@@ -371,7 +400,11 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
     });
     // How many places the streets of this area meet each other or the streets there already badly (SPEC 6.4).
     const badly = (r: StreetLayout) => weightOf(badMeetings([...there(), ...joined(r).map((c, i) => meetingLine({ ...c, id: `+${i}` }, input))], input.minAngle));
+    // A street through a block fixed in its exact shape: such a layout is used only where every other has one too.
+    const cuts = (x: StreetLayout) => totalArea(intersection(x.centrelines.flatMap((l) => bufferLine(shapeOf(l), (l.roadClass === input.collector.roadClass ? input.collector.width : local) / 2)), exact)) >= KEPT_TOLERANCE;
     let r = lay(input.style, accessPoints);
+    // Streets eased round what is in the way often keep off a fixed block where straight ones run into it.
+    if (r.centrelines.length && cuts(r)) { const x = lay(input.style, accessPoints, true); if (x.centrelines.length && !cuts(x)) r = x; }
     if (!r.centrelines.length && input.style === 'grid') r = lay('hierarchy', accessPoints);
     // Curved streets can leave the edges of a small area out of reach: a grid takes their place where it reaches more of it.
     const reach = (x: StreetLayout) => 1 - totalArea(difference(servedShare({ site: cell, lotDepth: d, bulbRadius: input.bulbRadius, local: input.local, collector: input.collector }, x.centrelines).unserved, inside)) / polygonArea(cell);
@@ -379,12 +412,12 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
       const now = reach(r);
       if (now < KEPT.reach) {
         const g = lay('grid', accessPoints);
-        if (g.centrelines.length && reach(g) > now + (1 - KEPT.reach)) { r = g; notes.push(`${ha} ha is laid out as a grid, which reaches more of it than curved streets would.`); }
+        if (g.centrelines.length && !(cuts(g) && !cuts(r)) && reach(g) > now + (1 - KEPT.reach)) { r = g; notes.push(`${ha} ha is laid out as a grid, which reaches more of it than curved streets would.`); }
       }
     }
     // Streets that meet badly give way to another style, or to one way in fewer, that does better.
-    const bad = r.centrelines.length ? badly(r) : 0;
-    if (bad) {
+    const bad = r.centrelines.length ? badly(r) : 0, spoilt = r.centrelines.length > 0 && cuts(r);
+    if (bad || spoilt) {
       const price = KEPT.badMeeting / polygonArea(cell), entries = accessPoints.filter((p) => !own.includes(p)), fewer = accessPoints.length > 1 ? entries.map((p) => accessPoints.filter((q) => q !== p)).filter((x) => !accessGate(x)) : [];
       const styles = [...new Set([input.style, 'hierarchy', 'grid'] as const)], worth = (x: StreetLayout, n: number) => reach(x) - price * n;
       /** The layout without the streets the others can do without, where leaving one out is worth more than the land it reaches. */
@@ -403,14 +436,14 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
         }
         return x;
       };
-      let best = { x: r, n: bad, got: worth(r, bad) };
+      let best = { x: r, n: bad, got: worth(r, bad), cut: spoilt };
       for (const points of [accessPoints, ...fewer]) {
-        if (!best.n) break;
+        if (!best.n && !best.cut) break;
         for (const style of styles) {
           const x = lay(style, points);
           if (!x.centrelines.length) continue;
-          const n = badly(x), got = worth(x, n);
-          if (got > best.got + 1e-6) best = { x, n, got };
+          const n = badly(x), got = worth(x, n), cut = cuts(x);
+          if (cut === best.cut ? got > best.got + 1e-6 : best.cut) best = { x, n, got, cut };
         }
       }
       r = pared(best.x, best.n);
@@ -425,7 +458,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
     made.push(...joined(r));
   } };
 
-  // The grid is one for each neighbourhood, on both sides of the street through it, where that serves the lots better than
+  // The grid, and the curvilinear style from the edges in, is one for each neighbourhood, on both sides of the street through it, where that serves the lots better than
   // a grid for each piece of land between the kept streets (SPEC 6.12).
   const most = input.lanes ? input.lanes.most + input.lanes.width / 2 : Math.max(d * (1 + SEARCH.squeeze), input.maxLotDepth ?? d);
   const worth = (land: Polygon, mine: readonly Centreline[]) => {
@@ -439,7 +472,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
     const steep = input.ground ? mine.reduce((sum, c) => sum + streetGrade(shapeOf(c), c.roadClass, input.ground!).over, 0) : 0;
     return goodFrontage(L, most) - HIERARCHY.frontageCost * mine.reduce((sum, c) => sum + lineLength(shapeOf(c)), 0) - (totalArea(intersection(L.unserved(), [open])) + 2 * Math.max(0, thin)) / d - HIERARCHY.meeting * bad - HIERARCHY.steepPrice[input.slope ?? 'balanced'] * steep;
   };
-  const groups = input.style === 'grid' && !runOn.length ? neighbourhoodsOf(site, kept.streets, noBuild, d) : [], order: Polygon[] = [], left = new Set(cells);
+  const groups = (input.style === 'grid' || edgeLed) && !runOn.length ? neighbourhoodsOf(site, kept.streets, noBuild, d) : [], order: Polygon[] = [], left = new Set(cells);
   for (const g of groups) {
     const mine = cells.filter((c) => left.has(c) && totalArea(intersection([c], [g.land])) > 0.5 * polygonArea(c));
     // One area on its own is laid to its neighbourhood's record, with the streets outside it as they are.
@@ -460,7 +493,7 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
       land: g.land, site, noBuild, blocks: [...kept.blocks, ...placed.map((b) => b.polygon), ...reserved].filter((b) => totalArea(intersection([b], [g.land])) > 1),
       spine, inside: g.inside.map((i) => lines[i]!), round: [...g.round.map((i) => lines[i]!), ...outside.filter((l) => totalArea(intersection(bufferLine(l.shape, l.width / 2 + KEPT.touch), [g.land])) > KEPT.touch)],
       junctions: g.round.flatMap((i) => stations[i]!.map((j) => { const { at, dir } = alongLine(lines[i]!.shape, j.s); return { at, line: lines[i]!.id, from: go(at, pt(-dir.y * j.side, dir.x * j.side), 10) }; })),
-      junctionSpacing: input.junctionSpacing, doors: doors.map((p) => p.at), local: input.local, bendRadius: input.bendRadius ?? 0, edgeDepth: d, row: rowDepths(d, input.maxLotDepth ?? d, input.lanes), blockLength: input.grid!.blockLength,
+      junctionSpacing: input.junctionSpacing, doors: doors.map((p) => p.at), local: input.local, bendRadius: edgeLed ? input.local.minRadius : input.bendRadius ?? 0, edgeDepth: d, row: rowDepths(d, input.maxLotDepth ?? d, input.lanes), blockLength: input.grid!.blockLength,
       minAngle: ((input.minAngle ?? 60) * Math.PI) / 180, ...(held ? { held } : {}),
       ...(sideStreets.length ? { along: sideStreets } : {}),
       ...(kept.only && area ? { only: { area, others: all.slice(lines.length) } } : {}),
@@ -472,7 +505,9 @@ function around(given: StreetLayoutInput, kept: KeptInput): KeptLayout {
       const row = lines.concat(x.centrelines.map((c) => ({ ...lines[0]!, shape: shapeOf(c), width: input.local.width }))).flatMap((l) => bufferLine(l.shape, l.width / 2));
       return { blocks: difference([g.land], [...row, ...blocks, ...noBuild]), row, width: input.lanes!.width, fixed: { land: blocks.map((polygon) => ({ polygon, park: !!kept.parks?.[kept.blocks.indexOf(polygon)] })), streetDepth: STREET_LOT * d }, ...(input.lanes!.streetsOnly ? { streetsOnly: true } : {}), ...(outside.length ? { outside: outside.flatMap((l) => bufferLine(l.shape, l.width / 2)) } : {}) };
     }, withLanes = (x: SharedGrid, blocks: readonly Polygon[]) => laneLand(laneInput(x, blocks), known) + (worth(g.land, x.centrelines) * d) / 2;
-    const ways = input.lanes ? [shared, { ...shared, row: rowDepths(d, input.maxLotDepth ?? d) }] : [shared];
+    const rows = input.lanes ? [shared, { ...shared, row: rowDepths(d, input.maxLotDepth ?? d) }] : [shared];
+    // The curvilinear style shares the geometry, with corners as wide as its curves, and longer blocks where they do better (SPEC 6.22).
+    const ways = edgeLed ? rows.flatMap((s) => [s, ...HIERARCHY.longer.map((k) => ({ ...s, blockLength: s.blockLength * k }))]) : rows;
     const tries = ways.flatMap((s) => sharedGrids(s).map((x) => ({ s, x, v: worth(g.land, x.centrelines), by: input.lanes ? withLanes(x, s.blocks) : 0 })));
     const best = tries.reduce<(typeof tries)[number] | null>((a, b) => (!a || (input.lanes ? b.by > a.by + 1e-6 : b.v > a.v + 1e-6) ? b : a), null);
     // The other layouts cannot follow a choice for the sides of the site, so the grid is used wherever it can be laid.

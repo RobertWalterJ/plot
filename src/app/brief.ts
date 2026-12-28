@@ -10,7 +10,7 @@ import data from '../../rulesets/plot-design-defaults/blocks.json' with { type: 
 import { polygon, polygonArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { mainStreetDepth, mainStreetParams } from '../principles/mainStreet.ts';
 import { townhouseDepths, townhouseForm, townhouseParams } from '../principles/townhouseBlock.ts';
-import { BLOCK_USES, type BlockAsk, type BlockUse, type PlacedBlock } from '../principles/blocks.ts';
+import { BLOCK_SEARCH, BLOCK_USES, type BlockAsk, type BlockUse, type PlacedBlock } from '../principles/blocks.ts';
 import { cleanMix, isMixUse, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
 import { RAMP_SHAPES } from '../principles/garageRamp.ts';
@@ -25,6 +25,9 @@ export interface BriefItem {
   count: number;
   /** Area of each block (m2); null takes the design default. */
   area: number | null;
+  /** The least and the most each block may be (m2), where the person says so. */
+  least?: number;
+  most?: number;
   /** What each block holds, where the person says so: homes, shop floor (m2), students. */
   homes?: number;
   floor?: number;
@@ -131,6 +134,8 @@ export function openFronts(blocks: readonly { fronts: readonly number[]; floor?:
   return open;
 }
 
+/** The size to aim for, inside the range the person gives. */
+const within = (b: Pick<BriefItem, 'least' | 'most'>, area: number) => Math.min(b.most ?? Infinity, Math.max(b.least ?? 0, area));
 /** The brief as blocks to place, one for each. Items with no size to go by are left out. `support`: shop floor the homes the site may hold would support, which sizes a shops block left blank. */
 export function blockAsks(brief: readonly BriefItem[], support?: number, siteArea = 0): BlockAsk[] {
   const count = brief.reduce((s, b) => s + (b.use === 'commercial' ? b.count : 0), 0);
@@ -143,7 +148,7 @@ export function blockAsks(brief: readonly BriefItem[], support?: number, siteAre
     const main = mainStreetParams(), depth = b.use === 'mixed_use' ? mainStreetDepth(main) : undefined;
     // Townhouse rows fill some depths and leave land idle at others.
     const form = townhouseForm(b.use), fits = form ? townhouseDepths(form, townhouseParams()) : undefined;
-    return Array.from({ length: b.count }, () => ({ item: b.id, use: b.use, area, ...(fits ? { fits } : {}), ...(depth ? { depth, through: depth - main['setback.rear'] } : {}), ...(frontage ? { frontage } : {}), ...(b.at ? { at: b.at } : {}) }));
+    return Array.from({ length: b.count }, () => ({ item: b.id, use: b.use, area: within(b, area), ...(b.least ? { least: b.least } : {}), ...(b.most ? { most: b.most } : {}), ...(fits ? { fits } : {}), ...(depth ? { depth, through: depth - main['setback.rear'] } : {}), ...(frontage ? { frontage } : {}), ...(b.at ? { at: b.at } : {}) }));
   });
 }
 
@@ -205,14 +210,17 @@ export function blockLoad(item: BlockHolds | undefined): { homes: number; trips:
   return { homes, trips: homes * rate('tripsPerApartment') + (shops / 100) * rate('tripsPer100m2Shops') + students * rate('tripsPerStudent') };
 }
 
-export interface BriefLine { item: BriefItem; placed: number; areas: number[]; /** What stands between the item and being delivered, in plain words. */ short: string | null }
+export interface BriefLine { item: BriefItem; placed: number; areas: number[]; /** The size aimed for (m2), or null where it is not known. */ want: number | null; /** What stands between the item and being delivered, in plain words. */ short: string | null }
 
 /** The brief against what was placed, item by item. `drawn`: the blocks as the plan has them, with the leftover land each took in. */
 export function briefReport(brief: readonly BriefItem[], planned: readonly PlannedBlock[], drawn: readonly { id: string; polygon: Polygon }[] = [], siteArea = 0): BriefLine[] {
   return brief.map((item) => {
     const own = planned.filter((p) => p.item === item.id && p.use === item.use), want = item.area ?? pondFor(item, brief, siteArea)?.area ?? defaultBlockArea(item.use);
-    const missing = item.count - own.length;
-    return { item, placed: own.length, areas: own.map((p) => polygonArea(drawn.find((d) => d.id === p.id)?.polygon ?? polygon([...p.ring]))), short: !want ? 'Give a size.' : missing > 0 && own.length + missing > 0 ? `${missing} of ${item.count} not placed.` : null };
+    const missing = item.count - own.length, areas = own.map((p) => polygonArea(drawn.find((d) => d.id === p.id)?.polygon ?? polygon([...p.ring])));
+    // A block the person fixed keeps its size, whatever range they give later: that is theirs to settle.
+    const off = areas.filter((a) => a < (item.least ?? 0) * (1 - BLOCK_SEARCH.area) || a > (item.most ?? Infinity) * (1 + BLOCK_SEARCH.area)).length;
+    const short = [missing > 0 && want ? `${missing} of ${item.count} not placed.` : '', off ? `${off === 1 && areas.length === 1 ? 'It is' : `${off} of them ${off === 1 ? 'is' : 'are'}`} outside the sizes you gave.` : ''].filter(Boolean).join(' ');
+    return { item, placed: own.length, areas, want: want ? within(item, want) : null, short: !want ? 'Give a size.' : short || null };
   });
 }
 
@@ -284,9 +292,9 @@ export function splitBlock(s: BriefState, id: string, own: string, patch: Partia
   const block = s.planned.find((p) => p.id === id), item = block && s.brief.find((b) => b.id === block.item);
   if (!block || !item) return s;
   const alone = item.count <= 1, key = alone ? item.id : own;
-  const { homes, homesOpen, floor, students, beds, suites, level, auto: _, starred: __, ...base } = item;
+  const { least, most, homes, homesOpen, floor, students, beds, suites, level, auto: _, starred: __, ...base } = item;
   // Another use holds different things, so what the person gave for the old one does not carry over.
-  const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(homes ? { homes } : {}), ...(homesOpen ? { homesOpen } : {}), ...(suites ? { suites } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}), ...(beds ? { beds } : {}), ...(level ? { level } : {}) };
+  const holds = patch.use && patch.use !== item.use ? { area: null } : { ...(least ? { least } : {}), ...(most ? { most } : {}), ...(homes ? { homes } : {}), ...(homesOpen ? { homesOpen } : {}), ...(suites ? { suites } : {}), ...(floor ? { floor } : {}), ...(students ? { students } : {}), ...(beds ? { beds } : {}), ...(level ? { level } : {}) };
   const next: BriefItem = { ...base, ...holds, ...patch, id: key, count: 1 };
   const brief = alone ? s.brief.map((b) => (b.id === item.id ? next : b)) : [...s.brief.map((b) => (b.id === item.id ? { ...b, count: b.count - 1 } : b)), next];
   return { brief, planned: s.planned.map((p) => (p.id === id ? { ...used(p, next.use), item: key } : p)) };
@@ -300,8 +308,8 @@ export function sanitiseBrief(raw: unknown): BriefItem[] {
   return raw.flatMap((x): BriefItem[] => {
     const b = x as Partial<BriefItem> | null;
     if (!b || typeof b.id !== 'string' || !isUse(b.use)) return [];
-    const num = (k: 'homes' | 'floor' | 'students' | 'beds' | 'suites' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
-    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...(b.auto === true ? { auto: true as const, ...(b.starred === true ? { starred: true as const } : {}) } : {}), ...num('homes'), ...num('floor'), ...num('students'), ...num('beds'), ...num('suites'), ...(b.homesOpen === true ? { homesOpen: true as const } : {}), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
+    const num = (k: 'least' | 'most' | 'homes' | 'floor' | 'students' | 'beds' | 'suites' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
+    return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...(b.auto === true ? { auto: true as const, ...(b.starred === true ? { starred: true as const } : {}) } : {}), ...num('least'), ...num('most'), ...num('homes'), ...num('floor'), ...num('students'), ...num('beds'), ...num('suites'), ...(b.homesOpen === true ? { homesOpen: true as const } : {}), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
   });
 }
 

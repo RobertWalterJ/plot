@@ -1174,6 +1174,13 @@ try {
     await pg.getByTestId('brief-item').nth(1).getByTestId('brief-floor').fill('300');
     await settledBlocks();
     check(/1 placed/.test(await pg.getByTestId('brief-status').nth(1).innerText()), 'an apartment block takes shops on its ground floor');
+    // The person's own limits on size: the list says where a block is outside them.
+    await pg.getByTestId('brief-item').nth(1).getByTestId('brief-most').fill('100');
+    await pg.waitForTimeout(400);
+    check(/outside the sizes you gave/.test(await pg.getByTestId('brief-item').nth(1).innerText()), 'the block list says where a block is larger than the most the person gave');
+    await pg.getByTestId('brief-item').nth(1).getByTestId('brief-most').fill('');
+    await pg.waitForTimeout(400);
+    check(!/outside the sizes you gave/.test(await pg.getByTestId('brief-item').nth(1).innerText()), 'and says nothing once the limit is cleared');
     await pg.getByTestId('brief-use').nth(1).selectOption('commercial');
     await settledBlocks();
     check(/1 placed/.test(await pg.getByTestId('brief-status').nth(1).innerText()), 'a placed block becomes shops and stays placed');

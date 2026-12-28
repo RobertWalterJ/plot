@@ -50,7 +50,7 @@ export function toPreferred(asks: readonly BlockAsk[], planned: readonly Planned
   for (const p of planned) {
     if (p.keep || (p.mark !== 'preferred' && !movable(p))) continue;
     const i = out.findIndex((a) => a.item === p.item && !a.at), at = centroid(p.ring);
-    if (i >= 0) out[i] = { ...out[i]!, at: (p.beside && beside(p.beside, at)) || at };
+    if (i >= 0) out[i] = { ...out[i]!, at: (p.beside && beside(p.beside, at)) || at, ...(p.hold?.includes('size') ? { least: out[i]!.area, most: out[i]!.area } : {}) };
   }
   return out;
 }

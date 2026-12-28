@@ -356,7 +356,7 @@ export function curvedStreets(
     ...(doc.maxLotDepth ? { maxLotDepth: doc.maxLotDepth } : {}),
     bendRadius: bendRadius(rules, local.roadClass),
     minAngle: junctionAngle(rules),
-    style: layout.style, ...(layout.style === 'hierarchy' && !stay.length && !still.length && !only ? { lead: layout.lead } : {}), junctionSpacing: layout.junctionSpacing, slope: layout.slope, reserved,
+    style: layout.style, ...(layout.style === 'hierarchy' ? { lead: layout.lead } : {}), junctionSpacing: layout.junctionSpacing, slope: layout.slope, reserved,
     grid: { ...layout.grid, blockLength: gridBlockLength(layout.grid.blockLength, doc.lotMix?.typologies ?? [], local.width) },
     cluster: { ...layout.cluster },
     ...(features.length ? { features } : {}),

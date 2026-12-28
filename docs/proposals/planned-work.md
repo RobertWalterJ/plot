@@ -93,9 +93,43 @@ Same two sites, rules and block programme. Lots cut by Plot.
 | Open | Next |
 |---|---|
 | A long strip of kept land (300 by 50 m) leaves 1.2 ha in bands about 20 m deep between two streets, and a piece near a corner of the site leaves 0.4 ha. | The score cannot tell close layouts apart: five ways of charging for such land were tried on 12 cases, and none did better on all. Cutting lots on the best two or three would settle it, and needs faster lots first. |
-| Mixed use takes a whole grid cell, up to 0.8 ha where 0.5 ha is asked. | Divide the cell, as is done for parks. Part of the work on programmed blocks. |
 | Lots take 10 to 70 s on 22 ha. | Find where the time goes, then share blocks among workers. |
 | The graded score on every grid. | Find why it fails on the Sample suburb: it passes over junctions made worse when streets are widened. |
+
+**Milestone.** The edge-led layout is commit eb75337. Every browser and unit check passed on it (one unit test ran out of time with many suites at once and passes alone). Its layouts, with the conventional, curvilinear, cul-de-sac and rear lane ones, are the references in `test/app/reference-cases.test.ts` and `main-routes.test.ts`.
+
+### Development blocks, and streets round fixed items (built 2026-12-28, SPEC 6.10 and 6.22)
+
+One 22 ha synthetic site, curvilinear, the same block programme. Lots cut by Plot.
+
+| Fixed by the person | Lots, before and now | No lots or use | Poor junctions | Fixed block under streets |
+|---|---|---|---|---|
+| A bent main street | 354, 341 | 0.29 ha, 0.06 ha | 2, 0 | |
+| Two streets that cross | 349, 361 | 0.05 ha, 0 | 0, 0 | |
+| One block | 348, 347 | 0, 0 | 0, 0 | 270 m2, 0 |
+| A street and a block | 346, 319 | 0.23 ha, 0.20 ha | 2, 0 | |
+| The same, as a grid | 360, 335 | 0.20 ha, 0.32 ha | 1, 1 | 1,574 m2, 0 |
+
+- The counts before are not like for like where a street ran over the fixed block: that land was not there to use.
+- Of 112 invented fixed blocks on a second site, 111 have no street over them and 91 have no poor junctions. The one with a street over it is offered another shape.
+- A block of 0.5 ha asked for as mixed use is now 0.5 ha. It was 0.56 to 0.78 ha. Asked for at a corner, shops get one.
+
+| Open | Next |
+|---|---|
+| Land about 12 m deep between a fixed block and the street beside it has no use. | Offer it to the block, or move the street. |
+| With rear lanes on, a bent fixed street leaves thin pieces and streets that meet badly. | Space the lanes from the fixed street. |
+| Two large street blocks beside fixed crossing streets are deeper than two rows, and the lot cutter puts open space in the middle of one. | Divide them with a street. |
+| A long strip of kept land, and lots taking most of the time. | As above. |
+
+**Where the time goes** (profile of one 22 ha plan, streets and lots, 58 s with other work running):
+
+| Step | Share |
+|---|---|
+| Dividing street blocks into lots, one at a time | 57% |
+| Of which cutting lots again to use what is left over | 26% |
+| Streets | 23% |
+
+Polygon clipping is about 17% of the whole, and clearing memory 14%. No single function is worth rewriting: one that looked wasteful was changed as a trial and saved nothing. Each street block is divided without the others, so the savings are in sharing blocks among workers, keeping the lots of blocks that did not change, and cutting real lots only for the few best street layouts. An estimate is labelled as one until its lots are cut.
 
 ### Estimates that feed the layout
 
