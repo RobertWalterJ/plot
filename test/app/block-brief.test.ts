@@ -46,7 +46,7 @@ for (const style of ['hierarchy', 'grid', 'cluster'] as const) {
       expect(totalArea(intersection(blocks, fab.lots.map((l) => l.polygon)))).toBeLessThan(1e-3);
     });
     it('leaves no strip of land beside a block: the block takes what no lot can use', () => {
-      const poor = fab.remnants.filter((r) => !r.planned && (!r.use || r.reason === OPEN_SPACE_CANDIDATE)), blocks = fab.remnants.filter((r) => r.planned);
+      const poor = fab.remnants.filter((r) => !r.planned && ((!r.use && !r.could) || r.reason === OPEN_SPACE_CANDIDATE)), blocks = fab.remnants.filter((r) => r.planned);
       const beside = poor.filter((r) => blocks.some((b) => totalArea(intersection(offset([r.polygon], 0.05), [b.polygon])) > 0.05 * 3));
       expect(beside.map((r) => Math.round(polygonArea(r.polygon)))).toEqual([]);
       // Each block stays near its size, and the list reports the size it has on the plan.
@@ -229,7 +229,7 @@ describe('parks and ponds in the open', () => {
         const o = b.polygon.outer, round = o.reduce((s, a, i) => s + dist(a, o[(i + 1) % o.length]!), 0);
         expect((4 * Math.PI * polygonArea(b.polygon)) / round ** 2).toBeGreaterThan(0.41);
       }
-      expect(fab.remnants.filter((r) => !r.use).map((r) => Math.round(polygonArea(r.polygon)))).toEqual([]);
+      expect(fab.remnants.filter((r) => !r.use && !r.could).map((r) => Math.round(polygonArea(r.polygon)))).toEqual([]);
       const all = [...fab.lots.map((l) => l.polygon), ...fab.remnants.map((r) => r.polygon)];
       expect(Math.abs(all.reduce((s, p) => s + polygonArea(p), 0) - totalArea(union(all)))).toBeLessThan(1e-3);
     }, 240_000);

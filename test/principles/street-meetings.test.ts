@@ -77,9 +77,10 @@ describe('kept blocks and the streets round them (SPEC 6.8)', () => {
     expect(p.ring).toEqual(ring);
     expect(p.offer!.why).toMatch(/1 place; with this shape, none/);
     expect(r.notes.join(' ')).toMatch(/Needs a decision: Plot suggests a change to one fixed block \(Park\). It has not been made/);
-    // Taken up, it does what it says, and there is nothing left to suggest.
+    // Taken up, it does what it says, and there is nothing left to suggest about the streets. (Thin land beside the block is a
+    // suggestion of its own since 2026-12-28, SPEC 6.23: `takingIn`.)
     const next = lay([...p.offer!.ring]);
-    expect(next.planned.find((b) => b.id === 'p')).not.toHaveProperty('offer');
+    expect(next.planned.find((b) => b.id === 'p')!.offer?.why ?? '').not.toMatch(/Streets/);
     expect(badMeetings(next.streets.map((s, i) => ({ id: String(i), points: s.points, shape: filletPolyline([...s.points], s.corner ?? 0), width: rowWidth(rules, s.roadClass)! })), junctionAngle(rules))).toEqual([]);
   });
   for (const [name, ring] of Object.entries({
@@ -90,7 +91,7 @@ describe('kept blocks and the streets round them (SPEC 6.8)', () => {
     const r = curvedStreets({ ...base, planned: [{ id: 'p', item: 'b', use: 'park' as const, ring, keep: true }], brief: [{ id: 'b', use: 'park' as const, count: 1, area: 3000 }] } as ProposeDoc, findPattern('curvilinear')!, rules, roadClasses(ids)), p = r.planned.find((b) => b.id === 'p')!;
     expect(p.ring).toEqual(ring);
     expect(totalArea(intersection(r.streets.flatMap((s) => bufferLine(filletPolyline([...s.points], s.corner ?? 0), rowWidth(rules, s.roadClass)! / 2)), [polygon([...ring])]))).toBeLessThan(0.5);
-    expect(p).not.toHaveProperty('offer');
+    expect(p.offer?.why ?? '').not.toMatch(/Streets/);
     expect(badMeetings(r.streets.map((s, i) => ({ id: String(i), points: s.points, shape: filletPolyline([...s.points], s.corner ?? 0), width: rowWidth(rules, s.roadClass)! })), junctionAngle(rules))).toEqual([]);
   });
 

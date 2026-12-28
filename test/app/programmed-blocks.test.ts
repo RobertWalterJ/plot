@@ -57,6 +57,13 @@ describe('a block and the street block it stands in', () => {
     // Wide enough for lots.
     expect(polygonArea(rest[0]!)).toBeGreaterThan(32 * 32);
   });
+  it('may line a main street in the middle of a row: a corner is a preference, and a small one there', () => {
+    // The way in is at the middle of the street, 90 m from either corner.
+    const mid = (main: boolean): BlockSite => { const at = oneBlock(); return { ...at, streets: at.streets.map((s, i) => (i ? s : { ...s, main })), entries: [pt(110, 0)] }; };
+    const ends = (at: BlockSite) => { const xs = place(at, { use: 'commercial', depth: 40, area: 2000 }).placed[0]!.polygon.outer.map((q) => q.x); return Math.min(Math.min(...xs) - 20, 200 - Math.max(...xs)); };
+    expect(ends(mid(true))).toBeGreaterThan(20);
+    expect(BLOCK_SEARCH.cornerMain).toBeLessThan(BLOCK_SEARCH.corner);
+  });
   it('stands at a corner where it lines a street with shops', () => {
     const b = place(oneBlock(), { use: 'mixed_use', depth: 40, area: 2000 }).placed[0]!.polygon, xs = b.outer.map((q) => q.x);
     expect(Math.min(Math.abs(Math.min(...xs) - 20), Math.abs(Math.max(...xs) - 200))).toBeLessThan(0.5);

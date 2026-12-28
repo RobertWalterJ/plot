@@ -19,6 +19,8 @@ export const FIT = {
   keep: 0.75,
   /** Smaller changes to a block than this are left out (m2). */
   least: 5,
+  /** A shape offered for a block is plain while this little of what would close it into a convex one is missing, as a share of its size. */
+  hollow: 0.02, /** A point of a suggested outline that changes its area by less than this is left out (m2). */ plain: 0.5,
 } as const;
 
 export interface FittedLayout extends KeptLayout {
@@ -70,6 +72,42 @@ function filled(block: Polygon, { cell, near }: Beside): Polygon {
   const all = largest(offset(offset(union([...offset([block], 0.01), ...offset(near, 0.01)]), -2), 2));
   const inCell = all && largest(intersection([all], [cell]));
   return inCell && !inCell.holes.length && polygonArea(inCell) > polygonArea(block) + FIT.least && !notched(inCell.outer) ? inCell : largest(intersection([block], [cell])) ?? block;
+}
+
+/** The shape a block would have with the land beside it that is too thin for a row of lots, or null where there is little of it or the shape would not be a plain one. */
+export function takingIn(block: Polygon, open: readonly Polygon[], row: number, least: number): Polygon | null {
+  const cell = largest(open.filter((p) => totalArea(intersection([p], [block])) > 0.5 * polygonArea(block)));
+  if (!cell) return null;
+  // Side by side: where less than a row lies between a side and what stops the land there, the side moves out to it.
+  let to = block;
+  for (let i = 0, n = to.outer.length; i < n; i++) {
+    const a = to.outer[i]!, b = to.outer[(i + 1) % to.outer.length]!, w = Math.hypot(b.x - a.x, b.y - a.y);
+    if (w < row) continue;
+    const out = pt((b.y - a.y) / w, -(b.x - a.x) / w), at = (p: Pt, d: number) => pt(p.x + out.x * d, p.y + out.y * d);
+    const strip = intersection([polygon([a, b, at(b, row), at(a, row)])], [cell]), area = totalArea(strip);
+    // Land a full row deep along most of the side is left for lots.
+    if (area < FIT.least || area > 0.9 * row * w) continue;
+    const next = largest(offset(offset(union([...offset([to], 0.01), ...offset(strip, 0.01)]), -0.5), 0.49)), kept = next && largest(intersection([next], [cell]));
+    if (kept && !kept.holes.length && hollow(kept.outer) < FIT.hollow * polygonArea(kept) && totalArea(difference([block], [kept])) < FIT.least && polygonArea(kept) > polygonArea(to) + FIT.least) { to = kept; n = to.outer.length; i = -1; if (to.outer.length > 60) break; }
+  }
+  return polygonArea(to) >= polygonArea(block) + least ? plain(to, block, cell) : null;
+}
+
+/** A shape without the points that make almost no difference to it, still over the whole block and inside the cell. */
+function plain(shape: Polygon, block: Polygon, cell: Polygon): Polygon {
+  let ring = shape.outer;
+  const least = (at: number) => { const n = ring.length, p = ring[(at + n - 1) % n]!, q = ring[at]!, r = ring[(at + 1) % n]!; return Math.abs((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x)) / 2; };
+  for (let i = 0; i < ring.length && ring.length > 3;) {
+    const next = polygon(ring.filter((_, k) => k !== i));
+    if (least(i) < FIT.plain && totalArea(difference([block], [next])) < 0.05 && totalArea(difference([next], [cell])) < 0.05) { ring = next.outer; i = 0; } else i++;
+  }
+  return polygon([...ring]);
+}
+
+/** The land missing between a ring and the convex shape round it (m2). */
+function hollow(ring: readonly Pt[]): number {
+  const p = [...ring].sort((a, b) => a.x - b.x || a.y - b.y), half = (l: readonly Pt[]) => l.reduce<Pt[]>((h, q) => { while (h.length > 1 && (h[h.length - 1]!.x - h[h.length - 2]!.x) * (q.y - h[h.length - 2]!.y) - (h[h.length - 1]!.y - h[h.length - 2]!.y) * (q.x - h[h.length - 2]!.x) <= 0) h.pop(); h.push(q); return h; }, []);
+  return polygonArea(polygon([...half(p).slice(0, -1), ...half([...p].reverse()).slice(0, -1)])) - polygonArea(polygon([...ring]));
 }
 
 /** Does a ring turn inward anywhere? */

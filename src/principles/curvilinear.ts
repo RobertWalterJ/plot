@@ -286,9 +286,21 @@ export interface CourtEnd { lotDepth: number; bulbRadius: number; minStem: numbe
 /** The court end settings for a proposal's input. */
 export const courtEndOf = (input: Pick<CurvilinearInput, 'lotDepth' | 'bulbRadius' | 'local'>): CourtEnd => ({ lotDepth: input.lotDepth, bulbRadius: input.bulbRadius, minStem: Math.max(2 * input.bulbRadius, input.local.width) });
 
+/** Rounded lines already drawn. A search asks for the same street many times, and what it has worked out about a street is kept with its line. */
+const rounded = new Map<string, Pt[]>();
+const ROUNDED = 5000;
+/** A street's line with its corners rounded: the same line for the same street, which nothing may change. */
+export function roundedLine(points: readonly Pt[], corner: number): Pt[] {
+  let key = `${corner}`;
+  for (const p of points) key += `|${p.x},${p.y}`;
+  let line = rounded.get(key);
+  if (!line) { if (rounded.size >= ROUNDED) rounded.clear(); rounded.set(key, (line = filletPolyline([...points], corner))); }
+  return line;
+}
+
 /** The collector as a placed street: a court collector (one access point) carries its turning circle. */
 export function spinePlaced(spine: Centreline, input: Pick<CurvilinearInput, 'collector' | 'bulbRadius'>): Placed {
-  const shape = filletPolyline(spine.points, spine.corner ?? 0);
+  const shape = roundedLine(spine.points, spine.corner ?? 0);
   const bulb = spine.culDeSac && input.bulbRadius > 0 ? alongLine(shape, lineLength(shape) - input.bulbRadius).at : null;
   return { line: spine, shape, width: input.collector.width, bulb, parent: -1, side: 0 };
 }
@@ -486,13 +498,15 @@ export const unit = (v: Pt) => { const l = len(v) || 1; return pt(v.x / l, v.y /
 export const add = (a: Pt, v: Pt, k: number) => pt(a.x + v.x * k, a.y + v.y * k);
 
 export function distToLine(p: Pt, line: readonly Pt[]): number {
-  let best = Infinity;
+  // The nearest is found by squares, which are quick, and its distance worked out once.
+  let best = Infinity, x = Infinity, y = 0;
   for (let i = 0; i + 1 < line.length; i++) {
     const a = line[i]!, b = line[i + 1]!, dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
     const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
-    best = Math.min(best, Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)));
+    const u = p.x - (a.x + t * dx), v = p.y - (a.y + t * dy), q = u * u + v * v;
+    if (q < best) { best = q; x = u; y = v; }
   }
-  return line.length === 1 ? len(sub(p, line[0]!)) : best;
+  return line.length === 1 ? len(sub(p, line[0]!)) : Math.hypot(x, y);
 }
 
 /** Bounding box of a line, and the distance from a point to it (0 inside): a lower bound on the distance to the line. */

@@ -228,9 +228,11 @@ describe('plan metrics on the curvilinear test sites', () => {
 
   // About 11 s with two test workers: lots are generated in the test, and the leftover steps are slow until the
   // redesign's Steps 1 to 4 replace them (docs/proposals/decision.md).
-  it('labels usable leftover land as a park or walkway block rather than back land', () => {
+  it('says what usable leftover land could be, and gives it no use', () => {
     // The Sample suburb: a corner its rows do not reach is open to a street. (The curvilinear site's are now red or lots.)
-    const m = planMetrics(site('suburb')());
-    expect(m.openSpaceShare).toBeGreaterThan(0);
+    // It was made a park until 2026-12-28. No programme asked for one, so it is land the person has still to decide on.
+    const own = site('suburb')().fab.remnants.filter((x) => x.could);
+    expect(own.length).toBeGreaterThan(0);
+    for (const x of own) expect(x.use).toBeUndefined();
   }, 90_000);
 });

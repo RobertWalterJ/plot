@@ -479,6 +479,8 @@ interface Store {
   setBlockMix: (id: string, mix: BlockMix | null) => void;
   /** Makes a lot a park block, which counts as parkland conveyed. */
   parkFromLot: (id: string) => void;
+  /** Leftover land Plot suggests as a small park becomes one, on the block list. */
+  parkFromPiece: (index: number) => void;
   startPlacingBlock: (what: { item: string } | { block: string } | { lid: string } | { star: BlockUse }) => void;
   /** Low impact development the person puts on the plan (SPEC 19.7). */
   addLid: (f: Omit<LidItem, 'id'>) => void;
@@ -1133,6 +1135,13 @@ export const useStore = create<Store>((set, get) => ({
     const item = { id: newId('b'), use: 'park' as const, count: 1, area: Math.round(lot.area) };
     set({ selection: {} });
     get().run('Lot to parkette', { brief: [...doc.brief, item], planned: [...doc.planned, { id: newId('b'), item: item.id, use: 'park', ring: lot.polygon.outer }] }, `lot-park:${newId('k')}`);
+  },
+  parkFromPiece: (index) => {
+    const { doc, sub } = get(), piece = sub.fabric?.remnants[index];
+    if (!piece || piece.use || !piece.could) return;
+    const item = { id: newId('b'), use: 'park' as const, count: 1, area: Math.round(polygonArea(piece.polygon)) };
+    set({ selection: {} });
+    get().run('Leftover land to park', { brief: [...doc.brief, item], planned: [...doc.planned, { id: newId('b'), item: item.id, use: 'park', ring: piece.polygon.outer }] }, `piece-park:${newId('k')}`);
   },
   addLid: (f) => get().patchGrading('Add LID', { lid: [...get().doc.grading.lid, { ...f, id: newId('l') }] }, `lid-add:${newId('k')}`),
   updateLid: (id, patch) => get().patchGrading('LID', { lid: get().doc.grading.lid.map((f) => (f.id === id ? { ...f, ...patch } : f)) }, `lid:${id}:${Object.keys(patch)[0]}`),

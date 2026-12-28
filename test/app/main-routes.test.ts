@@ -96,14 +96,18 @@ describe('a main street chosen among several', () => {
     expect(r.streets.reduce((t, s) => t + lineLength(s.points), 0)).toBeGreaterThan(1500);
   });
   it('accounts for all of the site, with nothing in two classes', () => {
-    const a = landAccount(fabric), sum = Object.values(a).reduce((t, v) => t + v, 0) + totalArea(roads.row);
+    const a = landAccount(fabric), { suggested, ...classes } = a, sum = Object.values(classes).reduce((t, v) => t + v, 0) + totalArea(roads.row);
     expect(Math.abs(sum - polygonArea(polygon(SITE)))).toBeLessThan(200);
+    // What could be a park or walkway is part of the land with no use yet, not a class of its own.
+    expect(suggested).toBeLessThanOrEqual(a.unresolved);
     expect(a.kept).toBeGreaterThan(polygonArea(KEPT) - 1);
     expect(a.unresolved + a.pending).toBeGreaterThan(5000);
   });
-  it('makes a park of a leftover piece only while it is small', () => {
+  it('suggests a park on a leftover piece only while it is small, and never makes one', () => {
     const own = fabric.remnants.filter((x) => x.reason === LEFTOVER_PARK_BLOCK), large = fabric.remnants.filter((x) => x.reason === LARGE_LEFTOVER);
     for (const x of own) expect(polygonArea(x.polygon)).toBeLessThanOrEqual(4 * 36 ** 2);
+    for (const x of fabric.remnants.filter((x) => x.could)) expect(x.use).toBeUndefined();
+    expect(landAccount(fabric).suggested).toBeCloseTo(fabric.remnants.filter((x) => x.could).reduce((s, x) => s + polygonArea(x.polygon), 0), 3);
     for (const x of large) expect(x.use).toBeUndefined();
     expect(large.length).toBeGreaterThan(0);
   });

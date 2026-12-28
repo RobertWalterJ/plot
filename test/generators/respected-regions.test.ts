@@ -127,9 +127,9 @@ describe('park access (SPEC 22.1)', () => {
     expect(v[0]!.delta).toBeLessThan(0);
   });
 
-  it('never labels land with no public access a park in the lot fabric', () => {
+  it('never suggests a park on land with no public access', () => {
     const all = [...plain.remnants];
-    for (const r of all) if (r.use === 'park') expect(parkAccess(r.polygon, roads.row, all.filter((x) => x.use === 'walkway').map((x) => x.polygon), 20).via).not.toBe('none');
+    for (const r of all) if (r.could === 'park') expect(parkAccess(r.polygon, roads.row, all.filter((x) => x.could === 'walkway').map((x) => x.polygon), 20).via).not.toBe('none');
     expect(NO_PUBLIC_ACCESS).toMatch(/no public access/);
   });
 });

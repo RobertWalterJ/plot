@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { centroid, closestOnSegment, difference, intersection, polygon, polygonArea, pointInPolygon, pt, rect, totalArea, type Polygon, type Pt } from '../../src/geometry/index.ts';
 import { curvedStreets } from '../../src/app/pattern.ts';
 import { bindingFor, centrelinesOf, defaultPresetIds, migrateDoc, type Doc } from '../../src/app/docmodel.ts';
+import type { PlannedBlock } from '../../src/app/brief.ts';
 import { DEFAULTS } from '../../src/app/defaults.ts';
 import { loadCombined, roadClasses } from '../../src/app/rulesets.ts';
 import { computeFabric, computeRoads, noCornerLand } from '../../src/app/subdivide.ts';
@@ -79,9 +80,15 @@ describe('a neighbourhood keeps what was decided for it', () => {
 
 describe('a fixed block out of step with what is across the main street', () => {
   const first = propose(base()), park = first.planned[0]!;
+  // Since 2026-12-28 a fixed block may also be offered the thin land beside it (SPEC 6.23): a suggestion of another kind,
+  // which only adds to the block. These tests are about the move along the main street, so they ask for that one.
+  const move = (b: PlannedBlock) => (/main street/.test(b.offer?.why ?? '') ? b.offer : undefined);
+  const addsOnly = (b: PlannedBlock) => { if (b.offer && !move(b)) { expect(totalArea(difference([polygon([...b.ring])], [polygon([...b.offer.ring])]))).toBeLessThan(0.1); expect(b.offer.ring.length).toBeLessThanOrEqual(b.ring.length + 6); } };
   it('is left where it is, and a better place is offered in the same shape', () => {
     expect(park.ring).toEqual(PARK);
-    expect(first.notes.join(' ')).toMatch(/Needs a decision: Plot suggests a change to one fixed block \(Park\)/);
+    expect(first.notes.join(' ')).toMatch(/Needs a decision: Plot suggests a change to .*fixed blocks? \(Park[,)]/);
+    expect(move(park)).toBeDefined();
+    first.planned.forEach(addsOnly);
     const to = park.offer!.ring, by = pt(to[0]!.x - PARK[0]!.x, to[0]!.y - PARK[0]!.y);
     to.forEach((q, i) => { expect(q.x - PARK[i]!.x).toBeCloseTo(by.x, 6); expect(q.y - PARK[i]!.y).toBeCloseTo(by.y, 6); });
     expect(Math.hypot(by.x, by.y)).toBeLessThanOrEqual(36);
@@ -92,7 +99,8 @@ describe('a fixed block out of step with what is across the main street', () => 
   it('is not offered the move again once it is there', () => {
     const r = propose(base({ ring: park.offer!.ring }));
     expect(r.planned[0]!.ring).toEqual(park.offer!.ring);
-    expect(r.planned[0]!.offer).toBeUndefined();
+    expect(move(r.planned[0]!)).toBeUndefined();
+    r.planned.forEach(addsOnly);
   }, 60_000);
   it('says what the move would cost where a rear lane would go', () => {
     const d = base({ ring: quad(75, 215, 130, 285) }), laned: Doc = { ...d, principles: { ...d.principles, lanes: { ...d.principles.lanes, on: true } } }, offer = propose(laned).planned[0]!.offer!;
@@ -102,7 +110,10 @@ describe('a fixed block out of step with what is across the main street', () => 
     expect(park.offer!.cost).toBeUndefined();
   }, 60_000);
   it('is not offered one where the person has not fixed its shape', () => {
-    expect(propose(base({ hold: [] })).planned.every((b) => !b.offer)).toBe(true);
+    const r = propose(base({ hold: [] })).planned;
+    expect(r.find((b) => b.id === 'p')!.offer).toBeUndefined();
+    expect(r.some(move)).toBe(false);
+    r.forEach(addsOnly);
   }, 60_000);
 });
 

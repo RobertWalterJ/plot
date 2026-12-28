@@ -290,7 +290,7 @@ export interface PlacedBrief {
 
 export interface FabricResult {
   lots: PlacedLot[];
-  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** The placed block of the brief this is. */ planned?: string; /** Natural land the person or a hazard keeps. */ kept?: true }[];
+  remnants: { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** What a leftover piece could become if the person says so. */ could?: 'park' | 'landscape' | 'walkway'; /** The placed block of the brief this is. */ planned?: string; /** Natural land the person or a hazard keeps. */ kept?: true }[];
   /** Blocks placed for the brief: what each holds, and the layout of a mixed use block. */
   placed?: PlacedBrief[];
   /** Live-work units in main street rows: the lot, the work space's floor area (m2) and the part of the house it takes. */
@@ -641,7 +641,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   if (asked.size && q.typologies.length) for (const j of [...lotJobs].sort((a, b) => polygonArea(a.polygon) - polygonArea(b.polygon))) {
     if (!beside(j.polygon).some((x) => polygonArea(j.polygon) <= asked.get(x)! * BLOCK_SEARCH.over)) continue;
     const t: LotResult = yield* lotSteps({ ...lotInput([j]), startNumber: 1 });
-    const poor = t.remnants.some((r) => !r.use || r.reason === OPEN_SPACE_CANDIDATE) || t.lots.some((l) => l.status === 'action' || l.review);
+    const poor = t.remnants.some((r) => (!r.use && !r.could) || r.reason === OPEN_SPACE_CANDIDATE) || t.lots.some((l) => l.status === 'action' || l.review);
     if ((!t.lots.length || (poor && t.lots.length < FEW_LOTS)) && joinBlock(j.polygon, 1 + BLOCK_SEARCH.over, BLOCK_WHOLE)) lotJobs = lotJobs.filter((x) => x !== j);
   }
 
@@ -783,7 +783,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // across a lattice gap if need be, so no piece is left without frontage (SPEC 7.3). A hairline changes no
   // frontage, depth or shape rule.
   for (const r of [...remnants]) {
-    if (r.use || r.reason === FUTURE_BLOCK) continue;
+    if (r.use || r.could || r.reason === FUTURE_BLOCK) continue;
     if (polygonArea(r.polygon) >= RESERVED_SPECK && offset([r.polygon], -RESERVED_HAIRLINE).length) continue;
     const grown = offset([r.polygon], RESERVED_HAIRLINE);
     const homes: { poly: Polygon; lot?: (typeof lots)[number]; set: (p: Polygon) => void; touch: number }[] = [
@@ -822,7 +822,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // Leftover land beside a conservation block (the cluster style's open space) joins it: no block is held out of the
   // lots without a public use (SPEC 7.3 item 5), and next to conservation land the piece is more of it.
   for (const r of [...remnants]) {
-    if (r.use || r.kind !== 'block') continue;
+    if (r.use || r.could || r.kind !== 'block') continue;
     const grown = offset([r.polygon], RESERVED_HAIRLINE);
     // Not land a person keeps open: its outline is theirs, and developable land left without lots beside it is still
     // developable land left without lots, not more land kept open.
@@ -843,7 +843,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // Land no lot could be cut from beside a block placed for the brief joins that block, along the longest line they
   // share, while the block stays one plain shape and near the size asked for: a strip beside the apartments is more of
   // the apartment block, not land left over (SPEC Phase 17).
-  for (const r of [...remnants].filter((x) => !x.planned && (!x.use || x.reason === OPEN_SPACE_CANDIDATE)).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon))) {
+  for (const r of [...remnants].filter((x) => !x.planned && ((!x.use && !x.could) || x.reason === OPEN_SPACE_CANDIDATE)).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon))) {
     if (joinBlock(r.polygon, 1 + BLOCK_TAKES) || joinBlock(r.polygon, 1 + BLOCK_ODD, BLOCK_LEG, true)) remnants.splice(remnants.indexOf(r), 1);
   }
   /** Where the public walkways across the blocks end at a placed block. */
@@ -894,7 +894,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // A block whose shape is fixed takes in nothing. What it would have taken is suggested.
   const takeIn = remnants.filter((x) => x.planned && heldNow.get(x.planned) === 'shape').flatMap((x) => {
     let whole = x.polygon;
-    const first = polygonArea(whole), spare = remnants.filter((r) => !r.planned && r !== x && (!r.use || r.reason === OPEN_SPACE_CANDIDATE)).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon));
+    const first = polygonArea(whole), spare = remnants.filter((r) => !r.planned && r !== x && ((!r.use && !r.could) || r.reason === OPEN_SPACE_CANDIDATE)).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon));
     for (const r of spare) {
       if (totalArea(intersection(offset([r.polygon], RESERVED_HAIRLINE), [whole])) / RESERVED_HAIRLINE < DEFAULT_VALIDITY_PARAMS.minEdge) continue;
       const u = bridged(whole, r.polygon, othersOf(whole, r.polygon)), next = u[0];

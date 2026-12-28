@@ -114,12 +114,30 @@ One 22 ha synthetic site, curvilinear, the same block programme. Lots cut by Plo
 - Of 112 invented fixed blocks on a second site, 111 have no street over them and 91 have no poor junctions. The one with a street over it is offered another shape.
 - A block of 0.5 ha asked for as mixed use is now 0.5 ha. It was 0.56 to 0.78 ha. Asked for at a corner, shops get one.
 
+### Streets, blocks and rows fitted to one another (built 2026-12-28, SPEC 6.23)
+
+The strips, the land beside fixed blocks, the blocks too deep for two rows and the thin land along lanes had one cause: nothing looked at the streets on both sides of the same land together. One step now does, in every style but the cluster. On eight invented plans, seven have more lots, seven have more land in lots, seven have less street, and none has a poor junction. The table is in SPEC 6.23. Of 112 invented fixed blocks, none has a street over it (one had) and 14 have a poor junction (21 had).
+
 | Open | Next |
 |---|---|
-| Land about 12 m deep between a fixed block and the street beside it has no use. | Offer it to the block, or move the street. |
-| With rear lanes on, a bent fixed street leaves thin pieces and streets that meet badly. | Space the lanes from the fixed street. |
-| Two large street blocks beside fixed crossing streets are deeper than two rows, and the lot cutter puts open space in the middle of one. | Divide them with a street. |
-| A long strip of kept land, and lots taking most of the time. | As above. |
+| A fixed street and block, curvilinear: 0.40 ha undecided, where 0.20 ha was. Rows south of the block do not fit the land left there. | Fit the rows to the block, or offer the block that land. |
+| Wide site: a band 20 m deep stays north of the kept land, and some lots beside the pond are poor shapes. | The band needs the confirmed way in to move about 12 to 14 m: the person's decision. Say so on the plan. |
+| Strip beside kept land at a corner, 0.32 ha | One row of lots does not fit there. A street edge or a path beside the kept land may. |
+| Thin strip between a walkway and lots, rear lanes on | Look at how lanes are set in a block |
+| A 12.7 ha site with a fixed street, a fixed block and rear lanes: 0.46 ha undecided, and two streets that run together at a sharp point | Find out why the first layout draws the point, before fitting |
+| A street that mends a junction but takes land from the rows is not moved | Show it as a choice |
+
+**What the tests hold.** Three kinds, changed for different reasons only.
+
+| Kind | Examples | May change when |
+|---|---|---|
+| Geometry that is always true | No lot overlaps another or a street; land adds up; fixed streets and blocks stay to the point; no street over a fixed block; a suggestion never applies itself | Never |
+| Quality of the plan | Land without a use, poor junctions, lot shape, land in streets, on the reference plans | The new plan is better on the housing mix, usable land and quality together, and the reason is written down |
+| What one site happens to give | Lot counts, which corner a block takes, how many suggestions it gets | The plan changed for a stated reason |
+
+This round changed no limit of the first two kinds. Tests that read a leftover's use now read what it could be, and tests on moving a block along a main street now name that suggestion, because a block may be offered the thin land beside it as well.
+
+**What Plot turns into another use by itself.** Leftover land became small parks, parkettes, walkways and landscape, and counted as parkland and on the draft plan. It no longer does. What remains, on purpose: corner points under 30 m2 by a fixed block become landscape; strips behind lots join the open land they touch, never land a person fixed; leftover land joins a block Plot placed, within the size asked for; and the cluster style, where chosen, makes its own open space.
 
 **Where the time goes** (profile of one 22 ha plan, streets and lots, 58 s with other work running):
 
@@ -129,7 +147,7 @@ One 22 ha synthetic site, curvilinear, the same block programme. Lots cut by Plo
 | Of which cutting lots again to use what is left over | 26% |
 | Streets | 23% |
 
-Polygon clipping is about 17% of the whole, and clearing memory 14%. No single function is worth rewriting: one that looked wasteful was changed as a trial and saved nothing. Each street block is divided without the others, so the savings are in sharing blocks among workers, keeping the lots of blocks that did not change, and cutting real lots only for the few best street layouts. An estimate is labelled as one until its lots are cut.
+Polygon clipping is about 17% of the whole, and clearing memory 14%. No single function is worth rewriting: one that looked wasteful was changed as a trial and saved nothing. Each street block is divided on its own, but starts from the count of house kinds left by the blocks before it (see Speed), so blocks can share work among processors only for part of it.
 
 ### Estimates that feed the layout
 
@@ -199,5 +217,16 @@ From an independent review in December 2026, read against the current app. Done 
 No function is to be removed to make room for these.
 
 ## Speed
+
+Three different times, measured with four plans running at once on a four-core machine (22 ha, before and after 2026-12-28, plans identical):
+
+| | Before | Now |
+|---|---|---|
+| Streets, eight plans | 8 to 128 s | 4 to 46 s |
+| Lots, eight plans | 31 to 251 s | 25 to 188 s |
+| Nothing changed, lots taken from the store (11 ha) | 0.3 s | 0.3 s |
+
+- The gain is from work done once: a street's rounded line and what it meets, a street layout already scored, and rules that do not apply.
+- **An edit still costs too much.** A block's lots depend on the running count of house kinds in the blocks before it, so a change in one block cuts every later block again. With one block of six changed on an 11 ha site, two others that had not changed were cut again, in 11 s. The way out is to give each block its share of the mix before any lot is cut. Then an edit cuts one block, and blocks can be cut side by side. It changes every plan a little, so it is a decision, not a speedup. Letting each block balance its own mix with no share given missed the site mix on 5 of 11 sites (SPEC, Phase 14).
 
 A test that runs past its time limit is given more time only when what it checks is correct. The time itself stays recorded: about 2.5 to 3.5 minutes for a whole 60 ha site, 15 to 20 seconds for a 12 ha quarter of it.

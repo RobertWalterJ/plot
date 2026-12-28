@@ -53,6 +53,13 @@ function asNumber(v: Value, ruleId: string): number {
  * serve many rules. The last override layer that sets the rule wins.
  */
 export function resolve(loaded: LoadedRuleset, ruleId: string, context: Scope = {}, opts: ResolveOptions = {}): Requirement {
+  const found = requirementOf(loaded, ruleId, context, opts);
+  if (!found) throw new RuleNotApplicable(ruleId, context);
+  return found;
+}
+
+/** The requirement, or null where no case of the rule applies. An error is not made for that: lots ask it thousands of times. */
+function requirementOf(loaded: LoadedRuleset, ruleId: string, context: Scope, opts: ResolveOptions): Requirement | null {
   const entry = loaded.rules.get(ruleId);
   if (!entry) throw new Error(`Unknown rule '${ruleId}'`);
   const { rule } = entry;
@@ -79,7 +86,7 @@ export function resolve(loaded: LoadedRuleset, ruleId: string, context: Scope = 
     const raw = c.value !== undefined ? c.value : asNumber(entry.cases![i]!.expr!.run(scope), ruleId);
     return { ...base, value: round(raw, rule.rounding), citation: c.citation ?? rule.citation, ...(c.status ? { status: c.status } : {}), caseIndex: i };
   }
-  throw new RuleNotApplicable(ruleId, context);
+  return null;
 }
 
 /**
@@ -88,10 +95,5 @@ export function resolve(loaded: LoadedRuleset, ruleId: string, context: Scope = 
  * parallel spaces). Null means "no limit", not "zero".
  */
 export function resolveIfApplicable(loaded: LoadedRuleset, ruleId: string, context: Scope = {}, opts: ResolveOptions = {}): Requirement | null {
-  try {
-    return resolve(loaded, ruleId, context, opts);
-  } catch (err) {
-    if (err instanceof RuleNotApplicable) return null;
-    throw err;
-  }
+  return requirementOf(loaded, ruleId, context, opts);
 }

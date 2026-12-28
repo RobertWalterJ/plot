@@ -1468,6 +1468,43 @@ try {
       check(errs.length === 0, `no console errors on the L-shaped site ${errs.join(' | ')}`);
       await ctx.close();
     }
+    // A street and a block the person fixed, with rear lanes on: both stay as they are through to the lots, no street runs
+    // over the block, a change to it is only suggested, and leftover land becomes a park only when the person says so.
+    {
+      const main = { id: 'fm', points: [{ x: 190, y: 0 }, { x: 190, y: 110 }, { x: 260, y: 190 }, { x: 400, y: 215 }], roadClass: 'major-local', corner: 90, keep: true };
+      const flats = [{ x: 60, y: 130 }, { x: 140, y: 130 }, { x: 140, y: 190 }, { x: 60, y: 190 }];
+      const { ctx, pg, errs } = await withProject([{ id: 'a0', at: main.points[0], externalClass: 'collector', movement: 'full' }, { id: 'a1', at: main.points[3], externalClass: 'collector', movement: 'full' }], {
+        boundary: [[0, 0], [400, 0], [400, 290], [300, 320], [0, 320]].map(([x, y]) => ({ x, y })), streets: [main],
+        brief: [{ id: 'i1', use: 'apartment', count: 1, area: 4800 }, { id: 'i2', use: 'park', count: 1, area: 4000 }],
+        planned: [{ id: 'p1', item: 'i1', use: 'apartment', ring: flats, keep: true }],
+      });
+      const saved = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project') ?? '{}').doc);
+      const settled = async () => { await pg.waitForTimeout(500); await pg.waitForFunction(() => { const s = document.querySelector('[data-testid="results-strip"]'); return s?.getAttribute('data-stale') === '0' && s?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 120000 }); };
+      await openMore(pg, 'layout-advanced');
+      await pg.getByTestId('pr-lanes').check();
+      await settled();
+      await pg.getByTestId('curves-propose').click();
+      await pg.waitForFunction(() => (JSON.parse(localStorage.getItem('plot:project') ?? '{}').doc?.streets ?? []).length > 2, null, { timeout: 90000 });
+      await settled();
+      const doc = await saved(), kept = doc.planned.find((b) => b.id === 'p1'), n = Number(await pg.getByTestId('strip-lots').textContent());
+      check(JSON.stringify(doc.streets.find((s) => s.keep)?.points) === JSON.stringify(main.points) && JSON.stringify(kept.ring) === JSON.stringify(flats), 'a fixed street and a fixed block stay to the point, with rear lanes on');
+      check(n > 80, `and the land round them gets streets and lots (${n})`);
+      const into = doc.streets.flatMap((s) => s.points.slice(1).flatMap((q, i) => Array.from({ length: 41 }, (_, k) => ({ x: s.points[i].x + ((q.x - s.points[i].x) * k) / 40, y: s.points[i].y + ((q.y - s.points[i].y) * k) / 40 })))).filter((q) => q.x > 60.1 && q.x < 139.9 && q.y > 130.1 && q.y < 189.9);
+      check(into.length === 0, 'no street runs over the fixed block');
+      if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${SHOTS}/fixed-with-lanes.png` });
+      const parks = doc.planned.filter((b) => b.use === 'park').length;
+      await pg.getByTestId('step-4').click();
+      await pg.locator('li', { hasText: 'It could be a parkette' }).first().locator('button').first().click();
+      check(parks === 1 && (await pg.getByTestId('piece-to-park').count()) === 1, 'a leftover tip is no park until the person makes it one: only the park asked for is on the list');
+      await pg.getByTestId('piece-to-park').click();
+      await settled();
+      check((await saved()).planned.filter((b) => b.use === 'park').length === 2, 'and one press makes it a park on the block list');
+      await pg.keyboard.press('Control+z');
+      await settled();
+      check((await saved()).planned.filter((b) => b.use === 'park').length === 1, 'which undo takes back');
+      check(errs.length === 0, `no console errors round fixed items ${errs.join(' | ')}`);
+      await ctx.close();
+    }
     // A 19 ha site: Plot places its parks, pond and centre, and moving the centre moves the plan with it.
     {
       const access = [{ id: 'a1', at: { x: 0, y: 200 }, externalClass: 'collector', movement: 'full' }, { id: 'a2', at: { x: 480, y: 200 }, externalClass: 'collector', movement: 'full' }];

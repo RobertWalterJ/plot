@@ -35,14 +35,15 @@ export function backFromEnd(points: readonly Pt[], back: number, end: 'start' | 
 
 /** Distance from a point to the nearest edge of a ring. */
 export function distanceToRing(p: Pt, ring: readonly Pt[]): number {
-  let best = Infinity;
+  let best = Infinity, x = Infinity, y = 0;
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
     const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
     const t = l2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
-    best = Math.min(best, Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy)));
+    const u = p.x - (a.x + t * dx), v = p.y - (a.y + t * dy), q = u * u + v * v;
+    if (q < best) { best = q; x = u; y = v; }
   }
-  return best;
+  return Math.hypot(x, y);
 }
 
 /** A street line is rounded where it turns by at least this much (degrees). */

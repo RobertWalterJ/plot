@@ -244,7 +244,7 @@ export interface MixRow {
 /** What a block of land that is not lots is for. */
 export type LandUse = 'park' | 'walkway' | 'landscape' | 'conservation' | 'commercial' | 'mixed_use' | 'apartment' | 'stacked_townhouse' | 'back_to_back_townhouse' | 'condo_townhouse' | 'school' | 'civic' | 'stormwater' | 'future' | 'undecided';
 
-export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** The placed block of the brief this is, by id. */ planned?: string; /** Natural land the person or a hazard keeps, not made by a layout style. */ kept?: true }
+export interface Remnant { polygon: Polygon; reason: string; kind?: 'block' | 'remnant'; use?: LandUse; /** What a leftover piece with no use could become, for the person to accept or not (SPEC 7.3). It counts as nothing until they do. */ could?: 'park' | 'landscape' | 'walkway'; /** The placed block of the brief this is, by id. */ planned?: string; /** Natural land the person or a hazard keeps, not made by a layout style. */ kept?: true }
 
 /**
  * When a leftover block counts as a deliberate park or walkway block. Generator parameters (design judgement),
@@ -408,14 +408,14 @@ export { LARGE_LEFTOVER, UNREACHED, UNREACHED_LAND };
 /** A leftover block that fronts a street but holds no legal lot: shown to the person as an open space candidate. */
 /** The largest leftover piece Plot makes a park of by itself, in square lot depths: two rows of lots deep and as wide. */
 const LEFTOVER_PARK = 4;
-export const LEFTOVER_PARK_BLOCK = 'Park block: open to a street and wide enough to use.', LEFTOVER_WALKWAY = 'Walkway block joining two streets.';
-export const OPEN_SPACE_CANDIDATE = 'Open space candidate: fronts a street, but Plot found no lot here that passes the loaded rules. Use as park, landscape or walkway, or change the street layout.';
+export const LEFTOVER_PARK_BLOCK = 'No use yet. It is open to a street and wide enough for a small park, if you want one here.', LEFTOVER_WALKWAY = 'No use yet. It joins two streets and is wide enough for a walkway, if you want one here.';
+export const OPEN_SPACE_CANDIDATE = 'No use yet. It fronts a street, but Plot found no lot here that passes the loaded rules. Change the street layout, or give it a use.';
 export const BEHIND_LOTS = 'Land behind the lots, along the edge of the lot block: it joins the open space block beside it.';
 export const PENDING = 'Still working: street land with room for a lot, not yet searched for one.';
 export const DEEP_REVIEW = 'Runs past the maximum depth to take land behind the lots beside it: check its shape and size.';
 export const NO_HOUSE_REVIEW = 'No house plan fits inside its yards: change its lines, its type, or join it to a lot beside it.';
 export const JOINED_REVIEW = 'Took in street land beside it that no lot could be cut from, so no land is left over: check its shape and size.';
-export const PARKETTE = 'Parkette: the tip of a block where two streets converge, too narrow for a lot. Its streets meet at a point, so the lots beside it are through lots fenced along one street.';
+export const PARKETTE = 'No use yet: the tip of a block where two streets converge, too narrow for a lot. It could be a parkette. Its streets meet at a point, so the lots beside it are through lots fenced along one street.';
 export const UNRESOLVED = 'Unresolved: fronts a street with room for a lot, but Plot found none that passes the loaded rules. One may still exist. Change the street layout or cut it by hand.';
 export const NO_PUBLIC_ACCESS = 'Block: wide enough for a park, but no public access (no frontage on a public street and no public walkway block to one).';
 export const FUTURE_BLOCK = 'Block held for future development: fronts a public street but is too short or irregular for a lot.';
@@ -3211,12 +3211,14 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   // without lots, and a park of that size is the person's decision, not a way to finish the plan. Said once the lots are
   // cut, so it changes no lot.
   remnants.forEach((r, i) => { if (r.reason === LEFTOVER_PARK_BLOCK && polygonArea(r.polygon) > LEFTOVER_PARK * targetDepth ** 2) remnants[i] = { polygon: r.polygon, kind: 'remnant', reason: LARGE_LEFTOVER }; });
+  // Nor does Plot give any leftover piece a use by itself: it says what the piece could be, and the person decides.
+  remnants.forEach((r, i) => { if (r.use === 'park' || r.use === 'walkway' || r.use === 'landscape') { const { use, ...rest } = r; remnants[i] = { ...rest, could: use }; } });
   const unresolved = remnants.filter((r) => r.reason === UNRESOLVED || HONEST.includes(r.reason)).length;
   if (unresolved) notes.push(`${unresolved} piece(s) of land with room for a lot have no lot cut from them (shown as unresolved): change the street layout there, or cut them by hand.`);
-  const backLand = remnants.filter((r) => !r.use && r.reason !== UNRESOLVED && !HONEST.includes(r.reason) && r.reason !== BEHIND_LOTS).length;
-  const open = remnants.filter((r) => r.use === 'park' || r.use === 'walkway').length;
-  if (open) notes.push(`${open} park or walkway block(s) laid out on leftover land.`);
-  if (candidates) notes.push(`${candidates} block(s) front a street but Plot found no lot in them that passes the loaded rules: open space candidates. Use them as park or landscape, or change the street layout.`);
+  const backLand = remnants.filter((r) => !r.use && !r.could && r.reason !== UNRESOLVED && !HONEST.includes(r.reason) && r.reason !== BEHIND_LOTS).length;
+  const open = remnants.filter((r) => r.could && r.reason !== OPEN_SPACE_CANDIDATE).length;
+  if (open) notes.push(`${open} leftover piece(s) could be a small park, parkette or walkway. They have no use until you give them one.`);
+  if (candidates) notes.push(`${candidates} block(s) front a street but Plot found no lot in them that passes the loaded rules: they have no use yet. Change the street layout, or give them one.`);
   if (backLand) notes.push(`${backLand} block(s) without street frontage or a legal lot: assign them as park, walkway or a future development block.`);
   if (dropped) notes.push(`${dropped} lot(s) left out where a run could not hold one more legal lot; the lots along those runs are wider instead.`);
 

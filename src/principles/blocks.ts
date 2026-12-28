@@ -96,6 +96,8 @@ export const BLOCK_SEARCH = {
   flex: 0.25,
   /** Metres of distance it is worth to a shops block to stand at a corner, on two streets, not in the middle of a row. */
   corner: 60,
+  /** The same on a main street, where a front in the middle of a row does as well: it only settles a tie. */
+  cornerMain: 15,
   /** Metres of distance a block twice the area asked is worth, and in proportion. */
   off: 200,
   /** Metres of distance a front this many times longer or shorter than the depth is worth. */
@@ -312,7 +314,7 @@ const idle = (fits: readonly number[] | undefined, depth: number) => (fits?.leng
 const cheapCost = (ask: BlockAsk, away: (m: Pt) => number, c: Candidate) => away(middle(c.polygon)) + (ask.depth ? 0 : BLOCK_SEARCH.stretch) * Math.abs(Math.log(c.front / c.depth)) + BLOCK_SEARCH.idle * Math.max(0, idle(ask.fits, c.depth)) + offTarget(ask, polygonArea(c.polygon));
 
 /** What a shops block gives up in the middle of a row, where one street passes it, unless the person said where it goes. */
-const midRow = (at: BlockSite, ask: BlockAsk, p: Polygon) => (ask.depth && !ask.at && streetFront(at, p).streets < 2 ? BLOCK_SEARCH.corner : 0);
+const midRow = (at: BlockSite, ask: BlockAsk, p: Polygon) => (ask.depth && !ask.at && streetFront(at, p).streets < 2 ? (streetFront({ streets: at.streets.filter((s) => s.main) }, p).streets ? BLOCK_SEARCH.cornerMain : BLOCK_SEARCH.corner) : 0);
 
 /** The best place for a block, or null. Places as dear as `limit` are not looked at. */
 function bestPlace(at: BlockSite, free: readonly Polygon[], ask: BlockAsk, away: (m: Pt) => number, limit = Infinity): Place | null {

@@ -65,13 +65,13 @@ describe('irregular sites', () => {
 
   it('leaves no land out of the lots but park and walkway blocks, lots growing past the maximum depth to take it (SPEC 7.3)', () => {
     // Leftover land goes to the lots beside it, each taking what lies between its side lot lines carried on, even past
-    // the 40 m maximum depth: a larger regular lot beats a leftover piece. Only a block with a public use is left.
-    for (const r of res.remnants.filter((x) => x.use)) expect(frontageOn(r.polygon, roads.row) >= DEFAULT_OPEN_SPACE_PARAMS.accessWidth).toBe(true);
+    // the 40 m maximum depth: a larger regular lot beats a leftover piece. Only a block a public use would suit is left. It is given none: that is the person's decision (2026-12-28).
+    for (const r of res.remnants.filter((x) => x.could)) expect(frontageOn(r.polygon, roads.row) >= DEFAULT_OPEN_SPACE_PARAMS.accessWidth).toBe(true);
     // Land left out is shown red, never called a park. 7,225 m² since Step 0 (docs/proposals/step0-review-process.md):
     // unresolved street land the cutter cannot divide, and the tip of the block where two streets meet at an acute
     // angle. Held here as a ratchet; 300 m² is still the target (decision.md, Steps 1 and 6).
     const large = res.remnants.filter((x) => x.reason === LARGE_LEFTOVER);
-    expect(totalArea(res.remnants.filter((x) => !x.use && !large.includes(x)).map((x) => x.polygon))).toBeLessThan(7_300);
+    expect(totalArea(res.remnants.filter((x) => !x.could && !large.includes(x)).map((x) => x.polygon))).toBeLessThan(7_300);
     // One 6,821 m² piece Plot made a park of by itself until 2026-12-27 is now said to be land without lots (SPEC 6.21). The lots are the same.
     expect(totalArea(large.map((x) => x.polygon))).toBeLessThan(6_900);
     // Some lots run past the 40 m maximum depth to take leftover land, none past the depth grace.

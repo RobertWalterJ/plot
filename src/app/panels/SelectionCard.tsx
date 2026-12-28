@@ -137,7 +137,7 @@ export function SelectionCard() {
               {placed && placed.floor > 0 && <><dt>Shop floor</dt><dd>{Math.round(placed.floor)} m{'\u00b2'}</dd></>}
               {placed && placed.students > 0 && <><dt>Students</dt><dd>{placed.students}</dd></>}
             </dl>
-            {!placed && editable(remnant!) && <><p className="small" data-testid="card-cause">{remnant!.reason}</p><LotActions of={{ piece: selection.remnant! }} /></>}
+            {!placed && editable(remnant!) && <><p className="small" data-testid="card-cause">{remnant!.reason}</p>{(remnant!.could === 'park' || remnant!.could === 'landscape') && <div className="row"><button onClick={() => useStore.getState().parkFromPiece(selection.remnant!)} data-testid="piece-to-park">Make it a park</button><span className="muted small">It then counts as a park on the block list.</span></div>}<LotActions of={{ piece: selection.remnant! }} /></>}
             {placed?.estimated && <p className="muted small">{placed.plan || placed.town || placed.shops || placed.flats ? 'Worked out from the block layout.' : 'Estimated from the block size.'} Enter your own figures in the block list.</p>}
             {placed?.town && (
               <div data-testid="card-town">

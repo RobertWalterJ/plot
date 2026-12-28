@@ -28,7 +28,7 @@ import { fillet, filletPolyline, leastSampledRadius, sampleAlignment } from '../
 import { circlePolygon } from '../generators/roads/ends.ts';
 import type { Centreline } from '../generators/roads/index.ts';
 import {
-  add, alongLine, BOX_SLACK, boxDist, boxOfLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, LINED_UP, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, reseat, SEARCH, spinePlaced, unit,
+  add, alongLine, BOX_SLACK, boxDist, boxOfLine, bendSpacing, bindAll, courtEndOf, densify, junctionsOn, LINED_UP, collectorOffsets, crossesRing, distToLine, edgeDist, inside, Layout, longAxis, proposeCollector, layoutWithCollector, renumber, repair, reseat, SEARCH, roundedLine, spinePlaced, unit,
   type AccessPoint, type CurvilinearInput, type LinedSite, type Placed, type Proposal, type ClassSpec,
 } from './curvilinear.ts';
 import { accessGate, isEntry, NETWORK } from './boundary.ts';
@@ -1221,7 +1221,16 @@ export function proposeGridStyle(input: StreetLayoutInput): StreetLayout {
   const backs = !!input.clear?.length && site.holes.length > 0 && site.holes.length <= HIERARCHY.frames;
   const ways: GridWay[] = [...depths, d].flatMap((depth) => [{ depth }, ...(framed ? [{ depth, frame: true }] : []), ...(backs ? [{ depth, back: true }, { depth, back: true, frame: true }, { depth, back: true, frame: true, past: true }] : []), ...(typeof g.orientation === 'number' ? [] : [{ depth, along: 'low' as const }, { depth, along: 'high' as const }])]).flatMap((way): GridWay[] => (input.edgeLed ? [way, ...HIERARCHY.longer.map((block) => ({ ...way, block }))] : [way]));
   // Beside land kept open the rows seldom divide evenly, so frontage just past the even depths is graded (SPEC 6.16).
+  // Two ways of drawing the grid often come to the same streets.
+  const known = new Map<string, number>();
   const worth = (r: StreetLayout) => {
+    const key = r.centrelines.map((c) => `${c.roadClass}/${c.corner ?? 0}/${c.culDeSac ? 1 : 0}/${c.points.map((p) => `${p.x},${p.y}`).join(' ')}`).join('|'), had = known.get(key);
+    if (had !== undefined) return had;
+    const v = worthOf(r);
+    known.set(key, v);
+    return v;
+  };
+  const worthOf = (r: StreetLayout) => {
     const L = new Layout({ ...input, site });
     for (const c of r.centrelines) L.push(spinePlaced(c, { collector: c.roadClass === input.collector.roadClass ? input.collector : input.local, bulbRadius: input.bulbRadius }));
     // Streets that run into each other away from an intersection, or turn back on themselves, cost more than the lots they bring.
@@ -1263,7 +1272,7 @@ const shapes = new WeakMap<Centreline, Pt[]>();
 /** A street's line with its corners rounded, worked out once. */
 export function shapeOf(c: Centreline): Pt[] {
   let s = shapes.get(c);
-  if (!s) shapes.set(c, (s = filletPolyline([...c.points], c.corner ?? 0)));
+  if (!s) shapes.set(c, (s = roundedLine(c.points, c.corner ?? 0)));
   return s;
 }
 

@@ -1,6 +1,6 @@
 import { streetGrade, type StreetGround } from '../principles/streetGrade.ts';
 import { edgeOpenings, type EdgeChoice } from '../principles/siteEdges.ts';
-import { LAND_EDGE, landEdges, landEdgeUses, layBeside, pathBeside, streetBeside, type LandEdge, type LaidStreet } from '../principles/landEdges.ts';
+import { LAND_EDGE, edgeMix, landEdges, landEdgeUses, layBeside, pathBeside, streetBeside, type LandEdge, type LaidStreet } from '../principles/landEdges.ts';
 import { proposeGrid } from '../principles/streets.ts';
 import { solverAccess, openingsOf, refusedInUse } from './access.ts';
 import { alongLine, distToLine, proposeCrescents, servedShare, type ClassSpec } from '../principles/curvilinear.ts';
@@ -28,13 +28,14 @@ import { neighbourhoodAsks, neighbourhoodBrief, streetLoad, volumeLimit, VOLUMES
 import { housesLines } from './siteSides.ts';
 import { likelyOutlet } from './surroundings.ts';
 import { neighbourhoodRule } from '../principles/centres.ts';
-import { layoutFittingBlocks, type FittedLayout } from '../principles/fitBlocks.ts';
+import { FIT, layoutFittingBlocks, takingIn, type FittedLayout } from '../principles/fitBlocks.ts';
 import { BLOCK_LABELS, keepParking, plannedFrom, shopSupport, type BriefItem, type PlannedBlock } from './brief.ts';
 import { PPU_CATEGORY } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
 import { STREET_DEFAULTS } from '../principles/streetSection.ts';
 import { blocksBetween, OPEN_USES, type StreetedSite, type StreetLayoutInput } from '../principles/hierarchy.ts';
-import type { BlockAsk } from '../principles/blocks.ts';
+import { rangeOf, type BlockAsk, type PlacedBlock } from '../principles/blocks.ts';
+import { clearOfBlocks, landWithoutUse, reconcile, RECONCILE, type FitStreet } from '../principles/reconcile.ts';
 import type { Doc, LotMix, Principles, ReservedOpenSpace, Street } from './docmodel.ts';
 
 /**
@@ -268,6 +269,32 @@ function reachTheRest<T extends StreetLayout>(first: T, input: StreetLayoutInput
     notes: [...first.notes.filter((n) => !/^No room for /.test(n) || !(more.blocks ?? []).length), `The first streets left ${ha(before)} ha of developable land out of reach. Streets were added from the streets that face it, and ${ha(after)} ha is still out of reach.`, ...more.notes.filter((n) => /laid out as a grid|no way in|^No room for /.test(n))] };
 }
 
+/**
+ * The layout with its own streets and blocks fitted to one another (SPEC 6.23): the last step, after every way of laying
+ * streets out, so all of them share it.
+ */
+function fittedTogether<T extends StreetLayout & { blocks?: PlacedBlock[] }>(r: T, input: StreetLayoutInput, o: { fixed: readonly LaidStreet[]; fixedBlocks: readonly Polygon[]; shut: readonly Polygon[]; widthOf: (roadClass: string) => number; asks: readonly BlockAsk[]; pinned: readonly Pt[]; pinAll: boolean; sides: readonly LandEdge[] }): T {
+  if (!r.centrelines.length) return r;
+  const placed = r.blocks ?? [], own = r.centrelines.map((c, i) => ({ ...c, id: `S${i}`, width: o.widthOf(c.roadClass) }));
+  const got = reconcile({
+    site: input.site, shut: o.shut, lotDepth: input.lotDepth, maxLotDepth: input.maxLotDepth ?? input.lotDepth, pinned: o.pinned, pinAll: o.pinAll,
+    streets: [...o.fixed.map((s, i) => ({ id: `F${i}`, points: s.points, roadClass: s.roadClass, corner: s.corner ?? 0, width: s.width ?? o.widthOf(s.roadClass), fixed: true })), ...own.map((c) => (c.futureConnection ? { ...c, fixed: true } : c))],
+    blocks: [...o.fixedBlocks.map((polygon) => ({ polygon, fixed: true, least: 0, most: Infinity })), ...placed.map((b) => { const ask = o.asks.find((a) => a.item === b.item), area = polygonArea(b.polygon), range = ask ? rangeOf(ask) : { least: area, most: area }; return { polygon: b.polygon, least: Math.min(area, range.least), most: Math.max(area, range.most) }; })],
+    between: neighbourhoodRule('block.max').value, minAngle: input.minAngle ?? 0, local: input.local,
+    // Streets are held to their grade, and to each side of kept land the person asked for a street along.
+    held: (streets) => [
+      ...(input.ground ? [overGrade(streets.filter((s) => !s.fixed).map((s) => ({ shape: filletPolyline([...s.points], s.corner ?? 0), line: s })), input.ground)] : []),
+      ...(o.sides.length ? ((row) => o.sides.map((e) => 1 - edgeMix(e, row, [], []).street))(streets.flatMap((s) => bufferLine(filletPolyline([...s.points], s.corner ?? 0), s.width / 2))) : []),
+    ],
+  });
+  if (!got.changes.length) return r;
+  const from = new Map(own.map((c, i) => [c.id, r.centrelines[i]!]));
+  const centrelines = got.streets.filter((s) => !/^F\d/.test(s.id)).map((s): Centreline => { const was = from.get(s.id) ?? from.get(s.id.replace(/b+$/, '')); return was ? { ...was, points: [...s.points] } : { id: s.id, points: [...s.points], roadClass: s.roadClass }; });
+  const n = (kind: string) => got.changes.filter((c) => c.kind === kind).length, say = [[n('moved'), 'moved'], [n('removed'), 'left out'], [n('added'), 'added']].filter(([k]) => k).map(([k, t]) => `${k} ${t}`).join(', ');
+  return { ...r, centrelines: centrelines.map((c, i) => ({ ...c, id: String(i + 1) })), ...(r.blocks ? { blocks: placed.map((b, i) => ({ ...b, polygon: got.blocks[o.fixedBlocks.length + i]!.polygon })) } : {}),
+    notes: [...r.notes, `Plot adjusted stretches of its own streets (${say}) where the land beside them was too thin or too deep for lots.`] };
+}
+
 export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres' | 'besideHouses' | 'surroundings' | 'points' | 'frames' | 'edges' | 'landEdges'>> & {
   /** The existing ground, where there is a survey (siteGround.ts). */
   levels?: StreetGround;
@@ -382,7 +409,13 @@ export function curvedStreets(
   const reach = (first: StreetLayout, whole: StreetLayoutInput) => { const { lead: _, ...on } = whole; let now = first; for (let round = 0; round < REACH.rounds; round++) { const more = reachTheRest(now, on, { shut: [...shut, ...parks], widthOf, between: neighbourhoodRule('block.max').value }); if (more === now) break; now = more; } return now; };
   const later = !around && layout.style !== 'cluster';
   const first = beside?.got ?? layAll(later && layout.style === 'hierarchy' ? { ...given, complete: (x, on) => reach(x, { ...given, site: on }) } : given);
-  const r: typeof first = later ? { ...first, ...reach(first, given) } : first;
+  const reached: typeof first = later ? { ...first, ...reach(first, given) } : first;
+  const together = layout.style === 'cluster' || only ? reached : fittedTogether(reached, input, { fixed: there, fixedBlocks: still.map((b) => polygon([...b.ring])), shut: [...shut, ...parks, ...reserved], widthOf, asks, pinned: (doc.accessPoints ?? []).map((p) => p.at), pinAll: !!doc.surroundings || edges.length > 0, sides: streetSides });
+  // A street over a block the person fixed is never a solution, so none is returned.
+  const asFit = (cs: readonly Centreline[]): FitStreet[] => [...there.map((s, i) => ({ id: `F${i}`, points: s.points, roadClass: s.roadClass, corner: s.corner ?? 0, width: s.width ?? widthOf(s.roadClass), fixed: true })), ...cs.map((c, i) => ({ ...c, id: `S${i}`, width: widthOf(c.roadClass) }))];
+  const clear = clearOfBlocks(asFit(together.centrelines), still.filter(exactly).map((b) => polygon([...b.ring])));
+  const r: typeof first = !clear.cut.length ? together : { ...together, centrelines: clear.streets.filter((s) => !s.fixed).map((s, i) => { const { width: _w, ...rest } = s; return { ...together.centrelines[+s.id.slice(1).replace(/b+$/, '')]!, ...rest, points: [...s.points], id: String(i + 1) }; }),
+    notes: [...together.notes, `Needs a decision: ${clear.cut.length === 1 ? 'a stretch of street was' : `${clear.cut.length} stretches of street were`} left out, because Plot found no route there that keeps off a block you fixed. The streets beside it may end short. Change the block, or draw the street yourself.`] };
   // A kept block gives a little where the streets could not meet properly round it.
   const fitted = new Map(still.flatMap((b, i) => (r.changed?.[i] ? [[b.id, r.kept![i]!.outer] as const] : [])));
   if (around && !r.centrelines.length) return { streets: [], notes: r.notes.length ? r.notes : ['The streets you kept already reach this land, so there is none to add. Plot lays the lots out on them.'], openSpace: [], planned: [], brief: had };
@@ -402,9 +435,17 @@ export function curvedStreets(
     const ring = fitted.get(b.id), size = (q: readonly Pt[]) => `${(Math.round(polygonArea(polygon([...q])) / 10) * 10).toLocaleString('en-CA')} m²`;
     if (ring) notes.push(`${BLOCK_LABELS[b.use]}: the shape was adjusted so the streets round it meet properly. It covers ${size(ring)}; it covered ${size(b.ring)}. Undo brings back the shape you had.`);
   }
-  const offered = new Map<string, NonNullable<PlannedBlock['offer']>>(still.flatMap((b, i) => { const x = r.offers?.[i]; return x ? [[b.id, { ring: x.ring.outer, why: `Streets meet at too sharp an angle or too close together in ${x.bad[0]} ${x.bad[0] === 1 ? 'place' : 'places'}; with this shape, ${x.bad[1] || 'none'}.` }] as const] : []; }));
+  const poor = () => badMeetings(asFit(r.centrelines).map((s) => ({ id: s.id, points: s.points, shape: filletPolyline([...s.points], s.corner ?? 0), width: s.width })), input.minAngle).length;
+  const offered = new Map<string, NonNullable<PlannedBlock['offer']>>(still.flatMap((b, i) => { const x = r.offers?.[i], now = x ? poor() : 0; return x && now > x.bad[1] ? [[b.id, { ring: x.ring.outer, why: `Streets meet at too sharp an angle or too close together in ${now} ${now === 1 ? 'place' : 'places'}; with this shape, ${x.bad[1] || 'none'}.` }] as const] : []; }));
   // The same shape a little along the main street, where streets on both sides of it would then line up.
   still.forEach((b, i) => { const x = r.slides?.[i]; if (x && !offered.has(b.id) && !fitted.has(b.id)) offered.set(b.id, { ring: x.ring.outer, ...(x.losesLane ? { cost: 'There, no rear lane would run beside it. One does now.' } : {}), why: `Streets on the two sides of the main street cannot line up past it here. Moved ${Math.abs(x.by)} m along that street, in the same shape, they could, and more of the land would suit rows of whole lots. This is an estimate: the lots are laid out once you accept.` }); });
+  // Land beside a fixed block too thin for a row of lots: the block could take it in, if the person says so.
+  if (r.centrelines.length || stay.length) still.forEach((b, i) => {
+    if (!exactly(b) || offered.has(b.id) || fitted.has(b.id) || (area && outside(centroid(b.ring)))) return;
+    const own = polygon([...b.ring]), others = [...still.filter((x) => x !== b).map((x) => polygon([...x.ring])), ...otherBlocks.map((x) => polygon([...x.ring])), ...(r.blocks ?? []).map((x) => x.polygon)];
+    const cells = landWithoutUse({ site, shut: [...shut, ...parks, ...reserved], lotDepth, maxLotDepth: doc.maxLotDepth ?? lotDepth }, asFit(r.centrelines), []).cells, to = takingIn(own, difference(cells, others), lotDepth * RECONCILE.shallow, Math.max(RECONCILE.piece, FIT.thin * polygonArea(own)));
+    if (to) offered.set(b.id, { ring: to.outer, why: `Land beside it is too thin for a row of lots. With this shape the block takes it in, and covers ${Math.round(polygonArea(to) / 10) * 10} m² instead of ${Math.round(polygonArea(own) / 10) * 10} m².` });
+  });
   if (offered.size) notes.push(`Needs a decision: Plot suggests a change to ${offered.size === 1 ? 'one fixed block' : `${offered.size} fixed blocks`} (${still.filter((b) => offered.has(b.id)).map((b) => BLOCK_LABELS[b.use]).join(', ')}). It has not been made. See it on the block's card.`);
   const back = carryPreferred(again, keepParking(again, plannedFrom(r.blocks ?? [], () => newId('p'))));
   const off = doc.streets.flatMap((s, i) => (gone.includes(s.id) && !others.includes(s) ? [`Street ${i + 1}`] : []));

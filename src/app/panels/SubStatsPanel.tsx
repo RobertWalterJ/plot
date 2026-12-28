@@ -32,13 +32,14 @@ export function MixGap() {
 /** Where the land goes, with developable land that has no lots or use yet on a line of its own. */
 function LandUse({ fabric, site }: { fabric: FabricResult; site: number }) {
   const a = useMemo(() => landAccount(fabric), [fabric]), share = (v: number) => (site ? `${ha(v)} (${pct((v / site) * 100)})` : ha(v));
-  const lines: [string, number, string][] = [['In lots', a.lots, 'lots'], ['Blocks for other uses', a.blocks, 'blocks'], ['Future or undecided blocks', a.later, 'later'], ['Parks, ponds and open space', a.open, 'open'], ['Land kept open', a.kept, 'kept'], ['Walkways and rear lanes', a.ways, 'ways'], ['Small green pieces between lots', a.small, 'small']];
+  const lines: [string, number, string][] = [['In lots', a.lots, 'lots'], ['Blocks for other uses', a.blocks, 'blocks'], ['Future or undecided blocks', a.later, 'later'], ['Parks, ponds and open space', a.open, 'open'], ['Land kept open', a.kept, 'kept'], ['Walkways and rear lanes', a.ways, 'ways']];
   return (
     <>
       <h3>Where the land goes</h3>
       <dl className="facts" data-testid="land-account">
         {lines.filter(([, v]) => v >= 50).map(([label, v, id]) => <Fragment key={id}><dt>{label}</dt><dd data-testid={`land-${id}`}>{share(v)}</dd></Fragment>)}
         <dt>Developable land with no lots or use</dt><dd data-testid="land-unresolved">{a.pending >= 50 ? 'Still working' : a.unresolved < 50 ? 'None' : share(a.unresolved)}</dd>
+        {a.pending < 50 && a.suggested >= 50 && <><dt>Of that, could be a small park or walkway</dt><dd data-testid="land-suggested">{share(a.suggested)}</dd></>}
       </dl>
     </>
   );

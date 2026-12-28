@@ -169,6 +169,11 @@ export function frontageOn(piece: Polygon, row: readonly Polygon[]): number {
 }
 
 /**
+ * The use a piece has, or the one Plot says it could have. A leftover piece has been given no use since 2026-12-28 (SPEC
+ * 7.3). These checks still tell land with a purpose anyone could name from land with none, so their limits did not change.
+ */
+const purpose = (x: { use?: string; could?: string }) => x.use ?? x.could;
+/**
  * Pieces of land a plan of subdivision could not create (SPEC 7.3 item 5): anything that is not a lot, the right-of-way,
  * or a public block (park, walkway, landscape, conservation), unless it is a block that fronts a public street for at
  * least the access width or touches a future-connection access point. Every labelled remnant is one, whatever its size.
@@ -177,7 +182,7 @@ export function orphans(r: Layout): Polygon[] {
   const future = r.doc.accessPoints.filter((a) => a.movement === 'future-connection').map((a) => a.at);
   const touchesFuture = (p: Polygon) => future.some((f) => totalArea(intersection([p], [polygon([pt(f.x - 1, f.y - 1), pt(f.x + 1, f.y - 1), pt(f.x + 1, f.y + 1), pt(f.x - 1, f.y + 1)])])) > 0);
   return r.fab.remnants.filter((x) => {
-    if ((x as { use?: string }).use) return false;
+    if (purpose(x)) return false;
     if (x.kind !== 'block') return true;
     return frontageOn(x.polygon, r.roads.row) < DEFAULT_OPEN_SPACE_PARAMS.accessWidth && !touchesFuture(x.polygon);
   }).map((x) => x.polygon);
@@ -191,8 +196,8 @@ export function orphans(r: Layout): Polygon[] {
  */
 export function planMetrics(r: Layout, bigFactor = 1.6) {
   const site = Math.abs(r.doc.boundary.reduce((s, p, i) => { const q = r.doc.boundary[(i + 1) % r.doc.boundary.length]!; return s + p.x * q.y - q.x * p.y; }, 0) / 2);
-  const back = totalArea(r.fab.remnants.filter((x) => !(x as { use?: string }).use).map((x) => x.polygon));
-  const open = totalArea(r.fab.remnants.filter((x) => (x as { use?: string }).use).map((x) => x.polygon));
+  const back = totalArea(r.fab.remnants.filter((x) => !purpose(x)).map((x) => x.polygon));
+  const open = totalArea(r.fab.remnants.filter((x) => purpose(x)).map((x) => x.polygon));
   const byType = new Map<string, number[]>();
   for (const l of r.fab.lots) byType.set(l.typology, [...(byType.get(l.typology) ?? []), l.area]);
   const median = new Map([...byType].map(([k, v]) => { const s = [...v].sort((a, b) => a - b); return [k, s[Math.floor(s.length / 2)]!] as const; }));
