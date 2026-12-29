@@ -2238,7 +2238,7 @@ A fixed outline is one decision and a settled place is another. A block for one 
 ### 26.12 The same plan in every browser
 **Why plans differed.** The language does not fix the last digit of sine, cosine, tangent, arctangent, logarithm or `hypot`, and engines differ in it. A layout makes thousands of choices between figures that are nearly equal, so a last digit can turn one, and with it a block.
 
-- **One set of functions**, in `src/core/sameMath.ts`, made of adding, multiplying, dividing and square root, which the language does fix. The app, its worker, the tests and the polygon library all use them. They agree with the built-in ones to about one part in 10^15, and take no measurable time.
+- **One set of functions**, in `src/core/sameMath.ts`, made of adding, multiplying, dividing and square root, which the language does fix. The app, its worker, the tests and the polygon library all use them. They agree with the built-in ones to about one part in 10^15, and make a layout up to about 10% slower: 31 s became 34 s on the slowest of three sites timed.
 - `hypot` is worked out as Chrome and Node do it. A plain sum of squares is as good a length, but its other last digits left 0.47 ha with no lot on one test site.
 - Near-equal scores count as equal (`steady`, in `src/geometry`), and the order the choices were made in decides. Only within a millionth (a thousandth of a millimetre for a length). A step of 1 cm reordered choices that really differ: it cost a lot on the sample suburb and left land with no use on the 10 ha site, so it was not kept.
 - The order of the housing mix is still decided by the exact figure: counting near-equal shares as equal left two reference sites with lots that fail or land with no use, so it was not kept.
