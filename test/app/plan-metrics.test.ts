@@ -12,6 +12,7 @@ import { MEASUREMENT_SITES } from '../measurementSites.ts';
 import { validityFaults } from '../../src/generators/lots/validity.ts';
 import { placeHouses } from '../../src/principles/houses.ts';
 import { intersection, offset, polygonArea, totalArea } from '../../src/geometry/index.ts';
+import { faultsOnPlan } from '../../src/app/landAccount.ts';
 import { readJson } from '../helpers.ts';
 
 const CENSUS = readJson('fixtures/failure-census.json') as { sites: Record<string, { counts: Record<string, number> }> };
@@ -171,6 +172,7 @@ describe('plan metrics on the curvilinear test sites', () => {
       const m = planMetrics(r);
       it('keeps its lot count', () => expect(m.lots).toBeGreaterThanOrEqual(s.minLots));
       // A strip under a metre wide holding two parts together has almost no area, so no measure by area finds it.
+      it('counts every part of the site once, and only once (SPEC 26.14)', () => { const f = faultsOnPlan(r.doc, r.roads, r.fab); expect(f.faults).toEqual([]); expect(f.thin).toEqual({ count: 0, area: 0 }); });
       it('keeps every lot one piece of land', () => expect(r.fab.lots.filter((l) => offset([l.polygon], -0.5).length !== 1).map((l) => l.id)).toEqual([]));
       it('stands every townhouse row on parallel shared walls (OPEN_QUESTIONS Y38)', () => {
         const apart = new Set(placeHouses(r.fab.lots).apart);

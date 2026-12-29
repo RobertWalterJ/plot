@@ -1,9 +1,10 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { difference, intersection, polygon, polygonArea, pt, rect, rotatePolygon, totalArea, union, type Polygon } from '../../src/geometry/index.ts';
+import { bufferLine, difference, intersection, polygon, polygonArea, pt, rect, rotatePolygon, totalArea, union, type Polygon } from '../../src/geometry/index.ts';
+import { landCheck } from '../../src/geometry/landCheck.ts';
 import { beside, laneNetwork } from '../../src/principles/laneNetwork.ts';
 import { neighbourhoodsOf } from '../../src/principles/keptStreets.ts';
-import { insertLanes, laneLand, laneLimit, STREET_LOT } from '../../src/principles/lanes.ts';
+import { insertLanes, laneCuts, laneLand, laneLimit, STREET_LOT } from '../../src/principles/lanes.ts';
 
 const W = 6, DEPTH = { least: laneLimit('lotDepth.min'), target: laneLimit('lotDepth.target'), most: laneLimit('lotDepth.max'), street: STREET_LOT * 32 };
 /** An invented street block with streets on all four sides and one block fixed in it. */
@@ -97,5 +98,23 @@ describe('the neighbourhoods fixed streets make', () => {
   it('are the same where a street stops just short of the site edge, and one where it stops well short', () => {
     expect([made(0, 32), made(6, 32), made(60, 32)]).toEqual([4, 4, 1]);
     expect(made(6, 0)).toBe(1);
+  });
+});
+
+describe('the land a lane cuts', () => {
+  // One lane across the block, and one that meets it at a slant from below. The land above the first is not beside the second.
+  const block = rect(0, 0, 160, 90), first = { polygon: [rect(0, 50, 160, 56)], band: [rect(-6, 50, 166, 56)] };
+  const meets = (slant: number) => {
+    const a = (slant * Math.PI) / 180, d = pt(Math.sin(a), Math.cos(a)), end = pt(90, 50), start = pt(end.x - (d.x / d.y) * 50, 0);
+    const band = bufferLine([pt(start.x - d.x * W, start.y - d.y * W), pt(end.x + d.x * W, end.y + d.y * W)], W / 2);
+    return { polygon: intersection([rect(0, 0, 160, 50)], band), band };
+  };
+  it.each([0, 5, 14, 25, 35])('is the lane and no more, where it meets another at %i degrees from square', (slant) => {
+    const second = meets(slant), lanes = [first, second], above = [rect(0, 56, 160, 90)];
+    const left = difference([block], laneCuts(lanes)).filter((p) => polygonArea(p) > 1e-6);
+    expect(landCheck([block], [...left, ...lanes.flatMap((l) => l.polygon)].map((p, i) => ({ name: `${i}`, polygon: p }))).faults).toEqual([]);
+    expect(left).toHaveLength(3); // The land above, and the land on each side of the second lane: parted clean.
+    // The whole band is what used to cut. Anything but square, it reaches the land above.
+    expect(totalArea(intersection(second.band, above)) > 0.001).toBe(slant > 0);
   });
 });

@@ -38,7 +38,7 @@ import { blockFaces, insertMidblockConnections, WALKWAY_DEFAULTS, type CourtEnd,
 import { EDGE, outsideLand, sidesFor } from '../principles/siteEdges.ts';
 import { NET } from '../principles/laneNetwork.ts';
 import { runPast } from '../principles/sharedGrid.ts';
-import { insertLanes, laneLimit, NO_LANE, type Lane, STREET_LOT } from '../principles/lanes.ts';
+import { insertLanes, laneCuts, laneLimit, NO_LANE, type Lane, STREET_LOT } from '../principles/lanes.ts';
 import { clusterOpenSpace } from '../principles/openspace.ts';
 import { directness, intersectionDensity, shareWithin, walkshed } from '../principles/metrics.ts';
 import { STREET_DEFAULTS } from '../principles/streetSection.ts';
@@ -589,7 +589,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     if (r.unjoined.length) notes.push(`${r.unjoined.length} pedestrian access point${r.unjoined.length === 1 ? ' has' : 's have'} no walkway: no street or park can be reached in a straight line.`);
   }
   if (lanes.length) {
-    const strips = lanes.flatMap((l) => l.band);
+    const strips = laneCuts(lanes);
     lotJobs = lotJobs.flatMap((j) => difference([j.polygon], strips).filter((p) => polygonArea(p) > 1e-6).map((polygon) => ({ ...j, polygon })));
     const rows = pr?.lanes?.rows;
     if (rows) {
@@ -987,7 +987,8 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // Joining pieces to a placed block can leave its outline running out along a line and straight back: no land, but no line cuts it cleanly.
   for (const r of remnants) if (r.planned && grows(r)) r.polygon = despike(r.polygon);
   // A lot line and a block line drawn apart by a millimetre of rounding overlap along their length: the line is the lot's.
-  for (const r of remnants) if (r.planned) {
+  // The same for open land Plot made itself. Land the person or a hazard keeps is not changed: an overlap there is named on Check (SPEC 26.14).
+  for (const r of remnants) if (r.planned || (r.kind === 'block' && r.use && !r.kept)) {
     const over = lots.filter((l) => totalArea(intersection([l.polygon], [r.polygon])) > 0).map((l) => l.polygon), own = over.length ? difference([r.polygon], over).filter((p) => !isLine(p, HAIRLINE)) : [];
     if (own.length === 1 && own[0]!.holes.length === r.polygon.holes.length) r.polygon = own[0]!;
   }

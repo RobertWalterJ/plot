@@ -189,3 +189,12 @@ export function insertLanes({ blocks, row, width, fixed, outside, streetsOnly, w
   });
   return { lanes, none };
 }
+
+/** How far past its own end a lane cuts (m): ten steps of the coordinate grid, enough to part the land on either side of it and still rounding to the land check. */
+const LANE_END = 1e-5;
+/**
+ * What lanes cut out of the land for lots. A band runs a lane's width past each end so that the ends cut clean. Where a lane meets
+ * another at a slant, a corner of that reaches over the far side of the other and would shave the block there, so a band cuts only
+ * where its own lane is, and a hair beyond.
+ */
+export const laneCuts = (lanes: readonly { polygon: readonly Polygon[]; band: readonly Polygon[] }[]): Polygon[] => lanes.flatMap((l) => intersection(l.band, offset(l.polygon, LANE_END)));
