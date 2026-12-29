@@ -27,7 +27,7 @@ Updated 2026-12-29. The register says what is wrong or missing today. The roadma
 | C12 | Undecided land that ran all the way round another block was left out of the list and total on the Check step, though the schedule counted it | Fixed 2026-12-29 (SPEC 26.1) |
 | C13 | Taking a change back and making it again worked a large plan out from the start | Fixed 2026-12-29. The two parts of a cut block keep steady ids |
 | C14 | The main menu opened under a selection card, so Save could not be reached | Fixed 2026-12-29 |
-| C11 | The same project can lay out slightly differently in another browser, or in Node | Mostly fixed 2026-12-29 (SPEC 26.12). Near-equal scores count as a tie, broken in a fixed order. Nine invented sites were laid out in the engines of Chrome and Safari: eight are the same to 1 mm, and one has 4 of 499 lots that differ. Before, three differed, one of them in 95 of 195 lots. A kept plan opens as saved. Next: find the last tie, which lies in a pass over the whole plan, not in one block |
+| C11 | The same project can lay out slightly differently in another browser, or in Node | Better 2026-12-29 (SPEC 26.12), still open. Near-equal scores count as a tie, broken in a fixed order. Nine invented sites were laid out in the engines of Chrome and Safari: eight are the same to 1 mm, and one gives 485 lots in one and 488 in the other. Cause known: where a block face ends on a rounded corner. A finished plan is kept in its file, so it opens the same everywhere |
 | C10 | A lot at the end of a street can show a frontage many times its street line, because a by-law measures it at the setback | Shown beside the frontage on the card and in the lot table. Such a lot is already flagged when no house plan fits |
 | C15 | A whole strip of land could come out as one lot and pass: 166 m long on a 36 by 180 m block between two streets, 320 m long on a shallow strip beside a street. Nothing showed as left over | Hidden waste fixed: such land is now undecided. Land past the depth of a lot is counted in a redesign (SPEC 26.5). Still open: Plot does not cut the rows it could at each end of such a block, and a lot of about 90 to 120 m still passes in a first layout without a flag. `test/generators/long-lots.test.ts` |
 | C16 | Old tracing hooks for the lot search are still in the lot generator. They do nothing in the app | Open, moved to M2. Left out of M1 so that a change to the generator stands alone |
@@ -96,7 +96,7 @@ A layout the person prefers to Plot's is kept as a case in [open-issues.md](open
 
 | Milestone | Application track | Layout track |
 |---|---|---|
-| **M1. Safe to hand over** (built 2026-12-29) | Project list, smaller files, ties broken the same way in every browser but for one case | E4, first part: townhouse blocks of any shape. The programme beside each arrangement. Blocks that adapt. A trial that moves a street |
+| **M1. Safe to hand over** (built 2026-12-29) | Project list, smaller files, ties broken the same way in both engines on eight of nine test sites | E4, first part: townhouse blocks of any shape. The programme beside each arrangement. Blocks that adapt. A trial that moves a street |
 | **M2. Clear to use** | A3 and the first part of A4. C16 | **E3**: the programme, lanes and the make-up of blocks enter the choice of streets, with small moves of streets inside that choice |
 | **M3. Release candidate** | A5, limits stated in the app, a fault report that sends no project data | E2, rest: move lanes and bent streets by request, compare a layout the person draws |
 
