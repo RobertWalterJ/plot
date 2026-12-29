@@ -1,9 +1,11 @@
 /** The same figures in every browser (SPEC 26.12): the functions, and that nothing the layout uses goes round them. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { SAME_MATH } from '../../src/core/sameMath.ts';
+import { REACH, SAME_MATH } from '../../src/core/sameMath.ts';
 import '../../src/geometry/index.ts';
+import { MEASUREMENT_SITES } from '../measurementSites.ts';
 
 const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(d, e.name)) : /\.tsx?$/.test(e.name) ? [join(d, e.name)] : []));
 const code = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -22,6 +24,25 @@ describe('the shared functions', () => {
     expect(Math.hypot(3e200, 4e200) / 5e200).toBeCloseTo(1, 14);
     expect([Math.sin(NaN), Math.acos(1.1), Math.asin(-1.1)]).toEqual([NaN, NaN, NaN]);
   });
+  it('keep the whole contract of the functions they replace, past the range a layout uses too', async () => {
+    // Sines and cosines to 17 digits from a 1,400-bit calculation, not from any browser.
+    const known: [number, number, number][] = [[1e20, -0.64525128526578084421, 0.7639704044417283004], [1e22, -0.85220084976718880177, 0.5232147853951389455], [2 ** 53, -0.84892596481465499956, -0.52851178441308869426], [Number.MAX_VALUE, 0.0049619547891840617905, -0.99998768942655993746]];
+    for (const [x, s, c] of known) { expect(Math.sin(x), `sin ${x}`).toBeCloseTo(s, 14); expect(Math.cos(x), `cos ${x}`).toBeCloseTo(c, 14); expect(Math.sin(-x)).toBe(-Math.sin(x)); }
+    await fc.assert(fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }), (x) => { const s = Math.sin(x), c = Math.cos(x); expect(Math.abs(s)).toBeLessThanOrEqual(1); expect(Math.abs(c)).toBeLessThanOrEqual(1); expect(Math.abs(s * s + c * c - 1)).toBeLessThan(1e-15); }), { numRuns: 2000 });
+    // Nothing shows where the shared functions stop and the browser's take over.
+    for (const x of [REACH, -REACH]) for (const d of [-1e-9, 1e-9]) expect(Math.abs(Math.sin(x * (1 + d)) - Math.sin(x) - Math.cos(x) * (x * (1 + d) - x))).toBeLessThan(2e-6);
+    // The language reads text, null and nothing as numbers.
+    const M = Math as unknown as Record<string, (...a: unknown[]) => number>;
+    for (const k of Object.keys(SAME_MATH)) { const two = k === 'atan2' || k === 'hypot'; for (const [odd, plain] of [['0.5', 0.5], [null, 0], [true, 1], [undefined, NaN], ['x', NaN], ['0', 0]] as const) expect(two ? M[k]!(odd, '2') : M[k]!(odd), `${k} ${String(odd)}`).toBe(two ? M[k]!(plain, 2) : M[k]!(plain)); }
+    expect([Math.sin(Infinity), Math.cos(-Infinity), Math.tan(Infinity), Math.atan(Infinity), Math.sin(-0), Math.tan(-0), Math.atan2(-0, 1)]).toEqual([NaN, NaN, NaN, Math.PI / 2, -0, -0, -0]);
+    expect(Object.keys(Math)).toEqual([]);
+  });
+  it('are asked nothing near the end of their range by a layout', () => {
+    // An angle is a direction or a turn. If a layout ever passes a large one, two browsers may part there: this says so first.
+    let most = 0; const kept = { sin: Math.sin, cos: Math.cos, tan: Math.tan };
+    try { for (const k of ['sin', 'cos', 'tan'] as const) Math[k] = (x) => { most = Math.max(most, Math.abs(x)); return kept[k](x); }; MEASUREMENT_SITES.find((s) => s.key === 'rect')!.make({ lanes: true }); } finally { Object.assign(Math, kept); }
+    expect(most).toBeGreaterThan(1); expect(most).toBeLessThan(100); expect(REACH).toBeGreaterThan(1e6);
+  }, 60000);
   it('undo one another to the last few digits, over every angle a plan has', () => {
     for (let i = -2000; i <= 2000; i++) {
       const a = i * 0.0015707 + 1e-4, s = Math.sin(a), c = Math.cos(a);
