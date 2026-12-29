@@ -53,7 +53,7 @@ Updated 2026-12-29. The register says what is wrong or missing today. The roadma
 | P11 | A fixed park, school or development block kept its first rectangle whatever the streets round it did | Answered 2026-12-29 (SPEC 26.11). Four ways to settle a block. An adaptable one is designed with its street block on request. The first layout does not do it (E3) |
 | P12 | A street that is there now could not be moved to settle the blocks beside it | Trial 2026-12-29 (SPEC 26.10). On the test site, moving a street did what a new street did with no added street land. One straight street shared by two blocks only; lanes are not moved |
 | P13 | A park has a type, paths, planting and graded ground, but no facilities: play areas, courts and sports fields have no size, run-off, setback or level pad | Open. Planned (planting-mix-waste-parks-plan.md, step 4). The planting and the grading already keep an open middle for them |
-| P11 | Lots of the redesigned block that meet at a corner can be long wedges | Open. They pass, or are flagged where no house plan fits |
+| P14 | Lots of the redesigned block that meet at a corner can be long wedges | Open. They pass, or are flagged where no house plan fits |
 
 ## Usability
 
@@ -65,7 +65,7 @@ Updated 2026-12-29. The register says what is wrong or missing today. The roadma
 | U4 | A project with grading results saves to a large file | Better 2026-12-29 (SPEC 24.9): 1.50 to 0.82 MB on the graded test site, exact to the last digit. Not measured on a very large site |
 | U5 | Checks and options are spread over long cards | Open. Wording and clutter pass |
 | U6 | A block fitted to rounded street corners has many short sides, so its outline is fiddly to drag | Open. Corners should be handled as arcs |
-| U8 | On a very large site, working out one block's options takes about a minute and accepting one takes 20 to 30 seconds on a busy machine | Open. Accept should reuse the finished blocks that did not change |
+| U8 | On a very large site, working out one block's options takes about a minute and accepting one takes 20 to 30 seconds on a busy machine | Open. Accept should reuse the finished blocks that did not change Laying out housing blocks part by part (SPEC 26.7) made the slowest test case about 45% slower |
 
 ## Roadmap
 
@@ -99,6 +99,8 @@ A layout the person prefers to Plot's is kept as a case in [open-issues.md](open
 | **M1. Safe to hand over** (built 2026-12-29) | Project list, smaller files, ties broken the same way in both engines on eight of nine test sites | E4, first part: townhouse blocks of any shape. The programme beside each arrangement. Blocks that adapt. A trial that moves a street |
 | **M2. Clear to use** | A3 and the first part of A4. C16 | **E3**: the programme, lanes and the make-up of blocks enter the choice of streets, with small moves of streets inside that choice |
 | **M3. Release candidate** | A5, limits stated in the app, a fault report that sends no project data | E2, rest: move lanes and bent streets by request, compare a layout the person draws |
+
+**An engineering review comes first (decided 2026-12-29).** M2 and E3 do not start until the code has been reviewed independently ([brief](../review/engineering-review-brief.md)). The order below may change with it.
 
 **Moving streets comes forward.** The trial in M1 settled two blocks with no added street, where adding one cost land. E3 chooses streets, so small moves belong inside it and not after it.
 

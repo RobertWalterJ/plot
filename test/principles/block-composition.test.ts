@@ -132,7 +132,8 @@ describe('beside a park that stays', () => {
       const t = o.then; expect(Math.abs(t.inLots + t.lanes + t.street + t.development + t.undecided - o.over)).toBeLessThan(3);
       const a = acceptLocal(r.d, r.sub, o)!, pond = (f: Sub['fabric']) => f.remnants.filter((x) => x.use === 'stormwater').reduce((n, x) => n + polygonArea(x.polygon), 0); expect(pond(a.fabric)).toBeLessThan(pond(r.sub.fabric) + 2);
     }
-  }, 60_000);
+    // Lays out every housing arrangement of the block, part by part since SPEC 26.7: about 75 s on a busy machine, 50 s before.
+  }, 150_000);
   it('fills the block with the park where it is, and only asks for a street as one of several answers', () => {
     const r = run(beside(), (t) => t.kind === 'development' || t.kind === 'side'); expect(new Set(r.options.map((o) => o.kind)).size).toBe(2);
     for (const o of r.options) { expect(totalArea(intersection(o.show.map((s) => polygon(s.ring)), [polygon(box(70, 60, 45, 71))]))).toBeLessThan(2); expect((o.patch.planned ?? r.d.planned).find((p) => p.id === 'p1')).toEqual(r.d.planned[0]); }
