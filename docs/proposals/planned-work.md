@@ -48,7 +48,15 @@ Mathematical optimization follows round 3, once the measures and alternatives it
 - **Development blocks.** Narrow blocks behind lots, apartments in more than one arrangement, and mixed-use blocks with more than one row.
 - **Blocks that adapt.** A block that takes more than one street block; two adaptable blocks sharing one line; arcs at corners.
 - **Moving streets.** Lanes, bent streets, and streets shared by more than two blocks.
-- **Browsers.** The last difference between engines, then a check in Firefox and Safari themselves.
+- **Browsers.** A check in Firefox, Safari and on phones themselves. Their engines agree on the reference plans (SPEC 26.12).
+
+### After G0-A (2026-12-29)
+
+- **Blocks with holes and in several parts.** Drawing one is refused for now (SPEC 26.14). To do: a block, a reserve and a site boundary that keep their holes and parts through the project file, editing, the schedule, planting, grading and every export, and older projects that open unchanged.
+- **G0-B: a plan that does not depend on how the site was written down.** Measure nine sites in ten forms each: moved, turned, and listed from another corner. Find the causes (coordinates, the order of decisions, where a face or a block starts) before choosing a remedy. Where a real difference of place, direction or surroundings matters, it stays.
+- **G0-B: one evaluator** on the finished plan as it is stored now, used for a layout, a redesign, a hand edit and a design judged again. A chosen design is kept when a rule changes.
+- **G0-B: choosing between redesigns** by the whole block and what is asked of it, not by the leftover piece alone.
+- **Lanes and walking.** Public rear lane, private condominium lane, garage access from a lane, and links to the wider walking network, each recorded by itself.
 
 ## Capabilities to restore and hold
 

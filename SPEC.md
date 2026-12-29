@@ -2187,7 +2187,7 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 
 ### 26.6 The plan that was looked at is the plan that is used
 - Taking up an arrangement joins the lots, lanes, walkways and undecided land that were shown to the rest of the plan as it stands (`acceptLocal`). No lot is cut again. Lots elsewhere keep their outline, home and number. Totals, checks, planting and traffic are worked out from the joined plan.
-- The two parts must make up all the land for lots, within coordinate rounding. If they do not, the plan is laid out again and a message says that lots elsewhere can differ.
+- The two parts must make up all the land for lots, with no new gap or overlap anywhere (26.14). If they do not, the plan is laid out again and a message says that lots elsewhere can differ.
 - A second block can follow the first without touching it.
 - The housing mix is not balanced again. The card shows the kinds of home now and with the change, and Housing mix has a separate button to balance the rest.
 - Limit: a later change to the streets or the site lays out the affected land again as it always has. The block keeps its streets, blocks and mix then, but not necessarily each lot line.
@@ -2208,6 +2208,7 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 ### 26.9 A layout the person chose stays chosen
 - The project records each layout taken up: its land, the rules and the choices it was laid out under, and its lots (`acceptedDesigns.ts`). After an edit elsewhere the layout is put back as it was chosen (`heldDesigns.ts`), lot numbers and all.
 - An edit that reaches its land, its rules or what was asked of it lays the land out again. The choice is then listed on Check with the reason. It is never dropped in silence, and one undo brings it back.
+- **Decided 2026-12-29, not built.** Keeping a design and judging it are two things. A changed requirement or preference should not discard the planner's layout: the layout stays, is judged again under the new rules, and the requirements it no longer meets are listed. Laying it out again is then a choice. Today a changed rule still lays the land out again (roadmap, C24).
 
 ### 26.10 Moving a street in place of adding one
 - A trial, on request, from the list of other layouts. Where a block is too deep for its rows and the block across a street has depth to spare, the street between them is moved and both blocks are laid out again (`src/principles/streetShift.ts`). Streets that end on it follow.
@@ -2235,9 +2236,63 @@ A fixed outline is one decision and a settled place is another. A block for one 
 - Limits: a block in one street block only; it does not cross a street. A rounded corner is many short sides, so dragging one by hand is fiddly.
 
 ### 26.12 The same plan in every browser
-- Browsers differ in the last digit of some sums. Two candidates that were equal could then be chosen differently. Near-equal scores now count as equal (`steady`, in `src/geometry`), and the order the candidates were made in decides.
-- Checked by running one build in two JavaScript engines, V8 (Chrome, Edge) and JavaScriptCore (Safari), and comparing every street, lot and undecided piece to 1 mm. SpiderMonkey (Firefox) was compared on one site and gave the same plan. These are the engines, not the browsers themselves.
-- Scores count as equal only within a millionth (a thousandth of a millimetre for a length). A step of 1 cm reordered choices that really differ: it cost a lot on the sample suburb and left land with no use on the 10 ha site, so it was not kept.
-- Where a block face ends on a rounded corner is still decided by the exact figure. Points along the curve often turn the same, and taking the first of them, or the middle one, left one house on an outside road without its lane.
-- The order of the housing mix is still decided by the exact figure: counting near-equal shares as equal left two reference sites with lots that fail or land with no use, so it was not kept. The eleven reference sites, in both row styles, are the same as before to a millimetre.
-- Limit: on one of the nine test sites the two engines still give different plans, 485 and 488 lots, because of those block corners. Settling them in a fixed order brings the two to within 4 lots of the same plan, so it is the next step, once a house can no longer face an outside road without a lane. A finished plan is kept in the file, so it opens the same everywhere (24.3).
+**Why plans differed.** The language does not fix the last digit of sine, cosine, tangent, arctangent, logarithm or `hypot`, and engines differ in it. A layout makes thousands of choices between figures that are nearly equal, so a last digit can turn one, and with it a block.
+
+- **One set of functions**, in `src/core/sameMath.ts`, made of adding, multiplying, dividing and square root, which the language does fix. The app, its worker, the tests and the polygon library all use them. They agree with the built-in ones to about one part in 10^15, and take no measurable time.
+- `hypot` is worked out as Chrome and Node do it. A plain sum of squares is as good a length, but its other last digits left 0.47 ha with no lot on one test site.
+- Near-equal scores count as equal (`steady`, in `src/geometry`), and the order the choices were made in decides. Only within a millionth (a thousandth of a millimetre for a length). A step of 1 cm reordered choices that really differ: it cost a lot on the sample suburb and left land with no use on the 10 ha site, so it was not kept.
+- The order of the housing mix is still decided by the exact figure: counting near-equal shares as equal left two reference sites with lots that fail or land with no use, so it was not kept.
+- `test/core/same-math.test.ts` holds the figures to the last digit, and fails if layout code uses a function whose last digit is left to the engine.
+- @@ENGINES@@
+- **A correction.** This section said until 2026-12-29 that Chrome and Safari differed on one site in nine. The runs compared Node with a browser engine.
+
+**The same everywhere is not the same as right.** Some choices are still even, and rounding still makes them. It now makes them alike in every engine. The one found so far is where a block face ends on a rounded corner: points along an even curve turn by the same angle, so none is the sharpest (`blockFaces`). A rule for it, the first point or the middle one, was tried on 2026-12-29 and **not kept**:
+
+| | Shared functions alone | With the rule |
+|---|---|---|
+| Sample suburb, grid, with lanes | 183 lots, 36 on a lane | 178 lots, 50 on a lane |
+| A site with roads outside that homes may face | Every such home has its lane | One home has no lane, against the plan's own rule |
+| Large site, grid: lots at one depth | 74.9% | 73.9%, under the least allowed |
+
+Neither column is known to be the better plan. The home without a lane is a fault of the layout that either answer can bring out: the app showed it in Chrome before the functions were shared. Both belong to G0-B (roadmap, C23 and C28), with the plan that changes when the site is moved.
+
+### 26.13 One request, and experiments that say what they tested
+- The app, the tests, a redesign and the reference plans build the request for streets and lots in one place (`roadsAsked` and `fabricAsked`, `src/app/subdivide.ts`). Before, the tests built their own and could differ from the app.
+- An experiment lists its runs before it makes any (`test/experiments.ts`). A run with no subject, an error, or never made is a failure of the experiment.
+- Its subject is found by a point on the site, never by its area or its place in a list: those are results of the code under test.
+- Its record holds the commit, a mark for changes since, the settings, and the engine that ran it.
+- `npm run plans` writes the 22 reference plans with every lot corner and sets them beside an earlier file. It is evidence of what a change does. A reference plan that changes is explained, not made to agree.
+
+### 26.14 Land counted once, and only once
+A total that balances proves nothing: an overlap and a gap of one size cancel. `src/geometry/landCheck.ts` looks at the shapes and finds, each by itself, land in two pieces, land in none, land outside the site, and an outline that crosses itself.
+
+**Rounding is told from error by width, not by area.** Coordinates are kept to a millionth of a metre.
+
+| | Width | |
+|---|---|---|
+| What rounding can leave between two pieces that share a line | Up to about 0.000001 m, measured on the reference plans | |
+| Limit for rounding (`ROUNDING_WIDTH`) | 0.00002 m | Several operations each move a corner by up to half a step, and a long thin angle widens that. The limit is about 20 times the widest strip measured |
+| Listed one by one | 0.01 m and up | The finest distance a plan gives. This is about what a person can use, not about what is right |
+| Between the two | | A real error, counted in one line, never passed over |
+
+An area cannot tell the two apart. A strip of rounding along 10 km of outline has more land than a real overlap at one corner.
+
+- **Where it is used.** On the plan on show, whatever made it: laid out, put together with a redesign, edited by hand, put back as chosen, or opened from a file. "Land that does not add up" names the pieces and shows the place. **Nothing is mended.** A project with a fault opens, can be edited, and is not called sound.
+- A redesign is joined to the plan only if it adds no fault. A layout chosen earlier is put back with any fault it had, and the fault is named. This replaced a limit of 0.05 m² for each piece on the total area.
+- The land use schedule shows land no line holds ("Unallocated") and land counted twice or outside the site on two lines, so neither hides the other.
+- The check agrees with a count of points, which uses no polygon operation, on 200 random layouts.
+
+**Land with a hole in it.** A block, a reserve or a site is kept as one outline, so a hole was lost and the land in it counted twice. Until blocks can have holes (planned work):
+
+| Where | What happens |
+|---|---|
+| Drawing or reshaping a block, or keeping land open, all the way round something | Refused, with what it goes round |
+| Kept streets or blocks split a drawn shape into parts | The largest is drawn, as before, and the message now says how many parts there were |
+| Leftover land with a hole made into a park, or a redesign that needs such a block | Refused, with the reason |
+| Hazard and steep land Plot keeps open itself | Kept exactly, as pieces with no holes. Refusing would leave the land unprotected |
+| Leftover land with a hole, on the lot editing tools | Not offered |
+| A boundary read from a file | The hole is filled, and the import says so |
+
+- **Rear lanes.** The band a lane was cut with ran 6 m past its ends. Where a lane met another at a slant, a corner of that shaved a sliver off the block on the far side. A band now cuts only where its lane is (`laneCuts`).
+- **Open land beside lots.** A lot line and the edge of open land that Plot made could be drawn 13 mm apart and overlap. The line is the lot's, as it already was beside a block. Open land kept by a person or a hazard is not changed.
+- Every reference plan, in both row styles and with lanes, now passes with nothing found.

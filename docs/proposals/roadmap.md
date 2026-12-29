@@ -27,7 +27,7 @@ Updated 2026-12-29. The register says what is wrong or missing today. The roadma
 | C12 | Undecided land that ran all the way round another block was left out of the list and total on the Check step, though the schedule counted it | Fixed 2026-12-29 (SPEC 26.1) |
 | C13 | Taking a change back and making it again worked a large plan out from the start | Fixed 2026-12-29. The two parts of a cut block keep steady ids |
 | C14 | The main menu opened under a selection card, so Save could not be reached | Fixed 2026-12-29 |
-| C11 | The same project can lay out slightly differently in another browser, or in Node | Better 2026-12-29 (SPEC 26.12), still open. Near-equal scores count as a tie, broken in a fixed order. Nine invented sites were laid out in the engines of Chrome and Safari: eight are the same to 1 mm, and one gives 485 lots in one and 488 in the other. Cause known: where a block face ends on a rounded corner. A finished plan is kept in its file, so it opens the same everywhere |
+| C11 | The same project could lay out differently in another browser | Fixed 2026-12-29 for the engines tested (SPEC 26.12). Earlier entries here said Chrome and Safari differed. The runs compared Node with a browser engine. Safari, Firefox and phones themselves have not been run |
 | C10 | A lot at the end of a street can show a frontage many times its street line, because a by-law measures it at the setback | Shown beside the frontage on the card and in the lot table. Such a lot is already flagged when no house plan fits |
 | C15 | A whole strip of land could come out as one lot and pass: 166 m long on a 36 by 180 m block between two streets, 320 m long on a shallow strip beside a street. Nothing showed as left over | Hidden waste fixed: such land is now undecided. Land past the depth of a lot is counted in a redesign (SPEC 26.5). Still open: Plot does not cut the rows it could at each end of such a block, and a lot of about 90 to 120 m still passes in a first layout without a flag. `test/generators/long-lots.test.ts` |
 | C16 | Old tracing hooks for the lot search are still in the lot generator. They do nothing in the app | Open, moved to M2. Left out of M1 so that a change to the generator stands alone |
@@ -35,6 +35,14 @@ Updated 2026-12-29. The register says what is wrong or missing today. The roadma
 | C18 | A layout of a block the person had chosen was cut again by a later edit elsewhere | Fixed 2026-12-29 (SPEC 26.9). It is put back as chosen, or named with the reason |
 | C19 | On a townhouse block that wraps round a park, a lane could be drawn with no way to a street but across the park | Fixed 2026-12-29 (SPEC 26.7). A redesign refuses it. A first layout that has one says so in the block's services list |
 | C20 | A housing block beside a park gets no path into it. The walk is measured by the street from the middle of the block, so homes touching a park can count as too far from one | Open. Propose a path where a housing block shares a side with a park, in E3 |
+| C21 | Two fixed blocks could lie over each other, and a block drawn round a fixed one took its land, with nothing said. The totals still balanced | Fixed 2026-12-29 (SPEC 26.14). Overlaps, gaps and land outside the site are named on Check. Drawing round a block is refused. Nothing is mended |
+| C22 | A redesign was joined to the plan if the total area agreed, so an overlap and a gap of one size passed | Fixed 2026-12-29 (SPEC 26.14). Each place is checked |
+| C23 | **The plan depends on where the site is and which corner its outline starts from.** On an invented 32 ha site, moving everything gave 499 to 510 lots with nothing else changed. On another, moving it 100 m left 0.47 ha with no lot where there was none | Open, G0-B. A deficiency to remove, not a margin to accept. Until then it says how much of a difference between two plans means nothing |
+| C28 | A home can face a road outside with no rear lane behind it, which the plan's own rule forbids. It depends on where a block face ends on a rounded corner, which is an even choice | Open, G0-B. Not on the test sites as they stand. Moving one of them 10 m brings it out, and Chrome showed it before 2026-12-29 |
+| C24 | A changed rule or preference lays out a chosen design again, where it should keep the design and list what it no longer meets | Open, G0-B (SPEC 26.9). One evaluator, on the finished plan as it is stored now, with no second plan model |
+| C25 | A redesign is offered when it reduces the leftover piece it was asked about. The whole block and what is asked of it should decide | Open, G0-B. Held back until C23 is measured |
+| C26 | A rear lane that met another at a slant shaved a sliver off the block behind it | Fixed 2026-12-29 (SPEC 26.14) |
+| C27 | Two parts of a block with the same area and middle could be taken for one | Fixed 2026-12-29. The whole outline is compared |
 
 ## Planning quality
 
@@ -53,6 +61,7 @@ Updated 2026-12-29. The register says what is wrong or missing today. The roadma
 | P11 | A fixed park, school or development block kept its first rectangle whatever the streets round it did | Answered 2026-12-29 (SPEC 26.11). Four ways to settle a block. An adaptable one is designed with its street block on request. The first layout does not do it (E3) |
 | P12 | A street that is there now could not be moved to settle the blocks beside it | Trial 2026-12-29 (SPEC 26.10). On the test site, moving a street did what a new street did with no added street land. One straight street shared by two blocks only; lanes are not moved |
 | P13 | A park has a type, paths, planting and graded ground, but no facilities: play areas, courts and sports fields have no size, run-off, setback or level pad | Open. Planned (planting-mix-waste-parks-plan.md, step 4). The planting and the grading already keep an open middle for them |
+| P15 | A public rear lane, a private condominium lane, a garage reached from a lane, and a walking link to the wider network are counted under one heading in places | Open, G0-B. Four separate facts about a plan. One does not stand for another unless the planner says so |
 | P14 | Lots of the redesigned block that meet at a corner can be long wedges | Open. They pass, or are flagged where no house plan fits |
 
 ## Usability
@@ -97,10 +106,12 @@ A layout the person prefers to Plot's is kept as a case in [open-issues.md](open
 | Milestone | Application track | Layout track |
 |---|---|---|
 | **M1. Safe to hand over** (built 2026-12-29) | Project list, smaller files, ties broken the same way in both engines on eight of nine test sites | E4, first part: townhouse blocks of any shape. The programme beside each arrangement. Blocks that adapt. A trial that moves a street |
+| **G0-A. Sound land and repeatable plans** (built 2026-12-29) | Land that does not add up is named. Drawing round a block is refused | One plan in every engine tested. Experiments that fail when a run is missing |
+| **G0-B. Stable plans and one judge** (after review) | A chosen design is kept and judged again when a rule changes | C23 on nine sites and ten forms of each; C24; C25; P15; a table of times |
 | **M2. Clear to use** | A3 and the first part of A4. C16 | **E3**: the programme, lanes and the make-up of blocks enter the choice of streets, with small moves of streets inside that choice |
 | **M3. Release candidate** | A5, limits stated in the app, a fault report that sends no project data | E2, rest: move lanes and bent streets by request, compare a layout the person draws |
 
-**An engineering review comes first (decided 2026-12-29).** M2 and E3 do not start until the code has been reviewed independently ([brief](../review/engineering-review-brief.md)). The order below may change with it.
+**An engineering review came first (2026-12-29)** ([brief](../review/engineering-review-brief.md)). It led to G0, in two parts with a review after each. G0-B, M2 and E3 wait for that.
 
 **Moving streets comes forward.** The trial in M1 settled two blocks with no added street, where adding one cost land. E3 chooses streets, so small moves belong inside it and not after it.
 
