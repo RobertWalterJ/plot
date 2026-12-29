@@ -28,7 +28,7 @@ npm run validate:rulesets
 npx vite build && npm run test:e2e
 ```
 
-The whole unit suite takes about 30 minutes on four cores, split into groups. In one run beside other heavy work, four tests passed their time limits. There is no continuous integration: suites are run by hand.
+The whole unit suite takes about 30 minutes on four cores, split into groups. In one run beside other heavy work, four tests ran past their time limits and failed. There is no continuous integration: suites are run by hand.
 
 ## How a plan is made
 
