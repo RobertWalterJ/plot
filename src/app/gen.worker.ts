@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import '../core/sameMath.ts'; // First, so that everything after it works with these.
 import type { Polygon, Pt } from '../geometry/index.ts';
 import { generateParking } from '../generators/parking/index.ts';
 import type { ParkingParams, ParkingResult } from '../generators/parking/types.ts';

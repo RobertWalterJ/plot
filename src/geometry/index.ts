@@ -7,6 +7,7 @@
  * not repeated). Outer rings are counter-clockwise (positive area); holes are
  * clockwise. Functions normalise orientation where it matters.
  */
+import '../core/sameMath.ts'; // Before the polygon library, for scripts that load neither the app nor its tests.
 import { differenceD, EndType, FillRule, inflatePathsD, intersectD, JoinType, unionD, type PathsD } from 'clipper2-ts';
 
 export interface Pt { x: number; y: number }

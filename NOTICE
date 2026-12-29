@@ -20,6 +20,7 @@ the built app. Copyright holders are named here because their licences require
 the notice to be kept.
 
 Runtime dependencies
+- fdlibm, Sun Microsystems, Inc., freely granted licence (notice kept in src/core/sameMath.ts): the series for sine, cosine and arctangent.
 - clipper2-ts, BSL-1.0, Clipper2 by Angus Johnson, TypeScript port by Jeremy Tribby: offsets and polygon booleans (setbacks, strips, clipping).
 - robust-predicates, Unlicense (public domain): exact orientation tests.
 - delaunator, ISC, Copyright (c) 2026 Mapbox: Delaunay triangulation for the terrain TIN.

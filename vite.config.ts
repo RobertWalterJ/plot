@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -24,4 +25,6 @@ export default defineConfig({
   },
   worker: { format: 'es' },
   build: { chunkSizeWarningLimit: 1500 },
+  // The tests work with the same functions as the app (src/core/sameMath.ts).
+  test: { setupFiles: [fileURLToPath(new URL('./src/core/sameMath.ts', import.meta.url))] },
 });

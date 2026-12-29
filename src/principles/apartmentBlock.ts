@@ -471,8 +471,9 @@ export function apartmentBlock(q: ApartmentInput): ApartmentPlan | null {
   let best = first;
   // No more homes than floors over the whole block would hold.
   const most = Math.min(q.homes - 1, (polygonArea(q.block) * set * q.efficiency) / q.averageUnitArea);
-  for (let k = Math.floor(Math.log(most / TRY_FROM) / Math.log(TRY_STEP)); k >= 0; k--) {
-    const homes = Math.round(TRY_FROM * TRY_STEP ** k);
+  // The sizes to try, largest first. Multiplied up, not from a logarithm, whose last digit differs between browsers.
+  const sizes: number[] = []; for (let n = TRY_FROM; n <= most; n *= TRY_STEP) sizes.unshift(Math.round(n));
+  for (const homes of sizes) {
     if (homes <= (best?.homes ?? 0)) break;
     const r = layApartments({ ...q, homes });
     if (r && r.homes > (best?.homes ?? 0)) best = r;
