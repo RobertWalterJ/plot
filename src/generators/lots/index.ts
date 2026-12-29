@@ -2726,7 +2726,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     current = poly;
     const bs = blockStrips(poly, input.row, settingsFor(poly), how);
     const order = bs.strips.map((_, k) => k).sort((a, b) => {
-      const la = steady(cumulative(bs.strips[a]!.front).at(-1)!, 1e-6), lb = steady(cumulative(bs.strips[b]!.front).at(-1)!, 1e-6);
+      const la = steady(cumulative(bs.strips[a]!.front).at(-1)!), lb = steady(cumulative(bs.strips[b]!.front).at(-1)!);
       return lb - la || a - b;
     });
     const left: Polygon[] = [...bs.leftover];

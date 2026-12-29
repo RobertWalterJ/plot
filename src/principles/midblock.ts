@@ -11,7 +11,7 @@
  * design defaults (rulesets/plot-design-defaults/walkways.json). Pure functions.
  */
 import walkwayDefaults from '../../rulesets/plot-design-defaults/walkways.json' with { type: 'json' };
-import { bounds, bufferLine, closestOnSegment, difference, intersection, pointInPolygon, polygonArea, pt, union, type Polygon, type Pt, steady } from '../geometry/index.ts';
+import { bounds, bufferLine, closestOnSegment, difference, intersection, pointInPolygon, polygonArea, pt, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
 import { buildGraph, distancesFrom, distanceTo, snapToGraph, type NetLine, type Snap } from './network.ts';
 
@@ -69,8 +69,6 @@ export interface MidblockResult {
 
 /** A rounded corner: the block edge turns this much (degrees) within this length (m). A turning circle bends less, a street corner more. Drawing settings. */
 const CORNER_TURN = 55, CORNER_RUN = 12;
-/** Two corners turn alike when they are within this (degrees). */
-const TURN_STEP = 0.1;
 
 /** Block faces: runs of edges that turn gently, as polylines. A corner ends a face whether it is sharp or rounded off. */
 export function blockFaces(block: Polygon, faceTurn = 20): Pt[][] {
@@ -88,7 +86,7 @@ export function blockFaces(block: Polygon, faceTurn = 20): Pt[][] {
     for (let k = (i - 1 + n) % n, s = edge[k]!; s <= CORNER_RUN / 2 && k !== i; k = (k - 1 + n) % n, s += edge[k]!) sum += turns[k]!;
     return Math.abs(sum);
   });
-  const order = [...Array(n).keys()].filter((i) => round[i]! >= CORNER_TURN).sort((a, b) => steady(round[b]!, TURN_STEP) - steady(round[a]!, TURN_STEP) || a - b);
+  const order = [...Array(n).keys()].filter((i) => round[i]! >= CORNER_TURN).sort((a, b) => round[b]! - round[a]! || a - b);
   const taken: number[] = [...sharp];
   const gapTo = (a: number, b: number) => Math.hypot(r[a]!.x - r[b]!.x, r[a]!.y - r[b]!.y);
   for (const i of order) if (!taken.some((k) => gapTo(i, k) < CORNER_RUN)) { taken.push(i); sharp.add(i); }

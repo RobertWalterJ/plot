@@ -225,7 +225,7 @@ export function generateRoads(input: RoadInput): RoadResult {
       let pick: { x: (typeof ends)[number]; y: (typeof ends)[number]; cos: number } | null = null;
       for (const [n, x] of ends.entries()) for (const y of ends.slice(n + 1)) {
         const u = pt(x.next.x - j.at.x, x.next.y - j.at.y), v = pt(y.next.x - j.at.x, y.next.y - j.at.y);
-        const cos = steady((u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y) || 1), 1e-6);
+        const cos = steady((u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y) || 1));
         if (!pick || cos < pick.cos) pick = { x, y, cos };
       }
       bends.push({ at: j.at, a: pick!.x.i, b: pick!.y.i, from: pick!.x.next, to: pick!.y.next });
