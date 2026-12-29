@@ -20,6 +20,14 @@ export interface Polygon { outer: Ring; holes: Ring[] }
 const PRECISION = 6;
 export const EPS = 1e-9;
 
+/**
+ * A figure to rank by, counted in steps of `to` (a centimetre, a tenth of a degree). Browsers differ in the last digit of a
+ * sine or an arctangent, so two choices that are equal on paper can come out either way round; counted in steps they are a
+ * tie, and the first in order is taken (SPEC 26.12). The steps change over at a point no plan dimension falls on, so that a
+ * length of 28.375 m is not itself split by its last digit.
+ */
+export const steady = (v: number, to = 0.01): number => (Number.isFinite(v) ? Math.floor(v / to + STEP_SHIFT) : v);
+const STEP_SHIFT = 0.381966;
 export const pt = (x: number, y: number): Pt => ({ x, y });
 
 export function signedArea(r: Ring): number {

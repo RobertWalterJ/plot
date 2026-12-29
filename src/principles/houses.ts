@@ -9,7 +9,7 @@
  */
 import data from '../../rulesets/plot-design-defaults/houses.json' with { type: 'json' };
 import models from './houseModels.json' with { type: 'json' };
-import { closestOnSegment, intersection, lineLength, pointInPolygon, signedArea, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { closestOnSegment, steady, intersection, lineLength, pointInPolygon, signedArea, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import type { Lot } from '../generators/lots/index.ts';
 import { loadRuleset, resolve, type LoadedRuleset } from '../rules/index.ts';
 
@@ -261,7 +261,7 @@ function driveWay(site: Site, { shape, frame, y, x, flip }: Spot, p: HouseParams
     const round = [[l, r], [r, l]].map(([u, v]) => [pt(d0, door), u!, v!, pt(d1, door)]).sort((u, v) => Math.abs(signedArea(v)) - Math.abs(signedArea(u)));
     ways.push({ ring: round[0]!, far: Math.hypot((l.x + r.x) / 2 - (d0 + d1) / 2, (l.y + r.y) / 2 - door), wide });
   }
-  return ways.sort((a, b) => b.wide - a.wide || a.far - b.far).find(({ ring, far }) => {
+  return ways.sort((a, b) => steady(b.wide) - steady(a.wide) || steady(a.far) - steady(b.far)).find(({ ring, far }) => {
     const g = polygon(signedArea(ring) < 0 ? [...ring].reverse() : ring), area = polygonArea(g);
     return area / far >= least - DRIVE_MISS && totalArea(intersection([g], own)) >= area - CLEAR && totalArea(intersection([g], house)) < CLEAR;
   })?.ring ?? null;

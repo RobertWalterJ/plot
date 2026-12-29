@@ -23,7 +23,7 @@ export interface BlockMix { basis: BlockMixBasis; parts: Record<string, number> 
 export interface MixLine { id: string; /** Share in percent, or homes for a count; null takes the rest. */ asked: number | null; homes: number; /** Share drawn (percent), by the basis asked in. */ share: number }
 export interface MixReport { basis: BlockMixBasis; lines: MixLine[]; /** Why the block does not hold what was asked, in plain words; empty where it does. */ short: string[] }
 
-export interface BlockPart { use: MixUse; polygon: Polygon; rows?: RowMix; /** Homes asked of an apartment part. */ homes?: number ; /** The street it faces, where that is not the block's own front. */ front?: BesideStreet }
+export interface BlockPart { use: MixUse; polygon: Polygon; rows?: RowMix; /** Homes asked of an apartment part. */ homes?: number ; /** The street it faces, where that is not the block's own front. */ front?: BesideStreet; /** One of several wings, each squared to its own street (blockWings.ts). */ wing?: true }
 type Group = 'apartment' | 'backToBack' | 'rows';
 
 export interface PartsInput {
@@ -164,7 +164,7 @@ export function blockParts(q: PartsInput): { parts: BlockPart[]; front: BesideSt
 const formOf = (u: MixUse): TownhouseForm => (u === 'stacked_townhouse' ? 'stackedTownhouse' : u === 'back_to_back_townhouse' ? 'backToBackTownhouse' : 'condoTownhouse');
 /** The rows of a part. */
 export const layPart = (p: BlockPart, front: BesideStreet, streets: readonly BesideStreet[], params: TownhouseParams, waste: WasteRules | null = null, corner = 0, underground = false, garage: GarageParams | null = null): TownhousePlan | null =>
-  (p.use === 'apartment' ? null : townhouseBlock({ block: p.polygon, form: formOf(p.use), streets, front: p.front ?? front, params, ...(p.rows ? { mix: p.rows } : {}), ...(waste ? { waste, corner } : {}), ...(underground ? { underground } : {}), ...(garage ? { garage } : {}) }));
+  (p.use === 'apartment' ? null : townhouseBlock({ block: p.polygon, form: formOf(p.use), ...(p.wing ? { straight: true as const } : {}), streets, front: p.front ?? front, params, ...(p.rows ? { mix: p.rows } : {}), ...(waste ? { waste, corner } : {}), ...(underground ? { underground } : {}), ...(garage ? { garage } : {}) }));
 
 /** Asked against drawn. `drawn`: homes and length of front (or of lots) by kind. `near`: how far a share may be off and still be what was asked (percentage points). */
 export function mixReport(mix: BlockMix, main: string, uses: readonly string[], drawn: ReadonlyMap<string, { homes: number; long: number }>, label: (id: string) => string, near: number, whole: 'buildings' | 'lots'): MixReport {

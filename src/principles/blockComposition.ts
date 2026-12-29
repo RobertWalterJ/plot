@@ -8,6 +8,8 @@ import { convexHull } from '../generators/lots/cells.ts';
 import { closestOnSegment, difference, intersection, offset, polygonArea, totalArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 
 export interface CompositionInput {
+  /** A block already there whose outline is to be found: the outline nearest to it is taken. */
+  near?: Polygon;
   /** The street block as the streets leave it, and the land in it that is not fixed. */
   block: Polygon; land: readonly Polygon[];
   /** Street land, and the centre lines a new street may join. */
@@ -18,6 +20,8 @@ export interface CompositionInput {
   depth: { least: number; onLane: number; target: number; most: number };
   /** Land that stays, which a new street stops short of. */
   fixed?: readonly Polygon[];
+  /** Streets above a local one, and how far from their line their land reaches (m). */
+  main?: readonly { points: readonly Pt[]; half: number }[];
 }
 /** The block read across, square to one of its street sides. */
 export interface CrossSection {
@@ -31,7 +35,7 @@ export interface CrossSection {
   fits: { streets: number; lanes: boolean; rows: number; depth: number; ok: boolean }[];
 }
 export interface RowPlan { kind: 'rows'; lines: { points: Pt[]; court: boolean }[]; rows: number; depth: number; lanes: boolean }
-export interface DevelopmentPlan { kind: 'development'; land: Polygon; /** Street sides that keep a row of lots, of how many. */ kept: number; sides: number }
+export interface DevelopmentPlan { kind: 'development'; land: Polygon; /** Street sides that keep a row of lots, of how many. */ kept: number; sides: number; /** It has the sides on main streets to itself, and the lots are on the others. */ open?: true }
 export type Composition = RowPlan | DevelopmentPlan;
 
 /** Search limits, not standards: shortest side read (m), spacing of the readings (m), most new streets, how far a line is carried to a street (m), how alike two directions are (cosine), room left between the end of a court and land that stays (m, past the street's width), least development block (m2), its least frontage and the narrowest part it may have (m), and the most arrangements of each kind. */
@@ -128,11 +132,11 @@ export function rowPlans(q: CompositionInput, sections: readonly CrossSection[])
 export function developmentPlans(q: CompositionInput): DevelopmentPlan[] {
   const sides = streetSides(q.block, q.row), out: DevelopmentPlan[] = [], street = q.row.flatMap((p) => [p.outer, ...p.holes].flatMap(segs)); if (!sides.length) return out;
   const opens = (p: Polygon) => segs(p.outer).reduce((n, [a, b]) => n + (street.some(([x, y]) => closestOnSegment(move(a, unit(a, b), len(a, b) / 2), x, y).dist < 0.1) ? len(a, b) : 0), 0);
-  const add = (behind: readonly Polygon[], kept: number) => {
+  const add = (behind: readonly Polygon[], kept: number, open?: true) => {
     // Without its narrow ends, which go back to the lots beside them.
     const cut = behind.length ? difference([...q.land], [...behind]) : [...q.land], whole = cut.flatMap((p) => (behind.length ? intersection(offset(offset([p], -COMPOSE.neck / 2), COMPOSE.neck / 2), [p]) : [p])).sort((a, b) => polygonArea(b) - polygonArea(a))[0];
     if (!whole || whole.holes.length || polygonArea(whole) < COMPOSE.least || opens(whole) < COMPOSE.open) return;
-    if (!out.some((o) => Math.abs(polygonArea(o.land) - polygonArea(whole)) < 1 && totalArea(intersection([o.land], [whole])) > polygonArea(whole) - 1)) out.push({ kind: 'development', land: whole, kept, sides: sides.length });
+    if (!out.some((o) => Math.abs(polygonArea(o.land) - polygonArea(whole)) < 1 && totalArea(intersection([o.land], [whole])) > polygonArea(whole) - 1)) out.push({ kind: 'development', land: whole, kept, sides: sides.length, ...(open ? { open } : {}) });
   };
   const band = ([a, b]: [Pt, Pt], from = 0, to = len(a, b)): Polygon => { const d = unit(a, b), n = { x: -d.y, y: d.x }, p = move(a, d, from), r = move(a, d, to); return { outer: [move(p, n, -1), move(r, n, -1), move(r, n, q.depth.target), move(p, n, q.depth.target)], holes: [] }; };
   if (sides.length > 1) {
@@ -145,8 +149,13 @@ export function developmentPlans(q: CompositionInput): DevelopmentPlan[] {
     if (l - room >= COMPOSE.side) { add([band(sides[0]!, room, l + 1)], 1); add([band(sides[0]!, -1, l - room)], 1); }
   }
   // Of the outlines that keep rows on as many streets, the one that fills most of its own hull lays out best.
-  const plain = (p: DevelopmentPlan) => polygonArea(p.land) / polygonArea({ outer: convexHull(p.land.outer), holes: [] }), best = [...new Set(out.map((o) => o.kept))].sort((a, b) => b - a).map((k) => out.filter((o) => o.kept === k).sort((a, b) => plain(b) - plain(a))[0]!);
-  out.length = 0; out.push(...best); add([], 0);
+  // For a block that is already there, the one nearest to it is better still: it is asked to change shape, not to move.
+  const plain = (p: DevelopmentPlan) => { if (!q.near) return polygonArea(p.land) / polygonArea({ outer: convexHull(p.land.outer), holes: [] }); const both = totalArea(intersection([p.land], [q.near])); return both / (polygonArea(p.land) + polygonArea(q.near) - both); }, best = [...new Set(out.map((o) => o.kept))].sort((a, b) => b - a).map((k) => out.filter((o) => o.kept === k).sort((a, b) => plain(b) - plain(a))[0]!);
+  out.length = 0; out.push(...best);
+  // Homes on a private lane have no driveway to the street in front, so where a main street passes, the block can face it and the lots the rest.
+  const isMain = ([a, b]: [Pt, Pt]) => (q.main ?? []).some((s) => s.points.slice(1).some((p, i) => closestOnSegment(move(a, unit(a, b), len(a, b) / 2), s.points[i]!, p).dist < s.half)), quiet = sides.filter((s) => !isMain(s));
+  if (quiet.length && quiet.length < sides.length) add(quiet.map((s) => band(s, -q.depth.target, len(...s) + q.depth.target)), quiet.length, true);
+  add([], 0);
   return out;
 }
 

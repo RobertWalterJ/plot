@@ -109,10 +109,14 @@ describe('what is not offered', () => {
   it('nothing for a strip no lot or block of homes fits, with a reason for each', () => {
     const r = run(strip()); expect(r.options).toEqual([]); expect(r.refused.length).toBeGreaterThan(4); for (const x of r.refused) expect(x.why.length).toBeGreaterThan(20);
   }, 60_000);
-  it('a development block whose layout draws few homes: the usual number for its size is never counted as homes', () => {
-    const r = run(oneStreet(), (t) => t.kind === 'development');
-    expect(r.refused.some((x) => /left over under another name|No layout of homes/.test(x.why))).toBe(true);
-    for (const o of r.options) { expect(o.then.developmentHomes).toBeGreaterThanOrEqual(0.6 * o.then.developmentUsual); const a = acceptLocal(r.d, r.sub, o)!; expect(a.fabric.placed!.reduce((n, b) => n + b.homes, 0)).toBe(o.then.developmentHomes); }
+  // This block was refused under 60% of the homes its area usually takes. A share of an estimate says nothing of the design, so
+  // that rule is gone (SPEC 26.8): what is offered has buildings drawn, and the land it leaves with no purpose is measured.
+  it('a development block with no buildings in it; and the usual number for its size is never counted as homes', () => {
+    const r = run(oneStreet(), (t) => t.kind === 'development'); expect(r.refused.some((x) => /nothing planned on it|No arrangement of buildings/.test(x.why))).toBe(true);
+    for (const o of r.options) {
+      expect(o.then.developmentHomes).toBeGreaterThan(0); expect(o.then.buildings).toBeGreaterThan(0); expect(o.then.homes - o.then.lots).toBeGreaterThanOrEqual(o.then.developmentHomes - 1e-9);
+      const a = acceptLocal(r.d, r.sub, o)!; expect(a.fabric.placed!.reduce((n, b) => n + b.homes, 0)).toBe(o.then.developmentHomes);
+    }
   }, 60_000);
   it('a block with lots shaped by hand', () => {
     const d = strip(), sub = layoutOf(d), at = trigger(sub), p = localTries({ ...d, handLots: { ...d.handLots, cells: [{ ring: box(20, 15, 40, 11) }] } } as never, sub, at);

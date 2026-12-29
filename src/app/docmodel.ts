@@ -7,6 +7,8 @@ import { sanitiseEdges, type EdgeChoice } from '../principles/siteEdges.ts';
 import { sanitiseLandEdges, type LandEdgeChoice } from '../principles/landEdges.ts';
 import { NO_HAND_LOTS, type HandLots } from '../generators/lots/hand.ts';
 import { sanitiseAccepted, sanitiseHandLots, type AcceptedLot } from './lotEdits.ts';
+import { sanitiseDesigns, type AcceptedDesign } from './acceptedDesigns.ts';
+import { isNeed, type Need } from '../principles/programme.ts';
 import { sanitiseParcels, type Parcel } from './parcels.ts';
 import { sanitiseAnswers, type Answer } from './answers.ts';
 import { unreadOf, withUnread, type Unread } from './unread.ts';
@@ -101,7 +103,7 @@ export interface Principles {
   grid: { spacingX: number; spacingY: number; angle: number };
   midblock: { on: boolean; maxBlockLength: number; walkwayWidth: number };
   /** Rear lanes (SPEC 7.5): on for the layout, a width used only where the road standards have no lane class, and the blocks set by hand. */
-  lanes: { on: boolean; width: number; /** Lanes open onto streets only, never onto another lane. */ streetsOnly?: boolean; blocks: Record<string, boolean>; /** Main street rows (SPEC Phase 17) on the lane blocks beside a main street, the blocks set by hand, and how many of the homes are live-work units. */ rows: boolean; rowBlocks: Record<string, boolean>; liveWork: number };
+  lanes: { on: boolean; width: number; /** Lanes open onto streets only, never onto another lane. */ streetsOnly?: boolean; blocks: Record<string, boolean>; /** Main street rows (SPEC Phase 17) on the lane blocks beside a main street, the blocks set by hand, and how many of the homes are live-work units. */ rows: boolean; rowBlocks: Record<string, boolean>; liveWork: number; /** How firm the lanes are, and homes on main streets without driveways to them (programmeFit.ts). Left out: a preference, and not decided. */ need?: Need; mainDrives?: Need };
   cluster: { on: boolean; share: number };
   tod: {
     on: boolean;
@@ -163,7 +165,7 @@ export function mergePrinciples(r: Partial<Principles> | undefined): Principles 
     pattern: r.pattern ?? null,
     grid: { ...b.grid, ...r.grid },
     midblock: { ...b.midblock, ...r.midblock },
-    lanes: { ...b.lanes, ...r.lanes, blocks: { ...r.lanes?.blocks }, rowBlocks: { ...r.lanes?.rowBlocks } },
+    lanes: (({ need, mainDrives, ...l }) => ({ ...l, ...(isNeed(need) ? { need } : {}), ...(isNeed(mainDrives) ? { mainDrives } : {}) }))({ ...b.lanes, ...r.lanes, blocks: { ...r.lanes?.blocks }, rowBlocks: { ...r.lanes?.rowBlocks } }),
     cluster: { ...b.cluster, ...r.cluster },
     tod: { ...b.tod, ...r.tod },
     massing: { ...b.massing, ...r.massing },
@@ -269,6 +271,8 @@ export interface Doc {
   /** Lots shaped by hand, and what the person has accepted as it is (SPEC Phase 13). */
   handLots: HandLots;
   acceptedLots: AcceptedLot[];
+  /** Layouts of a block the person chose (SPEC 26.9). */
+  designs: AcceptedDesign[];
   /** The land of each lot a decision is kept for (parcels.ts). */
   parcels: Parcel[];
   /** What the person said to changes Plot suggested (suggestions.ts). */
@@ -385,6 +389,7 @@ export const freshDoc = (): Doc => ({
   lotLineRoles: [],
   handLots: NO_HAND_LOTS,
   acceptedLots: [],
+  designs: [],
   parcels: [],
   unread: [],
   answers: [],
@@ -443,6 +448,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.lotLineRoles = sanitiseLotLineRoles(r.lotLineRoles);
   merged.handLots = sanitiseHandLots(r.handLots);
   merged.acceptedLots = sanitiseAccepted(r.acceptedLots);
+  merged.designs = sanitiseDesigns(r.designs);
   merged.parcels = sanitiseParcels(r.parcels);
   merged.answers = sanitiseAnswers(r.answers);
   merged.ground = sanitiseGround(r.ground);

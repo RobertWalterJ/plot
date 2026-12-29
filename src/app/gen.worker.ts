@@ -13,7 +13,8 @@ import { turnRules } from '../principles/vehicles.ts';
 import type { Measures } from '../core/scenarios.ts';
 import type { LandEdgeUse } from '../principles/landEdges.ts';
 import { tryEdge, type EdgeTrial } from './edgeTrial.ts';
-import { acceptLocal, localTries, tryLocal, type Accepted, type LocalOption, type LocalPlan, type LocalRefusal, type LocalTry, type Trigger } from './localRedesign.ts';
+import { holdDesigns } from './heldDesigns.ts';
+import { acceptLocal, localTries, shiftTries, tryLocal, type Accepted, type LocalOption, type LocalPlan, type LocalRefusal, type LocalTry, type Trigger } from './localRedesign.ts';
 import { edgeFindings, type EdgeFinding } from './blockEdge.ts';
 import type { Doc } from './docmodel.ts';
 import { computeGrading, computeTerrain, type GradingRequest, type GradingRun, type TerrainResult } from './gradeRun.ts';
@@ -45,9 +46,9 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
   | { kind: 'scenario'; id: number; doc: Doc; /** Its streets are not the plan's: blocks take their programs as new ones do. */ redrawn?: boolean }
   | { kind: 'edge'; id: number; doc: Doc; at: Pt; use: LandEdgeUse | null; levels: Partial<ProposeDoc> }
   | { kind: 'beside'; id: number; doc: Doc; roads: RoadResult; fabric: FabricResult }
-  | { kind: 'local-tries'; id: number; doc: Doc; roads: RoadResult; fabric: FabricResult; piece: Trigger }
+  | { kind: 'local-tries'; id: number; doc: Doc; roads: RoadResult; fabric: FabricResult; piece: Trigger; /** Only those that move a street that is there. */ shift?: boolean }
   | { kind: 'local-try'; id: number; doc: Doc; roads: RoadResult; fabric: FabricResult; piece: Trigger; try: LocalTry }
-  | { kind: 'local-accept'; id: number; doc: Doc; roads: RoadResult; fabric: FabricResult; option: Pick<LocalOption, 'patch' | 'land' | 'laid'> }
+  | { kind: 'local-accept'; id: number; doc: Doc; roads: RoadResult; fabric: FabricResult; option: Pick<LocalOption, 'patch' | 'land' | 'laid' | 'title' | 'then' | 'fit'>; chosen: { id: string; date: string } }
   | { kind: 'terrain'; id: number; ground: Ground }
   | ({ kind: 'grading'; id: number } & GradingRequest)
   | { kind: 'turning'; id: number; query: BlockTurningQuery; townId: string | null }
@@ -105,11 +106,11 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
     } else if (q.kind === 'beside') {
       send({ id: q.id, ok: true, kind: 'beside', result: edgeFindings(q.doc, q), wallMs: performance.now() - t0 });
     } else if (q.kind === 'local-tries') {
-      send({ id: q.id, ok: true, kind: 'local-tries', result: localTries(q.doc, q, q.piece), wallMs: performance.now() - t0 });
+      send({ id: q.id, ok: true, kind: 'local-tries', result: q.shift ? shiftTries(q.doc, q, q.piece) : localTries(q.doc, q, q.piece), wallMs: performance.now() - t0 });
     } else if (q.kind === 'local-try') {
       send({ id: q.id, ok: true, kind: 'local-try', result: tryLocal(q.doc, q, q.piece, q.try), wallMs: performance.now() - t0 });
     } else if (q.kind === 'local-accept') {
-      send({ id: q.id, ok: true, kind: 'local-accept', result: acceptLocal(q.doc, q, q.option), wallMs: performance.now() - t0 });
+      send({ id: q.id, ok: true, kind: 'local-accept', result: acceptLocal(q.doc, q, q.option, q.chosen), wallMs: performance.now() - t0 });
     } else if (q.kind === 'settle') {
       settleShare(q);
     } else {
@@ -209,30 +210,33 @@ async function fromStore(q: Extract<WorkerRequest, { kind: 'fabric' }>): Promise
 }
 async function runFabric(q: Extract<WorkerRequest, { kind: 'fabric' }>, t0: number, send: (m: WorkerResponse) => void) {
   latest = q.id;
+  // Chosen layouts are put back on every plan sent, the first as well as the last, so the block does not change and change back.
+  // Lots shaped by hand lie over the plan with those on it.
+  const { hand: _, ...plain } = q, whole0 = q; if (q.designs?.length) q = plain; const own = (r: FabricResult) => holdDesigns(whole0, r);
   blocksDone.begin();
   if (q.leftovers || settling !== lotsFrom(q)) dismiss();
   send({ id: q.id, started: true });
   try {
     if (q.leftovers) {
       const r = await stepped(fabricSteps(q, blocksDone), q.id, (lots) => send({ id: q.id, progress: lots }));
-      if (r) send({ id: q.id, ok: true, kind: 'fabric', result: r, wallMs: performance.now() - t0 });
+      if (r) send({ id: q.id, ok: true, kind: 'fabric', result: own(r), wallMs: performance.now() - t0 });
       return;
     }
     // Lots edited by hand lie over the finished plan, not over a first layout of it: laid on that, everything round them
     // would be cut again. So a plan whose blocks are all in the store is put together from them, and only that.
     const whole = await fromStore(q);
     if (latest !== q.id) return;
-    if (whole) { send({ id: q.id, ok: true, kind: 'fabric', result: whole, wallMs: performance.now() - t0, pieces: blocksDone.usedNow() }); dismiss(); return; }
+    if (whole) { send({ id: q.id, ok: true, kind: 'fabric', result: own(whole), wallMs: performance.now() - t0, pieces: blocksDone.usedNow() }); dismiss(); return; }
     const first = await stepped(fabricSteps({ ...q, leftovers: 'defer' }, blocksDone), q.id, (lots) => send({ id: q.id, progress: lots }));
     if (!first) return;
     const pending = first.remnants.some((r) => r.reason === PENDING);
-    send({ id: q.id, ok: true, kind: 'fabric', result: first, wallMs: performance.now() - t0, ...(pending ? { partial: true } : { pieces: blocksDone.usedNow() }) });
+    send({ id: q.id, ok: true, kind: 'fabric', result: own(first), wallMs: performance.now() - t0, ...(pending ? { partial: true } : { pieces: blocksDone.usedNow() }) });
     if (!pending) { dismiss(); return; }
     if (latest !== q.id) return;
-    await settleTogether(q, (result) => send({ id: q.id, ok: true, kind: 'fabric', result, wallMs: performance.now() - t0, partial: true }));
+    await settleTogether(q, (result) => send({ id: q.id, ok: true, kind: 'fabric', result: own(result), wallMs: performance.now() - t0, partial: true }));
     if (latest !== q.id) return;
     const full = await stepped(fabricSteps({ ...q, leftovers: 'resolve' }, blocksDone), q.id);
-    if (full) send({ id: q.id, ok: true, kind: 'fabric', result: full, wallMs: performance.now() - t0, pieces: blocksDone.usedNow() });
+    if (full) send({ id: q.id, ok: true, kind: 'fabric', result: own(full), wallMs: performance.now() - t0, pieces: blocksDone.usedNow() });
   } catch (err) {
     if (latest === q.id) send({ id: q.id, ok: false, error: err instanceof Error ? err.message : String(err) });
   }

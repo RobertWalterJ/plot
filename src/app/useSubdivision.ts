@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
 import { walk } from '../core/zones.ts';
 import { DEFAULTS } from './defaults.ts';
-import { heldMixes, bindingFor, blockMixOf, centrelinesOf } from './docmodel.ts';
+import { holds, rulesMark } from './acceptedDesigns.ts';
+import { heldMixes, bindingFor, blockMixOf, centrelinesOf, type Doc } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
@@ -25,6 +26,12 @@ export async function finishedFor(kind: ResultKind, ask: unknown) {
   const was = await find(savedPlan?.[kind]), had = was ?? (await find(key));
   if (was && was.key !== key) keep({ ...was, key, from: was.from ?? was.key });
   return { key, had };
+}
+/** The chosen layouts to put back: those the project still has, under the rules they were laid out by, as the plan on show has them. */
+function keptDesigns(d: Doc, f: FabricResult | undefined): Pick<FabricRequest, 'designs'> {
+  if (!d.designs.length || !f?.designs?.length) return {};
+  const rules = rulesMark(d), ids = new Set(d.designs.filter((x) => holds(d, x, rules)).map((x) => x.id)), designs = f.designs.filter((x) => ids.has(x.id));
+  return designs.length ? { designs } : {};
 }
 const asked: Record<ResultKind, number> = { roads: 0, fabric: 0, grading: 0, pieces: 0 };
 
@@ -103,7 +110,7 @@ export function useSubdivision() {
   }, [on, doc]);
 
   const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding, j.mix])), [jobs]);
-  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned.map(({ keep: _k, mark: _m, why: _w, round: _r, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes]);
+  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned.map(({ keep: _k, mark: _m, why: _w, round: _r, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes, doc.designs]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes]);
 
   useEffect(() => {
     const r = fabricRunner.current;
@@ -135,6 +142,7 @@ export function useSubdivision() {
         principles: buildPrinciples(d, roads),
         ...(() => { const sv = surveyGeneratorInputs(d.survey, fixedStreetClass(d)); return { exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions }; })(),
         lotLineOverrides: d.lotLineRoles, hand: d.handLots, accepted: d.acceptedLots,
+        ...keptDesigns(d, useStore.getState().sub.fabric),
         access: usable(d.accessPoints), ...(heldMixes(d).length ? { areaMixes: heldMixes(d) } : {}),
       };
       const { key, had } = await finishedFor('fabric', ask), planKeys = () => ({ ...useStore.getState().sub.planKeys, fabric: key });

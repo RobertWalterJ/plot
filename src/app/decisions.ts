@@ -17,7 +17,7 @@ import { pointLabel } from './planPoints.ts';
 /** Least overlap that counts as meeting (m2). */
 const MEETS = 1;
 /** How far a fixed area may be out, as a share: rounding of the outline. */
-const AREA_SLACK = 0.01;
+export const AREA_SLACK = 0.01;
 
 /**
  * The project with what stays marked as kept, for one drawing of the plan. A preferred street or block stays unless

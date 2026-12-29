@@ -140,6 +140,7 @@ export function Tools() {
       <button className="icon" aria-haspopup="menu" aria-expanded={open} aria-label="More: save, open, fit, theme, shortcuts, about" onClick={() => setMenu(!open)} data-testid="menu-btn">{'\u22EF'}</button>
       {open && (
         <div className="menu pop" role="menu" data-testid="menu" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setMenu(false); } }}>
+          {item('Projects', () => useUi.getState().setProjects(true), 'projects-btn')}
           {item('Save project to a file', saveProject, 'project-save')}
           {useStore.getState().doc.mode === 'subdivision' && item('Work the plan out again', recalculatePlan, 'recalculate')}
           {item('Open a project file', openProjectFile, 'project-open')}

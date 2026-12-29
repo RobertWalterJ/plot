@@ -122,6 +122,7 @@ interface Ui extends Saved {
   helpOpen: boolean;
   /** About Plot: credits from NOTICE (SPEC 17). */
   aboutOpen: boolean;
+  projectsOpen: boolean;
   detailsOpen: boolean;
   cardOpen: boolean;
   /** Hide all interface, keep keys and the palette. */
@@ -157,7 +158,7 @@ interface Ui extends Saved {
   highlight: string[];
   /** Places being compared, outlined on the plan with their names. */
   /** Another layout being looked at, drawn over the plan (localRedesign.ts); null when none is. */
-  redesign: { label: string; ring: { x: number; y: number }[] }[] | null;
+  redesign: { label: string; ring: { x: number; y: number }[]; hole?: true }[] | null;
   places: { label: string; ring: { x: number; y: number }[] }[];
   why: WhyTarget | null;
   /** The walk to the neighbourhood centres, drawn on the plan. */
@@ -190,6 +191,7 @@ interface Ui extends Saved {
   setPalette: (open: boolean) => void;
   setHelp: (open: boolean) => void;
   setAbout: (open: boolean) => void;
+  setProjects: (open: boolean) => void;
   setDetails: (open: boolean) => void;
   setCardOpen: (open: boolean) => void;
   setClean: (on: boolean) => void;
@@ -228,6 +230,7 @@ export const useUi = create<Ui>((set, get) => ({
   paletteOpen: false,
   helpOpen: false,
   aboutOpen: false,
+  projectsOpen: false,
   detailsOpen: false,
   cardOpen: true,
   clean: false,
@@ -276,6 +279,7 @@ export const useUi = create<Ui>((set, get) => ({
   setMore: (key, open) => set((s) => ({ more: { ...s.more, [key]: open } })),
   setPalette: (paletteOpen) => set({ paletteOpen, helpOpen: false }),
   setHelp: (helpOpen) => set({ helpOpen, paletteOpen: false }),
+  setProjects: (projectsOpen) => set({ projectsOpen, paletteOpen: false, helpOpen: false, aboutOpen: false }),
   setAbout: (aboutOpen) => set({ aboutOpen, paletteOpen: false, helpOpen: false }),
   setDetails: (detailsOpen) => set({ detailsOpen }),
   setView: (view) => set({ view }),

@@ -2,6 +2,8 @@ import { useStore } from '../store.ts';
 import { bindingFor } from '../docmodel.ts';
 import { patchPrinciples } from '../pattern.ts';
 import { laneStandard } from '../rulesets.ts';
+import { needOf, NEED_LABEL } from '../programmeFit.ts';
+import { NEEDS, type Need } from '../../principles/programme.ts';
 
 function Num({ label, value, onChange, testid, step = 'any' }: { label: string; value: number | null | undefined; onChange: (v: number | null) => void; testid?: string; step?: string }) {
   return (
@@ -40,6 +42,11 @@ export function PrinciplesPanel() {
           <p className="muted small">Homes front the streets on both sides of the block and their garages open onto the lane between them, with no driveways. Lots round the edge of the site keep their garages at the street. Select a block to turn its lane off.</p>
           <button onClick={() => st().setLayoutStyle('grid')} title="Replace the streets with a grid whose blocks are deep enough for a lane" data-testid="lanes-grid">Lay out a grid for lanes</button>
           {standard ? <p className="muted small" data-testid="lane-width">{standard.width} m wide, from the road standards.</p> : <Num label="Lane width (m), user input" value={p.lanes.width} onChange={(v) => { if (v) set('lanes', { width: v }); }} testid="pr-lane-width" />}
+          <div className="grid2">
+            {([['need', 'Rear lanes are'], ['mainDrives', 'No driveways on main streets']] as const).map(([k, label]) => (
+              <label key={k} className="field"><span>{label}</span><select value={needOf({ principles: p }, k)} onChange={(e) => set('lanes', { [k]: e.target.value as Need })} data-testid={`pr-${k}`}>{NEEDS.map((n) => <option key={n} value={n}>{NEED_LABEL[n]}</option>)}</select></label>
+            ))}
+          </div>
           <label className="check"><input type="checkbox" checked={p.lanes.rows} onChange={(e) => set('lanes', { rows: e.target.checked })} data-testid="pr-rows" /> Main street rows</label>
           <label className="check" title="Off, a lane beside a fixed block may end at another lane. Clarington's Brookhill guidelines (section 2.4.5) say a rear lane must meet a public road and not connect directly to another rear lane. Ask your municipality."><input type="checkbox" checked={!!p.lanes.streetsOnly} onChange={(e) => set('lanes', { streetsOnly: e.target.checked })} data-testid="pr-lanes-streets" /> Lanes meet streets only</label>
           {p.lanes.rows && (

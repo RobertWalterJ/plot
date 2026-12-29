@@ -717,7 +717,7 @@ export function Canvas() {
               const pts = r.ring.map((q) => worldToScreen(q, view)), c = r.label ? worldToScreen(labelPoint(polygon(r.ring)), view) : null;
               return (
                 <Group key={`redesign${i}`} listening={false}>
-                  <Line points={pts.flatMap((q) => [q.x, q.y])} closed fill={r.label === 'New street' ? KC.road : r.label ? KC.remnant : BG} stroke={INK} strokeWidth={r.label === 'New street' ? 2.5 : 1.25} />
+                  <Line points={pts.flatMap((q) => [q.x, q.y])} closed fill={r.label === 'New street' ? KC.road : r.label || r.hole ? KC.remnant : BG} stroke={INK} strokeWidth={r.label === 'New street' ? 2.5 : 1.25} />
                   {c && <Text x={c.x - 60} y={c.y - 6} width={120} align="center" text={r.label} fontSize={12} fontStyle="bold" fontFamily='"Space Grotesk", sans-serif' fill={INK} stroke={BG} strokeWidth={3} fillAfterStrokeEnabled />}
                 </Group>
               );

@@ -13,6 +13,11 @@ export const ROUND_WANTS = ['lane', 'rear', 'open'] as const;
 export type RoundWant = (typeof ROUND_WANTS)[number];
 export const sanitiseWants = (raw: unknown): RoundWant[] => ROUND_WANTS.filter((w) => Array.isArray(raw) && raw.includes(w));
 
+/** How firm the person says a wish is: a requirement, a preference, or a question not settled yet. */
+export const NEEDS = ['must', 'prefer', 'open'] as const;
+export type Need = (typeof NEEDS)[number];
+export const isNeed = (v: unknown): v is Need => (NEEDS as readonly unknown[]).includes(v);
+
 export const ROUND = {
   /** Reading step along the outline, and how far off it land is read (m). */
   step: 2, off: 0.3,

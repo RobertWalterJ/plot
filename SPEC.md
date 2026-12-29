@@ -361,6 +361,8 @@ Every street and block on the plan says how settled it is (`src/app/decisionMark
 | Some things fixed | Decision: Fixed, only what I choose | Holds those, and may change the rest. |
 | Location and shape preferred | Decision: Preferred, or a star | Goes as near as it can, and says how far off it is. |
 | Target area | Size, in the block list | Aims for it. |
+| Location and use fixed, the shape may adapt | Decision: Fixed, location and use | Keeps its place and use. Takes in no more than 1% by itself; more is offered (26.11). |
+| It fills its street block | Decision: Fixed, it fills the street block | The same, and the outline to aim for is the streets round it (26.11). |
 | Range | No smaller than, no larger than | Stays within it, also when a block takes in land left beside it. The list says where a block is outside it. |
 | No range | Left blank | No smaller than the target. Up to a quarter larger, only where that leaves no strip too thin for lots (`BLOCK_SEARCH.flex`, a design setting). |
 | Not decided | Use: Decide later | Holds the land with no use assumed. |
@@ -2085,6 +2087,11 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - A browser with no room left for a version says so, and points to the project file.
 - Not yet: a list of projects, and carrying one version's block into another.
 
+### 24.9 Projects kept in the browser, and smaller files (December 2026)
+- **Projects** in the menu lists the projects kept in this browser (`src/app/projects.ts`, IndexedDB). A new, opened or duplicated project puts the present one away first, versions included. Remove asks twice. Undo never crosses from one project to another.
+- They are in one browser on one computer. Clearing its site data removes them. The dialog says to save a file as the backup.
+- **File format 3** (`src/app/levels.ts`). Finished ground levels are stored as differences between neighbours and packed, exact to the last digit. On the graded test site a file went from 1.50 to 0.82 MB. Files of formats 1 and 2 still open. Export settings travel with the project.
+
 ## 25. Programme-aware neighbourhood design (December 2026)
 
 ### 25.1 What the programme asks of the streets
@@ -2170,11 +2177,12 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - **Whole rows.** The block is read across from each direction its streets run, and between its ends where no street runs there. For none to three new streets, with and without rear lanes, the depth of each row is what is left shared equally. A division is tried only where that depth is one a lot may have. The card says in words what each division gives, so a block no number of rows fits says so.
 - A new street stops short, as a court, of land that stays. One that would reach no other street is refused and listed.
 - **Development blocks.** Condominium or stacked townhouses behind rows of lots on all sides but one, behind lots on the longest side, or on the whole block; and apartments on up to 2 ha. A form the programme does not have is offered and says so. It is never used without the person.
-- **Homes are counted only where a layout draws them.** The usual number for the size of a block is shown beside it and never counted. A layout that draws under 60% of the usual number is refused, because the rest would be land left over under another name.
+- **Homes are counted only where a layout draws them.** The usual number for the size of a block is shown beside it, as an estimate, and never counted. It no longer decides anything: a layout was once refused under 60% of it, which judged a design by an estimate. What the land of the block is used for is measured instead (26.7).
 - **What is compared** is the whole block, now and then: land with no use, land in lots past the deepest a lot need be, lots that meet every rule and have a house plan that fits, lots short of a rule, lots with no house plan found yet, homes on lots, homes drawn on development blocks, lanes, driveways on main streets, street land and length, and the kinds of home. No house plan found does not mean none exists.
 - Offered: an arrangement that leaves at least a quarter less land unused over the whole block, or, started from a lot that does not work, fewer such lots with no more land unused. The order is arrangements with no added faults, then those that use the whole block (2% or less without a use), then the least change: homes and rows, development blocks, new streets, a street drawn for one fixed block, and last those that take out every lot. Five are listed first.
 - The first layout of a plan does not use any of this. It is asked for one block at a time.
 - **Land is not given away.** A pond or a park that stays gains nothing in a redesign. Land it would have taken in is undecided, and is counted so.
+- Measured apart, and never added into one score: undecided land; land in lots past the deepest a lot need be, which is a preference and not a fault; lots that fail a rule; lots with no house plan found; homes drawn, and homes the land would usually take; a development block's land under buildings, in shared open space the homes need, and with nothing planned on it; new street land and length.
 - Shortening rows alone was tried and not kept: at 33 to 40 m deep it only moved the leftover land.
 
 ### 26.6 The plan that was looked at is the plan that is used
@@ -2183,3 +2191,52 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - A second block can follow the first without touching it.
 - The housing mix is not balanced again. The card shows the kinds of home now and with the change, and Housing mix has a separate button to balance the rest.
 - Limit: a later change to the streets or the site lays out the affected land again as it always has. The block keeps its streets, blocks and mix then, but not necessarily each lot line.
+
+### 26.7 The inside of a development block
+- One arrangement of rows answers one direction of a block, so the arms of an L, or of a block round a park, stayed empty. `src/principles/blockWings.ts` reads such a block as wings: parts that each have their own street, laid out by the plan's own townhouse layout at their own depth. The parts cover the block exactly and it stays one block on every plan.
+- Condominium, back-to-back and stacked townhouses use it. Apartments have one arrangement, on blocks up to 2 ha.
+- **What decides between arrangements is land with nothing planned on it, not the number of homes.** The land of a block is under buildings; in lanes, driveways, parking and walkways; in setbacks and yards beside a building or lane; in shared open space, up to what the homes need; or has nothing planned on it. The five add up to the block. The last is shown on the card and never called open space.
+- **Every lane must reach a street inside the block** (`cutOff`). Rows are laid across the box round a block and cut to its outline, so a lane could be left behind a park with a drive that ended at the park. A part with such a lane is refused. On any other plan the block's services list says so.
+- Used in the redesign of a block, and kept with a block taken up from one. The first layout of a block is as it was.
+- The buildings are shown before a layout is taken up, apartments included, and they are the ones the plan then has.
+
+### 26.8 What the plan is for
+- Each arrangement is set beside the programme (`src/app/programmeFit.ts`), as a figure now and a figure with it: homes with a garage on a lane, driveways on main streets, walkways, what is wanted round each fixed block, the housing mix, and decisions it would replace.
+- Each has a firmness. **Requirement** and **Decision made** are never traded for land or homes: an arrangement against one is listed apart, is not recommended, and is used only when the person sets that aside, which is kept on record. **Preference** is reported. **Not decided** is left as a question.
+- Rear lanes and driveways on main streets each take one of these on the Principles panel: required, preferred, or not decided. The default is what earlier projects had. None of this is a rule of any town.
+
+### 26.9 A layout the person chose stays chosen
+- The project records each layout taken up: its land, the rules and the choices it was laid out under, and its lots (`acceptedDesigns.ts`). After an edit elsewhere the layout is put back as it was chosen (`heldDesigns.ts`), lot numbers and all.
+- An edit that reaches its land, its rules or what was asked of it lays the land out again. The choice is then listed on Check with the reason. It is never dropped in silence, and one undo brings it back.
+
+### 26.10 Moving a street in place of adding one
+- A trial, on request, from the list of other layouts. Where a block is too deep for its rows and the block across a street has depth to spare, the street between them is moved and both blocks are laid out again (`src/principles/streetShift.ts`). Streets that end on it follow.
+- A street the person fixed or preferred is named, and the move is listed apart. No street is moved unasked.
+- Limits: one straight street shared by two blocks. Lanes are not moved; blocks are tried with and without them.
+
+### 26.11 Blocks whose shape may adapt
+A fixed outline is one decision and a settled place is another. A block for one use can be settled in four ways (`shapeOf`):
+
+| Card | Outline |
+|---|---|
+| Exact shape and location | Never changed, to the last digit. Streets give up their corner rounding to it. A strip left beside it is reported, and offered. |
+| Location and use. The shape may adapt | Its edges may follow the streets and the lots beside it |
+| Location and use. It fills the street block | Its edges are meant to be the streets round it |
+| Not fixed | Plot may move or reshape it |
+
+- **Part of the design of the street block, not a step after it.** `src/principles/blockFit.ts` gives such a block up to three outlines, and the redesign (26.5) lays out the whole street block with each: the whole street block; what it has and the strips beside it thinner than the shallowest row; or what is left behind rows of lots of a proper depth on some of the streets. The last uses the outlines of a new development block.
+- An outline follows the right-of-way as drawn, rounded corners included. It never enters land with another use or land kept open, holds the middle of the block as it was, is the one nearest to the present outline, and keeps to a fixed area (1%) and to the range in the block list.
+- **Rounding and decisions are kept apart.** A block whose place is fixed takes in no more than 1% by itself (`BLOCK_SEARCH.area`, a design setting). More is offered with its area before and after. Before this, such a block could grow by up to a quarter without a word.
+- **Growing is not a use.** An outline is refused if it only takes land in, unless the person said the block fills its street block. Land a reserve for a later phase gains still counts as undecided in the comparison.
+- **Place.** The card says how much of its present land stays in the block and how far its middle moves. An outline that leaves less than half of that land in it (`BLOCK_FIT.place`, a design setting) is a move, and is listed apart where the location is fixed.
+- A smaller block, or one more than a quarter larger with no range given, is reported as moving away from the programme.
+- **One outline everywhere.** Taking one up writes the outline on the plan to the project, so the land schedule, the block list, the buildings and every export read the same shape. One undo gives the old one back.
+- When streets move later, the block is not changed by itself. Its card offers the new outline.
+- Limits: a block in one street block only; it does not cross a street. A rounded corner is many short sides, so dragging one by hand is fiddly.
+
+### 26.12 The same plan in every browser
+- Browsers differ in the last digit of some sums. Two candidates that were equal could then be chosen differently. Near-equal scores now count as equal (`steady`, in `src/geometry`), and the order the candidates were made in decides.
+- Checked by running one build in two JavaScript engines, V8 (Chrome, Edge) and JavaScriptCore (Safari), and comparing every street, lot and undecided piece to 1 mm. SpiderMonkey (Firefox) was compared on one site and gave the same plan. These are the engines, not the browsers themselves.
+- The order rows are cut in counts lengths equal only within a thousandth of a millimetre. A step of 1 cm reordered rows that really differ, and cost a lot on the sample suburb and left land with no use on the 10 ha site, so it was not kept.
+- The order of the housing mix is still decided by the exact figure: counting near-equal shares as equal left two reference sites with lots that fail or land with no use, so it was not kept. The eleven reference sites, in both row styles, are the same as before to a millimetre.
+- Limit: on one of the nine test sites 4 of 499 lots still differ. A finished plan is kept in the file, so it opens the same everywhere (24.3).

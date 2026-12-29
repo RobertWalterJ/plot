@@ -2126,6 +2126,17 @@ try {
     const odd = structuredClone(saved); odd.doc.planned = [...odd.doc.planned, { id: 'zz', item: 'zi', use: 'observatory', keep: true, ring: [[20, 20], [60, 20], [60, 60], [20, 60]].map(([x, y]) => ({ x, y })) }];
     await open({ name: 'odd.plot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(odd)) }); await settled(); await pg.getByTestId('step-4').click();
     check(/observatory/.test(await pg.getByTestId('unread').first().innerText()), 'a use Plot does not know is held and named');
+    // SPEC 24.9: projects in one browser, each with its own versions, none written over.
+    const projects = async () => { await pg.getByTestId('menu-btn').click(); await pg.getByTestId('projects-btn').click(); await pg.getByTestId('projects').waitFor(); await pg.waitForTimeout(400); }, rows = pg.getByTestId('project-row');
+    await projects(); await pg.getByTestId('project-name').fill('First farm'); const others = await rows.count(), before = key(await doc()); await pg.getByTestId('project-new').click(); await pg.waitForSelector('[data-testid="empty-sample"]', { timeout: 20000 });
+    await pg.waitForTimeout(900); check((await doc()).boundary.length === 0 && (await pg.evaluate(() => JSON.parse(localStorage.getItem('plot:scenarios') ?? '{"list":[]}'))) !== null, 'a new project starts empty');
+    await pg.getByTestId('empty-sample').click(); await settled(); await projects(); check((await rows.count()) === others + 1, `the project before it is in the list (${(await rows.first().innerText()).replace(/\s+/g, ' ')})`); check((await pg.getByTestId('project-name').inputValue()) === '', 'the new one has no name yet');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/projects.png` });
+    const t3 = Date.now(); await rows.filter({ has: pg.locator('input[value="First farm"]') }).getByTestId('project-row-open').click(); await pg.getByTestId('projects').waitFor({ state: 'detached', timeout: 20000 }); await settled();
+    check(key(await doc()) === before && Date.now() - t3 < 6000, `it opens as it was left, its plan with it (${Date.now() - t3} ms)`); check((await pg.getByTestId('undo-btn').count()) === 0, 'and undo does not lead back into another project');
+    await pg.getByTestId('step-4').click(); await pg.getByTestId('check-tab-yield').click(); await pg.getByTestId('yield-tab-scenarios').click(); check((await pg.getByTestId('scenario-item').count()) === 2, 'with its own versions');
+    await pg.reload(); await settled(); await projects(); check((await pg.getByTestId('project-name').inputValue()) === 'First farm' && (await rows.filter({ has: pg.locator('input[value="First farm"]') }).count()) === 0, 'after a reload it is still the open one, listed once');
+    const all = await rows.count(); await pg.getByTestId('project-row-remove').first().click(); check((await rows.count()) === all, 'removing asks once more'); await pg.getByTestId('project-row-remove').first().click(); await pg.waitForFunction((n) => document.querySelectorAll('[data-testid="project-row"]').length === n, all - 1, { timeout: 5000 }); await pg.getByRole('button', { name: 'Close projects' }).click();
     check(errs.length === 0, `no console errors with project files ${errs.join(' | ')}`);
     await ctx.close();
   }
@@ -2288,6 +2299,40 @@ try {
     await ctx.close();
   }
 
+  // SPEC 26.11: a block's outline is exact, or may adapt to its street block, and a change to its area is looked at first.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });
+    await ctx.addInitScript(() => { const raw = sessionStorage.getItem('e2e-next'); if (raw) { localStorage.setItem('plot:project', raw); sessionStorage.removeItem('e2e-next'); } });
+    const pg = await ctx.newPage(); await guardNetwork(pg, {});
+    const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(url); await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const settled = async () => { await pg.waitForTimeout(500); await pg.waitForFunction(() => { const e = document.querySelector('[data-testid="results-strip"]'); return e?.getAttribute('data-stale') === '0' && e?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 60000 }); await pg.waitForTimeout(300); };
+    const saved = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project')).doc);
+    await pg.getByTestId('empty-sample').click(); await settled();
+    const base = await pg.evaluate(() => localStorage.getItem('plot:project'));
+    await pg.evaluate((base) => {
+      const p = JSON.parse(base), at = (x, y) => ({ x, y }), box = (x0, y0, x1, y1) => [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)], line = (id, a, b) => ({ id, points: [a, b], roadClass: 'local', keep: true }); delete p.results;
+      p.doc = { ...p.doc, boundary: box(0, 0, 110, 100), handLots: [], openSpace: [], accessPoints: [], suggested: [], streets: [line('s', at(0, 0), at(110, 0)), line('n', at(0, 100), at(110, 100)), line('e', at(110, 0), at(110, 100)), line('w', at(0, 0), at(0, 100))], planned: [{ id: 'pk', item: 'k', use: 'park', ring: box(20, 20, 80, 70), keep: true }], brief: [{ id: 'k', use: 'park', count: 1, area: 3000 }] };
+      sessionStorage.setItem('e2e-next', JSON.stringify(p));
+    }, base);
+    await pg.reload(); await pg.waitForSelector('[data-testid="canvas"] canvas'); await settled(); await go1(pg); await pg.waitForTimeout(400);
+    const nodes = await pg.evaluate(() => { const s = globalThis.Konva.stages[0], b = s.container().getBoundingClientRect(); return s.find('Circle').filter((c) => c.draggable() && c.radius() === 5).map((c) => ({ x: c.getAbsolutePosition().x + b.x, y: c.getAbsolutePosition().y + b.y })); });
+    await pg.mouse.click(nodes[0].x + 0.35 * (nodes[2].x - nodes[0].x), nodes[0].y + 0.45 * (nodes[2].y - nodes[0].y));
+    const card = pg.getByTestId('selection-card'), hold = card.getByTestId('hold'); await hold.waitFor({ timeout: 20000 });
+    const areaOf = (ring) => Math.abs(ring.reduce((t, q, i) => { const r = ring[(i + 1) % ring.length]; return t + (q.x * r.y - r.x * q.y) / 2; }, 0)), block = async () => (await saved()).planned.find((b) => b.id === 'pk');
+    check((await hold.inputValue()) === 'shape' && (await card.getByTestId('redesign-start').count()) === 0 && areaOf((await block()).ring) === 3000, 'a block fixed exactly is offered no other outline');
+    await hold.selectOption('whole'); await pg.waitForTimeout(1200); check((await block()).whole === true && areaOf((await block()).ring) === 3000, 'it can be meant to fill its street block, and nothing changes yet');
+    await card.getByTestId('redesign-start').click(); await pg.waitForFunction(() => document.querySelector('[data-testid="redesign"]')?.getAttribute('data-left') === '0', null, { timeout: 60000 });
+    const fit = card.getByTestId('redesign-option').filter({ hasText: 'the whole street block' }); check((await fit.count()) === 1, 'the whole street block is offered'); await fit.getByTestId('redesign-look').click();
+    const told = Number(/Its area goes from [\d,]+ m\u00b2 to ([\d,]+)/.exec(await fit.innerText())?.[1]?.replace(/,/g, '')); check(told > 3000 && areaOf((await block()).ring) === 3000, `with its new area, before anything changes (${told} m2)`);
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/block-fit.png` });
+    await card.getByTestId('redesign-use').click(); await pg.waitForFunction(() => JSON.parse(localStorage.getItem('plot:project')).doc.planned[0].ring.length > 4, null, { timeout: 20000 }); const now = await block(); check(Math.abs(areaOf(now.ring) - told) < 1 && now.whole === true && now.ring.length > 4, `the block is the one looked at, with the street's own corners (${Math.round(areaOf(now.ring))} m2, ${now.ring.length} corners)`);
+    await pg.getByTestId('step-4').click(); await settled(); check((await pg.getByTestId('land-open').count()) === 0, 'and no land is left undecided beside it');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/block-fit-used.png` });
+    await pg.locator('body').press('Control+z'); await settled(); check(areaOf((await block()).ring) === 3000, 'one undo gives the block back');
+    check(errs.length === 0, `no page errors while a block is fitted ${errs.join(' | ')}`);
+    await ctx.close();
+  }
   // SPEC 25.4 and 25.5: land left beside a fixed block is cut again or its conflict stated, and routes to each place are listed.
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });
@@ -2340,6 +2385,7 @@ try {
       const t = Date.now(); await pg.getByTestId('redesign-start').click();
       await pg.waitForFunction(() => document.querySelector('[data-testid="redesign"]')?.getAttribute('data-left') === '0', null, { timeout: 90000 });
       check((await pg.getByTestId('redesign-option').count()) === 5, 'five layouts are listed first'); await pg.getByTestId('redesign-more').click();
+      await pg.getByTestId('redesign-shift').click(); await pg.waitForFunction(() => document.querySelector('[data-testid="redesign"]')?.getAttribute('data-left') === '0' && !document.querySelector('[data-testid="redesign-shift"]'), null, { timeout: 60000 }); check((await pg.getByTestId('redesign-option').count()) > 5, 'moving a street is tried only when asked, beside the layouts already found');
       const option = pg.getByTestId('redesign-option').filter({ hasText: 'Street round the park' }); check((await option.count()) === 1, `other layouts of the whole block (${await pg.getByTestId('redesign-option').count()} offered) in ${((Date.now() - t) / 1000).toFixed(1)} s`);
       const before = JSON.stringify(await saved()); await option.getByTestId('redesign-look').click(); check(JSON.stringify(await saved()) === before && (await lots()) === was, 'looking at one changes nothing');
       if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/redesign.png` });
@@ -2348,6 +2394,10 @@ try {
       await pg.getByTestId('redesign-use').click(); await settled(); const now = await lots(); check(now - was === shown - had, `the plan has the lots that were looked at, and no other changed (${had} in the block, then ${shown})`); check(now > was && (await saved()).streets.length === 4, `the layout is taken up (${was} lots, then ${now})`);
       if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/redesign-used.png` });
       await pg.keyboard.press('Control+z'); await settled(); check((await lots()) === was && (await saved()).streets.length === 3, 'one undo takes it back'); const r = Date.now(); await pg.keyboard.press('Control+Shift+z'); await settled(); check((await lots()) === now, `and one redo brings it again (${((Date.now() - r) / 1000).toFixed(1)} s)`);
+      // SPEC 26.9: an edit elsewhere leaves the chosen layout; one that reaches it says so, and undo brings it back.
+      const chosen = (await saved()).designs; check(chosen.length === 1 && chosen[0].lots === shown, `the choice is kept with the project (${chosen[0]?.title})`);
+      const basis = async (v) => { await pg.getByTestId('step-3').click(); const more = pg.getByTestId('more-layout-mix'); if (!(await pg.getByTestId('mix-basis').isVisible().catch(() => false))) await more.click(); await pg.getByTestId('mix-basis').selectOption(v); await settled(); await pg.getByTestId('step-4').click(); }, first = (await saved()).lotMix.mixBasis;
+      await basis(first === 'frontage' ? 'lots' : 'frontage'); check((await saved()).designs.length === 1 && (await pg.getByTestId('stale-design').count()) === 0, 'it stays when the mix is counted another way for the whole plan'); await pg.keyboard.press('Control+z'); await settled();
       // Two versions, one before and one after: each holds its plan, and what changed is shown from the plans as saved.
       const versions = async () => { if (!(await pg.getByTestId('check-tab-yield').count())) await pg.getByTestId('step-4').click(); await pg.getByTestId('check-tab-yield').click(); await pg.getByTestId('yield-tab-scenarios').click(); };
       const keep = async (name, n) => { await pg.getByTestId('scenario-name').fill(name); await pg.getByTestId('scenario-save').click(); await pg.waitForFunction((k) => document.querySelectorAll('[data-testid="scenario-item"]').length === k, n, { timeout: 60000 }); };
@@ -2358,7 +2408,7 @@ try {
       await pg.getByTestId('scenario-load').nth(0).click(); await settled(); check((await lots()) === now && (await saved()).streets.length === 4, `a version opens as it was saved (${now} lots)`);
       // The area keeps the mix of homes shown, and the person can give it back.
       await pg.getByTestId('step-3').click(); const free = pg.getByTestId('release-area-mixes'); check((await free.count()) === 1 && (await saved()).areaMixes.length > 0, 'the redesigned area says it keeps its own mix');
-      await free.click(); await settled(); check((await free.count()) === 0 && (await saved()).areaMixes.length === 0, 'the area goes back to the site mix'); await pg.keyboard.press('Control+z'); await settled(); check((await saved()).areaMixes.length > 0, 'and one undo keeps it');
+      await free.click(); await settled(); check((await free.count()) === 0 && (await saved()).areaMixes.length === 0, 'the area goes back to the site mix'); await pg.getByTestId('step-4').click(); check((await pg.getByTestId('stale-design').count()) === 1 && /asked for on this land/.test(await pg.getByTestId('stale-design').innerText()), 'and the layout that was chosen there is named, not dropped'); await pg.getByTestId('step-3').click(); await pg.keyboard.press('Control+z'); await settled(); check((await saved()).areaMixes.length > 0, 'and one undo keeps it');
     }
     check(errs.length === 0, `no page errors in a local redesign ${errs.join(' | ')}`);
     await ctx.close();

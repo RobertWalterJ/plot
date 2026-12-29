@@ -140,6 +140,7 @@ export function buildCommands(): Command[] {
   for (const m of [['as-of-right', 'As of right'], ['flex', 'Flex within zoning'], ['relief', 'Relief / variance']] as const) {
     add('Layout', `Site compliance mode: ${m[1]}`, () => st().assignZoneMode(st().doc.zones.id, m[0]), { keywords: 'variance' });
   }
+  add('Project', 'Projects in this browser', () => ui().setProjects(true), { keywords: 'list switch new recent' });
   add('Project', 'Save project to a file', saveProject, { keywords: 'download backup' });
   add('Project', 'Open a project file', openProjectFile, { keywords: 'load import' });
   for (const [mode, label] of [['typology', 'Colour by program'], ['status', 'Colour by compliance']] as const) add('View', label, () => st().setLotColour(mode), { keywords: 'relief hatch pass' });

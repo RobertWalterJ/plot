@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { unkept } from '../acceptedDesigns.ts';
 import { staleDecisions } from '../parcels.ts';
 import { ENGINE } from '../finished.ts';
 import { recalculatePlan } from '../projectActions.ts';
@@ -10,12 +11,20 @@ export function StalePanel() {
   const f = useStore((s) => s.sub.fabric), busy = useStore((s) => !!s.sub.fabricStale || s.sub.fabricStatus !== 'done');
   const { parcels, acceptedLots, lotLineRoles, grading } = useStore((s) => s.doc);
   const list = useMemo(() => (f && !busy ? staleDecisions({ parcels, acceptedLots, lotLineRoles, grading }, f.lots) : []), [f, busy, parcels, acceptedLots, lotLineRoles, grading]);
-  if (!list.length) return null;
+  const whole = useStore((s) => s.doc), gone = useMemo(() => (f && !busy && whole.designs.length ? unkept(whole, f) : []), [f, busy, whole]);
+  if (!list.length && !gone.length) return null;
   const st = useStore.getState;
   return (
     <section className="panel" aria-label="Decisions to look at again" data-testid="stale-decisions">
-      <h2>Decisions to look at again ({list.length})</h2>
+      <h2>Decisions to look at again ({list.length + gone.length})</h2>
       <ul className="list ledger">
+        {gone.map(({ design: d, why }) => (
+          <li key={d.id} data-testid="stale-design">
+            <span>Block layout: {d.title}</span>
+            <span className="acts"><button onClick={() => st().frameTo(d.land.flatMap((r) => [...r]))} data-testid="stale-design-show">Show</button><button onClick={() => st().dropDecision(`design:${d.id}`)} data-testid="stale-design-drop">Remove</button></span>
+            <span className="sub muted small">Chosen {d.date}, with {d.lots} lots and {d.homes} homes. {why} Undo brings it back.</span>
+          </li>
+        ))}
         {list.map((s) => (
           <li key={s.key} data-testid="stale-decision" data-what={s.what}>
             <span>{s.title}</span>

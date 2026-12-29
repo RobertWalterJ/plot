@@ -35,11 +35,12 @@ export function versionChanges(a: VersionPlan, b: VersionPlan, streetName: (doc:
     if (now.state === 'same') { if (byId.get(now.lot!)?.typology === l.typology) same++; else rehoused++; } else changes.push({ state: now.state, ring: l.polygon.outer, number: l.number });
   }
   for (const l of b.fabric.lots) if (covered(l, a.fabric.lots) < NEW) changes.push({ state: 'new', ring: l.polygon.outer, number: l.number });
-  const blocks = (d: Doc) => d.planned.map((p) => ({ ...p, size: polygonArea(polygon(p.ring)) }));
+  // A block's size is the one on the plan, once the streets and land beside it are settled.
+  const blocks = (v: VersionPlan) => v.doc.planned.map((p) => { const own = v.fabric.remnants.filter((r) => r.planned === p.id); return { ...p, size: own.length ? own.reduce((n, r) => n + polygonArea(r.polygon), 0) : polygonArea(polygon(p.ring)) }; });
   return {
     lots: { same, rehoused, changes },
     streets: (() => { const at = new Map([...a.doc.streets.map((s) => [s.id, streetName(a.doc, s.id)] as const), ...b.doc.streets.map((s) => [s.id, streetName(b.doc, s.id)] as const)]); return listed(a.doc.streets, b.doc.streets, (s) => at.get(s.id)!, (x, y) => text(x.points, x.roadClass, x.corner, x.culDeSac) === text(y.points, y.roadClass, y.corner, y.culDeSac)); })(),
-    blocks: listed(blocks(a.doc), blocks(b.doc), (p) => `${BLOCK_LABELS[p.use]}, ${(p.size / 10_000).toFixed(2)} ha`, (x, y) => text(x.use, x.ring) === text(y.use, y.ring)),
+    blocks: listed(blocks(a), blocks(b), (p) => `${BLOCK_LABELS[p.use]}, ${(p.size / 10_000).toFixed(2)} ha`, (x, y) => text(x.use, x.ring) === text(y.use, y.ring)),
     stale: staleDecisions(b.doc, b.fabric.lots).map((s) => s.title),
   };
 }

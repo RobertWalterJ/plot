@@ -9,6 +9,7 @@
 import {
   bufferLine, closestOnSegment, despike, difference, halfPlane, intersection, lineLength, offset, polygon, polygonArea, pt, totalArea, union,
   type Polygon, type Pt,
+  steady,
 } from '../../geometry/index.ts';
 import { subtractNear } from '../../geometry/spatial.ts';
 import { check, resolve, resolveIfApplicable, type LoadedRuleset, type Requirement, type ResolveOptions, type Violation } from '../../rules/index.ts';
@@ -224,7 +225,7 @@ export function generateRoads(input: RoadInput): RoadResult {
       let pick: { x: (typeof ends)[number]; y: (typeof ends)[number]; cos: number } | null = null;
       for (const [n, x] of ends.entries()) for (const y of ends.slice(n + 1)) {
         const u = pt(x.next.x - j.at.x, x.next.y - j.at.y), v = pt(y.next.x - j.at.x, y.next.y - j.at.y);
-        const cos = (u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y) || 1);
+        const cos = steady((u.x * v.x + u.y * v.y) / (Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y) || 1), 1e-6);
         if (!pick || cos < pick.cos) pick = { x, y, cos };
       }
       bends.push({ at: j.at, a: pick!.x.i, b: pick!.y.i, from: pick!.x.next, to: pick!.y.next });

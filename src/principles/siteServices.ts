@@ -52,7 +52,7 @@ export const fireCorner = (r: ServiceRules, lane: number): number => cornerRadiu
 /** A pad-mounted transformer: its base, the space kept clear round it, and the way its door faces. */
 export interface TransformerSpot { pad: Polygon; clear: Polygon; door: Pt }
 
-export type ServiceItem = 'fire' | 'fireFace' | 'fireEnd' | 'fireTurn' | 'fireRows' | 'fireSlab' | 'fireClear' | 'transformer' | 'enclosureYard' | 'enclosureHomes' | 'enclosureLine' | 'enclosureRoof' | 'loadingYard' | 'schoolArea' | 'schoolFrontage' | 'schoolPark' | 'schoolFunded';
+export type ServiceItem = 'fire' | 'fireFace' | 'fireEnd' | 'fireTurn' | 'fireRows' | 'fireSlab' | 'laneWay' | 'fireClear' | 'transformer' | 'enclosureYard' | 'enclosureHomes' | 'enclosureLine' | 'enclosureRoof' | 'loadingYard' | 'schoolArea' | 'schoolFrontage' | 'schoolPark' | 'schoolFunded';
 export interface ServiceCheck extends Omit<WasteCheck, 'item' | 'basis'> { item: ServiceItem; basis: WasteCheck['basis'] | 'code' | 'suggestion' | 'set' }
 export interface BlockServices {
   /** The fire route inside the block; empty where the public streets serve every entrance. */

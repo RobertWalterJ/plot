@@ -23,7 +23,7 @@ import {
   bounds, bufferLine, chordLength, closestOnSegment, despike, difference, halfPlane, signedArea, intersection, labelPoint, offset as offsetPolys, pointInPolygon, polygonArea, pt, totalArea, union,
   type Polygon, type Pt,
   centroid,
-} from '../../geometry/index.ts';
+  steady } from '../../geometry/index.ts';
 import { nearby } from '../../geometry/nearby.ts';
 import {
   check, effectiveSettings, resolve, resolveIfApplicable, resolveParameter, type ComplianceMode, type LoadedRuleset, type Requirement,
@@ -2726,7 +2726,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     current = poly;
     const bs = blockStrips(poly, input.row, settingsFor(poly), how);
     const order = bs.strips.map((_, k) => k).sort((a, b) => {
-      const la = cumulative(bs.strips[a]!.front).at(-1)!, lb = cumulative(bs.strips[b]!.front).at(-1)!;
+      const la = steady(cumulative(bs.strips[a]!.front).at(-1)!, 1e-6), lb = steady(cumulative(bs.strips[b]!.front).at(-1)!, 1e-6);
       return lb - la || a - b;
     });
     const left: Polygon[] = [...bs.leftover];

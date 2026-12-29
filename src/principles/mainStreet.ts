@@ -91,8 +91,8 @@ export const nearest = (q: Pt, line: readonly Pt[]) => {
   return best;
 };
 
-/** The longest side of the block that runs beside the street: the front, from its junction end. */
-export function frontOf(block: Polygon, street: readonly Pt[], junction: Pt) {
+/** The longest side of the block that runs beside the street: the front, from its junction end. `straight`: a front with one long side lies along that side, so a corner rounded at one end only does not turn the rows. */
+export function frontOf(block: Polygon, street: readonly Pt[], junction: Pt, straight = false) {
   const o = block.outer, sides = o.map((a, i) => ({ a, b: o[(i + 1) % o.length]! })).filter((s) => Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) > 0.5);
   const away = (s: { a: Pt; b: Pt }) => Math.max(nearest(s.a, street), nearest(s.b, street));
   const close = Math.min(...sides.map(away)), row = sides.filter((s) => away(s) < close + 1.5);
@@ -101,6 +101,10 @@ export function frontOf(block: Polygon, street: readonly Pt[], junction: Pt) {
   let a = ends[0]!, b = ends[1]!;
   for (const p of ends) for (const q of ends) if (Math.hypot(p.x - q.x, p.y - q.y) > Math.hypot(a.x - b.x, a.y - b.y)) { a = p; b = q; }
   if (Math.hypot(b.x - junction.x, b.y - junction.y) < Math.hypot(a.x - junction.x, a.y - junction.y)) [a, b] = [b, a];
+  if (straight) {
+    const long = [...row].sort((p, q) => Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y) - Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y))[0]!, w = Math.hypot(long.b.x - long.a.x, long.b.y - long.a.y);
+    if (w > Math.hypot(b.x - a.x, b.y - a.y) / 2) { const v = pt((long.b.x - long.a.x) / w, (long.b.y - long.a.y) / w), on = (p: Pt) => { const t = (p.x - long.a.x) * v.x + (p.y - long.a.y) * v.y; return pt(long.a.x + v.x * t, long.a.y + v.y * t); }; a = on(a); b = on(b); }
+  }
   const l = Math.hypot(b.x - a.x, b.y - a.y), u = pt((b.x - a.x) / l, (b.y - a.y) / l);
   let n = pt(-u.y, u.x);
   if (o.reduce((s, p) => s + dot(pt(p.x - a.x, p.y - a.y), n), 0) < 0) n = pt(-n.x, -n.y);

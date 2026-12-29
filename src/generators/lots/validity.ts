@@ -19,7 +19,7 @@
  *
  * The thresholds are design defaults (rulesets/OPEN_QUESTIONS.md), not standards. Pure functions.
  */
-import { bounds, closestOnSegment, intersection, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../../geometry/index.ts';
+import { bounds, EPS, closestOnSegment, intersection, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../../geometry/index.ts';
 import { nearby } from '../../geometry/nearby.ts';
 import { designCitation, designDefault } from './designDefaults.ts';
 
@@ -153,7 +153,7 @@ function simplifyLine(points: readonly Pt[], tol: number): Pt[] {
   while (stack.length) {
     const [i, j] = stack.pop()!;
     let far = -1, fd = tol;
-    for (let k = i + 1; k < j; k++) { const d = closestOnSegment(points[k]!, points[i]!, points[j]!).dist; if (d > fd) { fd = d; far = k; } }
+    for (let k = i + 1; k < j; k++) { const d = closestOnSegment(points[k]!, points[i]!, points[j]!).dist; if (d > fd + EPS) { fd = d; far = k; } }
     if (far >= 0) { keep[far] = true; stack.push([i, far], [far, j]); }
   }
   return points.filter((_, k) => keep[k]);
@@ -479,7 +479,7 @@ export function lotFormFaults(l: GateLot, row: readonly Polygon[], params: Parti
   const n = r.length;
   // Frontage direction: the longest street edge.
   let u = pt(1, 0), best = 0;
-  r.forEach((a, i) => { const b = r[(i + 1) % n]!, len = Math.hypot(b.x - a.x, b.y - a.y); if (len > best && onRow(a, b, idx)) { best = len; u = pt((b.x - a.x) / len, (b.y - a.y) / len); } });
+  r.forEach((a, i) => { const b = r[(i + 1) % n]!, len = Math.hypot(b.x - a.x, b.y - a.y); if (len > best + EPS && onRow(a, b, idx)) { best = len; u = pt((b.x - a.x) / len, (b.y - a.y) / len); } });
   // A corner lot's front may be either street line: the rectangle may sit square to the longest street edge either way.
   // In relief mode the building is sized to the frontage asked for, where that is less than the by-law's.
   const fr = relief && l.frontage !== undefined && l.frontage > 0 && req > 0 ? Math.min(req, l.frontage) : req;
@@ -502,7 +502,7 @@ export function lotFormFaults(l: GateLot, row: readonly Polygon[], params: Parti
   const m = c.length;
   // The apex: the corner farthest from the right-of-way, each corner measured once.
   const far = c.map((q) => distToRow(q, row));
-  const apex = far.reduce((bi, d, i) => (d > far[bi]! ? i : bi), 0);
+  const apex = far.reduce((bi, d, i) => (d > far[bi]! + EPS ? i : bi), 0);
   let sharpest = Math.PI;
   c.forEach((b, i) => {
     if (i === apex) return;

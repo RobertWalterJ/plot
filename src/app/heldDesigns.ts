@@ -1,0 +1,78 @@
+/**
+ * A plan put together from two: what was laid out on one piece of land, and everything else as another plan has it (SPEC
+ * 26.6, 26.9). Used when a layout of a block is taken up, and again after every later edit, so a layout the person chose
+ * stays as it was chosen while its land is the land it was laid out on. No lot is cut here. Pure functions.
+ */
+import { bounds, difference, intersection, offset, polygonArea, totalArea, type Polygon } from '../geometry/index.ts';
+import { undecided } from '../generators/lots/hand.ts';
+import type { KeptDesign } from './acceptedDesigns.ts';
+import { computeFabric, type FabricRequest, type FabricResult } from './subdivide.ts';
+
+/** Drawing tolerance: land that changes less than this is the same land (m2). */
+export const SAME = 2;
+/** Square metres a plan put together may differ by in all, for each piece in it: coordinate rounding, not land. */
+const ROUND = 0.05;
+/** Whether the boxes round two shapes come within `by` metres. */
+export const boundsOverlap = (a: Polygon, b: Polygon, by = 0): boolean => { const p = bounds(a.outer), q = bounds(b.outer); return p.minX <= q.maxX + by && p.maxX >= q.minX - by && p.minY <= q.maxY + by && p.maxY >= q.minY - by; };
+export const inside = (p: Polygon, land: readonly Polygon[]) => { const near = land.filter((l) => boundsOverlap(p, l)); return near.length ? totalArea(intersection([p], near)) : 0; };
+const apart = (p: Polygon, q: Polygon) => totalArea(difference([p], [q])) + totalArea(difference([q], [p]));
+
+export type Laid = KeptDesign['laid'];
+type Whole = Omit<NonNullable<FabricRequest['as']>, 'hand'>;
+/** The same lot under another number. */
+const as = (l: FabricResult['lots'][number], number: number): FabricResult['lots'][number] => { const id = `L${number}`; return { ...l, number, id, violations: l.violations.map((v) => ({ ...v, geometryRef: v.geometryRef === l.id ? id : v.geometryRef })) }; };
+/** Null where the two do not make up the whole of the lot land between them, or lie over each other. */
+export function compose(request: FabricRequest, base: Whole, d: { land: readonly Polygon[]; laid: Laid }, /** The lots on this land keep the numbers they have, and others make way. */ numbered = false): Whole | null {
+  const land = [...d.land], here = (p: Polygon) => inside(p, land) > polygonArea(p) / 2, hereAll = (ps: readonly Polygon[]) => ps.reduce((n, p) => n + inside(p, land), 0) > ps.reduce((n, p) => n + polygonArea(p), 0) / 2;
+  let n = Math.max(0, ...base.lots.map((l) => l.number));
+  const kept = base.lots.filter((l) => !here(l.polygon)), free = base.lots.filter((l) => here(l.polygon)).map((l) => l.number).sort((a, b) => a - b);
+  // Lots elsewhere keep their numbers; the new ones take those set free, then the next.
+  const added = d.laid.lots.filter((l) => here(l.polygon)).map((l) => as(l, free.shift() ?? ++n));
+  if (numbered) {
+    const own = d.laid.lots.filter((l) => here(l.polygon)), held = new Set(own.map((l) => l.number)), used = new Set([...held, ...kept.map((l) => l.number)]); let next = 0;
+    const spare = () => { do next++; while (used.has(next)); return next; };
+    added.splice(0, added.length, ...own.map((l) => ({ ...l })));
+    kept.forEach((l, i) => { if (held.has(l.number)) kept[i] = as(l, spare()); });
+  }
+  // A block that is the same before and after is kept whole, once, wherever the edge of the land runs. One that differs, and lies
+  // partly on this land and partly beyond it, is parted there: each side keeps its own part.
+  const stays = base.remnants.filter((r) => !undecided(r) && d.laid.remnants.some((x) => x.use === r.use && boundsOverlap(x.polygon, r.polygon) && apart(x.polygon, r.polygon) < SAME)).map((r) => r.polygon);
+  const parted = (all: Whole['remnants'], own: boolean) => all.flatMap((r) => {
+    if (!undecided(r) && stays.some((p) => boundsOverlap(p, r.polygon) && apart(p, r.polygon) < SAME)) return own ? [] : [r];
+    const size = polygonArea(r.polygon), part = inside(r.polygon, land); return part < SAME || size - part < SAME ? (part > size / 2 === own ? [r] : []) : (own ? intersection([r.polygon], land) : difference([r.polygon], land)).map((polygon) => ({ ...r, polygon }));
+  });
+  const out: Whole = {
+    lots: [...kept, ...added].sort((a, b) => a.number - b.number), remnants: [...parted(base.remnants, false), ...parted(d.laid.remnants, true)],
+    lanes: [...base.lanes.filter((l) => !hereAll(l.polygon)), ...d.laid.lanes.filter((l) => hereAll(l.polygon))].map((l, i) => ({ ...l, id: `LN${i + 1}` })), walkways: [...base.walkways.filter((x) => !hereAll(x.polygon)), ...d.laid.walkways.filter((x) => hereAll(x.polygon))], openSpace: base.openSpace,
+  };
+  const pieces = [...out.lots.map((l) => l.polygon), ...out.remnants.map((r) => r.polygon), ...out.lanes.flatMap((l) => l.polygon), ...out.walkways.flatMap((x) => x.polygon), ...out.openSpace];
+  const all = request.blocks.filter((b) => b.program === 'lot_fabric').reduce((x, b) => x + polygonArea(b.polygon), 0), have = pieces.reduce((x, p) => x + polygonArea(p), 0);
+  return Math.abs(all - have) > ROUND * pieces.length ? null : out;
+}
+
+/** Whether the land a layout was chosen on is as it was: the same land between the streets, holding the same blocks. */
+function stands(request: FabricRequest, base: Whole, d: KeptDesign): boolean {
+  const land = d.land as Polygon[], laid = [...d.laid.lots.map((l) => l.polygon), ...d.laid.lanes.flatMap((l) => l.polygon), ...d.laid.walkways.flatMap((w) => w.polygon), ...d.laid.remnants.map((r) => r.polygon)].filter((p) => inside(p, land) > SAME);
+  const ground = request.blocks.filter((b) => b.program === 'lot_fabric').map((b) => b.polygon).filter((b) => land.some((l) => boundsOverlap(l, b)));
+  // Land for lots here now that the layout did not have, or that it had and is now street.
+  if (Math.abs(ground.reduce((s, b) => s + inside(b, land), 0) - laid.reduce((s, p) => s + inside(p, land), 0)) > SAME || laid.reduce((s, p) => s + polygonArea(p) - inside(p, ground), 0) > SAME) return false;
+  // Every block and piece of kept land on it is one the layout went round, and every one it went round is still there.
+  const was = d.laid.remnants.filter((r) => r.planned && inside(r.polygon, land) > SAME);
+  const asked = (request.principles?.reserved ?? []).filter((r) => inside(r.polygon, land) > SAME);
+  if (was.some((r) => !asked.some((a) => a.planned?.id === r.planned && a.use === r.use))) return false;
+  if (asked.some((a) => !d.laid.remnants.some((r) => (a.planned ? r.planned === a.planned.id : !r.planned) && r.use === a.use))) return false;
+  const lots = d.laid.lots.map((l) => l.polygon); if (asked.some((a) => inside(a.polygon, lots) > SAME)) return false;
+  // Nothing outside reaches in by more than a hair, nor out.
+  const edge = offset(land, -0.1), whole = [...base.lots.map((l) => [l.polygon]), ...base.lanes.map((l) => l.polygon), ...base.walkways.map((w) => w.polygon)];
+  return whole.every((ps) => { const a = ps.reduce((s, p) => s + polygonArea(p), 0), i = ps.reduce((s, p) => s + inside(p, edge), 0); return i < SAME || a - ps.reduce((s, p) => s + inside(p, land), 0) < SAME; });
+}
+
+/** A finished layout with the chosen layouts of its blocks put back. One whose land has changed is left out, and is then listed for the person (acceptedDesigns.ts). */
+export function holdDesigns(q: FabricRequest, laid: FabricResult): FabricResult {
+  const { designs, hand, ...rest } = q; if (!designs?.length) return laid;
+  let all: Whole = laid; const kept: KeptDesign[] = [];
+  for (const d of designs) { const next = stands(rest, all, d) ? compose(rest, all, d, true) : null; if (next) { all = next; kept.push(d); } }
+  if (!kept.length) return laid;
+  const { lots, remnants, lanes, walkways, openSpace } = all;
+  return { ...computeFabric({ ...rest, ...(hand ? { hand } : {}), as: { lots, remnants, lanes, walkways, openSpace, ...(hand ? { hand: true as const } : {}) } }), designs: kept };
+}

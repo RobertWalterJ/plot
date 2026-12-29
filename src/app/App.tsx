@@ -10,6 +10,7 @@ import { Legend, ResultsStrip, StepCard, StepRail, Toast, Tools, useNarrow } fro
 import { Shortcuts } from './panels/Shortcuts.tsx';
 import { MeasureBar, PlanMenu } from './panels/PlanMenu.tsx';
 import { newMeasure } from './measure.ts';
+import { ProjectsDialog } from './panels/ProjectsDialog.tsx';
 import { About } from './panels/About.tsx';
 import { DEFAULTS } from './defaults.ts';
 import { saveDoc, useStore } from './store.ts';
@@ -47,6 +48,7 @@ export function handleKey(e: KeyboardEvent): void {
     else if (ui.isolate) ui.setIsolate(false);
     else if (ui.helpOpen) ui.setHelp(false);
     else if (ui.aboutOpen) ui.setAbout(false);
+    else if (ui.projectsOpen) ui.setProjects(false);
     else if (s.rulesetEditorOpen) s.setRulesetEditor(false);
     else if (ui.why) ui.setWhy(null);
     else if (ui.menuOpen) ui.setMenu(false);
@@ -114,10 +116,10 @@ function useKeys() {
 function useAutosave() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined, later: ReturnType<typeof setTimeout> | undefined;
-    const save = () => { const now = useStore.getState(); saveDoc(now.doc, now.sub.fabricStale ? now.savedPlan ?? undefined : now.sub.planKeys); };
+    const save = () => { const now = useStore.getState(); saveDoc(now.doc, now.sub.fabricStale ? now.savedPlan ?? undefined : now.sub.planKeys, now.projectId); };
     const unsub = useStore.subscribe((s, prev) => {
       // Which finished plan belongs to it is known later than the change, and must not hold the change back.
-      if (s.sub.planKeys !== prev.sub.planKeys) { clearTimeout(later); later = setTimeout(save, DEFAULTS.autosaveDelayMs); }
+      if (s.sub.planKeys !== prev.sub.planKeys || s.projectId !== prev.projectId) { clearTimeout(later); later = setTimeout(save, DEFAULTS.autosaveDelayMs); }
       if (s.doc === prev.doc) return;
       clearTimeout(timer);
       timer = setTimeout(save, DEFAULTS.autosaveDelayMs);
@@ -172,6 +174,7 @@ export function App() {
       <Palette />
       <Shortcuts />
       <About />
+      <ProjectsDialog />
       <RulesetEditor />
       {clean && <button className="chip-corner" onClick={() => useUi.getState().setClean(false)} data-testid="clean-chip">Interface hidden. H or Esc brings it back</button>}
       {isolate && !clean && <button className="chip-corner" style={{ left: 'auto', right: 16 }} onClick={() => useUi.getState().setIsolate(false)} data-testid="isolate-chip">Isolating the selection. I or Esc returns</button>}

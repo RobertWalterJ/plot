@@ -40,7 +40,7 @@ export type RowForm = 'condoTownhouse' | 'stackedTownhouse';
 /** How much of the rows take one form: a share (0 to 1) of the homes or of the length of the rows, or a number of homes. */
 export interface RowMix { basis: 'homes' | 'frontage' | 'count'; form: RowForm; amount: number }
 
-export interface TownhouseRow { polygon: Polygon; /** Ordinary or stacked homes; left out for a back-to-back building. */ form?: RowForm; /** One for each width of the row, or two back to back. */ units: Polygon[]; homes: number; /** True for the row on the public street. */ street: boolean; /** Homes on both faces, sharing the wall between. */ backToBack?: true; /** Entrances on pedestrian walkways only, with no lane or driveway. */ walkway?: true; /** The front door of each home at the ground: a point on the face, and the way out of it. */ doors: { at: Pt; out: Pt }[] }
+export interface TownhouseRow { polygon: Polygon; /** Its homes on the street have their own driveways to it: the first half of `units`. */ drives?: true; /** Ordinary or stacked homes; left out for a back-to-back building. */ form?: RowForm; /** One for each width of the row, or two back to back. */ units: Polygon[]; homes: number; /** True for the row on the public street. */ street: boolean; /** Homes on both faces, sharing the wall between. */ backToBack?: true; /** Entrances on pedestrian walkways only, with no lane or driveway. */ walkway?: true; /** The front door of each home at the ground: a point on the face, and the way out of it. */ doors: { at: Pt; out: Pt }[] }
 
 export interface TownhousePlan {
   /** A shared amenity building in the green or the yard. */
@@ -82,7 +82,7 @@ export interface TownhousePlan {
   notes: string[];
 }
 
-export interface TownhouseInput { block: Polygon; form: TownhouseForm; streets: readonly BesideStreet[]; params: TownhouseParams; /** Ordinary and stacked rows on the same lanes; `form` is then condoTownhouse. */ mix?: RowMix; /** The street the rows face; the widest beside the block where left out. */ front?: BesideStreet; /** Leave room for waste collection. */ waste?: WasteRules; /** Least curb radius where lanes meet, for a fire route (m). */ corner?: number; /** Homes on a walkway park underground, not in shared surface spaces. */ underground?: boolean; /** Garage figures: draws the garage and its ramp where homes park underground. */ garage?: GarageParams | null }
+export interface TownhouseInput { /** The front lies along its one long side (mainStreet.ts). */ straight?: true; block: Polygon; form: TownhouseForm; streets: readonly BesideStreet[]; params: TownhouseParams; /** Ordinary and stacked rows on the same lanes; `form` is then condoTownhouse. */ mix?: RowMix; /** The street the rows face; the widest beside the block where left out. */ front?: BesideStreet; /** Leave room for waste collection. */ waste?: WasteRules; /** Least curb radius where lanes meet, for a fire route (m). */ corner?: number; /** Homes on a walkway park underground, not in shared surface spaces. */ underground?: boolean; /** Garage figures: draws the garage and its ramp where homes park underground. */ garage?: GarageParams | null }
 
 interface Span { a: number; b: number }
 /** A drive from the street to the last lane, and the side its walk is on. */
@@ -245,7 +245,7 @@ function layOut(input: TownhouseInput, ask?: Access): TownhousePlan | null {
   const c = pt(o.reduce((s, q) => s + q.x, 0) / o.length, o.reduce((s, q) => s + q.y, 0) / o.length);
   const front = input.front ?? [...beside].sort((a, b) => b.width - a.width || nearest(c, a.points) - nearest(c, b.points))[0];
   if (!front) return null;
-  const f = frontOf(block, front.points, front.points[0]!);
+  const f = frontOf(block, front.points, front.points[0]!, input.straight);
   const world = (x: number, y: number) => pt(f.a.x + f.u.x * x + f.n.x * y, f.a.y + f.u.y * x + f.n.y * y);
   const local = (q: Pt) => pt((q.x - f.a.x) * f.u.x + (q.y - f.a.y) * f.u.y, (q.x - f.a.x) * f.n.x + (q.y - f.a.y) * f.n.y);
   const rect = (x0: number, x1: number, y0: number, y1: number) => polygon([world(x0, y0), world(x1, y0), world(x1, y1), world(x0, y1)]);
@@ -342,7 +342,7 @@ function layOut(input: TownhouseInput, ask?: Access): TownhousePlan | null {
           const to = k < 0 && i === 0 ? f.lead - 1 : g ? (g.y0 + g.y1) / 2 : k > 0 && rearStreet && i === s.bands.length - 1 ? deep + 1 : null;
           if (to !== null) for (let q = 0; q < m; q++) { const x = at + (q + 0.5) * uw; fronts.push(rect(x - pw / 2, x + pw / 2, Math.min(y, to), Math.max(y, to))); }
         }
-        rows.push({ polygon: rect(at, at + m * uw, y0, y1), units, homes: m * (band.double ? 2 : kind ? perForm(kind, p) : perWidth), street: i === 0, ...(band.double ? {} : { form: kind ?? (form === 'stackedTownhouse' ? form : 'condoTownhouse') }), ...(band.double ? { backToBack: true } : {}), ...(i < 0 ? { walkway: true } : {}), doors });
+        rows.push({ polygon: rect(at, at + m * uw, y0, y1), units, homes: m * (band.double ? 2 : kind ? perForm(kind, p) : perWidth), street: i === 0, ...(band.drives ? { drives: true as const } : {}), ...(band.double ? {} : { form: kind ?? (form === 'stackedTownhouse' ? form : 'condoTownhouse') }), ...(band.double ? { backToBack: true } : {}), ...(i < 0 ? { walkway: true } : {}), doors });
         const perHome = (kind ?? form) !== 'stackedTownhouse';
         for (const li of band.lanes) {
           const ly = s.lanes[li]!, above = ly > band.y, a0 = above ? y1 : ly + lane, a1 = above ? ly : y0;

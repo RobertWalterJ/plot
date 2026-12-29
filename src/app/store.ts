@@ -148,13 +148,16 @@ const loadSavedPlan = (): PlanKeys | null => {
   try { return cleanPlanKeys((JSON.parse(localStorage.getItem(DEFAULTS.storageKey) ?? '{}') as { plan?: unknown }).plan); } catch { return null; }
 };
 
-export const saveDoc = (doc: Doc, plan?: PlanKeys) => {
+/** Which project in the list the open one is (projects.ts). Written with the plan, so two tabs cannot give one project the name of another. */
+const loadSavedId = (): string | null => { try { const id = (JSON.parse(localStorage.getItem(DEFAULTS.storageKey) ?? '{}') as { id?: unknown }).id; return typeof id === 'string' ? id : null; } catch { return null; } };
+
+export const saveDoc = (doc: Doc, plan?: PlanKeys, id: string | null = null) => {
   try {
-    localStorage.setItem(DEFAULTS.storageKey, JSON.stringify({ v: 1, doc, plan }));
+    localStorage.setItem(DEFAULTS.storageKey, JSON.stringify({ v: 1, id, doc, plan }));
   } catch {
     // A big survey can fill storage. Keep the rest of the project and drop the ground; the Site card says so.
     try {
-      if (doc.ground) localStorage.setItem(DEFAULTS.storageKey, JSON.stringify({ v: 1, doc: { ...doc, ground: null }, plan: plan && { roads: plan.roads, fabric: plan.fabric } }));
+      if (doc.ground) localStorage.setItem(DEFAULTS.storageKey, JSON.stringify({ v: 1, id, doc: { ...doc, ground: null }, plan: plan && { roads: plan.roads, fabric: plan.fabric } }));
     } catch {
       /* storage full or blocked: autosave is best effort */
     }
@@ -312,6 +315,8 @@ interface Store {
   rulesetRev: number;
   rulesetEditorOpen: boolean;
   exportSettings: ExportSettings;
+  /** The open project's place in the list of projects; null until it is first put there. */
+  projectId: string | null;
   scenarios: SavedScenario[];
   /** The version the plan on screen was last saved as or opened from. */
   fromVersion: string | null;
@@ -401,7 +406,9 @@ interface Store {
   deleteScenario: (id: string) => void;
   loadScenario: (id: string) => void;
   /** Open a project file in place of the plan on screen, as one step that can be undone. Its scenarios join the list. */
-  openProject: (text: string) => void;
+  /** Open a project's text. With `as`, the one open now is already kept, so this one takes its place with its own versions, and there is no undo back into the other. */
+  openProject: (text: string, as?: { id?: string; name?: string }) => boolean;
+  startProject: () => void;
   setCompare: (ids: string[]) => void;
   setGoal: (measure: string, better: 'more' | 'less' | null) => void;
   /** Save a scenario for each aim, with the plan as it is beside them, and compare them (alternatives.ts). */
@@ -503,7 +510,7 @@ interface Store {
   /** What is fixed about a fixed block: its exact outline (null), or only the things listed, and what it stays beside. */
   /** What the person wants round a block (principles/programme.ts). It moves nothing until the streets are drawn again. */
   wantRound: (id: string, wants: readonly RoundWant[], all?: boolean) => void;
-  holdBlock: (id: string, what: { hold?: readonly Hold[] | null; beside?: string | null }) => void;
+  holdBlock: (id: string, what: { hold?: readonly Hold[] | null; beside?: string | null; /** It is meant to fill its street block. */ whole?: boolean }) => void;
   /** Take up the change of shape Plot suggests for a fixed block, or drop it. */
   answerOffer: (id: string, accept: boolean) => void;
   /** Keep blocks Plot added to the list: they are the person's from then on. */
@@ -632,6 +639,7 @@ export const useStore = create<Store>((set, get) => ({
   rulesetRev: 0,
   rulesetEditorOpen: false,
   exportSettings: loadExportSettings(),
+  projectId: loadSavedId(),
   fromVersion: null,
   scenarios: loadScenarios(),
   goals: loadGoals(),
@@ -817,23 +825,30 @@ export const useStore = create<Store>((set, get) => ({
     persistScenarios(list);
     set({ scenarios: list, compareIds: get().compareIds.filter((x) => x !== id) });
   },
-  openProject: (text) => {
+  startProject: () => {
+    persistScenarios([]); persistGoals({}); set({ scenarios: [], goals: {}, compareIds: [], projectId: null, savedPlan: null, fromVersion: null });
+    get().setExportSettings({ title: { project: '' } }); get().reset();
+  },
+  openProject: (text, as) => {
     let f: ProjectFile;
-    try { f = readProject(text); } catch (e) { useUi.getState().showToast(e instanceof Error ? e.message : 'This file could not be read.'); return; }
-    const { customs, scenarios } = get(), clash = f.rulesets.filter((r) => customs.some((c) => c.id === r.id && JSON.stringify(c.ruleset) !== JSON.stringify(r.ruleset))), fresh = f.rulesets.filter((r) => !customs.some((c) => c.id === r.id));
+    try { f = readProject(text); } catch (e) { useUi.getState().showToast(e instanceof Error ? e.message : 'This file could not be read.'); return false; }
+    const { customs } = get(), scenarios = as ? [] : get().scenarios, clash = f.rulesets.filter((r) => customs.some((c) => c.id === r.id && JSON.stringify(c.ruleset) !== JSON.stringify(r.ruleset))), fresh = f.rulesets.filter((r) => !customs.some((c) => c.id === r.id));
     if (fresh.length) get().setCustoms([...customs, ...fresh]);
     // Read again now that its own rulesets are loaded, so a choice of one is kept.
     if (fresh.length) f = readProject(text);
     const list = [...scenarios, ...f.scenarios.filter((s) => !scenarios.some((x) => x.id === s.id))];
     persistScenarios(list);
-    if (Object.keys(f.goals).length) { persistGoals(f.goals); set({ goals: f.goals }); }
+    if (as || Object.keys(f.goals).length) { persistGoals(f.goals); set({ goals: f.goals }); }
+    if (f.sheets) get().setExportSettings(f.sheets);
+    if (as?.name) get().setExportSettings({ title: { project: as.name } });
     set({ scenarios: list, message: '', drawing: null, streetDraft: null, blockDraft: null, streetVia: null, placingStation: false, placingAccess: false, placingBlock: null, selection: {}, live: null, liveStreets: null });
     for (const r of f.results) keep(r);
     void store(f.results.map((r) => r.key));
     get().run('Open project', f.doc, `open:${newId('k')}`);
-    set({ savedPlan: f.plan, fromVersion: null });
+    set({ savedPlan: f.plan, fromVersion: null, ...(as ? { undoStack: [], redoStack: [], projectId: as.id ?? null, compareIds: [] } : {}) });
     get().fit();
     useUi.getState().showToast(['Project opened.', ...f.notes, ...(clash.length ? ['Your own version of a ruleset was kept in place of the one in the file.'] : [])].join(' '));
+    return true;
   },
   loadScenario: (id) => {
     const sc = get().scenarios.find((x) => x.id === id);
@@ -1103,11 +1118,11 @@ export const useStore = create<Store>((set, get) => ({
     if (!b) return;
     get().run('What is wanted round a block', { planned: sameLayout(doc.planned.map((p) => { if (p !== b && !(all && p.use === b.use && p.keep)) return p; const { round: _, ...rest } = p; return round.length ? { ...rest, round } : rest; }), doc.planned) }, `round:${id}`);
   },
-  holdBlock: (id, { hold, beside }) => {
+  holdBlock: (id, { hold, beside, whole }) => {
     const { doc } = get(), b = doc.planned.find((p) => p.id === id);
     if (!b?.keep) return;
-    const { hold: had, beside: next, ...rest } = b, now = hold === undefined ? had : hold ?? undefined, to = beside === undefined ? next : beside ?? undefined;
-    const put: PlannedBlock = { ...rest, ...(now ? { hold: HOLDS.filter((h) => now.includes(h)) } : {}), ...(now && to ? { beside: to } : {}) };
+    const { hold: had, beside: next, whole: filled, ...rest } = b, now = hold === undefined ? had : hold ?? undefined, to = beside === undefined ? next : beside ?? undefined;
+    const put: PlannedBlock = { ...rest, ...(now ? { hold: HOLDS.filter((h) => now.includes(h)) } : {}), ...(now?.includes('place') && (whole ?? filled) ? { whole: true as const } : {}), ...(now && to ? { beside: to } : {}) };
     // The area to hold is the one it has.
     const own = now?.includes('size') ? splitBlock(doc, id, newId('b'), { area: Math.round(polygonArea(polygon([...b.ring]))) }) : doc;
     get().run('What is fixed', { brief: own.brief, planned: sameLayout(own.planned.map((p) => (p.id === id ? { ...put, item: p.item } : p)), doc.planned) }, `hold:${id}`);
@@ -1365,6 +1380,7 @@ export const useStore = create<Store>((set, get) => ({
   },
   clearAnswer: (key) => get().run('Answer to a suggestion', { answers: get().doc.answers.filter((a) => a.key !== key) }, `suggestion:${newId('k')}`),
   dropDecision: (key) => {
+    if (key.startsWith('design:')) { get().run('Remove decision', { designs: get().doc.designs.filter((d) => `design:${d.id}` !== key) }, `drop:${newId('k')}`); return; }
     const { doc } = get(), [what, n] = key.split(':'), not = <T,>(list: readonly T[]) => list.filter((_, k) => k !== Number(n));
     get().run('Remove decision', tidy(doc, what === 'accepted' ? { acceptedLots: not(doc.acceptedLots) } : what === 'level' ? { grading: { ...doc.grading, pins: not(doc.grading.pins) } } : { lotLineRoles: not(doc.lotLineRoles) }), `drop:${newId('k')}`);
   },

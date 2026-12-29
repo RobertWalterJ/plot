@@ -2,7 +2,8 @@
 import { lotMeasures, UNDECIDED, type Measures } from '../core/scenarios.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { shareNearPark } from './centres.ts';
-import { centroid } from '../geometry/index.ts';
+import { centroid, type Polygon } from '../geometry/index.ts';
+import { townhouseParams } from '../principles/townhouseBlock.ts';
 import { roadRank } from '../principles/mainStreets.ts';
 import { destinations, farFrom } from './alternatives.ts';
 import { loadCombined } from './rulesets.ts';
@@ -21,6 +22,12 @@ const FRONTS = 1;
 export function drivewaysOnMain(doc: Doc, lots: FabricResult['lots']): number | null {
   const rules = loadCombined(defaultPresetIds(doc)), main = doc.streets.filter((s) => roadRank(s.roadClass) > 0).map((s) => ({ line: [s.points], half: (streetWidth(rules, s) ?? 0) / 2 + FRONTS }));
   return main.length ? lots.filter((l) => !l.lane && l.lines.some((x) => x.role === 'front' && main.some((s) => farFrom({ x: (x.a.x + x.b.x) / 2, y: (x.a.y + x.b.y) / 2 }, s.line) <= s.half))).length : null;
+}
+/** Homes of a development block with their own driveways to a street above a local one. */
+export function rowDrivesOnMain(doc: Doc, rows: readonly { units: readonly Polygon[]; drives?: true }[]): number {
+  const own = rows.filter((r) => r.drives); if (!own.length) return 0;
+  const rules = loadCombined(defaultPresetIds(doc)), main = doc.streets.filter((s) => roadRank(s.roadClass) > 0).map((s) => ({ line: [s.points], half: (streetWidth(rules, s) ?? 0) / 2 + FRONTS + townhouseParams()['depth.driveway'] }));
+  return own.reduce((n, r) => n + r.units.slice(0, r.units.length / 2).filter((u) => main.some((s) => Math.min(...u.outer.map((p) => farFrom(p, s.line))) <= s.half)).length, 0);
 }
 /** Figures the alternatives of SPEC 24.6 set out to change: straight-line distances and counts, read from the plan. */
 function waysOf(doc: Doc, fabric: FabricResult): Measures {

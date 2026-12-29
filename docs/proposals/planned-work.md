@@ -42,6 +42,14 @@ The table above still gives the whole order. These rounds come first, because th
 
 Mathematical optimization follows round 3, once the measures and alternatives it would search are trusted. It needs no new library until then.
 
+### After M1 (2026-12-29)
+
+- **E3, the next round.** The first choice of streets should read what a planner now has to ask for: which blocks may adapt, whether lanes are required, where driveways are not wanted, and how many rows each block takes. Small moves of streets belong in the same choice.
+- **Development blocks.** Narrow blocks behind lots, apartments in more than one arrangement, and mixed-use blocks with more than one row.
+- **Blocks that adapt.** A block that takes more than one street block; two adaptable blocks sharing one line; arcs at corners.
+- **Moving streets.** Lanes, bent streets, and streets shared by more than two blocks.
+- **Browsers.** The last difference between engines, then a check in Firefox and Safari themselves.
+
 ## Capabilities to restore and hold
 
 Measured in December 2026 by running the same public test sites through earlier versions and today's. The lots cut on a given set of streets are the same as at the best earlier version. The street layouts were not, and two causes were found and put right on 2026-12-27. A few layouts are now held to ranges (`test/app/reference-cases.test.ts`).
