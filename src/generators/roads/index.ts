@@ -11,6 +11,7 @@ import {
   type Polygon, type Pt,
   steady,
 } from '../../geometry/index.ts';
+import { isLine } from '../../geometry/width.ts';
 import { subtractNear } from '../../geometry/spatial.ts';
 import { check, resolve, resolveIfApplicable, type LoadedRuleset, type Requirement, type ResolveOptions, type Violation } from '../../rules/index.ts';
 import { fillet, leastSampledRadius, minCurveRadius, reverseCurveTangents, sampleAlignment, type Alignment, type ArcElement } from '../../geometry/alignment.ts';
@@ -409,7 +410,8 @@ export function generateRoads(input: RoadInput): RoadResult {
   // split off as remnants instead of joining blocks together.
   const raw = difference([site], rowUnion);
   const half = (input.sliverWidth ?? 0.5) / 2;
-  const pieces = half > 0 ? intersection(offset(offset(raw, -half), half), raw) : raw;
+  // What rounding leaves along a boundary is no piece of land: it goes to the street beside it.
+  const pieces = (half > 0 ? intersection(offset(offset(raw, -half), half), raw) : raw).filter((p) => !isLine(p));
   // Slivers are reported as remnants; specks under 0.01 m2 left by the mitred offsets are dropped.
   const cut = half > 0 ? difference(raw, pieces) : [];
   const slivers = cut.filter((p) => polygonArea(p) >= 0.01);

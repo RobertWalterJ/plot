@@ -5,7 +5,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import { difference, intersection, pointInPolygon, polygon, polygonArea, pt, rect, totalArea, union, type Polygon, type Pt } from '../../src/geometry/index.ts';
-import { landCheck, ROUNDING_WIDTH } from '../../src/geometry/landCheck.ts';
+import { landCheck } from '../../src/geometry/landCheck.ts';
+import { ROUNDING_WIDTH } from '../../src/geometry/width.ts';
 import { compose } from '../../src/app/heldDesigns.ts';
 import { drawnBlock, withoutHoles } from '../../src/app/drawnBlocks.ts';
 import { faultsOnPlan } from '../../src/app/landAccount.ts';
@@ -87,9 +88,9 @@ describe('the land check', () => {
     const bow = { outer: [pt(0, 0), pt(100, 60), pt(100, 0), pt(0, 60)], holes: [] };
     expect(landCheck([site], named(bow)).faults.some((f) => f.kind === 'crossed')).toBe(true);
   });
-  it('agrees with counting points, on random pieces of a random site', () => {
+  it('agrees with counting points, on random pieces of a random site', async () => {
     const box = fc.tuple(fc.integer({ min: -10, max: 90 }), fc.integer({ min: -10, max: 50 }), fc.integer({ min: 5, max: 60 }), fc.integer({ min: 5, max: 40 }));
-    fc.assert(fc.property(fc.array(box, { minLength: 1, maxLength: 7 }), (bs) => {
+    await fc.assert(fc.property(fc.array(box, { minLength: 1, maxLength: 7 }), (bs) => {
       const ps = bs.map(([x, y, w, h]) => rect(x, y, x + w, y + h)), c = landCheck([site], named(...ps)), of = (k: string) => c.faults.filter((f) => f.kind === k).reduce((s, f) => s + f.area, 0);
       // Whole-metre boxes: the middle of each square metre says exactly what lies on it. An independent count, with no polygon operation in it.
       let gap = 0, over = 0, out = 0;

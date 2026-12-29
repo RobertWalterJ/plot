@@ -4,7 +4,7 @@
  * stays as it was chosen while its land is the land it was laid out on. No lot is cut here. Pure functions.
  */
 import { bounds, difference, intersection, offset, polygonArea, totalArea, type Polygon } from '../geometry/index.ts';
-import { landCheck, ROUNDING_WIDTH, stripWidth } from '../geometry/landCheck.ts';
+import { gapsFilled, worsened, wrongsOf, type LandPiece, type Wrongs } from '../geometry/landCheck.ts';
 import { undecided } from '../generators/lots/hand.ts';
 import type { KeptDesign } from './acceptedDesigns.ts';
 import { computeFabric, type FabricRequest, type FabricResult } from './subdivide.ts';
@@ -20,9 +20,19 @@ export type Laid = KeptDesign['laid'];
 type Whole = Omit<NonNullable<FabricRequest['as']>, 'hand'>;
 /** The same lot under another number. */
 const as = (l: FabricResult['lots'][number], number: number): FabricResult['lots'][number] => { const id = `L${number}`; return { ...l, number, id, violations: l.violations.map((v) => ({ ...v, geometryRef: v.geometryRef === l.id ? id : v.geometryRef })) }; };
-const piecesOf = (w: Whole): Polygon[] => [...w.lots.map((l) => l.polygon), ...w.remnants.map((r) => r.polygon), ...w.lanes.flatMap((l) => l.polygon), ...w.walkways.flatMap((x) => x.polygon), ...w.openSpace];
-/** Null where the two do not make up the whole of the lot land between them, or lie over each other. */
-export function compose(request: FabricRequest, base: Whole, d: { land: readonly Polygon[]; laid: Laid }, /** The lots on this land keep the numbers they have, and others make way. */ numbered = false): Whole | null {
+const piecesOf = (w: Whole): LandPiece[] => {
+  const of = (sort: string, ps: readonly Polygon[]): LandPiece[] => ps.map((polygon) => ({ name: '', polygon, sort }));
+  return [...of('lots', w.lots.map((l) => l.polygon)), ...w.remnants.map((r) => ({ name: '', polygon: r.polygon, sort: r.planned ?? r.use ?? 'unresolved' })), ...of('lanes', w.lanes.flatMap((l) => l.polygon)), ...of('walkways', w.walkways.flatMap((x) => x.polygon)), ...of('open', w.openSpace)];
+};
+/** The land lots are cut from. */
+const groundOf = (blocks: FabricRequest['blocks']) => blocks.filter((b) => b.program === 'lot_fabric').map((b) => b.polygon);
+const wrongsIn = (ground: readonly Polygon[], w: Whole): Wrongs => wrongsOf(ground, piecesOf(w));
+
+/**
+ * Null where the two do not make up the whole of the lot land between them, or lie over each other. `was`: the lot land the plan
+ * in `base` was laid out on, where that is not the land asked for now.
+ */
+export function compose(request: FabricRequest, base: Whole, d: { land: readonly Polygon[]; laid: Laid }, /** The layout was chosen before and is put back: the lots on this land keep the numbers they have, and others make way. */ numbered = false, was: FabricRequest['blocks'] = request.blocks): Whole | null {
   const land = [...d.land], here = (p: Polygon) => inside(p, land) > polygonArea(p) / 2, hereAll = (ps: readonly Polygon[]) => ps.reduce((n, p) => n + inside(p, land), 0) > ps.reduce((n, p) => n + polygonArea(p), 0) / 2;
   let n = Math.max(0, ...base.lots.map((l) => l.number));
   const kept = base.lots.filter((l) => !here(l.polygon)), free = base.lots.filter((l) => here(l.polygon)).map((l) => l.number).sort((a, b) => a - b);
@@ -45,13 +55,14 @@ export function compose(request: FabricRequest, base: Whole, d: { land: readonly
     lots: [...kept, ...added].sort((a, b) => a.number - b.number), remnants: [...parted(base.remnants, false), ...parted(d.laid.remnants, true)],
     lanes: [...base.lanes.filter((l) => !hereAll(l.polygon)), ...d.laid.lanes.filter((l) => hereAll(l.polygon))].map((l, i) => ({ ...l, id: `LN${i + 1}` })), walkways: [...base.walkways.filter((x) => !hereAll(x.polygon)), ...d.laid.walkways.filter((x) => hereAll(x.polygon))], openSpace: base.openSpace,
   };
-  const pieces = piecesOf(out);
-  // Each place is looked at by itself: a total that balances says nothing about an overlap and a gap of one size. What the plan had wrong already, two fixed blocks over each other say, is not the doing of this.
-  const ground = request.blocks.filter((b) => b.program === 'lot_fabric').map((b) => b.polygon), found = (ps: readonly Polygon[], on: readonly Polygon[] = ground) => landCheck(on, ps.map((polygon) => ({ name: '', polygon }))).faults, near = offset(land, 0.1);
-  // A layout the person chose earlier is put back as it was, with any fault it had: the plan names it, and it is theirs to mend. A new one must have none.
-  const had = [...found(piecesOf(base)).filter((f) => f.kind !== 'gap'), ...(numbered ? found(piecesOf({ ...d.laid, openSpace: [] } as Whole), land) : [])].map((f) => f.polygon), made = found(pieces).filter((f) => totalArea(intersection([f.polygon], near)) > 0 && difference([f.polygon], had).some((p) => stripWidth(p) > ROUNDING_WIDTH));
-  return made.length ? null : out;
+  // What the plan had wrong already, two fixed blocks over each other say, is not the doing of this, and stays named on it. Everything else must be right.
+  const ground = groundOf(request.blocks), known = [gapsFilled(wrongsIn(groundOf(was), base), land)];
+  // A layout the person chose earlier is put back as it was, with any fault it had: the plan names it, and it is theirs to mend.
+  if (numbered) { const own = { ...d.laid, openSpace: [] } as Whole; known.push({ ...wrongsIn(ground, own), gap: wrongsIn(intersection(ground, land), own).gap }); }
+  return worsened(wrongsIn(ground, out), ...known).length ? null : out;
 }
+/** Whether working the rest of a plan out from its pieces left them as they were: nothing wrong now that was not wrong in them. */
+const intact = (request: FabricRequest, from: Whole, made: Whole): boolean => { const ground = groundOf(request.blocks); return !worsened(wrongsIn(ground, made), wrongsIn(ground, from)).length; };
 
 /** Whether the land a layout was chosen on is as it was: the same land between the streets, holding the same blocks. */
 function stands(request: FabricRequest, base: Whole, d: KeptDesign): boolean {
@@ -75,7 +86,12 @@ export function holdDesigns(q: FabricRequest, laid: FabricResult): FabricResult 
   const { designs, hand, ...rest } = q; if (!designs?.length) return laid;
   let all: Whole = laid; const kept: KeptDesign[] = [];
   for (const d of designs) { const next = stands(rest, all, d) ? compose(rest, all, d, true) : null; if (next) { all = next; kept.push(d); } }
-  if (!kept.length) return laid;
-  const { lots, remnants, lanes, walkways, openSpace } = all;
-  return { ...computeFabric({ ...rest, ...(hand ? { hand } : {}), as: { lots, remnants, lanes, walkways, openSpace, ...(hand ? { hand: true as const } : {}) } }), designs: kept };
+  // The plan sent here has no lots shaped by hand on it, where there are designs: they go over whatever comes out.
+  const finish = (w: Whole): FabricResult => { const { lots, remnants, lanes, walkways, openSpace } = w; return computeFabric({ ...rest, ...(hand ? { hand } : {}), as: { lots, remnants, lanes, walkways, openSpace, ...(hand ? { hand: true as const } : {}) } }); };
+  if (!kept.length) return hand?.cells.length ? finish(laid) : laid;
+  // What is shown is the finished plan, so that is what is looked at. Lots shaped by hand can still part it where the block they were
+  // drawn on has changed. If the plan is right without the chosen layouts, they give way and are listed; if not, they are not the cause.
+  const made = finish(all);
+  if (!intact(rest, all, made)) { const without = finish(laid); if (intact(rest, laid, without)) return without; }
+  return { ...made, designs: kept };
 }

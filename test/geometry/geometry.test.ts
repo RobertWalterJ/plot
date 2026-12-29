@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import {
-  centroid, convexInside, despike, despikeRing, difference, edgeDirections, intersection, isLine, signedArea, offset, polygon, polygonArea, pt, rect, rotatePolygon, totalArea, union,
+  centroid, convexInside, despike, despikeRing, difference, edgeDirections, intersection, signedArea, offset, polygon, polygonArea, pt, rect, rotatePolygon, totalArea, union,
 } from '../../src/geometry/index.ts';
+import { isLine } from '../../src/geometry/width.ts';
 
 describe('geometry', () => {
   it('areas, orientation and centroid', () => {

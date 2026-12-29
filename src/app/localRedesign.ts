@@ -26,12 +26,14 @@ import { DEFAULTS } from './defaults.ts';
 import { askedMark, rulesMark, type AcceptedDesign } from './acceptedDesigns.ts';
 import { boundsOverlap, compose, inside, SAME, type Laid } from './heldDesigns.ts';
 import { against, departs, programmeFit, type Fit, type FitCounts } from './programmeFit.ts';
-import { defaultPresetIds, heldMixes, type AreaMix, type Doc, type Street } from './docmodel.ts';
+import { defaultPresetIds, heldMixes, syncBlocks, type AreaMix, type Doc, type Street } from './docmodel.ts';
 import { LANE_CLASSES, loadCombined, roadClasses } from './rulesets.ts';
 import { streetFaults } from './streetFaults.ts';
 import { rowOfStreet, streetWidth } from './streetWidths.ts';
 import { holed } from './drawnBlocks.ts';
-import { computeFabric, layoutRequest, type FabricResult, type PlacedBrief } from './subdivide.ts';
+import { landOf as landOfPlan } from './landAccount.ts';
+import { gapsFilled, worsened, wrongsOf } from '../geometry/landCheck.ts';
+import { blockJobsOf, computeFabric, layoutRequest, type FabricResult, type PlacedBrief } from './subdivide.ts';
 
 /** What stands on the land looked at, before or after. */
 export interface LocalFigures { lots: number; homes: number; /** m2, over the land compared and in the gap itself. */ undecided: number; gap: number; street: number; /** Street length (m). */ length: number; /** Lots short of a rule, and lots no house plan fits. */ relief: number; poor: number; /** Lots that meet every rule and have a house plan that fits. */ sound: number; /** Lots with a driveway on a street above a local one. */ driveways: number;
@@ -355,13 +357,17 @@ export interface Accepted { patch: Partial<Doc>; roads: RoadResult; fabric: Fabr
  * Null where the two do not make up the whole of the land between them: the plan is then laid out again, and says so.
  */
 export function acceptLocal(doc: Doc, sub: Sub, o: Pick<LocalOption, 'patch' | 'land' | 'laid'> & Partial<Pick<LocalOption, 'title' | 'then' | 'fit'>>, chosen: { id: string; date: string } = { id: 'chosen', date: '' }): Accepted | null {
-  const next = { ...doc, ...o.patch }, { roads, request, zones } = layoutRequest(next, !!o.patch.streets), as = compose(request, sub.fabric, o);
+  const next = { ...doc, ...o.patch }, { roads, request, zones } = layoutRequest(next, !!o.patch.streets), had = { ...doc, zones: syncBlocks(doc.zones, doc.boundary, sub.roads.blocks) }, as = compose(request, sub.fabric, o, false, blockJobsOf(had));
   if (!as) return null;
   const { lots, remnants, lanes, walkways, openSpace } = as, set = against(o.fit ?? []);
   // A choice this one lies over is replaced by it.
   const over = new Set((sub.fabric.designs ?? []).filter((d) => d.land.some((p) => inside(p as Polygon, o.land) > SAME)).map((d) => d.id)), gone = (d: AcceptedDesign) => over.has(d.id) || d.land.some((r) => inside(polygon([...r]), o.land) > SAME);
   const design: AcceptedDesign = { id: chosen.id, title: o.title ?? 'Block laid out again', date: chosen.date, land: o.land.map((p) => p.outer), rules: rulesMark(next), asked: askedMark({ ...next, zones }, o.land.map((p) => p.outer)), lots: o.then?.lots ?? 0, homes: o.then?.homes ?? 0, ...(set.length ? { aside: set.map((f) => `${f.what}${f.said ? `: ${f.said}` : ''}`) } : {}) };
-  return { patch: { ...o.patch, zones, designs: [...doc.designs.filter((d) => !gone(d)), design] }, roads, fabric: { ...computeFabric({ ...request, as: { lots, remnants, lanes, walkways, openSpace } }), designs: [...(sub.fabric.designs ?? []).filter((d) => !over.has(d.id)), { id: design.id, land: o.land, laid: { ...o.laid, lots: lots.filter((l) => inside(l.polygon, o.land) > l.area / 2) } }] } };
+  const fabric = computeFabric({ ...request, as: { lots, remnants, lanes, walkways, openSpace } });
+  // The whole plan as it will be shown, streets and all, against the whole plan as it is now.
+  const site = [polygon([...next.boundary])], wrongs = (d: Doc, r: RoadResult, f: FabricResult) => wrongsOf(site, landOfPlan(d, r, f));
+  if (worsened(wrongs({ ...next, zones }, roads, fabric), gapsFilled(wrongs(had, sub.roads, sub.fabric), o.land)).length) return null;
+  return { patch: { ...o.patch, zones, designs: [...doc.designs.filter((d) => !gone(d)), design] }, roads, fabric: { ...fabric, designs: [...(sub.fabric.designs ?? []).filter((d) => !over.has(d.id)), { id: design.id, land: o.land, laid: { ...o.laid, lots: lots.filter((l) => inside(l.polygon, o.land) > l.area / 2) } }] } };
 }
 
 /** Land of the block with no use (m2): undecided, in a lot past the depth of one, or in a development block with nothing planned on it. */

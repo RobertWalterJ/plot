@@ -3,7 +3,8 @@ import { letters, planBlocks, type PlanBlock } from '../principles/planNames.ts'
 import { drawLanes, laneRow, type PlanLane } from './lanes.ts';
 import { roomiest } from './lotKit.ts';
 import { bounds, difference, pointInPolygon, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
-import { ROUNDING_WIDTH, stripWidth } from '../geometry/landCheck.ts';
+import { widePlaces } from '../geometry/width.ts';
+import { landHoldings, type Holding, type OtherBlock } from '../principles/landHoldings.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { LandUse, Lot, LotResult } from '../generators/lots/index.ts';
 import type { MassingResult } from '../generators/massing/index.ts';
@@ -37,7 +38,9 @@ export interface SubdivisionPlanInput {
   /** Rear lanes, public right-of-way like the streets. */
   lanes?: readonly PlanLane[];
   openSpace?: Polygon[];
-  massings?: MassingResult[];
+  massings?: (MassingResult & { /** The block it stands on: land held by the apartments. */ blockId?: string; polygon?: Polygon })[];
+  /** The project's blocks with no lots cut from them (landHoldings.ts). */
+  others?: readonly OtherBlock[];
   title?: TitleFields;
   /** Plot scale denominator, default 1000. */
   scale?: number;
@@ -81,6 +84,7 @@ export interface SubdivisionPlan { drawing: Drawing; schedule: LandUseSchedule; 
 const sumArea = (ps: readonly Polygon[]) => ps.reduce((s, p) => s + coordArea(p), 0);
 
 type Blocks = Pick<SubdivisionPlanInput, 'roads' | 'lots' | 'walkways' | 'openSpace'>;
+type Land = Pick<SubdivisionPlanInput, 'site' | 'roads' | 'lots' | 'walkways' | 'lanes' | 'openSpace' | 'massings' | 'others' | 'blockUnits'>;
 /** The numbered blocks of a plan (planNames.ts). */
 export const blocksOn = (i: Blocks): PlanBlock[] => planBlocks({ lots: i.lots.lots, remnants: i.lots.remnants, openSpace: i.openSpace, walkways: i.walkways }, i.roads.remnants);
 const USE_KEY: Record<string, string> = { park: 'open', walkway: 'walkways', conservation: 'conservation' };
@@ -101,11 +105,31 @@ export function blockRows(i: Blocks, homes?: Readonly<Record<string, number | nu
 /** The homes of a schedule line: "190", "190 + 1 not set", or nothing where it holds none. */
 export const unitsText = (r: Pick<LandUseRow, 'units' | 'open'>): string => [r.units === null ? '' : String(r.units), r.open ? `${r.open} not set` : ''].filter(Boolean).join(' + ');
 
+const OTHER_LABEL: Record<string, string> = { surface_parking: 'Surface parking blocks', open_space: 'Open space blocks', swm_facility: 'Stormwater blocks', manual: 'Blocks laid out by hand' };
 /**
- * The land use schedule: every area is computed from coordinates, and the total is the site area. Land no line holds, and land
- * two lines both hold, are found on the shapes and each has its own line, so one never hides the other (SPEC 26.14).
+ * The lines of a schedule after its lots, the same in every schedule: streets, lanes, blocks, apartment blocks, the project's
+ * other blocks and what the survey leaves out; then land no line holds and land counted twice, found on the shapes, each on a
+ * line of its own, so one never hides the other (SPEC 26.14). The land is that of `landHoldings`, as the check and the statistics have it.
  */
-export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'roads' | 'lots' | 'walkways' | 'lanes' | 'openSpace' | 'typologyLabels' | 'blockUnits'>): LandUseSchedule {
+export function landRows(input: Land, lots: readonly LandUseRow[]): (LandUseRow & { numbers?: number[] })[] {
+  const siteArea = coordArea(input.site), out: (Omit<LandUseRow, 'percent'> & { numbers?: number[] })[] = [];
+  const all = landHoldings({ lots: input.lots.lots, remnants: input.lots.remnants, lanes: input.lanes, walkways: input.walkways, openSpace: input.openSpace, massings: input.massings, roads: input.roads, others: input.others });
+  const area = (of: readonly Holding[]) => sumArea(of.map((h) => h.polygon)), streets = all.filter((h) => h.from === 'row');
+  out.push({ key: 'streets', label: 'Streets', count: null, units: null, area: area(streets) });
+  const lane = laneRow(input.lanes); if (lane) out.push({ key: 'lanes', label: lane.label, count: lane.count, units: null, area: lane.area });
+  out.push(...blockRows(input, input.blockUnits));
+  const flats = all.filter((h) => h.from === 'apartments'); if (flats.length) out.push({ key: 'apartments', label: 'Apartment blocks', count: flats.length, units: input.massings!.reduce((n, m) => n + m.units, 0), area: area(flats) });
+  const by = new Map<string, Holding[]>(); for (const h of all) if (h.from === 'others') by.set(h.use ?? '', [...(by.get(h.use ?? '') ?? []), h]);
+  for (const [use, of] of by) out.push({ key: use ? `program:${use}` : 'no-use', label: use ? OTHER_LABEL[use] ?? 'Other blocks' : 'Blocks with no use chosen', count: of.length, units: null, area: area(of) });
+  const survey = all.filter((h) => h.from === 'excluded'); if (survey.length) out.push({ key: 'survey', label: 'Land left out by the survey', count: null, units: null, area: area(survey) });
+  const empty = difference([input.site], all.map((h) => h.polygon)).flatMap((p) => widePlaces(p).places).reduce((s, p) => s + polygonArea(p), 0), twice = siteArea - [...lots, ...out].reduce((s, r) => s + r.area, 0) - empty;
+  if (empty > UNALLOCATED_TOL) out.push({ key: 'unallocated', label: 'Unallocated', count: null, units: null, area: empty });
+  if (Math.abs(twice) > UNALLOCATED_TOL) out.push({ key: 'twice', label: 'Counted twice, or outside the site', count: null, units: null, area: twice });
+  return out.map((r) => ({ ...r, percent: siteArea > 0 ? (100 * r.area) / siteArea : 0 }));
+}
+
+/** The land use schedule: every area is computed from coordinates, and the total is the site area. */
+export function landUseSchedule(input: Land & Pick<SubdivisionPlanInput, 'typologyLabels'>): LandUseSchedule {
   const siteArea = coordArea(input.site);
   const pct = (a: number) => (siteArea > 0 ? (100 * a) / siteArea : 0);
   const rows: LandUseRow[] = [];
@@ -121,16 +145,7 @@ export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'road
     const label = input.typologyLabels?.[id] ?? id;
     rows.push({ key: `lots:${id}`, label: `Lots: ${label}`, count: e.count, units: e.units, area: e.area, percent: pct(e.area) });
   }
-  const streets = sumArea(input.roads.row);
-  rows.push({ key: 'streets', label: 'Streets', count: null, units: null, area: streets, percent: pct(streets) });
-  const lane = laneRow(input.lanes);
-  if (lane) rows.push({ key: 'lanes', label: lane.label, count: lane.count, units: null, area: lane.area, percent: pct(lane.area) });
-  for (const g of blockRows(input, input.blockUnits)) rows.push({ ...g, percent: pct(g.area) });
-  const used = rows.reduce((s, r) => s + r.area, 0);
-  const held = [...input.lots.lots, ...input.lots.remnants].map((l) => l.polygon).concat(input.roads.row, input.roads.remnants, (input.lanes ?? []).flatMap((l) => l.polygon), (input.walkways ?? []).flatMap((w) => w.polygon), input.openSpace ?? []);
-  const empty = difference([input.site], held).filter((p) => stripWidth(p) > ROUNDING_WIDTH).reduce((s, p) => s + polygonArea(p), 0), twice = siteArea - used - empty;
-  if (empty > UNALLOCATED_TOL) rows.push({ key: 'unallocated', label: 'Unallocated', count: null, units: null, area: empty, percent: pct(empty) });
-  if (Math.abs(twice) > UNALLOCATED_TOL) rows.push({ key: 'twice', label: 'Counted twice, or outside the site', count: null, units: null, area: twice, percent: pct(twice) });
+  rows.push(...landRows(input, rows));
   const area = rows.reduce((s, r) => s + r.area, 0);
   return {
     siteArea,

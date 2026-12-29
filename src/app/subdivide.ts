@@ -9,7 +9,8 @@ import type { KeptDesign } from './acceptedDesigns.ts';
 import { acceptedOn, type AcceptedLot } from './lotEdits.ts';
 import type { Measures } from '../core/scenarios.ts';
 import { measuresOf } from './measures.ts';
-import { bufferLine, lineLength, bounds, despike, isLine, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
+import { bufferLine, lineLength, bounds, despike, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
+import { isLine } from '../geometry/width.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, LotCache, MIX_GAP, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { measureLots, type LotShape } from '../generators/lots/index.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE, UNREACHED_LAND } from '../generators/lots/index.ts';
@@ -411,8 +412,6 @@ function bridged(a: Polygon, b: Polygon, others: readonly Polygon[] = []): Polyg
   const both = intersection(offset([a], RESERVED_BRIDGE), offset([b], RESERVED_BRIDGE));
   return union([a, b], others.length ? difference(both, others) : both).map(noSpecks).sort((x, y) => polygonArea(y) - polygonArea(x));
 }
-/** Land thinner than this on average (m) is rounding, about a hundred times the resolution of the coordinates. */
-const HAIRLINE = 1e-5;
 /** A strip of street frontage this thin (half its width, m) beside a placed block is the block's, where they share at least the length below (m). Drawing tolerances. */
 const FRONT_HAIR = 0.15, FRONT_LEAST = 1;
 /** Area a join may leave apart as lattice dust (m2): a drawing tolerance, a tenth of the partition tolerance. */
@@ -989,11 +988,11 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // A lot line and a block line drawn apart by a millimetre of rounding overlap along their length: the line is the lot's.
   // The same for open land Plot made itself. Land the person or a hazard keeps is not changed: an overlap there is named on Check (SPEC 26.14).
   for (const r of remnants) if (r.planned || (r.kind === 'block' && r.use && !r.kept)) {
-    const over = lots.filter((l) => totalArea(intersection([l.polygon], [r.polygon])) > 0).map((l) => l.polygon), own = over.length ? difference([r.polygon], over).filter((p) => !isLine(p, HAIRLINE)) : [];
+    const over = lots.filter((l) => totalArea(intersection([l.polygon], [r.polygon])) > 0).map((l) => l.polygon), own = over.length ? difference([r.polygon], over).filter((p) => !isLine(p)) : [];
     if (own.length === 1 && own[0]!.holes.length === r.polygon.holes.length) r.polygon = own[0]!;
   }
   // What coordinate rounding leaves between a block and its lots is a line, not land: it can ring a whole block and still have no area.
-  for (let i = remnants.length - 1; i >= 0; i--) if (isLine(remnants[i]!.polygon, HAIRLINE)) remnants.splice(i, 1);
+  for (let i = remnants.length - 1; i >= 0; i--) if (isLine(remnants[i]!.polygon)) remnants.splice(i, 1);
   if (q.as) {
     lots.splice(0, lots.length, ...structuredClone(q.as.lots).map((l) => ({ ...l, blockId: blockAt(labelPoint(l.polygon))?.id ?? l.blockId })));
     remnants.splice(0, remnants.length, ...structuredClone(q.as.remnants));

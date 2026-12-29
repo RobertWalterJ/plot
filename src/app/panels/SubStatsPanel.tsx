@@ -7,7 +7,7 @@ import { areaByProgram } from '../../core/zones.ts';
 import { typologyFill } from '../theme.ts';
 import { BUILD_INFO } from '../buildInfo.ts';
 import { DEFAULTS } from '../defaults.ts';
-import { landAccount } from '../landAccount.ts';
+import { landAccount, landPlanOf, type LandAccount } from '../landAccount.ts';
 import { planSettings } from '../planSettings.ts';
 import { homesOf } from '../yieldRun.ts';
 import { useStore } from '../store.ts';
@@ -31,10 +31,17 @@ export function MixGap() {
   );
 }
 
+/** The land account of the plan on show, with its streets and every block of the project. */
+function useLandAccount(): LandAccount | null {
+  const doc = useStore((s) => s.doc), roads = useStore((s) => s.sub.roads), fabric = useStore((s) => s.sub.fabric);
+  return useMemo(() => (roads && fabric ? landAccount(landPlanOf(doc, roads, fabric)) : null), [doc.zones, roads, fabric]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 /** Where the land goes, with developable land that has no lots or use yet on a line of its own. */
-function LandUse({ fabric, site }: { fabric: FabricResult; site: number }) {
-  const a = useMemo(() => landAccount(fabric), [fabric]), share = (v: number) => (site ? `${ha(v)} (${pct((v / site) * 100)})` : ha(v));
-  const lines: [string, number, string][] = [['In lots', a.lots, 'lots'], ['Blocks for other uses', a.blocks, 'blocks'], ['Future or undecided blocks', a.later, 'later'], ['Parks, ponds and open space', a.open, 'open'], ['Land kept open', a.kept, 'kept'], ['Walkways and rear lanes', a.ways, 'ways']];
+function LandUse({ site }: { site: number }) {
+  const a = useLandAccount(), share = (v: number) => (site ? `${ha(v)} (${pct((v / site) * 100)})` : ha(v));
+  if (!a) return null;
+  const lines: [string, number, string][] = [['In lots', a.lots, 'lots'], ['Apartment blocks', a.apartments, 'apartments'], ['Blocks for other uses', a.blocks, 'blocks'], ['Future or undecided blocks', a.later, 'later'], ['Parks, ponds and open space', a.open, 'open'], ['Land kept open', a.kept, 'kept'], ['Walkways and rear lanes', a.ways, 'ways'], ['Land left out by the survey', a.survey, 'survey']];
   return (
     <>
       <h3>Where the land goes</h3>
@@ -49,7 +56,7 @@ function LandUse({ fabric, site }: { fabric: FabricResult; site: number }) {
 
 /** Developable land with no lots or use, said where the plan is checked. Nothing where there is none. */
 export function LandGap() {
-  const fabric = useStore((s) => s.sub.fabric), site = useStore((s) => s.sub.roads?.metrics.siteArea ?? 0), a = useMemo(() => (fabric ? landAccount(fabric) : null), [fabric]);
+  const site = useStore((s) => s.sub.roads?.metrics.siteArea ?? 0), a = useLandAccount();
   if (!a || a.pending >= 50 || a.unresolved < 50) return null;
   return (
     <section className="panel" aria-label="Land without lots">
@@ -106,7 +113,7 @@ export function SubStatsPanel() {
             {!!fabric.traffic?.streets.length && <><dt>Busiest street</dt><dd data-testid="stat-traffic">about {Math.round(Math.max(...fabric.traffic.streets.map((s) => s.volume)) / 50) * 50} vehicles a day, estimated from homes only</dd></>}
             {!!fabric.traffic?.cutOff && <><dt>Homes with no way out</dt><dd data-testid="stat-cutoff">{fabric.traffic.cutOff}</dd></>}
           </dl>
-          <LandUse fabric={fabric} site={roads?.metrics.siteArea ?? 0} />
+          <LandUse site={roads?.metrics.siteArea ?? 0} />
           <h3>Mix: achieved against target</h3>
           <table className="req" data-testid="mix-table">
             <thead><tr><th>Typology</th><th>Lots</th><th>Units</th><th>Target</th><th>Achieved</th><th>Gap</th></tr></thead>

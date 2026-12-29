@@ -30,7 +30,7 @@
  *   placeholder for the surveyor.
  */
 import { isSliver, SLIVER } from '../principles/slivers.ts';
-import { drawLanes, laneRow, type PlanLane } from './lanes.ts';
+import { drawLanes, type PlanLane } from './lanes.ts';
 import { bounds, bufferLine, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { LotResult } from '../generators/lots/index.ts';
@@ -50,7 +50,7 @@ import { finishPlain } from './plainSheet.ts';
 import { Sheet, addNorthArrow, addScaleBar, addTable } from './sheet.ts';
 import { parkAdvisories, type ParkAdvisory, type ParkGuideline } from './parkAdvisories.ts';
 import { STYLE_DRAFT, styledLayers, withStyle, type SheetStyle } from './styles.ts';
-import { blockRows, unitsText, blocksOn, frontChain, nameOnSheet, purposeOf, segsOf, type CurveRecord, type LandUseSchedule } from './subdivisionPlan.ts';
+import { landRows, unitsText, blocksOn, frontChain, nameOnSheet, purposeOf, segsOf, type CurveRecord, type LandUseSchedule, type SubdivisionPlanInput } from './subdivisionPlan.ts';
 
 export const TO_BE_PROVIDED = 'To be provided';
 
@@ -110,6 +110,9 @@ export interface DraftPlanSheetInput {
   walkways?: MidblockResult['walkways'];
   lanes?: readonly PlanLane[];
   openSpace?: Polygon[];
+  /** Apartment buildings with their blocks, and the project's blocks with no lots: for the schedule. */
+  massings?: SubdivisionPlanInput['massings'];
+  others?: SubdivisionPlanInput['others'];
   title?: { project?: string; date?: string; sheet?: string; drawnBy?: string; firm?: string; fileNo?: string; owner?: string };
   legal?: LegalDescription;
   abuttingStreets?: ExistingStreet[];
@@ -206,14 +209,7 @@ export function draftLandUse(input: DraftPlanSheetInput): LandUseSchedule & { nu
     rows.push({ key: `lots:${kind}`, label: KIND_LABEL[kind] ?? kind, count: e.nums.length, units: e.units, area: e.area, percent: pct(e.area) });
     numbers[`lots:${kind}`] = `Lots ${ranges(e.nums)}`;
   }
-  const streets = input.roads.row.reduce((t, p) => t + coordArea(p), 0);
-  rows.push({ key: 'streets', label: 'Streets', count: null, units: null, area: streets, percent: pct(streets) });
-  const lane = laneRow(input.lanes);
-  if (lane) rows.push({ key: 'lanes', label: lane.label, count: lane.count, units: null, area: lane.area, percent: pct(lane.area) });
-  for (const { numbers: of, ...g } of blockRows(input, input.blockUnits)) { rows.push({ ...g, percent: pct(g.area) }); if (of.length) numbers[g.key] = `Blocks ${ranges(of)}`; }
-  const used = rows.reduce((s, r) => s + r.area, 0);
-  const gap = siteArea - used;
-  if (Math.abs(gap) > 0.005) rows.push({ key: 'unallocated', label: 'Unallocated', count: null, units: null, area: gap, percent: pct(gap) });
+  for (const { numbers: of, ...r } of landRows(input, rows)) { rows.push(r); if (of?.length) numbers[r.key] = `Blocks ${ranges(of)}`; }
   const area = rows.reduce((s, r) => s + r.area, 0);
   return {
     siteArea, rows, numbers,

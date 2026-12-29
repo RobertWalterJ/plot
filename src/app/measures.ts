@@ -9,7 +9,7 @@ import { destinations, farFrom } from './alternatives.ts';
 import { loadCombined } from './rulesets.ts';
 import { streetWidth } from './streetWidths.ts';
 import { defaultPresetIds, type Doc } from './docmodel.ts';
-import { landAccount } from './landAccount.ts';
+import { landAccount, landPlanOf } from './landAccount.ts';
 import type { FabricResult } from './subdivide.ts';
 import { undecidedHomes, yieldFromLayout } from './yieldRun.ts';
 
@@ -58,7 +58,7 @@ export function measuresOf(doc: Doc, roads: RoadResult, fabric: FabricResult): M
     ...yv('peopleAndJobs.perGrossHa', 'people and jobs per gross ha'),
     ...yv('parkland.requiredLandM2', 'parkland to convey (m2)'),
     'apartment units': fabric.principles?.apartmentUnits ?? 0,
-    [UNRESOLVED]: landAccount(fabric).unresolved,
+    [UNRESOLVED]: landAccount(landPlanOf(doc, roads, fabric)).unresolved,
     [STREET_LENGTH]: roads.metrics.roadLength,
     ...(park === null ? {} : { [NEAR_PARK]: park * 100 }),
     ...waysOf(doc, fabric),
