@@ -8,6 +8,7 @@ import { problemsOf, RULESET_KINDS, type CustomEntry } from './customRulesets.ts
 import { migrateDoc, type Doc } from './docmodel.ts';
 import { cleanPlanKeys, ENGINE, markOf, type Finished, type PlanKeys, type ResultKind } from './finished.ts';
 import { pack, unpack } from './pack.ts';
+import { mergeExportSettings } from './exportPlan.ts';
 import { cleanGoals, type Goals, type SavedScenario } from './scenarios.ts';
 
 const FORMAT = 'plot-project';
@@ -36,6 +37,10 @@ function carried(s: SavedScenario): Partial<SavedScenario> {
   const plan = cleanPlanKeys(s.plan), figures = s.measures && typeof s.measures === 'object' ? Object.fromEntries(Object.entries(s.measures).filter(([, v]) => Number.isFinite(v))) : null;
   return { ...(figures ? { measures: figures } : {}), ...(plan ? { plan } : {}), ...(typeof s.by === 'string' ? { by: s.by } : {}), ...(typeof s.aim === 'string' ? { aim: s.aim } : {}), ...(Array.isArray(s.changes) ? { changes: s.changes.filter((c) => typeof c === 'string') } : {}) };
 }
+/** What the person wrote, and the sheet settings: read whether or not the figures still belong to the version. */
+function written(s: SavedScenario): Partial<SavedScenario> {
+  return { ...(typeof s.note === 'string' ? { note: s.note } : {}), ...(typeof s.from === 'string' ? { from: s.from } : {}), ...(s.exports && typeof s.exports === 'object' ? { exports: mergeExportSettings(s.exports) } : {}) };
+}
 
 /** Reads a project file. Throws with a plain message where it is not one. */
 export function readProject(text: string): ProjectFile {
@@ -59,7 +64,7 @@ export function readProject(text: string): ProjectFile {
   if (!plan && raw.plan) notes.push(own ? 'The finished plan in the file could not be read, so it is laid out again.' : 'The project was changed outside Plot, so it is laid out again.');
   // Figures and finished plans saved with a scenario count only for the scenario as it was saved.
   const same = raw.scenariosMark === markOf(JSON.stringify(raw.scenarios));
-  const scenarios = list(raw.scenarios).filter((s): s is SavedScenario => !!s && typeof s.id === 'string' && typeof s.name === 'string' && typeof s.savedAt === 'string' && !!s.snapshot && typeof s.snapshot === 'object').map((s) => ({ id: s.id, name: s.name, savedAt: s.savedAt, snapshot: migrateDoc(s.snapshot), ...(same ? carried(s) : {}) }));
+  const scenarios = list(raw.scenarios).filter((s): s is SavedScenario => !!s && typeof s.id === 'string' && typeof s.name === 'string' && typeof s.savedAt === 'string' && !!s.snapshot && typeof s.snapshot === 'object').map((s) => ({ id: s.id, name: s.name, savedAt: s.savedAt, snapshot: migrateDoc(s.snapshot), ...written(s), ...(same ? carried(s) : {}) }));
   const rulesets = list(raw.rulesets).filter((c): c is CustomEntry => !!c && typeof c.id === 'string' && RULESET_KINDS.includes(c.kind) && !problemsOf(c.ruleset).length).map((c) => ({ id: c.id, kind: c.kind, ruleset: c.ruleset, rev: 1 }));
   if (rulesets.length < list(raw.rulesets).length) notes.push('A ruleset in the file does not load, so its rules are left out.');
   return { doc, scenarios, rulesets, results, plan, notes, goals: cleanGoals(raw.goals) };

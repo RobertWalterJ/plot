@@ -470,7 +470,7 @@ export function CheckCard() {
     <Card n={4} footer={hasSite ? 'default' : 'quiet'}>
       <div className="seg tabs" role="group" aria-label="Check views">
         <button className={tab === 'check' ? 'on' : ''} aria-pressed={tab === 'check'} onClick={() => setTab('check')} data-testid="check-tab-check">Check</button>
-        <button className={tab === 'yield' ? 'on' : ''} aria-pressed={tab === 'yield'} onClick={() => setTab('yield')} data-testid="check-tab-yield">Yield and scenarios</button>
+        <button className={tab === 'yield' ? 'on' : ''} aria-pressed={tab === 'yield'} onClick={() => setTab('yield')} data-testid="check-tab-yield">Yield and versions</button>
       </div>
       {tab === 'yield' ? <YieldTabs /> : hasSite ? <CheckBody /> : <NeedSite what="The check reads rules against a layout. Quick yield, under Yield and scenarios, needs no site." />}
     </Card>

@@ -72,6 +72,8 @@ import { useUi } from './uiStore.ts';
 import { loadCustoms, persistCustoms, type CustomEntry } from './customRulesets.ts';
 import { loadCombined, roadClasses, setCustomEntries } from './rulesets.ts';
 import { alternative } from './alternatives.ts';
+import type { Accepted } from './localRedesign.ts';
+import { versionPlan } from './versionPlan.ts';
 import { addScenario, deleteScenario, duplicateScenario, loadGoals, loadScenarios, persistGoals, persistScenarios, type Goals, renameScenario, type SavedScenario } from './scenarios.ts';
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS, SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from './sample.ts';
 import type { FabricResult } from './subdivide.ts';
@@ -311,6 +313,8 @@ interface Store {
   rulesetEditorOpen: boolean;
   exportSettings: ExportSettings;
   scenarios: SavedScenario[];
+  /** The version the plan on screen was last saved as or opened from. */
+  fromVersion: string | null;
   goals: Goals;
   compareIds: string[];
   gis: GisFlow | null;
@@ -368,6 +372,8 @@ interface Store {
   keepDecision: (key: string) => void;
   dropDecision: (key: string) => void;
   /** Take up a suggested change, or turn it down (suggestions.ts). Null forgets the answer. */
+  /** Take up a block laid out another way, exactly as it was looked at: its results are the plan's, and nothing is laid out again (localRedesign.ts). */
+  takeUp: (label: string, a: Accepted) => void;
   answerSuggestion: (s: Suggestion, said: 'taken' | 'refused' | null) => void;
   clearAnswer: (key: string) => void;
   /** Pin or unpin a spot elevation at a place. */
@@ -389,6 +395,7 @@ interface Store {
   setMaxLotDepth: (d: number | null) => void;
   setRelief: (label: string, relief: Doc['relief'], key?: string) => void;
   saveScenario: (name: string) => void;
+  noteScenario: (id: string, note: string) => void;
   duplicateScenario: (id: string) => void;
   renameScenario: (id: string, name: string) => void;
   deleteScenario: (id: string) => void;
@@ -625,6 +632,7 @@ export const useStore = create<Store>((set, get) => ({
   rulesetRev: 0,
   rulesetEditorOpen: false,
   exportSettings: loadExportSettings(),
+  fromVersion: null,
   scenarios: loadScenarios(),
   goals: loadGoals(),
   compareIds: [],
@@ -794,12 +802,14 @@ export const useStore = create<Store>((set, get) => ({
   setMaxLotDepth: (d) => get().run('Lot depth limit', { maxLotDepth: d }, 'maxdepth'),
   setRelief: (label, relief, key = label) => get().run(label, { relief }, key),
   saveScenario: (name) => {
-    const { doc, sub } = get(), list = addScenario(get().scenarios, name, doc);
+    const { doc, sub, fromVersion, exportSettings } = get(), list = addScenario(get().scenarios, name, doc);
+    Object.assign(list.at(-1)!, { exports: structuredClone(exportSettings), ...(fromVersion && get().scenarios.some((s) => s.id === fromVersion) ? { from: fromVersion } : {}) });
     // The plan on screen is finished: its figures are kept, so comparing it does not lay it out again.
     if (doc.mode === 'subdivision' && sub.roads && sub.fabric && sub.status === 'done' && sub.fabricStatus === 'done' && !sub.fabricStale) { try { Object.assign(list.at(-1)!, { measures: measuresOf(doc, sub.roads, sub.fabric), plan: sub.planKeys, by: sub.laidOutBy }); void store(Object.values(sub.planKeys ?? {})); } catch { /* Worked out when it is compared. */ } }
-    persistScenarios(list);
-    set({ scenarios: list });
+    if (!persistScenarios(list)) useUi.getState().showToast('This browser has no room left to keep this version. Save the project file to keep it.');
+    set({ scenarios: list, fromVersion: list.at(-1)!.id });
   },
+  noteScenario: (id, note) => { const list = get().scenarios.map((s) => (s.id === id ? { ...s, note: note.trim() } : s)); persistScenarios(list); set({ scenarios: list }); },
   duplicateScenario: (id) => { const list = duplicateScenario(get().scenarios, id); persistScenarios(list); set({ scenarios: list }); },
   renameScenario: (id, name) => { const list = renameScenario(get().scenarios, id, name); persistScenarios(list); set({ scenarios: list }); },
   deleteScenario: (id) => {
@@ -821,7 +831,7 @@ export const useStore = create<Store>((set, get) => ({
     for (const r of f.results) keep(r);
     void store(f.results.map((r) => r.key));
     get().run('Open project', f.doc, `open:${newId('k')}`);
-    set({ savedPlan: f.plan });
+    set({ savedPlan: f.plan, fromVersion: null });
     get().fit();
     useUi.getState().showToast(['Project opened.', ...f.notes, ...(clash.length ? ['Your own version of a ruleset was kept in place of the one in the file.'] : [])].join(' '));
   },
@@ -829,9 +839,11 @@ export const useStore = create<Store>((set, get) => ({
     const sc = get().scenarios.find((x) => x.id === id);
     if (!sc) return;
     set({ drawing: null, streetDraft: null, blockDraft: null, streetVia: null, placingStation: false, placingAccess: false, placingBlock: null, selection: {}, live: null, liveStreets: null });
-    get().run(`Load scenario ${sc.name}`, structuredClone(migrateDoc(sc.snapshot)), `scenario:${Date.now()}`);
-    set({ savedPlan: sc.plan ?? null });
+    get().run(`Load version ${sc.name}`, structuredClone(migrateDoc(sc.snapshot)), `scenario:${Date.now()}`);
+    set({ savedPlan: sc.plan ?? null, fromVersion: sc.id });
     get().fit();
+    // A version is shown as it was saved. Where its finished layout is not here any more, that is said: it is not passed off as the same plan.
+    if (sc.snapshot.mode === 'subdivision') void versionPlan(sc).then((p) => { if (!p) useUi.getState().showToast('The finished layout of this version is not in this browser, so it is laid out again and can differ. A project file saved with it holds it.'); });
   },
   setCompare: (ids) => set({ compareIds: ids }),
   setGoal: (measure, better) => { const { [measure]: _, ...rest } = get().goals, goals = better ? { ...rest, [measure]: better } : rest; persistGoals(goals); set({ goals }); },
@@ -1289,6 +1301,12 @@ export const useStore = create<Store>((set, get) => ({
     get().run('Place station', { principles: { ...doc.principles, tod: { ...doc.principles.tod, station: p } } }, `station:${newId('k')}`);
   },
 
+  takeUp: (label, a) => {
+    const at = Date.now().toString(36), plan: PlanKeys = { roads: `roads:taken-${at}`, fabric: `fabric:taken-${at}` };
+    keep({ kind: 'roads', key: plan.roads!, value: a.roads }); keep({ kind: 'fabric', key: plan.fabric!, value: a.fabric });
+    get().run(label, a.patch, `redesign:${at}`);
+    set({ savedPlan: plan, selection: {} });
+  },
   applyRoads: (r, wallMs) => set((s) => {
     const zones = blocksWithProgram(s.doc.zones, s.doc.boundary, r.blocks);
     return { doc: zones === s.doc.zones ? s.doc : { ...s.doc, zones }, sub: { ...s.sub, status: 'done', roads: r, roadsDue: false, wallMs, error: undefined } };

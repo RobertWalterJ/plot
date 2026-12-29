@@ -28,13 +28,15 @@ describe('a gap beside a park that stays', () => {
     // The piece beside the park. The strip north of the street, once one 320 m lot, is undecided too, and larger.
     piece = sub.fabric.remnants.map((r, i) => ({ i, a: editable(r) && totalArea(intersection([r.polygon], [polygon(ring(47, 60, 160, 176))])) > 0 ? polygonArea(r.polygon) : 0 })).sort((a, b) => b.a - a.a)[0]!.i;
     let k = 0; plan = localTries(d, sub, piece, () => `new${++k}`);
-    options = inOrder(plan.tries.map((t) => tryLocal(d, sub, piece, t)).filter((x): x is LocalOption => !('why' in x)));
-  }, 120_000);
+    options = inOrder(plan.tries.filter((t) => t.kind !== 'development' && t.kind !== 'rows').map((t) => // Those two are tested on their own in block-composition.test.ts.
+       tryLocal(d, sub, piece, t)).filter((x): x is LocalOption => !('why' in x)));
+  }, 240_000);
 
   it('tries a few different changes and leaves the plan as it was', () => {
     expect(plan.area).toBeGreaterThan(250);
     expect(new Set(plan.tries.map((t) => t.kind)).size).toBeGreaterThan(2);
-    expect(plan.tries.length + plan.refused.length).toBeLessThan(12);
+    // The whole street block is designed again now, not the gap alone (SPEC 26.5), so rows and development blocks are tried too: 15 on this site.
+    expect(plan.tries.length + plan.refused.length).toBeLessThan(18);
     expect(JSON.stringify([d, sub])).toBe(before);
   });
   it('offers a street round the park that uses the land, off the park and with nothing fixed moved', () => {
@@ -71,7 +73,7 @@ describe('a gap beside a park that stays', () => {
     expect(f.beside.find((b) => b.name === 'Park')?.state).toBe('fixed'); expect(f.beside.some((b) => /^Lots? \d/.test(b.name))).toBe(true);
   });
   it('is one step to take up and one to undo', () => {
-    const o = options[0]!, st = useStore.getState;
+    const o = options.find((x) => x.kind === 'edge')!, st = useStore.getState; // The first offered need not add a street now (SPEC 26.5).
     useStore.setState({ doc: d, undoStack: [], redoStack: [] });
     st().run(o.title, o.patch);
     expect(st().doc.streets.length + (o.patch.zones ? 1 : 0)).toBeGreaterThan(d.streets.length);

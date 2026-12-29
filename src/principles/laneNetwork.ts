@@ -53,6 +53,8 @@ export interface LaneNetInput {
   length: number; skew: number;
   /** Lanes open onto streets only and never onto another lane. A lane may still turn a corner. */
   streetsOnly?: boolean;
+  /** Read the land on both sides of a lane: what no row can use counts against it, and depth past the wanted one earns nothing (SPEC 26.5). Without it a lane is scored by the lots it serves alone. */
+  whole?: boolean;
 }
 export interface NetLane { centreline: [Pt, Pt]; strip: Polygon; band: Polygon[] }
 
@@ -168,9 +170,13 @@ export function laneNetwork(input: LaneNetInput): NetLane[] { return search(inpu
  * layouts, where a home counts nearly the same with its garage at the street, and land past the depth a lot wants adds no home.
  */
 export function laneValue(input: LaneNetInput): number {
-  const s = search(input), street = near(input), lane = edgesOf(s.lanes.map((l) => l.strip));
-  const unused = s.pieces.reduce((x, p) => x + Math.max(0, polygonArea(p) - served(p, lane, street, input).land), 0);
-  return worth(s.pieces, s.lanes, street, input, NET.either, input.depth.target) - NET.unused * unused;
+  const s = search(input);
+  return wholeWorth(s.pieces, s.lanes, near(input), input);
+}
+function wholeWorth(pieces: readonly Polygon[], lanes: readonly NetLane[], street: readonly Edge[], input: LaneNetInput): number {
+  const lane = edgesOf(lanes.map((l) => l.strip));
+  const unused = pieces.reduce((x, p) => x + Math.max(0, polygonArea(p) - served(p, lane, street, input).land), 0);
+  return worth(pieces, lanes, street, input, NET.either, input.depth.target) - NET.unused * unused;
 }
 
 /** Two lanes that meet at a corner inside a piece, each open at its other end. */
@@ -218,15 +224,15 @@ function near(input: LaneNetInput): Edge[] {
 }
 
 function search(input: LaneNetInput): State {
-  const row = near(input);
-  const lines = linesOf(input, row), first: State = { pieces: [input.block], lanes: [], score: worth([input.block], [], row, input) };
+  const row = near(input), read = (pieces: readonly Polygon[], lanes: readonly NetLane[]) => (input.whole ? wholeWorth(pieces, lanes, row, input) : worth(pieces, lanes, row, input));
+  const lines = linesOf(input, row), first: State = { pieces: [input.block], lanes: [], score: read([input.block], []) };
   let best = first, beam = [first];
   for (let n = 0; n < NET.lanes && beam.length; n++) {
     const next: State[] = [];
     for (const s of beam) {
       const open = input.streetsOnly ? row : [...row, ...edgesOf(s.lanes.map((l) => l.strip))];
       // A lane that turns a corner, as two lanes: behind homes that face two roads outside, neither end can run on.
-      if (input.outside?.length) for (const turn of cornersIn(s, lines, open, input)) next.push({ ...turn, score: worth(turn.pieces, turn.lanes, row, input) });
+      if (input.outside?.length) for (const turn of cornersIn(s, lines, open, input)) next.push({ ...turn, score: read(turn.pieces, turn.lanes) });
       for (const line of lines) s.pieces.forEach((piece, i) => {
         for (const { a, b } of lanesOn(piece, line, open, input)) {
           if (s.lanes.some(({ centreline: [p, q] }) => { const l = len(pt(q.x - p.x, q.y - p.y)), across = Math.abs(((q.x - p.x) * line.d.y - (q.y - p.y) * line.d.x) / l); return across < 0.2 && closestOnSegment(pt((a.x + b.x) / 2, (a.y + b.y) / 2), p, q).dist < NET.apart; })) continue;
@@ -236,7 +242,7 @@ function search(input: LaneNetInput): State {
           // A lane has lots on both sides, or lots on one and a fixed block on the other: never a strip nothing can use.
           const edges = edgesOf(lanes.map((l) => l.strip));
           if (cut.some((p) => polygonArea(p) > NET.scrap && !input.fixed.some((f) => totalArea(intersection(offset([f.polygon], 2 * NET.touch), [p])) > NET.touch) && served(p, edges, row, input).land === 0)) continue;
-          next.push({ pieces, lanes, score: worth(pieces, lanes, row, input) });
+          next.push({ pieces, lanes, score: read(pieces, lanes) });
         }
       });
     }

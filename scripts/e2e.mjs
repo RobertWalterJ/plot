@@ -320,6 +320,7 @@ try {
   await scen();
   await page.getByTestId('scenario-name').fill('Reduced frontage');
   await page.getByTestId('scenario-save').click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="scenario-item"]').length === 2, null, { timeout: 60000 });
   await page.getByTestId('scenario-compare').nth(0).check();
   await page.getByTestId('scenario-compare').nth(1).check();
   await page.waitForSelector('[data-testid="compare-table"]', { timeout: 30000 });
@@ -1783,6 +1784,7 @@ try {
     await pg.getByTestId('yield-tab-scenarios').click();
     await pg.getByTestId('scenario-name').fill('With jobs');
     await pg.getByTestId('scenario-save').click();
+    await pg.waitForFunction(() => document.querySelectorAll('[data-testid="scenario-item"]').length === 2, null, { timeout: 60000 });
     for (const c of await pg.getByTestId('scenario-compare').all()) await c.check();
     await pg.waitForSelector('[data-testid="compare-table"]', { timeout: 30000 });
     const row = pg.locator('[data-testid="compare-row"][data-measure="people and jobs per gross ha"]');
@@ -2091,7 +2093,7 @@ try {
     // Both scenarios come from finished plans, so they compare at once.
     await pg.getByTestId('check-tab-yield').click(); await pg.getByTestId('yield-tab-scenarios').click();
     for (const n of ['One', 'Two']) { await pg.getByTestId('scenario-name').fill(n); await pg.getByTestId('scenario-save').click(); }
-    const t = Date.now(); for (const c of await pg.getByTestId('scenario-compare').all()) await c.check();
+    await pg.waitForFunction(() => document.querySelectorAll('[data-testid="scenario-item"]').length === 2, null, { timeout: 60000 }); const t = Date.now(); for (const c of await pg.getByTestId('scenario-compare').all()) await c.check();
     await pg.waitForSelector('[data-testid="compare-table"]', { timeout: 60000 });
     check(Date.now() - t < 1500, `scenarios saved from the plan on screen compare without laying it out again (${Date.now() - t} ms)`);
     check((await pg.getByTestId('compare-alike').count()) === 1, 'two scenarios that are the same plan say so'); await pg.getByTestId('compare-same').click();
@@ -2337,13 +2339,23 @@ try {
       const facts = await pg.getByTestId('gap-facts').innerText(); check(/\d+ m/.test(facts) && /park \(fixed\)/i.test(facts), `a piece with no lot says what stands in the way (${facts.replace(/\s+/g, ' ')})`);
       const t = Date.now(); await pg.getByTestId('redesign-start').click();
       await pg.waitForFunction(() => document.querySelector('[data-testid="redesign"]')?.getAttribute('data-left') === '0', null, { timeout: 90000 });
-      const option = pg.getByTestId('redesign-option').filter({ hasText: 'Street round the park' }); check((await option.count()) === 1, `other layouts of one area in ${((Date.now() - t) / 1000).toFixed(1)} s`);
+      check((await pg.getByTestId('redesign-option').count()) === 5, 'five layouts are listed first'); await pg.getByTestId('redesign-more').click();
+      const option = pg.getByTestId('redesign-option').filter({ hasText: 'Street round the park' }); check((await option.count()) === 1, `other layouts of the whole block (${await pg.getByTestId('redesign-option').count()} offered) in ${((Date.now() - t) / 1000).toFixed(1)} s`);
       const before = JSON.stringify(await saved()); await option.getByTestId('redesign-look').click(); check(JSON.stringify(await saved()) === before && (await lots()) === was, 'looking at one changes nothing');
       if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/redesign.png` });
       await pg.getByTestId('menu-btn').click(); await pg.getByTestId('project-save').click({ trial: true, timeout: 5000 }); await pg.getByTestId('menu-btn').click(); check(true, 'the menu opens over a card');
-      await pg.getByTestId('redesign-use').click(); await settled(); const now = await lots(); check(now > was && (await saved()).streets.length === 4, `the layout is taken up (${was} lots, then ${now})`);
+      const shown = Number((await pg.getByTestId('redesign-table').locator('tr', { hasText: /^Lots/ }).locator('td').nth(2).innerText()).replace(/\D/g, '')), had = Number((await pg.getByTestId('redesign-table').locator('tr', { hasText: /^Lots/ }).locator('td').nth(1).innerText()).replace(/\D/g, ''));
+      await pg.getByTestId('redesign-use').click(); await settled(); const now = await lots(); check(now - was === shown - had, `the plan has the lots that were looked at, and no other changed (${had} in the block, then ${shown})`); check(now > was && (await saved()).streets.length === 4, `the layout is taken up (${was} lots, then ${now})`);
       if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/redesign-used.png` });
       await pg.keyboard.press('Control+z'); await settled(); check((await lots()) === was && (await saved()).streets.length === 3, 'one undo takes it back'); const r = Date.now(); await pg.keyboard.press('Control+Shift+z'); await settled(); check((await lots()) === now, `and one redo brings it again (${((Date.now() - r) / 1000).toFixed(1)} s)`);
+      // Two versions, one before and one after: each holds its plan, and what changed is shown from the plans as saved.
+      const versions = async () => { if (!(await pg.getByTestId('check-tab-yield').count())) await pg.getByTestId('step-4').click(); await pg.getByTestId('check-tab-yield').click(); await pg.getByTestId('yield-tab-scenarios').click(); };
+      const keep = async (name, n) => { await pg.getByTestId('scenario-name').fill(name); await pg.getByTestId('scenario-save').click(); await pg.waitForFunction((k) => document.querySelectorAll('[data-testid="scenario-item"]').length === k, n, { timeout: 60000 }); };
+      await versions(); await keep('After', 1); await pg.keyboard.press('Escape'); await pg.mouse.move(600, 500); await pg.locator('body').press('Control+z'); await settled(); await versions(); await keep('Before', 2);
+      await pg.getByTestId('scenario-compare').nth(1).check(); await pg.getByTestId('scenario-compare').nth(0).check(); const told = pg.getByTestId('version-lots'); await told.waitFor({ timeout: 60000 }); const words = (await told.innerText()).replace(/\s+/g, ' ');
+      check(/Lots: [1-9]\d* the same/.test(words) && /new|new outline/.test(words), `two versions say what changed (${words})`);
+      if (process.env.E2E_SHOT_DIR) { await told.scrollIntoViewIfNeeded(); await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/versions.png` }); }
+      await pg.getByTestId('scenario-load').nth(0).click(); await settled(); check((await lots()) === now && (await saved()).streets.length === 4, `a version opens as it was saved (${now} lots)`);
       // The area keeps the mix of homes shown, and the person can give it back.
       await pg.getByTestId('step-3').click(); const free = pg.getByTestId('release-area-mixes'); check((await free.count()) === 1 && (await saved()).areaMixes.length > 0, 'the redesigned area says it keeps its own mix');
       await free.click(); await settled(); check((await free.count()) === 0 && (await saved()).areaMixes.length === 0, 'the area goes back to the site mix'); await pg.keyboard.press('Control+z'); await settled(); check((await saved()).areaMixes.length > 0, 'and one undo keeps it');

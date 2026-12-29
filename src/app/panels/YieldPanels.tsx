@@ -282,7 +282,7 @@ export function YieldTabs() {
   return (
     <div data-testid="yield-card">
       <div className="seg" role="group" aria-label="Yield views" style={{ marginBottom: 10 }}>
-        {([['layout', 'Layout'], ['quick', 'Quick yield'], ['scenarios', 'Scenarios']] as const).map(([id, label]) => (
+        {([['layout', 'Layout'], ['quick', 'Quick yield'], ['scenarios', 'Versions']] as const).map(([id, label]) => (
           <button key={id} className={active === id ? 'on' : ''} aria-pressed={active === id} onClick={() => pick(id)} data-testid={`yield-tab-${id}`}>{label}</button>
         ))}
       </div>

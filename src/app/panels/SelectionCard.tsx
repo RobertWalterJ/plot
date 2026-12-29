@@ -120,7 +120,7 @@ export function SelectionCard() {
               <dt>Units</dt><dd>{lot!.units}</dd>
               <dt>Status</dt><dd>{lot!.status === 'pass' ? 'Plain (passes)' : lot!.accepted ? 'Accepted as it is' : toFix(lot!) ? 'Red (to fix)' : 'Cross-hatch (relief)'}</dd>
             </dl>
-            {viewId === 'grading' ? <><LotGradingFields lotId={lot!.id} /><Preliminary /></> : <LotActions of={{ lot: lot!.id }} lot={lot!} />}
+            {viewId === 'grading' ? <><LotGradingFields lotId={lot!.id} /><Preliminary /></> : <LotActions of={{ lot: lot!.id }} lot={lot!} />}{viewId !== 'grading' && (lot!.review || lot!.depth > (useStore.getState().doc.maxLotDepth ?? DEFAULTS.maxLotDepth)) && <LocalRedesign piece={lot!.id} />}
             {lot!.violations[0] && <div className="row"><button onClick={() => useUi.getState().setWhy({ kind: 'violation', violation: lot!.violations[0]! })} data-testid="lot-why">Why</button></div>}
           </>
         )}

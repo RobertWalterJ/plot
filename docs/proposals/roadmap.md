@@ -27,24 +27,26 @@ Updated 2026-12-29. The register says what is wrong or missing today. The roadma
 | C12 | Undecided land that ran all the way round another block was left out of the list and total on the Check step, though the schedule counted it | Fixed 2026-12-29 (SPEC 26.1) |
 | C13 | Taking a change back and making it again worked a large plan out from the start | Fixed 2026-12-29. The two parts of a cut block keep steady ids |
 | C14 | The main menu opened under a selection card, so Save could not be reached | Fixed 2026-12-29 |
-| C11 | The same project can lay out slightly differently in another browser, or in Node: sines and cosines differ in their last digits, and the search for lots can turn on them (a few lots' difference on a large site) | Open. Found 2026-12-29. A saved plan keeps its drawing. The fix is one set of trigonometry of Plot's own for the layout |
+| C11 | The same project can lay out slightly differently in another browser, or in Node | Open, cause established 2026-12-29. Sines, tangents and the like differ in their last digit between JavaScript engines, and two candidates that score almost the same are then decided by that digit. Changing only that digit gave identical layouts on six invented sites of 127 to 195 lots, and a slightly different one on a large site. A kept version holds its finished plan, so it does not move. Next: scores that are nearly equal count as a tie, with a fixed way to break it. Trigonometry of Plot's own only if that is not enough |
 | C10 | A lot at the end of a street can show a frontage many times its street line, because a by-law measures it at the setback | Shown beside the frontage on the card and in the lot table. Such a lot is already flagged when no house plan fits |
-| C15 | A whole strip of land could come out as one lot and pass: 166 m long on a 36 by 180 m block between two streets, 320 m long on a shallow strip beside a street. Nothing showed as left over | Hidden waste fixed: such land is now undecided. Still open: Plot does not cut the rows it could at each end of such a block, and a lot of about 90 to 120 m, longer than anyone would want, still passes without a flag. `test/generators/long-lots.test.ts` |
+| C15 | A whole strip of land could come out as one lot and pass: 166 m long on a 36 by 180 m block between two streets, 320 m long on a shallow strip beside a street. Nothing showed as left over | Hidden waste fixed: such land is now undecided. Land past the depth of a lot is counted in a redesign (SPEC 26.5). Still open: Plot does not cut the rows it could at each end of such a block, and a lot of about 90 to 120 m still passes in a first layout without a flag. `test/generators/long-lots.test.ts` |
 | C16 | Old tracing hooks for the lot search are still in the lot generator. They do nothing in the app | Open. Take out on their own, with no other change to the generator |
 
 ## Planning quality
 
 | # | Deficiency | State |
 |---|---|---|
-| P1 | Land left beside fixed blocks | Built (SPEC 25.4): lots cut to the block's edge where sound ones fit, and a stated conflict where not. Open: most strips are too shallow for any row, so the lane or street beside them has to move. The person can now ask for other layouts of one area, streets included (SPEC 26.4) |
+| P1 | Land left beside fixed blocks | Built (SPEC 25.4): lots cut to the block's edge where sound ones fit, and a stated conflict where not. The whole street block can now be designed again, with other rows, streets or forms of housing (SPEC 26.5). Open: beside a fixed block that no row's depth suits, rows alone fill only part of the land, and the first layout does not try this |
 | P2 | Streets did not know what was wanted round a park or school | Begun (SPEC 25.1). Housing type and lot depth are not yet inputs |
 | P3 | Pedestrian links were judged by distance in places, not by a connected route | Built (SPEC 25.5). Open: Plot reports a place with no route but does not propose the link |
 | P4 | Two turning circles close together; irregular lots between curves; poor lots beside a pond | Open (cases 2, 3, 6, 8 in open-issues.md) |
 | P5 | Lots cut at a slant across the corner of a square block | Fixed where it costs little (SPEC 25.7). A mild pair is kept where squaring it would cost more lots |
-| P6 | An edited row does not rebalance the housing mix | Open |
-| P7 | A mixed-use block has one straight row of buildings, whatever its size | Open. Large blocks need streets or rows inside them |
+| P6 | An edited or redesigned block does not rebalance the housing mix | Shown: a redesign states the mix before and after. The rest is balanced only when asked for (Housing mix, "Balance the rest again") |
+| P7 | A mixed-use block has one straight row of buildings, whatever its size, and a large or irregular housing block fits fewer homes than its land usually takes | Open, and the main limit on designing whole blocks. A development block shows the homes its layout fits beside the homes its land usually takes. A block with narrow arms leaves them empty. Large blocks need streets and rows inside them (E4) |
 | P8 | No suggestions yet from zoning, building feasibility or water balance | Open |
-| P9 | A strip left between a single row of lots and a fixed park or block about two lots back from the street: the commonest large gap on the test sites | Answered one at a time by a street round the block (SPEC 26.4, case 9). The first layout still leaves it. Lot depth has to reach the street layout to avoid it (P2) |
+| P9 | A strip left between a single row of lots and a fixed park or block about two lots back from the street: the commonest large gap on the test sites | Cause established: the depth of a block is a by-product of the streets, and no candidate considers how the whole block is made up. Answered one block at a time (SPEC 26.4, 26.5). The first layout still leaves it (E3) |
+| P10 | Rows laid across a block with no lanes put more driveways on the streets, main streets included | Shown in the redesign table. Plot does not yet choose a lane for a new row because the street in front is a main one |
+| P11 | Lots of the redesigned block that meet at a corner can be long wedges | Open. They pass, or are flagged where no house plan fits |
 
 ## Usability
 
@@ -65,7 +67,7 @@ Work runs in two tracks. They share the same plan, the same undo and the same ch
 | Step | What a planner gets | Closes | Needs | Done when |
 |---|---|---|---|---|
 | **A1. One set of documents** | The same names, numbers, areas and homes everywhere | C5, C8, C9 | | Built. A test compares sheets, tables and files with the plan |
-| **A2. Projects and versions** | A project list, versions with notes, and what became of each lot, block and street between two versions | U4 | A1 | A plan can be handed to a colleague and picked up without explanation |
+| **A2. Projects and versions** | Versions with notes, and what became of each lot, block and street between two versions; then a project list | U4 | A1 | First part built (SPEC 24.8): notes, comparison lot by lot, and a version that opens as it was kept. Next: a list of projects, smaller files, and carrying one block from one version to another. Done when a plan can be handed to a colleague and picked up without explanation |
 | **A3. A clearer interface** | Findings by cause, shorter cards, labels that do not overlap | U2, U3, U5 | | A new user takes a site to a drawing without help |
 | **A4. Interoperability** | DXF, GeoJSON, GeoPackage and CSV opened in other programs and checked there | | A1 | Files open cleanly with the right layers, units and place |
 | **A5. Speed** | A quick first plan, clearly marked, then the full one | U1 | | Full layouts have a stated time |
@@ -75,18 +77,46 @@ Work runs in two tracks. They share the same plan, the same undo and the same ch
 | Step | What a planner gets | Closes | Needs | Done when |
 |---|---|---|---|---|
 | **E1. Why land is left** | Each gap measured, with its neighbours and the likely cause | | | Built (SPEC 26.3). Next: gaps grouped by cause in the list |
-| **E2. Redesign one area** | A few different layouts of one area, compared on the plan and used in one step | P1, P9 | E1 | First version built (SPEC 26.4). Next: move a present street, combine two changes, and compare a street the person draws |
-| **E3. Lot depth in the street layout** | Streets set out for the homes wanted, so fewer gaps to repair | P2, P9 | Cases from E2 | One short round, kept only if gaps shrink on the test sites and nothing else gets worse |
+| **E2. Redesign one block** | A few different layouts of the whole street block, compared on the plan and used in one step, exactly as shown | P1, P9 | E1 | Second version built (SPEC 26.5, 26.6). Next: move or bend a street that is there now, and compare a layout the person draws |
+| **E3. Block make-up in the street layout** | Streets set out for blocks that can be filled, so fewer gaps to repair | P2, P9, C15 | E2 | A cheap reading of each block (how many rows its depth takes, and what is left over) enters the choice between street layouts. One short round, kept only if gaps shrink on the test sites and nothing else gets worse |
 | **E4. Large blocks** | Streets and rows inside a large mixed-use or housing block | P7 | A1 | Land set aside, capacity and drawn buildings are three separate figures |
 
 A layout the person prefers to Plot's is kept as a case in [open-issues.md](open-issues.md): what was there, what they drew, why, and whether it holds elsewhere. A rule for every plan needs more than one case.
 
 ### Order
 
-1. A1, E1 and the first version of E2 (this round).
-2. A2 beside the next step of E2.
-3. A3 and A4 beside E3.
-4. A5, then the experimental release.
+| Milestone | Application track | Layout track |
+|---|---|---|
+| **Built this round** | A2, first part: notes, comparison of versions, versions that open as kept | E2, second version: whole-block redesign |
+| **M1. Safe to hand over** | A2, rest: a project list, smaller files. C11: ties broken the same way in every browser. C16 | E4, first part: rows and lanes inside irregular housing blocks |
+| **M2. Clear to use** | A3 and the first part of A4 | E3: the reading of blocks enters the choice of streets |
+| **M3. Release candidate** | A5, limits stated in the app, a fault report that sends no project data | E2, next: move a present street, compare a layout the person draws |
+
+M1 comes before E3 because a development block that leaves its arms empty would otherwise look like a finished answer.
+
+## Every line of work
+
+Nothing agreed earlier has been dropped. **Blocker** means the experimental release waits for it. **Quality** means the release can go out with the limit stated. **Later** means a new capability after the release or beside it by agreement.
+
+| Line of work | State | Next | Class |
+|---|---|---|---|
+| Documents that agree | Built (A1) | Kept by a test | Blocker, met |
+| Projects and versions | First part built (A2) | Project list, smaller files | Blocker in part |
+| Interface and workflow | Usable, dense | A3 | Quality |
+| CAD and GIS exchange | Written, not opened in other programs here | A4 | Blocker in part |
+| Speed | One to two minutes for a large first layout | A5 | Quality |
+| Same result in every browser | Cause known (C11) | Fixed way to break ties | Blocker in part (M1) |
+| Design that follows the programme | Round parks and schools only (P2) | E3 | Quality |
+| Make-up of street blocks | On request (E2) | E3 | Quality |
+| Layout and capacity of large blocks | One simple layout per block (P7) | E4 | Quality |
+| Grading | Preliminary, findings one by one (U2) | Findings by cause | Quality |
+| Stormwater | Water quality size, places compared | Flood storage once a standard is given | Later |
+| Servicing | Routes and checks, preliminary | Phases served one by one | Later |
+| Building feasibility | House plans on lots; apartment and mixed-use buildings | Setbacks in layers | Quality |
+| Zoning | Rules of several municipalities loaded | Block zoning, amendment plan | Later |
+| Walking routes | Connected routes measured (P3) | Propose the missing link | Quality |
+| Alternatives | Five aims, versions compared | Several goals at once | Later |
+| Phasing | Phases drawn | Each phase tested on its own | Later |
 
 ## Experimental release
 
@@ -96,7 +126,7 @@ It needs the author's agreement.
 
 - No critical defect is open, and all tests and browser checks pass on the release build.
 - Sheets, tables and files agree with the plan (A1).
-- A project saves, reopens and goes back a version without loss, and files from earlier builds open (A2, first part).
+- A project saves, reopens and goes back a version without loss, and files from earlier builds open (A2, first part). Built 2026-12-29 and held by tests.
 - Exports have been opened in at least two other programs (A4, first part).
 - Limits are stated in the app: preliminary, not an engineering design or a planning approval, and which towns' rules are loaded.
 - Sample sites are invented or openly licensed.

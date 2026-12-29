@@ -1,11 +1,13 @@
 import { planTypes } from '../docmodel.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { compare, partialMeasure, standings, UNDECIDED, type Measures, type Objective } from '../../core/scenarios.ts';
-import { basisNote, basisOf } from '../scenarios.ts';
+import { basisNote, basisOf, type SavedScenario } from '../scenarios.ts';
 import { measuresKnown, notesKnown, rememberMeasures, STREET_LENGTH, UNRESOLVED } from '../measures.ts';
 import { createRunner } from '../runner.ts';
 import { AIMS, alternative, outcomeOf, waitingOn, whyAlike } from '../alternatives.ts';
+import { layoutCurrent } from '../exportAction.ts';
 import { useStore } from '../store.ts';
+import { VersionChanges } from './VersionChanges.tsx';
 
 const INVERT = new Set(['lots needing relief', 'lots needing action', 'deviations', UNDECIDED, UNRESOLVED, STREET_LENGTH]); // more is worse
 const fmt = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('en-CA');
@@ -25,6 +27,17 @@ function Alternatives() {
     </details>
   );
 }
+/** When a version was saved, from which one, why, and the sheet settings it holds. */
+function VersionNote({ of: s, from }: { of: SavedScenario; from: string | undefined }) {
+  const now = useStore((x) => x.exportSettings), st = useStore.getState, other = !!s.exports && JSON.stringify(s.exports) !== JSON.stringify(now);
+  return (
+    <details className="small" style={{ flexBasis: '100%' }} data-testid="version-about"><summary>{new Date(s.savedAt).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' })}{from ? `, from ${from}` : ''}</summary>
+      <textarea defaultValue={s.note ?? ''} placeholder="Why this version was kept" aria-label={`Note for ${s.name}`} rows={2} onBlur={(e) => { if (e.target.value.trim() !== (s.note ?? '')) st().noteScenario(s.id, e.target.value); }} data-testid="version-note" />
+      <p className="muted small">{s.plan ? 'Holds its finished layout, and opens as it was saved.' : 'Saved without a finished layout, so opening it lays it out.'}</p>
+      {other && <button onClick={() => st().setExportSettings(s.exports!)} data-testid="version-sheets">Use its sheet and title block settings</button>}
+    </details>
+  );
+}
 /** Alternatives laid out at once: each has a processor of its own. */
 const MOST = 3;
 
@@ -33,6 +46,8 @@ export function ScenarioPanel() {
   const ids = useStore((s) => s.compareIds);
   const st = useStore.getState;
   const [name, setName] = useState('');
+  // Saved once the plan on screen is the one for the last change, so the version holds the finished plan.
+  const save = () => { const called = name; setName(''); void layoutCurrent().then(() => st().saveScenario(called)); };
   const chosen = useMemo(() => ids.map((id) => scenarios.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s), [ids, scenarios]);
 
   // Each chosen scenario is run in its own worker.
@@ -72,25 +87,26 @@ export function ScenarioPanel() {
   const toggle = (id: string) => st().setCompare(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 
   return (
-    <section className="panel" aria-label="Scenarios" data-testid="scenario-panel">
-      <h2>Scenarios</h2>
+    <section className="panel" aria-label="Versions" data-testid="scenario-panel">
+      <h2>Versions</h2>
       {doc.mode === 'subdivision' && doc.streets.length > 0 && <Alternatives />}
       <div className="row">
-        <input value={name} placeholder="Scenario name" onChange={(e) => setName(e.target.value)} aria-label="Scenario name" data-testid="scenario-name"
-          onKeyDown={(e) => { if (e.key === 'Enter') { st().saveScenario(name); setName(''); } }} style={{ flex: 1, minWidth: 0 }} />
-        <button onClick={() => { st().saveScenario(name); setName(''); }} data-testid="scenario-save">Save current</button>
+        <input value={name} placeholder="Version name" onChange={(e) => setName(e.target.value)} aria-label="Version name" data-testid="scenario-name"
+          onKeyDown={(e) => { if (e.key === 'Enter') save(); }} style={{ flex: 1, minWidth: 0 }} />
+        <button onClick={save} data-testid="scenario-save">Save current</button>
       </div>
-      {scenarios.length === 0 && <p className="muted small">Save the project as a scenario, change something, and save again to compare.</p>}
+      {scenarios.length === 0 && <p className="muted small">Save the plan as a version, change something, and save again to compare.</p>}
       <ul className="list scenarios" data-testid="scenario-list">
         {scenarios.map((s) => (
           <li key={s.id} data-testid="scenario-item">
             <label className="check"><input type="checkbox" checked={ids.includes(s.id)} onChange={() => toggle(s.id)} aria-label={`Compare ${s.name}`} data-testid="scenario-compare" /></label>
-            <input defaultValue={s.name} key={s.name} aria-label="Rename scenario" style={{ flex: 1, minWidth: 0 }}
+            <input defaultValue={s.name} key={s.name} aria-label="Rename version" style={{ flex: 1, minWidth: 0 }}
               onBlur={(e) => { if (e.target.value !== s.name) st().renameScenario(s.id, e.target.value); }}
               onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
             <button onClick={() => st().loadScenario(s.id)} data-testid="scenario-load">Load</button>
             <button onClick={() => st().duplicateScenario(s.id)}>Copy</button>
             <button onClick={() => st().deleteScenario(s.id)} aria-label={`Delete ${s.name}`}>Delete</button>
+            <VersionNote of={s} from={scenarios.find((x) => x.id === s.from)?.name} />
           </li>
         ))}
       </ul>
@@ -132,9 +148,10 @@ export function ScenarioPanel() {
           </tbody>
         </table>
       )}
+      {chosen.length >= 2 && <VersionChanges of={chosen} />}
       {ready && same > 0 && <button className="link" onClick={() => setEvery(!every)} data-testid="compare-same">{every ? 'Hide' : 'Show'} the {same} that are the same in each</button>}
       {ready && (
-        <p className="muted small">Set a goal for the measures that matter to you. A scenario is beaten when another is at least as good on every goal and better on one. Scenarios on a different site or under different rules are not compared this way, nor is one with a value not known. A plus sign means more homes are still to be decided.</p>
+        <p className="muted small">Set a goal for the measures that matter to you. A version is beaten when another is at least as good on every goal and better on one. Versions on a different site or under different rules are not compared this way, nor is one with a value not known. A plus sign means more homes are still to be decided.</p>
       )}
     </section>
   );

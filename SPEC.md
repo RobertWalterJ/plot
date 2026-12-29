@@ -2077,6 +2077,14 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - Undecided pieces under 20 m2 (`src/principles/slivers.ts`) take no block number. They are drawn, keep their area in every total and stand on one line of the schedule, with their count.
 - Homes in planned blocks are in the land use schedule, so its units agree with the plan's. Lot text that does not fit at the drawing's scale is left out rather than printed over a line.
 
+### 24.8 Versions (December 2026)
+- Saved scenarios are called versions in the app. A version holds the project as it was, the finished streets, lots and grading, the figures, who laid it out, the version it was made from, a note, and the sheet and title block settings. The project file carries all of it.
+- **A version opens as it was saved.** Its finished layout is shown; nothing is laid out again. Where that layout is no longer in the browser and was not in a file, Plot says so before it lays the plan out again, because the result can differ. Saving waits for the plan on screen to be finished. Opening one is a single step Undo takes back.
+- Sheet and title block settings do not change by themselves when a version is opened. Its card offers them.
+- **What changed** (`src/app/versionChanges.ts`) is read from the two finished plans: lots the same, with a new outline, divided, joined, no longer there or new; the same lot for another kind of home; streets and planned blocks added, removed or changed; and decisions whose lot is no longer the lot they were made for. It is drawn and listed beside the figures.
+- A browser with no room left for a version says so, and points to the project file.
+- Not yet: a list of projects, and carrying one version's block into another.
+
 ## 25. Programme-aware neighbourhood design (December 2026)
 
 ### 25.1 What the programme asks of the streets
@@ -2133,7 +2141,7 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - The block plan groups lots into blocks. Such a group goes by its lots ("Lots 1-24"), because a second set of block numbers would compete with the plan's.
 - The land between streets is a "street block" in the files (`st_block`, `street_block`), so it is not mistaken for a numbered block.
 - Undecided land is counted by one test everywhere (`undecided` in `src/generators/lots/hand.ts`), whatever its shape. A piece that runs all the way round a park cannot be cut by hand, but it is listed and counted like any other.
-- A finished plan saved earlier keeps the drawing it was saved with. Numbers can change when a plan is laid out again. A list of what became what between two revisions is not built; it belongs with versions (roadmap, A2).
+- A finished plan saved earlier keeps the drawing it was saved with. Numbers can change when a plan is laid out again. What became of each lot between two versions is shown in 24.8.
 
 ### 26.2 Land for homes
 - What a block is for decides whether it is land for homes. Whether a building was drawn on it does not.
@@ -2145,12 +2153,33 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - It is a reading of the measurements. It does not claim that no layout exists.
 
 ### 26.4 Laying out one area again
+- Since 26.5 the unit is the whole street block, and the changes below are some of those tried.
 - From that card the person can ask for other layouts of the area (`src/app/localRedesign.ts`). Plot tries up to about ten changes: a street round the fixed block beside the land, a street along one side of it, a court, a street through the middle, and each type of home on its own with the streets as they are.
 - **Only the land a change reaches is laid out.** That is the land between streets and blocks that stay, before and after the change. The plan's own layout and rules do it; there is no second engine. Types of home are asked for as the whole plan still wants them, given the lots that stay.
 - **No waste hidden in a lot.** No lot runs farther end to end than two of the deepest lots allowed (`LOT_REACH`, a design setting). A longer one is undivided land: once the layout is done it is given back as undecided, and counted so.
 - **What is looked at is what is laid.** The land is laid beside the same fixed blocks as in the plan, so lanes run the same way, and it holds its mix of homes as its own (`areaMixes`, at a point inside the piece). Without that, the whole plan would share the types out afresh and the area would come back different. The hold ends when its street goes (so also with a new street layout), when the person sets a mix for the whole block, or from the notice above Housing mix.
 - Fixed blocks, parks, kept land and present streets are not moved. A line that would cross one, or that meets a street badly, is refused with the reason.
 - A change is offered only if it takes up at least a quarter of the piece itself, and leaves the whole area with at least that much less undecided. One that leaves more lots short of a rule, or that no house plan fits, is offered after the others and says so. Where such lots are as many as the lots it adds, it only fills the land, and is refused with the figures. The order is least undecided land, then least new street. Homes are shown and do not decide it.
-- The person looks at each on the plan beside figures for now and with it. Using one is a single step that Undo takes back. The whole plan is then laid out again, and the other blocks share the rest of the site mix again, so lots elsewhere can change too.
+- The person looks at each on the plan beside figures for now and with it. Using one is a single step that Undo takes back, and only the land shown changes (26.6).
 - Land is never given a use to make a gap disappear.
-- Not yet: moving or bending a present street, combinations of changes, a lane, and drawing a preferred solution for Plot to compare.
+- Not yet: moving or bending a present street. A layout the person draws is compared by saving a version before and after (24.8).
+
+### 26.5 One street block designed again as a whole
+- Land left over, or a lot that does not work, draws attention to a block. **The block is what is designed again**, not the land left over: its lots, rows and lanes are all open, and its fixed blocks, parks, streets and hand-shaped lots are not. A block with hand-shaped lots is refused until the person releases them.
+- `src/principles/blockComposition.ts` gives all of the block a purpose before a lot is cut. It draws lines and outlines only. The plan's own street, lane, lot and block layouts then do the work and its own checks judge it. There is no second engine.
+- **Whole rows.** The block is read across from each direction its streets run, and between its ends where no street runs there. For none to three new streets, with and without rear lanes, the depth of each row is what is left shared equally. A division is tried only where that depth is one a lot may have. The card says in words what each division gives, so a block no number of rows fits says so.
+- A new street stops short, as a court, of land that stays. One that would reach no other street is refused and listed.
+- **Development blocks.** Condominium or stacked townhouses behind rows of lots on all sides but one, behind lots on the longest side, or on the whole block; and apartments on up to 2 ha. A form the programme does not have is offered and says so. It is never used without the person.
+- **Homes are counted only where a layout draws them.** The usual number for the size of a block is shown beside it and never counted. A layout that draws under 60% of the usual number is refused, because the rest would be land left over under another name.
+- **What is compared** is the whole block, now and then: land with no use, land in lots past the deepest a lot need be, lots that meet every rule and have a house plan that fits, lots short of a rule, lots with no house plan found yet, homes on lots, homes drawn on development blocks, lanes, driveways on main streets, street land and length, and the kinds of home. No house plan found does not mean none exists.
+- Offered: an arrangement that leaves at least a quarter less land unused over the whole block, or, started from a lot that does not work, fewer such lots with no more land unused. The order is arrangements with no added faults, then those that use the whole block (2% or less without a use), then the least change: homes and rows, development blocks, new streets, a street drawn for one fixed block, and last those that take out every lot. Five are listed first.
+- The first layout of a plan does not use any of this. It is asked for one block at a time.
+- **Land is not given away.** A pond or a park that stays gains nothing in a redesign. Land it would have taken in is undecided, and is counted so.
+- Shortening rows alone was tried and not kept: at 33 to 40 m deep it only moved the leftover land.
+
+### 26.6 The plan that was looked at is the plan that is used
+- Taking up an arrangement joins the lots, lanes, walkways and undecided land that were shown to the rest of the plan as it stands (`acceptLocal`). No lot is cut again. Lots elsewhere keep their outline, home and number. Totals, checks, planting and traffic are worked out from the joined plan.
+- The two parts must make up all the land for lots, within coordinate rounding. If they do not, the plan is laid out again and a message says that lots elsewhere can differ.
+- A second block can follow the first without touching it.
+- The housing mix is not balanced again. The card shows the kinds of home now and with the change, and Housing mix has a separate button to balance the rest.
+- Limit: a later change to the streets or the site lays out the affected land again as it always has. The block keeps its streets, blocks and mix then, but not necessarily each lot line.

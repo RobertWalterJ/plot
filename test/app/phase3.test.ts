@@ -61,7 +61,7 @@ describe('scenario store', () => {
     list = addScenario(list, 'As of right', d);
     expect(list.map((s) => s.name)).toEqual(['As of right', 'As of right 2']);
     list = addScenario(list, '  ', d);
-    expect(list[2]!.name).toBe('Scenario 3');
+    expect(list[2]!.name).toBe('Version 3'); // Scenarios are called versions in the app (SPEC 24.8).
     list = renameScenario(list, list[0]!.id, 'Base');
     expect(list[0]!.name).toBe('Base');
     expect(renameScenario(list, list[0]!.id, '   ')[0]!.name).toBe('Base');

@@ -1,3 +1,4 @@
+import { recalculatePlan } from '../projectActions.ts';
 import { useMemo } from 'react';
 import { walk } from '../../core/zones.ts';
 import type { MixBasis, Typology } from '../../generators/lots/index.ts';
@@ -23,7 +24,7 @@ function Num({ label, value, onChange, step = 'any', min = 0, testid }: { label:
 export function HeldMixes() {
   const held = useStore((s) => heldMixes(s.doc).length);
   if (!held) return null;
-  return <div className="row"><span className="muted small">{held === 1 ? 'One redesigned area keeps' : `${held} redesigned areas keep`} a mix of {held === 1 ? 'its' : 'their'} own.</span><button onClick={() => useStore.getState().run('Release area mixes', { areaMixes: [] })} data-testid="release-area-mixes">Use the site mix there</button></div>;
+  return <div className="row"><span className="muted small">{held === 1 ? 'One redesigned area keeps' : `${held} redesigned areas keep`} a mix of {held === 1 ? 'its' : 'their'} own.</span><button onClick={() => useStore.getState().run('Release area mixes', { areaMixes: [] })} data-testid="release-area-mixes">Use the site mix there</button><button onClick={recalculatePlan} title="Lays out every block again" data-testid="rebalance">Balance the rest again</button></div>;
 }
 
 export function MixPanel() {

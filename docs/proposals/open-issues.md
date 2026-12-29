@@ -16,8 +16,30 @@ Lot counts are not goals. They are given so a change can be compared on the same
 | 6 | **Poor lots beside the pond** | `proposeOn('wide')`, pond at the north-west corner | Open. The pond is a rectangle placed before the rows. Its long side should line up with a row's rear line, or it should take the depth of the block. |
 | 7 | **Land turned into landscape without being asked** | Any plan with a fixed block near a corner | **Fixed for corner points.** Pieces under 30 m2 beside a fixed block are now undecided, with landscape offered. Two uses are still given by Plot: strips behind lots join open land they touch, and the cluster style makes its own greens. |
 | 8 | **A lone semi-detached lot and a lone townhouse, side by side** | `proposeOn('bend')`, near (355, 79) and (378, 80) | Open. Came with the repair in case 1: none failed before it, two do now. Plot holds both in red under "Lots to fix". Each is tried alone as a detached lot; the two together are not. |
-| 9 | **A strip between a row of lots and a fixed park.** The block is about two and a half lots deep from its main street to the park, so one row leaves a strip with no street. A planner would run a street along the park and back two rows against each other | `test/app/local-redesign.test.ts`, a 5 ha site | **Answered on request** (SPEC 26.4). The street round the park brings undecided land from 0.42 ha to 0.02 ha and lots from 28 to 31. The first layout still leaves the strip |
+| 9 | **A strip between a row of lots and a fixed park.** The block is about two and a half lots deep from its main street to the park, so one row leaves a strip with no street. A planner would run a street along the park and back two rows against each other | `test/app/local-redesign.test.ts`, a 5 ha site | **Answered on request** (SPEC 26.4). The street round the park brings undecided land from 0.42 ha to 0.02 ha and lots from 28 to 31. A street is one answer among several: the whole block can also be made up of other rows or another form of housing (SPEC 26.5). The first layout still leaves the strip |
 | 10 | **A long shallow strip between a street and a fixed block**, about 20 m deep | Any plan with a fixed block set that far back | Open, and a repair should not run. A new street fills it with lots too shallow for a house, so that change is refused. The street has to move, or the block has to take the land, and both are the planner's to decide |
+| 11 | **A development block with empty arms.** Condominium townhouses on a block that wraps round a park fit 39 homes where the land usually takes about 60. The arms beside the park hold no row | "Park behind", below | Open. The figures are shown side by side, and an option under 60% is refused. The layout of the block itself has to learn arms (E4) |
+| 12 | **A narrow block 180 m long between two streets**, 36 m wide | `test/generators/long-lots.test.ts` | Open. Rows at the two ends fill part of it (4 lots) and the middle, 0.39 ha, stays undecided. A street along it would take about half its width |
+
+## Why land is left: controlled blocks (2026-12-29)
+
+Each block is invented and small enough to judge by eye. The baseline is commit `bdb90b3`. "Too deep" is land in lots past 45 m, which reads as used but is not. `test/principles/block-composition.test.ts` holds the results.
+
+| Block | Baseline | Whole-block design | Where the baseline fails |
+|---|---|---|---|
+| 180 by 102 m, streets on two long sides | 32 lots, 1,988 m2 too deep | Four rows on two streets across it: 35 lots, all sound, nothing over. The same block drawn by hand gave 37 with another mix | The answer was never among the candidates |
+| 80 by 91 m, one street | 4 lots, 3 poor, 1,810 m2 too deep | Two rows on a court: 7 sound lots, 224 m2 too deep | Never among the candidates |
+| 144 by 123 m with a park behind | 18 lots, 1,201 m2 too deep | Street beside the park: 21 lots, 180 m2 too deep. Or 16 lots and 15 condominium homes, nothing over | Fixed by an earlier step: streets are placed before the park's effect on depth is known |
+| L-shaped, streets on two sides | 22 lots, 3,053 m2 undecided, 1,867 m2 too deep | 15 lots and 28 condominium homes, nothing undecided. No arrangement of lots alone was found | No row reaches the inside corner; only another form of housing does |
+| 36 by 180 m between two streets | Part filled | Part filled | Not found yet. Rows on the two short streets leave the middle |
+| 160 m strip, about 20 m deep | Undecided | Every option refused, with reasons | Too shallow for a house. The street has to move |
+| 68 and 78 m deep, two streets | Complete | Not needed | None: ordinary blocks were already whole |
+
+What this showed:
+
+- **Widths are not the cause.** Spare frontage is already shared along a row.
+- **Depth alone is not the answer.** Cutting the same rows shorter left more land undecided than it saved.
+- **The make-up of the block is.** The existing lot generator fills a block well once its streets, rows and forms suit it.
 
 ## Case 5: does a confirmed way in hold the whole street?
 

@@ -38,6 +38,8 @@ The table above still gives the whole order. These rounds come first, because th
 
 **Found by drawing a real plan through the app.** In order: land left round fixed parks and blocks; the wait for a first full layout on a large site; an edit on a large site still takes some seconds to settle; attached homes were not brought nearer to parks where fixed streets decide the block sizes; streets are named by number in the app and by letter on the sheets; block numbers differ between sheets; small walkway blocks print their labels over one another; the grading checks list each small shortfall by itself.
 
+**Where this meets the two tracks (2026-12-29).** [roadmap.md](roadmap.md) now gives the order of the next milestones and one table of every line of work. This file keeps the detail behind each. Two rows above have moved on: versions with notes and a lot-by-lot comparison are built (SPEC 24.8), and a whole street block can be designed again (SPEC 26.5). What a block is made up of becomes an input to the streets in E3.
+
 Mathematical optimization follows round 3, once the measures and alternatives it would search are trusted. It needs no new library until then.
 
 ## Capabilities to restore and hold
@@ -232,7 +234,7 @@ From an independent review in December 2026, read against the current app. Done 
 | Issue groups | Decisions, rules, access, preferences, engineering flags and what was not checked, kept apart. Picking one shows it on the plan. |
 | Map views by task | Context, structure, layout, review, grading and draft as presets of the layers there now |
 | Legend by status | When the plan is coloured by rule checks, the legend shows those marks as swatches |
-| Comparing scenarios | The same extent side by side, with the differences that matter and the settings of each |
+| Comparing versions | Built: one drawing of what changed, with lists (SPEC 24.8). Still to come: the settings of each beside one another |
 | One glossary | The same name for a thing on the plan, in the panels and in exports |
 
 No function is to be removed to make room for these.

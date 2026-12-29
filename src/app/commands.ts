@@ -145,8 +145,8 @@ export function buildCommands(): Command[] {
   for (const [mode, label] of [['typology', 'Colour by program'], ['status', 'Colour by compliance']] as const) add('View', label, () => st().setLotColour(mode), { keywords: 'relief hatch pass' });
 
   add('Check', 'Show the results tables', () => ui().setStep(4), { keywords: 'stats compliance metrics' });
-  add('Check', 'Compare scenarios', () => reveal({ step: 4, tab: 'yield', yieldTab: 'scenarios', focus: 'scenario-name' }));
-  add('Check', 'Save the project as a scenario', () => reveal({ step: 4, tab: 'yield', yieldTab: 'scenarios', focus: 'scenario-name' }));
+  add('Check', 'Compare versions', () => reveal({ step: 4, tab: 'yield', yieldTab: 'scenarios', focus: 'scenario-name' }));
+  add('Check', 'Save the plan as a version', () => reveal({ step: 4, tab: 'yield', yieldTab: 'scenarios', focus: 'scenario-name' }));
   add('Check', 'Relief schedule', () => ui().setStep(4), { keywords: 'variance deviation csv' });
 
   for (const v of VIEWS) add('View', `View: ${v.label}${v.ready ? '' : ' (coming later)'}`, () => {
@@ -181,7 +181,7 @@ export function buildCommands(): Command[] {
 
   add('Yield', 'Open yield', () => ui().setYieldOpen(true, 'layout'), { keywords: 'land budget density parkland people jobs units per hectare' });
   add('Yield', 'Quick yield (parcel area, no layout)', () => { ui().setYieldOpen(true, 'quick'); }, { keywords: 'estimate range low likely high fsi density lots' });
-  add('Yield', 'Save the yield as a scenario', () => { ui().setYieldOpen(true, 'scenarios'); }, { keywords: 'compare scenarios' });
+  add('Yield', 'Save the yield as a version', () => { ui().setYieldOpen(true, 'scenarios'); }, { keywords: 'compare scenarios' });
   add('Yield', 'Yield: download CSV', () => {
     const s = st(); const y = s.sub.fabric && s.sub.roads ? yieldFromLayout(s.doc, s.sub.roads, s.sub.fabric) : null;
     if (!y) { ui().showToast('Lay out a subdivision with lots first'); return; }

@@ -3,9 +3,12 @@ import { DEFAULTS } from './defaults.ts';
 import type { Measures } from '../core/scenarios.ts';
 import type { PlanKeys } from './finished.ts';
 import type { Doc } from './docmodel.ts';
+import type { ExportSettings } from './exportPlan.ts';
 
 /** A saved plan, with its figures, where its finished layout is kept, and the version of Plot that laid it out, where it was saved from a finished plan. */
-export type SavedScenario = Scenario<Doc> & { measures?: Measures; plan?: PlanKeys; by?: string; /** The aim it was made to follow, and what was changed for it (alternatives.ts). */ aim?: string; changes?: string[] };
+export type SavedScenario = Scenario<Doc> & { measures?: Measures; plan?: PlanKeys; by?: string; /** The aim it was made to follow, and what was changed for it (alternatives.ts). */ aim?: string; changes?: string[];
+  /** Why it was kept, in the person's words; the version it was made from; and the sheet and title block settings it was saved with. */
+  note?: string; from?: string; exports?: ExportSettings };
 
 /** What the person wants of each measure when plans are compared: more or less of it. */
 export type Goals = Record<string, 'more' | 'less'>;
@@ -26,16 +29,17 @@ export function loadScenarios(storage: Store | undefined = globalThis.localStora
   }
 }
 
-export function persistScenarios(list: readonly SavedScenario[], storage: Store | undefined = globalThis.localStorage): void {
+export function persistScenarios(list: readonly SavedScenario[], storage: Store | undefined = globalThis.localStorage): boolean {
   try {
     storage?.setItem(DEFAULTS.scenariosKey, JSON.stringify({ v: 1, scenarios: list }));
+    return true;
   } catch {
-    /* storage full or blocked: scenarios are best effort */
+    return false; // The browser's store is full or blocked: the person is told, and the project file still holds them.
   }
 }
 
 const uniqueName = (list: readonly SavedScenario[], wanted: string) => {
-  const base = wanted.trim() || `Scenario ${list.length + 1}`;
+  const base = wanted.trim() || `Version ${list.length + 1}`;
   if (!list.some((s) => s.name === base)) return base;
   for (let n = 2; ; n++) if (!list.some((s) => s.name === `${base} ${n}`)) return `${base} ${n}`;
 };
@@ -45,7 +49,10 @@ export const addScenario = (list: readonly SavedScenario[], name: string, doc: D
 
 export function duplicateScenario(list: readonly SavedScenario[], id: string, now?: Date): SavedScenario[] {
   const s = list.find((x) => x.id === id);
-  return s ? [...list, dupScenario(s, uniqueName(list, `${s.name} copy`), now)] : [...list];
+  if (!s) return [...list];
+  // A copy is the same plan, so it has the same figures and finished layout.
+  const { id: _i, name: _n, savedAt: _s, snapshot: _d, ...rest } = s;
+  return [...list, { ...structuredClone(rest), ...dupScenario(s, uniqueName(list, `${s.name} copy`), now), from: s.id }];
 }
 
 export const renameScenario = (list: readonly SavedScenario[], id: string, name: string): SavedScenario[] => {

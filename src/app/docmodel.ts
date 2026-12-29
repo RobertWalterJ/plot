@@ -551,11 +551,11 @@ export function blocksWithProgram(was: ZoneNode, boundary: Ring, blocks: readonl
 }
 
 /** `street` is the street the hold came with, or the nearest one: a new street layout, or that street taken out, ends the hold. */
-export interface AreaMix { at: Pt; mix: BlockMix; street: string }
+export interface AreaMix { at: Pt; mix: BlockMix; street: string; /** Rear lanes there: chosen for the land on both sides of them, or none (SPEC 26.5). Left out, as the rest of the plan. */ lanes?: 'whole' | 'none'; /** A row of lots this deep (m) on each street, and the land behind left undecided. */ rows?: number }
 /** The held mixes that still stand. */
 export const heldMixes = (doc: Pick<Doc, 'areaMixes' | 'streets'>): AreaMix[] => doc.areaMixes.filter((m) => doc.streets.some((s) => s.id === m.street));
 export const sanitiseAreaMixes = (raw: unknown): AreaMix[] => (Array.isArray(raw) ? raw : []).flatMap((r: Partial<AreaMix> | null) => {
-  const mix = cleanMix(r?.mix); return mix && typeof r?.street === 'string' && Number.isFinite(r.at?.x) && Number.isFinite(r.at?.y) ? [{ at: { x: r.at!.x, y: r.at!.y }, mix, street: r.street }] : [];
+  const mix = cleanMix(r?.mix); return mix && typeof r?.street === 'string' && Number.isFinite(r.at?.x) && Number.isFinite(r.at?.y) ? [{ at: { x: r.at!.x, y: r.at!.y }, mix, street: r.street, ...(r.lanes === 'whole' || r.lanes === 'none' ? { lanes: r.lanes } : {}), ...(Number.isFinite(r.rows) && r.rows! > 0 ? { rows: r.rows! } : {}) }] : [];
 });
 
 /** A lot block's own lot mix, where the person set one. */
