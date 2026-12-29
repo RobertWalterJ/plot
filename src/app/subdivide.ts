@@ -9,7 +9,7 @@ import type { KeptDesign } from './acceptedDesigns.ts';
 import { acceptedOn, type AcceptedLot } from './lotEdits.ts';
 import type { Measures } from '../core/scenarios.ts';
 import { measuresOf } from './measures.ts';
-import { bufferLine, lineLength, bounds, despike, isLine, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
+import { bufferLine, lineLength, bounds, despike, isLine, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, LotCache, MIX_GAP, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { measureLots, type LotShape } from '../generators/lots/index.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE, UNREACHED_LAND } from '../generators/lots/index.ts';
@@ -25,7 +25,7 @@ import type { MassingContext, MassingDesign, MassingResult } from '../generators
 import { generateParking, rowStandards } from '../generators/parking/index.ts';
 import type { ParkingLayout, ParkingParams } from '../generators/parking/types.ts';
 import { generateRoads, type RoadResult } from '../generators/roads/index.ts';
-import type { ProgramKind, ZoneNode } from '../core/zones.ts';
+import { walk, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ComplianceMode, OverrideLayer, Violation } from '../rules/index.ts';
 import { DEFAULTS } from './defaults.ts';
 import { heldMixes, type AreaMix, bindingFor, blockMixOf, centrelinesOf, siteGeometry, blocksWithProgram, syncBlocks, type Doc } from './docmodel.ts';
@@ -1362,25 +1362,30 @@ export function layoutOf(doc: Doc, redrawn = false, leftovers?: FabricRequest['l
   const { roads, request } = layoutRequest(doc, redrawn, leftovers);
   return { roads, fabric: computeFabric(request) };
 }
-/** The streets of a project, and what the lots are cut from. */
-export function layoutRequest(doc: Doc, redrawn = false, leftovers?: FabricRequest['leftovers']): { roads: RoadResult; request: FabricRequest; zones: ZoneNode } {
+/** What the streets of a project are drawn from. The one place it is put together (SPEC 26.13): the app, the comparisons, the block redesign and the tests all ask through here. `drawn`: an outline or streets still being dragged, in place of the project's own. */
+export function roadsAsked(doc: Doc, drawn: { boundary?: Ring; streets?: Doc['streets'] } = {}): RoadsRequest {
   const sv = surveyGeneratorInputs(doc.survey, fixedStreetClass(doc));
-  const roads = computeRoads({
-    site: siteGeometry(doc.boundary),
-    streets: [...centrelinesOf(doc.streets), ...sv.fixedStreets],
+  return {
+    site: siteGeometry(drawn.boundary ?? doc.boundary),
+    streets: [...centrelinesOf(drawn.streets ?? doc.streets), ...sv.fixedStreets],
     binding: bindingFor(doc, doc.zones.id),
     minBlockArea: DEFAULTS.minBlockArea,
     exclusions: sv.exclusions,
     keepOut: noCornerLand(doc), stopAt: noStreetLand(doc),
     regular: doc.lotMix.regular,
-  });
-  const zones = (redrawn ? blocksWithProgram : syncBlocks)(doc.zones, doc.boundary, roads.blocks);
-  const d = { ...doc, zones };
-  const blocks: BlockJob[] = zones.children.filter((c) => c.kind === 'block').map((n) => ({
-    id: n.id, name: n.name, polygon: n.geometry, program: n.program?.kind, binding: bindingFor(d, n.id), ...(blockMixOf(n) ? { mix: blockMixOf(n)! } : {}),
-  }));
-  const request: FabricRequest = {
-    blocks: blocks.filter((b) => b.program === 'lot_fabric' || b.program === 'surface_parking' || b.program === 'open_space'),
+  };
+}
+/** The blocks of a project, each with the rules and housing mix that apply to it. */
+export const blockJobsOf = (doc: Doc): BlockJob[] => [...walk(doc.zones)].filter((w) => w.node.kind === 'block').map(({ node: n }) => ({
+  id: n.id, name: n.name, polygon: n.geometry, program: n.program?.kind, binding: bindingFor(doc, n.id), ...(blockMixOf(n) ? { mix: blockMixOf(n)! } : {}),
+}));
+/** The block programs the lot layout works on. */
+export const LAID_OUT: readonly (string | undefined)[] = ['lot_fabric', 'surface_parking', 'open_space'];
+/** What the lots of a project are cut from, on streets already drawn. The one place it is put together (SPEC 26.13). `designs`: chosen layouts to put back. */
+export function fabricAsked(doc: Doc, roads: RoadResult, blocks: readonly BlockJob[], designs: Pick<FabricRequest, 'designs'> = {}): FabricRequest {
+  const sv = surveyGeneratorInputs(doc.survey, fixedStreetClass(doc)), mixes = heldMixes(doc);
+  return {
+    blocks: blocks.filter((b) => LAID_OUT.includes(b.program)),
     row: roads.row,
     typologies: doc.lotMix.typologies,
     mixBasis: doc.lotMix.mixBasis,
@@ -1390,10 +1395,16 @@ export function layoutRequest(doc: Doc, redrawn = false, leftovers?: FabricReque
     maxDepthRatio: DEFAULTS.maxDepthRatio,
     regular: doc.lotMix.regular,
     principles: buildPrinciples(doc, roads),
-    exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions, hand: doc.handLots, accepted: doc.acceptedLots, lotLineOverrides: doc.lotLineRoles,
-    access: usable(doc.accessPoints), ...(heldMixes(doc).length ? { areaMixes: heldMixes(doc) } : {}), ...(leftovers ? { leftovers } : {}),
+    exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions,
+    lotLineOverrides: doc.lotLineRoles, hand: doc.handLots, accepted: doc.acceptedLots,
+    ...designs,
+    access: usable(doc.accessPoints), ...(mixes.length ? { areaMixes: mixes } : {}),
   };
-  return { roads, request, zones };
+}
+/** The streets of a project, and what the lots are cut from. */
+export function layoutRequest(doc: Doc, redrawn = false, leftovers?: FabricRequest['leftovers']): { roads: RoadResult; request: FabricRequest; zones: ZoneNode } {
+  const roads = computeRoads(roadsAsked(doc)), zones = (redrawn ? blocksWithProgram : syncBlocks)(doc.zones, doc.boundary, roads.blocks);
+  return { roads, request: { ...fabricAsked(doc, roads, blockJobsOf({ ...doc, zones })), ...(leftovers ? { leftovers } : {}) }, zones };
 }
 
 /** Run a whole saved project (roads, then lots and parking) and return its measures for comparison. */

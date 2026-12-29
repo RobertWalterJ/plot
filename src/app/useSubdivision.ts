@@ -1,16 +1,12 @@
-import { noStreetLand } from './pattern.ts';
-import { usable } from './access.ts';
 import { asDrawn } from './decisionMarks.ts';
 import { useEffect, useMemo, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
-import { walk } from '../core/zones.ts';
 import { DEFAULTS } from './defaults.ts';
 import { holds, rulesMark } from './acceptedDesigns.ts';
-import { heldMixes, bindingFor, blockMixOf, centrelinesOf, type Doc } from './docmodel.ts';
-import { toParkingParams } from './params.ts';
+import type { Doc } from './docmodel.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
-import { buildPrinciples, fixedStreetClass, noCornerLand, surveyGeneratorInputs, type BlockJob, type FabricRequest, type FabricResult, type RoadsRequest } from './subdivide.ts';
+import { blockJobsOf, fabricAsked, LAID_OUT, roadsAsked, type BlockJob, type FabricRequest, type FabricResult } from './subdivide.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { StoredBlock } from '../generators/lots/pieceCache.ts';
 import { ENGINE, find, keep, keyOf, piecesOf, type ResultKind } from './finished.ts';
@@ -72,18 +68,7 @@ export function useSubdivision() {
     st.setSub({ fabricStale: true, roadsDue: true, progress: undefined });
     let off = false;
     const timer = setTimeout(async () => {
-      const cur = useStore.getState().doc;
-      const binding = bindingFor(cur, doc.zones.id);
-      const sv = surveyGeneratorInputs(cur.survey, fixedStreetClass(cur));
-      const ask: RoadsRequest = {
-        site: polygon(ring),
-        streets: [...centrelinesOf(streets), ...sv.fixedStreets],
-        binding,
-        minBlockArea: DEFAULTS.minBlockArea,
-        exclusions: sv.exclusions,
-        keepOut: noCornerLand(cur), stopAt: noStreetLand(cur),
-        regular: cur.lotMix.regular,
-      };
+      const ask = roadsAsked(useStore.getState().doc, { boundary: ring, streets });
       // Boundary and streets being dragged pass through many plans nobody asked to keep.
       const dragging = live !== null || liveStreets !== null, { key, had } = dragging ? { key: '', had: undefined } : await finishedFor('roads', ask);
       if (off) return;
@@ -99,14 +84,7 @@ export function useSubdivision() {
   // Lots and parking for the blocks that have those programs.
   const jobs = useMemo<BlockJob[]>(() => {
     if (!on) return [];
-    return [...walk(doc.zones)].filter((w) => w.node.kind === 'block').map(({ node }) => ({
-      id: node.id,
-      name: node.name,
-      polygon: node.geometry,
-      program: node.program?.kind,
-      binding: bindingFor(doc, node.id),
-      ...(blockMixOf(node) ? { mix: blockMixOf(node)! } : {}),
-    }));
+    return blockJobsOf(doc);
   }, [on, doc]);
 
   const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding, j.mix])), [jobs]);
@@ -115,7 +93,7 @@ export function useSubdivision() {
   useEffect(() => {
     const r = fabricRunner.current;
     const st = useStore.getState();
-    const relevant = jobs.filter((j) => j.program === 'lot_fabric' || j.program === 'surface_parking' || j.program === 'open_space');
+    const relevant = jobs.filter((j) => LAID_OUT.includes(j.program));
     if (!on || !roads) { r.cancel(); return; }
     // One edit can change the streets and the lot settings together (a layout style does). Lots laid on the streets about
     // to be replaced would be drawn under the new ones and marked as finished, so wait, and drop any answer on its way.
@@ -129,22 +107,7 @@ export function useSubdivision() {
     let off = false;
     const timer = setTimeout(async () => {
       const d = useStore.getState().doc;
-      const ask: FabricRequest = {
-        blocks: relevant,
-        row: roads.row,
-        typologies: d.lotMix.typologies,
-        mixBasis: d.lotMix.mixBasis,
-        parkingParams: toParkingParams(d.params),
-        maxLotDepth: d.maxLotDepth ?? undefined,
-        lotDepth: DEFAULTS.lotDepth,
-        maxDepthRatio: DEFAULTS.maxDepthRatio,
-        regular: d.lotMix.regular,
-        principles: buildPrinciples(d, roads),
-        ...(() => { const sv = surveyGeneratorInputs(d.survey, fixedStreetClass(d)); return { exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions }; })(),
-        lotLineOverrides: d.lotLineRoles, hand: d.handLots, accepted: d.acceptedLots,
-        ...keptDesigns(d, useStore.getState().sub.fabric),
-        access: usable(d.accessPoints), ...(heldMixes(d).length ? { areaMixes: heldMixes(d) } : {}),
-      };
+      const ask = fabricAsked(d, roads, relevant, keptDesigns(d, useStore.getState().sub.fabric));
       const { key, had } = await finishedFor('fabric', ask), planKeys = () => ({ ...useStore.getState().sub.planKeys, fabric: key });
       if (off) return;
       // An answer still to come for the layout this replaces would be drawn over it.

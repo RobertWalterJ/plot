@@ -6,11 +6,10 @@
 import { closestOnSegment, intersection, labelPoint, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../src/geometry/index.ts';
 import { DEFAULT_VALIDITY_PARAMS } from '../src/generators/lots/validity.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, type LotCache } from '../src/generators/lots/index.ts';
-import { freshDoc, makeRoot, bindingFor, centrelinesOf, defaultPresetIds, type Doc, type Street } from '../src/app/docmodel.ts';
+import { freshDoc, makeRoot, bindingFor, defaultPresetIds, type Doc, type Street } from '../src/app/docmodel.ts';
 import { applyHouseStyle, applyPattern, curvedStreets } from '../src/app/pattern.ts';
 import { findPattern, HOUSE_STYLES } from '../src/principles/presets.ts';
-import { computeRoads, computeFabric, buildPrinciples, type FabricRequest } from '../src/app/subdivide.ts';
-import { toParkingParams } from '../src/app/params.ts';
+import { computeRoads, computeFabric, fabricAsked, roadsAsked, type FabricRequest } from '../src/app/subdivide.ts';
 import { DEFAULTS } from '../src/app/defaults.ts';
 import { loadCombined, roadClasses } from '../src/app/rulesets.ts';
 import type { StreetGround } from '../src/principles/streetGrade.ts';
@@ -55,9 +54,7 @@ export function layoutStreets(site: Pt[], streets: readonly Street[] | 'propose'
   } else {
     doc = { ...doc, streets: streets.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })) };
   }
-  const binding = bindingFor(doc, doc.zones.id);
-  const t1 = performance.now();
-  const roads = computeRoads({ site: polygon(doc.boundary), streets: centrelinesOf(doc.streets), binding, minBlockArea: DEFAULTS.minBlockArea, regular: doc.lotMix.regular });
+  const t1 = performance.now(), roads = computeRoads(roadsAsked(doc));
   if (times) times.roads = performance.now() - t1;
   return { doc, roads, notes };
 }
@@ -71,14 +68,11 @@ export function runLayout(site: Pt[], streets: readonly Street[] | 'propose', pa
   return { doc, roads, fab, notes };
 }
 
-/** The fabric request runLayout sends for a layout's blocks (every block a lot block under the site's binding). */
-export function fabricRequest(doc: Doc, roads: ReturnType<typeof computeRoads>, { leftovers, ownMix, share, sideBySide }: Pick<RunOptions, 'leftovers' | 'ownMix' | 'share' | 'sideBySide'> = {}): FabricRequest {
-  const binding = bindingFor(doc, doc.zones.id);
+/** The request runLayout sends for a layout's blocks: the app's own (fabricAsked), with every block a lot block under the site's rules. */
+export function fabricRequest(doc: Doc, roads: ReturnType<typeof computeRoads>, more: Pick<RunOptions, 'leftovers' | 'ownMix' | 'share' | 'sideBySide'> = {}): FabricRequest {
+  const binding = bindingFor(doc, doc.zones.id), { leftovers, ownMix, share, sideBySide } = more;
   const jobs = roads.blocks.map((p, i) => ({ id: `b${i}`, name: `B${i + 1}`, polygon: p, program: 'lot_fabric' as const, binding }));
-  return {
-    blocks: jobs, row: roads.row, typologies: doc.lotMix.typologies, mixBasis: doc.lotMix.mixBasis, parkingParams: toParkingParams(doc.params),
-    maxLotDepth: doc.maxLotDepth ?? undefined, lotDepth: DEFAULTS.lotDepth, maxDepthRatio: DEFAULTS.maxDepthRatio, regular: doc.lotMix.regular, principles: buildPrinciples(doc, roads), leftovers, ownMix, ...(share ? { share } : {}), ...(sideBySide !== undefined ? { sideBySide } : {}), access: doc.accessPoints,
-  };
+  return { ...fabricAsked(doc, roads, jobs), leftovers, ownMix, ...(share ? { share } : {}), ...(sideBySide !== undefined ? { sideBySide } : {}) };
 }
 
 /** Headline numbers: lots, net density (lots per block hectare), back land share, street length per lot. */
