@@ -109,7 +109,8 @@ export interface Wings { wings: Wing[]; /** Parts on no street, or that no row f
 export function blockWings(q: Omit<TownhouseInput, 'front' | 'mix'>): Wings | null {
   if (q.block.holes.length) return null;
   const depths = townhouseDepths(q.form, q.params, WINGS.depths), whole = polygonArea(q.block), seen = new Map<string, Wing | null>();
-  const key = (p: Polygon) => { const c = p.outer.reduce((s, v) => ({ x: s.x + v.x, y: s.y + v.y }), { x: 0, y: 0 }); return `${polygonArea(p).toFixed(1)},${(c.x / p.outer.length).toFixed(1)},${(c.y / p.outer.length).toFixed(1)}`; };
+  // The whole outline, to a hundredth of a millimetre: two parts of one area about one middle are not one part.
+  const key = (p: Polygon) => p.outer.map((v) => `${Math.round(v.x * 1e5)},${Math.round(v.y * 1e5)}`).join(' ');
   const lay = (part: Polygon): Wing | null => {
     const k = key(part), old = seen.get(k); if (old !== undefined) return old;
     let best: Wing | null = null;
