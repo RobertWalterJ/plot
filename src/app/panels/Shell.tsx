@@ -37,7 +37,7 @@ import { ZonePanel } from './ZonePanel.tsx';
 import type { StatId } from '../why.ts';
 import { stepSummaries } from '../steps.ts';
 import { LedgerPanel } from './LedgerPanel.tsx';
-import { StreetFaultsPanel, ToFixPanel } from './ToFixPanel.tsx';
+import { LandFaultsPanel, StreetFaultsPanel, ToFixPanel } from './ToFixPanel.tsx';
 import { MapToggle } from './GisPanels.tsx';
 import { GradingCheck, GradingOptions } from './GradingPanels.tsx';
 import { LidPanel } from './LidPanel.tsx';
@@ -441,6 +441,7 @@ function CheckBody() {
       <SavedByPanel />
       <StalePanel />
       <SuggestPanel />
+      <LandFaultsPanel />
       <StreetFaultsPanel />
       <ToFixPanel />
       <UnsettledNote />

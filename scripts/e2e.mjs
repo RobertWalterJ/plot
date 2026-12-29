@@ -1201,6 +1201,8 @@ try {
       await pg.getByTestId('card-parking').getByText('Edit parking', { exact: true }).click();
       await pg.getByTestId('parking-spaces').fill('9');
       await settledBlocks();
+      // The redraw can start later than the wait above on a busy computer, so wait for the count itself to move. What it must be is checked below.
+      for (const t0 = Date.now(); (await count()) === was && Date.now() - t0 < 15000;) await pg.waitForTimeout(100);
       check((await count()) === 9 && was !== 9, `the block is drawn again with the spaces asked for (${was} to ${await count()})`);
       await pg.getByTestId('parking-spaces').fill('');
       await settledBlocks();
@@ -2126,6 +2128,14 @@ try {
     const odd = structuredClone(saved); odd.doc.planned = [...odd.doc.planned, { id: 'zz', item: 'zi', use: 'observatory', keep: true, ring: [[20, 20], [60, 20], [60, 60], [20, 60]].map(([x, y]) => ({ x, y })) }];
     await open({ name: 'odd.plot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(odd)) }); await settled(); await pg.getByTestId('step-4').click();
     check(/observatory/.test(await pg.getByTestId('unread').first().innerText()), 'a use Plot does not know is held and named');
+    // SPEC 26.14: a file with a park and a school fixed over the same land opens, says so, and is not changed.
+    const { finished: _f, results: _r, plan: _p, ...bare } = structuredClone(saved), box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(([a, b]) => ({ x: a, y: b })), mid = bare.doc.boundary.reduce((m, q, _i, l) => ({ x: m.x + q.x / l.length, y: m.y + q.y / l.length }), { x: 0, y: 0 });
+    bare.doc.planned = [{ id: 'la', item: 'ia', use: 'school', keep: true, ring: box(mid.x - 40, mid.y - 30, 80, 60) }, { id: 'lb', item: 'ib', use: 'park', keep: true, ring: box(mid.x - 10, mid.y - 10, 30, 20) }]; bare.doc.brief = [{ id: 'ia', use: 'school', count: 1, area: 4800 }, { id: 'ib', use: 'park', count: 1, area: 600 }];
+    await open({ name: 'over.plot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bare)) }); await settled(); await pg.getByTestId('step-4').click();
+    await pg.getByTestId('land-faults').waitFor({ timeout: 20000 }); const said = (await pg.getByTestId('land-faults').innerText()).replace(/\s+/g, ' ');
+    check(/School and Park overlap/.test(said), `two blocks over the same land are named (${said.slice(0, 160)})`);
+    check(JSON.stringify((await doc()).planned.map((x) => x.ring)) === JSON.stringify(bare.doc.planned.map((x) => x.ring)), 'and neither was changed');
+    await pg.getByTestId('land-fault-show').first().click(); if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/land-faults.png` });
     // SPEC 24.9: projects in one browser, each with its own versions, none written over.
     const projects = async () => { await pg.getByTestId('menu-btn').click(); await pg.getByTestId('projects-btn').click(); await pg.getByTestId('projects').waitFor(); await pg.waitForTimeout(400); }, rows = pg.getByTestId('project-row');
     await projects(); await pg.getByTestId('project-name').fill('First farm'); const others = await rows.count(), before = key(await doc()); await pg.getByTestId('project-new').click(); await pg.waitForSelector('[data-testid="empty-sample"]', { timeout: 20000 });

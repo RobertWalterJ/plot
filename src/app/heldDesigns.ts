@@ -4,14 +4,13 @@
  * stays as it was chosen while its land is the land it was laid out on. No lot is cut here. Pure functions.
  */
 import { bounds, difference, intersection, offset, polygonArea, totalArea, type Polygon } from '../geometry/index.ts';
+import { landCheck, ROUNDING_WIDTH, stripWidth } from '../geometry/landCheck.ts';
 import { undecided } from '../generators/lots/hand.ts';
 import type { KeptDesign } from './acceptedDesigns.ts';
 import { computeFabric, type FabricRequest, type FabricResult } from './subdivide.ts';
 
 /** Drawing tolerance: land that changes less than this is the same land (m2). */
 export const SAME = 2;
-/** Square metres a plan put together may differ by in all, for each piece in it: coordinate rounding, not land. */
-const ROUND = 0.05;
 /** Whether the boxes round two shapes come within `by` metres. */
 export const boundsOverlap = (a: Polygon, b: Polygon, by = 0): boolean => { const p = bounds(a.outer), q = bounds(b.outer); return p.minX <= q.maxX + by && p.maxX >= q.minX - by && p.minY <= q.maxY + by && p.maxY >= q.minY - by; };
 export const inside = (p: Polygon, land: readonly Polygon[]) => { const near = land.filter((l) => boundsOverlap(p, l)); return near.length ? totalArea(intersection([p], near)) : 0; };
@@ -21,6 +20,7 @@ export type Laid = KeptDesign['laid'];
 type Whole = Omit<NonNullable<FabricRequest['as']>, 'hand'>;
 /** The same lot under another number. */
 const as = (l: FabricResult['lots'][number], number: number): FabricResult['lots'][number] => { const id = `L${number}`; return { ...l, number, id, violations: l.violations.map((v) => ({ ...v, geometryRef: v.geometryRef === l.id ? id : v.geometryRef })) }; };
+const piecesOf = (w: Whole): Polygon[] => [...w.lots.map((l) => l.polygon), ...w.remnants.map((r) => r.polygon), ...w.lanes.flatMap((l) => l.polygon), ...w.walkways.flatMap((x) => x.polygon), ...w.openSpace];
 /** Null where the two do not make up the whole of the lot land between them, or lie over each other. */
 export function compose(request: FabricRequest, base: Whole, d: { land: readonly Polygon[]; laid: Laid }, /** The lots on this land keep the numbers they have, and others make way. */ numbered = false): Whole | null {
   const land = [...d.land], here = (p: Polygon) => inside(p, land) > polygonArea(p) / 2, hereAll = (ps: readonly Polygon[]) => ps.reduce((n, p) => n + inside(p, land), 0) > ps.reduce((n, p) => n + polygonArea(p), 0) / 2;
@@ -45,9 +45,12 @@ export function compose(request: FabricRequest, base: Whole, d: { land: readonly
     lots: [...kept, ...added].sort((a, b) => a.number - b.number), remnants: [...parted(base.remnants, false), ...parted(d.laid.remnants, true)],
     lanes: [...base.lanes.filter((l) => !hereAll(l.polygon)), ...d.laid.lanes.filter((l) => hereAll(l.polygon))].map((l, i) => ({ ...l, id: `LN${i + 1}` })), walkways: [...base.walkways.filter((x) => !hereAll(x.polygon)), ...d.laid.walkways.filter((x) => hereAll(x.polygon))], openSpace: base.openSpace,
   };
-  const pieces = [...out.lots.map((l) => l.polygon), ...out.remnants.map((r) => r.polygon), ...out.lanes.flatMap((l) => l.polygon), ...out.walkways.flatMap((x) => x.polygon), ...out.openSpace];
-  const all = request.blocks.filter((b) => b.program === 'lot_fabric').reduce((x, b) => x + polygonArea(b.polygon), 0), have = pieces.reduce((x, p) => x + polygonArea(p), 0);
-  return Math.abs(all - have) > ROUND * pieces.length ? null : out;
+  const pieces = piecesOf(out);
+  // Each place is looked at by itself: a total that balances says nothing about an overlap and a gap of one size. What the plan had wrong already, two fixed blocks over each other say, is not the doing of this.
+  const ground = request.blocks.filter((b) => b.program === 'lot_fabric').map((b) => b.polygon), found = (ps: readonly Polygon[], on: readonly Polygon[] = ground) => landCheck(on, ps.map((polygon) => ({ name: '', polygon }))).faults, near = offset(land, 0.1);
+  // A layout the person chose earlier is put back as it was, with any fault it had: the plan names it, and it is theirs to mend. A new one must have none.
+  const had = [...found(piecesOf(base)).filter((f) => f.kind !== 'gap'), ...(numbered ? found(piecesOf({ ...d.laid, openSpace: [] } as Whole), land) : [])].map((f) => f.polygon), made = found(pieces).filter((f) => totalArea(intersection([f.polygon], near)) > 0 && difference([f.polygon], had).some((p) => stripWidth(p) > ROUNDING_WIDTH));
+  return made.length ? null : out;
 }
 
 /** Whether the land a layout was chosen on is as it was: the same land between the streets, holding the same blocks. */

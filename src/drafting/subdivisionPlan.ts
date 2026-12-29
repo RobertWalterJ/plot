@@ -2,7 +2,8 @@ import { isSliver, SLIVER } from '../principles/slivers.ts';
 import { letters, planBlocks, type PlanBlock } from '../principles/planNames.ts';
 import { drawLanes, laneRow, type PlanLane } from './lanes.ts';
 import { roomiest } from './lotKit.ts';
-import { bounds, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
+import { bounds, difference, pointInPolygon, polygonArea, type Polygon, type Pt } from '../geometry/index.ts';
+import { ROUNDING_WIDTH, stripWidth } from '../geometry/landCheck.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { LandUse, Lot, LotResult } from '../generators/lots/index.ts';
 import type { MassingResult } from '../generators/massing/index.ts';
@@ -100,7 +101,10 @@ export function blockRows(i: Blocks, homes?: Readonly<Record<string, number | nu
 /** The homes of a schedule line: "190", "190 + 1 not set", or nothing where it holds none. */
 export const unitsText = (r: Pick<LandUseRow, 'units' | 'open'>): string => [r.units === null ? '' : String(r.units), r.open ? `${r.open} not set` : ''].filter(Boolean).join(' + ');
 
-/** The land use schedule: every area is computed from coordinates, and the total is the site area. */
+/**
+ * The land use schedule: every area is computed from coordinates, and the total is the site area. Land no line holds, and land
+ * two lines both hold, are found on the shapes and each has its own line, so one never hides the other (SPEC 26.14).
+ */
 export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'roads' | 'lots' | 'walkways' | 'lanes' | 'openSpace' | 'typologyLabels' | 'blockUnits'>): LandUseSchedule {
   const siteArea = coordArea(input.site);
   const pct = (a: number) => (siteArea > 0 ? (100 * a) / siteArea : 0);
@@ -123,8 +127,10 @@ export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'road
   if (lane) rows.push({ key: 'lanes', label: lane.label, count: lane.count, units: null, area: lane.area, percent: pct(lane.area) });
   for (const g of blockRows(input, input.blockUnits)) rows.push({ ...g, percent: pct(g.area) });
   const used = rows.reduce((s, r) => s + r.area, 0);
-  const gap = siteArea - used;
-  if (Math.abs(gap) > UNALLOCATED_TOL) rows.push({ key: 'unallocated', label: 'Unallocated', count: null, units: null, area: gap, percent: pct(gap) });
+  const held = [...input.lots.lots, ...input.lots.remnants].map((l) => l.polygon).concat(input.roads.row, input.roads.remnants, (input.lanes ?? []).flatMap((l) => l.polygon), (input.walkways ?? []).flatMap((w) => w.polygon), input.openSpace ?? []);
+  const empty = difference([input.site], held).filter((p) => stripWidth(p) > ROUNDING_WIDTH).reduce((s, p) => s + polygonArea(p), 0), twice = siteArea - used - empty;
+  if (empty > UNALLOCATED_TOL) rows.push({ key: 'unallocated', label: 'Unallocated', count: null, units: null, area: empty, percent: pct(empty) });
+  if (Math.abs(twice) > UNALLOCATED_TOL) rows.push({ key: 'twice', label: 'Counted twice, or outside the site', count: null, units: null, area: twice, percent: pct(twice) });
   const area = rows.reduce((s, r) => s + r.area, 0);
   return {
     siteArea,

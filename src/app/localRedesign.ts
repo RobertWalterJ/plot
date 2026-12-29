@@ -30,6 +30,7 @@ import { defaultPresetIds, heldMixes, type AreaMix, type Doc, type Street } from
 import { LANE_CLASSES, loadCombined, roadClasses } from './rulesets.ts';
 import { streetFaults } from './streetFaults.ts';
 import { rowOfStreet, streetWidth } from './streetWidths.ts';
+import { holed } from './drawnBlocks.ts';
 import { computeFabric, layoutRequest, type FabricResult, type PlacedBrief } from './subdivide.ts';
 
 /** What stands on the land looked at, before or after. */
@@ -160,6 +161,7 @@ function adaptTries(doc: Doc, sub: Sub, w: NonNullable<ReturnType<typeof where>>
       if (b.whole && f.kind !== 'whole') continue;
       const area = polygonArea(f.land), title = f.kind === 'whole' ? `${label}: the whole street block` : f.kind === 'strips' ? `${label}: up to the streets and lots beside it` : `${label}: lots on ${f.kept === f.sides - 1 ? 'every side but one' : f.kept === 1 ? 'the longest side' : `${NUMBER[f.kept] ?? f.kept} sides`}`;
       if (area < least - SAME || area > most + SAME) { refused.push({ title, why: `It would be ${n0(area)} m\u00b2. ${held ? `You fixed its area at ${n0(size)} m\u00b2.` : area < least ? `You asked for no less than ${n0(least)} m\u00b2.` : `You asked for no more than ${n0(most)} m\u00b2.`}` }); continue; }
+      if (f.land.holes.length) { refused.push({ title, why: holed('This shape', []) }); continue; }
       tries.push({ kind: 'adapt', title, change: ((p) => `${p.share > 0.995 ? 'All of the land it has now stays in it' : `${Math.round(100 * p.share)}% of the land it has now stays in it, and its middle moves ${n0(p.moves)} m`}. Its use is the same.`)(staysPut(now!, f.land)), adapts: b.id, line: [], ...(doc.principles.lanes.on ? { lanes: 'whole' as const } : {}),
         patch: { planned: doc.planned.map((x) => (x === b ? { ...x, ring: f.land.outer, keep: true, ...(WING_USES.includes(x.use) ? { wings: true as const } : {}), ...(x.keep || x.hold ? {} : { hold: [...SHAPE_FREE] }) } : x)) } });
     }
@@ -230,6 +232,7 @@ export function localTries(doc: Doc, sub: Sub, piece: Trigger, id: () => string 
     const outlines = developmentPlans(q); if (outlines.length > OUTLINES) outlines.splice(OUTLINES - 1, outlines.length - OUTLINES);
     for (const use of FORMS) for (const p of WHOLE_ONLY.includes(use) ? outlines.slice(-1) : outlines) {
       if (use === 'apartment' && polygonArea(p.land) > FLATS) { refused.push({ title: BLOCK_LABELS[use], why: `A block of ${(polygonArea(p.land) / 10_000).toFixed(1)} ha needs streets of its own inside it, which Plot does not lay out for apartments yet.` }); continue; }
+      if (p.land.holes.length) { refused.push({ title: BLOCK_LABELS[use], why: holed('This shape', []) }); continue; }
       const item = id(), block = id(), label = BLOCK_LABELS[use], where = p.open ? ', facing the main street, lots on the others' : p.kept ? `, lots on ${p.sides === 1 ? 'the rest of the street' : p.kept === 1 ? 'the longest side' : p.kept === p.sides - 1 ? 'every side but one' : `${NUMBER[p.kept] ?? p.kept} sides`}` : ', the whole block';
       first.push({ kind: 'development', title: `${label}${where}`, change: `One ${label.toLowerCase()} block of ${(polygonArea(p.land) / 10_000).toFixed(2)} ha, on its own private lanes${p.kept ? ', with rows of lots on the streets round it' : ' in place of the lots'}.${doc.brief.some((x) => x.use === use) ? '' : ' Your programme has none of these yet.'}`, made: block, line: [], ...(lane ? { lanes: 'whole' as const } : {}),
         patch: { brief: [...doc.brief, { id: item, use, count: 1, area: Math.round(polygonArea(p.land)) }], planned: [...doc.planned, { id: block, item, use, ring: p.land.outer, keep: true, why: 'Block redesign', ...(use === 'apartment' ? {} : { wings: true as const }) }] } });

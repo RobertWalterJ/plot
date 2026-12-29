@@ -4,6 +4,8 @@ import { undecided, NO_HAND_LOTS } from '../../generators/lots/hand.ts';
 import { PENDING } from '../../generators/lots/index.ts';
 import type { FabricResult } from '../subdivide.ts';
 import { useStore } from '../store.ts';
+import { faultsOnPlan } from '../landAccount.ts';
+import type { LandFaultKind } from '../../geometry/landCheck.ts';
 import { streetFaults, type StreetFault } from '../streetFaults.ts';
 
 interface Item { key: string; title: string; cause: string; lot?: string; piece?: number; area?: number; accepted?: string; look?: boolean }
@@ -55,6 +57,28 @@ export function StreetFaultsPanel() {
     </section>
   );
 }
+
+/** Land counted twice, left out or put outside the site: the plan does not add up there, whatever its totals say. Named, never mended. */
+export function LandFaultsPanel() {
+  const doc = useStore((s) => s.doc), roads = useStore((s) => s.sub.roads), f = useStore((s) => s.sub.fabric), busy = useStore((s) => s.sub.fabricStale || s.sub.fabricStatus !== 'done');
+  const found = useMemo(() => (roads && f && !busy && doc.boundary.length > 2 ? faultsOnPlan(doc, roads, f) : null), [doc.boundary, doc.zones, roads, f, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!found || (!found.faults.length && !found.thin.count)) return null;
+  const m2 = (a: number) => `${a < 10 ? a.toFixed(2) : Math.round(a).toLocaleString('en-CA')} m\u00b2`;
+  return (
+    <section className="panel" aria-label="Land that does not add up" data-testid="land-faults">
+      <h2>Land that does not add up ({found.faults.length + found.thin.count})</h2>
+      <p className="note">The areas on this plan and its schedule are wrong by this much. Nothing was changed for you.</p>
+      <ul className="list ledger">
+        {found.faults.slice(0, SHOWN).map((x, i) => (
+          <li key={i} data-testid="land-fault"><span>{x.title}</span><span className="acts"><button onClick={() => useStore.getState().frameTo(x.ring)} data-testid="land-fault-show">Show</button></span><span className="sub muted small">{m2(x.area)}. {FAULT_HELP[x.kind]}</span></li>
+        ))}
+      </ul>
+      {found.faults.length > SHOWN && <p className="note">And {found.faults.length - SHOWN} more.</p>}
+      {found.thin.count > 0 && <p className="note" data-testid="land-fault-thin">{found.thin.count} {found.thin.count === 1 ? 'strip is' : 'strips are'} under 1 cm wide, too thin to draw: {m2(found.thin.area)} in all.</p>}
+    </section>
+  );
+}
+const FAULT_HELP: Record<LandFaultKind, string> = { overlap: 'This land is counted twice. Move or reshape one of them.', gap: 'No lot, block or street holds it.', outside: 'It is counted, but is not part of the site.', crossed: 'Its area cannot be read. Draw it again.' };
 
 /** Lots listed at once, and pieces of land listed under one cause until the person asks for all of them. */
 const SHOWN = 40, FEW = 3;

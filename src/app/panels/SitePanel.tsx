@@ -54,7 +54,7 @@ export function SitePanel() {
     const order = polys.map((p, i) => ({ p, i, a: polygonArea(p) })).sort((a, b) => b.a - a.a);
     const [main, ...rest] = order;
     st().loadBoundary(main!.p.outer, rest.map((r) => ({ label: names[r.i] ?? `Polygon ${r.i + 1}`, ring: r.p.outer })));
-    setNotes(warnings);
+    setNotes([...warnings, ...(main!.p.holes.length ? [`This boundary has ${main!.p.holes.length === 1 ? 'a hole' : `${main!.p.holes.length} holes`} in it, which Plot cannot leave out of a site yet. The land inside counts as part of the site.`] : [])]);
   };
 
   /** Local sketch: the old way, plain metres, no coordinate system. */

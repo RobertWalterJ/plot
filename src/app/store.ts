@@ -50,7 +50,7 @@ import type { ParkingEdit } from '../principles/shopsBlock.ts';
 import type { BuildingEdit } from '../principles/apartmentBlock.ts';
 import { cleanBuilding, cleanParking, editItem, removeItem, splitBlock, type BriefItem, type PlannedBlock } from './brief.ts';
 import type { BlockUse } from '../principles/blocks.ts';
-import { drawnBlock, drawnNote } from './drawnBlocks.ts';
+import { drawnBlock, drawnNote, holed, withoutHoles } from './drawnBlocks.ts';
 import { neighbourhoodBrief, plansNeighbourhood } from './neighbourhood.ts';
 import { pointFamily, type PlanPoint } from './planPoints.ts';
 import { HOUSE_STYLES, findPattern, type PatternPreset } from '../principles/presets.ts';
@@ -971,7 +971,7 @@ export const useStore = create<Store>((set, get) => ({
     const taken = doc.openSpace.map((o) => polygon([...o.ring]));
     const land = difference(intersection(read.steep, [polygon([...doc.boundary])]), taken).filter((p) => polygonArea(p) >= terrainDefault('steepArea.min'));
     if (!land.length) return;
-    get().run('Keep steep land open', { openSpace: [...doc.openSpace, ...land.map((p) => ({ id: newId('o'), ring: simplify(p.outer, terrain.result!.grid.cell), use: 'conservation' as const, source: 'user' as const, standing: 'chosen' as const, why: 'Steep ground' }))] }, `steep:${newId('k')}`);
+    get().run('Keep steep land open', { openSpace: [...doc.openSpace, ...land.map((p) => { const cell = terrain.result!.grid.cell; return polygon(simplify(p.outer, cell), p.holes.map((h) => simplify(h, cell)).filter((h) => h.length > 2)); }).flatMap(withoutHoles).map((p) => ({ id: newId('o'), ring: p.outer, use: 'conservation' as const, source: 'user' as const, standing: 'chosen' as const, why: 'Steep ground' }))] }, `steep:${newId('k')}`);
   },
   addPondAt: (at) => get().run('Add pond', { brief: [...get().doc.brief, { id: newId('b'), use: 'stormwater', count: 1, area: null, at }] }, `brief-add:${newId('k')}`),
   freeCentre: () => { const { doc } = get(); get().run('Move centre', { centres: { ...doc.centres, at: null } }, `centre:${newId('k')}`); get().setLayoutStyle(doc.principles.layout.style); },
@@ -1042,6 +1042,7 @@ export const useStore = create<Store>((set, get) => ({
       const held = [...doc.openSpace.filter((o) => o.source === 'user').map((o) => polygon([...o.ring])), ...doc.planned.filter((b) => exactly(b)).map((b) => polygon([...b.ring]))];
       const land = points.length < 3 ? [] : difference(intersection([polygon(points)], [polygon([...doc.boundary])]), held).filter((p) => polygonArea(p) > 1);
       if (!land.length) { useUi.getState().showToast('Draw at least three corners, with some land inside the site that is not reserved yet.'); return; }
+      if (land.some((p) => p.holes.length)) { useUi.getState().showToast(holed('This land', [])); return; }
       get().run('Keep land open', { openSpace: [...doc.openSpace, ...land.map((p) => ({ id: newId('o'), ring: p.outer, use: 'conservation' as const, source: 'user' as const, standing: 'chosen' as const }))] }, `kept-draw:${newId('k')}`);
       return;
     }
@@ -1245,6 +1246,7 @@ export const useStore = create<Store>((set, get) => ({
   parkFromLot: (id) => {
     const { doc, sub } = get(), lot = sub.fabric?.lots.find((l) => l.id === id);
     if (!lot) return;
+    if (lot.polygon.holes.length) { useUi.getState().showToast(holed('This lot', [])); return; }
     const item = { id: newId('b'), use: 'park' as const, count: 1, area: Math.round(lot.area) };
     set({ selection: {} });
     get().run('Lot to parkette', { brief: [...doc.brief, item], planned: [...doc.planned, { id: newId('b'), item: item.id, use: 'park', ring: lot.polygon.outer }] }, `lot-park:${newId('k')}`);
@@ -1252,6 +1254,7 @@ export const useStore = create<Store>((set, get) => ({
   parkFromPiece: (index) => {
     const { doc, sub } = get(), piece = sub.fabric?.remnants[index];
     if (!piece || piece.use || !piece.could) return;
+    if (piece.polygon.holes.length) { useUi.getState().showToast(holed('This land', [])); return; }
     const item = { id: newId('b'), use: 'park' as const, count: 1, area: Math.round(polygonArea(piece.polygon)) };
     set({ selection: {} });
     get().run('Leftover land to park', { brief: [...doc.brief, item], planned: [...doc.planned, { id: newId('b'), item: item.id, use: 'park', ring: piece.polygon.outer }] }, `piece-park:${newId('k')}`);

@@ -88,7 +88,8 @@ export function cellsOfPlan(plan: Plan, hand: HandLots, near?: (r: Ring) => bool
   const saved = new Map(hand.cells.map((c) => [c.id, c])), out = new Map<string, Cell>();
   for (const l of plan.lots) if (!l.polygon.holes.length && (!near || near(l.polygon.outer))) out.set(l.id, (l.hand && saved.get(l.hand)) || { id: l.id, ring: l.polygon.outer, typology: l.typology, ...(l.corner ? facing(l) : {}) });
   plan.remnants.forEach((r, i) => {
-    if (!editable(r) || (near && !near(r.polygon.outer))) return;
+    // A piece is edited by its outline, which would take in the land inside a hole.
+    if (!editable(r) || r.polygon.holes.length || (near && !near(r.polygon.outer))) return;
     const p = labelPoint(r.polygon), was = hand.cells.find((c) => pointInPolygon(p, cellPolygon(c)) && Math.abs(polygonArea(cellPolygon(c)) - polygonArea(r.polygon)) <= SAME_AREA);
     out.set(pieceId(i), was ? { ...was, typology: null } : { id: pieceId(i), ring: r.polygon.outer, typology: null });
   });

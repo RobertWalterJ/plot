@@ -32,6 +32,7 @@ import { housesLines } from './siteSides.ts';
 import { likelyOutlet } from './surroundings.ts';
 import { neighbourhoodRule } from '../principles/centres.ts';
 import { FIT, layoutFittingBlocks, takingIn, type FittedLayout } from '../principles/fitBlocks.ts';
+import { withoutHoles } from './drawnBlocks.ts';
 import { BLOCK_LABELS, keepParking, plannedFrom, shopSupport, type BriefItem, type PlannedBlock } from './brief.ts';
 import { PPU_CATEGORY } from './yieldRun.ts';
 import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
@@ -494,7 +495,7 @@ function laidStreets(
   // A kept block gives a little where the streets could not meet properly round it.
   const fitted = new Map(still.flatMap((b, i) => (r.changed?.[i] ? [[b.id, r.kept![i]!.outer] as const] : [])));
   if (around && !r.centrelines.length) return { streets: [], notes: r.notes.length ? r.notes : ['The streets you kept already reach this land, so there is none to add. Plot lays the lots out on them.'], openSpace: [], planned: [], brief: had };
-  const made: ReservedOpenSpace[] = r.openSpace.slice(reserved.length).map((o) => ({ id: newId('o'), ring: o.polygon.outer, use: o.use, source: 'style' }));
+  const made: ReservedOpenSpace[] = r.openSpace.slice(reserved.length).flatMap((o) => withoutHoles(o.polygon).map((p) => ({ id: newId('o'), ring: p.outer, use: o.use, source: 'style' as const })));
   const notes = bulb || layout.style === 'grid' ? [...r.notes] : [...r.notes, 'No turning circle size was found for this municipality, so cul-de-sacs end square, with no room for a truck to turn, and short ones are not tried. Ask its engineering department and enter the size above.'];
   const policy = rules.rules.get('road.culdesac.policy')?.rule, courts = r.centrelines.filter((c) => c.culDeSac).length;
   if (policy && courts) notes.push(`This layout has ${courts} cul-de-sac${courts === 1 ? '' : 's'}. ${policy.citation.text} (${policy.citation.document}, ${policy.citation.clause}). Try the Grid layout, or be ready to explain the choice.`);
@@ -511,7 +512,7 @@ function laidStreets(
     if (ring) notes.push(`${BLOCK_LABELS[b.use]}: the shape was adjusted so the streets round it meet properly. It covers ${size(ring)}; it covered ${size(b.ring)}. Undo brings back the shape you had.`);
   }
   const poor = () => badMeetings(asFit(r.centrelines).map((s) => ({ id: s.id, points: s.points, shape: filletPolyline([...s.points], s.corner ?? 0), width: s.width })), input.minAngle).length;
-  const offered = new Map<string, NonNullable<PlannedBlock['offer']>>(still.flatMap((b, i) => { const x = r.offers?.[i], now = x ? poor() : 0; return x && now > x.bad[1] ? [[b.id, { ring: x.ring.outer, why: `Streets meet at too sharp an angle or too close together in ${now} ${now === 1 ? 'place' : 'places'}; with this shape, ${x.bad[1] || 'none'}.` }] as const] : []; }));
+  const offered = new Map<string, NonNullable<PlannedBlock['offer']>>(still.flatMap((b, i) => { const x = r.offers?.[i], now = x ? poor() : 0; return x && !x.ring.holes.length && now > x.bad[1] ? [[b.id, { ring: x.ring.outer, why: `Streets meet at too sharp an angle or too close together in ${now} ${now === 1 ? 'place' : 'places'}; with this shape, ${x.bad[1] || 'none'}.` }] as const] : []; }));
   // The same shape a little along the main street, where streets on both sides of it would then line up.
   still.forEach((b, i) => { const x = r.slides?.[i]; if (x && !offered.has(b.id) && !fitted.has(b.id)) offered.set(b.id, { ring: x.ring.outer, ...(x.losesLane ? { cost: 'There, no rear lane would run beside it. One does now.' } : {}), why: `Streets on the two sides of the main street cannot line up past it here. Moved ${Math.abs(x.by)} m along that street, in the same shape, they could, and more of the land would suit rows of whole lots. This is an estimate: the lots are laid out once you accept.` }); });
   // Land beside a fixed block too thin for a row of lots: the block could take it in, if the person says so.
@@ -519,7 +520,7 @@ function laidStreets(
     if (!exactly(b) || offered.has(b.id) || fitted.has(b.id) || (area && outside(centroid(b.ring)))) return;
     const own = polygon([...b.ring]), others = [...still.filter((x) => x !== b).map((x) => polygon([...x.ring])), ...otherBlocks.map((x) => polygon([...x.ring])), ...(r.blocks ?? []).map((x) => x.polygon)];
     const cells = landWithoutUse({ site, shut: [...shut, ...parks, ...reserved], lotDepth, maxLotDepth: doc.maxLotDepth ?? lotDepth }, asFit(r.centrelines), []).cells, to = takingIn(own, difference(cells, others), lotDepth * RECONCILE.shallow, Math.max(RECONCILE.piece, FIT.thin * polygonArea(own)));
-    if (to) offered.set(b.id, { ring: to.outer, why: `Land beside it is too thin for a row of lots. With this shape the block takes it in, and covers ${Math.round(polygonArea(to) / 10) * 10} m² instead of ${Math.round(polygonArea(own) / 10) * 10} m².` });
+    if (to && !to.holes.length) offered.set(b.id, { ring: to.outer, why: `Land beside it is too thin for a row of lots. With this shape the block takes it in, and covers ${Math.round(polygonArea(to) / 10) * 10} m² instead of ${Math.round(polygonArea(own) / 10) * 10} m².` });
   });
   if (offered.size) notes.push(`Needs a decision: Plot suggests a change to ${offered.size === 1 ? 'one fixed block' : `${offered.size} fixed blocks`} (${still.filter((b) => offered.has(b.id)).map((b) => BLOCK_LABELS[b.use]).join(', ')}). It has not been made. See it on the block's card.`);
   const back = carryPreferred(again, keepParking(again, plannedFrom(r.blocks ?? [], () => newId('p'))));

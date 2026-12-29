@@ -6,6 +6,7 @@ import type { Position } from '../io/wkb.ts';
 import { banksFromGround, hazardKindOf, hazardPlan, HAZARD_LABELS, takesLand, type HazardFeature, type HazardKind, type HazardPlan, type Hazards } from '../principles/naturalHazards.ts';
 import { resolve } from '../rules/index.ts';
 import type { Doc, ReservedOpenSpace } from './docmodel.ts';
+import { withoutHoles } from './drawnBlocks.ts';
 import { isKept } from './kept.ts';
 import type { Surroundings } from '../geo/surroundings.ts';
 import type { Grid } from '../terrain/index.ts';
@@ -29,7 +30,7 @@ export function withHazardLand(doc: Doc, newId: () => string): ReservedOpenSpace
   const others = doc.openSpace.filter((o) => !o.hazard), plan = hazardsOf(doc);
   if (!plan) return others;
   const held = others.filter((o) => o.source === 'user').map((o) => polygon([...o.ring])), land = held.length ? difference(plan.keep, held) : plan.keep;
-  return [...others, ...land.filter((p) => polygonArea(p) > 1).map((p): ReservedOpenSpace => ({ id: newId(), ring: p.outer, use: 'conservation', source: 'user', hazard: true }))];
+  return [...others, ...land.flatMap(withoutHoles).filter((p) => polygonArea(p) > 1).map((p): ReservedOpenSpace => ({ id: newId(), ring: p.outer, use: 'conservation', source: 'user', hazard: true }))];
 }
 
 /** The runs of a line inside a box, each with the point on either side of it. */
