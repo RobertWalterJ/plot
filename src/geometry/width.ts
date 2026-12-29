@@ -16,6 +16,13 @@ import { bounds, intersection, offset, offsetRound, polygonArea, totalArea, type
  */
 export const ROUNDING_WIDTH = 2e-5;
 
+/**
+ * The smallest piece of land the generators carry on with (m2): a square millimetre. Smaller ones, the corner a line cuts off
+ * where it passes within a hair of another, are dropped as they arise. That is a choice, not rounding: such a piece can be a tenth
+ * of a millimetre wide. The land check still finds and counts each one; it is only not held against a layout (`worsened`).
+ */
+export const DROPPED = 1e-6;
+
 /** Shapes are enlarged for the trial, so that the grid of the polygon library is a thousandth of what is being told apart. */
 const UP = 1024;
 const scaled = (p: Polygon, by: number, x: number, y: number): Polygon => { const f = (r: Polygon['outer']) => r.map((q) => ({ x: (q.x + x) * by, y: (q.y + y) * by })); return { outer: f(p.outer), holes: p.holes.map(f) }; };

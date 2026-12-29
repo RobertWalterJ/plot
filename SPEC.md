@@ -2299,6 +2299,8 @@ An outline that is not a shape (fewer than three corners, a corner that is not a
 
 - What was there before is measured on the land as it was before. Measured on the land as asked for now, a lot left under a new street looked like an old fault.
 - A new layout has to fill its own land, even where there was a gap.
+- **One thing is passed over:** a gap of a square millimetre or less (`DROPPED`). The lot generator drops pieces that small as they arise. That is its own choice and not rounding: such a piece can be a tenth of a millimetre wide. The check still finds and counts each one. Overlaps and land beyond the site have no such allowance.
+- **What is offered can be taken up.** A street tried beside a block that stays is tested as it would be built, with its corners where it meets other streets, before the layout is offered. One that would take land from the block is refused by name. Until 2026-12-29 only the straight line was tested, to 2 m², and a corner could take up to 14 m² of a fixed park. A street round a block turns a little tighter where its curve, drawn in short straight pieces, would touch the block.
 - A layout chosen earlier is put back with the faults it had itself, and no others, and Check names them. A project with faults opens as before.
 
 - **Where it is used.** On the plan on show, whatever made it: laid out, put together with a redesign, edited by hand, put back as chosen, or opened from a file. "Land that does not add up" names the pieces and shows the place. **Nothing is mended.** A project with a fault opens, can be edited, and is not called sound.

@@ -47,6 +47,7 @@ Updated 2026-12-29. The register says what is wrong or missing today. The roadma
 | C34 | Lots shaped by hand can be up to 0.02 m² off the land they were drawn on, and a chosen layout up to 2 m² off land that has changed | Open, limit. Named or counted on Check. To be settled with one evaluator in G0-B |
 | C35 | Blocks with a use but no lots, such as parking or a pond drawn as a program, have a line in the schedule and no block number on the drawing | Open, M2 |
 | C36 | Whether land kept open, such as natural heritage, counts in the net developable area | Open, a planning definition. It counts today |
+| C37 | A redesign could be taken up with a new street, or its corner, over a block the person fixed. On an invented site the corner took 13.7 m² of a park. The straight line of the street was tested, not the street as built | Fixed 2026-12-29 (SPEC 26.14). Tested as built, before it is offered |
 | C24 | A changed rule or preference lays out a chosen design again, where it should keep the design and list what it no longer meets | Open, G0-B (SPEC 26.9). One evaluator, on the finished plan as it is stored now, with no second plan model |
 | C25 | A redesign is offered when it reduces the leftover piece it was asked about. The whole block and what is asked of it should decide | Open, G0-B. Held back until C23 is measured |
 | C26 | A rear lane that met another at a slant shaved a sliver off the block behind it | Fixed 2026-12-29 (SPEC 26.14) |
@@ -115,7 +116,7 @@ A layout the person prefers to Plot's is kept as a case in [open-issues.md](open
 |---|---|---|
 | **M1. Safe to hand over** (built 2026-12-29) | Project list, smaller files, ties broken the same way in both engines on eight of nine test sites | E4, first part: townhouse blocks of any shape. The programme beside each arrangement. Blocks that adapt. A trial that moves a street |
 | **G0-A. Sound land and repeatable plans** (built 2026-12-29) | Land that does not add up is named. Drawing round a block is refused | One plan in every engine tested. Experiments that fail when a run is missing |
-| **G0-A, corrections** (built 2026-12-29) | One account of the land. Every schedule agrees with the check | One rule for new faults, by kind and place. The widest place decides what is rounding. C29 to C33 |
+| **G0-A, corrections** (built 2026-12-29) | One account of the land. Every schedule agrees with the check | One rule for new faults, by kind and place. The widest place decides what is rounding. C29 to C33, C37 |
 | **G0-B. Stable plans and one judge** (after review) | A chosen design is kept and judged again when a rule changes | C23 on nine sites and ten forms of each; C24; C25; P15; a table of times |
 | **M2. Clear to use** | A3 and the first part of A4. C16 | **E3**: the programme, lanes and the make-up of blocks enter the choice of streets, with small moves of streets inside that choice |
 | **M3. Release candidate** | A5, limits stated in the app, a fault report that sends no project data | E2, rest: move lanes and bent streets by request, compare a layout the person draws |

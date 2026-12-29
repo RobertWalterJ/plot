@@ -4,7 +4,8 @@
  */
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { pointInPolygon, polygonArea, polygon, pt, rect, type Polygon, type Pt } from '../../src/geometry/index.ts';
+import { intersection, pointInPolygon, polygonArea, polygon, pt, rect, type Polygon, type Pt } from '../../src/geometry/index.ts';
+import { isLine } from '../../src/geometry/width.ts';
 import { gapsFilled, landCheck, worsened, wrongsOf, type LandPiece } from '../../src/geometry/landCheck.ts';
 import { blocksWithProgram, migrateDoc, type Doc } from '../../src/app/docmodel.ts';
 import { compose, holdDesigns } from '../../src/app/heldDesigns.ts';
@@ -97,4 +98,29 @@ describe('the finished plan', () => {
     const doc = { ...next, handLots: { ...hand!, cells } }, { request, roads } = layoutRequest(doc), { hand: _, ...plain } = request, f = holdDesigns({ ...request, designs: a.fabric.designs! }, computeFabric(plain));
     expect(f.designs).toHaveLength(1); const { thin, faults } = faultsOnPlan(doc, roads, f); expect(faults).toEqual([]); expect(thin.count).toBeGreaterThan(0); expect(Math.abs(thin.area - 0.015)).toBeLessThan(0.002);
   }, 60_000);
+  it('offers no layout that cannot be taken up: a street gives way to a block that stays, or is not offered and says why', () => {
+    // A park with slanted sides in a block between streets: the curve of a street round it, and the corner of one that ends beside it, come close.
+    const at = (...ps: Pt[]) => ps.map((p) => pt(p.x * Math.cos(0.2) - p.y * Math.sin(0.2), p.x * Math.sin(0.2) + p.y * Math.cos(0.2))), street = (id: string, p: Pt, q: Pt) => ({ id, points: at(p, q), roadClass: 'local', keep: true }), park = at(pt(48, 45), pt(118, 52), pt(108, 119), pt(48, 119));
+    const d0 = migrateDoc({ ...layoutStreets([pt(0, 0), pt(300, 0), pt(300, 300), pt(0, 300)], [], 'curvilinear', 'grid').doc, engineeringId: 'street-standards/vaughan', mode: 'subdivision', accessPoints: [], openSpace: [], boundary: at(pt(0, 0), pt(200, 0), pt(200, 142), pt(0, 142)), streets: [street('n', pt(0, 129), pt(200, 129)), street('w', pt(39, 129), pt(39, 6)), street('e', pt(180, 129), pt(180, 0))], planned: [{ id: 'p', item: 'k', use: 'park', ring: park, keep: true }], brief: [{ id: 'k', use: 'park', count: 1, area: polygonArea(polygon(park)) }] } as never);
+    const d = { ...d0, zones: blocksWithProgram(d0.zones, d0.boundary, layoutRequest(d0).roads.blocks) }, sub = layoutOf(d), seen: string[] = []; let k = 0;
+    for (const piece of sub.fabric.remnants.flatMap((r, i) => (!r.use && polygonArea(r.polygon) > 1000 ? [i] : []))) for (const t of localTries(d, sub, piece, () => `n${++k}`).tries.filter((x) => x.patch.streets && !/through/.test(x.title))) {
+      const o = tryLocal(d, sub, piece, t); if ('why' in o) { if (/^A street, or its corner/.test(o.why)) seen.push('said'); continue; }
+      const got = acceptLocal(d, sub, o); expect(got, t.title).not.toBeNull(); seen.push(/round/.test(t.title) ? 'round' : 'beside');
+      expect(faultsOnPlan({ ...d, ...got!.patch } as Doc, got!.roads, got!.fabric).faults).toEqual([]);
+      // No street on the block, to the width of rounding.
+      expect(intersection(got!.roads.row, [polygon(park)]).filter((p) => !isLine(p))).toEqual([]);
+    }
+    // All three happened, so none of the above held for want of a case.
+    expect(new Set(seen)).toEqual(new Set(['round', 'beside', 'said']));
+  }, 60_000);
+  it('does not hold a crumb of a square millimetre against a layout, but counts it, and passes over nothing larger', () => {
+    const site = rect(0, 0, 100, 10), corner = (d: number): Polygon => polygon([pt(0, 0), pt(100, 0), pt(100, 10 - d), pt(100 - d, 10), pt(0, 10)]);
+    const of = (p: Polygon): LandPiece[] => [{ name: '', polygon: p, sort: 'lots' }], sound = wrongsOf([site], of(site)), now = (d: number) => worsened(wrongsOf([site], of(corner(d))), sound);
+    expect(landCheck([site], of(corner(0.0005))).faults.map((f) => f.kind)).toEqual(['gap']);
+    expect(now(0.0005)).toEqual([]); expect(now(0.002).map((f) => f.kind)).toEqual(['gap']);
+    // Only what is dropped is passed over. Land in two pieces, or beyond the site, was never dropped by anyone.
+    const crumb = polygon([pt(100, 10 - 0.0005), pt(100, 10), pt(100 - 0.0005, 10)]), out = polygon([pt(100, 0), pt(100.0005, 0), pt(100, 0.0005)]);
+    expect(worsened(wrongsOf([site], [...of(site), ...of(crumb)]), sound).map((f) => f.kind)).toEqual(['overlap']);
+    expect(worsened(wrongsOf([site], [...of(site), ...of(out)]), sound).map((f) => f.kind)).toEqual(['outside']);
+  });
 });

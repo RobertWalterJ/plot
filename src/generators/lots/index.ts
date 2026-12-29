@@ -24,6 +24,7 @@ import {
   type Polygon, type Pt,
   centroid,
   steady } from '../../geometry/index.ts';
+import { DROPPED } from '../../geometry/width.ts';
 import { nearby } from '../../geometry/nearby.ts';
 import {
   check, effectiveSettings, resolve, resolveIfApplicable, resolveParameter, type ComplianceMode, type LoadedRuleset, type Requirement,
@@ -313,7 +314,7 @@ const REFLEX_RADIUS = 0;
 const REAR_TOLERANCE = 0.3;
 const STRAIGHT_REAR = 1;
 /** Leftover pieces under this area (m²) are the boolean lattice, not land: within the partition tolerance. */
-const DUST = 1e-6;
+const DUST = DROPPED;
 /** A leftover piece narrower on average than the gate's hairline width is a crumb; it joins what it touches within this (m). */
 const CRUMB_REACH = 1e-3;
 /** A hairline crumb under this area (m²) that nothing can take is the boolean lattice rounding a point off a line: dropped. */

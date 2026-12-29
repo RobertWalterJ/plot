@@ -4,7 +4,7 @@
  * overlap and a gap of one size cancel. Pure functions; nothing is mended here.
  */
 import { bounds, difference, intersection, misread, polygonArea, totalArea, union, type Polygon } from './index.ts';
-import { isLine, ROUNDING_WIDTH, widePlaces, widest } from './width.ts';
+import { DROPPED, isLine, ROUNDING_WIDTH, widePlaces, widest } from './width.ts';
 
 export interface LandPiece { /** What it is called on the plan. */ name: string; polygon: Polygon; /** What sort of land it is, for telling one overlap from another (`worsened`). */ sort?: string }
 /** `broken`: no area can be read from it. `crossed`: its outline goes round some land twice, or the wrong way. */
@@ -76,11 +76,11 @@ export const gapsFilled = (w: Wrongs, land: readonly Polygon[]): Wrongs => ({ ..
  * What is wrong now and was not before, in any of the plans it is held against. This is the one rule for taking up, putting
  * back or finishing a layout (SPEC 26.14): at every place, a fault is an old one only if the same kind of fault was there. A
  * gap is not excused by an overlap, one sort of overlap by another, or three pieces deep by two. An old fault may stay or
- * shrink, never grow, move or change into another.
+ * shrink, never grow, move or change into another. The one thing passed over is a gap no larger than the generators drop.
  */
 export function worsened(now: Wrongs, ...before: readonly Wrongs[]): { kind: LandFaultKind; polygon: Polygon }[] {
   const out: { kind: LandFaultKind; polygon: Polygon }[] = [];
-  const beyond = (kind: LandFaultKind, ps: readonly Polygon[] | undefined, known: readonly Polygon[]) => { if (ps?.length) for (const p of known.length ? difference(ps, known) : ps) for (const polygon of widePlaces(p).places) out.push({ kind, polygon }); };
+  const beyond = (kind: LandFaultKind, ps: readonly Polygon[] | undefined, known: readonly Polygon[]) => { if (ps?.length) for (const p of known.length ? difference(ps, known) : ps) for (const polygon of widePlaces(p).places) if (kind !== 'gap' || polygonArea(polygon) > DROPPED) out.push({ kind, polygon }); };
   for (const [k, polygon] of now.broken) if (!before.some((w) => w.broken.has(k))) out.push({ kind: 'broken', polygon });
   for (const kind of ['crossed', 'outside', 'gap'] as const) beyond(kind, now[kind], before.flatMap((w) => w[kind]));
   for (const [sorts, ps] of now.overlap) beyond('overlap', ps, before.flatMap((w) => w.overlap.get(sorts) ?? []));

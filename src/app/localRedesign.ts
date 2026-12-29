@@ -6,6 +6,7 @@
  */
 import { centroid, closestOnSegment, difference, intersection, labelPoint, lineLength, pointInPolygon, polygon, polygonArea, totalArea, union, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
+import { isLine } from '../geometry/width.ts';
 import { undecided } from '../generators/lots/hand.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { landOf, landOfTown, type BlockUseOfLand } from '../principles/blockWings.ts';
@@ -202,9 +203,11 @@ export function localTries(doc: Doc, sub: Sub, piece: Trigger, id: () => string 
     const width = widthOf(roadClass)!;
     for (const l of localStreets({ land: host, gap, fixed: stay, streets: doc.streets.map((s) => ({ id: s.id, points: filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius) })), width, depth: DEFAULTS.lotDepth })) {
       const own = stay.find((s) => s.id === l.along), name = `${TITLE[l.kind].replace('the block', `the ${own?.label.toLowerCase() ?? 'block'}`)}${own && l.kind !== 'edge' ? `, ${sideOf(own.polygon, l.points)} side` : ''}`;
-      // A street round a block turns as tightly as the block's own corner does, so that it takes none of the block.
-      const street: Street = { id: id(), roadClass, points: l.points, mark: 'preferred', why: 'Local redesign', ...(l.kind === 'edge' ? { corner: width / 2 } : {}), ...(l.culDeSac ? { culDeSac: true } : {}) }, streets = [...doc.streets, street], row = rowOfStreet(street, width);
-      const hit = stay.find((b) => totalArea(intersection(row, [b.polygon])) > SAME);
+      // A street round a block turns as tightly as the block's own corner does, so that it takes none of the block. Its curve is
+      // drawn in short straight pieces, which lie a few centimetres inside the curve: it turns a little tighter until they clear the block.
+      const made = (corner?: number): Street => ({ id: 'try', roadClass, points: l.points, mark: 'preferred', why: 'Local redesign', ...(corner !== undefined ? { corner } : {}), ...(l.culDeSac ? { culDeSac: true } : {}) }), takes = (s: Street) => { const row = rowOfStreet(s, width); return stay.find((b) => intersection(row, [b.polygon]).some((p) => !isLine(p))); };
+      let turn = l.kind === 'edge' ? width / 2 : undefined; while (turn !== undefined && turn > width / 8 && takes(made(turn))) turn *= 0.95;
+      const street: Street = { ...made(turn), id: id() }, streets = [...doc.streets, street], row = rowOfStreet(street, width), hit = takes(street);
       if (hit) { refused.push({ title: name, why: `It would cross the ${hit.label.toLowerCase()}, which stays where it is.` }); continue; }
       const bad = streetFaults({ ...doc, streets }).find((f) => f.ids.includes(street.id) || !had.includes(f.ids.join() + f.cause));
       if (bad) { refused.push({ title: name, why: bad.cause }); continue; }
@@ -293,6 +296,11 @@ export function shiftTries(doc: Doc, sub: Sub, piece: Trigger): LocalPlan {
 export function tryLocal(doc: Doc, sub: Sub, piece: Trigger, t: LocalTry): LocalOption | LocalRefusal {
   const w = where(doc, sub, piece); if (!w) return { title: t.title, why: 'The land has changed.' };
   const { gap, area, base, block, unit } = w, r = piecesOf(layoutRequest({ ...doc, ...t.patch }, !!t.patch.streets)), all = r.pieces.map((p) => p.polygon), old = base.pieces.map((p) => p.polygon);
+  // A street takes no land from a block that stays, and it is the street as built that counts: where it meets another, its corner is
+  // cut wider than the line it was tried as.
+  const fixed = [...(t.patch.planned ?? doc.planned).map((b) => ({ polygon: polygon([...b.ring]), label: BLOCK_LABELS[b.use] })), ...sub.fabric.openSpace.map((polygon) => ({ polygon, label: 'Park' }))], taken = t.patch.streets ? difference(r.roads.row, sub.roads.row) : [];
+  const crossed = taken.length ? fixed.find((b) => intersection(taken, [b.polygon]).some((p) => !isLine(p))) : undefined;
+  if (crossed) return { title: t.title, why: `A street, or its corner where it meets another, would take land from the ${crossed.label.toLowerCase()}, which stays where it is.` };
   // The whole street block, with any other block the change reaches.
   const mine0 = (p: Polygon) => !!block && inside(p, [block]) > polygonArea(p) / 2, other = t.patch.streets ? changed(all, old) : [];
   const moved = all.filter((p) => mine0(p) || other.includes(p)), was = [...unit, ...(t.patch.streets ? changed(old, all).filter((p) => !unit.includes(p)) : [])], adapts = t.adapts ? { id: t.adapts, land: polygon([...t.patch.planned!.find((b) => b.id === t.adapts)!.ring]), had: landOnPlan(sub, t.adapts), use: doc.planned.find((b) => b.id === t.adapts)!.use } : undefined, land = union([...was, ...moved, ...(adapts ? [adapts.land, ...adapts.had, ...intersection([polygon([...doc.planned.find((b) => b.id === t.adapts)!.ring])], [block ?? adapts.land])] : [])]), most = doc.maxLotDepth ?? DEFAULTS.maxLotDepth;
