@@ -1,3 +1,4 @@
+import { renumbered } from '../principles/planNames.ts';
 import { sanitiseWants, type RoundWant } from '../principles/programme.ts';
 import { acceptance, editLots, withoutAcceptance, type LotEdit } from './lotEdits.ts';
 import { lotEditLabel, pieceAt, previewLots, type LivePiece, type LotTool } from './lotPreview.ts';
@@ -23,7 +24,7 @@ import { pointInPolygon, centroid, difference, intersection, polygon, polygonAre
 import { simplify } from '../principles/hierarchy.ts';
 import type { ParkingResult } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
-import { newId, type ProgramKind, type ZoneNode } from '../core/zones.ts';
+import { newId, walk, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ComplianceMode } from '../rules/index.ts';
 import { arcThrough } from './arc.ts';
 import { reprojectSource, suggestTargetCrs, type GisImportResult, type GisSource } from '../io/gisImport.ts';
@@ -437,6 +438,8 @@ interface Store {
   /** Propose curved streets for a pattern preset ('curvilinear' or 'crescent'). */
   proposeCurvedStreets: (presetId: string, how: 'replace' | 'add') => void;
   /** Change the corner radius or cul-de-sac end of a street. */
+  /** The person's own name for a street; blank goes back to its letter. */
+  nameStreet: (id: string, name: string) => void;
   setStreetProps: (id: string, patch: { corner?: number; culDeSac?: boolean }) => void;
   /** A right-of-way width for one street, or null for its class's. The street is then one the person decided. */
   setStreetWidth: (id: string, width: number | null, from?: string) => void;
@@ -628,8 +631,8 @@ export const useStore = create<Store>((set, get) => ({
   gis: null,
   placeMap: null,
 
-  run: (label, given, key = label) => {
-    const { doc, undoStack } = get();
+  run: (label, asked, key = label) => {
+    const { doc, undoStack } = get(), given: Partial<Doc> = asked.streets ? { ...asked, streets: renumbered(asked.streets, doc.streets) } : asked;
     // Land the natural hazards keep clear follows the site, the features and the municipality.
     const next = { ...doc, ...given }, follows = (next.hazards.features.length || doc.openSpace.some((o) => o.hazard)) && ((['boundary', 'hazards', 'zoningId'] as const).some((k) => k in given && given[k] !== doc[k]) || (!!given.principles && given.principles.planting !== doc.principles.planting));
     const patch: Partial<Doc> = follows ? { ...given, openSpace: withHazardLand(next, () => newId('o')) } : given;
@@ -1146,6 +1149,7 @@ export const useStore = create<Store>((set, get) => ({
       get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] } : {}) }, `curved:${newId('k')}`);
     });
   },
+  nameStreet: (id, name) => get().run('Street name', { streets: replaceStreet(get().doc.streets, id, ({ name: _, ...x }) => (name.trim() ? { ...x, name: name.slice(0, 60) } : x)) }, `street-name:${id}`),
   setStreetProps: (id, patch) => get().run('Street', { streets: replaceStreet(get().doc.streets, id, (x) => heldAfterEdit({ ...x, ...patch })) }, `street-props:${id}:${Object.keys(patch)[0]}`),
   setStreetWidth: (id, width, from) => get().run('Street width', { streets: replaceStreet(get().doc.streets, id, (x) => {
     const { width: _w, widthFrom: had, ...rest } = x, w = width === null ? undefined : cleanWidth(width), why = (from ?? had ?? '').trim().slice(0, 200);
@@ -1204,7 +1208,11 @@ export const useStore = create<Store>((set, get) => ({
   setBlockMix: (id, mix) => {
     const { doc } = get(), next = cleanMix(mix), key = `block-mix:${id}`;
     if (doc.planned.some((p) => p.id === id)) get().run('Building mix', { planned: doc.planned.map((p) => { if (p.id !== id) return p; const { mix: _, ...rest } = p; return next ? { ...rest, mix: next } : rest; }) }, key);
-    else get().editZones('Lot mix', (z) => setBlockMix(z, id, next), key);
+    else {
+      // A mix set for the whole block is the later decision: it replaces one a part of the block held (SPEC 26.4).
+      const own = [...walk(doc.zones)].find((w) => w.node.id === id)?.node.geometry, areaMixes = doc.areaMixes.filter((m) => !own || !pointInPolygon(m.at, own));
+      get().run('Lot mix', { zones: setBlockMix(doc.zones, id, next), ...(areaMixes.length < doc.areaMixes.length ? { areaMixes } : {}) }, key);
+    }
   },
   setPlannedUse: (id, use) => { get().run('Block use', splitBlock(get().doc, id, newId('b'), { use }), `planned-use:${id}`); },
   parkFromLot: (id) => {

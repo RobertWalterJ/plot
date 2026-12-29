@@ -11,6 +11,7 @@
  * stay in project metres. Field names are at most 10 ASCII characters so
  * they survive the Shapefile format unchanged.
  */
+import { planBlocks, type PlanBlock } from '../principles/planNames.ts';
 import type { Polygon, Pt } from '../geometry/index.ts';
 import { polygonArea, lineLength } from '../geometry/index.ts';
 import type { ParkingLayout } from '../generators/parking/types.ts';
@@ -63,6 +64,9 @@ export interface GisSource {
     contours?: readonly { elevation: number; points: readonly Pt[]; major: boolean }[];
     swales?: readonly { id: string; kind: string; length: number; invert: readonly { x: number; y: number; z: number }[] }[];
   };
+  /** What each street is called, by its id, and the homes in each planned block (null where not known). */
+  streetNames?: ReadonlyMap<string, string>;
+  blockUnits?: Readonly<Record<string, number | null>>;
   /** Display names for typology ids. */
   typologyLabels?: Record<string, string>;
   /** Typology ids in the app's palette order, so QGIS colours match the plan. Default: order of appearance. */
@@ -90,6 +94,8 @@ export function buildGisLayers(src: GisSource): GisLayerSet {
   const map = (p: Pt): Position => { const q = localToCrs(g, p); return [q.x, q.y]; };
   const lineGeom = (pts: readonly Pt[]): GeoGeometry => ({ type: 'LineString', coordinates: pts.map(map) });
   const layers: GisLayer[] = [];
+  const numbers = src.lots ? planBlocks({ lots: src.lots.lots, remnants: src.lots.remnants, openSpace: src.openSpace, walkways: src.walkways }, src.roads?.remnants) : [];
+  const numberOf = (of: PlanBlock['of'], at: number): number | null => numbers.find((b) => b.of === of && b.at === at)?.number ?? null;
 
   const add = (layer: Omit<GisLayer, 'styles'> & { styles?: StyleSpec[] }, ctx?: Parameters<typeof layerStyles>[1]) => {
     if (layer.features.length === 0) return;
@@ -110,11 +116,11 @@ export function buildGisLayers(src: GisSource): GisLayerSet {
       r.row.map((p, i) => ({ geometry: multiPolygon([p], map), attrs: { id: `ROW ${i + 1}`, area: polygonArea(p) } }))));
     add({
       id: 'centrelines', title: 'Street centrelines', geometryType: 'LineString',
-      fields: [F('id', 'string'), F('road_class', 'string'), F('width', 'real', 'right-of-way width, m'), F('length', 'real', 'm')],
-      features: r.roads.map((s) => ({ geometry: lineGeom(s.centreline), attrs: { id: s.id, road_class: s.roadClass, width: s.width, length: s.length } })),
+      fields: [F('id', 'string'), F('name', 'string'), F('road_class', 'string'), F('width', 'real', 'right-of-way width, m'), F('length', 'real', 'm')],
+      features: r.roads.map((s) => ({ geometry: lineGeom(s.centreline), attrs: { id: s.id, name: src.streetNames?.get(s.id) ?? '', road_class: s.roadClass, width: s.width, length: s.length } })),
     });
-    add(polyLayer('blocks', 'Blocks', [F('block_no', 'integer'), F('area', 'real', 'm2')],
-      r.blocks.map((p, i) => ({ geometry: multiPolygon([p], map), attrs: { block_no: i + 1, area: polygonArea(p) } }))));
+    add(polyLayer('street_blocks', 'Street blocks (land between streets)', [F('st_block', 'integer'), F('area', 'real', 'm2')],
+      r.blocks.map((p, i) => ({ geometry: multiPolygon([p], map), attrs: { st_block: i + 1, area: polygonArea(p) } }))));
   }
 
   if (src.lots) {
@@ -124,13 +130,13 @@ export function buildGisLayers(src: GisSource): GisLayerSet {
     const seen = [...order.map(label)];
     for (const l of lots) if (!seen.includes(label(l.typology))) seen.push(label(l.typology));
     add(polyLayer('lots', 'Lots', [
-      F('id', 'string'), F('number', 'integer', 'lot number'), F('block', 'integer'), F('typology', 'string'), F('kind', 'string'), F('zone', 'string'),
+      F('id', 'string'), F('number', 'integer', 'lot number'), F('st_block', 'integer', 'street block it is in'), F('typology', 'string'), F('kind', 'string'), F('zone', 'string'),
       F('frontage', 'real', 'm'), F('depth', 'real', 'm'), F('area', 'real', 'm2'), F('corner', 'boolean'), F('units', 'integer'),
       F('merged', 'boolean'), F('status', 'string', 'pass or relief'), F('violations', 'integer', 'count of by-law violations'),
     ], lots.map((l) => ({
       geometry: multiPolygon([l.polygon], map),
       attrs: {
-        id: l.id, number: l.number, block: l.block, typology: label(l.typology), kind: l.kind, zone: l.zone, frontage: l.frontage, depth: l.depth,
+        id: l.id, number: l.number, st_block: l.block, typology: label(l.typology), kind: l.kind, zone: l.zone, frontage: l.frontage, depth: l.depth,
         area: l.area, corner: l.corner, units: l.units, merged: l.merged, status: l.status, violations: l.violations.length,
       },
     }))), { typologies: seen });
@@ -148,9 +154,9 @@ export function buildGisLayers(src: GisSource): GisLayerSet {
       add(polyLayer('driveways', 'Driveways (concept)', [F('lot', 'integer', 'lot number'), F('area', 'real', 'm2')],
         homes.flatMap((h) => (h.driveway ? [{ geometry: multiPolygon([h.driveway], map), attrs: { lot: no.get(h.lot)!, area: polygonArea(h.driveway) } }] : []))));
     }
-    const rem = [...src.lots.remnants.map((x) => ({ p: x.polygon, why: x.reason, use: x.use ?? '' })), ...(src.roads?.remnants ?? []).map((p) => ({ p, why: 'Block remnant', use: '' }))];
-    add(polyLayer('remnants', 'Remnants', [F('reason', 'string'), F('use', 'string'), F('area', 'real', 'm2')],
-      rem.map((x) => ({ geometry: multiPolygon([x.p], map), attrs: { reason: x.why, use: x.use, area: polygonArea(x.p) } }))));
+    const rem = [...src.lots.remnants.map((x, i) => ({ p: x.polygon, why: x.reason, use: x.use ?? '', no: numberOf('remnant', i), homes: x.planned ? src.blockUnits?.[x.planned] ?? null : null })), ...(src.roads?.remnants ?? []).map((p, i) => ({ p, why: 'Block remnant', use: '', no: numberOf('bit', i), homes: null }))];
+    add(polyLayer('remnants', 'Blocks and undecided land', [F('block_no', 'integer', 'none where too small to number'), F('homes', 'integer', 'blank where not known or none'), F('reason', 'string'), F('use', 'string'), F('area', 'real', 'm2')],
+      rem.map((x) => ({ geometry: multiPolygon([x.p], map), attrs: { block_no: x.no, homes: x.homes, reason: x.why, use: x.use, area: polygonArea(x.p) } }))));
   }
 
   if (src.lanes?.length) {
@@ -158,12 +164,12 @@ export function buildGisLayers(src: GisSource): GisLayerSet {
       src.lanes.map((l) => ({ geometry: multiPolygon([...l.polygon], map), attrs: { id: l.id, width: l.width, length: lineLength(l.centreline), area: sumArea(l.polygon) } }))));
   }
   if (src.walkways?.length) {
-    add(polyLayer('walkways', 'Walkways', [F('id', 'string'), F('area', 'real', 'm2'), F('length', 'real', 'm')],
-      src.walkways.map((w) => ({ geometry: multiPolygon(w.polygon, map), attrs: { id: w.id, area: sumArea(w.polygon), length: lineLength(w.centreline) } }))));
+    add(polyLayer('walkways', 'Walkways', [F('id', 'string'), F('block_no', 'integer'), F('area', 'real', 'm2'), F('length', 'real', 'm')],
+      src.walkways.map((w, i) => ({ geometry: multiPolygon(w.polygon, map), attrs: { id: w.id, block_no: numberOf('walkway', i), area: sumArea(w.polygon), length: lineLength(w.centreline) } }))));
   }
   if (src.openSpace?.length) {
-    add(polyLayer('open_space', 'Open space', [F('id', 'string'), F('area', 'real', 'm2')],
-      src.openSpace.map((p, i) => ({ geometry: multiPolygon([p], map), attrs: { id: `OS ${i + 1}`, area: polygonArea(p) } }))));
+    add(polyLayer('open_space', 'Open space', [F('id', 'string'), F('block_no', 'integer'), F('area', 'real', 'm2')],
+      src.openSpace.map((p, i) => ({ geometry: multiPolygon([p], map), attrs: { id: `OS ${i + 1}`, block_no: numberOf('open', i), area: polygonArea(p) } }))));
   }
 
   if (src.massings?.length) {

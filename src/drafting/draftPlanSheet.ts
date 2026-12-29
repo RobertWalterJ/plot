@@ -50,7 +50,7 @@ import { finishPlain } from './plainSheet.ts';
 import { Sheet, addNorthArrow, addScaleBar, addTable } from './sheet.ts';
 import { parkAdvisories, type ParkAdvisory, type ParkGuideline } from './parkAdvisories.ts';
 import { STYLE_DRAFT, styledLayers, withStyle, type SheetStyle } from './styles.ts';
-import { frontChain, placeholderStreetName, segsOf, type CurveRecord, type LandUseSchedule } from './subdivisionPlan.ts';
+import { blockRows, unitsText, blocksOn, frontChain, nameOnSheet, purposeOf, segsOf, type CurveRecord, type LandUseSchedule } from './subdivisionPlan.ts';
 
 export const TO_BE_PROVIDED = 'To be provided';
 
@@ -60,7 +60,6 @@ export const DRAFT_PLAN_DEFAULTS = {
   keyPlanScale: 10000,
   showPercentColumn: true,
   torontoCertificates: false,
-  blocksContinueLots: false,
   lotDimDecimals: 1,
   affordableHousingText: 'NONE PROPOSED [USER TO CONFIRM]',
   banner: 'CONCEPT DRAFT: NOT CERTIFIED BY AN ONTARIO LAND SURVEYOR, NOT FOR SUBMISSION',
@@ -129,8 +128,10 @@ export interface DraftPlanSheetInput {
   crsPreset?: 'ottawa-mtm9' | 'brampton-utm17';
   /** Label the reference bearing on the longest boundary line (default true). */
   referenceBearing?: boolean;
-  /** Homes in the blocks placed for the block list, by the id in `remnant.planned`. */
-  blockUnits?: Readonly<Record<string, number>>;
+  /** What each street is called, by its id (planNames.ts). */
+  streetNames?: ReadonlyMap<string, string>;
+  /** Homes in the planned blocks, by the id in `remnant.planned`; null where they are not known. */
+  blockUnits?: Readonly<Record<string, number | null>>;
   /** Brampton-style lot table: lot or block number, area, frontage, land use (default false). */
   lotTable?: boolean;
   lotTableRowsPerColumn?: number;
@@ -153,7 +154,6 @@ export interface DraftPlanSheetInput {
   style?: SheetStyle;
   typologyLabels?: Record<string, string>;
   lotDimensions?: boolean;
-  blocksContinueLots?: boolean;
 }
 
 export interface DraftPlanSheetInfo {
@@ -180,11 +180,7 @@ const KIND_LABEL: Record<string, string> = {
   detached: 'Detached residential', 'semi-detached': 'Semi-detached residential', townhouse: 'Multiple attached residential',
 };
 
-/** What a block of a use is called on a plan. */
-export const blockPurpose = (use: string): string => ({ conservation: 'NATURAL AREA', stormwater: 'STORMWATER POND', commercial: 'COMMERCIAL', future: 'FUTURE DEVELOPMENT', undecided: 'FUTURE DEVELOPMENT', apartment: 'APARTMENTS',
-  condo_townhouse: 'CONDOMINIUM TOWNHOUSES', stacked_townhouse: 'STACKED TOWNHOUSES', back_to_back_townhouse: 'BACK-TO-BACK TOWNHOUSES' })[use] ?? use.replace(/_/g, ' ').toUpperCase();
-
-interface BlockEntry { number: number; purpose: string; poly: Polygon; openIdx?: number; /** Set on a block placed for the block list. */ use?: string; units?: number; /** Width of a walkway (m). */ width?: number }
+interface BlockEntry { number: number; purpose: string; poly: Polygon; openIdx?: number; /** Set on a block placed for the block list. */ use?: string; units?: number; /** Its homes are not known. */ open?: boolean; /** Width of a walkway (m). */ width?: number }
 
 const sideOutside = (a: Pt, b: Pt): 'above' | 'below' => {
   const p = placeAlong(a, b, { side: 'above', gap: 1, height: 1 });
@@ -195,7 +191,7 @@ const sideOutside = (a: Pt, b: Pt): 'above' | 'below' => {
 /** Draft plan land use schedule, by the O. Reg. 544/06 use categories, with areas from coordinates. */
 const sliversOf = (input: DraftPlanSheetInput): Polygon[] => [...input.lots.remnants, ...input.roads.remnants.map((polygon) => ({ polygon }))].filter(isSliver).map((r) => r.polygon);
 
-export function draftLandUse(input: DraftPlanSheetInput, blocks: BlockEntry[]): LandUseSchedule & { numbers: Record<string, string> } {
+export function draftLandUse(input: DraftPlanSheetInput): LandUseSchedule & { numbers: Record<string, string> } {
   const siteArea = coordArea(input.site);
   const pct = (a: number) => (siteArea > 0 ? (100 * a) / siteArea : 0);
   const rows: LandUseSchedule['rows'] = [];
@@ -210,25 +206,11 @@ export function draftLandUse(input: DraftPlanSheetInput, blocks: BlockEntry[]): 
     rows.push({ key: `lots:${kind}`, label: KIND_LABEL[kind] ?? kind, count: e.nums.length, units: e.units, area: e.area, percent: pct(e.area) });
     numbers[`lots:${kind}`] = `Lots ${ranges(e.nums)}`;
   }
-  const add = (key: string, label: string, purpose: string | null, polys: readonly Polygon[], count: number | null, units: number | null = null) => {
-    if (polys.length === 0 && purpose) return;
-    const area = polys.reduce((s, p) => s + coordArea(p), 0);
-    rows.push({ key, label, count, units, area, percent: pct(area) });
-    if (purpose) numbers[key] = `Blocks ${ranges(blocks.filter((b) => b.purpose === purpose).map((b) => b.number))}`;
-  };
-  add('open', 'Park or open space', 'OPEN SPACE', blocks.filter((b) => b.purpose === 'OPEN SPACE').map((b) => b.poly), blocks.filter((b) => b.purpose === 'OPEN SPACE').length);
-  add('streets', 'Roads', null, input.roads.row, null);
+  const streets = input.roads.row.reduce((t, p) => t + coordArea(p), 0);
+  rows.push({ key: 'streets', label: 'Streets', count: null, units: null, area: streets, percent: pct(streets) });
   const lane = laneRow(input.lanes);
   if (lane) rows.push({ key: 'lanes', label: lane.label, count: lane.count, units: null, area: lane.area, percent: pct(lane.area) });
-  add('walkways', 'Other: walkways', 'WALKWAY', blocks.filter((b) => b.purpose === 'WALKWAY').map((b) => b.poly), blocks.filter((b) => b.purpose === 'WALKWAY').length);
-  for (const use of new Set(blocks.filter((b) => b.use).map((b) => b.purpose))) {
-    const own = blocks.filter((b) => b.use && b.purpose === use);
-    add(`block:${own[0]!.use}`, `Block: ${use.toLowerCase()}`, use, own.map((b) => b.poly), own.length, own.reduce((t, b) => t + (b.units ?? 0), 0) || null);
-  }
-  add('remnants', 'Other: remnant blocks', 'REMNANT', blocks.filter((b) => b.purpose === 'REMNANT').map((b) => b.poly), blocks.filter((b) => b.purpose === 'REMNANT').length);
-  const bits = sliversOf(input);
-  add('slivers', `Other: slivers under ${SLIVER} m\u00b2, not numbered`, null, bits, null);
-  if (!bits.length) rows.pop();
+  for (const { numbers: of, ...g } of blockRows(input, input.blockUnits)) { rows.push({ ...g, percent: pct(g.area) }); if (of.length) numbers[g.key] = `Blocks ${ranges(of)}`; }
   const used = rows.reduce((s, r) => s + r.area, 0);
   const gap = siteArea - used;
   if (Math.abs(gap) > 0.005) rows.push({ key: 'unallocated', label: 'Unallocated', count: null, units: null, area: gap, percent: pct(gap) });
@@ -314,7 +296,7 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   input.roads.roads.forEach((r, i) => {
     s.poly('roadCentre', r.centreline, false);
     for (const c of detectArcs(r.centreline)) {
-      const rec: CurveRecord = { ...c, id: `C${ctx.curves.length + 1}`, road: placeholderStreetName(i) };
+      const rec: CurveRecord = { ...c, id: `C${ctx.curves.length + 1}`, road: nameOnSheet(input.streetNames, input.roads.roads)(i) };
       ctx.curves.push(rec);
     }
   });
@@ -339,9 +321,9 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
   for (const p of sliversOf(input)) s.polygon('remnants', p);
   // Other blocks.
   for (const b of ctx.blocks) {
-    const layer = b.purpose === 'OPEN SPACE' ? 'openSpace' : b.purpose === 'WALKWAY' ? 'walkways' : b.use === 'conservation' ? 'openSpace' : b.use ? 'blocks' : 'remnants';
+    const layer = b.use === 'park' || b.use === 'conservation' ? 'openSpace' : b.use === 'walkway' ? 'walkways' : b.use ? 'blocks' : 'remnants';
     s.polygon(layer, b.poly);
-    if (b.purpose === 'OPEN SPACE') hatchPolygon(s, 'hatchPlanting', b.poly, s.mm(2), 45);
+    if (b.use === 'park') hatchPolygon(s, 'hatchPlanting', b.poly, s.mm(2), 45);
     const c = ringCentroidLocal(b.poly.outer);
     const at = pointInPolygon(c, b.poly) ? c : b.poly.outer[0]!;
     const rot = longAxisRotation(b.poly), rr = (rot * Math.PI) / 180;
@@ -350,12 +332,13 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
     put(hD * 1.2, `BLOCK ${b.number}`, hN);
     // A block to be built under its own site plan shows its use, homes and area; its buildings are on the site plan.
     put(-hD * 0.2, b.width ? `${b.purpose} ${b.width.toFixed(1)} m WIDE` : b.purpose, hD);
-    if (b.units) put(-hD * 1.6, `${b.units} UNITS`, hD);
-    put(-hD * (b.units ? 3 : 1.6), `${(coordArea(b.poly) / 10000).toFixed(4)} ha`, hD);
-    if (b.purpose === 'OPEN SPACE') legend.add({ id: 'open', label: 'OPEN SPACE BLOCK', swatch: { kind: 'hatch', layer: 'hatchPlanting', outline: 'openSpace', angle: 45 } });
-    if (b.purpose === 'WALKWAY') legend.add({ id: 'walk', label: 'WALKWAY BLOCK', swatch: { kind: 'line', layer: 'walkways' } });
+    const homes = b.units ? `${b.units} UNITS` : b.open ? 'UNITS NOT SET' : null;
+    if (homes) put(-hD * 1.6, homes, hD);
+    put(-hD * (homes ? 3 : 1.6), `${(coordArea(b.poly) / 10000).toFixed(4)} ha`, hD);
+    if (b.use === 'park') legend.add({ id: 'open', label: 'PARK BLOCK', swatch: { kind: 'hatch', layer: 'hatchPlanting', outline: 'openSpace', angle: 45 } });
+    if (b.use === 'walkway') legend.add({ id: 'walk', label: 'WALKWAY BLOCK', swatch: { kind: 'line', layer: 'walkways' } });
     if (b.use === 'conservation') legend.add({ id: 'natural', label: 'NATURAL AREA', swatch: { kind: 'outline', layer: 'openSpace' } });
-    if (b.purpose === 'REMNANT') legend.add({ id: 'remnant', label: 'REMNANT BLOCK', swatch: { kind: 'line', layer: 'remnants' } });
+    if (!b.use) legend.add({ id: 'remnant', label: 'UNDECIDED LAND', swatch: { kind: 'line', layer: 'remnants' } });
   }
 
   // 0.3 m reserves and corner roundings, when supplied.
@@ -388,13 +371,13 @@ function drawBody(s: Sheet, legend: Legend, ctx: Ctx): void {
 
   // Street names with their widths, then curve numbers beside the arcs.
   const room = new LabelRoom(s), metres = (w: number) => `${Number(w.toFixed(2))} m`;
-  streetLabels(s, room, input.roads.roads, { name: placeholderStreetName, height: hS, gap: hS * 0.45, width: { text: metres, height: hD * 1.3 } }).forEach((l, i) => {
+  streetLabels(s, room, input.roads.roads, { name: nameOnSheet(input.streetNames, input.roads.roads), height: hS, gap: hS * 0.45, width: { text: metres, height: hD * 1.3 } }).forEach((l, i) => {
     if (!l) return;
-    s.text('roadLabels', l.name.at, placeholderStreetName(i), hS, { rotation: l.name.rotation, align: 'center' });
+    s.text('roadLabels', l.name.at, nameOnSheet(input.streetNames, input.roads.roads)(i), hS, { rotation: l.name.rotation, align: 'center' });
     s.text('roadLabels', l.width.at, metres(input.roads.roads[i]!.width), hD * 1.3, { rotation: l.width.rotation, align: 'center' });
   });
   for (const c of ctx.curves) {
-    const line = input.roads.roads.find((r, i) => placeholderStreetName(i) === c.road)!.centreline, h = hD * 1.2, places: { at: Pt; box: ReturnType<typeof textBox> }[] = [];
+    const line = input.roads.roads.find((r, i) => nameOnSheet(input.streetNames, input.roads.roads)(i) === c.road)!.centreline, h = hD * 1.2, places: { at: Pt; box: ReturnType<typeof textBox> }[] = [];
     const middle = (c.startIndex + c.endIndex) / 2;
     const order = Array.from({ length: c.endIndex - c.startIndex + 1 }, (_, i) => c.startIndex + i).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle) || a - b);
     for (const i of order) for (const out of CURVE_OFFSET_MM) {
@@ -503,17 +486,14 @@ export function buildDraftPlanSheet(input0: DraftPlanSheetInput): { drawing: Dra
   const mm = (v: number) => (v * scale) / 1000;
   const siteWmm = ((sb.maxX - sb.minX) * 1000) / scale, siteHmm = ((sb.maxY - sb.minY) * 1000) / scale;
 
-  // Number the blocks that are not lots.
-  const continueFrom = (input.blocksContinueLots ?? D.blocksContinueLots) ? Math.max(0, ...input.lots.lots.map((l) => l.number)) : 0;
-  const blocks: BlockEntry[] = [];
-  let bn = continueFrom;
-  (input.openSpace ?? []).forEach((p, i) => blocks.push({ number: ++bn, purpose: 'OPEN SPACE', poly: p, openIdx: i }));
-  for (const w of input.walkways ?? []) for (const p of w.polygon) blocks.push({ number: ++bn, purpose: 'WALKWAY', poly: p, ...(w.centreline ? { width: walkwayWidth(w.polygon, w.centreline) } : {}) });
-  for (const r of input.lots.remnants) if (!isSliver(r)) blocks.push(r.use === 'park' && !r.planned ? { number: ++bn, purpose: 'OPEN SPACE', poly: r.polygon } : r.use === 'walkway' ? { number: ++bn, purpose: 'WALKWAY', poly: r.polygon } : r.use ? { number: ++bn, purpose: blockPurpose(r.use), poly: r.polygon, use: r.use, units: (r.planned && input.blockUnits?.[r.planned]) || undefined } : { number: ++bn, purpose: 'REMNANT', poly: r.polygon });
-  for (const p of input.roads.remnants) if (!isSliver({ polygon: p })) blocks.push({ number: ++bn, purpose: 'REMNANT', poly: p });
+  // The blocks that are not lots, by their numbers on the plan.
+  const blocks: BlockEntry[] = blocksOn(input).map((b) => {
+    const line = b.of === 'walkway' ? input.walkways![b.at]! : undefined, units = b.planned ? input.blockUnits?.[b.planned] : undefined;
+    return { number: b.number, purpose: purposeOf(b), ...(b.planned && input.blockUnits?.[b.planned] === null ? { open: true } : {}), poly: b.polygon, ...(b.of === 'open' ? { openIdx: b.at } : {}), ...(line?.centreline ? { width: walkwayWidth(line.polygon, line.centreline) } : {}), ...(b.use ? { use: b.use } : {}), ...(units ? { units } : {}) };
+  });
 
   const ctx: Ctx = { input, style, blocks, curves: [], refBearing: input.referenceBearing === false ? null : referenceBearing(input.site.outer, step) };
-  const schedule = draftLandUse(input, blocks);
+  const schedule = draftLandUse(input);
 
   // Dry run of the body: learns the legend and curves before the layout is fixed.
   const dry = new Sheet(scale, layers);
@@ -699,7 +679,7 @@ function scheduleRows(sc: LandUseSchedule & { numbers?: Record<string, string> }
   const rows: string[][] = [['LAND USE', 'LOTS / BLOCKS', 'NO.', 'UNITS', 'AREA (ha)', '% OF SITE', 'UNITS/ha']];
   for (const r of sc.rows) {
     const ha = r.area / 10000;
-    rows.push([r.label, sc.numbers?.[r.key] ?? '', r.count === null ? '' : String(r.count), r.units === null ? '' : String(r.units), ha.toFixed(4), r.percent.toFixed(1), r.units ? (r.units / ha).toFixed(1) : '']);
+    rows.push([r.label, sc.numbers?.[r.key] ?? '', r.count === null ? '' : String(r.count), unitsText(r).toUpperCase(), ha.toFixed(4), r.percent.toFixed(1), r.units ? (r.units / ha).toFixed(1) : '']);
   }
   rows.push(['TOTAL', '', String(sc.total.count), String(sc.total.units), (sc.total.area / 10000).toFixed(4), sc.total.percent.toFixed(1), sc.total.units ? (sc.total.units / (sc.total.area / 10000)).toFixed(1) : '']);
   return rows;

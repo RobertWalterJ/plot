@@ -2,6 +2,7 @@
  * How settled each street, block, use and piece of land is (SPEC 6.10): fixed, preferred, open or unknown. What the
  * person draws or keeps is fixed, a star is preferred, and what Plot proposed is open, until they say otherwise.
  */
+import { streetLabel } from './streetFaults.ts';
 import { rowOverlaps, type WidthOf } from './streetWidths.ts';
 import { bufferLine, centroid, closestOnSegment, intersection, pointInPolygon, polygon, polygonArea, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
@@ -125,7 +126,7 @@ const ORDER: readonly Decision[] = ['unknown', 'preferred', 'fixed', 'open'];
 export function decisionsOf(doc: Pick<Doc, 'streets' | 'planned' | 'points' | 'openSpace' | 'accessPoints'>): DecisionRow[] {
   const why = (x: Marked) => (x.why ? { why: x.why } : {}), or = (x: Marked, d: Decision): Decision => (x.mark === 'unknown' ? 'unknown' : d);
   const rows: DecisionRow[] = [
-    ...doc.streets.map((s, i): DecisionRow => { const line = filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius); return { kind: 'street', id: s.id, label: `Street ${i + 1}`, state: decisionOf(s), ...why(s), line, at: line[Math.floor(line.length / 2)]! }; }),
+    ...doc.streets.map((s): DecisionRow => { const line = filletPolyline([...s.points], s.corner ?? DEFAULTS.cornerRadius); return { kind: 'street', id: s.id, label: streetLabel(doc.streets, s.id), state: decisionOf(s), ...why(s), line, at: line[Math.floor(line.length / 2)]! }; }),
     ...doc.planned.map((b): DecisionRow => ({ kind: 'block', id: b.id, label: BLOCK_LABELS[b.use], state: decisionOf(b), ...why(b), ring: b.ring, at: centroid(b.ring) })),
     ...doc.points.map((p): DecisionRow => ({ kind: 'point', id: p.id, label: `${pointLabel(p)}, location`, state: or(p, 'preferred'), ...why(p), at: p.at })),
     ...doc.openSpace.filter((o) => o.source === 'user').map((o): DecisionRow => ({ kind: 'land', id: o.id, label: LAND[o.use], state: or(o, 'fixed'), ...why(o), ring: o.ring, at: centroid(o.ring) })),

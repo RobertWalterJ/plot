@@ -123,7 +123,7 @@ describe('building the exports on the 10 ha sample', () => {
     expect(new TextDecoder().decode((pdf.data as Uint8Array).slice(0, 8))).toBe('%PDF-1.4');
     const gj = exportFile('geojson', src, s, p);
     expect(JSON.parse(gj.data as string).type).toBe('FeatureCollection');
-    expect(exportFile('csv-schedule', src, s, p).data as string).toMatch(/^description,lots_or_blocks,units,area_m2,percent_of_site/);
+    expect(exportFile('csv-schedule', src, s, p).data as string).toMatch(/^description,lots_or_blocks,units,blocks_with_units_not_set,area_m2,percent_of_site/);
     expect((exportFile('csv-lots', src, s, p).data as string).split('\r\n').length).toBe(fabric.lots.length + 2);
     expect(() => exportFile('csv-stats', src, s, p)).toThrow();
   });

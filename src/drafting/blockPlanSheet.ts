@@ -8,16 +8,17 @@ import { distanceToRing } from '../generators/roads/ends.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { BlockPlan, NumberedBlock } from '../principles/blockPlan.ts';
 import { textWidth, type Drawing } from './drawing.ts';
-import { blockPurpose } from './draftPlanSheet.ts';
 import { LabelRoom, streetLabels, textBox } from './labelRoom.ts';
 import { finishPlain } from './plainSheet.ts';
 import { Sheet, addTable, addTitleBlock, type TitleFields } from './sheet.ts';
 import { Legend, boxedBlock, hatchPolygon, longAxisRotation, th } from './sheetKit.ts';
 import { STYLE_BLOCK, styledLayers } from './styles.ts';
-import { placeholderStreetName } from './subdivisionPlan.ts';
+import { blockPurpose, nameOnSheet } from './subdivisionPlan.ts';
 
 export interface BlockPlanSheetInput {
   site: Polygon; plan: BlockPlan; roads: Pick<RoadResult, 'roads' | 'row'>; lots: readonly { number: number; polygon: Polygon }[];
+  /** What each street is called, by its id (planNames.ts). */
+  streetNames?: ReadonlyMap<string, string>;
   notes: readonly string[]; colourByUse?: boolean; surveyNotes?: readonly string[]; plain?: boolean; title?: TitleFields;
 }
 export interface BlockPlanSheetInfo { sheetMm: { w: number; h: number }; scale: number; key: Legend; phaseRows: string[][] }
@@ -36,9 +37,11 @@ const ha = (m2: number) => `${(m2 / 10000).toFixed(2)} ha`;
 const homes = (n: number) => `${n} ${n === 1 ? 'HOME' : 'HOMES'}`;
 /** The use of a block in a word or two. */
 export const blockUse = (b: Pick<NumberedBlock, 'kind' | 'use'>): string => {
-  const t = b.kind === 'lots' ? 'RESIDENTIAL LOTS' : b.use === 'pending' ? 'BEING DIVIDED INTO LOTS' : b.kind === 'leftover' ? 'LAND STILL TO BE ALLOCATED' : blockPurpose(b.use);
+  const t = b.kind === 'lots' ? 'RESIDENTIAL LOTS' : b.use === 'pending' ? 'BEING DIVIDED INTO LOTS' : b.kind === 'leftover' ? 'UNDECIDED LAND' : blockPurpose(b.use);
   return t.charAt(0) + t.slice(1).toLowerCase();
 };
+/** A group of lots by its first and last, where they are not one run. */
+const lotsLine = (b: NumberedBlock): string => (b.name.split(', ').length > 2 ? `${b.lots} lots` : b.name);
 const homesLine = (b: NumberedBlock): string | null => (b.homes === null ? 'HOMES NOT SET' : b.homes ? `${homes(b.homes)}${b.range && b.range[0] !== b.range[1] ? ` (${b.range[0]} TO ${b.range[1]})` : ''}` : null);
 
 export function phaseTable(p: BlockPlan): string[][] {
@@ -153,7 +156,7 @@ export function buildBlockPlanSheet(input: BlockPlanSheetInput): { drawing: Draw
   const held = new Set(plan.phases.flatMap((x) => x.stops.flatMap((q) => q.held))), hatched = input.lots.filter((l) => held.has(l.number)).map((l) => l.polygon);
   for (const b of plan.blocks) {
     if (b.pieces) continue;
-    const number = { text: String(b.number), h: hN }, use = { text: blockUse(b).toUpperCase(), h: hD }, area = { text: ha(b.area), h: hD }, count = homesLine(b), more = count ? [{ text: count, h: hD }] : [];
+    const number = { text: (b.lots ? lotsLine(b) : b.name).toUpperCase(), h: hN }, use = { text: blockUse(b).toUpperCase(), h: hD }, area = { text: ha(b.area), h: hD }, count = homesLine(b), more = count ? [{ text: count, h: hD }] : [];
     const tries = [[number, use, area, ...more], [number, area, ...more], [number, area], [number], [{ ...number, h: hD }]];
     const label = tries.reduce<ReturnType<typeof labelIn>>((got, t) => got ?? labelIn(b, t, hatched), null);
     for (const l of label ?? []) { s.text('lotLabels', l.at, l.text, l.h, { rotation: l.rotation, align: 'center' }); room.take(textBox(l.at, l.text, l.h, l.rotation)); }
@@ -178,9 +181,9 @@ export function buildBlockPlanSheet(input: BlockPlanSheetInput): { drawing: Draw
     }
   }
   const metres = (w: number) => `${Number(w.toFixed(2))} m`, hS = th(s, style, 'street');
-  streetLabels(s, room, input.roads.roads, { name: placeholderStreetName, height: hS, gap: hS * 0.4, width: { text: metres, height: hD } }).forEach((l, i) => {
+  streetLabels(s, room, input.roads.roads, { name: nameOnSheet(input.streetNames, input.roads.roads), height: hS, gap: hS * 0.4, width: { text: metres, height: hD } }).forEach((l, i) => {
     if (!l) return;
-    s.text('roadLabels', l.name.at, placeholderStreetName(i), hS, { rotation: l.name.rotation, align: 'center' });
+    s.text('roadLabels', l.name.at, nameOnSheet(input.streetNames, input.roads.roads)(i), hS, { rotation: l.name.rotation, align: 'center' });
     s.text('roadLabels', l.width.at, metres(input.roads.roads[i]!.width), hD, { rotation: l.width.rotation, align: 'center' });
   });
 
@@ -194,7 +197,7 @@ export function buildBlockPlanSheet(input: BlockPlanSheetInput): { drawing: Draw
   y -= legend.draw(s, style, { x, y }, colW) + gap;
   y -= addTable(s, { x, y }, [{ width: 40 }, { width: 20, align: 'right' }, { width: 14, align: 'right' }, { width: 34, align: 'right' }, { width: 20, align: 'right' }, { width: 22, align: 'right' }], upper(phaseRows), { headerRows: 1, title: 'PHASES' }) + gap;
   y -= addTable(s, { x, y }, [{ width: 16 }, { width: 28 }, { width: 58 }, { width: 20, align: 'right' }, { width: 28, align: 'right' }],
-    [['BLOCK', 'PHASE', 'USE', 'AREA', 'HOMES'], ...plan.blocks.map((b) => [b.pieces ? `${b.pieces} SLIVERS` : String(b.number), plan.phases.find((q) => q.index === b.phase)?.name.toUpperCase() ?? '', blockUse(b).toUpperCase(), ha(b.area), b.homes === null ? 'NOT SET' : b.homes ? String(b.homes) : ''])], { headerRows: 1, title: 'BLOCKS' }) + gap;
+    [['BLOCK', 'PHASE', 'USE', 'AREA', 'HOMES'], ...plan.blocks.map((b) => [b.name.toUpperCase(), plan.phases.find((q) => q.index === b.phase)?.name.toUpperCase() ?? '', blockUse(b).toUpperCase(), ha(b.area), b.homes === null ? 'NOT SET' : b.homes ? String(b.homes) : ''])], { headerRows: 1, title: 'BLOCKS' }) + gap;
   y -= boxedBlock(s, style, { x, y }, colW, 'NOTES', [note, ...input.notes.map((t) => t.toUpperCase()), ...(input.surveyNotes ?? [])], { layer: 'notes' }) + gap;
   addTitleBlock(s, { x, y }, colW, { ...input.title, drawing: 'BLOCK PLAN' });
   const r = finishPlain(s, note);

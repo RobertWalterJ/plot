@@ -37,7 +37,7 @@ describe('drawing the plan again', () => {
   it('takes a preferred street off where a fixed block is in the way, and says so', () => {
     const r = propose({ ...base(), streets: [MAIN], ...block(ACROSS, { keep: true }) });
     expect(r.streets.some((s) => s.id === 'k1')).toBe(false);
-    expect(r.notes.join(' ')).toContain('Street 1 was preferred and is off the plan: something fixed is in the way.');
+    expect(r.notes.join(' ')).toContain('Street A was preferred and is off the plan: something fixed is in the way.');
     expect(r.planned.find((b) => b.id === 'p')?.ring).toEqual(ACROSS);
   }, 60_000);
   it('holds an unknown block and street exactly, still unknown', () => {
@@ -99,7 +99,7 @@ describe('setting a decision', () => {
     st().decide('block', 'p', { state: 'preferred' });
     const again = migrateDoc(JSON.parse(JSON.stringify(st().doc)));
     expect(decisionsOf(again)).toEqual(decisionsOf(st().doc));
-    expect(decisionNotes(decisionsOf(again))).toEqual(['To be settled: Street 1 (Traffic study).', 'Preferred, not final: Park; School, location.']);
+    expect(decisionNotes(decisionsOf(again))).toEqual(['To be settled: Street A (Traffic study).', 'Preferred, not final: Park; School, location.']);
     st().decide('street', 's', { state: 'fixed' });
     expect(st().doc.streets[0]).toMatchObject({ keep: true, why: 'Traffic study' });
     st().decide('street', 's', { state: 'open' });

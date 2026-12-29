@@ -3,6 +3,7 @@
  * The street keeps its class and its centreline. The width is an assumption of the plan until someone confirms it, so it
  * carries where it came from, and what it does to the land is worked out from the shapes and never from length times width.
  */
+import { streetLabel } from './streetFaults.ts';
 import { bufferLine, intersection, polygon, polygonArea, totalArea, union, type Polygon } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
@@ -42,7 +43,7 @@ export function landForWidths(site: Polygon, roads: Pick<RoadResult, 'roads'>, s
 const MEETS = 1;
 /** Fixed blocks a fixed street's right-of-way covers part of. Neither gives way unasked. */
 export function rowOverlaps(doc: Pick<Doc, 'streets' | 'planned'>, width: WidthOf, only?: string): { street: string; label: string; block: string; area: number }[] {
-  const rows = doc.streets.flatMap((s, i) => (s.keep && (!only || s.id === only) ? [{ id: s.id, label: `Street ${i + 1}`, row: rowOfStreet(s, width(s)) }] : []));
+  const rows = doc.streets.flatMap((s) => (s.keep && (!only || s.id === only) ? [{ id: s.id, label: streetLabel(doc.streets, s.id), row: rowOfStreet(s, width(s)) }] : []));
   return doc.planned.flatMap((b) => (b.keep ? rows.flatMap((r) => { const area = totalArea(intersection([polygon([...b.ring])], r.row)); return area > MEETS && polygonArea(polygon([...b.ring])) > 0 ? [{ street: r.id, label: r.label, block: BLOCK_LABELS[b.use], area }] : []; }) : []));
 }
 

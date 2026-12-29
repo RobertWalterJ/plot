@@ -72,7 +72,7 @@ describe('no-build land', () => {
     const ends = run([pt(0, Y / 2), pt(X, Y / 2)], land);
     expect(ends.over).toBeLessThan(1e-4);
     expect(ends.r.stopped).toEqual([{ roadId: 's', at: pt(0, Y / 2), area: expect.closeTo(3 * ends.r.roads[0]!.width, 3) }]);
-    expect(ends.r.notes.join(' ')).toMatch(/Needs a decision: Street 1 is drawn to its end across land to keep clear/);
+    expect(ends.r.notes.join(' ')).toMatch(/Needs a decision: street s is drawn to its end across land to keep clear/);
     // Every square metre is still street, block or left over.
     expect(Math.abs(totalArea([...ends.r.row, ...ends.r.blocks, ...ends.r.remnants]) - totalArea([box]))).toBeLessThan(1e-3);
     for (const x of [run([pt(0, Y / 2), pt(X, Y / 2)], [rect(X * 0.4, 0, X * 0.4 + 3, Y)]), run([pt(0, Y / 2), pt(X, Y / 2)], [rect(0, Y / 2 + 6, X, Y)]), run([pt(0, Y / 2), pt(X, Y / 2)], land, ['major-local'])]) {

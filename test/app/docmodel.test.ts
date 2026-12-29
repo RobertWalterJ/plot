@@ -57,7 +57,7 @@ describe('zone tree edits', () => {
   const blocks = [rect(0, 0, 40, 100), rect(60, 0, 100, 100)];
   it('keeps block ids and programs when the blocks move a little', () => {
     let root = syncBlocks(makeRoot(square, 'subdivision'), square, blocks);
-    expect(root.children.map((c) => c.name)).toEqual(['Block 1', 'Block 2']);
+    expect(root.children.map((c) => c.name)).toEqual(['Street block 1', 'Street block 2']);
     const id = root.children[1]!.id;
     root = setProgram(root, id, 'lot_fabric');
     const next = syncBlocks(root, square, [rect(0, 0, 38, 100), rect(62, 0, 100, 100)]);
@@ -69,6 +69,9 @@ describe('zone tree edits', () => {
     const id = root.children[0]!.id;
     root = setProgram(root, id, 'open_space');
     const split = syncBlocks(root, square, [rect(0, 0, 100, 48), rect(0, 52, 100, 100)]);
+    expect(syncBlocks(root, square, [rect(0, 0, 100, 48), rect(0, 52, 100, 100)])).toEqual(split); // The same cut made again is the same plan.
+    // The street taken out again, the block is the one it was, whichever part had grown the larger.
+    for (const y of [20, 48, 80]) expect(syncBlocks(syncBlocks(root, square, [rect(0, 0, 100, y), rect(0, y + 4, 100, 100)]), square, [rect(0, 0, 100, 100)]).children.map((c) => c.id)).toEqual([id]);
     expect(split.children.map((c) => c.program?.kind)).toEqual(['open_space', 'open_space']);
     expect(new Set(split.children.map((c) => c.id)).size).toBe(2);
     expect(split.children.filter((c) => c.id === id)).toHaveLength(1);
@@ -93,7 +96,7 @@ describe('zone tree edits', () => {
     const eb = effectiveBinding(root, b!.id, defaults);
     expect(ea.mode).toBe('relief');
     expect(eb.mode).toBe('as-of-right'); // inherited
-    expect(overrideSource(ea.overrides, 'lot.frontage.min')).toEqual({ name: 'block Block 1', value: 7.5 });
+    expect(overrideSource(ea.overrides, 'lot.frontage.min')).toEqual({ name: 'block Street block 1', value: 7.5 });
     expect(overrideSource(eb.overrides, 'lot.frontage.min')).toEqual({ name: 'site Site', value: 9 });
     root = setOverride(root, a!.id, 'lot.frontage.min', null);
     root = setZoneMode(root, a!.id, undefined);

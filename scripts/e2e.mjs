@@ -528,7 +528,7 @@ try {
   check(gj.name === 'plot-draft-plan.geojson' && gjson.type === 'FeatureCollection' && gjson.features.length > lotsToronto, 'the GeoJSON is a feature collection with the drawing');
   check(gjson.features.filter((f) => f.properties.layer === 'C-LOTS' && f.geometry.type === 'Polygon').length === lotsToronto, 'the GeoJSON has a polygon per lot');
   const sched = await grab('export-csv-schedule');
-  check(sched.name === 'plot-land-use-schedule.csv' && sched.bytes.toString('utf8').startsWith('description,lots_or_blocks,units,area_m2,percent_of_site'), 'the land use schedule CSV has its header row');
+  check(sched.name === 'plot-land-use-schedule.csv' && sched.bytes.toString('utf8').startsWith('description,lots_or_blocks,units,blocks_with_units_not_set,area_m2,percent_of_site'), 'the land use schedule CSV has its header row');
   const lotsCsv = await grab('export-csv-lots');
   check(lotsCsv.name === 'plot-lot-table.csv' && lotsCsv.bytes.toString('utf8').split('\r\n').filter(Boolean).length === lotsToronto + 1, 'the lot table CSV has one row per lot');
 
@@ -2320,6 +2320,35 @@ try {
     check(/Park: .*on foot.*by vehicle|Park: no street/.test(await places.innerText()), `each place says how homes reach it (${(await places.innerText()).replace(/\s+/g, ' ')})`);
     if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/destinations.png` });
     check(errs.length === 0, `no page errors beside fixed blocks ${errs.join(' | ')}`);
+    // SPEC 26: one name for a street everywhere, why a piece has no lot, and the area laid out again without the rest of the plan.
+    {
+      const at = (x, y) => ({ x, y }), park = box(48, 100, 112, 174);
+      await pg.evaluate(([base, boundary, ring, streets]) => {
+        const p = JSON.parse(base); delete p.results;
+        p.doc = { ...p.doc, boundary, handLots: [], openSpace: [], accessPoints: [], suggested: [], streets, planned: [{ id: 'fixed', item: 'k', use: 'park', ring, keep: true }], brief: [{ id: 'k', use: 'park', count: 1, area: 4736 }] };
+        sessionStorage.setItem('e2e-next', JSON.stringify(p));
+      }, [base, [at(0, 55), at(320, 55), at(320, 214), at(0, 214)], park, [
+        { id: 'n', points: [at(0, 184), at(320, 184)], roadClass: 'local', keep: true }, { id: 'w', points: [at(39, 184), at(39, 61)], roadClass: 'local', keep: true }, { id: 'e', points: [at(230, 184), at(230, 55)], roadClass: 'local', keep: true }]]);
+      await pg.reload(); await pg.waitForSelector('[data-testid="canvas"] canvas'); await settled(); await pg.getByTestId('step-4').click();
+      const lots = async () => Number(/LOTS\s+(\d+)/i.exec(await pg.getByTestId('results-strip').innerText())?.[1]), was = await lots();
+      // The strip north of the street is the largest piece (it was once laid out as one 320 m lot); the piece beside the park is next.
+      await pg.getByTestId('land-open').first().click(); check(/too shallow/.test(await pg.getByTestId('gap-facts').innerText()), 'a strip too shallow for lots is undecided, and says so');
+      await pg.getByTestId('land-open').nth(1).click();
+      const facts = await pg.getByTestId('gap-facts').innerText(); check(/\d+ m/.test(facts) && /park \(fixed\)/i.test(facts), `a piece with no lot says what stands in the way (${facts.replace(/\s+/g, ' ')})`);
+      const t = Date.now(); await pg.getByTestId('redesign-start').click();
+      await pg.waitForFunction(() => document.querySelector('[data-testid="redesign"]')?.getAttribute('data-left') === '0', null, { timeout: 90000 });
+      const option = pg.getByTestId('redesign-option').filter({ hasText: 'Street round the park' }); check((await option.count()) === 1, `other layouts of one area in ${((Date.now() - t) / 1000).toFixed(1)} s`);
+      const before = JSON.stringify(await saved()); await option.getByTestId('redesign-look').click(); check(JSON.stringify(await saved()) === before && (await lots()) === was, 'looking at one changes nothing');
+      if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/redesign.png` });
+      await pg.getByTestId('menu-btn').click(); await pg.getByTestId('project-save').click({ trial: true, timeout: 5000 }); await pg.getByTestId('menu-btn').click(); check(true, 'the menu opens over a card');
+      await pg.getByTestId('redesign-use').click(); await settled(); const now = await lots(); check(now > was && (await saved()).streets.length === 4, `the layout is taken up (${was} lots, then ${now})`);
+      if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/redesign-used.png` });
+      await pg.keyboard.press('Control+z'); await settled(); check((await lots()) === was && (await saved()).streets.length === 3, 'one undo takes it back'); const r = Date.now(); await pg.keyboard.press('Control+Shift+z'); await settled(); check((await lots()) === now, `and one redo brings it again (${((Date.now() - r) / 1000).toFixed(1)} s)`);
+      // The area keeps the mix of homes shown, and the person can give it back.
+      await pg.getByTestId('step-3').click(); const free = pg.getByTestId('release-area-mixes'); check((await free.count()) === 1 && (await saved()).areaMixes.length > 0, 'the redesigned area says it keeps its own mix');
+      await free.click(); await settled(); check((await free.count()) === 0 && (await saved()).areaMixes.length === 0, 'the area goes back to the site mix'); await pg.keyboard.press('Control+z'); await settled(); check((await saved()).areaMixes.length > 0, 'and one undo keeps it');
+    }
+    check(errs.length === 0, `no page errors in a local redesign ${errs.join(' | ')}`);
     await ctx.close();
   }
 

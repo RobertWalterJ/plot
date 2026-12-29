@@ -13,6 +13,7 @@ import { turnRules } from '../principles/vehicles.ts';
 import type { Measures } from '../core/scenarios.ts';
 import type { LandEdgeUse } from '../principles/landEdges.ts';
 import { tryEdge, type EdgeTrial } from './edgeTrial.ts';
+import { localTries, tryLocal, type LocalOption, type LocalPlan, type LocalRefusal, type LocalTry } from './localRedesign.ts';
 import { edgeFindings, type EdgeFinding } from './blockEdge.ts';
 import type { Doc } from './docmodel.ts';
 import { computeGrading, computeTerrain, type GradingRequest, type GradingRun, type TerrainResult } from './gradeRun.ts';
@@ -44,6 +45,8 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
   | { kind: 'scenario'; id: number; doc: Doc; /** Its streets are not the plan's: blocks take their programs as new ones do. */ redrawn?: boolean }
   | { kind: 'edge'; id: number; doc: Doc; at: Pt; use: LandEdgeUse | null; levels: Partial<ProposeDoc> }
   | { kind: 'beside'; id: number; doc: Doc; roads: RoadResult; fabric: FabricResult }
+  | { kind: 'local-tries'; id: number; doc: Doc; roads: RoadResult; fabric: FabricResult; piece: number }
+  | { kind: 'local-try'; id: number; doc: Doc; roads: RoadResult; fabric: FabricResult; piece: number; try: LocalTry }
   | { kind: 'terrain'; id: number; ground: Ground }
   | ({ kind: 'grading'; id: number } & GradingRequest)
   | { kind: 'turning'; id: number; query: BlockTurningQuery; townId: string | null }
@@ -57,6 +60,8 @@ export type WorkerResponse =
   | { id: number; ok: true; kind: 'scenario'; result: Measures; notes: string[]; wallMs: number }
   | { id: number; ok: true; kind: 'edge'; result: EdgeTrial; wallMs: number }
   | { id: number; ok: true; kind: 'beside'; result: EdgeFinding[]; wallMs: number }
+  | { id: number; ok: true; kind: 'local-tries'; result: LocalPlan; wallMs: number }
+  | { id: number; ok: true; kind: 'local-try'; result: LocalOption | LocalRefusal; wallMs: number }
   | { id: number; ok: true; kind: 'terrain'; result: TerrainResult | null; wallMs: number }
   | { id: number; ok: true; kind: 'grading'; result: GradingRun; wallMs: number }
   | { id: number; ok: true; kind: 'turning'; result: BlockTurning; wallMs: number }
@@ -97,6 +102,10 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       send({ id: q.id, ok: true, kind: 'edge', result: tryEdge(q.doc, q.at, q.use, q.levels), wallMs: performance.now() - t0 });
     } else if (q.kind === 'beside') {
       send({ id: q.id, ok: true, kind: 'beside', result: edgeFindings(q.doc, q), wallMs: performance.now() - t0 });
+    } else if (q.kind === 'local-tries') {
+      send({ id: q.id, ok: true, kind: 'local-tries', result: localTries(q.doc, q, q.piece), wallMs: performance.now() - t0 });
+    } else if (q.kind === 'local-try') {
+      send({ id: q.id, ok: true, kind: 'local-try', result: tryLocal(q.doc, q, q.piece, q.try), wallMs: performance.now() - t0 });
     } else if (q.kind === 'settle') {
       settleShare(q);
     } else {

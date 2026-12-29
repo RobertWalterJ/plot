@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { polygon } from '../../geometry/index.ts';
-import { placeholderStreetName } from '../../drafting/subdivisionPlan.ts';
+import { streetLabel } from '../streetFaults.ts';
 import { phaseTable } from '../../drafting/blockPlanSheet.ts';
 import { phaseNotes } from '../../principles/blockPlan.ts';
 import { blockPlanOf, phasingOf } from '../blockPlanOf.ts';
@@ -13,7 +13,7 @@ export function PhasesPanel() {
   const phasing = useMemo(() => phasingOf(doc), [doc]);
   const plan = useMemo(() => (doc.phases.length && roads && fabric && !stale ? blockPlanOf(polygon(doc.boundary), roads, fabric, phasing.phases, phasing.future, phasing.circle) : null), [phasing.key, roads, fabric, stale]); // eslint-disable-line react-hooks/exhaustive-deps
   if (doc.boundary.length < 3) return null;
-  const rows = plan ? phaseTable(plan) : [], notes = plan && roads ? phaseNotes(plan, (id) => placeholderStreetName(roads.roads.findIndex((r) => r.id === id)).replace('STREET', 'Street')) : [];
+  const rows = plan ? phaseTable(plan) : [], notes = plan && roads ? phaseNotes(plan, (id) => streetLabel(doc.streets, id)) : [];
   return (
     <section className="panel" aria-label="Phases" data-testid="phases-panel">
       <h2>Phases</h2>

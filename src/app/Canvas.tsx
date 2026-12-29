@@ -119,7 +119,7 @@ export function Canvas() {
   const [hoverBlock, setHoverBlock] = useState<string | undefined>(undefined);
   const viewId = useUi((s) => s.view);
   const highlight = useUi((s) => s.highlight);
-  const places = useUi((s) => s.places);
+  const places = useUi((s) => s.places), redesign = useUi((s) => s.redesign);
   const [fontTick, setFontTick] = useState(0);
   const activeView = viewById(viewId);
   const formal = useFormalSheet();
@@ -710,6 +710,15 @@ export function Canvas() {
                 <Group key={ph.id} listening={false}>
                   <Line points={pts.flatMap((q) => [q.x, q.y])} closed stroke={INK} strokeWidth={2} dash={[14, 7]} />
                   <Text x={top.x + 6} y={top.y + 6} text={ph.name} fontSize={14} fontStyle="bold" fontFamily='"Space Grotesk", sans-serif' fill={INK} />
+                </Group>
+              );
+            })}
+            {redesign?.map((r, i) => {
+              const pts = r.ring.map((q) => worldToScreen(q, view)), c = r.label ? worldToScreen(labelPoint(polygon(r.ring)), view) : null;
+              return (
+                <Group key={`redesign${i}`} listening={false}>
+                  <Line points={pts.flatMap((q) => [q.x, q.y])} closed fill={r.label === 'New street' ? KC.road : r.label ? KC.remnant : BG} stroke={INK} strokeWidth={r.label === 'New street' ? 2.5 : 1.25} />
+                  {c && <Text x={c.x - 60} y={c.y - 6} width={120} align="center" text={r.label} fontSize={12} fontStyle="bold" fontFamily='"Space Grotesk", sans-serif' fill={INK} stroke={BG} strokeWidth={3} fillAfterStrokeEnabled />}
                 </Group>
               );
             })}

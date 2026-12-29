@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { polygonArea } from '../../geometry/index.ts';
-import { editable, NO_HAND_LOTS } from '../../generators/lots/hand.ts';
+import { undecided, NO_HAND_LOTS } from '../../generators/lots/hand.ts';
 import { PENDING } from '../../generators/lots/index.ts';
 import type { FabricResult } from '../subdivide.ts';
 import { useStore } from '../store.ts';
@@ -16,7 +16,7 @@ export function itemsToFix(f: FabricResult): Item[] {
     else if (l.review) { seen.add(l.id); out.push({ key: l.id, title: `Lot ${l.number}`, cause: l.review, lot: l.id, look: true }); }
   }
   for (const x of f.validity) if (x.kind !== 'lot-rule' && !x.review && !seen.has(x.ref)) { const l = f.lots.find((y) => y.id === x.ref); if (l) { seen.add(l.id); out.push({ key: l.id, title: `Lot ${l.number}`, cause: x.detail.charAt(0).toUpperCase() + x.detail.slice(1), lot: l.id, look: true }); } }
-  f.remnants.forEach((r, i) => { if (editable(r) && r.reason !== PENDING) { const area = polygonArea(r.polygon); out.push({ key: `p${i}`, title: areaText(area), cause: r.reason, piece: i, area }); } });
+  f.remnants.forEach((r, i) => { if (undecided(r) && r.reason !== PENDING) { const area = polygonArea(r.polygon); out.push({ key: `p${i}`, title: areaText(area), cause: r.reason, piece: i, area }); } });
   return out;
 }
 const areaText = (m2: number) => (m2 >= 1000 ? `${(m2 / 10000).toFixed(2)} ha` : `${m2 < 10 ? m2.toFixed(1) : Math.round(m2)} m\u00b2`);

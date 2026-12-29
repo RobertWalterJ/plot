@@ -10,7 +10,7 @@ import { bounds, intersection, polygon, polygonArea, totalArea, union, type Poly
 import type { Entrance } from '../drafting/entrances.ts';
 import { detectArcs } from '../drafting/curves.ts';
 import type { SiteBuilding, SitePlanSheetInput, StatRow } from '../drafting/sitePlanSheet.ts';
-import { placeholderStreetName } from '../drafting/subdivisionPlan.ts';
+import { nameOnSheet } from '../drafting/subdivisionPlan.ts';
 import { townhouseForm, townhouseParams, type TownhouseForm } from '../principles/townhouseBlock.ts';
 import { shopsParams } from '../principles/shopsBlock.ts';
 import { RAMP_NAMES, rampGrades, rampMarks, rampNotes } from '../principles/garageRamp.ts';
@@ -33,9 +33,9 @@ function beside(points: readonly Pt[], ring: readonly Pt[]): Pt[] {
   return best;
 }
 
-export function blockSitePlan(b: PlacedBrief, roads: readonly { centreline: readonly Pt[]; width: number }[]): SitePlanSheetInput {
+export function blockSitePlan(b: PlacedBrief, roads: readonly { id: string; centreline: readonly Pt[]; width: number }[], names?: ReadonlyMap<string, string>): SitePlanSheetInput {
   const area = polygonArea(b.polygon), clause = 'layout default', f1 = (v: number) => v.toFixed(1);
-  const streets = roads.flatMap((r, i) => { const part = beside(r.centreline, b.polygon.outer); return part.length > 5 ? [{ name: placeholderStreetName(i), centreline: part, width: r.width }] : []; });
+  const streets = roads.flatMap((r, i) => { const part = beside(r.centreline, b.polygon.outer); return part.length > 5 ? [{ name: nameOnSheet(names, roads)(i), centreline: part, width: r.width }] : []; });
   // Each building is labelled as on a site plan submission: what it is, its height, its units and its footprint.
   const letter = (i: number) => `BUILDING ${String.fromCharCode(65 + (i % 26))}${i >= 26 ? Math.floor(i / 26) : ''}`, size = (f: Polygon) => `FOOTPRINT ${polygonArea(f).toFixed(0)} m\u00b2`;
   const TOWN: Record<string, string> = { condoTownhouse: 'TOWNHOUSES', stackedTownhouse: 'STACKED TOWNHOUSES' };

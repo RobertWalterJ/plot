@@ -43,7 +43,7 @@ describe('wkb', () => {
 describe('GIS layer set', () => {
   it('has every expected layer with typed attributes and short field names', () => {
     const ids = set.layers.map((l) => l.id);
-    for (const id of ['site_boundary', 'rights_of_way', 'centrelines', 'blocks', 'lots', 'lot_envelopes', 'walkways', 'open_space', 'massing_tiers', 'parking_stalls', 'parking_aisles', 'parking_islands', 'parking_landscape']) expect(ids).toContain(id);
+    for (const id of ['site_boundary', 'rights_of_way', 'centrelines', 'street_blocks', 'lots', 'lot_envelopes', 'walkways', 'open_space', 'massing_tiers', 'parking_stalls', 'parking_aisles', 'parking_islands', 'parking_landscape']) expect(ids).toContain(id);
     for (const l of set.layers) {
       const names = l.fields.map((f) => f.name);
       expect(new Set(names).size).toBe(names.length);

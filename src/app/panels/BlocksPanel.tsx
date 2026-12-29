@@ -54,7 +54,7 @@ export function BlocksPanel() {
               <Num label={'Size of each (m\u00b2)'} value={item.area} hint={item.use === 'commercial' ? areas[0] && Math.round(areas[0]) : pondHint(item)} onChange={(v) => st().updateBrief(item.id, { area: v ?? null })} testid="brief-area" />
               <Num label={'No smaller than (m\u00b2)'} value={item.least} onChange={(v) => st().updateBrief(item.id, { least: v })} testid="brief-least" />
               <Num label={'No larger than (m\u00b2)'} value={item.most} onChange={(v) => st().updateBrief(item.id, { most: v })} testid="brief-most" />
-              {HOME_USES.includes(item.use) && !item.homesOpen && <Num label="Homes in each" value={item.homes} hint={blockHint(item, 'homes')} onChange={(v) => st().updateBrief(item.id, { homes: v })} testid="brief-homes" />}
+              {HOME_USES.includes(item.use) && !item.homesOpen && <Num label="Homes in each" value={item.homes} hint={blockHint(item, 'homes')} onChange={(v) => st().updateBrief(item.id, { homes: v })} testid="brief-homes" none />}
               {CARE_USES.includes(item.use) && <Num label="Care beds in each, if any" value={item.beds} onChange={(v) => st().updateBrief(item.id, { beds: v })} testid="brief-beds" />}
               {SUITE_USES.includes(item.use) && <Num label="Guest suites in each, if any" value={item.suites} onChange={(v) => st().updateBrief(item.id, { suites: v })} testid="brief-suites" />}
               {SHOP_FLOOR_USES.includes(item.use) && <Num label={'Shop floor in each (m\u00b2)'} value={item.floor} hint={blockHint(item, 'floor')} onChange={(v) => st().updateBrief(item.id, { floor: v })} testid="brief-floor" />}
@@ -163,11 +163,11 @@ function PondNote({ p }: { p: PondEstimate }) {
   );
 }
 
-function Num({ label, value, hint, onChange, testid }: { label: string; value: number | null | undefined; hint?: number | null; onChange: (v: number | undefined) => void; testid: string }) {
+function Num({ label, value, hint, onChange, testid, none }: { label: string; value: number | null | undefined; hint?: number | null; onChange: (v: number | undefined) => void; testid: string; /** None is an answer here, not a blank. */ none?: boolean }) {
   return (
     <label className="field">
       <span>{label}</span>
-      <input type="number" min={0} step="any" value={value ?? ''} placeholder={hint === null || hint === undefined ? '' : String(hint)} onChange={(e) => { const v = Number(e.target.value); onChange(v > 0 ? v : undefined); }} data-testid={testid} />
+      <input type="number" min={0} step="any" value={value ?? ''} placeholder={hint === null || hint === undefined ? '' : String(hint)} onChange={(e) => { const v = Number(e.target.value); onChange(v > 0 || (none && e.target.value !== '' && v === 0) ? v : undefined); }} data-testid={testid} />
     </label>
   );
 }

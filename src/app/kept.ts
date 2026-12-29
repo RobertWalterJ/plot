@@ -3,6 +3,7 @@
  * a rule, an approval, a study still to come, or the person's own choice. Each is counted apart, so a choice never reads
  * as a requirement. No share of the site is assumed.
  */
+import { streetLabel } from './streetFaults.ts';
 import { parkAccess } from '../generators/parks/access.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS } from '../generators/lots/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
@@ -59,7 +60,7 @@ export function keptReport(doc: KeptDoc, roads: Pick<RoadResult, 'roads' | 'row'
     const land = [polygon([...o.ring])], standing = standingOf(o);
     for (const r of roads?.roads ?? []) {
       const over = totalArea(intersection(r.row, land)), n = doc.streets.findIndex((s) => s.id === r.id);
-      if (over > 0.5) notes.push({ id: `street-${o.id}-${r.id}`, level: 'warn', ...(n >= 0 ? { street: r.id } : {}), ring: o.ring, text: `${n >= 0 ? `Street ${n + 1}` : 'A street'} takes ${m2(over)} of ${label.toLowerCase()}. Move the street, propose the streets again, or change the land.` });
+      if (over > 0.5) notes.push({ id: `street-${o.id}-${r.id}`, level: 'warn', ...(n >= 0 ? { street: r.id } : {}), ring: o.ring, text: `${n >= 0 ? streetLabel(doc.streets, r.id) : 'A street'} takes ${m2(over)} of ${label.toLowerCase()}. Move the street, propose the streets again, or change the land.` });
     }
     if (standing === 'study') notes.push({ id: `study-${o.id}`, level: 'ask', ring: o.ring, text: `${label} needs study${o.why ? `: ${o.why}` : '. Say which study'}.` });
     if ((standing === 'required' || standing === 'approved') && !o.why) notes.push({ id: `why-${o.id}`, level: 'ask', ring: o.ring, text: `${label}: say which ${standing === 'required' ? 'law, policy or by-law requires it' : 'approval, agreement or easement protects it'}.` });

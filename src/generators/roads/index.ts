@@ -461,7 +461,7 @@ export function generateRoads(input: RoadInput): RoadResult {
     }
   }
   if (unchecked.length) notes.push(`Not checked, no standard loaded: ${unchecked.map((u) => u.title.toLowerCase()).join('; ')}.`);
-  for (const x of stopped) notes.push(`Needs a decision: Street ${lines.findIndex((l) => l.id === x.roadId) + 1} is drawn to its end across land to keep clear. Its right-of-way stops at the edge of that land, ${Math.max(1, Math.round(x.area))} m\u00b2 short, so it is not joined there. Joining it needs the approval of the authority for that land, or move the end of the street.`);
+  for (const x of stopped) notes.push(`Needs a decision: street ${x.roadId} is drawn to its end across land to keep clear. Its right-of-way stops at the edge of that land, ${Math.max(1, Math.round(x.area))} m\u00b2 short, so it is not joined there. Joining it needs the approval of the authority for that land, or move the end of the street.`);
   if (roads.some((r) => r.requirement.status !== 'verified')) notes.push('Right-of-way widths come from rules not yet verified against their source.');
 
   const siteArea = polygonArea(site), roadArea = totalArea(rowUnion), blockArea = totalArea(blocks);

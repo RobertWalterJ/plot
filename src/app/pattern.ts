@@ -1,3 +1,4 @@
+import { streetLabel } from './streetFaults.ts';
 import { streetGrade, type StreetGround } from '../principles/streetGrade.ts';
 import { edgeOpenings, type EdgeChoice } from '../principles/siteEdges.ts';
 import { LAND_EDGE, edgeMix, landEdges, landEdgeUses, layBeside, pathBeside, streetBeside, type LandEdge, type LaidStreet } from '../principles/landEdges.ts';
@@ -37,6 +38,7 @@ import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
 import { STREET_DEFAULTS } from '../principles/streetSection.ts';
 import { blocksBetween, OPEN_USES, type StreetedSite, type StreetLayoutInput } from '../principles/hierarchy.ts';
 import { rangeOf, type BlockAsk, type PlacedBlock } from '../principles/blocks.ts';
+import { streetNames } from '../principles/planNames.ts';
 import { clearOfBlocks, landWithoutUse, reconcile, RECONCILE, type FitStreet } from '../principles/reconcile.ts';
 import type { Doc, LotMix, Principles, ReservedOpenSpace, Street } from './docmodel.ts';
 
@@ -173,7 +175,7 @@ function edgeNotes(doc: ProposeDoc, used: readonly EdgeChoice[], streets: readon
   if (used.length < chosen.length) out.push('Homes can face a road outside the site only where a rear lane brings their cars in. Rear lanes are off, so homes back onto that side. Turn on rear lanes, then draw the streets again.');
   if (used.length && !grid) out.push('The choices for the sides of the site are not in this layout. They need the Grid layout and a main street you have fixed in each neighbourhood.');
   if (!used.length || !grid) return out;
-  const open = edgeOpenings(doc.boundary, used, streets, doc.accessPoints ?? []), at = [...new Set(open.map((o) => o.street))].map((id) => `Street ${streets.findIndex((s) => s.id === id) + 1}`);
+  const open = edgeOpenings(doc.boundary, used, streets, doc.accessPoints ?? []), at = [...new Set(open.map((o) => o.street))].map((id) => streetLabel(streets, id));
   if (open.length) out.push(`Needs a decision: ${open.length === 1 ? '1 street meets' : `${open.length} streets meet`} the road outside where homes face it (${at.join(', ')}), with no access point confirmed there. Each needs the road authority’s approval. If it refuses, choose a street beside that edge.`);
   return out;
 }
@@ -521,7 +523,7 @@ function laidStreets(
   });
   if (offered.size) notes.push(`Needs a decision: Plot suggests a change to ${offered.size === 1 ? 'one fixed block' : `${offered.size} fixed blocks`} (${still.filter((b) => offered.has(b.id)).map((b) => BLOCK_LABELS[b.use]).join(', ')}). It has not been made. See it on the block's card.`);
   const back = carryPreferred(again, keepParking(again, plannedFrom(r.blocks ?? [], () => newId('p'))));
-  const off = doc.streets.flatMap((s, i) => (gone.includes(s.id) && !others.includes(s) ? [`Street ${i + 1}`] : []));
+  const off = doc.streets.flatMap((s) => (gone.includes(s.id) && !others.includes(s) ? [streetLabel(doc.streets, s.id)] : []));
   if (off.length) notes.push(`${off.join(', ')} ${off.length === 1 ? 'was preferred and is' : 'were preferred and are'} off the plan: something fixed is in the way.`);
   const planned = [...asMarked([...still, ...otherBlocks], own.planned ?? []).map((b): PlannedBlock => { const { offer: _, ...rest } = b, offer = offered.get(b.id); return fitted.has(b.id) ? { ...rest, ring: fitted.get(b.id)! } : offer ? { ...rest, offer } : only && b.offer ? b : rest; }), ...back.planned];
   const streets = [...asMarked([...stay, ...others], own.streets), ...toStreets(r.centrelines)], wide = (s: Pick<Street, 'roadClass' | 'width'>) => streetWidth(rules, s) ?? lw;
@@ -534,10 +536,11 @@ function laidStreets(
   // A street the person fixed that stops just inside the site edge meets no road outside, so the extension is proposed, not made (SPEC 6.13).
   const all = streets.map((x) => ({ shape: filletPolyline([...x.points], x.corner ?? DEFAULTS.cornerRadius), culDeSac: x.culDeSac }));
   const ends = shortEnds(polygon([...own.boundary]), all, [], DEFAULTS.lotDepth).filter((x) => x.edge && streets[x.line]!.keep && x.short > KEPT.join && !all.some((o, i) => i !== x.line && distToLine(x.end, o.shape) <= KEPT.join));
-  if (ends.length) notes.push(`Needs a decision: ${ends.length === 1 ? 'a street you fixed stops' : 'streets you fixed stop'} short of the site edge: ${ends.map((x) => `Street ${x.line + 1} (${x.short.toFixed(1)} m)`).join(', ')}. Extend ${ends.length === 1 ? 'it' : 'them'} to the edge to meet the road outside, or leave ${ends.length === 1 ? 'it' : 'them'} as drawn.`);
+  const called = streetNames(streets);
+  if (ends.length) notes.push(`Needs a decision: ${ends.length === 1 ? 'a street you fixed stops' : 'streets you fixed stop'} short of the site edge: ${ends.map((x) => `${called.get(streets[x.line]!.id)} (${x.short.toFixed(1)} m)`).join(', ')}. Extend ${ends.length === 1 ? 'it' : 'them'} to the edge to meet the road outside, or leave ${ends.length === 1 ? 'it' : 'them'} as drawn.`);
   // A street too steep goes back to who can change it: one the person fixed is theirs, one Plot drew needs grading or another route.
   if (doc.levels) {
-    const steep = streets.flatMap((x, i) => { const g = streetGrade(filletPolyline([...x.points], x.corner ?? DEFAULTS.cornerRadius), x.roadClass, doc.levels!); return g.steep > 0 ? [{ label: `Street ${i + 1}`, own: !!x.keep, g, most: doc.levels!.maxGrade[x.roadClass]! }] : []; });
+    const steep = streets.flatMap((x) => { const g = streetGrade(filletPolyline([...x.points], x.corner ?? DEFAULTS.cornerRadius), x.roadClass, doc.levels!); return g.steep > 0 ? [{ label: streetLabel(streets, x.id), own: !!x.keep, g, most: doc.levels!.maxGrade[x.roadClass]! }] : []; });
     const say = (l: typeof steep) => l.map((x) => `${x.label} (${Math.round(x.g.steep)} m over ${+(x.most * 100).toFixed(1)}%, up to ${(x.g.max * 100).toFixed(1)}%)`).join(', '), mine = steep.filter((x) => x.own), theirs = steep.filter((x) => !x.own);
     if (mine.length) notes.push(`Needs a decision: on the ground as it is, streets you fixed are steeper than the grade limit in use: ${say(mine)}. Move them, or regrade there.`);
     if (theirs.length) notes.push(`On the ground as it is, streets Plot drew are steeper than the grade limit in use: ${say(theirs)}. They need regrading, or a fixed street moved to open another route.`);

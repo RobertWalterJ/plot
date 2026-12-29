@@ -141,7 +141,7 @@ describe('where one grid does not suit', () => {
   it('a hill sends a steep fixed street back to the person, by name', () => {
     const n = 60, step = 10, grid = { x0: -40, y0: -60, cell: step, nx: n, ny: n, z: Float64Array.from({ length: n * n }, (_, i) => Math.floor(i / n) * step * 0.12) };
     const r = propose({ ...base(), levels: { grid, maxGrade: { 'major-local': 0.08, 'intermediate-local': 0.08 } } } as unknown as Doc);
-    expect(r.notes.join(' ')).toMatch(/Needs a decision: on the ground as it is, streets you fixed are steeper than the grade limit in use: Street 1 \(\d+ m over 8%, up to \d/);
+    expect(r.notes.join(' ')).toMatch(/Needs a decision: on the ground as it is, streets you fixed are steeper than the grade limit in use: Street A \(\d+ m over 8%, up to \d/);
   }, 60_000);
 });
 

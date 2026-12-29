@@ -156,6 +156,8 @@ interface Ui extends Saved {
   /** Ids to mark with the selection outline (the places of a ledger row). */
   highlight: string[];
   /** Places being compared, outlined on the plan with their names. */
+  /** Another layout being looked at, drawn over the plan (localRedesign.ts); null when none is. */
+  redesign: { label: string; ring: { x: number; y: number }[] }[] | null;
   places: { label: string; ring: { x: number; y: number }[] }[];
   why: WhyTarget | null;
   /** The walk to the neighbourhood centres, drawn on the plan. */
@@ -241,6 +243,7 @@ export const useUi = create<Ui>((set, get) => ({
   legendOpen: false,
   toast: '',
   highlight: [],
+  redesign: null,
   places: [],
   why: null,
   showWalkArea: false,

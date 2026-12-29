@@ -1,3 +1,4 @@
+import { streetNames } from '../principles/planNames.ts';
 import { defaultPresetIds, planTypes } from './docmodel.ts';
 import { assumptionNotes, assumptionsOf } from './assumptions.ts';
 import { keptNote, keptReport } from './kept.ts';
@@ -32,7 +33,7 @@ export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric
     taken.push(...keptNote(keptReport(doc, null)));
     return {
       mode: 'subdivision', site: polygon(doc.boundary), roads, fabric,
-      typologyLabels: Object.fromEntries(planTypes(doc).map((t) => [t.id, t.label ?? t.id])), ...surveyNotes, phasing: phasingOf(doc, taken),
+      typologyLabels: Object.fromEntries(planTypes(doc).map((t) => [t.id, t.label ?? t.id])), streetNames: streetNames(doc.streets), ...surveyNotes, phasing: phasingOf(doc, taken),
     };
   }
   return layout ? { mode: 'parking', boundary: polygon(doc.boundary), layout, ...surveyNotes } : null;

@@ -9,7 +9,7 @@ import { writeShapefileBundle } from '../io/shpWrite.ts';
 import { housesOf } from '../principles/houses.ts';
 import type { Doc } from './docmodel.ts';
 import { useStore } from './store.ts';
-import type { ExportFile, ExportSource } from './exportPlan.ts';
+import { blockUnitsOf, type ExportFile, type ExportSource } from './exportPlan.ts';
 
 export type GisKind = 'gpkg' | 'shp' | 'geojson-lonlat';
 export const GIS_KINDS: GisKind[] = ['gpkg', 'shp', 'geojson-lonlat'];
@@ -36,6 +36,7 @@ export function gisLayerSet(doc: Doc, src: ExportSource): GisLayerSet {
     houses: housesOf(f.lots).houses.filter((h) => f.lots.find((l) => l.id === h.lot)?.status !== 'action'),
     walkways: f.walkways,
     lanes: f.lanes,
+    streetNames: src.streetNames, blockUnits: blockUnitsOf(f),
     openSpace: f.openSpace,
     massings: f.massings,
     typologyLabels: src.typologyLabels,

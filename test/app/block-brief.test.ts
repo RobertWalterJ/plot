@@ -246,7 +246,7 @@ describe('a shops block in a plan', () => {
   });
   it('is drawn on its own site plan, with its spaces counted', () => {
     expect(siteBlocks(fab)).toContain(b);
-    const { drawing, info } = buildSitePlanSheet(blockSitePlan(b, [{ centreline: [{ x: b.polygon.outer[0]!.x - 1, y: b.polygon.outer[0]!.y }, b.polygon.outer[1]!], width: 20 }]));
+    const { drawing, info } = buildSitePlanSheet(blockSitePlan(b, [{ id: 's', centreline: [{ x: b.polygon.outer[0]!.x - 1, y: b.polygon.outer[0]!.y }, b.polygon.outer[1]!], width: 20 }]));
     expect(info.statistics.find((r) => r.item === 'Parking')?.provided).toBe(String(b.shops!.stalls.length));
     expect(drawing.entities.length).toBeGreaterThan(20);
     // The trees and each planting check are on the sheet, and a check with no rule has no requirement.

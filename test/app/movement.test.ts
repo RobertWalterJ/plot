@@ -70,6 +70,6 @@ describe('a closure in a project', () => {
     const a = assumptionsOf(closed, null).filter((x) => x.kind === 'closure');
     expect(a).toHaveLength(1);
     expect(a[0]!.at.y).toBeCloseTo(225, 6);
-    expect(assumptionNotes(a).join(' ')).toContain('Street closures to be confirmed by the municipality: Street 1 is closed part way. May pass: cycling, walking.');
+    expect(assumptionNotes(a).join(' ')).toContain('Street closures to be confirmed by the municipality: Street A is closed part way. May pass: cycling, walking.');
   });
 });

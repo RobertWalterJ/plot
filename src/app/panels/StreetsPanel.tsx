@@ -1,3 +1,4 @@
+import { streetLabel } from '../streetFaults.ts';
 import { useMemo } from 'react';
 import { lineLength } from '../../geometry/index.ts';
 import { defaultPresetIds } from '../docmodel.ts';
@@ -42,7 +43,7 @@ export function StreetsPanel() {
           <ul className="list" data-testid="street-list">
             {doc.streets.map((s, i) => (
               <li key={s.id} className={selection.street === s.id ? 'sel' : ''}>
-                <button className="link" onClick={() => st().select({ street: s.id })}>Street {i + 1}</button>
+                <button className="link" onClick={() => st().select({ street: s.id })}>{streetLabel(doc.streets, s.id)}</button>
                 <span className="muted small">{className(s.roadClass)}, {Math.round(lineLength(s.points))} m{widthOf(s.id) !== undefined ? `, ROW ${widthOf(s.id)} m` : ''}</span>
               </li>
             ))}

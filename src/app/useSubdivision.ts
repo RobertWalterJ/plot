@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
 import { walk } from '../core/zones.ts';
 import { DEFAULTS } from './defaults.ts';
-import { bindingFor, blockMixOf, centrelinesOf } from './docmodel.ts';
+import { heldMixes, bindingFor, blockMixOf, centrelinesOf } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
@@ -103,7 +103,7 @@ export function useSubdivision() {
   }, [on, doc]);
 
   const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding, j.mix])), [jobs]);
-  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned.map(({ keep: _k, mark: _m, why: _w, round: _r, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan]);
+  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned.map(({ keep: _k, mark: _m, why: _w, round: _r, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes]);
 
   useEffect(() => {
     const r = fabricRunner.current;
@@ -135,7 +135,7 @@ export function useSubdivision() {
         principles: buildPrinciples(d, roads),
         ...(() => { const sv = surveyGeneratorInputs(d.survey, fixedStreetClass(d)); return { exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions }; })(),
         lotLineOverrides: d.lotLineRoles, hand: d.handLots, accepted: d.acceptedLots,
-        access: usable(d.accessPoints),
+        access: usable(d.accessPoints), ...(heldMixes(d).length ? { areaMixes: heldMixes(d) } : {}),
       };
       const { key, had } = await finishedFor('fabric', ask), planKeys = () => ({ ...useStore.getState().sub.planKeys, fabric: key });
       if (off) return;

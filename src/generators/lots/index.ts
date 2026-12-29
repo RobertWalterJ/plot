@@ -422,6 +422,8 @@ export const UNRESOLVED = 'Unresolved: fronts a street with room for a lot, but 
 export const NO_PUBLIC_ACCESS = 'Block: wide enough for a park, but no public access (no frontage on a public street and no public walkway block to one).';
 export const FUTURE_BLOCK = 'Block held for future development: fronts a public street but is too short or irregular for a lot.';
 /** A lot may run past the maximum lot depth by this share of the target depth (design default, OPEN_QUESTIONS Y15). */
+/** A lot longer end to end than this many of the deepest lot allowed is undivided land under another name: it has the length of two. A design setting, not a standard. */
+const LOT_REACH = 2;
 export const ORPHAN_DEPTH_GRACE = designDefault('design.lot.depthGrace');
 
 /**
@@ -3200,6 +3202,16 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     remnants.length = 0; remnants.push(...done.flatMap((x) => x.remnants));
     dropped = done.reduce((s, x) => s + x.dropped, 0);
   }
+
+  // Land no division was found for can come out as one lot that runs the length of the block, and pass: depth is read square
+  // to the front, near it. Such a lot is undivided land under another name, so it is given back as land with no lot. Last, so
+  // that no other lot is cut differently for it.
+  const most = LOT_REACH * graceDepth, undivided = (p: Polygon) => { const b = bounds(p.outer); return Math.hypot(b.maxX - b.minX, b.maxY - b.minY) > most && p.outer.some((x, i, r) => r.some((y, k) => k > i && Math.hypot(x.x - y.x, x.y - y.y) > most)); };
+  built.forEach((list, pi) => {
+    const back = list.filter((b) => undivided(b.lot.polygon)); if (!back.length) return;
+    built[pi] = list.filter((b) => !back.includes(b));
+    for (const b of back) { tally(b, -1); remnants.push({ polygon: b.lot.polygon, kind: 'remnant', reason: UNRESOLVED }); }
+  });
 
   // Lot numbers first, so the person's lot line roles (keyed by lot) reach the right envelope.
   {

@@ -1,6 +1,7 @@
 /** The block plan of a layout: its lots, blocks and streets as numbered blocks in the phases the person drew. */
 import type { Pt, Polygon } from '../geometry/index.ts';
 import { blockPlan, type BlockPlan, type Parcel, type PhaseArea } from '../principles/blockPlan.ts';
+import { planBlocks } from '../principles/planNames.ts';
 import { PENDING } from '../generators/lots/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { resolveIfApplicable } from '../rules/index.ts';
@@ -27,7 +28,10 @@ type Laid = Pick<FabricResult, 'lots' | 'remnants' | 'walkways' | 'lanes' | 'ope
 
 export function parcelsOf(roads: Pick<RoadResult, 'remnants'>, f: Laid): Parcel[] {
   const placed = new Map((f.placed ?? []).map((b) => [b.id, b]));
-  const one = (id: string, kind: Parcel['kind'], use: string, polygon: Polygon[], homes: number | null = 0): Parcel => ({ id, kind, use, polygon, homes });
+  const ID = { remnant: 'r', bit: 's', open: 'o', walkway: 'w' };
+  // A walkway in more than one piece is one walkway here, by its first number.
+  const numbers = new Map(planBlocks(f, roads.remnants).reverse().map((b) => [`${ID[b.of]}${b.at}`, b.number]));
+  const one = (id: string, kind: Parcel['kind'], use: string, polygon: Polygon[], homes: number | null = 0): Parcel => { const n = numbers.get(id); return { id, kind, use, polygon, homes, ...(n !== undefined ? { number: n } : {}) }; };
   return [
     ...f.lots.map((l): Parcel => {
       const front = l.lines.find((x) => x.role === 'front');

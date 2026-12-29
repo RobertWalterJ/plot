@@ -309,7 +309,7 @@ export function sanitiseBrief(raw: unknown): BriefItem[] {
   return raw.flatMap((x): BriefItem[] => {
     const b = x as Partial<BriefItem> | null;
     if (!b || typeof b.id !== 'string' || !isUse(b.use)) return [];
-    const num = (k: 'least' | 'most' | 'homes' | 'floor' | 'students' | 'beds' | 'suites' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && b[k]! > 0 ? { [k]: b[k] } : {});
+    const num = (k: 'least' | 'most' | 'homes' | 'floor' | 'students' | 'beds' | 'suites' | 'drainage' | 'hard' | 'flood') => (typeof b[k] === 'number' && (b[k]! > 0 || (k === 'homes' && b[k] === 0)) ? { [k]: b[k] } : {}); // No homes is an answer; a blank is not.
     return [{ id: b.id, use: b.use, count: Math.max(0, Math.min(50, Math.round(Number(b.count) || 0))), area: typeof b.area === 'number' && b.area > 0 ? b.area : null, ...(b.auto === true ? { auto: true as const, ...(b.starred === true ? { starred: true as const } : {}) } : {}), ...num('least'), ...num('most'), ...num('homes'), ...num('floor'), ...num('students'), ...num('beds'), ...num('suites'), ...(b.homesOpen === true ? { homesOpen: true as const } : {}), ...(b.level === 'secondary' ? { level: b.level } : {}), ...num('drainage'), ...num('hard'), ...num('flood'), ...(isPt(b.at) ? { at: { x: b.at.x, y: b.at.y } } : {}) }];
   });
 }

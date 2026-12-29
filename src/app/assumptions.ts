@@ -3,6 +3,7 @@
  * to, homes nobody has decided on. Each comes from where it is already kept in the project, so nothing is entered twice,
  * and each says who can settle it and which results rest on it.
  */
+import { streetLabel } from './streetFaults.ts';
 import { polygon, type Pt } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { LoadedRuleset } from '../rules/index.ts';
@@ -42,11 +43,11 @@ export function assumptionsOf(doc: Doc6, rules: LoadedRuleset | null): Assumptio
   if (doc.boundary.length < 3) return [];
   const mid = (p: readonly Pt[]) => p[Math.floor(p.length / 2)]!;
   const widths = doc.streets.flatMap((s, i): Assumption[] => (s.width === undefined ? [] : [{
-    id: `width:${s.id}`, kind: 'width', label: `Street ${i + 1} is ${s.width} m wide`, text: rules ? widthText(s, rowWidth(rules, s.roadClass)) : '', ...(s.widthFrom ? { from: s.widthFrom } : {}),
+    id: `width:${s.id}`, kind: 'width', label: `${streetLabel(doc.streets, s.id)} is ${s.width} m wide`, text: rules ? widthText(s, rowWidth(rules, s.roadClass)) : '', ...(s.widthFrom ? { from: s.widthFrom } : {}),
     by: 'municipality', affects: 'street land, the rows of lots beside it, homes and density', at: mid(s.points), street: s.id,
   }]));
   const closures = doc.streets.flatMap((s, i) => (s.closures ?? []).map((c): Assumption => ({
-    id: `closure:${s.id}:${c.id}`, kind: 'closure', label: `Street ${i + 1} is closed part way`, text: c.open.length ? `May pass: ${c.open.map((m) => MODE_LABEL[m].toLowerCase()).join(', ')}.` : 'Nobody may pass.',
+    id: `closure:${s.id}:${c.id}`, kind: 'closure', label: `${streetLabel(doc.streets, s.id)} is closed part way`, text: c.open.length ? `May pass: ${c.open.map((m) => MODE_LABEL[m].toLowerCase()).join(', ')}.` : 'Nobody may pass.',
     by: 'municipality', affects: 'routes for cars and trucks, and traffic on other streets', at: closureAt(s.points, c), street: s.id,
   })));
   const openings = openingsOf(doc.boundary, doc.streets, doc.accessPoints), affects = 'where streets meet the site edge, traffic and phases';

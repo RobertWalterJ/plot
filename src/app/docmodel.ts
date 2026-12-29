@@ -50,6 +50,9 @@ export type EditorMode = 'parking' | 'subdivision';
 /** A street centreline as the user sketched it. */
 export interface Street extends Marked {
   id: string;
+  /** Its letter, as a number from 0, kept while other streets come and go; and the person's own name for it (planNames.ts). */
+  no?: number;
+  name?: string;
   /** The sketch: vertices the street passes through before its corners are rounded. */
   points: Pt[];
   roadClass: string;
@@ -231,6 +234,8 @@ export interface Doc {
   besideHouses: Pt[];
   /** What homes do along the sides of the site, for the sides where the person chose (siteEdges.ts). */
   edges: EdgeChoice[];
+  /** A mix of homes of its own for one piece of land between streets and blocks, held at a point inside it (SPEC 26.4). */
+  areaMixes: AreaMix[];
   /** What runs beside the edges of land kept open, where the person chose (landEdges.ts). */
   landEdges: LandEdgeChoice[];
   /** What stands round the site, read from OpenStreetMap when the person asks for it (surroundings.ts). */
@@ -361,6 +366,7 @@ export const freshDoc = (): Doc => ({
   accessPoints: [],
   besideHouses: [],
   edges: [],
+  areaMixes: [],
   landEdges: [],
   surroundings: null,
   hazards: { features: [], distances: {} },
@@ -401,7 +407,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   const merged: Doc = { ...base, ...r, params: { ...base.params, ...(r.params ?? {}) } };
   merged.mode = r.mode === 'subdivision' ? 'subdivision' : 'parking';
   merged.streets = Array.isArray(r.streets)
-    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points, ...(s.keep === true ? { keep: true } : {}), ...cleanMark(s), ...(cleanWidth(s.width) !== undefined ? { width: s.width!, ...(typeof s.widthFrom === 'string' && s.widthFrom.trim() ? { widthFrom: s.widthFrom.trim().slice(0, 200) } : {}) } : {}), ...(cleanClosures(s.closures).length ? { closures: cleanClosures(s.closures) } : {}), ...(typeof s.corner === 'number' && s.corner >= 0 ? { corner: s.corner } : {}), ...(s.bend ? { bend: true } : {}), ...(s.culDeSac ? { culDeSac: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }))
+    ? r.streets.filter((s) => s && Array.isArray(s.points) && s.points.length >= 2).map((s) => ({ id: String(s.id), roadClass: String(s.roadClass), points: s.points, ...(Number.isInteger(s.no) && s.no! >= 0 ? { no: s.no! } : {}), ...(typeof s.name === 'string' && s.name.trim() ? { name: s.name.trim().slice(0, 60) } : {}), ...(s.keep === true ? { keep: true } : {}), ...cleanMark(s), ...(cleanWidth(s.width) !== undefined ? { width: s.width!, ...(typeof s.widthFrom === 'string' && s.widthFrom.trim() ? { widthFrom: s.widthFrom.trim().slice(0, 200) } : {}) } : {}), ...(cleanClosures(s.closures).length ? { closures: cleanClosures(s.closures) } : {}), ...(typeof s.corner === 'number' && s.corner >= 0 ? { corner: s.corner } : {}), ...(s.bend ? { bend: true } : {}), ...(s.culDeSac ? { culDeSac: true } : {}), ...(s.futureConnection ? { futureConnection: true } : {}) }))
     : [];
   merged.lotMix = r.lotMix && Array.isArray(r.lotMix.typologies) && r.lotMix.typologies.every(isTypology)
     ? { typologies: r.lotMix.typologies, mixBasis: r.lotMix.mixBasis ?? 'units', ...(r.lotMix.regular ? { regular: true } : {}) }
@@ -426,6 +432,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.frames = sanitiseFrames(r.frames);
   merged.edges = sanitiseEdges(r.edges);
   merged.landEdges = sanitiseLandEdges(r.landEdges);
+  merged.areaMixes = sanitiseAreaMixes(r.areaMixes);
   merged.points = sanitisePoints(r.points);
   merged.phases = sanitisePhases(r.phases);
   merged.centres = cleanCentres(r.centres);
@@ -497,21 +504,28 @@ export function syncBlocks(root: ZoneNode, boundary: Ring, blocks: readonly Poly
   const old = root.children.filter((c) => c.kind === 'block');
   const rest = root.children.filter((c) => c.kind !== 'block');
   const claimed = new Set<string>();
+  // The other part of a block cut in two is named after it, so the same cut made again (a redo) finds the plan already laid out.
+  const taken = new Set(old.map((o) => o.id)), part = (id: string) => { let k = 2; while (taken.has(`${id}-${k}`)) k++; taken.add(`${id}-${k}`); return `${id}-${k}`; };
   const next: ZoneNode[] = blocks.map((g, i) => {
-    const name = `Block ${i + 1}`;
+    const name = `Street block ${i + 1}`;
     let best: ZoneNode | undefined;
     let bestArea = 0;
     for (const o of old) {
       const a = totalArea(intersection([g], [o.geometry]));
       if (a > bestArea) { best = o; bestArea = a; }
     }
-    const matched = best && bestArea >= 0.5 * polygonArea(g) ? best : undefined;
+    // The parts of one cut block (`id`, `id-2`…) count together: joined again, neither may cover half of the whole.
+    const over = (o: ZoneNode) => totalArea(intersection([g], [o.geometry])), partOf = (x: string, id: string) => x === id || (x.startsWith(`${id}-`) && /^\d+$/.test(x.slice(id.length + 1)));
+    const base = best && (old.find((o) => o !== best && partOf(best!.id, o.id) && over(o) > 0.5 * polygonArea(o.geometry)) ?? best);
+    const matched = best && (bestArea >= 0.5 * polygonArea(g) || old.reduce((s, o) => s + (partOf(o.id, base!.id) ? over(o) : 0), 0) >= 0.5 * polygonArea(g)) ? best : undefined;
     if (!matched) return zone('block', name, g, { source: 'generated' });
-    const keepId = !claimed.has(matched.id);
-    claimed.add(matched.id);
+    // Parts joined again (the cut undone) take the name the block had before it was cut, whichever part is the larger, so the plan from before is found.
+    const whole = base!.id;
+    const keepId = !claimed.has(whole);
+    claimed.add(whole);
     // A share holds on both sides of a new street; a number of homes stays with one of them, or it would be asked for twice.
     const program = !keepId && blockMixOf(matched)?.basis === 'count' ? { ...matched.program!, params: { ...matched.program!.params, mix: undefined } } : matched.program;
-    return { ...matched, ...(program ? { program } : {}), id: keepId ? matched.id : newId('b'), name, geometry: g, children: keepId ? matched.children : [] };
+    return { ...matched, ...(program ? { program } : {}), id: keepId ? whole : part(matched.id), name, geometry: g, children: keepId ? matched.children : [] };
   });
   const geometry = siteGeometry(boundary);
   const candidate: ZoneNode = { ...root, geometry, children: [...next, ...rest] };
@@ -535,6 +549,14 @@ export function blocksWithProgram(was: ZoneNode, boundary: Ring, blocks: readonl
   const common = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
   return common ? { ...zones, children: zones.children.map((c) => (c.kind === 'block' && !ids.has(c.id) && !c.program ? { ...c, program: { kind: common } } : c)) } : zones;
 }
+
+/** `street` is the street the hold came with, or the nearest one: a new street layout, or that street taken out, ends the hold. */
+export interface AreaMix { at: Pt; mix: BlockMix; street: string }
+/** The held mixes that still stand. */
+export const heldMixes = (doc: Pick<Doc, 'areaMixes' | 'streets'>): AreaMix[] => doc.areaMixes.filter((m) => doc.streets.some((s) => s.id === m.street));
+export const sanitiseAreaMixes = (raw: unknown): AreaMix[] => (Array.isArray(raw) ? raw : []).flatMap((r: Partial<AreaMix> | null) => {
+  const mix = cleanMix(r?.mix); return mix && typeof r?.street === 'string' && Number.isFinite(r.at?.x) && Number.isFinite(r.at?.y) ? [{ at: { x: r.at!.x, y: r.at!.y }, mix, street: r.street }] : [];
+});
 
 /** A lot block's own lot mix, where the person set one. */
 export const blockMixOf = (n: Pick<ZoneNode, 'program'>): BlockMix | undefined => (n.program?.kind === 'lot_fabric' ? cleanMix(n.program.params?.mix) : undefined);

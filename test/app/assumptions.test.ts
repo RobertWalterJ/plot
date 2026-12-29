@@ -85,7 +85,7 @@ describe('what the road authority has said', () => {
     expect(o.map((x) => [x.street, x.at.x, x.at.y, x.access?.id ?? null])).toEqual([['ns', 250, 0, 'a'], ['ns', 250, 300, null], ['ew', 0, 150, null], ['ew', 500, 150, null]]);
     const list = assumptionsOf(doc({ accessPoints: [ok] }), rulesOf(doc()));
     // The three without a point are one line, each end told apart.
-    expect(list.filter((a) => a.kind === 'opening').map((a) => a.text)).toEqual(['Street 1, north end; Street 2, west end; Street 2, east end.']);
+    expect(list.filter((a) => a.kind === 'opening').map((a) => a.text)).toEqual(['Street A, north end; Street B, west end; Street B, east end.']);
   });
   it('an edge in the app never sets it, and only a refusal makes the layout old', () => {
     useStore.getState().run('test', { ...doc() }, 'test');

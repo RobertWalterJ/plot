@@ -4,6 +4,7 @@
  * reference streets and kept rights-of-way that abut the boundary, and never reach a
  * generator until the person uses one. Pure: no browser APIs.
  */
+import { streetLabel } from './streetFaults.ts';
 import { polygon, type Polygon, type Pt } from '../geometry/index.ts';
 import type { AccessPoint } from '../principles/curvilinear.ts';
 import { estimateTraffic, type TrafficEstimate } from '../principles/traffic.ts';
@@ -108,10 +109,10 @@ const endOf = (at: Pt, other: Pt) => `${COMPASS[(Math.round(Math.atan2(at.y - ot
 /** Every place a street meets the edge of the site, whoever drew it, in the order of the streets. */
 export function openingsOf(ring: readonly Pt[], streets: readonly { id: string; points: readonly Pt[] }[], access: readonly SiteAccess[]): Opening[] {
   if (ring.length < 3) return [];
-  return streets.flatMap((s, i) => [s.points[0]!, s.points[s.points.length - 1]!].flatMap((at, k, ends): Opening[] => {
+  return streets.flatMap((s) => [s.points[0]!, s.points[s.points.length - 1]!].flatMap((at, k, ends): Opening[] => {
     if (snapToBoundary(at, ring).dist > ENDS.edge) return [];
     const near = access.map((a) => ({ a, d: Math.hypot(a.at.x - at.x, a.at.y - at.y) })).filter((x) => x.d <= ENDS.point).sort((x, y) => x.d - y.d)[0];
-    return [{ street: s.id, label: `Street ${i + 1}`, end: endOf(at, ends[1 - k]!), at, access: near?.a ?? null }];
+    return [{ street: s.id, label: streetLabel(streets, s.id), end: endOf(at, ends[1 - k]!), at, access: near?.a ?? null }];
   }));
 }
 /** Streets drawn to a point that has been refused: they stay where they are until the person moves them. */

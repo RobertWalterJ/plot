@@ -40,7 +40,7 @@ describe('the plan menu', () => {
     const ids = () => planMenu(pt(10, 10)).items.map((i) => i.id);
     expect(ids()).toEqual(['measure', 'add', 'star', 'draw-phase', 'draw-block', 'view', 'fit']);
     useStore.getState().select({ street: street.id });
-    expect(planMenu(pt(10, 10)).title).toBe('Street 1');
+    expect(planMenu(pt(10, 10)).title).toBe('Street A');
     expect(ids()).toEqual(['class', 'decision', 'delete', 'zoom', 'copy', 'measure', 'add', 'star', 'draw-phase', 'draw-block', 'view', 'fit']);
     planMenu(pt(10, 10)).items.find((i) => i.id === 'measure')!.run!();
     expect(useUi.getState().measure).toEqual(newMeasure([pt(10, 10)]));

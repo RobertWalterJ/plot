@@ -2123,3 +2123,34 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - A block is shared between its streets along the bisector of each corner. Where a short street meets a long one that leaves lots cut at a slant, even on a square block. Such lots can pass every rule.
 - **Two or more slanted lots on a single row now make Plot try the ordinary division** (`squarer` in `src/generators/lots/index.ts`). It applies where the short street stops at land that is not a street, such as the site line. A block with streets all round and two rows back to back keeps its usual ends, as squaring those left pieces no lot could use. The lots all face the long street and the corner lot flanks the short one. It is taken where it leaves no slanted lot and no more land over, and gives up no more than three quarters of a lot for each slanted lot it removes. That share is a search setting, not a standard.
 - Not yet: turning the end lots to the short street at an even depth, which may save some of the lots given up; slanted ends on blocks with two rows.
+
+## 26. One plan in every document, and local redesign (December 2026)
+
+### 26.1 One register of names and numbers
+- `src/principles/planNames.ts` gives every street and block its name. The plan, cards, notes, sheets, schedules and files all read it. No sheet numbers anything for itself.
+- **Streets** are Street A, Street B and so on. A street keeps its letter when others are added or removed; a new street takes the first letter free. The person can give a street its own name on its card, and every document then uses it.
+- **Lots** keep the numbers the layout gives them. **Blocks** continue from the highest lot: planned blocks, parks, other land in use, walkways, then undecided land. Pieces too small to be blocks (24.7) have no number and stand in one line of the schedule.
+- The block plan groups lots into blocks. Such a group goes by its lots ("Lots 1-24"), because a second set of block numbers would compete with the plan's.
+- The land between streets is a "street block" in the files (`st_block`, `street_block`), so it is not mistaken for a numbered block.
+- Undecided land is counted by one test everywhere (`undecided` in `src/generators/lots/hand.ts`), whatever its shape. A piece that runs all the way round a park cannot be cut by hand, but it is listed and counted like any other.
+- A finished plan saved earlier keeps the drawing it was saved with. Numbers can change when a plan is laid out again. A list of what became what between two revisions is not built; it belongs with versions (roadmap, A2).
+
+### 26.2 Land for homes
+- What a block is for decides whether it is land for homes. Whether a building was drawn on it does not.
+- **Net density** is homes over lots and blocks for homes whose number is known. Blocks for homes whose number is not set are left out of both halves, and their area is stated beside the figure. The Why card lists every part, block by block, with its area, its homes and where the number came from: given, drawn or estimated.
+- Not set is never shown as zero. Sheets say "UNITS NOT SET" and schedules count the blocks not set. An entered zero is kept as zero.
+
+### 26.3 Why a piece of land has no lot
+- The card of an undecided piece gives its widest point, how much of it is on a street, how far back it runs and what it stands beside, with whether each neighbour is fixed. One sentence reads the likely cause from those measurements (`src/app/gapFacts.ts`).
+- It is a reading of the measurements. It does not claim that no layout exists.
+
+### 26.4 Laying out one area again
+- From that card the person can ask for other layouts of the area (`src/app/localRedesign.ts`). Plot tries up to about ten changes: a street round the fixed block beside the land, a street along one side of it, a court, a street through the middle, and each type of home on its own with the streets as they are.
+- **Only the land a change reaches is laid out.** That is the land between streets and blocks that stay, before and after the change. The plan's own layout and rules do it; there is no second engine. Types of home are asked for as the whole plan still wants them, given the lots that stay.
+- **No waste hidden in a lot.** No lot runs farther end to end than two of the deepest lots allowed (`LOT_REACH`, a design setting). A longer one is undivided land: once the layout is done it is given back as undecided, and counted so.
+- **What is looked at is what is laid.** The land is laid beside the same fixed blocks as in the plan, so lanes run the same way, and it holds its mix of homes as its own (`areaMixes`, at a point inside the piece). Without that, the whole plan would share the types out afresh and the area would come back different. The hold ends when its street goes (so also with a new street layout), when the person sets a mix for the whole block, or from the notice above Housing mix.
+- Fixed blocks, parks, kept land and present streets are not moved. A line that would cross one, or that meets a street badly, is refused with the reason.
+- A change is offered only if it takes up at least a quarter of the piece itself, and leaves the whole area with at least that much less undecided. One that leaves more lots short of a rule, or that no house plan fits, is offered after the others and says so. Where such lots are as many as the lots it adds, it only fills the land, and is refused with the figures. The order is least undecided land, then least new street. Homes are shown and do not decide it.
+- The person looks at each on the plan beside figures for now and with it. Using one is a single step that Undo takes back. The whole plan is then laid out again, and the other blocks share the rest of the site mix again, so lots elsewhere can change too.
+- Land is never given a use to make a gap disappear.
+- Not yet: moving or bending a present street, combinations of changes, a lane, and drawing a preferred solution for Plot to compare.

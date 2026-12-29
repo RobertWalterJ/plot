@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { walk } from '../../core/zones.ts';
 import type { MixBasis, Typology } from '../../generators/lots/index.ts';
 import { zoneOf, zonesFor } from '../../generators/lots/zones.ts';
-import { addTypology, defaultPresetIds, patchTypology, removeTypology } from '../docmodel.ts';
+import { addTypology, defaultPresetIds, heldMixes, patchTypology, removeTypology } from '../docmodel.ts';
 import { frontageRange } from '../frontage.ts';
 import { loadCombined } from '../rulesets.ts';
 import { typologyFill } from '../theme.ts';
@@ -17,6 +17,13 @@ function Num({ label, value, onChange, step = 'any', min = 0, testid }: { label:
         onChange={(e) => onChange(e.target.value === '' ? undefined : Number(e.target.value))} />
     </label>
   );
+}
+
+/** Areas laid out again that keep a mix of their own (SPEC 26.4), shown only when there are some. */
+export function HeldMixes() {
+  const held = useStore((s) => heldMixes(s.doc).length);
+  if (!held) return null;
+  return <div className="row"><span className="muted small">{held === 1 ? 'One redesigned area keeps' : `${held} redesigned areas keep`} a mix of {held === 1 ? 'its' : 'their'} own.</span><button onClick={() => useStore.getState().run('Release area mixes', { areaMixes: [] })} data-testid="release-area-mixes">Use the site mix there</button></div>;
 }
 
 export function MixPanel() {

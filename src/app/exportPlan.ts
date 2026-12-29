@@ -18,6 +18,7 @@ import { lotTableCsv, scheduleCsv } from '../io/csvExport.ts';
 import { writeDxf } from '../io/dxfWrite.ts';
 import { chooseScale, planPdf, sheetSize, SHEET_MARGIN_MM, STANDARD_SCALES, type Orientation, type SheetSize } from '../io/pdfWrite.ts';
 import { DEFAULTS } from './defaults.ts';
+import { HOME_USES, LATER_USES } from './brief.ts';
 import type { FabricResult } from './subdivide.ts';
 
 export const SHEETS: SheetSize[] = ['A1', 'A2', 'A3', 'A4', 'ARCH-D'];
@@ -113,7 +114,7 @@ export function pickScale(
 export interface Phasing { phases: readonly PhaseArea[]; future: readonly Pt[]; circle: (roadClass: string) => number | null; /** What the sheet says is preferred or still to be settled. */ unsettled?: readonly string[]; key: string }
 
 export type ExportSource =
-  | { mode: 'subdivision'; site: Polygon; roads: RoadResult; fabric: FabricResult; typologyLabels: Record<string, string>; surveyNotes?: string[]; phasing?: Phasing }
+  | { mode: 'subdivision'; site: Polygon; roads: RoadResult; fabric: FabricResult; typologyLabels: Record<string, string>; /** What each street is called (planNames.ts). */ streetNames?: ReadonlyMap<string, string>; surveyNotes?: string[]; phasing?: Phasing }
   | { mode: 'parking'; boundary: Polygon; layout: ParkingLayout; surveyNotes?: string[] };
 
 export interface ExportPlan {
@@ -124,6 +125,9 @@ export interface ExportPlan {
   schedule?: LandUseSchedule;
   lotCount: number;
 }
+
+/** Homes in each planned block meant for homes; null where the number is not known, which is never none. A park or a pond has no entry. */
+export const blockUnitsOf = (f: Pick<FabricResult, 'placed'>): Record<string, number | null> => Object.fromEntries((f.placed ?? []).flatMap((b): [string, number | null][] => (b.homesOpen || LATER_USES.includes(b.use) ? [[b.id, null]] : (HOME_USES as readonly string[]).includes(b.use) || b.homes ? [[b.id, b.homes]] : [])));
 
 export const lotResultOf = (f: FabricResult): LotResult => ({
   lots: f.lots, remnants: f.remnants, mix: f.mix, maxMixGap: f.maxMixGap,
@@ -138,8 +142,7 @@ export function buildExport(src: ExportSource, s: ExportSettings): ExportPlan {
     if (src.mode === 'parking') return { drawing: buildSitePlan({ boundary: src.boundary, layout: src.layout, title, scale, surveyNotes: src.surveyNotes }) };
     const p = subdivisionPlan({
       site: src.site, roads: src.roads, lots: lotResultOf(src.fabric), walkways: src.fabric.walkways, lanes: src.fabric.lanes, openSpace: src.fabric.openSpace,
-      massings: src.fabric.massings, title, scale, typologyLabels: src.typologyLabels, surveyNotes: src.surveyNotes,
-      blockUnits: Object.fromEntries((src.fabric.placed ?? []).map((b) => [b.id, b.homes])),
+      massings: src.fabric.massings, title, scale, typologyLabels: src.typologyLabels, surveyNotes: src.surveyNotes, streetNames: src.streetNames, blockUnits: blockUnitsOf(src.fabric),
     });
     return { drawing: p.drawing, schedule: p.schedule };
   };

@@ -12,7 +12,7 @@ import { BylawPanel } from './BylawPanel.tsx';
 import { ExportPanel } from './ExportPanel.tsx';
 import { MetricsPanel } from './MetricsPanel.tsx';
 import { MixBar } from './MixBar.tsx';
-import { MixPanel } from './MixPanel.tsx';
+import { HeldMixes, MixPanel } from './MixPanel.tsx';
 import { More } from './More.tsx';
 import { ParamsPanel } from './ParamsPanel.tsx';
 import type { FabricResult } from '../subdivide.ts';
@@ -262,6 +262,7 @@ export function LayoutCard() {
               <BlocksPanel />
               <PhasesPanel />
               <DecisionsPanel />
+              <HeldMixes />
               <More id="layout-mix" label="Housing mix">
                 <HouseStyles />
                 <MixBar />

@@ -249,10 +249,10 @@ describe('Phase 5 acceptance: 10 ha draft plan of subdivision', () => {
     expect(g.features.every((f) => typeof f.properties.layer === 'string')).toBe(true);
     expect(g.features.some((f) => f.geometry.type === 'Point' && f.properties.label === 'STREET A')).toBe(true);
     const lotsCsv = lotTableCsv(lots10.lots).trim().split('\r\n');
-    expect(lotsCsv[0]).toBe('lot,block,typology,kind,zone,units,frontage_m,depth_m,area_m2,corner,status');
+    expect(lotsCsv[0]).toBe('lot,street_block,typology,kind,zone,units,frontage_m,street_line_m,depth_m,area_m2,corner,status');
     expect(lotsCsv).toHaveLength(lots10.lots.length + 1);
     const sched = scheduleCsv(plan.schedule).trim().split('\r\n');
-    expect(sched[0]).toBe('description,lots_or_blocks,units,area_m2,percent_of_site');
+    expect(sched[0]).toBe('description,lots_or_blocks,units,blocks_with_units_not_set,area_m2,percent_of_site');
     expect(sched[sched.length - 1]).toMatch(/^Total,/);
   });
 });

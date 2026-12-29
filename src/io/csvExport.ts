@@ -12,9 +12,9 @@ const csv = (rows: (string | number | boolean | null)[][]) => rows.map((r) => r.
 
 export function scheduleCsv(schedule: LandUseSchedule): string {
   return csv([
-    ['description', 'lots_or_blocks', 'units', 'area_m2', 'percent_of_site'],
-    ...schedule.rows.map((r) => [r.label, r.count, r.units, r.area.toFixed(2), r.percent.toFixed(2)]),
-    ['Total', schedule.total.count, schedule.total.units, schedule.total.area.toFixed(2), schedule.total.percent.toFixed(2)],
+    ['description', 'lots_or_blocks', 'units', 'blocks_with_units_not_set', 'area_m2', 'percent_of_site'],
+    ...schedule.rows.map((r) => [r.label, r.count, r.units, r.open ?? null, r.area.toFixed(2), r.percent.toFixed(2)]),
+    ['Total', schedule.total.count, schedule.total.units, schedule.rows.reduce((n, r) => n + (r.open ?? 0), 0) || null, schedule.total.area.toFixed(2), schedule.total.percent.toFixed(2)],
   ]);
 }
 
@@ -26,9 +26,12 @@ export function zoningTableCsv(block: string, zone: string | null, rows: readonl
   ]);
 }
 
+/** How much of a lot's outline is on the street (m). The frontage a by-law measures at the setback can be far longer where a lot widens behind the street. */
+export const streetLine = (l: Pick<Lot, 'lines'>): number => l.lines.reduce((n, x) => n + (x.role === 'front' ? Math.hypot(x.b.x - x.a.x, x.b.y - x.a.y) : 0), 0);
+
 export function lotTableCsv(lots: readonly Lot[]): string {
   return csv([
-    ['lot', 'block', 'typology', 'kind', 'zone', 'units', 'frontage_m', 'depth_m', 'area_m2', 'corner', 'status'],
-    ...lots.map((l) => [l.number, l.block, l.typology, l.kind, l.zone, l.units, l.frontage.toFixed(2), l.depth.toFixed(2), coordArea(l.polygon).toFixed(2), l.corner, l.status]),
+    ['lot', 'street_block', 'typology', 'kind', 'zone', 'units', 'frontage_m', 'street_line_m', 'depth_m', 'area_m2', 'corner', 'status'],
+    ...lots.map((l) => [l.number, l.block, l.typology, l.kind, l.zone, l.units, l.frontage.toFixed(2), streetLine(l).toFixed(2), l.depth.toFixed(2), coordArea(l.polygon).toFixed(2), l.corner, l.status]),
   ]);
 }

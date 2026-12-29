@@ -1,4 +1,5 @@
 /** Movement through a plan (SPEC 6.15): the project's streets, lanes, homes and ways in, read by `principles/movement.ts`. */
+import { streetLabel } from './streetFaults.ts';
 import { centroid, closestOnSegment, pt, type Pt } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { movement, shorter, type Home, type Mode, type ModeResult, type MoveLine, type MovementResult, type Pair } from '../principles/movement.ts';
@@ -56,7 +57,7 @@ export interface MovementRow { id: string; ok: boolean | null; text: string; /**
 
 /** What there is to say, in words. Distances and routes only: nothing here says there is less traffic, more walking or more safety. */
 export function movementRows(doc: MoveDoc, r: MovementResult): MovementRow[] {
-  const point = (id: string) => `access ${doc.accessPoints.findIndex((p) => p.id === id) + 1}`, street = (id: string) => `Street ${doc.streets.findIndex((s) => s.id === id) + 1}`;
+  const point = (id: string) => `access ${doc.accessPoints.findIndex((p) => p.id === id) + 1}`, street = (id: string) => streetLabel(doc.streets, id);
   const shutAny = r.closures.length > 0, out: MovementRow[] = [];
   /** Kinds of movement with the same answer share a line. */
   const alike = (x: readonly ModeResult[], key: (m: ModeResult) => string) => [...new Set(x.map(key))].map((k) => { const own = x.filter((q) => key(q) === k); return { x: own[0]!, name: list(own.map((q, i) => (i ? MODE_LABEL[q.mode].toLowerCase() : MODE_LABEL[q.mode]))) }; });

@@ -4,6 +4,7 @@
  */
 import { bufferLine, centroid, difference, intersection, offset, pointInPolygon, polygon, polygonArea, totalArea, union, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
+import { ranges } from './planNames.ts';
 import { SLIVER as LEAST_NUMBERED } from './slivers.ts';
 
 /** A phase the person drew. Order in the list is the order of building; land in none of them is the last phase. */
@@ -17,6 +18,8 @@ export interface Parcel {
   /** Null: not known yet, which is never counted as none. */
   homes: number | null;
   lot?: { number: number; type: string; frontage: number; front?: Pt };
+  /** Its block number on the plan (planNames.ts), for land that is not lots. */
+  number?: number;
 }
 /** `circle`: radius to the street line of a turning circle on this class of street, or null where the standards give none. */
 export interface PlanStreet { id: string; centreline: readonly Pt[]; width: number; circle: number | null; ends?: readonly { at: Pt; radius: number }[] }
@@ -27,8 +30,8 @@ export interface BlockPlanInput {
 }
 
 export interface NumberedBlock {
-  /** 0 for the pieces too small to number, which stand together in one line for each phase (slivers.ts). */
-  number: number; pieces?: number; phase: number; kind: ParcelKind; use: string; area: number; polygon: Polygon[]; label: Pt;
+  /** Its number on the plan, or null: a group of lots goes by its lots, a lane by its name, and pieces too small to number stand together in one line for each phase (slivers.ts). */
+  number: number | null; /** What the plan and its tables call it: "512", "Lots 1-24", "Lane". */ name: string; pieces?: number; phase: number; kind: ParcelKind; use: string; area: number; polygon: Polygon[]; label: Pt;
   lots: number; homes: number | null;
   /** Homes if the lots were all of the widest, or all of the narrowest, house type on this plan. */
   range?: [number, number];
@@ -38,7 +41,7 @@ export interface StreetPart { street: string; phase: number; points: Pt[]; lengt
 export interface StreetStop { at: Pt; street: string; phase: number; /** The phase that carries it on. */ until: number; radius: number | null; /** Lots the turning circle needs until then. */ held: number[] }
 export interface PhaseTotals {
   index: number; id: string; name: string; polygon: Polygon[]; area: number; streetArea: number; streetLength: number;
-  lots: number; homes: number; /** Blocks with homes still to be decided. */ undecided: number; blocks: number[];
+  lots: number; homes: number; /** Blocks with homes still to be decided. */ undecided: number;
   /** Ways in this phase opens, and all of those open once it is built. */
   accesses: Pt[]; open: number;
   /** Streets of this phase that no way in reaches until a later phase is built. */
@@ -130,11 +133,10 @@ export function blockPlan(input: BlockPlanInput): BlockPlan {
     const bits = tiny(one), shape = bits ? g.flatMap((p) => p.polygon) : lots.length > 1 ? outline(g.flatMap((p) => p.polygon)) : one.polygon, main = [...shape].sort((a, b) => polygonArea(b) - polygonArea(a))[0]!;
     const c = centroid(main.outer), nearest = [...g].sort((a, b) => dist(centroid(a.polygon[0]!.outer), c) - dist(centroid(b.polygon[0]!.outer), c))[0]!;
     return {
-      number: 0, phase: one.phase, kind: one.kind, use: one.use, area: g.reduce((s, p) => s + p.area, 0), polygon: shape, label: pointInPolygon(c, main) ? c : centroid(nearest.polygon[0]!.outer), lots: lots.length, homes, ...(bits ? { pieces: g.length } : {}),
+      number: lots.length ? null : one.number ?? null, name: lots.length ? `${lots.length === 1 ? 'Lot' : 'Lots'} ${ranges(lots.map((p) => p.lot!.number))}` : bits ? `${g.length} slivers` : one.number !== undefined ? String(one.number) : one.kind === 'lane' ? 'Lane' : 'Land', phase: one.phase, kind: one.kind, use: one.use, area: g.reduce((s, p) => s + p.area, 0), polygon: shape, label: pointInPolygon(c, main) ? c : centroid(nearest.polygon[0]!.outer), lots: lots.length, homes, ...(bits ? { pieces: g.length } : {}),
       ...(lots.length && homes !== null && each.length > 1 ? { range: [Math.min(homes, Math.floor(front / wide)), Math.max(homes, Math.floor(front / narrow))] as [number, number] } : {}),
     };
   }).sort((a, b) => (a.pieces ? 1 : 0) - (b.pieces ? 1 : 0) || a.phase - b.phase || RANK[a.kind] - RANK[b.kind] || Math.round(b.label.y / BAND) - Math.round(a.label.y / BAND) || a.label.x - b.label.x);
-  blocks.forEach((b, i) => { b.number = b.pieces ? 0 : i + 1; });
 
   // Streets between junctions. A street is built with the first phase that has homes or buildings on it.
   const nodes: Pt[] = [], nodeOf = (p: Pt) => { const i = nodes.findIndex((n) => dist(n, p) <= 2 * JOIN); return i >= 0 ? i : nodes.push(p) - 1; };
@@ -187,7 +189,7 @@ export function blockPlan(input: BlockPlanInput): BlockPlan {
     phases.push({
       index: k, id: input.phases[k]?.id ?? LATER, name: input.phases[k]?.name ?? (zones.length ? 'Later phase' : 'Whole site'),
       polygon: outline([...mine.flatMap((b) => b.polygon), ...land[k]!]), area: mine.reduce((s, b) => s + b.area, 0) + streetArea, streetArea, streetLength: own.reduce((s, p) => s + p.length, 0),
-      lots: mine.reduce((s, b) => s + b.lots, 0), homes: mine.reduce((s, b) => s + (b.homes ?? 0), 0), undecided: mine.filter((b) => b.homes === null).length, blocks: mine.map((b) => b.number),
+      lots: mine.reduce((s, b) => s + b.lots, 0), homes: mine.reduce((s, b) => s + (b.homes ?? 0), 0), undecided: mine.filter((b) => b.homes === null).length,
       accesses: opens, open: nodes.filter((_, i) => ways[i] && stage.some((p) => p.a === i || p.b === i)).length,
       cutOff: [...new Set(own.filter((p) => !reached.has(p.a)).map((p) => p.street))], stops,
     });

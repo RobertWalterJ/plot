@@ -41,7 +41,7 @@ describe('streets and access points the person placed', () => {
     openSpace: [{ id: 'k', ring: rect(0, 0, 60, 200).outer, use: 'conservation', source: 'user' }] } as unknown as Doc;
   const ids = defaultPresetIds(doc), r = curvedStreets(doc, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids)), said = r.notes.join('\n');
   it('lists a street that stops short of the edge, and leaves it as drawn', () => {
-    expect(said).toMatch(/a street you fixed stops short of the site edge: Street 2 \(7\.0 m\)/);
+    expect(said).toMatch(/a street you fixed stops short of the site edge: Street B \(7\.0 m\)/);
     expect(r.streets[1]!.points).toEqual(doc.streets[1]!.points);
   });
   it('says nothing of an access point a fixed street already reaches', () => { expect(said).not.toMatch(/Access point 1/); });
@@ -49,7 +49,7 @@ describe('streets and access points the person placed', () => {
   it('says where a fixed block and a fixed street overlap, and changes neither', () => {
     const ring = rect(215, 300, 300, 380).outer, over = { ...doc, planned: [{ id: 'p', item: 'i', use: 'park', ring, keep: true }], brief: [{ id: 'i', use: 'park', count: 1, area: 6800 }] } as unknown as Doc;
     const x = curvedStreets(over, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids));
-    expect(x.notes.join(' ')).toMatch(/Park: \d+ m² of it is in the right-of-way of Street 1/);
+    expect(x.notes.join(' ')).toMatch(/Park: \d+ m² of it is in the right-of-way of Street A/);
     expect(x.planned[0]!.ring).toEqual(ring);
     expect(x.streets[0]!.points).toEqual(doc.streets[0]!.points);
     expect(said).not.toMatch(/overlap/);

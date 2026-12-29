@@ -16,7 +16,7 @@ function parkingElements(layout: ParkingLayout, prefix: string): CheckElement[] 
   ];
 }
 
-export function surveyElements(roads: RoadResult | undefined, fabric: FabricResult | undefined, layout: ParkingLayout | null | undefined): CheckElement[] {
+export function surveyElements(roads: RoadResult | undefined, fabric: FabricResult | undefined, layout: ParkingLayout | null | undefined, names: ReadonlyMap<string, string> = new Map()): CheckElement[] {
   const out: CheckElement[] = [];
   if (layout) out.push(...parkingElements(layout, ''));
   if (fabric) {
@@ -24,10 +24,10 @@ export function surveyElements(roads: RoadResult | undefined, fabric: FabricResu
     out.push(...fabric.massings.map((m): CheckElement => ({ id: m.id, kind: 'building', label: `Apartment ${m.id}`, polygon: m.polygon })));
     for (const b of fabric.parking) if (b.layout) out.push(...parkingElements(b.layout, `${b.blockId}-`));
   }
-  if (roads) for (const r of roads.roads) r.row.forEach((p, i) => out.push({ id: `street-${r.id}-${i + 1}`, kind: 'street', label: `Street ${r.id}`, polygon: p }));
+  if (roads) for (const r of roads.roads) r.row.forEach((p, i) => out.push({ id: `street-${r.id}-${i + 1}`, kind: 'street', label: names.get(r.id) ?? `Street ${r.id}`, polygon: p }));
   return out;
 }
 
-export function runSurveyCheck(survey: SurveyReviewState | null, roads: RoadResult | undefined, fabric: FabricResult | undefined, layout: ParkingLayout | null | undefined): SurveyCheck {
-  return checkSurvey(survey, surveyElements(roads, fabric, layout));
+export function runSurveyCheck(survey: SurveyReviewState | null, roads: RoadResult | undefined, fabric: FabricResult | undefined, layout: ParkingLayout | null | undefined, names?: ReadonlyMap<string, string>): SurveyCheck {
+  return checkSurvey(survey, surveyElements(roads, fabric, layout, names));
 }

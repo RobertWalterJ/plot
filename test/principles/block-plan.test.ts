@@ -25,9 +25,12 @@ describe('block plan', () => {
     expect(parts.map((p) => p.length)).toEqual([2, 3, 2]);
   });
 
-  it('numbers every block once, and its blocks and streets add up to the site', () => {
+  // A group of lots goes by its lots, so its lots must be named once each over the whole plan (SPEC 26.1).
+  it('names every lot in one block, and its blocks and streets add up to the site', () => {
     const p = plan([]);
-    expect(p.blocks.map((b) => b.number)).toEqual(p.blocks.map((_, i) => i + 1));
+    const named = p.blocks.filter((b) => b.lots).flatMap((b) => b.name.replace(/^Lots? /, '').split(', ').flatMap((r) => { const [a, z = a] = r.split('-').map(Number); return Array.from({ length: z! - a! + 1 }, (_, i) => a! + i); }));
+    expect(named.sort((a, b) => a - b)).toEqual(ten.lots.lots.map((l) => l.number).sort((a, b) => a - b));
+    expect(p.blocks.filter((b) => b.lots).every((b) => b.number === null)).toBe(true);
     expect(p.blocks.reduce((s, b) => s + b.lots, 0)).toBe(ten.lots.lots.length);
     expect(p.phases.length).toBe(1);
     expect(p.phases[0]!.name).toBe('Whole site');

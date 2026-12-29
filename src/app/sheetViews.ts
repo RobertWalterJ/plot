@@ -11,7 +11,6 @@ import type { Drawing } from '../drafting/drawing.ts';
 import { buildBlockPlanSheet, blockUse } from '../drafting/blockPlanSheet.ts';
 import { phaseNotes } from '../principles/blockPlan.ts';
 import { blockPlanOf } from './blockPlanOf.ts';
-import { placeholderStreetName } from '../drafting/subdivisionPlan.ts';
 import { buildDraftPlanSheet } from '../drafting/draftPlanSheet.ts';
 import { buildRegisteredPlanSheet } from '../drafting/registeredPlanSheet.ts';
 import { buildSitePlanSheet, type StatRow } from '../drafting/sitePlanSheet.ts';
@@ -19,7 +18,7 @@ import { blockSitePlan, siteBlocks } from './blockSitePlan.ts';
 import { drawingToGeoJson } from '../io/geojsonExport.ts';
 import { writeDxf } from '../io/dxfWrite.ts';
 import { writePdfExact } from '../io/pdfWrite.ts';
-import { lotResultOf, titleFields, type ExportFile, type ExportSettings, type ExportSource } from './exportPlan.ts';
+import { blockUnitsOf, lotResultOf, titleFields, type ExportFile, type ExportSettings, type ExportSource } from './exportPlan.ts';
 import type { SheetOptions } from './sheetOptions.ts';
 import type { ViewId } from './views.ts';
 
@@ -59,22 +58,22 @@ function make(viewId: ViewId, src: ExportSource, s: ExportSettings, o: SheetOpti
     const lots = lotResultOf(src.fabric);
     if (viewId === 'block-plan') {
       const ph = src.phasing, plan = blockPlanOf(src.site, src.roads, src.fabric, ph?.phases ?? [], ph?.future ?? [], ph?.circle ?? (() => null));
-      const notes = [...phaseNotes(plan, (id) => placeholderStreetName(src.roads.roads.findIndex((r) => r.id === id)).replace('STREET', 'Street')), ...(ph?.unsettled ?? [])];
-      const r = buildBlockPlanSheet({ plain, site: src.site, plan, roads: src.roads, lots: src.fabric.lots, notes, colourByUse: o.colourByUse, surveyNotes: src.surveyNotes, title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet } });
+      const notes = [...phaseNotes(plan, (id) => src.streetNames?.get(id) ?? 'A street'), ...(ph?.unsettled ?? [])];
+      const r = buildBlockPlanSheet({ plain, site: src.site, plan, roads: src.roads, lots: src.fabric.lots, streetNames: src.streetNames, notes, colourByUse: o.colourByUse, surveyNotes: src.surveyNotes, title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet } });
       return {
         drawing: r.drawing, screen: planOnly(r.drawing), key: legendDrawing(r.info.key, STYLE_BLOCK), viewId, summary: at(o, r.info),
         facts: [
           { id: 'phases', title: 'Phases', head: r.info.phaseRows[0], rows: r.info.phaseRows.slice(1) },
           ...(notes.length ? [{ id: 'phase-notes', title: 'Notes', rows: notes.map((n) => [n]) }] : []),
-          { id: 'blocks', title: 'Blocks', head: ['Block', 'Use', 'Area', 'Homes'], rows: plan.blocks.map((b) => [b.pieces ? `${b.pieces} slivers` : String(b.number), blockUse(b), m2(b.area), b.homes === null ? 'Not set' : b.homes ? `${b.homes}${b.range ? ` (${b.range[0]} to ${b.range[1]})` : ''}` : '']) },
+          { id: 'blocks', title: 'Blocks', head: ['Block', 'Use', 'Area', 'Homes'], rows: plan.blocks.map((b) => [b.name, blockUse(b), m2(b.area), b.homes === null ? 'Not set' : b.homes ? `${b.homes}${b.range ? ` (${b.range[0]} to ${b.range[1]})` : ''}` : '']) },
         ],
       };
     }
     if (viewId === 'draft-plan') {
       const r = buildDraftPlanSheet({
         plain, site: src.site, roads: src.roads, lots, walkways: src.fabric.walkways, lanes: src.fabric.lanes, openSpace: src.fabric.openSpace,
-        blockUnits: Object.fromEntries((src.fabric.placed ?? []).map((b) => [b.id, b.homes])),
-        title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet }, typologyLabels: src.typologyLabels, lotTable: o.lotTable, surveyNotes: src.surveyNotes,
+        blockUnits: blockUnitsOf(src.fabric),
+        streetNames: src.streetNames, title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet }, typologyLabels: src.typologyLabels, lotTable: o.lotTable, surveyNotes: src.surveyNotes,
       });
       return {
         drawing: r.drawing, screen: planOnly(r.drawing), key: legendDrawing(r.info.key, STYLE_DRAFT), viewId, summary: at(o, r.info),
@@ -84,7 +83,7 @@ function make(viewId: ViewId, src: ExportSource, s: ExportSettings, o: SheetOpti
     if (viewId === 'registered-plan') {
       const r = buildRegisteredPlanSheet({
         plain, site: src.site, roads: src.roads, lots, walkways: src.fabric.walkways, lanes: src.fabric.lanes, openSpace: src.fabric.openSpace,
-        lroDivision: o.lroDivision || undefined, purposeLabels: o.purposeLabels, areaLabels: o.purposeLabels ? 'inline' : 'none', title: { date: t.date }, surveyNotes: src.surveyNotes,
+        streetNames: src.streetNames, lroDivision: o.lroDivision || undefined, purposeLabels: o.purposeLabels, areaLabels: o.purposeLabels ? 'inline' : 'none', title: { date: t.date }, surveyNotes: src.surveyNotes,
       });
       return {
         drawing: r.drawing, screen: planOnly(r.drawing), key: legendDrawing(r.info.key, STYLE_REGISTERED), viewId, summary: `${at(o, r.info)}${r.info.withinLimits ? '' : ', outside the size limits'}`,
@@ -95,7 +94,7 @@ function make(viewId: ViewId, src: ExportSource, s: ExportSettings, o: SheetOpti
       const blocks = siteBlocks(src.fabric), block = blocks.find((b) => b.id === o.siteBlock) ?? blocks[0];
       if (!block) throw new Error('A site plan needs a block with buildings on it. Add a townhouse or mixed use block in Layout, under Blocks.');
       const r = buildSitePlanSheet({
-        plain, ...blockSitePlan(block, src.roads.roads), statsPreset: o.statsPreset, notePack: o.hamiltonNotes ? 'hamilton' : undefined, surveyNotes: src.surveyNotes,
+        plain, ...blockSitePlan(block, src.roads.roads, src.streetNames), statsPreset: o.statsPreset, notePack: o.hamiltonNotes ? 'hamilton' : undefined, surveyNotes: src.surveyNotes,
         title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet },
       });
       return { drawing: r.drawing, screen: planOnly(r.drawing), key: legendDrawing(r.info.key, STYLE_SITE), facts: siteFacts(r.info.statistics), viewId, summary: `${block.label}: ${at(o, r.info)}` };
@@ -116,7 +115,7 @@ let last: { key: unknown[]; value: FormalSheet | FormalSheetError } | undefined;
 export function formalSheet(viewId: ViewId, src: ExportSource | null, s: ExportSettings, o: SheetOptions): FormalSheet | FormalSheetError | null {
   if (viewId === 'mockup' || !src) return null;
   // The site polygon and label map are rebuilt on every call, so key on the results derived from them.
-  const parts = src.mode === 'subdivision' ? [src.roads, src.fabric, JSON.stringify(src.typologyLabels), src.phasing?.key ?? ''] : [src.layout];
+  const parts = src.mode === 'subdivision' ? [src.roads, src.fabric, JSON.stringify(src.typologyLabels), JSON.stringify([...(src.streetNames ?? [])]), src.phasing?.key ?? ''] : [src.layout];
   const key = [viewId, s, o, JSON.stringify(src.surveyNotes ?? []), ...parts];
   if (last && last.key.length === key.length && last.key.every((k, i) => k === key[i])) return last.value;
   let value: FormalSheet | FormalSheetError;

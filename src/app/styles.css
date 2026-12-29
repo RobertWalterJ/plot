@@ -190,7 +190,7 @@ legend { color: var(--faint); padding: 0 4px; }
 .progress i { display: block; height: 100%; width: 30%; background: var(--red); animation: slide 1s linear infinite; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 
-.tools { position: absolute; top: 12px; right: 16px; z-index: 6; display: flex; gap: 6px; align-items: center; background: var(--bg); }
+.tools { position: absolute; top: 12px; right: 16px; z-index: 10; display: flex; gap: 6px; align-items: center; background: var(--bg); }
 
 /* Machine objects */
 .machine { background: var(--bg); border: 1.5px solid var(--ink); border-radius: 4px; box-shadow: 5px 5px 0 var(--ink); }

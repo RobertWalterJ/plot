@@ -1,4 +1,5 @@
 /** Places where the streets on the plan meet badly, whoever drew them, for the person to look at (SPEC 6.24). */
+import { streetNames, type Named } from '../principles/planNames.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
 import type { Pt } from '../geometry/index.ts';
 import { badMeetings, doublesBack, type BadMeeting } from '../principles/streetMeetings.ts';
@@ -10,14 +11,14 @@ import { streetWidth } from './streetWidths.ts';
 
 export interface StreetFault { ids: string[]; at: Pt; title: string; cause: string; /** Every street in it is one the person fixed or drew. */ own: boolean }
 
-/** A street by the name it goes by on its card: its place in the list. */
-export const streetLabel = (streets: readonly { id: string }[], id: string): string => { const i = streets.findIndex((s) => s.id === id); return i < 0 ? 'Street' : `Street ${i + 1}`; };
+/** A street by the name it goes by everywhere (planNames.ts). */
+export const streetLabel = (streets: readonly Named[], id: string): string => streetNames(streets).get(id) ?? 'Street';
 /** Words with street ids in them, as the checks write them, with the streets' names in their place. */
-export function withStreetNames(text: string, streets: readonly { id: string }[]): string {
+export function withStreetNames(text: string, streets: readonly Named[]): string {
   return text.replace(/\bstreet ([A-Za-z0-9_-]+)/g, (all, id: string) => (streets.some((s) => s.id === id) ? streetLabel(streets, id) : all));
 }
 /** What a check about streets is about: "A+D", or a block and the street it faces. Null where it is about neither. */
-export function streetRef(ref: string, streets: readonly { id: string }[]): string | null {
+export function streetRef(ref: string, streets: readonly Named[]): string | null {
   const ids = (ref.includes(':') ? [ref.slice(ref.lastIndexOf(':') + 1)] : ref.split('+')).filter((id) => streets.some((s) => s.id === id));
   return ids.length ? `${ref.includes(':') ? 'Block along ' : ''}${ids.map((id) => streetLabel(streets, id)).join(' and ')}` : null;
 }

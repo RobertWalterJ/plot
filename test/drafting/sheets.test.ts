@@ -125,7 +125,7 @@ describe('draft plan of subdivision sheet (Planning Act s. 51(17))', () => {
     const t = textSet(d, 'C-ANNO-TABL');
     expect(t.has('LAND USE SCHEDULE')).toBe(true);
     expect(t.has('Detached residential')).toBe(true);
-    expect(t.has('Park or open space')).toBe(true);
+    expect(t.has('Park')).toBe(true); // One name for a park on every sheet (SPEC 26.1); it was "Park or open space" here.
     expect(Math.abs(r.info.schedule.total.area - r.info.schedule.siteArea)).toBeLessThan(0.01);
   });
 
@@ -155,7 +155,7 @@ describe('draft plan of subdivision sheet (Planning Act s. 51(17))', () => {
   });
 
   it('legend lists every line type and hatch drawn', () => {
-    for (const must of ['SITE BOUNDARY (TO BE CERTIFIED BY AN OLS)', 'PROPOSED STREET LIMIT', 'BLOCK LIMIT', 'OPEN SPACE BLOCK', '0.3 m RESERVE', 'CORNER ROUNDING (DAYLIGHT TRIANGLE)', 'EXISTING ABUTTING STREET', 'WOODED AREA', 'EXISTING CONTOUR (m)']) {
+    for (const must of ['SITE BOUNDARY (TO BE CERTIFIED BY AN OLS)', 'PROPOSED STREET LIMIT', 'BLOCK LIMIT', 'PARK BLOCK', '0.3 m RESERVE', 'CORNER ROUNDING (DAYLIGHT TRIANGLE)', 'EXISTING ABUTTING STREET', 'WOODED AREA', 'EXISTING CONTOUR (m)']) {
       expect(r.info.legend.some((l) => l.includes(must)), must).toBe(true);
     }
   });
@@ -629,7 +629,7 @@ describe('a townhouse block in each view', () => {
   });
   it('is its buildings, homes, lanes and figures on the site plan', () => {
     expect(siteBlocks({ placed: [placed] })).toHaveLength(1);
-    const { drawing, info } = buildSitePlanSheet(blockSitePlan(placed, [{ centreline: street, width: 18 }]));
+    const { drawing, info } = buildSitePlanSheet(blockSitePlan(placed, [{ id: 's', centreline: street, width: 18 }]));
     for (const t of ['BUILDING 1', 'STREET A', 'PRINCIPAL ENTRANCE', 'DIVISION BETWEEN UNITS', 'VISITOR PARKING SPACE']) expect(hasText(drawing, t), t).toBe(true);
     expect(info.statistics.find((r) => r.item === 'Dwelling units')?.provided).toBe(String(town.homes));
     writersAccept(drawing);

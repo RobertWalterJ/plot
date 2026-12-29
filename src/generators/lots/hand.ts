@@ -23,8 +23,10 @@ const boxesMeet = (a: Ring, b: Ring) => { const p = bounds(a), q = bounds(b); re
 /** Land two pieces have in common (m2). */
 export const overlap = (a: Polygon, b: Polygon): number => (boxesMeet(a.outer, b.outer) ? totalArea(intersection([a], [b])) : 0);
 
-/** Land the person may edit: a lot, or a leftover piece of a lot block. A placed block, a park or a walkway has its own tools. */
-export const editable = (r: Remnant): boolean => !r.planned && !r.use && r.polygon.holes.length === 0;
+/** Land with no use yet, whatever its shape. Every count of undecided land goes by this. */
+export const undecided = (r: Remnant): boolean => !r.planned && !r.use;
+/** Undecided land the lot tools can cut and reshape: a piece that runs all the way round another cannot be. */
+export const editable = (r: Remnant): boolean => undecided(r) && r.polygon.holes.length === 0;
 
 type AnyLot = Lot & { blockId?: string };
 /** The side lines of a lot that meet its street, each from the street in. */

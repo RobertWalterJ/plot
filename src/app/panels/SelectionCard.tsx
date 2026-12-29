@@ -1,5 +1,7 @@
+import { planBlocks } from '../../principles/planNames.ts';
+import { streetLabel } from '../streetFaults.ts';
 import { toFix } from '../lotEdits.ts';
-import { editable } from '../../generators/lots/hand.ts';
+import { editable, undecided } from '../../generators/lots/hand.ts';
 import { LotActions } from './LotActions.tsx';
 import { decisionOf } from '../decisionMarks.ts';
 import { DecisionField } from './DecisionField.tsx';
@@ -33,6 +35,7 @@ import { useUi } from '../uiStore.ts';
 import { LotDetail } from './LotDetail.tsx';
 import { MassingDetail } from './MassingDetail.tsx';
 import { EdgeEditor } from './SitePanel.tsx';
+import { GapDiagnosis, LocalRedesign } from './LocalRedesign.tsx';
 import { LimitBar } from './LimitBar.tsx';
 import { ZonePanel, PROGRAM_LABELS } from './ZonePanel.tsx';
 import { LotGradingFields, Preliminary, SpotFields } from './GradingPanels.tsx';
@@ -89,14 +92,15 @@ export function SelectionCard() {
   const s = worldToScreen(anchor, view);
   const tall = viewId === 'grading' && (kind === 'lot' || kind === 'spot');
   // While a vehicle's drive is drawn on the block, the card stands at the side so the drive can be seen.
-  const { x: left, y: top } = kind === 'remnant' && (docked || editable(remnant!)) && viewport.w > DOCK.from ? { x: viewport.w - DOCK.width, y: DOCK.top } : cardRect(s, viewport, tall);
+  const { x: left, y: top } = kind === 'remnant' && (docked || undecided(remnant!)) && viewport.w > DOCK.from ? { x: viewport.w - DOCK.width, y: DOCK.top } : cardRect(s, viewport, tall);
   const hasDetails = kind === 'lot' || kind === 'massing' || kind === 'remnant' || kind === 'block';
 
   const placed = remnant?.planned ? fabric?.placed?.find((b) => b.id === remnant.planned) : undefined;
+  const number = kind === 'remnant' ? planBlocks(fabric!, sub.roads?.remnants).find((b) => b.of === 'remnant' && b.at === selection.remnant)?.number : undefined;
   const work = kind === 'lot' ? fabric?.liveWork?.find((x) => x.lot === lot!.id) : undefined;
   const house = kind === 'lot' && fabric ? housesOf(fabric.lots).houses.find((h) => h.lot === lot!.id) : undefined;
-  const title = kind === 'spot' ? 'Spot elevation' : kind === 'lot' ? `Lot ${lot!.number}` : kind === 'massing' ? `Apartments ${massing!.id}` : kind === 'remnant' ? placed?.label ?? (editable(remnant!) ? 'Land with no lot' : 'Block') : kind === 'stall' ? 'Stall'
-    : kind === 'street' ? `Street ${doc.streets.findIndex((x) => x.id === street!.id) + 1}` : kind === 'edge' ? `Edge ${selection.edge! + 1}` : block!.name;
+  const title = kind === 'spot' ? 'Spot elevation' : kind === 'lot' ? `Lot ${lot!.number}` : kind === 'massing' ? `Apartments ${massing!.id}` : kind === 'remnant' ? placed?.label ?? (undecided(remnant!) ? 'Undecided land' : 'Block') : kind === 'stall' ? 'Stall'
+    : kind === 'street' ? streetLabel(doc.streets, street!.id) : kind === 'edge' ? `Edge ${selection.edge! + 1}` : block!.name;
 
   return (
     <aside className={`selcard machine${hasDetails && detailsOpen ? ' wide' : ''}`} style={{ left, top, maxHeight: `max(260px, calc(100% - ${Math.round(top) + 8}px))` }} aria-label="Selection" data-testid="selection-card" data-kind={kind}>
@@ -131,13 +135,13 @@ export function SelectionCard() {
         )}
         {kind === 'remnant' && (
           <>
-            <dl className="facts"><dt>Area</dt><dd>{Math.round(polygonArea(remnant!.polygon)).toLocaleString('en-CA')} m{'\u00b2'}</dd>
+            <dl className="facts">{number !== undefined && <><dt>Block</dt><dd data-testid="card-block-number">{number}</dd></>}<dt>Area</dt><dd>{Math.round(polygonArea(remnant!.polygon)).toLocaleString('en-CA')} m{'\u00b2'}</dd>
               {placed?.homesOpen && <><dt>Homes</dt><dd data-testid="card-homes">Not decided</dd></>}
               {placed && (placed.homes > 0 || placed.homesAsked) && <><dt>Homes</dt><dd data-testid="card-homes">{placed.homes}{placed.homesAsked ? ` of ${placed.homesAsked} asked` : ''}</dd></>}
               {placed && placed.floor > 0 && <><dt>Shop floor</dt><dd>{Math.round(placed.floor)} m{'\u00b2'}</dd></>}
               {placed && placed.students > 0 && <><dt>Students</dt><dd>{placed.students}</dd></>}
             </dl>
-            {!placed && editable(remnant!) && <><p className="small" data-testid="card-cause">{remnant!.reason}</p>{(remnant!.could === 'park' || remnant!.could === 'landscape') && <div className="row"><button onClick={() => useStore.getState().parkFromPiece(selection.remnant!)} data-testid="piece-to-park">Make it a park</button><span className="muted small">It then counts as a park on the block list.</span></div>}<LotActions of={{ piece: selection.remnant! }} /></>}
+            {!placed && undecided(remnant!) && <><p className="small" data-testid="card-cause">{remnant!.reason}</p>{polygonArea(remnant!.polygon) >= 20 && <GapDiagnosis piece={selection.remnant!} />}{(remnant!.could === 'park' || remnant!.could === 'landscape') && <div className="row"><button onClick={() => useStore.getState().parkFromPiece(selection.remnant!)} data-testid="piece-to-park">Make it a park</button><span className="muted small">It then counts as a park on the block list.</span></div>}<LocalRedesign piece={selection.remnant!} />{editable(remnant!) ? <LotActions of={{ piece: selection.remnant! }} /> : <p className="small muted">It runs all the way round other land, so it cannot be cut or combined by hand as one piece.</p>}</>}
             {placed?.estimated && <p className="muted small">{placed.plan || placed.town || placed.shops || placed.flats ? 'Worked out from the block layout.' : 'Estimated from the block size.'} Enter your own figures in the block list.</p>}
             {placed?.town && (
               <div data-testid="card-town">
@@ -182,7 +186,7 @@ export function SelectionCard() {
                 <p className="muted small">Drag a corner to reshape it. Drag from the middle of a side to add a corner, and double-click a corner to remove it.</p>
               </>
             )}
-            <p className="small" hidden={!!placed || editable(remnant!)} data-testid="remnant-reason">{remnant!.reason}</p>
+            <p className="small" hidden={!!placed || undecided(remnant!)} data-testid="remnant-reason">{remnant!.reason}</p>
           </>
         )}
         {kind === 'stall' && (
@@ -238,6 +242,7 @@ function StreetBody({ id }: { id: string }) {
   const { a, b } = section ?? { a: null, b: null }, wider = section && a!.boulevard > b!.boulevard ? a : b, narrower = wider === a ? b : a;
   return (
     <>
+      <label className="field"><span>Name</span><input type="text" maxLength={60} value={street.name ?? ''} placeholder={streetLabel(doc.streets.map((x) => (x.id === id ? { id: x.id, no: x.no } : x)), id)} onChange={(e) => st().nameStreet(id, e.target.value)} data-testid="card-street-name" /></label>
       <dl className="facts">
         <dt>Length</dt><dd>{Math.round(road?.length ?? lineLength(street.points))} m</dd>
         <dt>ROW</dt><dd>{width === undefined ? '' : `${fmt(width)} m`}</dd>

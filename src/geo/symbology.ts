@@ -58,7 +58,7 @@ export const tierColourHex = (k: number): string => {
 
 /** Fixed layer ids used by the GIS export. */
 export const GIS_LAYER_IDS = [
-  'site_boundary', 'rights_of_way', 'lanes', 'centrelines', 'blocks', 'lots', 'lot_envelopes', 'driveways', 'houses', 'remnants', 'walkways', 'open_space',
+  'site_boundary', 'rights_of_way', 'lanes', 'centrelines', 'street_blocks', 'lots', 'lot_envelopes', 'driveways', 'houses', 'remnants', 'walkways', 'open_space',
   'massing_tiers', 'parking_stalls', 'parking_aisles', 'parking_islands', 'parking_landscape', 'contours', 'swales',
 ] as const;
 export type GisLayerId = (typeof GIS_LAYER_IDS)[number];
@@ -68,7 +68,7 @@ export const LAYER_SYMBOLS: Record<GisLayerId, SymbolStyle> = {
   rights_of_way: { fill: '#eeedea', outline: '#7b8189', outlineWidth: 0.2 },
   lanes: { fill: '#e2e0dc', outline: '#7b8189', outlineWidth: 0.2 },
   centrelines: { fill: null, outline: '#5b6168', outlineWidth: 0.3, outlineStyle: 'dash' },
-  blocks: { fill: null, outline: '#7b8189', outlineWidth: 0.25, outlineStyle: 'dash' },
+  street_blocks: { fill: null, outline: '#7b8189', outlineWidth: 0.25, outlineStyle: 'dash' },
   lots: { fill: '#f7e98e', outline: '#141414', outlineWidth: 0.2 },
   lot_envelopes: { fill: null, outline: '#3d444b', outlineWidth: 0.15, outlineStyle: 'dash' },
   driveways: { fill: '#b3afa5', outline: '#7b8189', outlineWidth: 0.1 },

@@ -1,3 +1,4 @@
+import { streetLine } from '../../io/csvExport.ts';
 import { polygonArea } from '../../geometry/index.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, openSpaceUse, type LotLineRole } from '../../generators/lots/index.ts';
 import { housesOf } from '../../principles/houses.ts';
@@ -40,6 +41,7 @@ export function LotDetail() {
       <dl className="facts">
         <dt>Typology</dt><dd>{lot.typology} ({lot.zone})</dd>
         <dt>Frontage</dt><dd data-testid="lot-frontage">{fmt(lot.frontage)} m</dd>
+        {streetLine(lot) < lot.frontage * 0.8 && <><dt>On the street</dt><dd data-testid="lot-street-line">{fmt(streetLine(lot))} m</dd></>}
         <dt>Depth</dt><dd>{fmt(lot.depth)} m</dd>
         <dt>Area</dt><dd>{fmt(lot.area)} m{'\u00b2'}</dd>
         <dt>Units</dt><dd>{lot.units}</dd>

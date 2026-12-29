@@ -97,7 +97,7 @@ describe('streets and lots beside kept land', () => {
     const doc = { ...freshDoc(), boundary: site, openSpace: [piece('k', rect(100, 0, 120, 200))], streets: [{ id: 's', points: [pt(0, 100), pt(300, 100)], roadClass: 'local' }] };
     const row = [rect(0, 90, 300, 110)];
     const r = keptReport(doc as never, { roads: [{ id: 's', row }], row } as never)!;
-    expect(r.notes).toEqual([expect.objectContaining({ level: 'warn', street: 's', text: expect.stringContaining('Street 1 takes 400 m\u00b2 of kept land 1') })]);
+    expect(r.notes).toEqual([expect.objectContaining({ level: 'warn', street: 's', text: expect.stringContaining('Street A takes 400 m\u00b2 of kept land 1') })]);
   });
 });
 

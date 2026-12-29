@@ -47,7 +47,6 @@ import { drawLanes, type PlanLane } from './lanes.ts';
 import { bounds, pointInPolygon, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { LotResult } from '../generators/lots/index.ts';
-import { blockPurpose } from './draftPlanSheet.ts';
 import type { MidblockResult } from '../principles/midblock.ts';
 import { coordArea, ringAreaLocal, ringCentroidLocal, textWidth, type Drawing } from './drawing.ts';
 import { azimuthDeg, formatDistance, formatQuadrant, placeAlong, distance, readableRotation, DEFAULT_SECONDS_STEP } from './cogo.ts';
@@ -62,7 +61,7 @@ import {
 import { finishPlain } from './plainSheet.ts';
 import { Sheet, addNorthArrow, addScaleBar, addTable } from './sheet.ts';
 import { STYLE_REGISTERED, styledLayers, withStyle, type SheetStyle } from './styles.ts';
-import { placeholderStreetName, segsOf } from './subdivisionPlan.ts';
+import { blocksOn, nameOnSheet, purposeOf, segsOf } from './subdivisionPlan.ts';
 import type { LegalDescription } from './draftPlanSheet.ts';
 
 /** O. Reg. 43/96 s. 9(1) limits (mm). */
@@ -99,6 +98,8 @@ export interface RegisteredPlanSheetInput {
   lots: LotResult;
   walkways?: MidblockResult['walkways'];
   lanes?: readonly PlanLane[];
+  /** What each street is called, by its id (planNames.ts). */
+  streetNames?: ReadonlyMap<string, string>;
   openSpace?: Polygon[];
   legal?: LegalDescription & { localMunicipality?: string };
   /** Land registry division number, e.g. 66; the plan number box reads "PLAN 66M-____". */
@@ -259,13 +260,8 @@ function layout(input: RegisteredPlanSheetInput, style: SheetStyle, layers: Retu
   const areaMode = input.areaLabels ?? D.areaLabels;
   const origin = input.site.outer[0]!;
 
-  // Units and numbering: lots 1..n, then blocks continuing the sequence.
-  const maxLot = Math.max(0, ...input.lots.lots.map((l) => l.number));
-  const blocks: { number: number; poly: Polygon; purpose?: string }[] = [];
-  let bn = maxLot;
-  for (const p of input.openSpace ?? []) blocks.push({ number: ++bn, poly: p, purpose: input.blockPurposes?.[bn] ?? 'PARK' });
-  for (const w of input.walkways ?? []) for (const p of w.polygon) blocks.push({ number: ++bn, poly: p, purpose: input.blockPurposes?.[bn] ?? 'WALKWAY' });
-  for (const r of [...input.lots.remnants, ...input.roads.remnants.map((polygon) => ({ polygon, use: undefined }))]) if (!isSliver(r)) blocks.push({ number: ++bn, poly: r.polygon, purpose: input.blockPurposes?.[bn] ?? (r.use ? blockPurpose(r.use) : undefined) });
+  // Lots by their own numbers, then the blocks by theirs. The purpose of land with no use is left blank.
+  const blocks: { number: number; poly: Polygon; purpose?: string }[] = blocksOn(input).map((b) => ({ number: b.number, poly: b.polygon, purpose: input.blockPurposes?.[b.number] ?? (b.use ? purposeOf(b) : undefined) }));
 
   const rings: RingSrc[] = [{ ring: input.site.outer, source: 'boundary' }];
   for (const h of input.site.holes) rings.push({ ring: h, source: 'boundary' });
@@ -597,9 +593,9 @@ function drawBody(
     s.text('bearings', p.at, e.distance, h, { rotation: p.rotation, align: 'center' });
   }
   const wide = (w: number) => `(${fmt2(w)} WIDE)`;
-  streetLabels(s, room, input.roads.roads, { name: placeholderStreetName, height: hS, gap: hS * 0.45, width: { text: wide, height: hB } }).forEach((l, i) => {
+  streetLabels(s, room, input.roads.roads, { name: nameOnSheet(input.streetNames, input.roads.roads), height: hS, gap: hS * 0.45, width: { text: wide, height: hB } }).forEach((l, i) => {
     if (!l) return;
-    s.text('roadLabels', l.name.at, placeholderStreetName(i), hS, { rotation: l.name.rotation, align: 'center' });
+    s.text('roadLabels', l.name.at, nameOnSheet(input.streetNames, input.roads.roads)(i), hS, { rotation: l.name.rotation, align: 'center' });
     s.text('roadLabels', l.width.at, wide(input.roads.roads[i]!.width), hB, { rotation: l.width.rotation, align: 'center' });
   });
   void ringAreaLocal; void azimuthDeg; void readableRotation;

@@ -258,18 +258,7 @@ export const METRIC_NOTE = 'DISTANCES SHOWN ARE IN METRES AND CAN BE CONVERTED T
 export const plotSizeNote = (wMm: number, hMm: number, scale: number) =>
   `The intended plot size of this plan is ${Math.round(wMm)}mm in width by ${Math.round(hMm)}mm in height when plotted at a scale of 1:${scale} .`;
 
-/** Compress sorted integers to ranges: [1,2,3,5] gives "1-3, 5". */
-export function ranges(ns: readonly number[]): string {
-  const a = [...new Set(ns)].sort((x, y) => x - y);
-  const out: string[] = [];
-  for (let i = 0; i < a.length; ) {
-    let j = i;
-    while (j + 1 < a.length && a[j + 1] === a[j]! + 1) j++;
-    out.push(j > i ? `${a[i]}-${a[j]}` : String(a[i]));
-    i = j + 1;
-  }
-  return out.join(', ');
-}
+export { ranges } from '../principles/planNames.ts';
 
 /** Run a panel on a scratch sheet to learn its height (m) before the real sheet is laid out. */
 export function measure(s: Sheet, panel: (scratch: Sheet) => number): number {

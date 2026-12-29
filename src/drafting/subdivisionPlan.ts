@@ -1,4 +1,5 @@
 import { isSliver, SLIVER } from '../principles/slivers.ts';
+import { letters, planBlocks, type PlanBlock } from '../principles/planNames.ts';
 import { drawLanes, laneRow, type PlanLane } from './lanes.ts';
 import { roomiest } from './lotKit.ts';
 import { bounds, pointInPolygon, type Polygon, type Pt } from '../geometry/index.ts';
@@ -30,6 +31,8 @@ export interface SubdivisionPlanInput {
   /** Blocks to outline; defaults to the road result's blocks. */
   blocks?: Polygon[];
   walkways?: MidblockResult['walkways'];
+  /** What each street is called, by its id (planNames.ts). */
+  streetNames?: ReadonlyMap<string, string>;
   /** Rear lanes, public right-of-way like the streets. */
   lanes?: readonly PlanLane[];
   openSpace?: Polygon[];
@@ -56,6 +59,8 @@ export interface LandUseRow {
   /** Lots or blocks; null where a count means nothing (streets). */
   count: number | null;
   units: number | null;
+  /** Blocks in the line whose homes are not known. They are in no total. */
+  open?: number;
   /** Square metres, from the written coordinates. */
   area: number;
   /** Share of the site, 0 to 100. */
@@ -74,6 +79,27 @@ export interface SubdivisionPlan { drawing: Drawing; schedule: LandUseSchedule; 
 
 const sumArea = (ps: readonly Polygon[]) => ps.reduce((s, p) => s + coordArea(p), 0);
 
+type Blocks = Pick<SubdivisionPlanInput, 'roads' | 'lots' | 'walkways' | 'openSpace'>;
+/** The numbered blocks of a plan (planNames.ts). */
+export const blocksOn = (i: Blocks): PlanBlock[] => planBlocks({ lots: i.lots.lots, remnants: i.lots.remnants, openSpace: i.openSpace, walkways: i.walkways }, i.roads.remnants);
+const USE_KEY: Record<string, string> = { park: 'open', walkway: 'walkways', conservation: 'conservation' };
+/** The blocks of a plan by use, one line for each, as every schedule lists them; then the pieces too small to number. */
+export function blockRows(i: Blocks, homes?: Readonly<Record<string, number | null>>): (Omit<LandUseRow, 'percent'> & { numbers: number[] })[] {
+  const by = new Map<string, PlanBlock[]>();
+  for (const b of blocksOn(i)) { const k = b.use ? USE_KEY[b.use] ?? `block:${b.use}` : 'remnants'; by.set(k, [...(by.get(k) ?? []), b]); }
+  const undecided = by.get('remnants'); if (undecided) { by.delete('remnants'); by.set('remnants', undecided); }
+  const out = [...by].map(([key, of]) => {
+    const name = purposeOf(of[0]!), units = of.reduce((n, b) => n + ((b.planned && homes?.[b.planned]) || 0), 0);
+    const open = of.filter((b) => b.planned && homes?.[b.planned] === null).length;
+    return { key, ...(open ? { open } : {}), label: name.charAt(0) + name.slice(1).toLowerCase(), count: of.length as number | null, units: units || null, area: sumArea(of.map((b) => b.polygon)), numbers: of.map((b) => b.number) };
+  });
+  const bits = [...i.lots.remnants, ...i.roads.remnants.map((polygon) => ({ polygon }))].filter(isSliver);
+  return bits.length ? [...out, { key: 'slivers', label: `Slivers under ${SLIVER} m\u00b2 (${bits.length} pieces, not numbered)`, count: null, units: null, area: sumArea(bits.map((r) => r.polygon)), numbers: [] }] : out;
+}
+
+/** The homes of a schedule line: "190", "190 + 1 not set", or nothing where it holds none. */
+export const unitsText = (r: Pick<LandUseRow, 'units' | 'open'>): string => [r.units === null ? '' : String(r.units), r.open ? `${r.open} not set` : ''].filter(Boolean).join(' + ');
+
 /** The land use schedule: every area is computed from coordinates, and the total is the site area. */
 export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'roads' | 'lots' | 'walkways' | 'lanes' | 'openSpace' | 'typologyLabels' | 'blockUnits'>): LandUseSchedule {
   const siteArea = coordArea(input.site);
@@ -91,30 +117,11 @@ export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'road
     const label = input.typologyLabels?.[id] ?? id;
     rows.push({ key: `lots:${id}`, label: `Lots: ${label}`, count: e.count, units: e.units, area: e.area, percent: pct(e.area) });
   }
-  const open = input.openSpace ?? [];
-  const walk = (input.walkways ?? []).flatMap((w) => w.polygon);
-  // Conservation blocks (cluster style) are their own category; the other numbered blocks stay together.
-  const cons = input.lots.remnants.filter((r) => r.use === 'conservation').map((r) => r.polygon);
-  // So are the blocks placed for the block list, one row for each use.
-  const planned = new Map<LandUse, Polygon[]>();
-  for (const r of input.lots.remnants) if (r.planned && r.use) planned.set(r.use, [...(planned.get(r.use) ?? []), r.polygon]);
-  const loose = [...input.lots.remnants.filter((r) => r.use !== 'conservation' && !r.planned), ...input.roads.remnants.map((polygon) => ({ polygon }))];
-  const remn = loose.filter((r) => !isSliver(r)).map((r) => r.polygon), slivers = loose.filter(isSliver).map((r) => r.polygon);
-  const homesIn = (use: LandUse) => { const of = input.lots.remnants.filter((r) => r.planned && r.use === use).map((r) => input.blockUnits?.[r.planned!]).filter((n): n is number => !!n); return of.length ? of.reduce((a, b) => a + b, 0) : null; };
   const streets = sumArea(input.roads.row);
-  const add = (key: string, label: string, count: number | null, polys: readonly Polygon[], units: number | null = null) => {
-    const area = sumArea(polys);
-    rows.push({ key, label, count, units, area, percent: pct(area) });
-  };
   rows.push({ key: 'streets', label: 'Streets', count: null, units: null, area: streets, percent: pct(streets) });
   const lane = laneRow(input.lanes);
   if (lane) rows.push({ key: 'lanes', label: lane.label, count: lane.count, units: null, area: lane.area, percent: pct(lane.area) });
-  if (open.length) add('open', 'Open space blocks', open.length, open);
-  if (walk.length) add('walkways', 'Walkway blocks', input.walkways!.length, walk);
-  if (cons.length) add('conservation', 'Conservation blocks', cons.length, cons);
-  for (const [use, ps] of planned) add(`block:${use}`, `Blocks: ${use.replace(/_/g, ' ')}`, ps.length, ps, homesIn(use));
-  if (remn.length) add('remnants', 'Remnant blocks', remn.length, remn);
-  if (slivers.length) add('slivers', `Slivers under ${SLIVER} m\u00b2 (${slivers.length} pieces, not numbered)`, null, slivers);
+  for (const g of blockRows(input, input.blockUnits)) rows.push({ ...g, percent: pct(g.area) });
   const used = rows.reduce((s, r) => s + r.area, 0);
   const gap = siteArea - used;
   if (Math.abs(gap) > UNALLOCATED_TOL) rows.push({ key: 'unallocated', label: 'Unallocated', count: null, units: null, area: gap, percent: pct(gap) });
@@ -131,12 +138,15 @@ export function landUseSchedule(input: Pick<SubdivisionPlanInput, 'site' | 'road
   };
 }
 
+/** What a block of a use is called on every plan. Land with no use says so. */
+export const blockPurpose = (use: string): string => ({ conservation: 'NATURAL AREA', stormwater: 'STORMWATER POND', commercial: 'COMMERCIAL', future: 'FUTURE DEVELOPMENT', undecided: 'USE NOT DECIDED', apartment: 'APARTMENTS',
+  condo_townhouse: 'CONDOMINIUM TOWNHOUSES', stacked_townhouse: 'STACKED TOWNHOUSES', back_to_back_townhouse: 'BACK-TO-BACK TOWNHOUSES' })[use] ?? use.replace(/_/g, ' ').toUpperCase();
+export const purposeOf = (b: { use?: string | undefined }): string => (b.use ? blockPurpose(b.use) : 'UNDECIDED LAND');
+
 /** Street names are placeholders: STREET A, STREET B, ... STREET AA. */
-export function placeholderStreetName(i: number): string {
-  let n = i, s = '';
-  do { s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26) - 1; } while (n >= 0);
-  return `STREET ${s}`;
-}
+export const placeholderStreetName = (i: number): string => `STREET ${letters(i)}`;
+/** What each street of a layout is called on a sheet: its name on the plan (planNames.ts), or its place in the list where a sheet is given none. */
+export const nameOnSheet = (names: ReadonlyMap<string, string> | undefined, roads: readonly { id: string }[]) => (i: number): string => names?.get(roads[i]!.id)?.toUpperCase() ?? placeholderStreetName(i);
 
 export interface Seg { a: Pt; b: Pt }
 export const segsOf = (polys: readonly Polygon[]): Seg[] => {
@@ -192,7 +202,7 @@ export function subdivisionPlan(input: SubdivisionPlanInput): SubdivisionPlan {
   for (const b of input.blocks ?? roads.blocks) s.polygon('blocks', b);
 
   // Streets: centreline, placeholder name, width, curve labels.
-  const curves: CurveRecord[] = [];
+  const curves: CurveRecord[] = [], name = nameOnSheet(input.streetNames, roads.roads);
   roads.roads.forEach((r, i) => {
     s.poly('roadCentre', r.centreline, false);
     const pts = r.centreline;
@@ -214,12 +224,12 @@ export function subdivisionPlan(input: SubdivisionPlanInput): SubdivisionPlan {
       const rad = (ang * Math.PI) / 180;
       const up = { x: -Math.sin(rad), y: Math.cos(rad) };
       const h = s.mm(TEXT_MM.small);
-      s.text('roadLabels', { x: mid.x + up.x * h * 0.8, y: mid.y + up.y * h * 0.8 }, placeholderStreetName(i), h, { rotation: ang, align: 'center' });
+      s.text('roadLabels', { x: mid.x + up.x * h * 0.8, y: mid.y + up.y * h * 0.8 }, name(i), h, { rotation: ang, align: 'center' });
       const width = `${Number(r.width.toFixed(2))} m ROW`;
       s.text('roadLabels', { x: mid.x - up.x * h * 1.8, y: mid.y - up.y * h * 1.8 }, width, h, { rotation: ang, align: 'center' });
     }
     for (const c of detectArcs(r.centreline)) {
-      const rec: CurveRecord = { ...c, id: `C${curves.length + 1}`, road: placeholderStreetName(i) };
+      const rec: CurveRecord = { ...c, id: `C${curves.length + 1}`, road: name(i) };
       curves.push(rec);
       const m = r.centreline[Math.floor((c.startIndex + c.endIndex) / 2)]!;
       const ox = m.x - c.centre.x, oy = m.y - c.centre.y;
@@ -235,10 +245,8 @@ export function subdivisionPlan(input: SubdivisionPlanInput): SubdivisionPlan {
   const rowSegs = segsOf(roads.row);
   for (const lot of lots.lots) drawLot(s, lot, rowSegs, { hN, hS, hD, readable, dims: input.lotDimensions ?? true, env: input.showEnvelopes ?? true });
 
-  // Other blocks, numbered after the lots as BLOCK n.
-  let blockNo = 0;
-  const blockLabel = (poly: Polygon, purpose: string) => {
-    blockNo++;
+  // Other blocks, by their numbers on the plan.
+  const blockLabel = ({ number: blockNo, polygon: poly }: PlanBlock, purpose: string) => {
     const c = ringCentroidLocal(poly.outer);
     // Labels inside the block: round its centroid where they fit, else at the roomiest point inside it.
     const fits = (q: Pt) => [hN * 0.9, -hS * 0.4, -hS * 1.9].every((dy) => pointInPolygon({ x: q.x, y: q.y + dy }, poly));
@@ -251,9 +259,11 @@ export function subdivisionPlan(input: SubdivisionPlanInput): SubdivisionPlan {
       s.text('lotLabels', { x: at.x, y: at.y - hS * 1.9 }, `${coordArea(poly).toFixed(2)} m\u00b2`, hS, { align: 'center' });
     }
   };
-  for (const p of input.openSpace ?? []) { s.polygon('openSpace', p); blockLabel(p, 'OPEN SPACE'); }
-  for (const w of input.walkways ?? []) for (const p of w.polygon) { s.polygon('walkways', p); blockLabel(p, 'WALKWAY'); }
-  for (const r of [...lots.remnants, ...roads.remnants.map((polygon) => ({ polygon, use: undefined, planned: undefined }))]) { s.polygon('remnants', r.polygon); if (!isSliver(r)) blockLabel(r.polygon, r.use && (r.planned || r.use === 'conservation') ? r.use.replace(/_/g, ' ').toUpperCase() : 'REMNANT'); }
+  for (const b of blocksOn(input)) {
+    s.polygon(b.of === 'open' ? 'openSpace' : b.of === 'walkway' ? 'walkways' : 'remnants', b.polygon);
+    blockLabel(b, purposeOf(b));
+  }
+  for (const r of [...lots.remnants, ...roads.remnants.map((polygon) => ({ polygon }))]) if (isSliver(r)) s.polygon('remnants', r.polygon);
 
   for (const m of input.massings ?? []) {
     m.tiers.forEach((t, i) => {
@@ -278,9 +288,9 @@ export function subdivisionPlan(input: SubdivisionPlanInput): SubdivisionPlan {
   const schedule = landUseSchedule(input);
   const f2 = (v: number) => v.toFixed(2);
   const rows: string[][] = [['DESCRIPTION', 'LOTS/BLKS', 'UNITS', 'AREA (m\u00b2)', '% OF SITE']];
-  for (const r of schedule.rows) rows.push([r.label, r.count === null ? '' : String(r.count), r.units === null ? '' : String(r.units), f2(r.area), r.percent.toFixed(1)]);
+  for (const r of schedule.rows) rows.push([r.label, r.count === null ? '' : String(r.count), unitsText(r).toUpperCase(), f2(r.area), r.percent.toFixed(1)]);
   rows.push(['TOTAL', String(schedule.total.count), String(schedule.total.units), f2(schedule.total.area), schedule.total.percent.toFixed(1)]);
-  const cols = [{ width: 50 }, { width: 18, align: 'right' as const }, { width: 14, align: 'right' as const }, { width: 26, align: 'right' as const }, { width: 22, align: 'right' as const }];
+  const cols = [{ width: 50 }, { width: 18, align: 'right' as const }, { width: 24, align: 'right' as const }, { width: 26, align: 'right' as const }, { width: 22, align: 'right' as const }];
   y -= addTable(s, { x: x0, y }, cols, rows, { headerRows: 1, title: 'LAND USE SCHEDULE' }) + gap;
 
   if (curves.length) {

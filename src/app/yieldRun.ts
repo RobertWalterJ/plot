@@ -4,7 +4,7 @@
  * and "why this number" cards for yield metrics. Pure; the Yield card renders
  * what these return. Standards come from rulesets through src/yield.
  */
-import { LATER_USES } from './brief.ts';
+import { HOME_USES, LATER_USES } from './brief.ts';
 import { polygonArea, totalArea, type Polygon } from '../geometry/index.ts';
 import type { Ruleset } from '../rules/index.ts';
 import {
@@ -52,28 +52,42 @@ const sumArea = (ps: readonly Polygon[]) => ps.reduce((s, p) => s + polygonArea(
 /** Blocks whose number of homes is not decided, with their land. */
 export const undecidedHomes = (fabric: Pick<FabricResult, 'placed'>): { label: string; areaM2: number }[] => (fabric.placed ?? []).filter((b) => b.homesOpen || LATER_USES.includes(b.use)).map((b) => ({ label: b.label, areaM2: polygonArea(b.polygon) }));
 
-/** Homes blocks with their homes, and the land that holds homes: lots, apartment blocks and blocks placed for homes. */
-export function residentialLand(fabric: Pick<FabricResult, 'lots' | 'massings' | 'placed'>): { lots: number; blocks: number } {
-  const apartments = new Map(fabric.massings.map((m) => [m.blockId, m.polygon]));
-  return { lots: fabric.lots.reduce((a, l) => a + l.area, 0), blocks: sumArea([...apartments.values(), ...(fabric.placed ?? []).filter((b) => b.homes > 0).map((b) => b.polygon)]) };
+/**
+ * The land set aside for homes: lots, apartment blocks, and every planned block whose use holds homes. What a block is for
+ * decides this, never whether a building was drawn on it. `open` is the part whose homes are not known: it is in no density.
+ */
+export function residentialLand(fabric: Pick<FabricResult, 'lots' | 'massings' | 'placed'>): { lots: number; blocks: number; open: number } {
+  const apartments = new Map(fabric.massings.map((m) => [m.blockId, m.polygon])), of = (fabric.placed ?? []).filter(holdsHomes);
+  return { lots: fabric.lots.reduce((a, l) => a + l.area, 0), blocks: sumArea([...apartments.values(), ...of.filter((b) => !b.homesOpen).map((b) => b.polygon)]), open: sumArea(of.filter((b) => b.homesOpen).map((b) => b.polygon)) };
+}
+const holdsHomes = (b: { use: string; homes: number }): boolean => (HOME_USES as readonly string[]).includes(b.use) || b.homes > 0;
+
+/** Where a block's homes come from: a number the person gave, the buildings drawn on it, an estimate from its size, or not known. */
+export type HomesFrom = 'given' | 'drawn' | 'estimate' | 'not set';
+export interface HomesLine { id: string; label: string; areaM2: number; homes: number | null; from: HomesFrom | 'lots' }
+/** Every piece of land that holds homes, with its homes and where the number comes from. Its parts add up to `homesOf`. */
+export function homesLedger(fabric: Pick<FabricResult, 'lots' | 'massings' | 'placed'>): HomesLine[] {
+  const lots = fabric.lots.length ? [{ id: 'lots', label: 'Lots', areaM2: fabric.lots.reduce((a, l) => a + l.area, 0), homes: fabric.lots.reduce((n, l) => n + l.units, 0), from: 'lots' as const }] : [];
+  const flats = [...new Set(fabric.massings.map((m) => m.blockId))].map((id): HomesLine => { const of = fabric.massings.filter((m) => m.blockId === id); return { id, label: 'Apartments', areaM2: polygonArea(of[0]!.polygon), homes: of.reduce((n, m) => n + m.units, 0), from: 'drawn' }; });
+  return [...lots, ...flats, ...(fabric.placed ?? []).filter(holdsHomes).map((b): HomesLine => ({ id: b.id, label: b.label, areaM2: polygonArea(b.polygon), homes: b.homesOpen ? null : b.homes, from: b.homesOpen ? 'not set' : b.plan || b.town || b.flats ? 'drawn' : b.estimated ? 'estimate' : 'given' }))];
 }
 
-export interface HomesFigures { units: number; onLots: number; apartments: number; inBlocks: number; netHa: number; net: number; gross: number | null }
+export interface HomesFigures { units: number; onLots: number; apartments: number; inBlocks: number; netHa: number; /** Land for homes whose number is not known (ha), in no net density. */ openHa: number; net: number; gross: number | null }
 /**
- * The plan's homes and both densities, the same wherever they are shown (SPEC 24.1). Net is over the lots and the blocks that
- * hold homes; gross is over the whole site. Streets, parks, ponds and land with no lot are in gross only.
+ * The plan's homes and both densities, the same wherever they are shown (SPEC 24.1, 26.2). Net is over the lots and the
+ * blocks for homes whose number is known; gross is over the whole site. Streets, parks, ponds and land with no lot are in gross only.
  */
 export function homesOf(fabric: Pick<FabricResult, 'lots' | 'massings' | 'placed'>, siteM2: number | null): HomesFigures {
   const onLots = fabric.lots.reduce((s, l) => s + l.units, 0), apartments = fabric.massings.reduce((s, m) => s + m.units, 0), inBlocks = (fabric.placed ?? []).reduce((s, b) => s + b.homes, 0);
   const units = onLots + apartments + inBlocks, land = residentialLand(fabric), netHa = (land.lots + land.blocks) / 10000;
-  return { units, onLots, apartments, inBlocks, netHa, net: netHa > 0 ? units / netHa : 0, gross: siteM2 ? units / (siteM2 / 10000) : null };
+  return { units, onLots, apartments, inBlocks, netHa, openHa: land.open / 10000, net: netHa > 0 ? units / netHa : 0, gross: siteM2 ? units / (siteM2 / 10000) : null };
 }
 
 /** The yield of the layout as it stands: land budget from the generated blocks, units from the lots and apartments. Null with no lots or apartments. */
 export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric: FabricResult): YieldResult | null {
   // Blocks placed for the block list add their homes, shops and land.
-  const placed = fabric.placed ?? [], homeBlocks = placed.filter((b) => b.homes > 0), shopFloor = placed.reduce((s, b) => s + b.floor, 0);
-  const other = placed.filter((b) => !b.homes && b.use !== 'park' && b.use !== 'stormwater');
+  const placed = fabric.placed ?? [], homeBlocks = placed.filter((b) => holdsHomes(b) && b.homes > 0), shopFloor = placed.reduce((s, b) => s + b.floor, 0);
+  const other = placed.filter((b) => (!holdsHomes(b) || b.homesOpen) && b.use !== 'park' && b.use !== 'stormwater');
   if (doc.boundary.length < 3 || fabric.metrics.units + homeBlocks.length === 0) return null;
   const s = doc.yield;
   const gross = polygonArea({ outer: doc.boundary, holes: [] });
@@ -114,7 +128,7 @@ export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric
   const m = doc.principles.massing;
   return computeYield({
     id: 'layout', label: 'Current layout',
-    land: { gross: { value: gross, from: 'layout', ref: 'site boundary' }, takeouts, nonResidentialBlocks: [...(parkingArea > 0 ? [{ label: 'Parking blocks', area: { value: parkingArea, from: 'layout' as const, ref: 'parking blocks' } }] : []), ...other.map((b) => ({ label: `${b.label} block`, area: { value: polygonArea(b.polygon), from: 'layout' as const, ref: 'block list' } }))], residentialArea: { value: residential, from: 'layout', ref: 'lots and apartment blocks' } },
+    land: { gross: { value: gross, from: 'layout', ref: 'site boundary' }, takeouts, nonResidentialBlocks: [...(parkingArea > 0 ? [{ label: 'Parking blocks', area: { value: parkingArea, from: 'layout' as const, ref: 'parking blocks' } }] : []), ...other.map((b) => ({ label: `${b.label} block${b.homesOpen ? ', homes not set' : ''}`, area: { value: polygonArea(b.polygon), from: 'layout' as const, ref: 'block list' } }))], residentialArea: { value: residential, from: 'layout', ref: 'lots and apartment blocks' } },
     units: rows,
     ...(shopFloor > 0 ? { nonResidentialGfaM2: { value: shopFloor, from: 'layout' as const, ref: 'shop floor in the block list' } } : {}),
     ppu: { kind: 'ruleset', rules: torontoPpuRules() },

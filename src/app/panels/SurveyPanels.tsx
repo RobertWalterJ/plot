@@ -3,6 +3,7 @@ import { effectiveChoice, treatmentOf } from '../../survey/state.ts';
 import { CONSTRAINT_TYPES, EVIDENCE_TEXT, TREATMENT_LABEL, TYPE_LABEL, evidenceOf, hasType, treatmentsFor, type ConstraintType, type Treatment } from '../../survey/treatments.ts';
 import { pointsOfGeometry } from '../../survey/geom.ts';
 import { CONSTRAINT_STATUSES, KIND_LABEL, STATUS_LABEL, type ConstraintStatus, type SurveyConstraint } from '../../survey/types.ts';
+import { streetNames } from '../../principles/planNames.ts';
 import { runSurveyCheck } from '../surveyCheck.ts';
 import { useStore } from '../store.ts';
 import { useUi } from '../uiStore.ts';
@@ -153,10 +154,10 @@ function PdfChecklist() {
 export function SurveyCheckPanel() {
   const survey = useStore((s) => s.doc.survey);
   const roads = useStore((s) => s.sub.roads);
-  const fabric = useStore((s) => s.sub.fabric);
+  const fabric = useStore((s) => s.sub.fabric), streets = useStore((s) => s.doc.streets);
   const layout = useStore((s) => s.gen.result?.options[s.optionIndex]);
   const sub = useStore((s) => s.doc.mode === 'subdivision');
-  const check = useMemo(() => runSurveyCheck(survey, roads, sub ? fabric : undefined, sub ? null : layout), [survey, roads, fabric, layout, sub]);
+  const check = useMemo(() => runSurveyCheck(survey, roads, sub ? fabric : undefined, sub ? null : layout, streetNames(streets)), [survey, roads, fabric, layout, sub, streets]);
   if (!survey || (survey.constraints.length === 0 && survey.checklist.length === 0)) return null;
   const byConstraint = new Map<string, { title: string; clause: string; document: string; count: number; unit: string; worst: number; refs: string[] }>();
   for (const v of check.violations) {

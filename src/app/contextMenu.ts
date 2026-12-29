@@ -3,6 +3,7 @@
  * the thing under the pointer and stays short: anything with more to it opens
  * the card or view that already does the job.
  */
+import { streetLabel } from './streetFaults.ts';
 import { DECISION_LABEL, decisionOf, type Marked } from './decisionMarks.ts';
 import { DECISION_CHOICES } from './decisions.ts';
 import { polygonArea, type Pt, type Ring } from '../geometry/index.ts';
@@ -72,7 +73,7 @@ function target(): Target | null {
   const r = sel.remnant !== undefined ? f?.remnants[sel.remnant] : undefined;
   if (r) {
     const b = r.planned ? f?.placed?.find((x) => x.id === r.planned) : undefined, area = areaText(polygonArea(r.polygon));
-    if (!b) return { title: 'Land outside the lots', detail: area, ring: r.polygon.outer, items: [] };
+    if (!b) return { title: 'Undecided land', detail: area, ring: r.polygon.outer, items: [] };
     const items: MenuItem[] = [
       { id: 'use', label: 'Change use', sub: BLOCK_USES.map((u) => ({ id: `use-${u}`, label: BLOCK_LABELS[u], on: u === b.use, run: () => st().setPlannedUse(b.id, u) })) },
       decisionItem('block', b.id, doc.planned.find((p) => p.id === b.id) ?? {}),
@@ -89,7 +90,7 @@ function target(): Target | null {
   if (s) {
     const road = sub.roads?.roads.find((x) => x.id === s.id);
     return {
-      title: `Street ${i + 1}`, detail: road ? `${metres(road.length)} long, ${metres(road.width)} wide` : '', ring: road?.centreline ?? s.points,
+      title: streetLabel(doc.streets, s.id), detail: road ? `${metres(road.length)} long, ${metres(road.width)} wide` : '', ring: road?.centreline ?? s.points,
       items: [
         { id: 'class', label: 'Change class', sub: roadClasses(defaultPresetIds(doc)).map((c) => ({ id: `class-${c}`, label: className(c), on: c === s.roadClass, run: () => st().setStreetClass(c) })) },
         decisionItem('street', s.id, s),

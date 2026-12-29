@@ -1,3 +1,4 @@
+import { withStreetNames } from '../streetFaults.ts';
 import { planTypes } from '../docmodel.ts';
 import { Fragment, useMemo, useState } from 'react';
 import { PENDING } from '../../generators/lots/index.ts';
@@ -72,7 +73,7 @@ export function SubStatsPanel() {
   const { roads, fabric } = sub, [all, setAll] = useState(false), homes = fabric && homesOf(fabric, roads?.metrics.siteArea ?? null);
   const byProgram = useMemo(() => areaByProgram(doc.zones), [doc.zones]);
   const label = (id: string) => planTypes(doc).find((t) => t.id === id)?.label ?? id;
-  const notes = [...(roads?.notes ?? []), ...(fabric?.notes ?? []), ...(fabric?.parking.flatMap((p) => p.notes.map((n) => `${p.name}: ${n}`)) ?? [])];
+  const notes = [...(roads?.notes ?? []).map((n) => withStreetNames(n, doc.streets)), ...(fabric?.notes ?? []), ...(fabric?.parking.flatMap((p) => p.notes.map((n) => `${p.name}: ${n}`)) ?? [])];
   const violations = [...(roads?.violations ?? []), ...(fabric?.violations ?? [])];
 
   return (
