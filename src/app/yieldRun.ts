@@ -18,6 +18,8 @@ import { mergeRulesets, problemsOf } from './customRulesets.ts';
 import { fmt } from './gradingReport.ts';
 import { loadCombined, presetJson } from './rulesets.ts';
 import type { FabricResult } from './subdivide.ts';
+import { landHoldings, type Holding } from '../principles/landHoldings.ts';
+import { landPlanOf } from './landAccount.ts';
 import type { Why } from './why.ts';
 import type { YieldSettings } from './yieldModel.ts';
 
@@ -84,30 +86,28 @@ export function homesOf(fabric: Pick<FabricResult, 'lots' | 'massings' | 'placed
 }
 
 /** The yield of the layout as it stands: land budget from the generated blocks, units from the lots and apartments. Null with no lots or apartments. */
-export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row'>, fabric: FabricResult): YieldResult | null {
+export function yieldFromLayout(doc: Doc, roads: Pick<RoadResult, 'row' | 'remnants' | 'excluded'>, fabric: FabricResult): YieldResult | null {
   // Blocks placed for the block list add their homes, shops and land.
   const placed = fabric.placed ?? [], homeBlocks = placed.filter((b) => holdsHomes(b) && b.homes > 0), shopFloor = placed.reduce((s, b) => s + b.floor, 0);
   const other = placed.filter((b) => (!holdsHomes(b) || b.homesOpen) && b.use !== 'park' && b.use !== 'stormwater');
   if (doc.boundary.length < 3 || fabric.metrics.units + homeBlocks.length === 0) return null;
   const s = doc.yield;
   const gross = polygonArea({ outer: doc.boundary, holes: [] });
-  const blocks = doc.zones.children.filter((c) => c.kind === 'block');
-  const area = (kind: string) => blocks.filter((b) => b.program?.kind === kind).reduce((a, b) => a + polygonArea(b.geometry), 0);
-  const takeouts: TakeoutInput[] = [];
-  const rowArea = sumArea(roads.row) + fabric.lanes.reduce((a, l) => a + sumArea(l.polygon), 0);
-  if (rowArea > 0) takeouts.push({ kind: 'row', area: { value: rowArea, from: 'layout', ref: fabric.lanes.length ? 'rights-of-way and lanes' : 'rights-of-way' } });
-  const walk = fabric.walkways.reduce((a, w) => a + sumArea(w.polygon), 0);
-  if (walk > 0) takeouts.push({ kind: 'walkway', area: { value: walk, from: 'layout', ref: 'mid-block walkways' } });
+  // The land of the budget is the land of the schedule and the statistics (landHoldings.ts), sorted here by what the budget takes out.
+  const held = landHoldings(landPlanOf(doc, roads, fabric)), area = (of: (h: Holding) => boolean) => held.reduce((n, h) => n + (of(h) ? polygonArea(h.polygon) : 0), 0);
+  const takeouts: TakeoutInput[] = [], take = (kind: TakeoutInput['kind'], value: number, ref: string, label?: string) => { if (value > 0) takeouts.push({ kind, ...(label ? { label } : {}), area: { value, from: 'layout', ref } }); };
+  const rowArea = area((h) => h.class === 'streets' || h.class === 'lanes');
+  take('row', rowArea, fabric.lanes.length ? 'rights-of-way and lanes' : 'rights-of-way');
+  take('walkway', area((h) => h.class === 'walkways'), 'mid-block walkways');
   // Park blocks the street layout reserved or the lot fabric laid out count as park land (parkland audit); landscape
   // strips, walkways and conservation blocks do not.
-  const parkBlocks = sumArea(fabric.remnants.filter((r) => r.use === 'park').map((r) => r.polygon));
-  const park = totalArea(fabric.openSpace) + area('open_space') + parkBlocks;
-  if (park > 0) takeouts.push({ kind: 'park', area: { value: park, from: 'layout', ref: 'open space and park blocks' } });
-  const swm = area('swm_facility') + sumArea(placed.filter((b) => b.use === 'stormwater').map((b) => b.polygon));
-  if (swm > 0) takeouts.push({ kind: 'stormwater', area: { value: swm, from: 'layout', ref: 'stormwater blocks' } });
+  take('park', area((h) => h.use === 'park' || h.use === 'open_space' || h.from === 'openSpace'), 'open space and park blocks');
+  take('stormwater', area((h) => h.use === 'stormwater' || h.use === 'swm_facility'), 'stormwater blocks');
+  // Conveyed land, limit areas and through-ways are in no block, so no home can stand on them.
+  take('other', area((h) => h.class === 'survey'), 'survey', 'Land left out by the survey');
   for (const t of s.takeouts) takeouts.push({ kind: t.kind, percentOfGross: t.percent });
 
-  const parkingArea = fabric.parking.reduce((a, p) => a + (blocks.find((b) => b.id === p.blockId) ? polygonArea(blocks.find((b) => b.id === p.blockId)!.geometry) : 0), 0);
+  const parkingArea = area((h) => h.use === 'surface_parking');
   const land = residentialLand(fabric), residential = land.lots + land.blocks;
 
   const typ = new Map(planTypes(doc).map((t) => [t.id, t]));

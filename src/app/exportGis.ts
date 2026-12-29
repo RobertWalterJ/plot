@@ -38,7 +38,7 @@ export function gisLayerSet(doc: Doc, src: ExportSource): GisLayerSet {
     lanes: f.lanes,
     streetNames: src.streetNames, blockUnits: blockUnitsOf(f),
     openSpace: f.openSpace,
-    massings: f.massings,
+    massings: f.massings, others: src.others,
     typologyLabels: src.typologyLabels,
     typologyOrder,
   });

@@ -18,6 +18,7 @@ import type { ParkingLayout } from '../generators/parking/types.ts';
 import type { House } from '../principles/houses.ts';
 import type { Lot, LotResult } from '../generators/lots/index.ts';
 import type { MassingResult } from '../generators/massing/index.ts';
+import type { OtherBlock } from '../principles/landHoldings.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { MidblockResult } from '../principles/midblock.ts';
 import { getCrs, localToCrs, type CrsDef, type ProjectGeoref } from '../geo/crs.ts';
@@ -49,7 +50,9 @@ export interface GisLayerSet {
 export interface GisSource {
   georef: ProjectGeoref;
   site?: Polygon;
-  roads?: Pick<RoadResult, 'roads' | 'row' | 'blocks' | 'remnants'>;
+  roads?: Pick<RoadResult, 'roads' | 'row' | 'blocks' | 'remnants'> & Partial<Pick<RoadResult, 'excluded'>>;
+  /** The project's blocks with no lots cut from them. */
+  others?: readonly OtherBlock[];
   lots?: Pick<LotResult, 'lots' | 'remnants'>;
   /** The house on each lot that takes one. */
   houses?: readonly House[];
@@ -154,7 +157,8 @@ export function buildGisLayers(src: GisSource): GisLayerSet {
       add(polyLayer('driveways', 'Driveways (concept)', [F('lot', 'integer', 'lot number'), F('area', 'real', 'm2')],
         homes.flatMap((h) => (h.driveway ? [{ geometry: multiPolygon([h.driveway], map), attrs: { lot: no.get(h.lot)!, area: polygonArea(h.driveway) } }] : []))));
     }
-    const rem = [...src.lots.remnants.map((x, i) => ({ p: x.polygon, why: x.reason, use: x.use ?? '', no: numberOf('remnant', i), homes: x.planned ? src.blockUnits?.[x.planned] ?? null : null })), ...(src.roads?.remnants ?? []).map((p, i) => ({ p, why: 'Block remnant', use: '', no: numberOf('bit', i), homes: null }))];
+    const rem = [...src.lots.remnants.map((x, i) => ({ p: x.polygon, why: x.reason, use: x.use ?? '', no: numberOf('remnant', i), homes: x.planned ? src.blockUnits?.[x.planned] ?? null : null })), ...(src.roads?.remnants ?? []).map((p, i) => ({ p, why: 'Block remnant', use: '', no: numberOf('bit', i), homes: null })),
+      ...(src.others ?? []).filter((b) => b.program !== 'lot_fabric').map((b) => ({ p: b.polygon, why: b.name, use: b.program ?? '', no: null, homes: null })), ...(src.roads?.excluded ?? []).map((p) => ({ p, why: 'Land left out by the survey', use: '', no: null, homes: null }))];
     add(polyLayer('remnants', 'Blocks and undecided land', [F('block_no', 'integer', 'none where too small to number'), F('homes', 'integer', 'blank where not known or none'), F('reason', 'string'), F('use', 'string'), F('area', 'real', 'm2')],
       rem.map((x) => ({ geometry: multiPolygon([x.p], map), attrs: { block_no: x.no, homes: x.homes, reason: x.why, use: x.use, area: polygonArea(x.p) } }))));
   }

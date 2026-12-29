@@ -13,6 +13,7 @@ import type { TitleFields } from '../drafting/sheet.ts';
 import type { ParkingLayout } from '../generators/parking/types.ts';
 import type { LotResult } from '../generators/lots/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
+import type { OtherBlock } from '../principles/landHoldings.ts';
 import { drawingToGeoJson } from '../io/geojsonExport.ts';
 import { lotTableCsv, scheduleCsv } from '../io/csvExport.ts';
 import { writeDxf } from '../io/dxfWrite.ts';
@@ -114,7 +115,7 @@ export function pickScale(
 export interface Phasing { phases: readonly PhaseArea[]; future: readonly Pt[]; circle: (roadClass: string) => number | null; /** What the sheet says is preferred or still to be settled. */ unsettled?: readonly string[]; key: string }
 
 export type ExportSource =
-  | { mode: 'subdivision'; site: Polygon; roads: RoadResult; fabric: FabricResult; typologyLabels: Record<string, string>; /** What each street is called (planNames.ts). */ streetNames?: ReadonlyMap<string, string>; surveyNotes?: string[]; phasing?: Phasing }
+  | { mode: 'subdivision'; site: Polygon; roads: RoadResult; fabric: FabricResult; /** The project's blocks with no lots cut from them. */ others?: readonly OtherBlock[]; typologyLabels: Record<string, string>; /** What each street is called (planNames.ts). */ streetNames?: ReadonlyMap<string, string>; surveyNotes?: string[]; phasing?: Phasing }
   | { mode: 'parking'; boundary: Polygon; layout: ParkingLayout; surveyNotes?: string[] };
 
 export interface ExportPlan {
@@ -142,7 +143,7 @@ export function buildExport(src: ExportSource, s: ExportSettings): ExportPlan {
     if (src.mode === 'parking') return { drawing: buildSitePlan({ boundary: src.boundary, layout: src.layout, title, scale, surveyNotes: src.surveyNotes }) };
     const p = subdivisionPlan({
       site: src.site, roads: src.roads, lots: lotResultOf(src.fabric), walkways: src.fabric.walkways, lanes: src.fabric.lanes, openSpace: src.fabric.openSpace,
-      massings: src.fabric.massings, title, scale, typologyLabels: src.typologyLabels, surveyNotes: src.surveyNotes, streetNames: src.streetNames, blockUnits: blockUnitsOf(src.fabric),
+      massings: src.fabric.massings, others: src.others, title, scale, typologyLabels: src.typologyLabels, surveyNotes: src.surveyNotes, streetNames: src.streetNames, blockUnits: blockUnitsOf(src.fabric),
     });
     return { drawing: p.drawing, schedule: p.schedule };
   };

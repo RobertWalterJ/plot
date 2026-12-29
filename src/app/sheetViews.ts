@@ -71,7 +71,7 @@ function make(viewId: ViewId, src: ExportSource, s: ExportSettings, o: SheetOpti
     }
     if (viewId === 'draft-plan') {
       const r = buildDraftPlanSheet({
-        plain, site: src.site, roads: src.roads, lots, walkways: src.fabric.walkways, lanes: src.fabric.lanes, openSpace: src.fabric.openSpace,
+        plain, site: src.site, roads: src.roads, lots, walkways: src.fabric.walkways, lanes: src.fabric.lanes, openSpace: src.fabric.openSpace, massings: src.fabric.massings, others: src.others,
         blockUnits: blockUnitsOf(src.fabric),
         streetNames: src.streetNames, title: { project: t.project, drawnBy: t.drawnBy, date: t.date, sheet: t.sheet }, typologyLabels: src.typologyLabels, lotTable: o.lotTable, surveyNotes: src.surveyNotes,
       });

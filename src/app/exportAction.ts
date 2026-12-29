@@ -12,6 +12,7 @@ import type { Doc } from './docmodel.ts';
 import { downloadBytes } from './download.ts';
 import { gisFile, type GisKind } from './exportGis.ts';
 import { buildExport, exportFile, type ExportKind, type ExportSource } from './exportPlan.ts';
+import { otherBlocks } from './landAccount.ts';
 import { formalSheet, sheetFile } from './sheetViews.ts';
 import { useStore, type GenState, type SubState } from './store.ts';
 import { ignoredSheetNotes } from '../survey/checks.ts';
@@ -32,7 +33,7 @@ export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric
     const taken = rules ? assumptionNotes(assumptionsOf(doc, rules), { roads, doc, rules, undecided: undecidedHomes(fabric) }) : [];
     taken.push(...keptNote(keptReport(doc, null)));
     return {
-      mode: 'subdivision', site: polygon(doc.boundary), roads, fabric,
+      mode: 'subdivision', site: polygon(doc.boundary), roads, fabric, others: otherBlocks(doc),
       typologyLabels: Object.fromEntries(planTypes(doc).map((t) => [t.id, t.label ?? t.id])), streetNames: streetNames(doc.streets), ...surveyNotes, phasing: phasingOf(doc, taken),
     };
   }
