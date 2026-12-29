@@ -61,8 +61,8 @@ describe('rear lanes round a fixed block', () => {
     }
   });
 
-  it('covers the block with lanes and lot land, with no gap, no overlap and nothing in the fixed block, at any size and turn', () => {
-    fc.assert(fc.property(fc.integer({ min: 90, max: 170 }), fc.integer({ min: 60, max: 130 }), fc.integer({ min: 30, max: 70 }), fc.integer({ min: 25, max: 60 }), fc.integer({ min: 0, max: 40 }), fc.integer({ min: 0, max: 30 }), fc.double({ min: 0, max: Math.PI / 2, noNaN: true }), (w, h, pw, ph, x, y, turn) => {
+  it('covers the block with lanes and lot land, with no gap, no overlap and nothing in the fixed block, at any size and turn', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 90, max: 170 }), fc.integer({ min: 60, max: 130 }), fc.integer({ min: 30, max: 70 }), fc.integer({ min: 25, max: 60 }), fc.integer({ min: 0, max: 40 }), fc.integer({ min: 0, max: 30 }), fc.double({ min: 0, max: Math.PI / 2, noNaN: true }), (w, h, pw, ph, x, y, turn) => {
       const x0 = Math.min(x, w - pw), y0 = Math.min(y, h - ph), s = site(w, h, rect(x0, y0, x0 + pw, y0 + ph), turn), again = lay(s);
       for (const [i, { block, lanes }] of lay(s).entries()) {
         const strips = lanes.map((l) => l.strip), rest = difference([block], lanes.flatMap((l) => l.band));

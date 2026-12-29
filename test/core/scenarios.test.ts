@@ -33,9 +33,9 @@ describe('comparing scenarios', () => {
     const a = freshDoc(), other = { ...a, zoningId: 'other' }, site = { ...a, boundary: [{ x: 0, y: 0 }, { x: 9, y: 0 }, { x: 9, y: 9 }] };
     expect([a, other, site].map((d) => basisNote(basisOf(d), basisOf(a)))).toEqual([null, 'Different rules', 'Different site']);
   });
-  it('always leaves one unbeaten, is never mutual, and carries through', () => {
+  it('always leaves one unbeaten, is never mutual, and carries through', async () => {
     const one = fc.record({ units: fc.integer({ min: 0, max: 4 }), road: fc.integer({ min: 0, max: 4 }) });
-    fc.assert(fc.property(fc.array(one, { minLength: 1, maxLength: 7 }), (m) => {
+    await fc.assert(fc.property(fc.array(one, { minLength: 1, maxLength: 7 }), (m) => {
       const b = beaten(m);
       expect(b.some((x) => !x.length)).toBe(true);
       b.forEach((x, i) => x.forEach((j) => { expect(b[j]).not.toContain(i); for (const k of b[j]!) expect(x).toContain(k); }));

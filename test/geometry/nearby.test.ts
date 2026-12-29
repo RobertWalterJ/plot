@@ -14,14 +14,14 @@ const plate = (): Polygon[] => difference([rect(0, 0, 600, 400)], [
 
 describe('the part of a large shape near a box', () => {
   const polys = plate(), at = fc.record({ x: fc.double({ min: -30, max: 630, noNaN: true }), y: fc.double({ min: -30, max: 430, noNaN: true }) });
-  it('holds the same points', () => {
-    fc.assert(fc.property(at, (p) => {
+  it('holds the same points', async () => {
+    await fc.assert(fc.property(at, (p) => {
       const near = nearby(polys, { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y });
       expect(near.some((q) => pointInPolygon(p, q))).toBe(polys.some((q) => pointInPolygon(p, q)));
     }), { numRuns: 2000 });
   });
-  it('overlaps a shape in the box by the same area', () => {
-    fc.assert(fc.property(at, fc.double({ min: 1, max: 60, noNaN: true }), fc.double({ min: 1, max: 60, noNaN: true }), (p, w, h) => {
+  it('overlaps a shape in the box by the same area', async () => {
+    await fc.assert(fc.property(at, fc.double({ min: 1, max: 60, noNaN: true }), fc.double({ min: 1, max: 60, noNaN: true }), (p, w, h) => {
       const lot = rect(p.x, p.y, p.x + w, p.y + h);
       expect(area(intersection([lot], nearby(polys, bounds(lot.outer))))).toBeCloseTo(area(intersection([lot], polys)), 5);
     }), { numRuns: 300 });

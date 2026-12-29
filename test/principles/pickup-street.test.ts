@@ -69,9 +69,9 @@ describe('pickup and drop-off on the street', () => {
     const p = apartmentBlock(input(make(160, 90), 160))!;
     p.buildings.forEach((b) => { const front = Math.min(...b.polygon.outer.map((v) => v.y)); if (front < 25) expect(p.doors.some((d) => !d.shop && Math.abs(d.at.y - front) < 0.01 && d.out.y < 0)).toBe(true); });
   });
-  it('stands clear of everything on any lot', () => {
+  it('stands clear of everything on any lot', async () => {
     let street = 0;
-    fc.assert(fc.property(fc.record({ w: fc.double({ min: 60, max: 190, noNaN: true }), d: fc.double({ min: 50, max: 110, noNaN: true }), lean: fc.double({ min: -6, max: 6, noNaN: true }), turn: fc.double({ min: 0, max: 6.2, noNaN: true }), homes: fc.integer({ min: 50, max: 300 }), under: fc.boolean(), toronto: fc.boolean() }), (a) => {
+    await fc.assert(fc.property(fc.record({ w: fc.double({ min: 60, max: 190, noNaN: true }), d: fc.double({ min: 50, max: 110, noNaN: true }), lean: fc.double({ min: -6, max: 6, noNaN: true }), turn: fc.double({ min: 0, max: 6.2, noNaN: true }), homes: fc.integer({ min: 50, max: 300 }), under: fc.boolean(), toronto: fc.boolean() }), (a) => {
       const g = make(a.w, a.d, a), p = apartmentBlock(input(g, a.homes, { pickup: { toronto: a.toronto }, below: a.under ? garageParams() : null }));
       if (p && sound(g, p)) street++;
     }), { numRuns: 50 });

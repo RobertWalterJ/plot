@@ -16,9 +16,9 @@ describe('density step from a centre', () => {
   it('is the even mix with no step', () => {
     for (const m of stepMix(TYPES, [1, 2, 7], 0)) { expect(m.detached).toBeCloseTo(0.6, 9); expect(m.town).toBeCloseTo(0.1, 9); }
   });
-  it('keeps the shares of the whole site for any mix, land and step', () => {
+  it('keeps the shares of the whole site for any mix, land and step', async () => {
     const n = fc.integer({ min: 1, max: 100 });
-    fc.assert(fc.property(fc.tuple(n, n, n), fc.tuple(n, n, n), fc.integer({ min: 0, max: 10 }), (shares, areas, s) => {
+    await fc.assert(fc.property(fc.tuple(n, n, n), fc.tuple(n, n, n), fc.integer({ min: 0, max: 10 }), (shares, areas, s) => {
       const types = TYPES.map((t, i) => ({ ...t, share: shares[i]! })), all = shares[0] + shares[1] + shares[2], mixes = stepMix(types, areas, s / 10), h = mixes.map((m, i) => homes(m, areas[i]!, types)), total = h.reduce((a, b) => a + b, 0);
       mixes.forEach((m) => expect(Object.values(m).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6));
       types.forEach((t) => expect(Math.abs(mixes.reduce((a, m, i) => a + m[t.id]! * h[i]!, 0) / total - t.share / all)).toBeLessThan(0.005));

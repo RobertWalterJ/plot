@@ -154,8 +154,8 @@ describe('houses on lots', () => {
     expect(apart).toEqual([]);
   });
 
-  it('places a semi-detached house as one building where the lots differ or fan out', () => {
-    fc.assert(fc.property(fc.double({ min: 8, max: 14, noNaN: true }), fc.double({ min: 8, max: 14, noNaN: true }), fc.double({ min: 0, max: 8, noNaN: true }), fc.double({ min: 30, max: 40, noNaN: true }), (w1, w2, spread, d) => {
+  it('places a semi-detached house as one building where the lots differ or fan out', async () => {
+    await fc.assert(fc.property(fc.double({ min: 8, max: 14, noNaN: true }), fc.double({ min: 8, max: 14, noNaN: true }), fc.double({ min: 0, max: 8, noNaN: true }), fc.double({ min: 30, max: 40, noNaN: true }), (w1, w2, spread, d) => {
       const fan = lot('b', w1, w2, d, { kind: 'semi-detached', left: 'shared' });
       // The far side fans out; the shared wall stays where it is.
       const out = (q: Pt) => (q.x > w1 + 1 ? pt(q.x + (spread * q.y) / d, q.y) : q);

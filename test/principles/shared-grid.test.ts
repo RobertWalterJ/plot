@@ -46,8 +46,8 @@ describe('a grid shared by both sides of a main street', () => {
   it('is not offered where the main street bends too much for one grid', () => {
     expect(sharedGrids(between(328, 20, 20, { spine: { id: 'm', shape: [pt(60, 0), pt(120, 160), pt(60, 328)], width: 20 } }))).toEqual([]);
   });
-  it('gives the same streets each time, inside the site and clear of fixed blocks, whatever the size', () => {
-    fc.assert(fc.property(fc.integer({ min: 150, max: 520 }), fc.integer({ min: 0, max: 60 }), fc.integer({ min: 40, max: 160 }), (h, dx, tall) => {
+  it('gives the same streets each time, inside the site and clear of fixed blocks, whatever the size', async () => {
+    await fc.assert(fc.property(fc.integer({ min: 150, max: 520 }), fc.integer({ min: 0, max: 60 }), fc.integer({ min: 40, max: 160 }), (h, dx, tall) => {
       const block = box(135 + dx / 4, 40, 200, 40 + Math.min(tall, h - 90)), q = between(h, 20, 20, { blocks: [block] }), a = sharedGrids(q);
       expect(sharedGrids(q)).toEqual(a);
       for (const g of a) for (const l of g.centrelines) {
