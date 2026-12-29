@@ -37,7 +37,7 @@ Updated 2026-12-29. The register says what is wrong or missing today. The roadma
 | C20 | A housing block beside a park gets no path into it. The walk is measured by the street from the middle of the block, so homes touching a park can count as too far from one | Open. Propose a path where a housing block shares a side with a park, in E3 |
 | C21 | Two fixed blocks could lie over each other, and a block drawn round a fixed one took its land, with nothing said. The totals still balanced | Fixed 2026-12-29 (SPEC 26.14). Overlaps, gaps and land outside the site are named on Check. Drawing round a block is refused. Nothing is mended |
 | C22 | A redesign was joined to the plan if the total area agreed, so an overlap and a gap of one size passed | Fixed 2026-12-29 (SPEC 26.14). Each place is checked |
-| C23 | **The plan depends on where the site is and which corner its outline starts from.** On an invented 32 ha site, moving everything gave 499 to 510 lots with nothing else changed. On another, moving it 100 m left 0.47 ha with no lot where there was none | Open, G0-B. A deficiency to remove, not a margin to accept. Until then it says how much of a difference between two plans means nothing |
+| C23 | **The plan depends on where the site is and which corner its outline starts from.** On an invented 32 ha site of 485 lots, moving everything gave 479 to 512 with nothing else changed, and moving it 1 mm gave 497. Settling the even choice at rounded corners narrowed that to 499 to 510, but cost plans elsewhere (SPEC 26.12). On another, moving it 100 m left 0.47 ha with no lot where there was none | Open, G0-B. A deficiency to remove, not a margin to accept. Until then it says how much of a difference between two plans means nothing |
 | C28 | A home can face a road outside with no rear lane behind it, which the plan's own rule forbids. It depends on where a block face ends on a rounded corner, which is an even choice | Open, G0-B. Not on the test sites as they stand. Moving one of them 10 m brings it out, and Chrome showed it before 2026-12-29 |
 | C24 | A changed rule or preference lays out a chosen design again, where it should keep the design and list what it no longer meets | Open, G0-B (SPEC 26.9). One evaluator, on the finished plan as it is stored now, with no second plan model |
 | C25 | A redesign is offered when it reduces the leftover piece it was asked about. The whole block and what is asked of it should decide | Open, G0-B. Held back until C23 is measured |
@@ -126,7 +126,7 @@ Nothing agreed earlier has been dropped. **Blocker** means the experimental rele
 | Interface and workflow | Usable, dense | A3 | Quality |
 | CAD and GIS exchange | Written, not opened in other programs here | A4 | Blocker in part |
 | Speed | One to two minutes for a large first layout | A5 | Quality |
-| Same result in every browser | Same on eight of nine test sites (C11) | The last tie; checks in the real browsers | Quality |
+| Same result in every browser | Same on 24 layouts in the engines of Chrome and Safari, and on 8 in Firefox's (C11) | Checks in Safari and Firefox themselves | Quality |
 | Design that follows the programme | Beside each arrangement of a block (SPEC 26.8) | E3 | Quality |
 | Make-up of street blocks | On request (E2) | E3 | Quality |
 | Layout and capacity of large blocks | Townhouses part by part (P7) | E4, rest | Quality |

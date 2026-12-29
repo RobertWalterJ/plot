@@ -2243,7 +2243,7 @@ A fixed outline is one decision and a settled place is another. A block for one 
 - Near-equal scores count as equal (`steady`, in `src/geometry`), and the order the choices were made in decides. Only within a millionth (a thousandth of a millimetre for a length). A step of 1 cm reordered choices that really differ: it cost a lot on the sample suburb and left land with no use on the 10 ha site, so it was not kept.
 - The order of the housing mix is still decided by the exact figure: counting near-equal shares as equal left two reference sites with lots that fail or land with no use, so it was not kept.
 - `test/core/same-math.test.ts` holds the figures to the last digit, and fails if layout code uses a function whose last digit is left to the engine.
-- @@ENGINES@@
+- **Tested 2026-12-29:** 24 layouts in Node 22, Chromium and JavaScriptCore on Linux (Safari's engine), and 8 of them in SpiderMonkey 115 on Linux (Firefox's engine), give the same lot corners to the last digit. Safari and Firefox themselves have not been run.
 - **A correction.** This section said until 2026-12-29 that Chrome and Safari differed on one site in nine. The runs compared Node with a browser engine.
 
 **The same everywhere is not the same as right.** Some choices are still even, and rounding still makes them. It now makes them alike in every engine. The one found so far is where a block face ends on a rounded corner: points along an even curve turn by the same angle, so none is the sharpest (`blockFaces`). A rule for it, the first point or the middle one, was tried on 2026-12-29 and **not kept**:
@@ -2254,7 +2254,7 @@ A fixed outline is one decision and a settled place is another. A block for one 
 | A site with roads outside that homes may face | Every such home has its lane | One home has no lane, against the plan's own rule |
 | Large site, grid: lots at one depth | 74.9% | 73.9%, under the least allowed |
 
-Neither column is known to be the better plan. The home without a lane is a fault of the layout that either answer can bring out: the app showed it in Chrome before the functions were shared. Both belong to G0-B (roadmap, C23 and C28), with the plan that changes when the site is moved.
+The rule did help in one way: on a 32 ha site moved about without other change, it narrowed the spread from 479 to 512 lots to 499 to 510. Neither column is known to be the better plan. The home without a lane is a fault of the layout that either answer can bring out: the app showed it in Chrome before the functions were shared. Both belong to G0-B (roadmap, C23 and C28), with the plan that changes when the site is moved.
 
 ### 26.13 One request, and experiments that say what they tested
 - The app, the tests, a redesign and the reference plans build the request for streets and lots in one place (`roadsAsked` and `fabricAsked`, `src/app/subdivide.ts`). Before, the tests built their own and could differ from the app.
