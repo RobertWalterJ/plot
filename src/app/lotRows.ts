@@ -1,5 +1,5 @@
 /** A row of lots taken together (SPEC 24.5): which lots stand beside one another, and how to divide the row for a type and a number of lots. */
-import { bounds, type Pt } from '../geometry/index.ts';
+import { bounds, type Pt, type Ring } from '../geometry/index.ts';
 import { besidePairs, editable } from '../generators/lots/hand.ts';
 import type { Lot } from '../generators/lots/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
@@ -49,10 +49,10 @@ export function rowOf(f: Pick<FabricResult, 'lots' | 'remnants'>, id: string): R
 }
 
 /** The street line of the row's lots and the leftover land taken in with them (m); 0 where they make no one row. */
-export function rowFront(doc: Doc, f: FabricResult | undefined, of: readonly PieceRef[]): number {
+export function rowFront(doc: Doc, f: FabricResult | undefined, of: readonly PieceRef[], street?: readonly (readonly [Pt, Pt])[], part?: Ring): number {
   if (!f || !of.length) return 0;
-  const all = cellsOfPlan(f, doc.handLots), cells = of.flatMap((r) => all.get('lot' in r ? r.lot : `piece-${r.piece}`) ?? []), land = cells.length === of.length ? stitch(cells.map((c) => ccw(c.ring))) : null;
-  const line = land && frontOfRow(land, of.flatMap((r) => ('lot' in r ? f.lots.find((l) => l.id === r.lot)?.lines ?? [] : [])).filter((x) => x.role === 'front').map((x): [Pt, Pt] => [x.a, x.b]));
+  const all = cellsOfPlan(f, doc.handLots), cells = of.flatMap((r) => all.get('lot' in r ? r.lot : `piece-${r.piece}`) ?? []), land = part ? ccw(part) : cells.length === of.length ? stitch(cells.map((c) => ccw(c.ring))) : null;
+  const line = land && frontOfRow(land, street ?? of.flatMap((r) => ('lot' in r ? f.lots.find((l) => l.id === r.lot)?.lines ?? [] : [])).filter((x) => x.role === 'front').map((x): [Pt, Pt] => [x.a, x.b]));
   return line ? lineLength(line) : 0;
 }
 
@@ -70,8 +70,8 @@ function groupsOf(n: number, least: number, most: number): number[] | null {
  * The best division of a row for a type: the asked number of lots, or the most that all meet their rules. Every division
  * is measured by the plan's own rules before it is offered. Null where none can be drawn.
  */
-export function planRow(doc: Doc, sub: { fabric?: FabricResult; roads?: RoadResult }, of: PieceRef[], typology: string, count?: number): RowPlan | null {
-  const t = doc.lotMix.typologies.find((x) => x.id === typology), front = rowFront(doc, sub.fabric, of);
+export function planRow(doc: Doc, sub: { fabric?: FabricResult; roads?: RoadResult }, of: PieceRef[], typology: string, count?: number, street?: [Pt, Pt][], part?: { land: Ring; rest: Ring[] }): RowPlan | null {
+  const t = doc.lotMix.typologies.find((x) => x.id === typology), front = rowFront(doc, sub.fabric, of, street, part?.land);
   if (!t || front <= 0) return null;
   const rules = loadCombined(defaultPresetIds(doc)), min = resolveIfApplicable(rules, 'lot.frontage.min', lotInputs(t))?.value ?? 0, aim = Math.max(min, t.targetFrontage ?? 0) || front / of.length;
   const semi = t.kind === 'semi-detached', town = t.kind !== 'detached' && !semi, least = semi ? 2 : t.unitsPerRow?.min ?? 1, most = semi ? 2 : town ? t.unitsPerRow?.max ?? Infinity : Infinity;
@@ -84,7 +84,7 @@ export function planRow(doc: Doc, sub: { fabric?: FabricResult; roads?: RoadResu
       const ends = rows.reduce((s, r) => s + Math.min(2, r), 0), width = (front - ends * wider) / n;
       if (width <= 0 || (!count && width < min - 1e-6)) continue;
       const widths = town ? rows.flatMap((r) => Array.from({ length: r }, (_, i) => width + (i === 0 || i === r - 1 ? wider : 0))) : Array.from({ length: n }, () => width);
-      let run = 0; const cuts = widths.slice(0, -1).map((w) => (run += w) / front), edit: RowPlan['edit'] = { kind: 'row-cut', of, cuts, typology, ...(rows.length ? { rows } : {}) };
+      let run = 0; const cuts = widths.slice(0, -1).map((w) => (run += w) / front), edit: RowPlan['edit'] = { kind: 'row-cut', of, cuts, typology, ...(rows.length ? { rows } : {}), ...(street ? { street } : {}), ...(part ? { part } : {}) };
       tries++;
       const p = previewLots(doc, sub, edit);
       if ('refused' in p) continue;

@@ -27,7 +27,8 @@ function laneLines(lanes: FabricResult['lanes'], streets: readonly MoveLine[], w
   })]);
 }
 
-export function movementOf(doc: MoveDoc, roads: Pick<RoadResult, 'roads'>, fabric: MoveFabric): MovementResult {
+/** The streets, lanes, walkways and paths of a plan, and where its homes join them. */
+export function networksOf(doc: MoveDoc, roads: Pick<RoadResult, 'roads'>, fabric: MoveFabric) {
   const main = new Set(mainLines(doc)), of = new Map(doc.streets.map((s) => [s.id, s]));
   const streets = roads.roads.map((r): MoveLine => { const s = of.get(r.id); return { id: r.id, kind: 'street', points: r.centreline, ...(s?.closures ? { closures: s.closures } : {}), ...(s && main.has(s.points) ? { main: true } : {}) }; });
   const lanes = laneLines(fabric.lanes, streets, new Map(roads.roads.map((r) => [r.id, r.width])));
@@ -37,8 +38,13 @@ export function movementOf(doc: MoveDoc, roads: Pick<RoadResult, 'roads'>, fabri
     ...fabric.massings.map((m) => ({ id: m.id, at: centroid(m.polygon.outer), units: m.units })),
     ...(fabric.placed ?? []).filter((b) => b.homes > 0).map((b) => ({ id: b.id, at: centroid(b.polygon.outer), units: b.homes })),
   ];
-  const streetIds = new Set(doc.streets.map((s) => s.id)), open = usable(doc.accessPoints).filter((p) => p.movement !== 'future-connection');
+  const streetIds = new Set(doc.streets.map((s) => s.id));
   const paths = fabric.network ? fabric.network.filter((l) => !streetIds.has(l.id)) : fabric.walkways.map((w) => ({ id: w.id, points: w.centreline, kind: 'walkway' as const }));
+  return { streets, lanes, paths, homes };
+}
+
+export function movementOf(doc: MoveDoc, roads: Pick<RoadResult, 'roads'>, fabric: MoveFabric): MovementResult {
+  const { streets, lanes, paths, homes } = networksOf(doc, roads, fabric), open = usable(doc.accessPoints).filter((p) => p.movement !== 'future-connection');
   return movement({ streets: [...streets, ...lanes], paths, homes, vehicles: vehicular(open), people: open });
 }
 

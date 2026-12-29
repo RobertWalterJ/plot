@@ -4,7 +4,7 @@
  * the change, the decisions it touches, what is likely to follow and what stays unknown. Nothing here changes the plan.
  */
 import { filletPolyline } from '../geometry/alignment.ts';
-import { bounds, centroid, closestOnSegment, difference, intersection, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
+import { bounds, centroid, closestOnSegment, difference, intersection, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, union, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { roadRank } from '../principles/mainStreets.ts';
 import { badMeetings } from '../principles/streetMeetings.ts';
@@ -19,13 +19,14 @@ import { defaultPresetIds, type Doc } from './docmodel.ts';
 import type { GradingRun } from './gradeRun.ts';
 import { noStreetLand, junctionAngle } from './pattern.ts';
 import { pondStanding } from './pondStanding.ts';
+import type { EdgeFinding } from './blockEdge.ts';
 import { className, loadCombined, roadClasses } from './rulesets.ts';
 import { streetLabel } from './streetFaults.ts';
 import type { Street } from './docmodel.ts';
 import { rowOfStreet, rowWidth, streetWidth } from './streetWidths.ts';
 import type { FabricResult } from './subdivide.ts';
 
-export type SuggestionKind = 'street-line' | 'pond-size' | 'street-class' | 'street-corner';
+export type SuggestionKind = 'street-line' | 'pond-size' | 'street-class' | 'street-corner' | 'block-edge';
 export type Choice = { kind: 'pick'; label: string; value: string; options: { value: string; label: string }[] } | { kind: 'number'; label: string; value: number; min: number; step: number; unit: string };
 export interface Suggestion {
   key: string; kind: SuggestionKind; title: string;
@@ -47,6 +48,8 @@ export interface SuggestionInput {
   grading?: GradingRun['result'] | undefined;
   /** Whether a loaded standard sets the grade limits. */
   gradeStandard: boolean;
+  /** Undecided land beside fixed blocks, worked out in the background; none until it is. */
+  edges?: readonly EdgeFinding[];
   /** What the person picked in place of Plot's own figure, by suggestion. */
   picks?: Readonly<Record<string, string | number>>;
 }
@@ -267,8 +270,66 @@ function pondsEnough({ doc, grading }: SuggestionInput): string[] {
 }
 
 /** Every finding with a change to offer, the ones already answered left out, and what came of those. */
+// ---- undecided land beside a fixed block ----
+
+/** A block's use as it reads before the word block. */
+const nameOf = (use: keyof typeof BLOCK_LABELS): string => (BLOCK_LABELS[use] ?? 'development').toLowerCase().replace(/^apartments$/, 'apartment');
+/** Smaller pieces that no row fits stay in the list of unresolved land alone (m2). */
+const WORTH = 500;
+function besideBlocks({ doc, roads, fabric, edges, picks }: SuggestionInput): Suggestion[] {
+  // A block people live, work or play on that no street meets: that comes before any use for the land round it.
+  const shut = new Set(doc.planned.filter((b) => b.keep && !['stormwater', 'future', 'undecided'].includes(b.use) && !!roads.row.length && !meets(polygon([...b.ring]), roads.row)).map((b) => b.id));
+  const made = (edges ?? []).flatMap((e): Suggestion[] => {
+    const b = doc.planned.find((x) => x.id === e.block), left = fabric.remnants[e.piece]; if (!b || !left || Math.abs(polygonArea(left.polygon) - e.area) > 1) return [];
+    const name = nameOf(b.use), c = centroid(e.polygon.outer), t = e.row && doc.lotMix.typologies.find((x) => x.id === e.row!.typology), d1 = (v: number) => v.toFixed(1);
+    const base = {
+      key: `block-edge:${b.id}:${Math.round(c.x / 10)}:${Math.round(c.y / 10)}`, kind: 'block-edge' as const, at: e.polygon.outer, show: [{ label: 'Undecided land', ring: e.polygon.outer }],
+      gauge: { label: 'Undecided land beside the block', value: e.area, unit: m2 },
+      evidence: [`The land is up to ${d1(e.across)} m across.`, ...(e.least ? [`Lots in this plan are at least about ${d1(e.least)} m deep.`] : []), ...(e.deep !== null ? [`From the street, through the ${some(e.lots.length, 'lot')} in front, to the block is about ${d1(e.deep)} m.`] : []), `${some(e.tried, 'division')} tried: back to the block's edge and facing each street it meets, for every type of home in the mix.`],
+    };
+    const enclosed = shut.has(b.id);
+    if (e.row && e.hand && t && !enclosed) return [{
+      ...base, title: `Lots can reach the ${name} block`, problem: `${n0(e.area)} ${m2} beside the fixed ${name} block has no use. A row cut to the block's edge would use it.`,
+      assumes: ['The block and the streets stay where they are.'], change: `Divide this land again as ${some(e.row.now, 'lot')} for ${(t.label ?? t.id).toLowerCase()} homes, about ${d1(e.row.plan.width)} m wide${e.row.turned ? ', turned to face the other street' : ''}. All meet their rules.`,
+      patch: { handLots: e.hand }, affects: e.row.was ? [`${some(e.row.was, 'lot')} there now would be divided again.`] : [], expect: [`Homes on this land go from ${e.row.was} to ${e.row.now}.`, ...(e.row.plan.edit.part ? ['The rest of the piece stays undecided.'] : [])], unsure: ['Grading and servicing are checked again after the change.'],
+    }];
+    const opens = enclosed && meets(e.polygon, roads.row);
+    if (enclosed ? !opens : e.area < WORTH) return [];
+    const whole = union([polygon([...b.ring]), ...offset([e.polygon], SEAM)]), one = whole.length === 1 && !whole[0]!.holes.length ? difference(whole, difference(offset([e.polygon], SEAM), [e.polygon, polygon([...b.ring])])) : [], ring = one.length === 1 && !one[0]!.holes.length ? one[0]!.outer : null;
+    const key = base.key, pick = picks?.[key] === 'join' && ring ? 'join' : 'leave', had = polygonArea(polygon([...b.ring])), item = doc.brief.find((x) => x.id === b.item), wants = e.least !== null && e.least > e.across ? e.least - e.across : null;
+    return [{
+      ...base, title: enclosed ? `The ${name} block meets no street` : `No row fits beside the ${name} block`, problem: enclosed ? `The fixed ${name} block has no street frontage, so nothing can enter it. ${n0(e.area)} ${m2} of undecided land lies between it and a street.` : `${n0(e.area)} ${m2} beside the fixed ${name} block has no use, and no row of this plan's homes fits it.`, assumes: ['The block, the streets and the lanes stay where they are.'],
+      change: pick === 'join' ? `Add this land to the ${name} block.` : enclosed ? 'Leave it undecided. Move the block or the street so that they meet, or add this land to the block.' : `Leave it undecided. ${wants ? `A row as deep as this plan's would need about ${d1(wants)} m more: move the street or lane, or place the block nearer to it.` : 'Another shape for the block, or another place for the street or lane beside it, would free it.'}`,
+      patch: pick === 'join' ? { planned: doc.planned.map((x) => (x === b ? { ...x, ring: ring! } : x)), ...(item?.count === 1 && item.area ? { brief: doc.brief.map((x) => (x === item ? { ...x, area: Math.round(had + e.area) } : x)) } : {}) } : null,
+      affects: pick === 'join' ? ['The block is fixed. This changes the shape you fixed.'] : [], expect: pick === 'join' ? [`The block goes from ${n0(had)} to ${n0(had + e.area)} ${m2}.`] : ['Nothing changes. The land stays in the list of unresolved land.'],
+      unsure: ['A type of home with shallower lots than the mix has now was not tried.'],
+      ...(ring ? { choice: { kind: 'pick' as const, label: 'What to do', value: pick, options: [{ value: 'leave', label: 'Leave it undecided' }, { value: 'join', label: `Add it to the ${name} block` }] } } : {}),
+    }];
+  });
+  // Said once the land beside the blocks has been looked at, so an entry is not swapped for another while it is read.
+  if (edges) for (const b of doc.planned) if (shut.has(b.id) && !edges.some((e) => e.block === b.id && meets(e.polygon, roads.row))) {
+    const name = nameOf(b.use);
+    made.push({
+      key: `block-street:${b.id}`, kind: 'block-edge', at: [...b.ring], show: [{ label: 'Block with no street', ring: [...b.ring] }], title: `The ${name} block meets no street`, problem: `The fixed ${name} block has no street frontage, so nothing can enter it.`,
+      evidence: ['No part of its outline lies on a street line.'], assumes: ['The block and the streets stay where they are.'], change: 'Move the block or a street so that they meet.', patch: null, affects: [], expect: ['Nothing changes until one of them is moved.'], unsure: [],
+      gauge: { label: 'Street frontage of the block', value: 0, unit: 'm' },
+    });
+  }
+  const own = made.filter((s, i) => made.findIndex((x) => x.key === s.key) === i), size = (s: Suggestion) => s.gauge.value ?? 0;
+  // The largest conflicts are listed here; the others are in the list of unresolved land, where every piece is.
+  const least = own.filter((s) => /^No row/.test(s.title)).map(size).sort((a, b) => b - a)[LISTED - 1] ?? 0;
+  return own.filter((s) => !/^No row/.test(s.title) || size(s) >= least);
+}
+/** How many places where no row fits are listed as suggestions. */
+const LISTED = 3;
+/** Whether land lies along a street. A drawn block may stand a little off the street line, and a touch at a corner lets nothing in: drawing tolerances (m). */
+const OFF_LINE = 1.5, ENTRY = 3;
+const meets = (p: Polygon, row: readonly Polygon[]): boolean => totalArea(intersection(offset([p], OFF_LINE), [...row])) / OFF_LINE > ENTRY;
+/** How far a piece is grown to close the drawing gap between it and the block (m). */
+const SEAM = 0.05;
+
 export function suggestionsFor(input: SuggestionInput): { open: Suggestion[]; refused: Suggestion[]; results: { answer: Answer; now: number }[]; enough: string[] } {
-  const all = [...smallPonds(input), ...steepStreets(input), ...busyStreets(input), ...blockedCorners(input)], by = new Map(input.doc.answers.map((a) => [a.key, a]));
+  const all = [...smallPonds(input), ...steepStreets(input), ...busyStreets(input), ...blockedCorners(input), ...besideBlocks(input)], by = new Map(input.doc.answers.map((a) => [a.key, a]));
   const no = (s: Suggestion) => { const a = by.get(s.key); return a?.said === 'refused' && s.gauge.value <= a.was.value * (1 + WORSE); };
   return { open: all.filter((s) => !no(s)), refused: all.filter(no), results: input.doc.answers.filter((a) => a.said === 'taken').map((answer) => ({ answer, now: all.find((s) => s.key === answer.key)?.gauge.value ?? 0 })), enough: pondsEnough(input) };
 }

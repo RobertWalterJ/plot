@@ -73,7 +73,7 @@ export type LotEdit =
   | { kind: 'remove'; of: PieceRef; into?: PieceRef }
   | { kind: 'retype'; of: PieceRef; typology: string }
   | { kind: 'line'; of: PieceRef; with: PieceRef; from: Pt; to: Pt }
-  | { kind: 'row-cut'; of: PieceRef[]; /** Where the side lines meet the street, as shares of its length. */ cuts: number[]; typology: string; /** How many lots stand attached together, along the row. */ rows?: number[] }
+  | { kind: 'row-cut'; of: PieceRef[]; /** Where the side lines meet the street, as shares of its length. */ cuts: number[]; typology: string; /** How many lots stand attached together, along the row. */ rows?: number[]; /** The street line to face, where the row is turned to another street than its lots face now. */ street?: [Pt, Pt][]; /** Divide only this part of the land. The rest stays with no lot on it. */ part?: { land: Ring; rest: Ring[] } }
   | { kind: 'row-depth'; of: PieceRef[]; depth: number }
   | { kind: 'node'; at: Pt; to: Pt; /** The place on a line where this edit puts a new corner. */ fresh?: true }
   | { kind: 'drop'; at: Pt };
@@ -138,7 +138,7 @@ export function editLots(plan: Plan, hand: HandLots, edit: LotEdit, newId: () =>
     const cs = edit.of.map(get);
     if (cs.some((c) => !c)) return missing;
     const row = cs as Cell[], ids = new Set(row.map((c) => c.id)), lots = edit.of.flatMap((r) => ('lot' in r ? [lotOf(r.lot)!] : [])), streetLots = lots.some((l) => !l.corner) ? lots.filter((l) => !l.corner) : lots, fronts = streetLots.flatMap((l) => l.lines.filter((x) => x.role === 'front').map((x): [Pt, Pt] => [x.a, x.b]));
-    if (edit.kind === 'row-cut') { made = cutRow(row, fronts, edit.cuts, edit.typology, edit.rows); used = row.map((c) => c.id); }
+    if (edit.kind === 'row-cut') { made = cutRow(edit.part ? [{ id: 'part', ring: edit.part.land, typology: null }] : row, edit.street ?? fronts, edit.cuts, edit.typology, edit.rows); if (edit.part && !refused(made)) made = { ...made, cells: [...made.cells, ...edit.part.rest.map((ring, k): Cell => ({ id: `rest-${k}`, ring, typology: null }))] }; used = row.map((c) => c.id); }
     else {
       const rear = lots.flatMap((l) => l.lines.filter((x) => x.role === 'rear')), onRear = (p: Pt) => rear.some((x) => closestOnSegment(p, x.a, x.b).dist <= SAME_PLACE);
       const behind = [...all.values()].filter((c) => !ids.has(c.id) && row.some((m) => { const line = nearRings(m.ring, c.ring) ? sharedLine(cellPolygon(m).outer, cellPolygon(c).outer) : null; return !!line && line.slice(1).some((q, i) => onRear({ x: (q.x + line[i]!.x) / 2, y: (q.y + line[i]!.y) / 2 })); }));

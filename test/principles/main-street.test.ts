@@ -100,3 +100,22 @@ describe('a block that runs out to a point at the junction', () => {
     expect(Math.abs(faults.overlap)).toBeLessThan(0.01);
   });
 });
+
+describe('a street side that bends', () => {
+  // An invented block 120 m long, its street side set back 3 m past a short piece that lies nearer the street.
+  const bent = (short: number) => polygon([pt(0, 13), pt(120 - short - 6, 13), pt(120 - short, 10), pt(120, 10), pt(120, 10 + DEPTH + 30), pt(0, 10 + DEPTH + 30)]);
+  const on = (short: number) => mainStreetOn(bent(short), [{ points: [pt(-100, 0), pt(220, 0)], width: 24 }], [pt(0, 0)], P);
+  it('is not laid out from its one short straight piece', () => expect(on(9)).toBeNull());
+  it('is laid out where the straight piece is most of it', () => expect(on(90)!.buildings.length).toBeGreaterThan(3));
+});
+
+describe('a block that touches a wider street round its corner', () => {
+  // An invented block 140 m along one street, cut across at the corner where it comes near a wider one for 9 m.
+  const block = polygon([pt(9, 10), pt(140, 10), pt(140, 10 + DEPTH + 30), pt(15, 10 + DEPTH + 30), pt(15, 25), pt(0, 19), pt(0, 10)]);
+  it('fronts the street it lies along', () => {
+    const plan = mainStreetOn(block, [{ points: [pt(-100, 0), pt(240, 0)], width: 20 }, { points: [pt(-15, -100), pt(-15, 200)], width: 30 }], [pt(0, 0)], P)!;
+    expect(plan.buildings.length).toBeGreaterThan(3);
+    const ys = plan.buildings.flatMap((b) => (b as unknown as { polygon: { outer: { x: number; y: number }[] } }).polygon.outer.map((p) => p.x));
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(80);
+  });
+});

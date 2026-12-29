@@ -2085,7 +2085,7 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - **Streets drawn from the block.** Beside the usual candidates, cross streets and parallel streets are tried against the block, and one lane and one row of lots off it (`SharedGridInput.from`). On open land a street along each side of the block is tried as the starting line.
 - **What wins.** The layout without the wishes stands unless another meets more of them in full. Among those, the usual score decides. Where none does, Plot says how many can be met, how many street plans it tried, and what is left to change. Fixed streets and blocks never move for a wish.
 - **Candidates that come out the same are read once.**
-- Not yet: housing type and lot depth as inputs to the candidates; rows set out from a block's edge; wishes for pedestrian links.
+- Not yet: housing type and lot depth as inputs to the candidates; wishes for pedestrian links.
 
 ### 25.2 Street corners
 - Where two streets end on each other, their outer street lines run on until they meet, each at its own width. Before, the corner was filled to the narrower street only.
@@ -2098,3 +2098,28 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - Grading and stormwater figures from before the last change are marked *Not current* until new ones arrive, or if the new run fails.
 - **Each alternative says whether it did what it set out to do** (`outcomeOf`): achieved, not achieved, went the other way, or not known, with the figure before and after.
 
+### 25.4 Lots cut to the edge of a fixed block
+- **The land is cut again with the street and the block both in mind** (`src/app/blockEdge.ts`). For each piece of undecided land beside a fixed block, the row in front of it is divided again back to the block's edge. The piece, and each arm of it where it goes round a corner of the block, is also divided on its own, facing each street it meets. Every type of home in the mix is tried.
+- **Meeting the rules is not enough.** A lot can pass every rule and be long, shallow or wide only to use up a strip. New lots stay within the depths the plan's own lots have, near the width usual for their type, and never leave fewer homes than before.
+- **What fits is a suggestion**, taken up as an ordinary edit of lots by hand. Nothing is moved, and no use is given to land.
+- **What does not fit is said as a conflict** for the three largest pieces of 500 m2 and more (every piece is in the list of unresolved land): how wide the land is, how deep this plan's lots are, how many divisions were tried and how much more depth a row would need. The default is to leave the land undecided. Adding it to the block is offered as a choice and is never the default.
+- **A fixed block that no street meets comes first.** Homes, shops, schools and parks need a way in, so this is said before any use for the land round the block, and no lots are offered that would shut it in. Ponds are left out of this.
+- It runs in a worker once the lots are finished.
+- Not yet: moving a lane or street to give a strip its depth; a type of home the mix does not have.
+
+### 25.5 Getting to places
+- **Every park, school, civic, shops and mixed-use block is read along the network** (`src/app/destinations.ts`), on foot and by vehicle apart. A walkway carries no vehicles, and a closure may stop one and not the other.
+- For each: homes with a route and without, the mean and longest route, and homes that are near in a straight line and not by the route. A place no street, walkway or path touches is reported.
+- **A route over land kept clear by somebody else's rule, or still to be studied, is counted apart** as open only if the crossing is allowed. It stays so until the person changes the standing of that land.
+- Listed under Movement in Check. Distances and routes only.
+
+### 25.6 The front of a mixed-use block
+- Buildings on a mixed-use block stand in one straight row to its street. The front was the widest street the block touched. A large block that only met a wide street round its corner was drawn with a single unit there and the rest left as parking.
+- **The front is now a street the block lies along** for at least a quarter of its longest street side. The widest of those is taken.
+- Where that side bends so much that no straight piece is half of it, the block is shown without a layout, its homes are not counted, and a note says why.
+- Not yet: rows along a bending street, or a layout for a block with room for more than one row.
+
+### 25.7 Square ends of blocks
+- A block is shared between its streets along the bisector of each corner. Where a short street meets a long one that leaves lots cut at a slant, even on a square block. Such lots can pass every rule.
+- **Two or more slanted lots on a single row now make Plot try the ordinary division** (`squarer` in `src/generators/lots/index.ts`). It applies where the short street stops at land that is not a street, such as the site line. A block with streets all round and two rows back to back keeps its usual ends, as squaring those left pieces no lot could use. The lots all face the long street and the corner lot flanks the short one. It is taken where it leaves no slanted lot and no more land over, and gives up no more than three quarters of a lot for each slanted lot it removes. That share is a search setting, not a standard.
+- Not yet: turning the end lots to the short street at an even depth, which may save some of the lots given up; slanted ends on blocks with two rows.

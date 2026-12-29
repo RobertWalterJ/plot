@@ -2286,6 +2286,43 @@ try {
     await ctx.close();
   }
 
+  // SPEC 25.4 and 25.5: land left beside a fixed block is cut again or its conflict stated, and routes to each place are listed.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });
+    await ctx.addInitScript(() => { const raw = sessionStorage.getItem('e2e-next'); if (raw) { localStorage.setItem('plot:project', raw); sessionStorage.removeItem('e2e-next'); } });
+    const pg = await ctx.newPage(); await guardNetwork(pg, {});
+    const errs = []; pg.on('pageerror', (e) => errs.push(String(e)));
+    await pg.goto(url); await pg.waitForSelector('[data-testid="canvas"] canvas');
+    const settled = async () => { await pg.waitForTimeout(500); await pg.waitForFunction(() => { const e = document.querySelector('[data-testid="results-strip"]'); return e?.getAttribute('data-stale') === '0' && e?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 60000 }); await pg.waitForTimeout(300); };
+    const saved = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project')).doc);
+    await pg.getByTestId('empty-sample').click(); await settled();
+    const base = await pg.evaluate(() => localStorage.getItem('plot:project'));
+    const box = (x0, y0, x1, y1) => [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }];
+    const open = async (use, ring) => {
+      await pg.evaluate(([base, boundary, use, ring]) => {
+        const p = JSON.parse(base), line = (id, a, b) => ({ id, points: [{ x: a[0], y: a[1] }, { x: b[0], y: b[1] }], roadClass: 'local' });
+        delete p.results;
+        p.doc = { ...p.doc, boundary, handLots: [], openSpace: [], accessPoints: [], suggested: [], streets: [line('m0', [10, 0], [10, 240]), line('m1', [210, 0], [210, 240]), line('s0', [10, 60], [210, 60]), line('s1', [10, 180], [210, 180])], planned: [{ id: 'p', item: 'i', use, keep: true, ring }], brief: [{ id: 'i', use, count: 1, area: 4000 }] };
+        sessionStorage.setItem('e2e-next', JSON.stringify(p));
+      }, [base, box(0, 0, 220, 240), use, ring]);
+      await pg.reload(); await pg.waitForSelector('[data-testid="canvas"] canvas'); await settled(); await pg.getByTestId('step-4').click();
+    };
+    const row = pg.locator('[data-testid="suggestion"][data-kind="block-edge"]').first();
+    await open('apartment', box(60, 80, 150, 130)); await row.waitFor({ timeout: 30000 }); check(/meets no street/.test(await row.innerText()), 'a fixed block that no street meets is named first');
+    await row.getByTestId('suggestion-open').click();
+    const said = await pg.getByTestId('suggestion-change').innerText();
+    check(/^Leave it undecided/.test(said) && (await pg.getByTestId('suggestion-take').count()) === 0, `the land that cuts it off is left undecided unless the person says otherwise (${said})`);
+    await pg.getByTestId('suggestion-pick').selectOption('join');
+    check(/shape you fixed/.test(await row.innerText()) && (await saved()).planned[0].ring.length === 4, 'adding it to the block is a choice, and says it changes what was fixed');
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/block-edge.png` });
+    await open('park', box(60, 80, 150, 130)); await pg.getByTestId('movement-open').click();
+    const places = pg.getByTestId('destination-list'); await places.waitFor({ timeout: 20000 });
+    check(/Park: .*on foot.*by vehicle|Park: no street/.test(await places.innerText()), `each place says how homes reach it (${(await places.innerText()).replace(/\s+/g, ' ')})`);
+    if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/destinations.png` });
+    check(errs.length === 0, `no page errors beside fixed blocks ${errs.join(' | ')}`);
+    await ctx.close();
+  }
+
   // Phase 17: a park is planted in the first layout and graded with the site.
   {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', deviceScaleFactor: 1 });

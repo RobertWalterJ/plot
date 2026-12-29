@@ -247,6 +247,8 @@ export interface BesideStreet {
   curb?: { boulevard: number; arterial: boolean | null };
 }
 
+/** A block fronts a street it lies along for at least this share of its longest street side: a search setting. */
+const FRONT_SHARE = 0.25;
 /**
  * Lay a block out on the widest street beside it. The front steps down from the site entry nearest the block, so blocks
  * facing each other across the street match. Null where no street passes the block.
@@ -255,8 +257,13 @@ export function mainStreetOn(block: Polygon, streets: readonly BesideStreet[], e
   const o = block.outer, c = pt(o.reduce((s, q) => s + q.x, 0) / o.length, o.reduce((s, q) => s + q.y, 0) / o.length);
   // A side is on a street when its middle is at the street line.
   const beside = streets.filter((s) => o.some((a, i) => { const b = o[(i + 1) % o.length]!; return Math.hypot(b.x - a.x, b.y - a.y) > params['width.shop'] && nearest(pt((a.x + b.x) / 2, (a.y + b.y) / 2), s.points) < s.width / 2 + 1.5; }));
-  const front = [...beside].sort((a, b) => b.width - a.width || nearest(c, a.points) - nearest(c, b.points))[0];
+  // A street met only round a corner is not the front, however wide it is.
+  const lies = (t: BesideStreet) => o.reduce((sum, a, i) => { const b = o[(i + 1) % o.length]!; return nearest(pt((a.x + b.x) / 2, (a.y + b.y) / 2), t.points) < t.width / 2 + 1.5 ? sum + Math.hypot(b.x - a.x, b.y - a.y) : sum; }, 0);
+  const most = Math.max(0, ...beside.map(lies)), front = beside.filter((t) => lies(t) >= most * FRONT_SHARE).sort((a, b) => b.width - a.width || nearest(c, a.points) - nearest(c, b.points))[0];
   if (!front) return null;
+  // A street side that bends can leave one short piece as the only straight front. Buildings on that alone would leave the
+  // rest of the street empty, so the block is not laid out rather than drawn with a building or two.
+  if (frontOf(block, front.points, front.points[0]!).length < lies(front) / 2) return null;
   const junction = [...entries].sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0] ?? front.points[0]!;
   return mainStreetBlock({ block, street: front.points, junction, others: beside.filter((s) => s !== front).map((s) => s.points), params, ...(open !== undefined ? { open } : {}), ...(court ? { court } : {}) });
 }

@@ -505,6 +505,10 @@ const OFF_LANE = 0.5;
 const NEAR_USUAL = 0.75;
 /** A street is tried without lots of its own only on a block with this many street faces or fewer: a search setting. */
 const FEW_STREETS = 6;
+/** A lot line is a slant when it is this long (m) and this far (degrees) from both square and parallel to the lot's street: search settings. */
+const SLANT_LONG = 8, SLANT_DEG = 20;
+/** A block with this many slanted lots is divided the square way when that leaves none and gives up no more than this many lots for each, with no more land left over: search settings. */
+const SLANT_MANY = 2, SLANT_GIVES = 0.75;
 /** Other divisions of a block are tried from this badness up (lots): a search setting. */
 const BAD_ENOUGH = 0.1;
 
@@ -2648,6 +2652,16 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * beats the usual way cut as quickly, is then finished. The way with the most lots less its badness is kept, the
    * usual one on a tie. The first pass of a drag (`leftovers: 'defer'`) keeps to the usual way.
    */
+  /**
+   * Lots with a long line that runs at a slant to their own street. A block is shared between its streets along the
+   * bisector of each corner, which leaves such lots where a short street meets a long one, square block or not. The
+   * other way is the ordinary one on a plan: the lots all face the long street and the corner lot flanks the short one.
+   */
+  const slanted = (list: readonly Built[]): number => list.filter((b) => {
+    const f = b.envelope().lines.filter((l) => l.role === 'front').sort((x, y) => len(y.a, y.b) - len(x.a, x.b))[0]; if (!f) return false;
+    const d = unit(pt(f.b.x - f.a.x, f.b.y - f.a.y)), r = b.lot.polygon.outer;
+    return r.some((p, i) => { const q = r[(i + 1) % r.length]!, l = len(p, q); if (l < SLANT_LONG) return false; const u = unit(pt(q.x - p.x, q.y - p.y)), c = Math.abs(u.x * d.x + u.y * d.y), at = (Math.acos(Math.min(1, c)) * 180) / Math.PI; return at > SLANT_DEG && at < 90 - SLANT_DEG; });
+  }).length;
   const rowsAndOthers = active.some((t) => t.kind === 'townhouse') && active.some((t) => t.kind !== 'townhouse');
   let quickPass = false;
   const doPiece = (piece: { block: number; poly: Polygon }, pi: number) => {
@@ -2662,7 +2676,24 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       return { how, chains, built: built[pi]!, rem: remnants.slice(r0), dropped, mix: mixNow(), score: built[pi]!.length - badness(pi, r0) };
     };
     const usual = run({}, quick);
-    if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) { if (usual.built.length - usual.score >= 1) fitCorners(built[pi]!, piece.block); else pairLoose(built[pi]!, piece.block); return; }
+    const squarer = (was: ReturnType<typeof run>, again: typeof run) => {
+      if (usual.chains.length < 2 || usual.chains.length > FEW_STREETS) return was;
+      // Only the short side street of a single row: it meets the longer street at one end and stops at land that is not a street at the other.
+      const { chains } = blockStrips(piece.poly, input.row, settingsFor(piece.poly)), long = (i: number) => cumulative(chains[i]!.pts).at(-1)!;
+      const sides = usual.chains.filter((i) => { const { start, end } = chains[i]!, [met, free] = start.kind === 'corner' ? [start, end] : [end, start]; return met.kind === 'corner' && free.kind === 'free' && !!chains[met.other] && long(met.other) > long(i); });
+      const lean = sides.length ? slanted(was.built) : 0; if (lean < SLANT_MANY) return was;
+      const open = (rem: typeof was.rem) => rem.filter((r) => r.kind === 'remnant' || !r.use).reduce((t, r) => t + polygonArea(r.polygon), 0), had = open(was.rem);
+      const good = (x: typeof was) => x.score >= was.score - SLANT_GIVES * lean && open(x.rem) <= had + DUST && !slanted(x.built);
+      // Cut without the search for leftover land first, which is quick; only the best is finished.
+      const next = sides.map((without) => again({ without }, true)).filter((x) => !slanted(x.built) && x.score >= was.score * NEAR_USUAL - SLANT_GIVES * lean).sort((x, y) => y.score - x.score)[0];
+      const done = next && again(next.how, false);
+      return done && good(done) ? done : was;
+    };
+    if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) {
+      if (!quick && usual.built.length) { const sq = squarer(usual, run); sharedRear = false; onBends = undefined; built[pi] = sq.built; remnants.length = r0; remnants.push(...sq.rem); dropped = sq.dropped; mixBack(sq.mix); }
+      if (usual.built.length - usual.score >= 1) fitCorners(built[pi]!, piece.block); else pairLoose(built[pi]!, piece.block);
+      return;
+    }
     const ways: Way[] = [{ shortKeeps: true }, { bentRear: true }, ...(rowsAndOthers ? [{ bends: 'mix' as const }, { bends: 'detached' as const }] : []), ...(usual.chains.length > 1 && usual.chains.length <= FEW_STREETS ? usual.chains.map((without) => ({ without })) : [])];
     const first = run({}, true).score;
     const next = ways.map((how) => run(how, true)).filter((x) => x.score > first + 1e-9 && x.score >= NEAR_USUAL * usual.score).sort((x, y) => y.score - x.score)[0];
@@ -2683,6 +2714,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       const x = run({ straightRear }, false);
       if (x.score >= best.score + saves) best = x;
     }
+    best = squarer(best, run);
     sharedRear = false; onBends = undefined;
     built[pi] = best.built; remnants.length = r0; remnants.push(...best.rem); dropped = best.dropped; mixBack(best.mix);
     fitCorners(built[pi]!, piece.block);

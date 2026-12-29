@@ -43,6 +43,8 @@ import { GradingCheck, GradingOptions } from './GradingPanels.tsx';
 import { LidPanel } from './LidPanel.tsx';
 import { TerrainControls } from './TopoPanel.tsx';
 import { SurveyCheckPanel } from './SurveyPanels.tsx';
+import { destinationRows, destinationsOf } from '../destinations.ts';
+import { neighbourhoodRule } from '../../principles/centres.ts';
 import { movementOf, movementRows } from '../movementOf.ts';
 import { designReview } from '../designReview.ts';
 import { planCentres, walkScore } from '../centres.ts';
@@ -398,6 +400,8 @@ function Movement() {
 function MovementList() {
   const streets = useStore((s) => s.doc.streets), accessPoints = useStore((s) => s.doc.accessPoints), fabric = useStore((s) => s.sub.fabric), roads = useStore((s) => s.sub.roads), select = useStore((s) => s.select);
   const rows = useMemo(() => (fabric && roads ? movementRows({ streets, accessPoints }, movementOf({ streets, accessPoints }, roads, fabric)) : []), [streets, accessPoints, fabric, roads]);
+  const openSpace = useStore((s) => s.doc.openSpace), stale = useStore((s) => !!s.sub.fabricStale || s.sub.fabricStatus !== 'done'), walk = neighbourhoodRule('walk').value;
+  const places = useMemo(() => (fabric && roads && !stale ? destinationRows(destinationsOf({ streets, accessPoints, openSpace }, roads, fabric, walk), walk) : []), [streets, accessPoints, openSpace, fabric, roads, stale, walk]);
   if (!rows.length) return <p className="muted small">Lay out streets and lots first.</p>;
   return (
     <>
@@ -405,6 +409,12 @@ function MovementList() {
       <ul className="review" data-testid="movement-list">
         {rows.map((r) => <li key={r.id} data-id={r.id} data-ok={r.ok === false ? '0' : '1'}>{r.ok === false && <strong>Look at </strong>}{r.text}{r.street && <> <button className="link small" onClick={() => select({ street: r.street! })}>Show</button></>}</li>)}
       </ul>
+      {places.length > 0 && <>
+        <h3>Getting to parks, schools and shops</h3>
+        <ul className="review" data-testid="destination-list">
+          {places.map((r) => <li key={r.id} data-id={r.id} data-ok={r.ok === null ? '' : r.ok ? '1' : '0'}>{r.ok === false && <strong>Look at </strong>}{r.text} <button className="link small" onClick={() => useStore.getState().frameTo([r.at])}>Show</button></li>)}
+        </ul>
+      </>}
     </>
   );
 }

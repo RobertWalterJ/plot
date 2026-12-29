@@ -1094,6 +1094,9 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   };
   const placed: PlacedBrief[] = inPlan.map((b) => {
     const main = b.full ? b.court(open[mains.indexOf(b)]) : null, plan = main?.plan ?? null, done = main ?? b.done;
+    // A mixed-use block no layout fits: nothing is known of its homes, so none are counted and that is said.
+    const bare = b.use === 'mixed_use' && !plan && !b.town && !b.flats && b.planned.homes === undefined && !b.planned.homesOpen;
+    if (bare && settled) notes.push(`${b.planned.label}: no layout is drawn. Plot sets one straight row of buildings to the street, and no straight side here is long enough for one. Its homes are not counted. Give a number, split the block, or leave it open.`);
     const homes = homesOf(b, plan), floor = floorOf(b) ?? plan?.shops ?? 0, students = b.planned.students ?? 0, walks = walksOf(b, plan);
     const waste = collectionOf(b, walks, floor, homes), wasteCost = b.done?.wasteCost;
     if (waste) violations.push(...wasteViolations(waste, { id: b.planned.id, label: b.planned.label }));
@@ -1105,7 +1108,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     if (b.faults) violations.push(...b.faults.flatMap((f) => plantingViolations(f.land, f.rules, { id: b.planned.id, label: b.planned.label })));
     else if (done) violations.push(...plantingViolations(done.land, b.townPlanting, { id: b.planned.id, label: b.planned.label }));
     return {
-      id: b.planned.id, use: b.use, label: b.planned.label, polygon: b.polygon, homes, ...(b.planned.homesOpen ? { homesOpen: true as const } : {}), ...((b.planned.homes ?? 0) > homes ? { homesAsked: b.planned.homes! } : {}), floor, students,
+      id: b.planned.id, use: b.use, label: b.planned.label, polygon: b.polygon, homes, ...(b.planned.homesOpen || (bare && !homes) ? { homesOpen: true as const } : {}), ...((b.planned.homes ?? 0) > homes ? { homesAsked: b.planned.homes! } : {}), floor, students,
       trips: blockLoad({ use: b.use as BlockUse, homes, floor, students }).trips,
       estimated: plan ? b.planned.homes === undefined || b.planned.floor === undefined : b.use === 'commercial' ? b.planned.floor === undefined : b.planned.homes === undefined && homes > 0, ...walks, ...(b.mix ? { mix: b.mix } : {}),
       ...(done ? { land: done.land } : {}), ...(done?.cost ? { cost: done.cost } : {}), ...(waste ? { waste } : {}), ...(waste && wasteCost ? { wasteCost } : {}), ...(served ? { services: served } : {}),

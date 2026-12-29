@@ -3,6 +3,7 @@ import { UNDECIDED, type Measures } from '../../core/scenarios.ts';
 import type { GradingRun } from '../gradeRun.ts';
 import { gradingRules } from '../gradeRun.ts';
 import { measuresOf, STREET_LENGTH, UNRESOLVED } from '../measures.ts';
+import type { EdgeFinding } from '../blockEdge.ts';
 import { createRunner } from '../runner.ts';
 import { gradeLimit } from '../siteGround.ts';
 import { levelsOf, useStore } from '../store.ts';
@@ -35,22 +36,33 @@ const Lines = ({ title, list }: { title: string; list: readonly string[] }) => (
 export function SuggestPanel() {
   const doc = useStore((s) => s.doc), sub = useStore((s) => s.sub), terrain = useStore((s) => s.terrain), grade = useStore((s) => s.grade), [picks, setPicks] = useState<Record<string, string | number>>({}), [open, setOpen] = useState<string | null>(null);
   const ready = doc.mode === 'subdivision' && sub.roads && sub.fabric && sub.fabricStatus === 'done' && !sub.fabricStale;
+  // Land beside fixed blocks takes longer to try, so it is worked out behind the page and joins the list when it is ready.
+  const beside = useRef<ReturnType<typeof createRunner> | null>(null), [edges, setEdges] = useState<{ of: unknown; list: EdgeFinding[] } | null>(null);
+  const wanted = ready && doc.planned.some((p) => p.keep) ? sub.fabric! : null;
+  useEffect(() => {
+    if (!wanted || !sub.roads) return;
+    const { roads } = sub, t = setTimeout(() => { beside.current ??= createRunner(); beside.current.run('beside', { doc, roads, fabric: wanted }, (r) => setEdges({ of: wanted, list: r.result }), () => setEdges({ of: wanted, list: [] })); }, 400);
+    return () => { clearTimeout(t); beside.current?.cancel(); };
+  }, [wanted]);
+  useEffect(() => () => beside.current?.dispose(), []);
   const got = useMemo(() => {
     if (!ready) return null;
     try {
       const run = grade.stale ? undefined : (grade.run as GradingRun | undefined)?.result, rules = safeRules(() => gradingRules(doc.grading.standardIds));
-      return suggestionsFor({ doc, roads: sub.roads!, fabric: sub.fabric!, ground: levelsOf({ doc, terrain }).levels, grading: run, gradeStandard: gradeLimit(rules, doc.streets[0]?.roadClass ?? '').standard, picks });
+      return suggestionsFor({ doc, roads: sub.roads!, fabric: sub.fabric!, ground: levelsOf({ doc, terrain }).levels, grading: run, gradeStandard: gradeLimit(rules, doc.streets[0]?.roadClass ?? '').standard, picks, ...(edges && edges.of === sub.fabric ? { edges: edges.list } : {}) });
     } catch { /* No road standards load: the checks above say so. */ return null; }
-  }, [ready, doc, sub.roads, sub.fabric, terrain, grade.run, grade.stale, picks]);
+  }, [ready, doc, sub.roads, sub.fabric, terrain, grade.run, grade.stale, picks, edges]);
+  const trying = !!wanted && edges?.of !== wanted;
   const show = (s: Suggestion | null) => useUi.setState({ places: s ? s.show : [] });
   useEffect(() => { const s = got?.open.find((x) => x.key === open); show(s ?? null); }, [got, open]);
   useEffect(() => () => show(null), []);
-  if (!got || (!got.open.length && !got.refused.length && !got.results.length && !got.enough.length)) return null;
+  if (!got || (!trying && !got.open.length && !got.refused.length && !got.results.length && !got.enough.length)) return null;
   const st = useStore.getState;
   return (
     <section className="panel" aria-label="Suggested changes" data-testid="suggestions">
       <h2>Suggested changes ({got.open.length})</h2>
       {got.enough.map((t) => <p key={t} className="muted small" data-testid="suggestions-enough">{t}</p>)}
+      {trying && <p className="muted small" data-testid="suggestions-trying">Trying lots beside the fixed blocks...</p>}
       <ul className="list ledger">
         {got.open.map((s) => (
           <li key={s.key} data-testid="suggestion" data-kind={s.kind}>
