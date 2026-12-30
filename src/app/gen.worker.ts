@@ -15,6 +15,7 @@ import type { Measures } from '../core/scenarios.ts';
 import type { LandEdgeUse } from '../principles/landEdges.ts';
 import { tryEdge, type EdgeTrial } from './edgeTrial.ts';
 import { holdDesigns } from './heldDesigns.ts';
+import { fullLook, quickLook, type PlanOption, type PlanRefusal, type PlanTry, type QuickLook } from './planOptions.ts';
 import { acceptLocal, localTries, shiftTries, tryLocal, type Accepted, type LocalOption, type LocalPlan, type LocalRefusal, type LocalTry, type Trigger } from './localRedesign.ts';
 import { edgeFindings, type EdgeFinding } from './blockEdge.ts';
 import type { Doc } from './docmodel.ts';
@@ -43,6 +44,9 @@ export type WorkerRequest = { custom?: CustomEntry[] } & (
   | ({ kind: 'fabric'; id: number; seed?: StoredBlock[] } & FabricRequest)
   /** One helper's share of the blocks a first layout left to finish, with the blocks done so far. */
   | ({ kind: 'settle'; id: number; stored: StoredBlock[] } & FabricRequest)
+  /** Other streets for the whole site: read quickly (null: the streets now), then laid out in full (planOptions.ts). */
+  | { kind: 'plan-quick'; id: number; doc: Doc; try: PlanTry | null; levels?: ProposeDoc['levels'] }
+  | { kind: 'plan-full'; id: number; doc: Doc; roads: RoadResult; fabric: FabricResult; try: PlanTry; patch: Partial<Doc>; look?: { waste: number; swing: number } }
   | { kind: 'streets'; id: number; doc: ProposeDoc; patternId: string; presetIds: string[]; parentId?: string; only?: Pt }
   | { kind: 'scenario'; id: number; doc: Doc; /** Its streets are not the plan's: blocks take their programs as new ones do. */ redrawn?: boolean }
   | { kind: 'edge'; id: number; doc: Doc; at: Pt; use: LandEdgeUse | null; levels: Partial<ProposeDoc> }
@@ -63,6 +67,8 @@ export type WorkerResponse =
   | { id: number; ok: true; kind: 'scenario'; result: Measures; notes: string[]; wallMs: number }
   | { id: number; ok: true; kind: 'edge'; result: EdgeTrial; wallMs: number }
   | { id: number; ok: true; kind: 'beside'; result: EdgeFinding[]; wallMs: number }
+  | { id: number; ok: true; kind: 'plan-quick'; result: QuickLook | null; wallMs: number }
+  | { id: number; ok: true; kind: 'plan-full'; result: PlanOption | PlanRefusal; wallMs: number }
   | { id: number; ok: true; kind: 'local-tries'; result: LocalPlan; wallMs: number }
   | { id: number; ok: true; kind: 'local-try'; result: LocalOption | LocalRefusal; wallMs: number }
   | { id: number; ok: true; kind: 'local-accept'; result: Accepted | null; wallMs: number }
@@ -106,6 +112,10 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
       send({ id: q.id, ok: true, kind: 'edge', result: tryEdge(q.doc, q.at, q.use, q.levels), wallMs: performance.now() - t0 });
     } else if (q.kind === 'beside') {
       send({ id: q.id, ok: true, kind: 'beside', result: edgeFindings(q.doc, q), wallMs: performance.now() - t0 });
+    } else if (q.kind === 'plan-quick') {
+      send({ id: q.id, ok: true, kind: 'plan-quick', result: quickLook(q.doc, q.try, q.levels), wallMs: performance.now() - t0 });
+    } else if (q.kind === 'plan-full') {
+      send({ id: q.id, ok: true, kind: 'plan-full', result: fullLook(q.doc, q, q.try, q.patch, q.look), wallMs: performance.now() - t0 });
     } else if (q.kind === 'local-tries') {
       send({ id: q.id, ok: true, kind: 'local-tries', result: q.shift ? shiftTries(q.doc, q, q.piece) : localTries(q.doc, q, q.piece), wallMs: performance.now() - t0 });
     } else if (q.kind === 'local-try') {

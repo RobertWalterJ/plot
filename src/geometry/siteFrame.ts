@@ -89,6 +89,12 @@ export function siteFrame(ring: readonly Pt[], marks: readonly Pt[] = [], then: 
   return { at: clean(at), along: clean({ x: at.x + REACH * u.x, y: at.y + REACH * u.y }), across: clean({ x: at.x + REACH * v.x, y: at.y + REACH * v.y }) };
 }
 
+/** The same frame from another end of the site, or from its other side. Laid out from there the streets differ, on the same land. */
+export function otherEnd(f: SiteFrame, ring: readonly Pt[], end: { far?: boolean; over?: boolean }): SiteFrame {
+  const p = place(f), b = bounds(ring.map(p.into)), s = end.far ? -1 : 1, t = end.over ? -1 : 1, go = (x: number, y: number) => p.back({ x, y }), x0 = end.far ? b.maxX : 0, y0 = end.over ? b.maxY : 0;
+  return { at: go(x0, y0), along: go(x0 + s * REACH, y0), across: go(x0, y0 + t * REACH) };
+}
+
 const RINGS = new Set(['outer', 'ring', 'boundary']);
 /** Every place in a value taken through `to`: a place is anything with a number x and a number y. Rings keep the way they run where `flip` would turn it round. */
 function carried<T>(v: T, to: (p: Pt) => Pt, flip: boolean): T {

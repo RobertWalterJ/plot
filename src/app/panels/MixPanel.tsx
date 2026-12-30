@@ -1,4 +1,6 @@
 import { recalculatePlan } from '../projectActions.ts';
+import { keepShares } from '../blockProgramme.ts';
+import { PlanOptions } from './PlanOptions.tsx';
 import { useMemo } from 'react';
 import { walk } from '../../core/zones.ts';
 import type { MixBasis, Typology } from '../../generators/lots/index.ts';
@@ -23,8 +25,9 @@ function Num({ label, value, onChange, step = 'any', min = 0, testid }: { label:
 /** Areas laid out again that keep a mix of their own (SPEC 26.4), shown only when there are some. */
 export function HeldMixes() {
   const held = useStore((s) => heldMixes(s.doc).length);
+  const own = useStore((s) => !!s.doc.blockShares);
   if (!held) return null;
-  return <div className="row"><span className="muted small">{held === 1 ? 'One redesigned area keeps' : `${held} redesigned areas keep`} a mix of {held === 1 ? 'its' : 'their'} own.</span><button onClick={() => useStore.getState().run('Release area mixes', { areaMixes: [] })} data-testid="release-area-mixes">Use the site mix there</button><button onClick={recalculatePlan} title="Lays out every block again" data-testid="rebalance">Balance the rest again</button></div>;
+  return <><div className="row"><span className="muted small">{held === 1 ? 'One redesigned area keeps' : `${held} redesigned areas keep`} a mix of {held === 1 ? 'its' : 'their'} own.</span><button onClick={() => useStore.getState().run('Release area mixes', { areaMixes: [] })} data-testid="release-area-mixes">Use the site mix there</button>{!own && <button onClick={recalculatePlan} title="Lays out every block again" data-testid="rebalance">Balance the rest again</button>}</div>{own && <PlanOptions homes />}</>;
 }
 
 export function MixPanel() {
@@ -57,6 +60,10 @@ export function MixPanel() {
   return (
     <section className="panel" aria-label="Housing mix">
       <h2>Housing mix</h2>
+      <label className="check" title="Each block keeps its share of the housing mix, so a change to one leaves the lots of the others as they are. The plan is laid out again when this changes.">
+        <input type="checkbox" checked={!!doc.blockShares} data-testid="block-shares" onChange={(e) => { const s = useStore.getState(); s.run(e.target.checked ? 'Lay out each block on its own' : 'Lay out the blocks together', keepShares(s.doc, e.target.checked, s.sub.fabricStale ? null : s.sub.fabric)); }} />
+        Lay out each block on its own
+      </label>
       <label className="field">
         <span>Mix basis</span>
         <select value={mix.mixBasis} onChange={(e) => setMix('Mix basis', { ...mix, mixBasis: e.target.value as MixBasis }, 'basis')} data-testid="mix-basis">

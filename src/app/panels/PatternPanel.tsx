@@ -1,3 +1,4 @@
+import { PlanOptions } from './PlanOptions.tsx';
 import { useMemo } from 'react';
 import { findPattern, HOUSE_STYLES, PATTERN_PRESETS, type SlopeChoice } from '../../principles/presets.ts';
 import { defaultPresetIds } from '../docmodel.ts';
@@ -73,6 +74,7 @@ export function PatternCurves() {
       {!crescent && doc.streets.length > 0 && <button onClick={() => st().proposeCurvedStreets(from, 'add')} data-testid="curves-add">Add around existing streets</button>}
     </div>
     <LayoutNotes text={message} />
+    {!crescent && <PlanOptions />}
     </div>
     {!crescent && style !== 'grid' && <TurningCircle />}
     {!crescent && (style === 'hierarchy' || ground) && <More id="layout-streets" label="Street options">

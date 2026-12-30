@@ -1,3 +1,4 @@
+import { PlanOptions } from './PlanOptions.tsx';
 import { withStreetNames } from '../streetFaults.ts';
 import { planTypes } from '../docmodel.ts';
 import { Fragment, useMemo, useState } from 'react';
@@ -21,12 +22,13 @@ const pct = (n: number) => `${n.toFixed(1)}%`;
 
 /** How far the achieved housing mix is from the target: one bullet bar. */
 export function MixGap() {
-  const fabric = useStore((s) => s.sub.fabric);
+  const fabric = useStore((s) => s.sub.fabric), own = useStore((s) => !!s.doc.blockShares);
   if (!fabric || fabric.lots.length === 0) return null;
   return (
     <section className="panel" aria-label="Housing mix gap">
       <div data-testid="mix-gap" data-value={fabric.maxMixGap.toFixed(2)}>
         <LimitBar label="Largest difference from the housing mix target" value={Math.round(fabric.maxMixGap * 10) / 10} limit={DEFAULTS.mixTolerance} unit="points" comparator="max" />
+        {own && fabric.maxMixGap > DEFAULTS.mixTolerance && <PlanOptions homes />}
       </div>
     </section>
   );

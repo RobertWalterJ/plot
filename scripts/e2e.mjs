@@ -1522,6 +1522,45 @@ try {
       check(await pg.getByTestId('export-menu').isDisabled(), 'nor exported');
       await ctx.close();
     }
+    // Other streets for the whole site (SPEC 26.18): read, laid out in full, looked at, and taken up as shown. The site is the one whose first streets leave half a hectare with no lots.
+    {
+      const at = (x0, y0, x1, y1, t) => ({ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t });
+      const { ctx, pg, errs } = await withProject([{ id: 'n', at: at(324, 234, 3, 241, 0.48), externalClass: 'local', movement: 'full' }, { id: 's', at: at(-1, -29, 329, 1, 0.56), externalClass: 'local', movement: 'full' }], { boundary: [[-1, -29], [329, 1], [324, 234], [3, 241]].map(([x, y]) => ({ x, y })) });
+      check((await pg.getByTestId('plans-start').count()) === 0, 'other streets are not offered before there are any');
+      // Main streets first, as in the test of the same site: that is the layout that leaves the land.
+      await pg.waitForFunction(() => !!JSON.parse(localStorage.getItem('plot:project') ?? '{}').doc?.principles?.layout, null, { timeout: 20000 });
+      await pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('plot:project')); p.doc.principles.layout = { ...p.doc.principles.layout, style: 'hierarchy', lead: 'main' }; localStorage.setItem('plot:project', JSON.stringify(p)); });
+      await pg.reload(); await pg.waitForSelector('[data-testid="canvas"] canvas'); await pg.getByTestId('step-3').click();
+      await pg.getByTestId('curves-propose').click();
+      await pg.waitForFunction(() => (JSON.parse(localStorage.getItem('plot:project') ?? '{}').doc?.streets ?? []).length > 0, null, { timeout: 60000 });
+      await pg.waitForFunction(() => { const e = document.querySelector('[data-testid="results-strip"]'); return e?.getAttribute('data-stale') === '0' && e?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 120000 });
+      const held = () => pg.evaluate(() => JSON.parse(localStorage.getItem('plot:project')).doc), before = await held(), was = await pg.getByTestId('strip-lots').textContent(), t0 = Date.now();
+      if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/plan-options-before.png` });
+      await pg.getByTestId('plans-start').click();
+      await pg.waitForFunction(() => document.querySelector('[data-testid="plan-options"]')?.getAttribute('data-stage') === 'done', null, { timeout: 240000 });
+      const n = await pg.getByTestId('plan-option').count(); check(n >= 1 && n <= 3, `other streets are laid out in full and offered (${n}, in ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+      const one = pg.getByTestId('plan-option').first(); await one.getByTestId('plan-look').click(); await pg.waitForTimeout(500);
+      const table = await one.getByTestId('plan-table').innerText(), lots = /\nLots\t(\d+)\t(\d+)/.exec(table);
+      check(/Undecided land/.test(table) && lots?.[1] === was?.trim() && JSON.stringify((await held()).streets) === JSON.stringify(before.streets), `each is set beside the plan now, and nothing changes by looking (${lots?.slice(1).join(' to ')} lots)`);
+      if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/plan-options-look.png` });
+      await one.getByTestId('plan-use').click();
+      await pg.waitForFunction((n) => document.querySelector('[data-testid="strip-lots"]')?.textContent?.trim() === n, lots?.[2], { timeout: 30000 });
+      await pg.waitForTimeout(6000);
+      check((await pg.getByTestId('strip-lots').textContent())?.trim() === lots?.[2] && JSON.stringify((await held()).streets) !== JSON.stringify(before.streets), 'the plan used is the one shown, and stays so');
+      if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/plan-options-used.png` });
+      await pg.locator('body').press('Control+z'); await pg.waitForFunction((n) => document.querySelector('[data-testid="strip-lots"]')?.textContent?.trim() === n, was?.trim(), { timeout: 120000 }).catch(() => {});
+      check(JSON.stringify((await held()).streets) === JSON.stringify(before.streets) && (await pg.getByTestId('strip-lots').textContent())?.trim() === was?.trim(), 'and one undo gives the first back');
+      // Each block's share of the mix, kept in the project when the person asks for it (SPEC 26.17).
+      check(!(await held()).blockShares && !(await held()).programme, 'blocks keep no mix of their own unless asked');
+      if (!(await pg.getByTestId('block-shares').isVisible().catch(() => false))) await pg.getByTestId('more-layout-mix').click();
+      await pg.getByTestId('block-shares').check(); await pg.waitForFunction(() => (JSON.parse(localStorage.getItem('plot:project')).doc.programme?.blocks ?? []).length > 2, null, { timeout: 60000 });
+      await pg.waitForTimeout(500); await pg.waitForFunction(() => { const e = document.querySelector('[data-testid="results-strip"]'); return e?.getAttribute('data-stale') === '0' && e?.getAttribute('data-resolving') !== '1'; }, null, { timeout: 120000 }); await pg.waitForTimeout(1500);
+      const kept = await held(), lotsKept = await pg.getByTestId('strip-lots').textContent(); await pg.reload();
+      await pg.waitForFunction((n) => document.querySelector('[data-testid="strip-lots"]')?.textContent?.trim() === n, lotsKept?.trim(), { timeout: 120000 }).catch(() => {});
+      check(kept.blockShares === true && (await pg.getByTestId('strip-lots').textContent())?.trim() === lotsKept?.trim() && JSON.stringify((await held()).programme) === JSON.stringify(kept.programme), `asked, every block keeps its share, also when the project is opened again (${kept.programme.blocks.length} blocks, ${lotsKept} lots)`);
+      check(errs.length === 0, `no console errors comparing streets ${errs.join(' | ')}`);
+      await ctx.close();
+    }
     // Two streets the person fixed that run together at a point: Plot leaves them, and the tip between them is the person's to decide.
     {
       const wedge = [

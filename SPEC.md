@@ -2531,3 +2531,32 @@ Without it, a townhouse block used in place of undecided land comes back with 34
 **What this is used for.** A figure that moves by itself is not evidence for one layout over another. When Plot compares street layouts it measures this movement on that very site and says where a gain is no larger (26.18). A gain within it is still shown, because it may be real. The movement is a fault to be brought down, not a margin to be allowed.
 
 **What was tried and left out.** Trying shares close to a block's own, by a quick cut, wherever the first left land over. On eight sites it settled no undecided land, on one it took twice as long and left 1,322 m² more, and on another 348 m² more. Doing the same once the lots were finished, only in blocks that still had land over, settled none on the three sites with most of it. Putting a new point at the middle of each rounded corner, so that rows part there, made the ground as steady, but left hairs a thousandth of a square metre or less between lots and one block with no street front.
+
+### 26.18 Other arrangements of the whole site
+A piece of land with no lots is often a sign that its block is the wrong size, and the streets decide the size of a block. A redesign of one block (26.5) works inside the streets there. **Compare street layouts** works on the streets, from the blocks and lots they give (`src/app/planOptions.ts`).
+
+1. **Set out.** The streets are drawn six ways: for the usual depth of lot, for rows 8% and 15% shallower and 8% deeper, and from the other end and the other side of the site. What the person fixed stays in all of them.
+2. **Read.** Each is cut quickly into lots, without the slow search for lots on land left over. The plan now is read the same way.
+3. **Lay out in full.** At most three go on, and only those that leave clearly less land without a use: 200 m² less, and a tenth of the undecided and idle land. Land held for a later phase, and development blocks not planned yet, are no part of that tenth, as streets cannot settle them. They are laid out by the same engines as any plan.
+4. **Look.** Each is drawn on the site beside the figures of the plan now, with the five readings of 26.16 on lines of their own, then lots, homes, streets, lanes, driveways on main streets, walkways and mix. How it stands to the requirements and preferences of the project is read as for one block (26.8).
+5. **Use.** The plan used is the plan shown, lot for lot. It says first how many lots stay as they are and which decisions it would undo. One undo brings the other plan back.
+
+- **Nothing is ranked by number of lots.** Those that undo a decision or miss a requirement come last, then those with more lots short of a rule or without a house, then the least land without a use.
+- **Nothing is filled to look better.** Land without a use counts the same in a lot, a reserve or a block with nothing on it (26.16), so a layout gains nothing by moving it.
+- **The first layout is unchanged.** The comparison is asked for. It takes several full layouts, and it replaces a plan, which is the person's decision.
+- **Share the homes out again** is the same step with the streets held, where each block is laid out on its own (26.17).
+
+**On nine invented sites,** the best that was offered, laid out in full. Land without a use is idle land in lots and undecided land together.
+
+| Site | Lots | Without a use (m²) | Lots short of a rule or without a house | From the mix (points) |
+|---|---|---|---|---|
+| The one with 5,109 m² undecided | 106 to 130 | 8,461 to 981 | 0 to 0 | 4.2 to 6.2 |
+| Trapezoid | 152 to 149 | 1,314 to 593 | 0 to 0 | 4.1 to 2.1 |
+| L shape | 155 to 180 | 3,081 to 2,561 | 2 to 0 | 1.0 to 3.3 |
+| Four sides, bent | 142 to 130 | 2,363 to 1,498 | 0 to 0 | 5.1 to 2.3 |
+| Nearly square | 177 to 188 | 1,027 to 767 | 3 to 0 | 2.9 to 2.6 |
+| Rectangle, slanted, five sides, six sides | none offered | | | |
+
+Two of the five have fewer lots than the plan now, as nothing is chosen by lots. The quick reading is a guide and no more: of 18 laid out in full, 11 were turned down there, 8 because the full plan left too much land and 3 because their lots could not all be made whole.
+
+- Limits: six ways, not every way. The whole site is set out to one depth in each, so one block that needs another depth is settled on its own (26.5, 26.10). Rear lanes are drawn as the project asks and are not switched on or off to compare. A block that adapts keeps its outline here and is fitted with its own street block afterwards (26.11).

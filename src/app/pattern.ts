@@ -1,5 +1,5 @@
 import { frameFor, proposedIn } from './framed.ts';
-import type { SiteFrame } from '../geometry/siteFrame.ts';
+import { otherEnd, type SiteFrame } from '../geometry/siteFrame.ts';
 import { streetLabel } from './streetFaults.ts';
 import { streetGrade, type StreetGround } from '../principles/streetGrade.ts';
 import { edgeOpenings, type EdgeChoice } from '../principles/siteEdges.ts';
@@ -307,6 +307,8 @@ function fittedTogether<T extends StreetLayout & { blocks?: PlacedBlock[] }>(r: 
 export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres' | 'besideHouses' | 'surroundings' | 'points' | 'frames' | 'edges' | 'landEdges' | 'frame'>> & {
   /** The existing ground, where there is a survey (siteGround.ts). */
   levels?: StreetGround;
+  /** Another set of streets for the same land (planOptions.ts): rows this share of the usual depth, planned from another end of the site. */
+  other?: { depth?: number; end?: { far?: boolean; over?: boolean } };
 };
 
 /**
@@ -349,8 +351,10 @@ export function curvedStreets(own: ProposeDoc, p: PatternPreset, rules: LoadedRu
     return forProgramme(at, asks, (doc) => laidStreets(doc, p, rules, classes, parentId, spot), rules, classes, pickClass(p.curve?.roadClasses.local ?? ['local'], classes));
   };
   // Streets added to a plan, or one area drawn again, keep the frame the rest of the plan was laid out in (SPEC 26.15).
-  return proposedIn(own, only || p.streets.kind === 'crescent' ? own.frame ?? null : frameFor(own), only, lay);
+  return proposedIn(own, only || p.streets.kind === 'crescent' ? own.frame ?? null : ownFrame(own), only, lay);
 }
+
+const ownFrame = (d: ProposeDoc): SiteFrame | null => { const f = frameFor(d); return f && d.other?.end ? otherEnd(f, d.boundary, d.other.end) : f; };
 
 export interface Proposed { streets: Street[]; notes: string[]; openSpace: ReservedOpenSpace[]; planned: PlannedBlock[]; brief: BriefItem[]; frames?: NeighbourhoodFrame[]; /** The site's own frame it was laid out in: its lots are cut in the same one. */ frame?: SiteFrame }
 
@@ -425,7 +429,7 @@ function laidStreets(
   const noBuild = noStreetLand(own), { doc, gone } = holdPreferred(free, (s) => streetWidth(rules, s) ?? lw, noBuild);
   collector.width = cw; local.width = lw;
   const link = LINK_CLASSES.map((roadClass): ClassSpec => ({ roadClass, width: rowWidth(rules, roadClass) ?? 0, minRadius: local.minRadius })).find((x) => classes.includes(x.roadClass) && x.width > lw && x.width < cw);
-  const lotDepth = designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity);
+  const lotDepth = designLotDepth(doc.lotMix?.typologies ?? [], DEFAULTS.lotDepth, doc.maxLotDepth ?? Infinity) * (own.other?.depth ?? 1);
   const bulb = rules.rules.has('road.culdesac.radius.streetline') ? resolveIfApplicable(rules, 'road.culdesac.radius.streetline', { roadClass: local.roadClass }) : undefined;
   // The grid is spaced for its lanes (SPEC 7.5). The other styles keep their depth, and a lane goes where one fits.
   const ln = doc.principles?.lanes, lanes = ln?.on ? { width: rowWidth(rules, classes.find((x) => LANE_CLASSES.includes(x)) ?? '') ?? ln.width, lotDepth: laneLimit('lotDepth.target'), least: laneLimit('lotDepth.min'), most: laneLimit('lotDepth.max'), ...(ln.streetsOnly ? { streetsOnly: true } : {}) } : undefined;
