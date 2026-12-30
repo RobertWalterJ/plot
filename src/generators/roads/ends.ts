@@ -3,7 +3,7 @@
  * right-of-way where streets meet. Pure geometry; every radius is an input
  * that the road generator reads from a ruleset.
  */
-import { difference, intersection, offsetRound, polygonArea, pt, type Polygon, type Pt } from '../../geometry/index.ts';
+import { difference, intersection, offset, offsetRound, polygonArea, pt, type Polygon, type Pt } from '../../geometry/index.ts';
 
 /** A circle as a polygon whose chords stay within `sagitta` of the true circle. */
 export function circlePolygon(centre: Pt, radius: number, sagitta = 0.02): Polygon {
@@ -49,6 +49,9 @@ export function distanceToRing(p: Pt, ring: readonly Pt[]): number {
 /** A street line is rounded where it turns by at least this much (degrees). */
 const CORNER_ROUND = 15;
 
+/** Half the width of a sliver that is rounding and no land (m): a drawing tolerance. */
+const HAIR = 1e-3;
+
 /**
  * The extra right-of-way that rounds the block corners where streets meet.
  * Blocks are opened (shrunk, then grown with round corners) by `radius`; what
@@ -56,8 +59,9 @@ const CORNER_ROUND = 15;
  * Corners at the site's own vertices, and pieces far from any junction, are
  * left alone. Because the pieces are added to the right-of-way and the blocks
  * are then recomputed from it, blocks and right-of-way still tile the site.
+ * `steady`: a corner tied to the site's own by a hair is still a corner (SPEC 26.17).
  */
-export function cornerPieces(site: Polygon, row: readonly Polygon[], at: readonly Pt[], radius: number, reach: number): Polygon[] {
+export function cornerPieces(site: Polygon, row: readonly Polygon[], at: readonly Pt[], radius: number, reach: number, steady = false): Polygon[] {
   if (!(radius > 0) || !at.length) return [];
   const raw = difference([site], row);
   const opened = intersection(offsetRound(offsetRound(raw, -radius), radius), raw);
@@ -66,12 +70,15 @@ export function cornerPieces(site: Polygon, row: readonly Polygon[], at: readonl
   const cap = 12 * radius * radius;
   // Nor is the joint of two chords of a curve a corner: rounding those leaves hairs along the street line.
   const half = (CORNER_ROUND * Math.PI) / 360, least = radius * radius * (Math.tan(half) - half);
-  return removed.filter((p) => {
+  const own = (p: Polygon) => site.outer.some((c) => p.outer.some((v) => Math.hypot(v.x - c.x, v.y - c.y) < 1e-4));
+  // Along an edge of the site that is not square, rounding can leave a hair that ties a street's corner to the site's own. They
+  // are taken apart, each with the whole of its tip, so that the street keeps its corner.
+  const tip = 2 * Math.sqrt(2 * radius * HAIR), apart = (p: Polygon) => offset([p], -HAIR).flatMap((c) => intersection([p], offset([c], tip)));
+  return removed.flatMap((p) => (steady && own(p) ? apart(p) : [p])).filter((p) => {
     if (polygonArea(p) > cap || polygonArea(p) < least) return false;
     const nearJunction = p.outer.some((v) => at.some((j) => Math.hypot(v.x - j.x, v.y - j.y) <= reach));
     if (!nearJunction) return false;
-    const onSiteCorner = site.outer.some((c) => p.outer.some((v) => Math.hypot(v.x - c.x, v.y - c.y) < 1e-4));
-    return !onSiteCorner;
+    return !own(p);
   });
 }
 

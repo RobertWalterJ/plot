@@ -2455,3 +2455,79 @@ Until 2026-12-30 three parts of Plot judged land by themselves. The land account
 - **Four facts about access are kept apart:** public rear lanes; lanes and drives inside a development block, which are private; homes with a garage on each; and public walkways. A walkway does not stand for a lane, or a private lane for a public one. Where the principles ask for garages on lanes, homes on either kind count, and the number on private lanes is given.
 - **No home faces a road outside without a lane behind it** (`laneOnly`, `src/app/subdivide.ts`). The lots are looked at once they are cut. Each block with such a home is settled by itself: those homes are given back as undecided land, or the block is cut again with the road closed to them, whichever leaves less undecided. The reason is given on the land. Every other block stays as first cut. Lanes are not yet lengthened or moved to reach such a home.
 - Limits: the depth wanted is one figure for the plan, not one for each type of home. The streets are still chosen before any lot is cut, from land out of reach and length of street, so the lots cannot yet hand land back to them. That belongs to E3.
+
+### 26.17 Nearly the same land, nearly the same plan
+Three things are kept apart. **Repeatable:** the same project gives the same plan. **Invariant:** the same land written down another way gives the same plan (26.15). **Steady:** land that differs by less than anyone can measure gives nearly the same plan. The first two held on every site tried. The third did not.
+
+**How it is measured.** `npm run steady` holds the streets of a plan where they are, moves one corner of the site by 0.005 mm, 0.1 mm, 1 mm or 1 cm, and cuts the lots again. It sets whole outlines against whole outlines: lots in the same place with the same home, lots beside the same neighbours, blocks unchanged, rules missed, homes that fit, the mix, idle and undecided land. It also gives the lot land in blocks **the moved corner is not on** that changed all the same.
+
+**Where the plans first parted.** Three decisions, each followed to where it was made:
+
+| Decision | What a hair did | What was done |
+|---|---|---|
+| The corner of a street where it enters the site | The corner cut-off was left out where it met the corner of the site by a hair. Up to 7 m2 of street came and went, and the block beside it changed | The hair is read as the join it is (`cornerPieces`) |
+| Where a block's front turns from one street to the next | It was split at the nearest drawn point of the rounded corner. Two points are often as near as each other. A hair decided which, a step of a metre or more, and both rows changed | Where two are as near, the first is taken (`LEVEL`), and a point along a straight side no longer ends a bend (`ALONG`) |
+| Which home the next lot is | Each block was cut to bring the whole site's count nearer its mix, so it read every block cut before it. One lot changed in the first block changed all those after it | Each block is cut to a share of its own, as below |
+
+`test/app/steady-ground.test.ts` holds the first two: 25 of its 64 cases fail on the code from before.
+
+**All three are one choice of the project, and it is off unless asked for:** **Lay out each block on its own**, under Housing mix (`Doc.blockShares`). Off, Plot lays out exactly the plans it did. Any of the three changes where rows start, and so gives another plan of about the same worth, on almost every site. The reference plans have limits read off the plans as they were, so turning it on for everyone is a decision for the maintainer and not a repair to slip in. What it gives and what it costs:
+
+| The 22 reference plans together | Off | On |
+|---|---|---|
+| Lots | 3,126 | 3,135 |
+| Lots that meet every rule and hold a house | 3,105 | 3,105 |
+| Lots short of a rule | 4 | 9 |
+| Lots no house plan fits | 17 | 21 |
+| Idle land in lots (m²) | 25,149 | 26,252 |
+| Undecided land (m²) | 4,960 | 4,149 |
+| Furthest from the mix, the mean of the plans (points) | 3.0 | 3.3 |
+| Limits held that are not met | 47 | 57 |
+
+The 57 are not the 47 and ten more: 24 are the same, 23 are now met and 33 others are not. Two faults were seen only with it on: a gap of 0.3 cm² between lots on one of the 22 plans, and one random site of eight in `test/app/validity-gate.test.ts` with 10.8 m² beside a corner of the site that no street reaches. On 24 other random sites neither way left any. With it off, nine invented sites give the plans they gave before, point for point.
+
+**A programme for each block** (`src/app/blockProgramme.ts`, `src/principles/mixShares.ts`). The housing mix is a decision about the site, and with the choice on it is made for the site, before any lot is cut. The frontage is shared out among the blocks by kind of home. A block is then cut to its own share and reads no other block. Last, the lots of the whole site are counted. Where the mix is further off than the tolerance, a share is moved from the kind there is most of to the one there is least of, one block at a time and a fixed number of times, and kept only if the mix comes nearer and the block is no worse.
+
+**The shares are part of the project** (`Doc.programme`) while the choice is on, and this is what they mean:
+
+| When | What happens |
+|---|---|
+| The first layout is finished | The project takes the share each block was cut to |
+| Looking at another layout of a block | Nothing in the project changes |
+| That layout is used | The block has the new layout. Every other block keeps its share, so it keeps its lots |
+| The project is closed, opened and laid out afresh | The same plan, lot for lot |
+| Something in one block is edited | That block is cut again to its own share. The others are not touched, and the site can drift from its mix |
+| The mix asked for is changed, or the streets are proposed again | Everything is shared out again: the question is a new one |
+| The site has drifted past the tolerance | Plot says by how much, and offers to share the homes out again. The plan that gives is laid out in full and shown, with the lots that would change, before it is used (26.18) |
+| The choice is turned on for a plan that has lots | The shares are read off its lots, and it is laid out again by them |
+| The choice is turned off | The shares are dropped, and the blocks are laid out together as before |
+
+Without it, a townhouse block used in place of undecided land comes back with 34 lots elsewhere where 31 had been accepted, and 12 of the 31 the same. With it, three such layouts are used, saved, opened and laid out afresh in `test/app/block-programme.test.ts`, and every other lot is the same.
+
+**How far the plans move,** over 14 invented sites and eight moves on each: two corners, by 0.005 mm, 0.1 mm, 1 mm and 1 cm, with the streets held. The ranges take in the plan as drawn. *Fewest the same* is the least number of lots left in the same place with the same home. *Passed on* counts the moves, of eight, that changed a block the corner is not on.
+
+| Site | Lots, off | Fewest the same | Idle (m²) | Undecided (m²) | Passed on | Lots, on | Fewest the same | Idle (m²) | Undecided (m²) | Passed on |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Six sides | 182 to 184 | 83 | 107 | 0 | 5 | 182 | 111 | 107 | 0 | 0 |
+| L shape | 147 to 155 | 60 | 2,210 to 2,498 | 593 to 1,690 | 4 | 150 to 156 | 67 | 1,908 to 3,212 | 0 to 2,171 | 2 |
+| Trapezoid | 143 to 155 | 66 | 1,313 to 1,314 | 0 to 4,159 | 2 | 156 to 158 | 112 | 1,040 to 1,314 | 0 to 1,172 | 0 |
+| Crossed by kept streets | 56 to 62 | 3 | 8,047 to 11,482 | 12,713 to 19,351 | 8 | 46 to 53 | 11 | 11,280 to 17,700 | 4,835 to 16,355 | 8 |
+| Four sides, bent | 142 | 109 | 2,359 to 2,364 | 0 | 1 | 139 to 141 | 138 | 1,141 to 2,359 | 0 to 2,705 | 0 |
+| Large site | 583 to 590 | 192 | 279 | 0 | 1 | 573 to 574 | 410 | 1,076 to 1,077 | 0 | 0 |
+| Six sides, grid | 156 to 159 | 22 | 97 | 0 | 1 | 158 to 160 | 72 | 24 | 0 | 0 |
+| Rectangle | 127 to 135 | 7 | 3,910 to 4,079 | 0 to 936 | 4 | 135 to 136 | 117 | 3,874 to 4,043 | 0 to 856 | 0 |
+| Slanted | 135 to 140 | 7 | 1,022 to 1,190 | 0 to 1,221 | 8 | 137 to 142 | 74 | 1,022 to 1,190 | 821 to 1,826 | 0 |
+| Six sides, cluster | 72 to 74 | 8 | 296 to 363 | 35 to 495 | 0 | 72 to 79 | 28 | 339 to 357 | 147 to 494 | 0 |
+| Five sides | 161 to 162 | 82 | 539 to 541 | 106 | 0 | 166 to 167 | 87 | 540 to 541 | 174 | 0 |
+| Rear lanes | 111 to 116 | 15 | 549 to 1,099 | 0 | 3 | 119 | 64 | 675 | 0 | 1 |
+| Park and building blocks | 106 to 108 | 31 | 201 | 0 | 0 | 102 to 106 | 28 | 264 | 0 | 0 |
+| Nearly square | 175 to 177 | 43 | 1,025 to 1,027 | 0 | 4 | 174 to 177 | 114 | 1,026 to 1,027 | 0 | 0 |
+
+- **With each block on its own, 11 of 112 moves change a block the corner is not on, where 41 did.** The plan is the same lot for lot in 50, where it was in 44.
+- **With the shares held, as a saved project holds them, none pass from block to block.** Measured on the three sites that still passed something on. On two of them nothing does. On the third the other blocks lie along the edge that moved, so their own land changed.
+- **Inside the block it touches, a hair can still change most of the lots.** That is still open (C42). The figures above are how far it goes.
+- **The site crossed by kept streets does worse with the choice on:** fewer lots, more undecided land, and further from its mix. It is why this is a choice.
+
+**What this is used for.** A figure that moves by itself is not evidence for one layout over another. When Plot compares street layouts it measures this movement on that very site and says where a gain is no larger (26.18). A gain within it is still shown, because it may be real. The movement is a fault to be brought down, not a margin to be allowed.
+
+**What was tried and left out.** Trying shares close to a block's own, by a quick cut, wherever the first left land over. On eight sites it settled no undecided land, on one it took twice as long and left 1,322 m² more, and on another 348 m² more. Doing the same once the lots were finished, only in blocks that still had land over, settled none on the three sites with most of it. Putting a new point at the middle of each rounded corner, so that rows part there, made the ground as steady, but left hairs a thousandth of a square metre or less between lots and one block with no street front.

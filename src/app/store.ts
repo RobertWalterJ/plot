@@ -76,6 +76,7 @@ import { alternative } from './alternatives.ts';
 import type { Accepted } from './localRedesign.ts';
 import { siteFrame } from '../geometry/siteFrame.ts';
 import { keptNow, withRecords } from './acceptedDesigns.ts';
+import { withProgramme } from './blockProgramme.ts';
 import { versionPlan } from './versionPlan.ts';
 import { addScenario, deleteScenario, duplicateScenario, loadGoals, loadScenarios, persistGoals, persistScenarios, type Goals, renameScenario, type SavedScenario } from './scenarios.ts';
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS, SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from './sample.ts';
@@ -1169,7 +1170,7 @@ export const useStore = create<Store>((set, get) => ({
     layStreets(get, set, { ...doc, principles }, curved, undefined, () => get().setLayoutStyle(style, slope, lead), (r) => {
       if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
       set({ message: r.notes.join('\n'), selection: {}, streetDraft: null, liveStreets: null });
-      get().run(label, { principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [], frame: r.frame }, `layout-style:${newId('k')}`);
+      get().run(label, { principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [], frame: r.frame, programme: undefined }, `layout-style:${newId('k')}`);
     });
   },
   proposeCurvedStreets: (presetId, how) => {
@@ -1189,7 +1190,7 @@ export const useStore = create<Store>((set, get) => ({
       // Crescents are added to the street they loop off; the collector pattern may replace.
       const replace = how === 'replace' && preset.streets.kind !== 'crescent';
       // Replacing the streets also replaces the open space the layout style reserved (the person's own parks stay).
-      get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [], frame: r.frame } : {}) }, `curved:${newId('k')}`);
+      get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [], frame: r.frame, programme: undefined } : {}) }, `curved:${newId('k')}`);
     });
   },
   nameStreet: (id, name) => get().run('Street name', { streets: replaceStreet(get().doc.streets, id, ({ name: _, ...x }) => (name.trim() ? { ...x, name: name.slice(0, 60) } : x)) }, `street-name:${id}`),
@@ -1346,7 +1347,7 @@ export const useStore = create<Store>((set, get) => ({
   }),
   // The plan drawn again takes the place of the lots shown while it was worked out.
   // A project from before its chosen layouts were kept in it takes them in from the finished plan it was saved with: nothing the person decided changes, so it is no step to undo.
-  setSub: (p) => set((s) => { const doc = withRecords(s.doc, p.fabric?.designs); return { sub: { ...s.sub, ...p }, ...(p.fabric && s.liveLots ? { liveLots: null } : {}), ...(doc !== s.doc ? { doc } : {}) }; }),
+  setSub: (p) => set((s) => { const doc = withProgramme(withRecords(s.doc, p.fabric?.designs), p.fabricStatus === 'done' ? p.fabric : null); return { sub: { ...s.sub, ...p }, ...(p.fabric && s.liveLots ? { liveLots: null } : {}), ...(doc !== s.doc ? { doc } : {}) }; }),
   setTerrain: (p) => set((s) => ({ terrain: { ...s.terrain, ...p } })),
   setGrade: (p) => set((s) => ({ grade: { ...s.grade, ...p } })),
   importTopo: async (fileName, bytes) => {

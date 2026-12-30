@@ -24,6 +24,7 @@ import { AREA_SLACK } from './decisions.ts';
 import { BLOCK_FIT, blockFits, fills, staysPut, type BlockFitInput } from '../principles/blockFit.ts';
 import { DEFAULTS } from './defaults.ts';
 import { askedMark, laidOf, plain, recordOf, rulesMark, type AcceptedDesign, type Laid } from './acceptedDesigns.ts';
+import { withProgramme } from './blockProgramme.ts';
 import { boundsOverlap, compose, inside, SAME } from './heldDesigns.ts';
 import { evaluatePlan, usesOf } from './planEvaluation.ts';
 import { against, departs, programmeFit, type Fit, type FitCounts } from './programmeFit.ts';
@@ -360,7 +361,8 @@ export interface Accepted { patch: Partial<Doc>; roads: RoadResult; fabric: Fabr
  * Null where the two do not make up the whole of the land between them: the plan is then laid out again, and says so.
  */
 export function acceptLocal(doc: Doc, sub: Sub, o: Pick<LocalOption, 'patch' | 'land' | 'laid'> & Partial<Pick<LocalOption, 'title' | 'then' | 'fit'>>, chosen: { id: string; date: string } = { id: 'chosen', date: '' }): Accepted | null {
-  const next = { ...doc, ...o.patch }, { roads, request, zones } = layoutRequest(next, !!o.patch.streets), had = { ...doc, zones: syncBlocks(doc.zones, doc.boundary, sub.roads.blocks) }, as = compose(request, sub.fabric, o, false, blockJobsOf(had));
+  // Every other block keeps the share it was cut to, so the plan laid out again is this one.
+  const { programme } = withProgramme(doc, sub.fabric), next = { ...doc, ...o.patch, ...(programme ? { programme } : {}) }, { roads, request, zones } = layoutRequest(next, !!o.patch.streets), had = { ...doc, zones: syncBlocks(doc.zones, doc.boundary, sub.roads.blocks) }, as = compose(request, sub.fabric, o, false, blockJobsOf(had));
   if (!as) return null;
   const { lots, remnants, lanes, walkways, openSpace } = plain(as), set = against(o.fit ?? []);
   // A choice this one lies over is replaced by it.
@@ -372,7 +374,7 @@ export function acceptLocal(doc: Doc, sub: Sub, o: Pick<LocalOption, 'patch' | '
   if (worsened(wrongs({ ...next, zones }, roads, fabric), gapsFilled(wrongs(had, sub.roads, sub.fabric), o.land)).length) return null;
   // The lots go into the project, so the choice does not hang on the finished plan being found again.
   const record = recordOf(next, o.land, { ...o.laid, lots: lots.filter((l) => inside(l.polygon, o.land) > l.area / 2) });
-  return { patch: { ...o.patch, zones, designs: [...doc.designs.filter((d) => !gone(d)), { ...design, record }] }, roads, fabric: { ...fabric, designs: [...(sub.fabric.designs ?? []).filter((d) => !over.has(d.id)), { id: design.id, land: record.land, laid: laidOf(record), types: record.types }] } };
+  return { patch: { ...o.patch, ...(programme ? { programme } : {}), zones, designs: [...doc.designs.filter((d) => !gone(d)), { ...design, record }] }, roads, fabric: { ...fabric, designs: [...(sub.fabric.designs ?? []).filter((d) => !over.has(d.id)), { id: design.id, land: record.land, laid: laidOf(record), types: record.types }] } };
 }
 
 /** Land of the block with no use (m2): undecided, in a lot past the depth of one, or in a development block with nothing planned on it. */

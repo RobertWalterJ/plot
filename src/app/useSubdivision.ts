@@ -22,6 +22,10 @@ export async function finishedFor(kind: ResultKind, ask: unknown) {
   if (was && was.key !== key) keep({ ...was, key, from: was.from ?? was.key });
   return { key, had };
 }
+/** The project has taken in the shares its blocks were cut to, and asks for the same plan by them from now on: it is found under that too. */
+function alsoAs(roads: RoadResult, blocks: readonly BlockJob[], from: string, value: FabricResult) {
+  const key = keyOf('fabric', fabricAsked(useStore.getState().doc, roads, blocks, value.designs)); if (key !== from) keep({ kind: 'fabric', key, value, from });
+}
 const asked: Record<ResultKind, number> = { roads: 0, fabric: 0, grading: 0, pieces: 0 };
 
 /** In Subdivision mode: regenerate roads, then lots and parking per block, in workers. */
@@ -79,7 +83,7 @@ export function useSubdivision() {
     }, DEFAULTS.regenerateDelayMs);
     return () => { off = true; clearTimeout(timer); };
     // The site binding is read inside the timer; its inputs are listed here.
-  }, [on, ring, streetKey, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, again, doc.survey, landKey, shapeKey, doc.lotMix.regular]);
+  }, [on, ring, streetKey, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, again, doc.survey, landKey, shapeKey, doc.lotMix.regular, doc.blockShares]);
 
   // Lots and parking for the blocks that have those programs.
   const jobs = useMemo<BlockJob[]>(() => {
@@ -88,7 +92,7 @@ export function useSubdivision() {
   }, [on, doc]);
 
   const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding, j.mix])), [jobs]);
-  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned.map(({ keep: _k, mark: _m, why: _w, round: _r, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes, doc.designs]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes]);
+  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned.map(({ keep: _k, mark: _m, why: _w, round: _r, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes, doc.designs, doc.programme?.again, doc.blockShares]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes, doc.designs, doc.programme?.again, doc.blockShares]);
 
   useEffect(() => {
     const r = fabricRunner.current;
@@ -115,7 +119,7 @@ export function useSubdivision() {
       st.setSub({ fabricStatus: 'running', progress: undefined });
       const from = seed.current ? await find(seed.current) : undefined; seed.current = '';
       if (off) return;
-      r.run('fabric', from?.by === ENGINE ? { ...ask, seed: from.value as StoredBlock[] } : ask, (res) => { keep({ kind: 'fabric', key, value: res.result }); if (res.pieces) keep({ kind: 'pieces', key: piecesOf(key), value: res.pieces }); useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined, progress: undefined, planKeys: planKeys(), laidOutBy: ENGINE }); },
+      r.run('fabric', from?.by === ENGINE ? { ...ask, seed: from.value as StoredBlock[] } : ask, (res) => { keep({ kind: 'fabric', key, value: res.result }); if (res.pieces) keep({ kind: 'pieces', key: piecesOf(key), value: res.pieces }); useStore.getState().setSub({ fabric: res.result, fabricStatus: 'done', fabricStale: false, error: undefined, progress: undefined, planKeys: planKeys(), laidOutBy: ENGINE }); alsoAs(roads, relevant, key, res.result); },
       (error) => useStore.getState().setSub({ fabricStatus: 'error', error, progress: undefined }),
       (res) => useStore.getState().setSub({ fabric: res.result, fabricStatus: 'resolving', fabricStale: false, error: undefined, progress: undefined }),
       (lots) => useStore.getState().setSub({ progress: [...(useStore.getState().sub.progress ?? []), ...lots] }));

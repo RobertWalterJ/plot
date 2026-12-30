@@ -11,8 +11,8 @@
 export interface MixKind { id: string; /** Of the homes, or of the frontage (0 to 1). */ share: number; /** Frontage of one home (m). */ front: number; /** Homes in the shortest row, for a kind built in rows. */ row?: number }
 export interface MixBlock { id: string; /** Street frontage lots can use (m). */ front: number; /** Longest straight side on a street (m). */ straight: number; /** 0 beside existing houses or at the edge, 1 at the centre; left out where nothing says. */ centre?: number; /** Shares already decided for it, by frontage. */ given?: Record<string, number> }
 
-/** Design choices, not standards. `run`: one stretch of frontage given out at a time (m). `variety`: how strongly a block keeps to the site's own shares. `step`: how strongly the place decides. `whole`: shares are given in steps of this. */
-export const MIX_SHARES = { run: 30, variety: 1, step: 0.6, whole: 0.05, rounds: 4 } as const;
+/** Design choices, not standards. `run`: one stretch of frontage given out at a time (m). `variety`: how strongly a block keeps to the site's own shares. `step`: how strongly the place decides. `whole`: shares are given in steps of this. `rounds`: moves tried to bring the site to its mix, on quick cuts and on finished blocks, which take longer. */
+export const MIX_SHARES = { run: 30, variety: 1, step: 0.6, whole: 0.05, rounds: 4, finishedRounds: 2 } as const;
 
 /** Shares of the frontage by kind for each block, each adding up to 1. */
 export function mixShares(blocks: readonly MixBlock[], kinds: readonly MixKind[], byFrontage: boolean): Map<string, Record<string, number>> {

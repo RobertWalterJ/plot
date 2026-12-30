@@ -57,7 +57,8 @@ Mathematical optimization follows round 3, once the measures and alternatives it
 - **Block numbers for every block.** A block with a use but no lots has a line in the schedule and no number on the drawing (roadmap, C35).
 - **G0-B: one evaluator.** Built (SPEC 26.16), used for a layout, an alternative, a redesign, a chosen design, a hand edit, the statistics and the exports. A chosen design is in the project, and is kept when a rule changes (SPEC 26.9). To do: a depth wanted for each type of home.
 - **G0-B: choosing between redesigns** by the whole block. Built (SPEC 26.16).
-- **E3: lots that hand land back to the streets.** The streets are chosen before a lot is cut, from land out of reach and length of street. Where the lots then come out too deep, or land is left, nothing goes back to try other streets. E3 is where that belongs.
+- **E3: lots that hand land back to the streets.** Built, on request (SPEC 26.18): streets are set out six ways, read by the lots they give, and up to three laid out in full to choose from. To do: a depth of block for each part of the site and not one for all of it; lanes switched on or off as part of the comparison; blocks that adapt inside it; and the first layout reading its own blocks before it is shown.
+- **E3: blocks laid out each on its own.** Built as a choice of the project (SPEC 26.17). To do: the decision whether it is for every project (roadmap, C46), and the changes a hair can still make inside the block it touches.
 - **Lanes and walking.** Each kind is recorded by itself (SPEC 26.16). To do: lanes lengthened or moved to reach every home that may face a road outside.
 
 ## Capabilities to restore and hold

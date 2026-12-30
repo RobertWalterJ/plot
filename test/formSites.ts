@@ -17,16 +17,16 @@ import { inForm, lotsShared, moved, shared, type Form } from './forms.ts';
 
 const P = (a: number[][]): Pt[] => a.map(([x, y]) => ({ x: x!, y: y! })), box = (x0: number, y0: number, x1: number, y1: number) => P([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
 type Style = Doc['principles']['layout']['style'];
-function site(ring: number[][], at: number[] | null, style: Style = 'hierarchy', more: Partial<Doc> = {}): Doc {
+export function siteOf(ring: number[][], at: number[] | null, style: Style = 'hierarchy', more: Partial<Doc> = {}): Doc {
   const boundary = P(ring), d: Doc = { ...freshDoc(), mode: 'subdivision', boundary, engineeringId: 'toronto-dips/local-streets', streets: [], zones: makeRoot(boundary, 'subdivision'), accessPoints: at ? [{ id: 'a0', at: { x: at[0]!, y: at[1]! }, externalClass: 'major-local', movement: 'full' }] : [] };
   const p = { ...d, ...applyPattern(d, findPattern('curvilinear')!) }; return { ...p, principles: { ...p.principles, layout: { ...p.principles.layout, style } }, ...more };
 }
 const SIX = [[0, 0], [330, 20], [360, 210], [250, 300], [60, 280], [-20, 140]], L = [[0, 0], [420, 0], [420, 180], [220, 180], [220, 360], [0, 360]];
 export const FORM_SITES: Record<string, Doc> = {
-  six: site(SIX, [165, 10]), ell: site(L, [140, 0]), four: site([[0, 0], [310, 0], [290, 250], [-10, 260]], [120, 0]), sixCluster: site(SIX, [165, 10], 'cluster'), sixGrid: site(SIX, [165, 10], 'grid'),
-  big: site([[0, 0], [640, 30], [700, 380], [520, 560], [150, 520], [-40, 260]], [320, 15]),
-  rect: site([[0, 0], [320, 0], [320, 240], [0, 240]], [320, 60]), slant: site([[0, 0], [320, 0], [320, 217], [0, 268]], [240, 225.5]),
-  fixed: site([[0, 0], [300, 0], [300, 220], [0, 220]], null, 'hierarchy', {
+  six: siteOf(SIX, [165, 10]), ell: siteOf(L, [140, 0]), four: siteOf([[0, 0], [310, 0], [290, 250], [-10, 260]], [120, 0]), sixCluster: siteOf(SIX, [165, 10], 'cluster'), sixGrid: siteOf(SIX, [165, 10], 'grid'),
+  big: siteOf([[0, 0], [640, 30], [700, 380], [520, 560], [150, 520], [-40, 260]], [320, 15]),
+  rect: siteOf([[0, 0], [320, 0], [320, 240], [0, 240]], [320, 60]), slant: siteOf([[0, 0], [320, 0], [320, 217], [0, 268]], [240, 225.5]),
+  fixed: siteOf([[0, 0], [300, 0], [300, 220], [0, 220]], null, 'hierarchy', {
     streets: [{ id: 'n', points: P([[0, 120], [300, 120]]), roadClass: 'major-local', keep: true }, { id: 'w', points: P([[140, 0], [140, 220]]), roadClass: 'major-local', keep: true }],
     planned: [{ id: 'p', item: 'k', use: 'park', ring: box(60, 50, 120, 100), keep: true }, { id: 's', item: 'j', use: 'school', ring: box(160, 140, 250, 200), keep: true }],
     brief: [{ id: 'k', use: 'park', count: 1, area: null }, { id: 'j', use: 'school', count: 1, area: null }],

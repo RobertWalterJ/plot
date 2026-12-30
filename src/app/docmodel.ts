@@ -8,6 +8,7 @@ import { sanitiseLandEdges, type LandEdgeChoice } from '../principles/landEdges.
 import { NO_HAND_LOTS, type HandLots } from '../generators/lots/hand.ts';
 import { sanitiseAccepted, sanitiseHandLots, type AcceptedLot } from './lotEdits.ts';
 import { sanitiseDesigns, type AcceptedDesign } from './acceptedDesigns.ts';
+import { cleanProgramme, type BlockProgramme } from './blockProgramme.ts';
 import { isNeed, type Need } from '../principles/programme.ts';
 import { sanitiseParcels, type Parcel } from './parcels.ts';
 import { sanitiseAnswers, type Answer } from './answers.ts';
@@ -276,6 +277,10 @@ export interface Doc {
   acceptedLots: AcceptedLot[];
   /** Layouts of a block the person chose (SPEC 26.9). */
   designs: AcceptedDesign[];
+  /** Each street block's share of the housing mix is decided before its lots and kept (SPEC 26.17). Left out, blocks are cut in turn against a count of the lots before them. */
+  blockShares?: true;
+  /** How much of each kind of home every street block takes, kept so that an edit to one leaves the others be (blockProgramme.ts). */
+  programme?: BlockProgramme;
   /** The land of each lot a decision is kept for (parcels.ts). */
   parcels: Parcel[];
   /** What the person said to changes Plot suggested (suggestions.ts). */
@@ -453,6 +458,8 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.handLots = sanitiseHandLots(r.handLots);
   merged.acceptedLots = sanitiseAccepted(r.acceptedLots);
   merged.designs = sanitiseDesigns(r.designs);
+  if (r.blockShares === true) merged.blockShares = true; else delete merged.blockShares;
+  const programme = merged.blockShares && cleanProgramme(r.programme); if (programme) merged.programme = programme; else delete merged.programme;
   merged.parcels = sanitiseParcels(r.parcels);
   merged.answers = sanitiseAnswers(r.answers);
   merged.ground = sanitiseGround(r.ground);

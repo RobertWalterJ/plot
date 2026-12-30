@@ -20,6 +20,7 @@
     "timing": "vitest run --config scripts/timing.config.mts",
     "plans": "vitest run --config scripts/plans.config.mts",
     "forms": "vitest run --config scripts/forms.config.mts",
+    "steady": "vitest run --config scripts/steady.config.mts",
     "brand": "node scripts/brand/make-brand.cjs",
     "brand:png": "node scripts/brand/render-brand-png.cjs"
   },

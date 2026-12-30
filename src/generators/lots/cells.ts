@@ -57,6 +57,8 @@ export interface ChainSettings {
   vertexTurn: number;
   /** The block lies all round land that is not its own (land kept open): its street front is cut in two at least, since one front that closes on itself holds no row of lots. */
   round?: boolean;
+  /** Bends are read so that a hair's difference in the outline does not move where a front is parted (SPEC 26.17). */
+  steady?: boolean;
 }
 
 export interface ChainEnd {
@@ -110,6 +112,11 @@ export function cleanOutline(ring: readonly Pt[]): Pt[] {
   return r;
 }
 
+/** A point where the outline turns by less than this (radians) is part way along a straight side: a drawing tolerance. */
+const ALONG = 1e-4;
+/** Two points of a bend are as near its middle as each other where they differ by less than this part of the way between them: a drawing tolerance. */
+const LEVEL = 0.1;
+
 /**
  * Frontage chains of a block: runs of its outline on the right-of-way, split at corners. A corner is a bend toward the
  * block of at least `convexTurn` within `convexRadius`, or away from it of at least `concaveTurn` within `concaveRadius` (a curb return
@@ -138,8 +145,11 @@ export function frontageChains(outline: readonly Pt[], row: readonly Polygon[], 
   for (const run of runs) {
     const p = run.pts, m = p.length;
     // Signed turn at each interior vertex (all of them on a closed run) and its local radius.
-    const idx = run.closed ? p.map((_, i) => i) : p.map((_, i) => i).slice(1, -1);
-    const prev = (i: number) => p[(i - 1 + m) % m]!, next = (i: number) => p[(i + 1) % m]!;
+    const all = run.closed ? p.map((_, i) => i) : p.map((_, i) => i).slice(1, -1);
+    // A point part way along a straight side is no part of a bend, and does not end one.
+    const idx = !s.steady ? all : all.filter((i) => Math.abs(turnAt(p[(i - 1 + m) % m]!, p[i]!, p[(i + 1) % m]!)) > ALONG);
+    const near = (i: number, by: 1 | -1) => { for (let k = 1; k < m; k++) { const j = (i + by * k + m * k) % m; if ((!run.closed && (j === 0 || j === m - 1)) || idx.includes(j)) return p[j]!; } return p[(i + by + m) % m]!; };
+    const prev = (i: number) => near(i, -1), next = (i: number) => near(i, 1);
     const th = new Map<number, number>(), tight = new Map<number, boolean>();
     for (const i of idx) {
       const t = turnAt(prev(i), p[i]!, next(i));
@@ -162,6 +172,9 @@ export function frontageChains(outline: readonly Pt[], row: readonly Polygon[], 
         const mid = cum[cum.length - 1]! / 2;
         let best = 0;
         cum.forEach((c, k) => { if (Math.abs(c - mid) < Math.abs(cum[best]! - mid)) best = k; });
+        // A corner drawn with an even number of points has two as near the middle as each other. The first is taken, not whichever
+        // is nearer by a hair, so that land moved by less than anyone can measure keeps its rows (SPEC 26.17).
+        if (s.steady && best && Math.abs(cum[best - 1]! - mid) - Math.abs(cum[best]! - mid) < LEVEL * (cum[best]! - cum[best - 1]!)) best--;
         splits.push({ at: group[best]!, turn: total, lo: group[0]!, hi: group[group.length - 1]! });
       }
       group = [];
