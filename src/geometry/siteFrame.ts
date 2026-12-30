@@ -47,9 +47,10 @@ const place = (f: SiteFrame) => {
 
 /**
  * The frame of a site. `marks` are places that belong to the plan, such as its ways in: they settle it only where the land is
- * the same from both ends or both sides. Null for a ring that is no site.
+ * the same from both ends or both sides. `then` are further places, a list at a time, each read only where all before it are level.
+ * Null for a ring that is no site.
  */
-export function siteFrame(ring: readonly Pt[], marks: readonly Pt[] = []): SiteFrame | null {
+export function siteFrame(ring: readonly Pt[], marks: readonly Pt[] = [], then: readonly (readonly Pt[])[] = []): SiteFrame | null {
   // Worked out from a corner of the site: at map coordinates, millions of metres from their origin, a middle or an area loses the digits a tie turns on.
   const from = ring[0]; if (!from) return null;
   const near = (p: Pt) => ({ x: p.x - from.x, y: p.y - from.y }), site = corners(ring.map(near));
@@ -63,7 +64,7 @@ export function siteFrame(ring: readonly Pt[], marks: readonly Pt[] = []): SiteF
   }
   const boxes = dirs.map((u) => { const b = bounds(site.map((p) => ({ x: p.x * u.x + p.y * u.y, y: p.y * u.x - p.x * u.y }))), w = b.maxX - b.minX, h = b.maxY - b.minY; return { u, w, h, area: w * h }; });
   const least = Math.min(...boxes.map((b) => b.area)), size = Math.sqrt(least);
-  const mid = centroid(site), first = marks.filter((m) => Number.isFinite(m.x) && Number.isFinite(m.y)).map(near);
+  const mid = centroid(site), sound = (l: readonly Pt[]) => l.filter((m) => Number.isFinite(m.x) && Number.isFinite(m.y)).map(near), first = sound(marks), rest = then.map(sound);
   // Places in order, so it does not matter which was named first.
   const listed = (l: number[][]) => [...l].sort((x, y) => (Math.abs(x[0]! - y[0]!) > FLAT ? x[0]! - y[0]! : x[1]! - y[1]!)).flat();
   type Way = { u: Pt; v: Pt; key: number[] };
@@ -75,7 +76,7 @@ export function siteFrame(ring: readonly Pt[], marks: readonly Pt[] = []): SiteF
       const lean = (v: number, lo: number, hi: number) => (2 * v - lo - hi) / size;
       // Less of the land at the start and on the near side; then the ways in farther along and nearer; then the corners in order.
       // Any end would do, so long as it is always the same one. This was the best of the four over nineteen plans (SPEC 26.15).
-      return { u: along, v: across, key: [-lean(c0.x, b.minX, b.maxX), -lean(c0.y, b.minY, b.maxY), ...listed(first.map((m) => rel(on(m))).map(([x, y]) => [-x!, y!])), ...listed(q.map(rel))].map((x, i) => (i < 2 ? x : x / size)) };
+      return { u: along, v: across, key: [-lean(c0.x, b.minX, b.maxX), -lean(c0.y, b.minY, b.maxY), ...listed(first.map((m) => rel(on(m))).map(([x, y]) => [-x!, y!])), ...listed(q.map(rel)), ...rest.flatMap((l) => listed(l.map((m) => rel(on(m))).map(([x, y]) => [-x!, y!])))].map((x, i) => (i < 2 ? x : x / size)) };
     })));
   });
   // One thing at a time, and only what is still level goes on to the next.
