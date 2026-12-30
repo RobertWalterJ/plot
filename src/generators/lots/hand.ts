@@ -35,6 +35,11 @@ function sides(l: Pick<Lot, 'lines' | 'polygon'>): { foot: Pt; line: [Pt, Pt]; o
   const near = (p: Pt) => feet.some((q) => Math.hypot(p.x - q.x, p.y - q.y) <= FOOT);
   return l.lines.filter((x) => x.role === 'interiorSide').flatMap((x) => (near(x.a) ? [{ foot: x.a, line: [x.a, x.b] as [Pt, Pt], open: !!x.open }] : near(x.b) ? [{ foot: x.b, line: [x.b, x.a] as [Pt, Pt], open: !!x.open }] : []));
 }
+/** On the street line a lot fronts, well along it: the middle of its longest front line. On a rounded street corner the first line is as near to one street as to the other. */
+export const frontOf = (l: Pick<Lot, 'lines'>): Pt | null => {
+  const long = (x: Lot['lines'][number]) => Math.hypot(x.b.x - x.a.x, x.b.y - x.a.y), f = l.lines.filter((x) => x.role === 'front').sort((a, b) => long(b) - long(a))[0];
+  return f ? { x: (f.a.x + f.b.x) / 2, y: (f.a.y + f.b.y) / 2 } : null;
+};
 /** The lots standing beside one another on a street: pairs that share a side line, with the side of each. */
 export function besidePairs<L extends Pick<Lot, 'lines' | 'polygon'>>(lots: readonly L[]): { a: L; b: L; foot: Pt; walled: boolean }[] {
   const all = lots.flatMap((l) => sides(l).map((s) => ({ l, ...s }))), out: { a: L; b: L; foot: Pt; walled: boolean }[] = [];
@@ -101,8 +106,8 @@ export function layOver<L extends AnyLot>(o: {
   for (const l of near) if (sides(l).some((s) => !s.open && !(wallsOf.get(l) ?? []).some((w) => Math.hypot(w.x - s.foot.x, w.y - s.foot.y) <= FOOT) && !rest.some((r) => r !== l && r.typology === l.typology && sides(r).some((x) => !x.open && Math.hypot(x.foot.x - s.foot.x, x.foot.y - s.foot.y) <= FOOT)))) {
     const keep = sides(l).filter((s) => !s.open && rest.some((r) => r !== l && r.typology === l.typology && sides(r).some((x) => !x.open && Math.hypot(x.foot.x - s.foot.x, x.foot.y - s.foot.y) <= FOOT))).map((s) => s.foot);
     wallsOf.set(l, [...(wallsOf.get(l) ?? []), ...keep]);
-    const f = l.lines.find((x) => x.role === 'front');
-    mine.push({ lot: l, was: l, shape: { polygon: l.polygon, typology: l.typology, block: l.block, id: l.id, ...(f ? { frontAt: { x: (f.a.x + f.b.x) / 2, y: (f.a.y + f.b.y) / 2 } } : {}) } });
+    const f = frontOf(l);
+    mine.push({ lot: l, was: l, shape: { polygon: l.polygon, typology: l.typology, block: l.block, id: l.id, ...(f ? { frontAt: f } : {}) } });
   }
   const again = mine.filter((m) => m.was || wallsOf.has(m.lot)), walled = o.measure(again.map((m) => ({ ...m.shape, walls: sides(m.lot).filter((s) => (wallsOf.get(m.lot) ?? []).some((w) => Math.hypot(w.x - s.foot.x, w.y - s.foot.y) <= FOOT)).map((s) => s.line) })));
   const redone = new Map(again.map((m, i) => [m, walled[i]]));

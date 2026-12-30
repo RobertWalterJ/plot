@@ -3,11 +3,12 @@
  * 26.6, 26.9). Used when a layout of a block is taken up, and again after every later edit, so a layout the person chose
  * stays as it was chosen while its land is the land it was laid out on. No lot is cut here. Pure functions.
  */
-import { bounds, difference, intersection, offset, polygonArea, totalArea, type Polygon } from '../geometry/index.ts';
+import { bounds, difference, intersection, labelPoint, offset, pointInPolygon, polygonArea, totalArea, type Polygon } from '../geometry/index.ts';
 import { gapsFilled, worsened, wrongsOf, type LandPiece, type Wrongs } from '../geometry/landCheck.ts';
 import { undecided } from '../generators/lots/hand.ts';
-import type { KeptDesign } from './acceptedDesigns.ts';
-import { computeFabric, sayUnheld, type FabricRequest, type FabricResult } from './subdivide.ts';
+import { besidePairs, frontOf, layOver } from '../generators/lots/hand.ts';
+import type { KeptDesign, Laid, Missed } from './acceptedDesigns.ts';
+import { computeFabric, lotMeasure, sayUnheld, type FabricRequest, type FabricResult } from './subdivide.ts';
 
 /** Drawing tolerance: land that changes less than this is the same land (m2). */
 export const SAME = 2;
@@ -16,7 +17,6 @@ export const boundsOverlap = (a: Polygon, b: Polygon, by = 0): boolean => { cons
 export const inside = (p: Polygon, land: readonly Polygon[]) => { const near = land.filter((l) => boundsOverlap(p, l)); return near.length ? totalArea(intersection([p], near)) : 0; };
 const apart = (p: Polygon, q: Polygon) => totalArea(difference([p], [q])) + totalArea(difference([q], [p]));
 
-export type Laid = KeptDesign['laid'];
 type Whole = Omit<NonNullable<FabricRequest['as']>, 'hand'>;
 /** The same lot under another number. */
 const as = (l: FabricResult['lots'][number], number: number): FabricResult['lots'][number] => { const id = `L${number}`; return { ...l, number, id, violations: l.violations.map((v) => ({ ...v, geometryRef: v.geometryRef === l.id ? id : v.geometryRef })) }; };
@@ -81,13 +81,38 @@ function stands(request: FabricRequest, base: Whole, d: KeptDesign): boolean {
   return whole.every((ps) => { const a = ps.reduce((s, p) => s + polygonArea(p), 0), i = ps.reduce((s, p) => s + inside(p, edge), 0); return i < SAME || a - ps.reduce((s, p) => s + inside(p, land), 0) < SAME; });
 }
 
+/**
+ * A chosen layout under rules that have changed since: every lot where it was, measured again as lots shaped by hand are
+ * (the generator's own measuring, SPEC Phase 13), and what they no longer meet. No line is moved.
+ */
+function judgedAgain(request: FabricRequest, plan: Whole, d: KeptDesign): { plan: Whole; missed: Missed[] } {
+  const land = d.land as Polygon[], own = plan.lots.filter((l) => inside(l.polygon, land) > polygonArea(l.polygon) / 2), was = new Map(own.map((l) => [l.number, l]));
+  if (!own.length) return { plan, missed: [] };
+  const known = new Set(request.typologies.map((t) => t.id)), at = lotMeasure({ ...request, typologies: [...request.typologies, ...(d.types ?? []).filter((t) => !known.has(t.id)).map((t) => ({ ...t, share: 0 }))] }, plan.lanes, plan.walkways);
+  const apart = besidePairs(own).filter((p) => !p.walled);
+  const cells = own.map((l) => { const f = frontOf(l); return { id: l.id, ring: l.polygon.outer, typology: l.typology, apart: apart.flatMap((p) => (p.a === l ? [p.b.id] : p.b === l ? [p.a.id] : [])), ...(f ? { front: f } : {}) }; });
+  const over = layOver({ lots: plan.lots, remnants: plan.remnants, cells, fixed: [], ...at }); if (!over) return { plan, missed: [] };
+  const missed = new Map<string, Missed>(), lots = over.lots.map((l) => {
+    const first = l.hand ? was.get(l.number) : undefined; if (!first) return l;
+    const { hand: _, ...now } = l, met = new Set(first.violations.map((v) => v.ruleId));
+    for (const v of now.violations) if (!v.unconfirmed && !met.has(v.ruleId)) { met.add(v.ruleId); missed.set(v.ruleId, { ruleId: v.ruleId, title: v.title, lots: (missed.get(v.ruleId)?.lots ?? 0) + 1 }); }
+    // How it came to be, which measuring does not tell.
+    return { ...now, merged: first.merged, ...(first.folded ? { folded: true } : {}), ...(first.review ? { review: first.review } : {}), ...(first.knuckle ? { knuckle: true } : {}), ...(first.pocket ? { pocket: true } : {}), ...(first.splitRefused ? { splitRefused: true } : {}) };
+  });
+  // A lot whose shape cannot be measured (its type no longer allowed in any zone here) stays as it was, and is counted.
+  const gone = own.filter((l) => !lots.some((x) => x.number === l.number)); if (gone.length) { missed.set('type', { ruleId: 'type', title: 'A type of home the rules here allow', lots: gone.length }); lots.push(...gone); }
+  const none = gone.map((l) => l.polygon), remnants = none.length ? over.remnants.filter((r) => !none.some((p) => labelPointIn(r.polygon, p))) : over.remnants;
+  return { plan: { ...plan, lots: lots.sort((a, b) => a.number - b.number), remnants }, missed: [...missed.values()].sort((a, b) => b.lots - a.lots || (a.ruleId < b.ruleId ? -1 : 1)) };
+}
+const labelPointIn = (p: Polygon, q: Polygon) => pointInPolygon(labelPoint(p), q);
+
 /** A finished layout with the chosen layouts of its blocks put back. One whose land has changed is left out, and is then listed for the person (acceptedDesigns.ts). */
 export function holdDesigns(q: FabricRequest, plan: FabricResult): FabricResult {
   const { designs, hand, ...given } = q; if (!designs?.length) return plan;
   // One whose lots came with the request is not among those missing.
   const sent = new Set(designs.map((d) => d.id)), { unheld: listed = [], ...rest } = given, unheld = listed.filter((id) => !sent.has(id)), laid = listed.length ? sayUnheld(plan, unheld) : plan;
   let all: Whole = laid; const kept: KeptDesign[] = [];
-  for (const d of designs) { const next = stands(rest, all, d) ? compose(rest, all, d, true) : null; if (next) { all = next; kept.push(d); } }
+  for (const d of designs) { const next = stands(rest, all, d) ? compose(rest, all, d, true) : null; if (!next) continue; if (!d.again) { all = next; kept.push(d); continue; } const { plan: judged, missed } = judgedAgain(rest, next, d); all = judged; kept.push({ ...d, laid: { ...d.laid, lots: judged.lots.filter((l) => inside(l.polygon, d.land) > polygonArea(l.polygon) / 2) }, missed }); }
   // The plan sent here has no lots shaped by hand on it, where there are designs: they go over whatever comes out.
   const finish = (w: Whole): FabricResult => { const { lots, remnants, lanes, walkways, openSpace } = w; return computeFabric({ ...rest, ...(unheld.length ? { unheld } : {}), ...(hand ? { hand } : {}), as: { lots, remnants, lanes, walkways, openSpace, ...(hand ? { hand: true as const } : {}) } }); };
   if (!kept.length) return hand?.cells.length ? finish(laid) : laid;
@@ -96,4 +121,10 @@ export function holdDesigns(q: FabricRequest, plan: FabricResult): FabricResult 
   const made = finish(all);
   if (!intact(rest, all, made)) { const without = finish(laid); if (intact(rest, laid, without)) return without; }
   return { ...made, designs: kept };
+}
+
+/** A plan worked out in one go, with the chosen layouts of its blocks on it: what a version, a comparison and an export measure is what the person sees. */
+export function finishedPlan(q: FabricRequest): FabricResult {
+  if (!q.designs?.length) return computeFabric(q);
+  const { hand: _, ...plain } = q; return holdDesigns(q, computeFabric(plain));
 }

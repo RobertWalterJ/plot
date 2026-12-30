@@ -1,7 +1,7 @@
 /** What the plan is for guides a redesign (SPEC 26.8), and a chosen layout lasts (26.9). Every site here is invented. */
 import { describe, expect, it } from 'vitest';
 import { polygon, polygonArea, pt, type Pt } from '../../src/geometry/index.ts';
-import { rulesMark, sanitiseDesigns, unkept } from '../../src/app/acceptedDesigns.ts';
+import { rulesMark, sanitiseDesigns, toLookAt, unkept } from '../../src/app/acceptedDesigns.ts';
 import { holdDesigns } from '../../src/app/heldDesigns.ts';
 import { acceptLocal, inOrder, localTries, setsAside, shiftTries, tryLocal, type LocalOption } from '../../src/app/localRedesign.ts';
 import { blocksWithProgram, migrateDoc, type Doc } from '../../src/app/docmodel.ts';
@@ -63,7 +63,9 @@ describe('a layout the person chose', () => {
   }, 60_000);
   it('is named, not dropped, when a street of its own is moved or a rule changes', () => {
     const moved = { ...next, streets: next.streets.map((s) => (s.id === 'm' ? { ...s, points: s.points.map((p) => pt(p.x, p.y - 6)) } : s)) }, f = again({ ...moved, zones: blocksWithProgram(moved.zones, moved.boundary, layoutRequest(moved, true).roads.blocks) }); expect(f.designs).toBeUndefined(); expect(unkept(moved, f).map((u) => u.design.id)).toEqual(['d1']); expect(unkept(moved, f)[0]!.why).toMatch(/street or a block/);
-    expect(unkept({ ...next, maxLotDepth: 40 }, { designs: [] })[0]!.why).toMatch(/rules/);
+    // Since 2026-12-30 a changed rule does not lay it out again (SPEC 26.9): the plan keeps it and lists it to look at. A project with no lots of its own for it still cannot.
+    const other = { ...next, maxLotDepth: 40 }; expect(toLookAt(other, layoutOf(other).fabric).map((u) => u.design.id)).toEqual(['d1']);
+    expect(unkept({ ...other, designs: other.designs.map(({ record: _, ...q }) => q) }, { designs: [] })[0]!.why).toMatch(/rules/);
   }, 60_000);
   it('is a decision a later redesign of the same block has to set aside', () => {
     const at = a.fabric.lots.find((l) => l.polygon.outer.every((p) => p.y < 118))!.id, s2 = { roads: a.roads, fabric: a.fabric }, t = localTries(next, s2, at).tries.find((x) => /^Back-to-back/.test(x.title))!, r = tryLocal(next, s2, at, t);

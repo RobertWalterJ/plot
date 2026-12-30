@@ -5,7 +5,8 @@
 import { exactly } from './decisionMarks.ts';
 import { cellPolygon, layOver, stillFit, type HandLots } from '../generators/lots/hand.ts';
 import type { Cell } from '../generators/lots/edit.ts';
-import { holds, rulesMark, type KeptDesign } from './acceptedDesigns.ts';
+import { designsAsked, type KeptDesign } from './acceptedDesigns.ts';
+import { finishedPlan } from './heldDesigns.ts';
 import { acceptedOn, type AcceptedLot } from './lotEdits.ts';
 import type { Measures } from '../core/scenarios.ts';
 import { measuresOf } from './measures.ts';
@@ -455,6 +456,18 @@ const BLOCK_WHOLE = 0.15;
 const UNHELD = 'The lots of a block layout you chose are not in this project, so that land was laid out again and can differ.';
 /** A plan that says which chosen layouts could not be put back because their lots are not in the project, and only those. */
 export const sayUnheld = ({ unheld: _, notes, ...r }: FabricResult, ids: readonly string[]): FabricResult => ({ ...r, notes: [...notes.filter((n) => n !== UNHELD), ...ids.map(() => UNHELD).slice(0, 1)], ...(ids.length ? { unheld: [...ids] } : {}) });
+
+/** Measuring of lots already drawn, each under the by-law of the block it is in (SPEC 26.9). */
+export function lotMeasure(q: FabricRequest, lanes: FabricResult['lanes'], walkways: FabricResult['walkways']) {
+  const blocks = q.blocks.filter((b) => b.program === 'lot_fabric'), blockOf = (p: Pt) => { const i = blocks.findIndex((b) => pointInPolygon(p, b.polygon)); return i < 0 ? null : { index: i + 1, id: blocks[i]!.id }; };
+  const typologies = [...q.typologies, mainRowType(q.typologies)];
+  const measure = (shapes: readonly LotShape[]) => shapes.map((sh): Lot | null => {
+    const b = blockOf(labelPoint(sh.polygon)), j = b && blocks[b.index - 1]!.binding; if (!j) return null;
+    const rules = loadCombined(j.presetIds);
+    return measureLots({ row: q.row, typologies: inZones(rules, typologies), rules, mode: j.mode, resolveOptions: { settings: j.settings, overrides: j.overrides }, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides }, [sh])[0]!;
+  });
+  return { typologies, measure, blockOf };
+}
 
 export function computeFabric(q: FabricRequest, cache?: LotCache): FabricResult {
   const it = fabricSteps(q, cache);
@@ -1383,7 +1396,7 @@ export function fixedStreetClass(doc: Pick<Doc, 'streets'>): string {
 /** The streets and lots of a project, laid out from the start. `redrawn`: its streets are new, so its blocks take their programs as they do on the plan. `leftovers`: 'defer' stops at the first layout. */
 export function layoutOf(doc: Doc, redrawn = false, leftovers?: FabricRequest['leftovers']): { roads: RoadResult; fabric: FabricResult } {
   const { roads, request } = layoutRequest(doc, redrawn, leftovers);
-  return { roads, fabric: computeFabric(request) };
+  return { roads, fabric: finishedPlan(request) };
 }
 /** What the streets of a project are drawn from. The one place it is put together (SPEC 26.13): the app, the comparisons, the block redesign and the tests all ask through here. `drawn`: an outline or streets still being dragged, in place of the project's own. */
 export function roadsAsked(doc: Doc, drawn: { boundary?: Ring; streets?: Doc['streets'] } = {}): RoadsRequest {
@@ -1404,9 +1417,9 @@ export const blockJobsOf = (doc: Doc): BlockJob[] => [...walk(doc.zones)].filter
 }));
 /** The block programs the lot layout works on. */
 export const LAID_OUT: readonly (string | undefined)[] = ['lot_fabric', 'surface_parking', 'open_space'];
-/** What the lots of a project are cut from, on streets already drawn. The one place it is put together (SPEC 26.13). `designs`: chosen layouts to put back. */
-export function fabricAsked(doc: Doc, roads: RoadResult, blocks: readonly BlockJob[], designs: Pick<FabricRequest, 'designs'> = {}): FabricRequest {
-  const had = new Set((designs.designs ?? []).map((d) => d.id)), rules = doc.designs.length ? rulesMark(doc) : '', unheld = doc.designs.filter((d) => !had.has(d.id) && holds(doc, d, rules)).map((d) => d.id);
+/** What the lots of a project are cut from, on streets already drawn. The one place it is put together (SPEC 26.13). The layouts the person chose come from the project; `shown` is for one that has no lots of its own for them (acceptedDesigns.ts). */
+export function fabricAsked(doc: Doc, roads: RoadResult, blocks: readonly BlockJob[], shown?: FabricResult['designs']): FabricRequest {
+  const { designs, unheld } = designsAsked(doc, shown);
   const sv = surveyGeneratorInputs(doc.survey, fixedStreetClass(doc)), mixes = heldMixes(doc);
   return {
     blocks: blocks.filter((b) => LAID_OUT.includes(b.program)),
@@ -1421,7 +1434,7 @@ export function fabricAsked(doc: Doc, roads: RoadResult, blocks: readonly BlockJ
     principles: buildPrinciples(doc, roads),
     exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions,
     lotLineOverrides: doc.lotLineRoles, hand: doc.handLots, accepted: doc.acceptedLots,
-    ...designs, ...(unheld.length ? { unheld } : {}),
+    ...(designs.length ? { designs } : {}), ...(unheld.length ? { unheld } : {}),
     access: usable(doc.accessPoints), ...(mixes.length ? { areaMixes: mixes } : {}),
   };
 }

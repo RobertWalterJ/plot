@@ -3,11 +3,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
 import { outlineProblem } from '../geometry/outline.ts';
 import { DEFAULTS } from './defaults.ts';
-import { holds, rulesMark } from './acceptedDesigns.ts';
-import type { Doc } from './docmodel.ts';
 import { createRunner } from './runner.ts';
 import { useStore } from './store.ts';
-import { blockJobsOf, fabricAsked, LAID_OUT, roadsAsked, type BlockJob, type FabricRequest, type FabricResult } from './subdivide.ts';
+import { blockJobsOf, fabricAsked, LAID_OUT, roadsAsked, type BlockJob, type FabricResult } from './subdivide.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { StoredBlock } from '../generators/lots/pieceCache.ts';
 import { ENGINE, find, keep, keyOf, piecesOf, type ResultKind } from './finished.ts';
@@ -23,12 +21,6 @@ export async function finishedFor(kind: ResultKind, ask: unknown) {
   const was = await find(savedPlan?.[kind]), had = was ?? (await find(key));
   if (was && was.key !== key) keep({ ...was, key, from: was.from ?? was.key });
   return { key, had };
-}
-/** The chosen layouts to put back: those the project still has, under the rules they were laid out by, as the plan on show has them. */
-function keptDesigns(d: Doc, f: FabricResult | undefined): Pick<FabricRequest, 'designs'> {
-  if (!d.designs.length || !f?.designs?.length) return {};
-  const rules = rulesMark(d), ids = new Set(d.designs.filter((x) => holds(d, x, rules)).map((x) => x.id)), designs = f.designs.filter((x) => ids.has(x.id));
-  return designs.length ? { designs } : {};
 }
 const asked: Record<ResultKind, number> = { roads: 0, fabric: 0, grading: 0, pieces: 0 };
 
@@ -115,7 +107,7 @@ export function useSubdivision() {
     let off = false;
     const timer = setTimeout(async () => {
       const d = useStore.getState().doc;
-      const ask = fabricAsked(d, roads, relevant, keptDesigns(d, useStore.getState().sub.fabric));
+      const ask = fabricAsked(d, roads, relevant, useStore.getState().sub.fabric?.designs);
       const { key, had } = await finishedFor('fabric', ask), planKeys = () => ({ ...useStore.getState().sub.planKeys, fabric: key });
       if (off) return;
       // An answer still to come for the layout this replaces would be drawn over it.

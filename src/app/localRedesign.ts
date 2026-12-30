@@ -24,8 +24,8 @@ import { exactly, SHAPE_FREE } from './decisionMarks.ts';
 import { AREA_SLACK } from './decisions.ts';
 import { BLOCK_FIT, blockFits, fills, staysPut, type BlockFitInput } from '../principles/blockFit.ts';
 import { DEFAULTS } from './defaults.ts';
-import { askedMark, rulesMark, type AcceptedDesign } from './acceptedDesigns.ts';
-import { boundsOverlap, compose, inside, SAME, type Laid } from './heldDesigns.ts';
+import { askedMark, laidOf, plain, recordOf, rulesMark, type AcceptedDesign, type Laid } from './acceptedDesigns.ts';
+import { boundsOverlap, compose, inside, SAME } from './heldDesigns.ts';
 import { against, departs, programmeFit, type Fit, type FitCounts } from './programmeFit.ts';
 import { defaultPresetIds, heldMixes, syncBlocks, type AreaMix, type Doc, type Street } from './docmodel.ts';
 import { LANE_CLASSES, loadCombined, roadClasses } from './rulesets.ts';
@@ -367,7 +367,7 @@ export interface Accepted { patch: Partial<Doc>; roads: RoadResult; fabric: Fabr
 export function acceptLocal(doc: Doc, sub: Sub, o: Pick<LocalOption, 'patch' | 'land' | 'laid'> & Partial<Pick<LocalOption, 'title' | 'then' | 'fit'>>, chosen: { id: string; date: string } = { id: 'chosen', date: '' }): Accepted | null {
   const next = { ...doc, ...o.patch }, { roads, request, zones } = layoutRequest(next, !!o.patch.streets), had = { ...doc, zones: syncBlocks(doc.zones, doc.boundary, sub.roads.blocks) }, as = compose(request, sub.fabric, o, false, blockJobsOf(had));
   if (!as) return null;
-  const { lots, remnants, lanes, walkways, openSpace } = as, set = against(o.fit ?? []);
+  const { lots, remnants, lanes, walkways, openSpace } = plain(as), set = against(o.fit ?? []);
   // A choice this one lies over is replaced by it.
   const over = new Set((sub.fabric.designs ?? []).filter((d) => d.land.some((p) => inside(p as Polygon, o.land) > SAME)).map((d) => d.id)), gone = (d: AcceptedDesign) => over.has(d.id) || d.land.some((r) => inside(polygon([...r]), o.land) > SAME);
   const design: AcceptedDesign = { id: chosen.id, title: o.title ?? 'Block laid out again', date: chosen.date, land: o.land.map((p) => p.outer), rules: rulesMark(next), asked: askedMark({ ...next, zones }, o.land.map((p) => p.outer)), lots: o.then?.lots ?? 0, homes: o.then?.homes ?? 0, ...(set.length ? { aside: set.map((f) => `${f.what}${f.said ? `: ${f.said}` : ''}`) } : {}) };
@@ -375,7 +375,9 @@ export function acceptLocal(doc: Doc, sub: Sub, o: Pick<LocalOption, 'patch' | '
   // The whole plan as it will be shown, streets and all, against the whole plan as it is now.
   const site = [polygon([...next.boundary])], wrongs = (d: Doc, r: RoadResult, f: FabricResult) => wrongsOf(site, landOfPlan(d, r, f));
   if (worsened(wrongs({ ...next, zones }, roads, fabric), gapsFilled(wrongs(had, sub.roads, sub.fabric), o.land)).length) return null;
-  return { patch: { ...o.patch, zones, designs: [...doc.designs.filter((d) => !gone(d)), design] }, roads, fabric: { ...fabric, designs: [...(sub.fabric.designs ?? []).filter((d) => !over.has(d.id)), { id: design.id, land: o.land, laid: { ...o.laid, lots: lots.filter((l) => inside(l.polygon, o.land) > l.area / 2) } }] } };
+  // The lots go into the project, so the choice does not hang on the finished plan being found again.
+  const record = recordOf(next, o.land, { ...o.laid, lots: lots.filter((l) => inside(l.polygon, o.land) > l.area / 2) });
+  return { patch: { ...o.patch, zones, designs: [...doc.designs.filter((d) => !gone(d)), { ...design, record }] }, roads, fabric: { ...fabric, designs: [...(sub.fabric.designs ?? []).filter((d) => !over.has(d.id)), { id: design.id, land: record.land, laid: laidOf(record), types: record.types }] } };
 }
 
 /** Land of the block with no use (m2): undecided, in a lot past the depth of one, or in a development block with nothing planned on it. */

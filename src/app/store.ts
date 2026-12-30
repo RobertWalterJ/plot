@@ -74,6 +74,7 @@ import { loadCustoms, persistCustoms, type CustomEntry } from './customRulesets.
 import { loadCombined, roadClasses, setCustomEntries } from './rulesets.ts';
 import { alternative } from './alternatives.ts';
 import type { Accepted } from './localRedesign.ts';
+import { keptNow, withRecords } from './acceptedDesigns.ts';
 import { versionPlan } from './versionPlan.ts';
 import { addScenario, deleteScenario, duplicateScenario, loadGoals, loadScenarios, persistGoals, persistScenarios, type Goals, renameScenario, type SavedScenario } from './scenarios.ts';
 import { SAMPLE_SUBDIVISION_ACCESS, SAMPLE_SUBDIVISION_SITE, SAMPLE_SUBDIVISION_STREETS, SAMPLE_SUBURB_ACCESS, SAMPLE_SUBURB_SITE, SAMPLE_SUBURB_STREETS } from './sample.ts';
@@ -1341,7 +1342,8 @@ export const useStore = create<Store>((set, get) => ({
     return { doc: zones === s.doc.zones ? s.doc : { ...s.doc, zones }, sub: { ...s.sub, status: 'done', roads: r, roadsDue: false, wallMs, error: undefined } };
   }),
   // The plan drawn again takes the place of the lots shown while it was worked out.
-  setSub: (p) => set((s) => ({ sub: { ...s.sub, ...p }, ...(p.fabric && s.liveLots ? { liveLots: null } : {}) })),
+  // A project from before its chosen layouts were kept in it takes them in from the finished plan it was saved with: nothing the person decided changes, so it is no step to undo.
+  setSub: (p) => set((s) => { const doc = withRecords(s.doc, p.fabric?.designs); return { sub: { ...s.sub, ...p }, ...(p.fabric && s.liveLots ? { liveLots: null } : {}), ...(doc !== s.doc ? { doc } : {}) }; }),
   setTerrain: (p) => set((s) => ({ terrain: { ...s.terrain, ...p } })),
   setGrade: (p) => set((s) => ({ grade: { ...s.grade, ...p } })),
   importTopo: async (fileName, bytes) => {
@@ -1381,6 +1383,7 @@ export const useStore = create<Store>((set, get) => ({
     get().run('Pin first floor', tidy(doc, { grading: { ...doc.grading, pins }, parcels: land.parcels }), `pin-ffe:${land.parcel.id}`);
   },
   keepDecision: (key) => {
+    if (key.startsWith('design:')) { if (!get().sub.fabricStale) get().run('Keep block layout', { designs: keptNow(get().doc, key.slice(7), get().sub.fabric?.designs) }, `keep:${newId('k')}`); return; }
     const { doc, sub } = get(), [what, n] = key.split(':'), i = Number(n), s = staleDecisions(doc, sub.fabric?.lots ?? []).find((x) => x.key === key), lot = s?.lot && sub.fabric?.lots.find((l) => l.id === s.lot);
     if (!lot || sub.fabricStale) return;
     const land = parcelFor(lot, doc.parcels, () => newId('pc'));
